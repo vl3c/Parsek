@@ -54,6 +54,8 @@ namespace Parsek.Reaim
             if ((plan.MoonTurnAxis != null || exitFixed) && schedule.MoonLaunch != null)
                 plan.MoonStandsDegrees = 360.0
                     * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.TurnPeriodSeconds % 1.0);
+            if (schedule.MoonLaunch?.LeavesAStationAtThePlanet == true)
+                plan.MoonStandsDegrees = schedule.MoonLaunch.Station.Lap.PathDegrees(plan.MoonStandsDegrees);
             // The wait at the target that goes with this departure, as window 0 of the trial reads it.
             plan.LandingHold = plan.LandingHold.ArrivingLater(
                 departureUT - schedule.FirstDepartureUT + trial.TrialFlightTimeChangeSeconds);
@@ -214,12 +216,12 @@ namespace Parsek.Reaim
         /// from the window's best day. Lane V50M matches it. Pure.</summary>
         internal static string FormatMoonTurnEngaged(
             string memberId, long window, double departPsiDeg, double residualDeg, string moon, double offBestSeconds,
-            string ground = null)
+            string ground = null, bool isStation = false)
         {
             var ic = CultureInfo.InvariantCulture;
             return $"departure turn engaged member={memberId} window={window.ToString(ic)} " +
                 $"psiD={departPsiDeg.ToString("F3", ic)} left={residualDeg.ToString("F2", ic)} " +
-                (ground != null ? $"ground={ground} " : $"moon={moon ?? "?"} ") + $"offBest={offBestSeconds.ToString("F1", ic)}";
+                (ground != null ? $"ground={ground} " : $"{(isStation ? "station" : "moon")}={moon ?? "?"} ") + $"offBest={offBestSeconds.ToString("F1", ic)}";
         }
     }
 }

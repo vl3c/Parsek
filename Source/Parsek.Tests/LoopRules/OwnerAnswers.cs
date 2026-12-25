@@ -93,7 +93,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Whether the launch flies the path its window chose, and that path is one the answer allows (G7): within 20%,
         /// or the nearest to it that is not too dear. On top of the path a ship that lands comes up to one day of the
         /// target later, so that the place it lands on has turned to where it was, and one that goes on to a moon of the target up
-        /// to one lap of that moon.</summary>
+        /// to one lap of that moon. One timed to a real station there comes up to the time later that brings the station, or the
+        /// station and the landing place together, round again.</summary>
         private static bool IsTheWindowsPath(LoopFlight f, AuditResult audit, long launch, string from, string to, double longer)
         {
             ReaimMissionPlan? plan = f.Unit.ReaimPlan;
@@ -104,6 +105,8 @@ namespace Parsek.Tests.LoopRules
             double turn = longer - path.FlightTimeChangeSeconds, most = Math.Abs(f.World[to].rotationPeriod);
             foreach (LoopEvent e in audit.Events.Where(e => e.Kind == LoopEventKind.Edge && e.Entering && f.World.ParentOf(e.Body) == to))
                 most = Math.Max(most, f.World.Bodies.OrbitPeriod(e.Body));
+            if (plan.Value.ArrivalStationPid != 0)
+                most = Math.Max(most, f.Unit.ArrivalAlignPeriodSeconds);
             if (turn < -1.0 || turn > most + 1.0)
                 return false;
             return path.Kind == WindowPathKind.NearestAffordable ? path.Cost <= path.Allowed

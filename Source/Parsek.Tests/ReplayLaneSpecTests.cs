@@ -92,6 +92,7 @@ namespace Parsek.Tests
             private ReplayLaneModel watchedShip;
             private bool atSpaceCenter;
             private readonly HashSet<int> shownThere = new HashSet<int>();
+            private string watchedId; // the recording a watch names, else the ship that flies the most edges
             private string followBody;
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
             // A ship that waits in its low orbit, as the flight scene and the map draw it, and the station the player sits on.
@@ -126,7 +127,13 @@ namespace Parsek.Tests
             {
                 docks.Clear();
                 if (!Approaches().Any(p => p.StationPid == station)) return;
+                int said = log.Count;
                 AuditResult seen = RuleAudit.Run(drawn, 3);
+                // The coasts it draws are the ones the player sees; the audit's other lines are not the lane's.
+                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station")).ToList();
+                log.RemoveRange(said, log.Count - said);
+                log.AddRange(coasts);
+                ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
                 Assert.True(seen.WorstJump < 5.0, seen.Table());
                 docks.AddRange(seen.Of(LoopEventKind.Dock).Where(d => d.Event.StationPid == station && m.Unit.StationApproachOf(d.Event.Member) != null));
             }
@@ -188,7 +195,7 @@ namespace Parsek.Tests
 
             private void Follow()
             {
-                int at = watchedShip.WatchedRowAt(now, out string body, out double head);
+                int at = watchedShip.WatchedRowAt(now, out string body, out double head, watchedId);
                 if (at == watched || at < 0) return;
                 if (watched >= 0)
                 {
@@ -275,6 +282,7 @@ namespace Parsek.Tests
                                 watched = -1;
                                 watchedShip = s.Args.TryGetValue("index", out string row)
                                     ? new[] { m }.Concat(m.FurtherShips).Single(x => x.Unit.MemberIndices.Contains(int.Parse(row, IC))) : m;
+                                watchedId = s.Args.TryGetValue("rec", out string rec) ? rec : null;
                                 followBody = null;
                             }
                             if (watching) Follow();

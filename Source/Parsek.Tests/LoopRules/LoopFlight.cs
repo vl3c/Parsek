@@ -143,7 +143,11 @@ namespace Parsek.Tests.LoopRules
             var again = new LoopFlight { World = World, Name = Name, Tree = Tree, Trees = Trees, Committed = Committed, NowUT = ut };
             if (Route != null)
             {
-                foreach (LaunchTable.Launch over in LaunchTable.First(Unit, 1000).TakeWhile(l => l.UT + Unit.SpanEndUT - Unit.SpanStartUT < ut))
+                double lasts = Unit.SpanEndUT - Unit.SpanStartUT;
+                List<LaunchTable.Launch> flown = LaunchTable.First(Unit, 4);
+                for (int n = 8; n < 1000 && flown.Count == n / 2 && flown[flown.Count - 1].UT + lasts < ut; n *= 2)
+                    flown = LaunchTable.First(Unit, n);
+                foreach (LaunchTable.Launch over in flown.TakeWhile(l => l.UT + lasts < ut))
                 {
                     Route.LastObservedLoopCycleIndex = over.Cycle;
                     foreach (RouteStop stop in Route.Stops)
@@ -205,7 +209,8 @@ namespace Parsek.Tests.LoopRules
             return Build();
         }
 
-        private LoopFlight Build()
+        /// <summary>Builds the unit again, with all the product keeps in a session.</summary>
+        internal LoopFlight Build()
         {
             World.BuildUT = NowUT;
             KeepToursOf(World);
@@ -228,6 +233,8 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>How many ships of the flight are under way at once, the recorded one's own among them.</summary>
         internal int Ships => ships?.Count ?? 1;
+
+        internal GhostPlaybackLogic.FlightShips EveryShip => ships;
 
         /// <summary>The first launches of all ships of the flight together, in the order they leave, each ending
         /// <paramref name="takes"/> after it leaves.</summary>

@@ -160,6 +160,15 @@ namespace Parsek.Reaim
             this.arrivalTurnDeg = arrivalTurnDeg;
             this.arrivalTurnBodies = arrivalTurnBodies;
             this.inner = inner;
+            if (inner != null && arrivalTurnDeg != 0.0 && arrivalTurnBodies.Axis != null
+                && arrivalTurnBodies.Covers(inner.TerminalOrbitBody))
+            {
+                terminalInclination = inner.TerminalOrbitInclination;
+                terminalLan = inner.TerminalOrbitLAN;
+                terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
+                arrivalTurnBodies.Axis.Turn(arrivalTurnBodies.DegreesOn(inner.TerminalOrbitBody, arrivalTurnDeg), inner.TerminalOrbitBody)
+                    .TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
+            }
             this.segments = assembledSegments ?? new List<OrbitSegment>();
             this.partEventsOverride = retimedPartEvents;
             if (this.segments.Count > 0)
@@ -257,7 +266,37 @@ namespace Parsek.Reaim
         /// orbit the draw and the position read also shift them (<see cref="LaunchCutClock"/>). Pure.
         /// </summary>
         internal static IPlaybackTrajectory DrawnSourceAt(IPlaybackTrajectory traj, double ut)
-            => traj is ReaimedTrajectory window && window.DrawsRecordedLaunchAt(ut) ? window.asFlown ?? window.inner : traj;
+            => traj is ReaimedTrajectory window && (window.DrawsRecordedLaunchAt(ut) || window.IsBesideAVesselAt(ut))
+                ? window.asFlown ?? window.inner : traj;
+
+        /// <summary>Two Relative sections of one approach, and the last one and its dock, may lie this far apart
+        /// (<see cref="LoopStationAnchor.RunGapToleranceSeconds"/>).</summary>
+        private const double BesideGapSeconds = LoopStationAnchor.RunGapToleranceSeconds;
+
+        /// <summary>True where a window with a turned arrival is flown beside another vessel round its target (an
+        /// approach, a dock): such a stretch is recorded relative to that vessel, so it is drawn from the
+        /// recording, with the turn the ship's other samples there take. Pure.</summary>
+        internal bool IsBesideAVesselAt(double ut)
+        {
+            if (hasSamples || LandingTurnBodies.IsNone || !(ut >= landingTurnArrivalUT) || inner?.TrackSections == null)
+                return false;
+            List<TrackSection> sections = inner.TrackSections;
+            int s = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            for (int i = sections.Count - 1; s < 0 && i >= 0; i--)
+                if (sections[i].endUT <= ut && ut - sections[i].endUT <= BesideGapSeconds)
+                    s = i;
+            if (s < 0 || !IsBesideAVessel(sections[s]))
+                return false;
+            foreach (OrbitSegment segment in segments)
+                if (ut >= segment.startUT && ut < segment.endUT)
+                    return false;
+            return true;
+        }
+
+        private bool IsBesideAVessel(TrackSection section)
+            => section.referenceFrame == ReferenceFrame.Relative && section.startUT >= landingTurnArrivalUT - 1.0
+                && section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0
+                && section.bodyFixedFrames[0].bodyName == LandingTurnBodies.Planet;
 
         /// <summary>The recorded trajectory whose samples <paramref name="traj"/> is drawn from somewhere, null when it
         /// has only its own. Pure.</summary>

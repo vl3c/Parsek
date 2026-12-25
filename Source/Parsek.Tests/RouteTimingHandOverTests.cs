@@ -347,10 +347,11 @@ namespace Parsek.Tests
 
         // The Duna route a player's own save holds (status Active, Send once armed). The released 1.0.5 ran it on
         // this clock; its spacing and first window are written out here from that build.
-        private static Route SavedDunaRoute()
+        private Route SavedDunaRoute()
         {
             LoadFixture("interbody-route-recorded");
             ConfigNode save = ConfigNode.Load(Path.Combine(FixtureCorpus.HarnessSavesRoot(), "interbody-route-recorded", "persistent.sfs"));
+            Assert.True(stock.AddStationsFromSave(save) > 0); // the route holds without its station
             RouteStore.LoadRoutesFrom((save.GetNode("GAME") ?? save).GetNodes("SCENARIO").Single(n => n.GetValue("name") == "ParsekScenario"));
             return RouteStore.CommittedRoutes.Single(r => r.Id == "71a983a16dc04d78bc2a2b90f1d184b0");
         }

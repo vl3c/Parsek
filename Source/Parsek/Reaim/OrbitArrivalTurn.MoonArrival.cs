@@ -137,20 +137,9 @@ namespace Parsek.Reaim
                 if (i.Members[k] != null && !ReferenceEquals(i.Members[k], tm)
                     && !TakeCompanion(i.Members[k], i, outcome, out string why))
                     return ReasonMemberAtTarget + (why == null ? string.Empty : ":" + why);
-            // A dropped stage with orbits there turns like any other ship, off the clock of the ship it fell from.
-            for (int r = 0; i.LoopRiders != null && r < i.LoopRiders.Count; r++)
-            {
-                Recording rider = i.LoopRiders[r];
-                if (rider == null || ReferenceEquals(rider, tm)
-                    || !HoldsInertialDataAfter(rider, target, arr, i.ReferenceBodyOf))
-                    continue;
-                string why = null;
-                if (RidesUnitClock(rider, i.MemberIndices) && TakeCompanion(rider, i, outcome, out why))
-                    continue;
-                if (outcome != null)
-                    outcome.DeclinedRiderId = rider.RecordingId;
-                return why == null ? ReasonDebrisUnlinked : ReasonDebrisAtTarget + ":" + why;
-            }
+            string riders = DeclineOfTheRiders(i, outcome);
+            if (riders != null)
+                return riders;
             if (m.StationLapSeconds == 0.0 && outerMoon == null && m.OffTheTurnOf(moon) <= MoonOffTheTurnSoiFraction)
                 return null;
             string notAimed = m.AimAt == null ? string.Empty : m.AimAt(moon, outerMoon);
