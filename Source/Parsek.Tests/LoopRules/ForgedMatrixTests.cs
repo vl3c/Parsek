@@ -287,7 +287,11 @@ namespace Parsek.Tests.LoopRules
         // 20 years later one launch in three takes 23 to 29% longer or shorter on an arc: no path within 20% fits its window.
         private const string LongToSearch = "fits-no-rule loop kerbin-eve-orbit-duna-orbit-and-back";
 
-        public static IEnumerable<object[]> Keys => AllRows.Where(r => r.Key != LongToSearch).Select(r => new object[] { r.Key });
+        // Nineteen ships, each asked for its launches from the slow ground of Moho: the recorded ship and the further ones are held
+        // to the row apart.
+        private const string ManyShips = "planet-to-planet loop moho-eeloo-landing";
+
+        public static IEnumerable<object[]> Keys => AllRows.Where(r => r.Key != LongToSearch && r.Key != ManyShips).Select(r => new object[] { r.Key });
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
 
@@ -302,6 +306,15 @@ namespace Parsek.Tests.LoopRules
         {
             MatrixRow row = AllRows.Single(r => r.Key == LongToSearch);
             Check(row, w => ForgedFlights.Play(w, row.Name, row.Mode == Route, switchedOnYearsLater), 3);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFlightOfManyShips_BreaksOnlyTheRulesItsRowNames(bool recordedShip)
+        {
+            MatrixRow row = AllRows.Single(r => r.Key == ManyShips);
+            Check(row, row.Load, Launches, recordedShip, !recordedShip);
         }
 
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
