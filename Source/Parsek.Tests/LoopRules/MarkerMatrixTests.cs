@@ -25,6 +25,8 @@ namespace Parsek.Tests.LoopRules
 
         private static IEnumerable<MatrixRow> AllRows
             => SituationMatrixTests.AllRows.Concat(ForgedMatrixTests.AllRows).Concat(OuterPlanetsMatrixTests.AllRows)
+                // One loop there starts its next copy before the last has landed: LiveAt needs a clock that only goes up.
+                .Concat(MinorPlanetsMatrixTests.Rows.Where(r => r.Name != "crokslev-tilted-orbit-landing"))
                 .Where(r => r.Refusal == null);
 
         public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
@@ -47,8 +49,8 @@ namespace Parsek.Tests.LoopRules
         public void TheMarker_StandsWithTheShip(string key)
         {
             MatrixRow row = AllRows.Single(r => r.Key == key);
-            bool outer = OuterPlanetsFlights.Names.Contains(row.Name);
-            using (LoopWorld world = outer ? OuterPlanetsTable.World() : LoopWorld.Stock())
+            using (LoopWorld world = MinorPlanetsFlights.Names.Contains(row.Name) ? MinorPlanetsTable.World()
+                : OuterPlanetsFlights.Names.Contains(row.Name) ? OuterPlanetsTable.World() : LoopWorld.Stock())
             {
                 LoopFlight f = row.Load(world);
                 if (f.Refusal != null)
