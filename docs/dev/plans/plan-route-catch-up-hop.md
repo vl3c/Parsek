@@ -405,6 +405,11 @@ first takes the rest; a start on the ground adds the passes of the first over th
 station after the way home. `LoopPathTurn.Between` gives the part between the two its own turn. The wait beside the first station needs a level orbit flown after its undock. `MoonMeeting` tells how late a ship is at each of
 them (`MoonDock.FirstOnTheWayOut`, `LastOnTheWayHome`), and every later dock is read as a further station with an approach of its own (`AddFurtherStations`), the dock back at the start station too.
 Where the hop cannot be read on the way home, or on the way out from the ground, the flight is timed without the second station, so that the rest stays exact.
+The wait beside the first station lasts as long as that station takes, laps of a stretched orbit too, which a circle through the ship's place does not: at 1% it was up to 1,485 km off after 30 laps.
+The ship flies the orbit that starts at its place and is at the turned one in that time (`LowOrbitWait.TryMakeBeside`).
+The turn is read from the first station as it stands now, so a push of it would turn the way of a ship that has left it: `FlownWay.MovedSeconds` (how far it was moved since, read where the ship came
+to it, else by the low orbit it left for the moon) takes that out again (`StationHop.TurnedFurtherSeconds`, `LoopPathLaunch`). A start station that stands on a tilted or stretched orbit is no hop
+(`TurnsUnevenly`).
 
 **A coast flown longer or shorter on the map** (2026-12-25). Such a coast is one orbit read on two clocks: past the wait, or the cut, the ship is that much further along at a recorded instant. The map joins
 equal orbits before it draws them, and drew both halves on the first one's clock, so past the wait the ship stood behind by the whole change (FFL-66: 186 km at the Mun's edge). `MoonBend.TryAddSegments` gives the second

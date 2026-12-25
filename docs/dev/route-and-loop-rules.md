@@ -484,7 +484,8 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   second stands to the first as recorded, once each time the lower one gains a lap on the higher (every 2.5 hours at 150 and 300 km over Kerbin). The ship waits for that docked beside the
   first, in the low orbit flown there, and beside the second for the way to the moon to begin. From the ground it leaves on a pass of the first station over the launch site. No fuel but the small burn
   on the way. When the first station's orbit is tilted by over some 2 degrees, or its orbit seen from a tilted moon is (home from Minmus), the second one hardly ever stands to it as
-  recorded: the flight is then timed by the first alone. Three stations round the planet on one way, and two at the same height, are not timed yet.
+  recorded: the flight is then timed by the first alone. So is one that starts docked at a station whose orbit is tilted or stretched now. A ship that has left the
+  first station flies on as drawn when that station is moved after. Three stations round the planet on one way, and two at the same height, are not timed yet.
 - A flight that meets a station round the moon and the moon's own ground (12-25). The Mun takes its ground along; Minmus and Gilly turn under the
   ship. There the station is met first, and the ship then goes round until the ground fits, or the other way round after a start on that ground: less than a lap from a level orbit,
   from a tilted or stretched one as long as it takes, as in `orbit-to-landing` (section 5): at most 5 degrees off the recorded

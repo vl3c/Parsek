@@ -51,6 +51,8 @@ namespace Parsek.Tests.LoopRules
                 case "pad-out-tilted": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, 0.3), Stop.Station("B", "Kerbin", 300e3, 0.3), mun };
                 case "out-tilted": return new[] { low, Stop.Station("B", "Kerbin", 300e3, 0.5), mun };
                 case "home-tilted": return new[] { mun, Stop.Station("A", "Kerbin", 150e3, 0.5), high };
+                case "pad-out-stretched": return new[] { pad, Stop.Station("A", "Kerbin", 150e3, ecc: 0.01), high, mun };
+                case "home-stretched": return new[] { mun, Stop.Station("A", "Kerbin", 150e3, ecc: 0.01), high };
                 case "ike": return new[] { Stop.Station("A", "Duna", 80e3), Stop.Station("B", "Duna", 200e3), Stop.Station("I", "Ike", 50e3) };
                 case "gilly-home": return new[] { Stop.Station("G", "Gilly", 15e3, 0.0), Stop.Station("A", "Eve", 150e3), Stop.Station("B", "Eve", 300e3) };
                 case "minmus-home": return new[] { minmus, low, high };
@@ -69,7 +71,8 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: a launch that misses one of the two stations, the moon's edge or the ground, one that waits for years, and a
-        // dock drawn on the recorded path alone.
+        // dock drawn on the recorded path alone. On a stretched orbit: a ship that waits beside the first station on a circle, which
+        // takes another time for a lap than the station does (jumps of 75 and 1,485 km as it flew on).
         [Theory]
         [InlineData("out-minmus", false, 52.0)]
         [InlineData("pad-out-minmus", true, 52.0)]
@@ -88,6 +91,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("pad-out-tilted", false, 7.0)]
         [InlineData("out-tilted", true, 7.0)]
         [InlineData("home-tilted", false, 7.0)]
+        [InlineData("pad-out-stretched", false, 7.0)]
+        [InlineData("pad-out-stretched", true, 7.0)]
+        [InlineData("home-stretched", false, 15.0)]
+        [InlineData("home-stretched", true, 15.0)]
         [InlineData("ike", false, 12.0)]
         public void ItMeetsBoth_OnEveryLaunch(string shape, bool route, double longestDays)
         {

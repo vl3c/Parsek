@@ -122,8 +122,10 @@ namespace Parsek
         internal bool TryWait(double seconds, double leavesSeconds, out LadderCircling wait, double movedSeconds = 0.0)
         {
             wait = null;
-            double cameTurned = overGround == null ? 0.0 : groundTurnRate * (leavesSeconds - seconds);
-            return !(seconds > SameTimeSeconds) || (Beside != null && Beside.TryMake(seconds, Turn.Radians(leavesSeconds - movedSeconds) - cameTurned, out wait));
+            double comes = leavesSeconds - seconds;
+            double cameTurned = overGround == null ? Turn.Radians(comes - movedSeconds) : groundTurnRate * comes;
+            return !(seconds > SameTimeSeconds) || (Beside != null
+                && Beside.TryMakeBeside(seconds, Turn.Radians(leavesSeconds - movedSeconds) - cameTurned, Math.Abs(Turn.Rate), out wait));
         }
 
         public override string ToString()

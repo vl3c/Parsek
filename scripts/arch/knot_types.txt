@@ -523,6 +523,7 @@ StationApproachInversion                core
 StationApproachPlanBuilder              core
 StationDockedHoldBuilder                core
 StationEnd                              cut 1
+StationHop                              cut 1
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
@@ -541,6 +542,7 @@ StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
 StationStretch                          cut 1
+StationTurn                             cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core
 StatusCell                              cut 2

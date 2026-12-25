@@ -399,22 +399,80 @@ namespace Parsek
             }
             double turn = turnRadians % TwoPi;
             Vector3d there = Turned(place, turn);
-            Vector3d axis = Vector3d.Cross(place, there);
-            // Back at the very place every plane through it will do: the recorded one.
-            axis = axis.magnitude <= 1e-9 * place.sqrMagnitude ? normal : axis.normalized;
-            if (Vector3d.Dot(axis, normal) < 0.0)
-                axis = -axis;
+            Vector3d axis = AxisThrough(there);
             double speed = Math.Sqrt(gravParameter / place.magnitude);
-            Vector3d leaves = Vector3d.Cross(axis, place).normalized * speed;
-            Vector3d arrives = Vector3d.Cross(axis, there).normalized * speed;
+            return TryFly(seconds, turn, Vector3d.Cross(axis, place).normalized * speed, Vector3d.Cross(axis, there).normalized * speed, out wait);
+        }
+
+        /// <summary>
+        /// The same for a ship that waits as long as a station does that goes round at <paramref name="meanRate"/> (radians per
+        /// second, unsigned): on a stretched orbit it takes another time for a lap than a circle through the ship's place, a lap
+        /// more or less after some 60 of them at 1%. The orbit is the one that starts at the place and is at the turned one in that time,
+        /// its low point half way between them. Pure.
+        /// </summary>
+        internal bool TryMakeBeside(double seconds, double turnRadians, double meanRate, out LadderCircling wait)
+        {
+            if (!TryMake(seconds, turnRadians, out wait) || passes != null)
+                return wait != null;
+            double turn = turnRadians % TwoPi;
+            Vector3d there = Turned(place, turn);
+            Vector3d axis = AxisThrough(there);
+            double swept = Math.Atan2(Vector3d.Dot(axis, Vector3d.Cross(place, there)), Vector3d.Dot(place, there));
+            swept += TwoPi * Math.Round((meanRate * seconds - swept) / TwoPi);
+            if (!(swept > 0.0) || !TryStretch(swept, seconds, out double e))
+                return true;
+            double half = 0.5 * swept, side = Math.Sqrt(gravParameter / (place.magnitude * (1.0 + e * Math.Cos(half))));
+            double up = side * e * Math.Sin(half), along = side * (1.0 + e * Math.Cos(half));
+            if (TryFly(seconds, turn, place.normalized * -up + Vector3d.Cross(axis, place).normalized * along,
+                    there.normalized * up + Vector3d.Cross(axis, there).normalized * along, out LadderCircling beside))
+                wait = beside;
+            return true;
+        }
+
+        // How stretched the orbit is that goes from half of `swept` before its low point to as far after it in that time, both at the
+        // place's height; below zero where that is its high point.
+        private bool TryStretch(double swept, double seconds, out double e)
+        {
+            const double step = 1e-6, most = 0.2;
+            e = 0.0;
+            for (int i = 0; i < 20; i++)
+            {
+                double off = SweepSeconds(swept, e) - seconds;
+                if (Math.Abs(off) < 1e-6)
+                    return true;
+                e -= off * step / (SweepSeconds(swept, e + step) - SweepSeconds(swept, e));
+                if (!(Math.Abs(e) < most))
+                    return false;
+            }
+            return false;
+        }
+
+        private double SweepSeconds(double swept, double e)
+        {
+            double half = 0.5 * swept, a = place.magnitude * (1.0 + e * Math.Cos(half)) / (1.0 - e * e), b = e / (1.0 + Math.Sqrt(1.0 - e * e));
+            double eccentric = half - 2.0 * Math.Atan2(b * Math.Sin(half), 1.0 + b * Math.Cos(half));
+            return 2.0 * (eccentric - e * Math.Sin(eccentric)) * Math.Sqrt(a * a * a / gravParameter);
+        }
+
+        // Back at the very place every plane through it will do: the recorded one.
+        private Vector3d AxisThrough(in Vector3d there)
+        {
+            Vector3d axis = Vector3d.Cross(place, there);
+            axis = axis.magnitude <= 1e-9 * place.sqrMagnitude ? normal : axis.normalized;
+            return Vector3d.Dot(axis, normal) < 0.0 ? -axis : axis;
+        }
+
+        private bool TryFly(double seconds, double turn, in Vector3d leaves, in Vector3d arrives, out LadderCircling wait)
+        {
+            wait = null;
             double most = MaxSpeedStep * velocity.magnitude;
             double burn = (leaves - velocity).magnitude, back = (Turned(velocity, turn) - arrives).magnitude;
             if (!(burn <= most) || !(back <= most)
-                || !TwoBodyOrbit.TryCreate(place, leaves, gravParameter, LeaveUT, out TwoBodyOrbit circle))
+                || !TwoBodyOrbit.TryCreate(place, leaves, gravParameter, LeaveUT, out TwoBodyOrbit orbit))
                 return false;
             // No fuel is charged for it: the ship stays in the orbit it flew.
             wait = new LadderCircling(LeaveUT, 1, seconds, 0.0,
-                BallisticExtrapolator.CreateSegmentStoredFrame(circle, BodyName, LeaveUT, LeaveUT + seconds));
+                BallisticExtrapolator.CreateSegmentStoredFrame(orbit, BodyName, LeaveUT, LeaveUT + seconds));
             return true;
         }
 
