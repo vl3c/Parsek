@@ -149,11 +149,38 @@ namespace Parsek
             v1 = Vector3d.zero;
             v2 = Vector3d.zero;
             route = SolveRoute.None;
+            if (!TryArc(mu, r1, r2, tof, prograde, planeNormal, out double r1m, out double r2m, out double A))
+                return false;
+
+            double sqrtMu = Math.Sqrt(mu);
+            if (TrySolveNewton(mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2))
+            {
+                route = SolveRoute.Newton;
+                return true;
+            }
+            if (TrySolveBracketed(mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2))
+            {
+                route = SolveRoute.Bracketed;
+                return true;
+            }
+            v1 = Vector3d.zero;
+            v2 = Vector3d.zero;
+            return false;
+        }
+
+        // The arc's fixed numbers: both distances and A, which carries the angle flown and the way round. False where the
+        // input is no arc at all or its plane is undefined.
+        private static bool TryArc(
+            double mu, Vector3d r1, Vector3d r2, double tof, bool prograde, Vector3d planeNormal,
+            out double r1m, out double r2m, out double A)
+        {
+            r1m = r2m = A = 0.0;
             if (double.IsNaN(mu) || double.IsInfinity(mu) || mu <= 0.0
                 || double.IsNaN(tof) || double.IsInfinity(tof) || tof <= 0.0)
                 return false;
 
-            double r1m = r1.magnitude, r2m = r2.magnitude;
+            r1m = r1.magnitude;
+            r2m = r2.magnitude;
             if (r1m <= 0.0 || r2m <= 0.0)
                 return false;
 
@@ -182,24 +209,74 @@ namespace Parsek
                 return false; // ~0/~180 deg: transfer plane undefined (caller steps to next window)
 
             // A = sign(sin dnu) * sqrt(r1*r2*(1+cos dnu)) (equivalent to Curtis A = sin*sqrt(r1 r2/(1-cos))).
-            double A = (sindnu > 0.0 ? 1.0 : -1.0) * Math.Sqrt(r1m * r2m * (1.0 + cosdnu));
-            if (A == 0.0)
-                return false;
+            A = (sindnu > 0.0 ? 1.0 : -1.0) * Math.Sqrt(r1m * r2m * (1.0 + cosdnu));
+            return A != 0.0;
+        }
 
-            double sqrtMu = Math.Sqrt(mu);
-            if (TrySolveNewton(mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2))
-            {
-                route = SolveRoute.Newton;
-                return true;
-            }
-            if (TrySolveBracketed(mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2))
-            {
-                route = SolveRoute.Bracketed;
-                return true;
-            }
+        /// <summary>
+        /// The same answer as <see cref="Solve(double, Vector3d, Vector3d, double, bool, Vector3d, out Vector3d, out Vector3d)"/>
+        /// to about a part in 1e8, not to the bit, in a fraction of the time: for a search that solves thousands of arcs.
+        /// Newton on the logarithm of the flight time, which is close to straight in z, kept inside the single-revolution
+        /// range from the first step, so no solve wanders and starts over. Pure.
+        /// </summary>
+        internal static bool SolveFast(
+            double mu, Vector3d r1, Vector3d r2, double tof, bool prograde, Vector3d planeNormal,
+            out Vector3d v1, out Vector3d v2)
+        {
             v1 = Vector3d.zero;
             v2 = Vector3d.zero;
+            if (!TryArc(mu, r1, r2, tof, prograde, planeNormal, out double r1m, out double r2m, out double A))
+                return false;
+            double sqrtMu = Math.Sqrt(mu), wanted = sqrtMu * tof;
+            double z = 0.0, lo = double.NegativeInfinity, hi = Fallback.BracketUpperZ, down = 1.0;
+            for (int i = 0; i < Fallback.MaxBracketIterations; i++)
+            {
+                double time = TimeAndSlope(z, r1m, r2m, A, out double slope);
+                if (double.IsNaN(time))
+                    return false;
+                if (time < wanted) lo = z;
+                else hi = z;
+                // No time at all this far down (y below zero): the root is above.
+                double next = time > 0.0 ? z - time * Math.Log(time / wanted) / slope : double.NaN;
+                if (Math.Abs(next - z) <= 1e-8 * Math.Max(1.0, Math.Abs(z)))
+                    return TryLagrangeAtZ(next, mu, sqrtMu, r1, r2, r1m, r2m, A, tof, out v1, out v2);
+                if (!(next > lo && next < hi))
+                {
+                    next = double.IsNegativeInfinity(lo) ? z - down : 0.5 * (lo + hi);
+                    down *= 2.0;
+                }
+                if (next < Fallback.BracketLowestZ)
+                    return false;
+                z = next;
+            }
             return false;
+        }
+
+        // The flight time at z times the root of mu, and how fast it rises with z; zero where y is not above zero.
+        private static double TimeAndSlope(double z, double r1m, double r2m, double A, out double slope)
+        {
+            double C, S, inner; // inner = (C - 3 S / (2 C)) / (2 z), whose terms cancel round z = 0
+            if (Math.Abs(z) < 1e-2)
+            {
+                C = 0.5 - z * (1.0 / 24.0 - z * (1.0 / 720.0 - z * (1.0 / 40320.0 - z / 3628800.0)));
+                S = 1.0 / 6.0 - z * (1.0 / 120.0 - z * (1.0 / 5040.0 - z * (1.0 / 362880.0 - z / 39916800.0)));
+                // (2 C C - 3 S) / z, term by term.
+                inner = -(7.0 / 120.0 - z * (19.0 / 3360.0 - z * (11.0 / 40320.0 - z * 169.0 / 19958400.0))) / (4.0 * C);
+            }
+            else
+            {
+                double s = Math.Sqrt(Math.Abs(z));
+                C = z > 0.0 ? (1.0 - Math.Cos(s)) / z : (1.0 - Math.Cosh(s)) / z;
+                S = z > 0.0 ? (s - Math.Sin(s)) / (s * z) : (s - Math.Sinh(s)) / (s * z);
+                inner = (C - 1.5 * S / C) / (2.0 * z);
+            }
+            slope = 0.0;
+            double y = r1m + r2m + A * (z * S - 1.0) / Math.Sqrt(C);
+            if (y <= 0.0)
+                return 0.0;
+            double x = Math.Sqrt(y / C), cube = x * x * x, sqrtY = Math.Sqrt(y);
+            slope = cube * (inner + 0.75 * S * S / C) + A / 8.0 * (3.0 * S / C * sqrtY + A / x);
+            return cube * S + A * sqrtY;
         }
 
         // The Curtis 5.2 Newton iteration from z = 0, unchanged; false on any failure (the caller then

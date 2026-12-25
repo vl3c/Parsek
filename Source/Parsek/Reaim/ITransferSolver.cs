@@ -44,4 +44,15 @@ namespace Parsek.Reaim
             out Vector3d v1, out Vector3d v2)
             => UvLambert.Solve(mu, r1, r2, tof, prograde, planeNormal, out v1, out v2);
     }
+
+    /// <summary><see cref="UvLambert.SolveFast"/> behind the same seam, for a search over thousands of arcs.</summary>
+    internal sealed class FastTransferSolver : ITransferSolver
+    {
+        /// <summary>Process-wide instance (stateless).</summary>
+        internal static readonly FastTransferSolver Default = new FastTransferSolver();
+
+        public bool Solve(double mu, Vector3d r1, Vector3d r2, double tof, bool prograde, Vector3d planeNormal,
+            out Vector3d v1, out Vector3d v2)
+            => UvLambert.SolveFast(mu, r1, r2, tof, prograde, planeNormal, out v1, out v2);
+    }
 }
