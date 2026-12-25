@@ -25,8 +25,6 @@ namespace Parsek.Tests.LoopRules
             /// <summary>Of the page's stations, metres, in order; NaN: as forged.</summary>
             internal double[] Heights = new double[0];
             internal Func<Stop[]> Stops;
-            /// <summary>Stops to fly instead when no flight to those can be made; null: none.</summary>
-            internal Func<Stop[]> Else;
 
             internal string Key(bool route) => Name + (route ? " | route" : " | loop");
         }
@@ -106,12 +104,19 @@ namespace Parsek.Tests.LoopRules
                 return Launches(ForgedFlights.Play(world, flight, route), launches).Select(t => (t.Launch.LaunchUT, t.Delivers)).ToList();
         }
 
+        // A flight that ends on Kerbin's ground docks at a depot there (owner, 2026-12-25).
+        private static bool EndsAtTheDepot(Stop[] stops)
+            => stops[stops.Length - 1].Kind == StopKind.Ground && stops[stops.Length - 1].Body == "Kerbin";
+
         private static ForgedFlight Forge(LoopWorld world, Example e)
         {
-            // Not every one can be flown to a level station: then it stands in the plane the ship comes in on.
-            foreach (bool level in new[] { true, false })
+            // Not every way home comes down at the Space Center: then the depot stands elsewhere on Kerbin. And not every one can be
+            // flown to a level station: then it stands in the plane the ship comes in on.
+            bool depot = EndsAtTheDepot(e.Stops());
+            foreach ((bool home, bool level) in new[] { (true, true), (true, false), (false, true), (false, false) }.Skip(depot ? 0 : 2))
             {
                 Stop[] stops = e.Stops();
+                if (depot) stops[stops.Length - 1] = home ? Stop.AtBase("KSC depot", "Kerbin", -0.0972, -74.5577) : Stop.AtBase("KSC depot", "Kerbin");
                 List<Stop> stations = stops.Where(s => s.Kind == StopKind.Station && s.Body != null).ToList();
                 for (int k = 0; k < stations.Count; k++)
                 {
@@ -123,7 +128,7 @@ namespace Parsek.Tests.LoopRules
                 {
                     f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
                 }
-                catch (InvalidOperationException) when (level)
+                catch (InvalidOperationException) when (home || level)
                 {
                     continue;
                 }
