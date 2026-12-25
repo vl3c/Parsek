@@ -301,15 +301,17 @@ namespace Parsek
                 return TryWaitUntilItComesBy(earliest, orbit.Rate - rate, Further, out seconds, out furtherDeg);
             seconds = earliest;
             furtherDeg = Further(earliest);
-            for (int i = 0; i < Settlings; i++)
+            bool settled = false;
+            for (int i = 0; i < Settlings && !settled; i++)
             {
                 part = orbit.SecondsFor(furtherDeg * Degree - rate * part, rate);
                 double next = Further(earliest + part);
-                bool settled = Math.Abs(Math.IEEERemainder(next - furtherDeg, 360.0)) < 1e-10;
+                settled = Math.Abs(Math.IEEERemainder(next - furtherDeg, 360.0)) < 1e-10;
                 furtherDeg = next;
-                if (settled)
-                    break;
             }
+            // About no wait at all or a whole round of it, the uneven way round of a station can have the search go back and forth.
+            if (!settled && moon.LapsGainedToSettle > 0.0)
+                return TryWaitUntilItComesBy(earliest, orbit.Rate - rate, Further, out seconds, out furtherDeg);
             seconds = earliest + part;
             return !double.IsNaN(seconds) && !double.IsNaN(furtherDeg);
 
@@ -326,7 +328,7 @@ namespace Parsek
         private bool TryWaitUntilItComesBy(
             double earliest, double gainRate, Func<double, double> furtherAt, out double seconds, out double furtherDeg)
         {
-            double swing = 2.0 * moon.LapsGainedToSettle, step = moon.LapSeconds / LooksPerLap;
+            double swing = 2.0 * moon.LapsGainedToSettle, step = Math.Min(moon.LapSeconds, 2.0 * Math.PI / Math.Abs(gainRate)) / LooksPerLap;
             double from = earliest, behind = Behind(from);
             if (behind < 0.0)
                 behind += 2.0 * Math.PI;

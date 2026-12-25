@@ -139,6 +139,28 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.Launches.Max(a => l.Unit.ArrivalTurnSource.SecondWait.Seconds(a.Cycle)) > world.Bodies.RotationPeriod("Duna"));
         }
 
+        // catches: a search that goes back and forth between no wait and a whole round of it, and has the ship leave from where
+        // its station is not.
+        [Theory]
+        [InlineData(100e3, 200e3)]
+        [InlineData(200e3, 230e3)]
+        [InlineData(300e3, 100e3)]
+        public void WhateverTheTurn_TheShipLeavesWhereItsStationIs(double first, double second)
+        {
+            LoopFlight l = Played(false, Pad, Stop.Station("A", "Duna", first, 0.0), Stop.Station("B", "Duna", second, 0.0, 0.02));
+            WaitsForBoth(l);
+            OrbitWaitArrivalAim aim = AimOf(l);
+            double radius = world["Duna"].Radius + first, lap = 2.0 * Math.PI * Math.Sqrt(radius * radius * radius / world["Duna"].gravParameter);
+            var any = new Random(7);
+            for (int i = 0; i < 4000; i++)
+            {
+                double shift = any.NextDouble() * 1e8, psi = any.NextDouble() * 360.0 - 180.0;
+                double wait = aim.WaitSeconds(shift, psi), further = aim.InWindow(shift).WayOnExtraDegrees(psi, out _);
+                Assert.True(Math.Abs(Math.IEEERemainder(wait / lap * 360.0 - further, 360.0)) < 1e-3,
+                    "after " + wait.ToString("F1", IC) + " s, turned by " + further.ToString("F2", IC) + " deg");
+            }
+        }
+
         // A stay in samples has no orbit of its own to go on round.
         [Fact]
         public void AStayRecordedInSamples_WaitsForTheSecondStationToo()
