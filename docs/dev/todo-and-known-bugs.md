@@ -1477,7 +1477,7 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-62 to PP-65 green 2026-12-25; PP-65 found two flames missing, fixed, to fly again; mods, ghosts, medium]
+## ~~STATION-PACKS~~: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-62 to PP-65 green and CLOSED 2026-12-25, PRs 3688, 3699 and 3749; the known gaps below stay; mods, ghosts, medium]
 
 Install `modded-stations`, lanes PP-62 (stowed), PP-63 (deployed, then the in-game cells `StationParts`), PP-64 (motion) and PP-65 (plumes, heat glow, lamps). What the configs and decompiled plugins show, and what is built:
 
@@ -1531,7 +1531,7 @@ PP-65 again with the fix (run `2026-12-25_0510`, green, 28 cases: 24 pass, 4 fai
 
 PP-64 green (run `2026-12-25_0516`, 98 cases: 92 pass, 6 warn), the film of every warn looked at, nothing to fix: the four parts of run `2026-12-25_0412` (the accelerometer wedge with both doors) and `USACDMedium` (time measures; a cover that flicks open and shut between two pictures). The films match frame for frame.
 
-**Next:** PP-65 flies again to show the two flames. Merged so far: PR 3688, PR 3699.
+PP-65 with that fix (run `2026-12-25_0541`, green): 28 of 28 pass, the two flames among them.
 
 ## ~~SECOND-DEPLOYABLE-NOT-RECORDED~~: a part with two stock deployables records only the first [FIXED 2026-12-24 (1.0.6); PP-35 green 2026-12-25 (`2026-12-25_0308`)]
 
