@@ -20,19 +20,34 @@ id = "RCH-1-realchute-recorded-drop"
 #      drone was adopted, so the line is the replay's.
 # WHAT IT LEAVES: two canopies on one part, a cut and a repack (xUnit, `RealChuteSupportTests`).
 #
-# READ ON THE FIRST FLIGHT (computed or unknown until then):
-#   - kRPC's reading of a RealChute part. The mission gates on `Parachute.State`; an unreadable
-#     one is B1's named fail-closed end (driver-INVALID), not a Parsek fault.
-#   - The full deployment height is the canopy's own (kRPC sets it on stock chutes only, and the
-#     runner logs `set deploy_altitude=1400m on 0 parachute(s)`), so the fall under the
-#     semi-open canopy may be long: descentTimeoutSeconds is 600 here, not B1's 360.
+# FLIGHT 1 (2026-12-25_0129, main e951c096f, INVALID mission): at 15,007 m kRPC's deploy
+# answered `deployed 1 parachute(s)`, the canopy stayed STOWED and the pod hit the ground at
+# 367 m/s. kRPC 0.5.4's bug (decompiled): Parachute.Deploy asks HasEvent("Deploy chute") and
+# RealChute 1.4.10.1 names its event "Deploy Chute", so nothing is pressed. Since then
+# `chuteByStaging` opens the chute as a player does: the Mk16 is alone in the craft's last stage
+# (istg 0), and stock's staging calls RealChuteModule.OnActive.
+#
+# THE DESCENT, from RealChute's decompiled code and the patched Mk16 (minPressure 0.04 atm,
+# deploymentAlt 1000, needs electric charge: the pod holds 50). At the 15 km top the pressure is
+# about 0.066 atm, so the canopy half-opens within a second or two of the staging. Half open it is
+# 0.8 m wide and the craft (1.5 t) falls at 220 to 250 m/s; 1000 m above the ground it opens to
+# 20.7 m over 6 s, and the craft is under 12 m/s by about 120 to 200 m, touching down at 8 to
+# 9 m/s some 90 to 100 s after the top.
+#
+# RED READING. kRPC reads a RealChute part as Deployed as soon as it is HALF open, so the
+# mission's canopy gate proves the first opening only; the full one is the `ParachuteDeployed`
+# contract below. `[RealChute]: parachuteSingle was activated in stage 0` in KSP.log says the
+# staging reached the part.
+#
+# The full deployment height is the canopy's own: kRPC sets it on stock chutes only, and the
+# runner logs `set deploy_altitude=1400m on 0 parachute(s)`.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane records on this install. (2) the one
 # wait is keyed on the hop's own end (`${down.ut-10}`). (3) no dwell. (4)/(5) no burn to time, no
 # coast. (6) retry `none`. (7) one recording, B1's count. (8) tier operator until a p50 exists.
 # (9) flight_efficiency.py after the first green flight.
 #
-# AUTHORED 2026-12-24, never flown.
+# AUTHORED 2026-12-24; flown once, not green yet.
 # =====================================================================================
 tier = "operator"
 description = "RealChute in a recorded flight (todo REALCHUTE-SUPPORT): B1's pad hop on modded-realchute, whose Mk16 is a RealChute canopy; the recorder writes its semi and full events by canopy index, the scene exit commits the hop, and the rewatch ghost opens the same canopy."
@@ -78,7 +93,9 @@ chuteFullDeployAltMeters = 1400
 landedSituations      = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds  = 90
 coastTimeoutSeconds   = 180
-descentTimeoutSeconds = 600
+descentTimeoutSeconds = 360
+# kRPC's own deploy does nothing on a RealChute part (flight 1).
+chuteByStaging        = true
 
 [dimensionsCovered]
 
