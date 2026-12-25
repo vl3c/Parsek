@@ -31,7 +31,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - The start station is asked at the launch too: with less than the stops have room for, the ship stays home (rules file, "start station empty").
 - The ship of a held launch is not drawn in any scene (design 10.4), and the countdown passes over its dock. "Send once" to a full station pauses at the launch instead of days later.
 - In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
-- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22, and the lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Flights owed, same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
+- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22, and the lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59; 2026-12-25 with the same lines as before: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24. Flights owed, same lines expected: IR-6b, LSD-8.
 
 ## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
 
