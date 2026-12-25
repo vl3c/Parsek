@@ -5,8 +5,8 @@ tier = "operator"
 # A LOOPED FLIGHT FROM KERBIN'S GROUND DOCKS WITH THE REAL STATION ROUND KERBIN AND THEN WITH THE REAL ONE ROUND THE MUN,
 # TWO LAUNCHES RUNNING.
 # AUTHORED 2026-12-25 (todo MOON-TURN). First flight 2026-12-25_1024 red: four docks exact, but on the map the ship was
-# drawn behind by the whole longer coast once its wait was over, 186 and 96 km at the edge of the Mun. Fixed; not flown
-# again yet. Flown dry by `ReplayLaneSpecTests`.
+# drawn behind by the whole longer coast once its wait was over, 186 and 96 km at the edge of the Mun. Fixed; green on its
+# second flight (2026-12-25_1056, 626 s). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ship leaves when the station round Kerbin passes over the launch
 # site as it did, the arrival is timed to the station round the Mun, and what does not fit is waited out in the round,
