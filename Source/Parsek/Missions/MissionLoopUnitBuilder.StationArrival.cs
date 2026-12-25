@@ -16,7 +16,7 @@ namespace Parsek
         /// for: a flight with a second station (its start) names neither or the other in the extraction. A loop whose
         /// station was moved or lost keeps its launches and arrives where the recording has the station
         /// (<see cref="StationsAsFlown"/>); a supply route is not timed to one that is not where the flight met it, and holds
-        /// (<see cref="KeepReading"/>). A flight that also comes down there past a station no turn over the ground follows
+        /// (<see cref="KeepReading"/>), except one that waits docked there (<see cref="TryReadAsRecorded"/>). A flight that also comes down there past a station no turn over the ground follows
         /// (<see cref="LeavesNoTurnToTheGround"/>) and every other flight are untouched. Changes the request, not the lists it was made with.
         /// </summary>
         private static void TimeToTheStationAtTheTarget(ref LaunchPlanRequest request)
@@ -30,8 +30,12 @@ namespace Parsek
             // What the moon leaves of the reading is settled with the launches (WaitsDockedForItsMoon).
             if (moon == null || !timed)
                 KeepReading(request, read);
-            if (moon != null && !timed)
-                return;
+            if (!timed && (moon != null || TryFindNextStop(request, read, out _, out _, out _)))
+            {
+                timed = TryReadAsRecorded(ref request, ref read);
+                if (moon != null && !timed)
+                    return;
+            }
             if (timed && LeavesNoTurnToTheGround(request, read, out string why))
             {
                 if (!SuppressLogging)
@@ -74,10 +78,33 @@ namespace Parsek
         // flight docks with more than one, this one is what it is rebuilt by and holds for.
         private static void KeepReading(in LaunchPlanRequest request, in StationLockResult read)
         {
-            if (request.Settings.ReadsStationsAsFlown || request.StationLock.HaveMeeting)
+            if (request.Settings.ReadsStationsAsFlown || request.StationLock.HaveMeeting || read.AsRecorded)
                 return;
             StationLockMemo.Remember(request.Mission.Id, read);
             StationLoopCancel.ObserveRouteBacking(request.Mission, read, request.Committed);
+        }
+
+        // A supply route that waits docked there holds while the station is away, and goes on by the recorded one: a clock
+        // without the wait would take the ship docked there now ahead by the rest of it, and hand its cargo over that early.
+        private static bool TryReadAsRecorded(ref LaunchPlanRequest request, ref StationLockResult read)
+        {
+            if (request.Settings.ReadsStationsAsFlown || !read.LiveRead)
+                return false;
+            LaunchPlanRequest held = WithStationsInTheirRecordedPlace(request);
+            held.StationLock = default(StationLockResult);
+            if (!TryReadStationAtTarget(held, out StationLockResult recorded) || recorded.Match.Class != StationOrbitClass.Match)
+                return false;
+            request.Bodies = held.Bodies;
+            read = recorded;
+            return true;
+        }
+
+        private static LaunchPlanRequest WithStationsInTheirRecordedPlace(LaunchPlanRequest request)
+        {
+            if (!(request.Bodies is StationsAsFlown))
+                request.Bodies = (IBodyInfo)StationsAsFlown.InPlaceOf(
+                    request.Mission, request.Tree, request.ReadTrip ?? request.Trip, request.MemberWindowByIndex, request.Committed, request.Bodies);
+            return request;
         }
 
         // The air and the ground turn about the planet's pole alone, so a flight that goes through both cannot follow a
@@ -269,8 +296,8 @@ namespace Parsek
         /// <summary>
         /// The second station round the target, where the flight goes on to it from the one it is timed to
         /// (<see cref="StationMetNext"/>), with its live reading and the undock before it; null for a flight that does not,
-        /// comes back to the first one after it, or comes to one that is not in its place (a supply route holds then) or
-        /// goes round as no turn about the planet's pole follows.
+        /// comes back to the first one after it, or comes to one that goes round as no turn about the planet's pole follows. A
+        /// supply route holds while that one is not in its place, and is timed to its recorded one (<see cref="TryReadAsRecorded"/>).
         /// </summary>
         private static StationMetNext ReadNextStationThere(
             in LaunchPlanRequest request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string reason)
@@ -278,28 +305,17 @@ namespace Parsek
             read = default(StationLockResult);
             undockUT = double.NaN;
             StationLockResult first = request.TargetStation;
-            MissionTrip trip = request.Trip ?? request.ReadTrip;
-            if (!TryFindStay(request, first, out stay))
-            {
-                reason = null;
+            if (!TryFindNextStop(request, first, out stay, out MissionTripStop to, out reason))
                 return null;
-            }
-            int next = trip.Stops.IndexOf(stay) + 1;
-            uint here = stay.StationPid;
-            reason = null;
-            if (next >= trip.Stops.Count || trip.Stops[next].OnGround || trip.Stops[next].StationPid == here)
-                return null;
-            MissionTripStop to = trip.Stops[next];
             undockUT = stay.UndockUT;
-            if (!(undockUT <= to.DockUT) || trip.Stops.FindIndex(next, s => s.StationPid == here) >= 0)
+            StationLockFocus focus = (request.Trip ?? request.ReadTrip).FocusAt(to.DockUT);
+            LaunchPlanRequest by = request;
+            read = ReadNext(by, focus);
+            if (read.HaveMeeting && read.LiveRead && read.Match.Class != StationOrbitClass.Match && !request.Settings.ReadsStationsAsFlown)
             {
-                reason = "the flight comes back to the first station after it";
-                return null;
+                by = WithStationsInTheirRecordedPlace(request);
+                read = ReadNext(by, focus);
             }
-            StationLockFocus focus = trip.FocusAt(to.DockUT);
-            read = !focus.IsSet ? read : StationOriginLock.ReadDock(
-                focus, "the dock at the second station did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed,
-                (IStationGeometrySource)request.Bodies);
             // Another planet's is a tour's to meet.
             if (!read.HaveMeeting || read.Meeting.BodyName != first.Meeting.BodyName || StationLoopCancel.IsGroundMeeting(read.Candidate))
                 return null;
@@ -308,7 +324,7 @@ namespace Parsek
                 reason = "the second station is " + read.Match.Class;
                 return null;
             }
-            StationLap lap = LapToTurnTo(request, read, true);
+            StationLap lap = LapToTurnTo(by, read, true);
             if (!(lap?.MissShare <= StationLap.MaxMissShare))
             {
                 reason = "no turn about the pole follows the second station";
@@ -322,6 +338,32 @@ namespace Parsek
                 Lap = lap,
                 LateSeconds = -read.Match.BiasSeconds,
             };
+        }
+
+        private static StationLockResult ReadNext(in LaunchPlanRequest request, StationLockFocus focus)
+            => !focus.IsSet ? default(StationLockResult) : StationOriginLock.ReadDock(
+                focus, "the dock at the second station did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed,
+                (IStationGeometrySource)request.Bodies);
+
+        // The stop after the stay at `first`, at another station in orbit; false, with a reason, for a flight that comes back
+        // to the first one after it.
+        private static bool TryFindNextStop(
+            in LaunchPlanRequest request, in StationLockResult first, out MissionTripStop stay, out MissionTripStop to, out string reason)
+        {
+            reason = null;
+            to = null;
+            if (!TryFindStay(request, first, out stay))
+                return false;
+            List<MissionTripStop> stops = (request.Trip ?? request.ReadTrip).Stops;
+            int next = stops.IndexOf(stay) + 1;
+            uint here = stay.StationPid;
+            if (next >= stops.Count || stops[next].OnGround || stops[next].StationPid == here)
+                return false;
+            to = stops[next];
+            if (stay.UndockUT <= to.DockUT && stops.FindIndex(next, s => s.StationPid == here) < 0)
+                return true;
+            reason = "the flight comes back to the first station after it";
+            return false;
         }
 
         // The same with the wait docked at the first one for it; null, with one log line, when no launch can wait for it. The
