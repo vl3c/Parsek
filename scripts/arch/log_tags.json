@@ -1786,15 +1786,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 257,
+    "VERBOSE": 258,
     "WARN": 24
    },
    "modules": {
-    "Ghost": 286,
+    "Ghost": 287,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 288
+   "sites": 289
   },
   "GhostWarpFx": {
    "levels": {
@@ -3017,7 +3017,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 60,
+    "INFO": 65,
     "VERBOSE": 21,
     "WARN": 3
    },
@@ -3025,10 +3025,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 46,
+    "Missions": 51,
     "Reaim": 22
    },
-   "sites": 84
+   "sites": 89
   },
   "ReaimArrival": {
    "levels": {
@@ -3851,15 +3851,15 @@
   },
   "StationApproach": {
    "levels": {
-    "INFO": 10,
+    "INFO": 11,
     "VERBOSE": 8
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 8,
-    "Missions": 7
+    "Missions": 8
    },
-   "sites": 18
+   "sites": 19
   },
   "StockPoolReference": {
    "levels": {
@@ -4457,7 +4457,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13214,
+  "sites": 13221,
   "tags": 379
  }
 }

@@ -34,12 +34,12 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md): FXC-1's answers hold. Budget 1800 s for the modded boot.
 #
-# AUTHORED 2026-12-24, NOT YET GREEN (two flights: `_0231` INVALID, the wait above; `_0256` red on
+# LIVE-PROVEN 2026-12-25 (`2026-12-25_0346`, 764 s; before it `_0231` INVALID, the wait above; `_0256` red on
 # FXC-1's near ghost line, which 25x does not reach).
 # =====================================================================================
-description = "AUTHORED 2026-12-24, NOT YET GREEN (todo FIREFLY-ON-GHOSTS): FXC-1's steep Kerbin entry on an install with Firefly, the real probe against its replay at 8 marks with a picture of the smoke trail from 900 m, then the same entry watched at 25x (pictures report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo FIREFLY-ON-GHOSTS): FXC-1's steep Kerbin entry on an install with Firefly, the real probe against its replay at 8 marks with a picture of the smoke trail from 900 m, then the same entry watched at 25x (pictures report-only)."
 instanceProfile = "modded-bluedog"
-tags = ["screenshots", "ghost-visual", "reentry", "part-parity", "modded-bluedog", "pending-flight"]
+tags = ["screenshots", "ghost-visual", "reentry", "part-parity", "modded-bluedog", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"
