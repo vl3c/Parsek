@@ -196,6 +196,31 @@ namespace Parsek.Tests
                 positioner.DrawnPosition.ToString());
         }
 
+        // catches: a load onto the station minutes before the dock. The ship's model takes some frames to build, and the first
+        // reading that failed left the ship 9 km from the station until its next launch (IR-16, 2026-12-25_0211).
+        [Fact]
+        public void Reanchored_AFrameWithoutAPose_DoesNotLoseTheStation()
+        {
+            var positioner = new FakeStationPositioner
+            {
+                LiveStationPosition = new Vector3d(500.0, 0.0, 0.0),
+                OrdinaryPosition = new Vector3d(-800.0, 0.0, 0.0),
+                PoseNotReadYet = true,
+            };
+            LoopStationApproachPlan plan = ReanchoredEnginePlan();
+            Assert.True(UnitSet(BiasedSchedule(), plan).TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), plan));
+            MockTrajectory carrier = InTreeAnchoredCarrier();
+            Assert.True(DrawCarrier(engine, carrier, unit, 1175.0, out _));
+            Assert.False(engine.StationApproachRuntimeForTesting["carrier"].StationLost);
+            Assert.DoesNotContain(ApproachLines(), l => l.Contains("station lost mid-cycle"));
+
+            positioner.PoseNotReadYet = false;
+            Assert.True(DrawCarrier(engine, carrier, unit, 1199.9, out _));
+            Assert.Equal(1.0, positioner.ReanchoredDraws[positioner.ReanchoredDraws.Count - 1].Weight);
+            Assert.True((positioner.DrawnPosition - positioner.LiveStationPosition - PortOffset).magnitude < 0.5, positioner.DrawnPosition.ToString());
+        }
+
         // Fails if: a re-anchored final frame past the run's last piece (it may end up to 1 s
         // before the dock) falls back to the ordinary draw against the vessel the run was
         // recorded on, leaving the live station's port in the last second before the dock.
