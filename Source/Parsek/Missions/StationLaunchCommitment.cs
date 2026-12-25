@@ -81,6 +81,9 @@ namespace Parsek
             /// <summary>The settings and drawn recordings it was built from.</summary>
             public string Flight;
             public GhostPlaybackLogic.LoopUnit Unit;
+            /// <summary>The same loop on its own clock, before its stations made it finish a run: what the further
+            /// ships of the flight are counted from (<c>MissionLoopUnitBuilder.AddShips</c>).</summary>
+            public GhostPlaybackLogic.LoopUnit OwnClock;
             /// <summary>The stations it was built on as recorded (<see cref="StationsAsFlown"/>).</summary>
             public uint[] StationsAsRecorded;
             /// <summary>No launch stands before this; 0 while its clock never changed.</summary>
@@ -94,6 +97,10 @@ namespace Parsek
         /// <summary>The loop's last build, null when it was another flight or there was none.</summary>
         internal static LoopRun RunOf(string missionId, string flight)
             => missionId != null && runs.TryGetValue(missionId, out LoopRun run) && run.Flight == flight ? run : null;
+
+        /// <summary><see cref="LoopRun.OwnClock"/> of the loop's last build, <paramref name="unit"/> where none was kept.</summary>
+        internal static GhostPlaybackLogic.LoopUnit OwnClockOf(string missionId, in GhostPlaybackLogic.LoopUnit unit)
+            => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run.OwnClock : unit;
 
         internal static void KeepRun(string missionId, LoopRun run)
         {
