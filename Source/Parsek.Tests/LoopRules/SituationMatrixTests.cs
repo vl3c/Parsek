@@ -117,7 +117,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "jool-vall-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "jool-tylo-recorded").Meets(),
-            Row(Situations.PlanetToFarMoon, Loop, "jool-bop-recorded").Gap(S5Waits, EdgeWait(3.37e5)),
+            Row(Situations.PlanetToFarMoon, Loop, "jool-bop-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "jool-pol-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-bop-recorded").Gap(ArrivalTurn, EdgeJump(97.7), Seen(5)).Gap(S7, EdgeJump(97.7)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-tour-recorded").Gap(ArrivalTurn, EdgeJump(1.01), Seen(80)).Gap(S5Waits, EdgeWait(2.11e5)),

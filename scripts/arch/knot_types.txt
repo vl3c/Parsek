@@ -469,9 +469,9 @@ SessionSuppressionState                 core
 SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
+ShipInTheAir                            cut 4
 ShipPlan                                core
 ShipUnits                               cut 1
-ShipInTheAir                            cut 4
 SidecarVersionResolution                core
 SlotInteractionSeal                     core
 SmoothingPipeline                       core
