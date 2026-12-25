@@ -33,7 +33,7 @@ namespace Parsek
         internal static double ResolveLaunchCutShiftSeconds(
             in LoopUnit unit, double loopUT, long cycle, int index = -1)
         {
-            LaunchCutClock cut = unit.LaunchCutForCycle(cycle)?.ForIndex(index);
+            LaunchCutClock cut = unit.LaunchCutForCycle(cycle, index);
             return cut != null ? cut.ShiftAt(loopUT) : 0.0;
         }
 
@@ -203,8 +203,8 @@ namespace Parsek
                 return null;
             if (units.TryGetUnitForMember(index, out LoopUnit unit)
                 || (loopSyncParentIdx >= 0 && units.TryGetUnitForMember(loopSyncParentIdx, out unit)))
-                return (liveUT != null && unit.LaunchCutVariesByCycle
-                    ? unit.LaunchCutAt(liveUT()) : unit.LaunchCut)?.ForIndex(index);
+                return liveUT != null && unit.LaunchCutVariesByCycle
+                    ? unit.LaunchCutAt(liveUT(), index) : unit.LaunchCutOf(index);
             return null;
         }
 
@@ -236,7 +236,7 @@ namespace Parsek
             GhostPlaybackState state, LaunchCutClock unstampedCut, double playbackUT)
         {
             LaunchCutClock cut = state != null ? state.launchCut : unstampedCut;
-            if (cut != null)
+            if (cut != null && !cut.ShiftsNothing)
                 return cut.ShiftAt(playbackUT);
             return state != null ? state.bodyFixedShiftSeconds : 0.0;
         }

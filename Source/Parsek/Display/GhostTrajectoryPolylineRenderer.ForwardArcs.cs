@@ -779,12 +779,13 @@ namespace Parsek.Display
                 }
             }
             if (headMember >= 0)
-                candidates.Add(new MapGroupCandidate(members[headMember].rec.TreeId, members[headMember].rec.RecordingId));
+                candidates.Add(new MapGroupCandidate(
+                    members[headMember].rec.TreeId, ShipRowId.Recorded(members[headMember].rec.RecordingId)));
             for (int mi = 0; mi < n; mi++)
             {
                 Recording rec = members[mi].rec;
                 if (mi == headMember || rec == null) continue;
-                candidates.Add(new MapGroupCandidate(rec.TreeId, rec.RecordingId));
+                candidates.Add(new MapGroupCandidate(rec.TreeId, ShipRowId.Recorded(rec.RecordingId)));
             }
         }
 

@@ -640,9 +640,10 @@ namespace Parsek
             recording = null;
             if (traj == null || string.IsNullOrWhiteSpace(traj.RecordingId))
                 return false;
+            string recordingId = ShipRowId.Recorded(traj.RecordingId);
 
             if (PendingTreeSlot.HasPendingTree
-                && TryFindRecordingInTree(PendingTreeSlot.PendingTree, traj.RecordingId, out recording))
+                && TryFindRecordingInTree(PendingTreeSlot.PendingTree, recordingId, out recording))
             {
                 tree = PendingTreeSlot.PendingTree;
                 return true;
@@ -653,7 +654,7 @@ namespace Parsek
             {
                 for (int i = 0; i < committedTrees.Count; i++)
                 {
-                    if (TryFindRecordingInTree(committedTrees[i], traj.RecordingId, out recording))
+                    if (TryFindRecordingInTree(committedTrees[i], recordingId, out recording))
                     {
                         tree = committedTrees[i];
                         return true;

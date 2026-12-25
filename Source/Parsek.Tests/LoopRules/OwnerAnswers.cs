@@ -31,8 +31,11 @@ namespace Parsek.Tests.LoopRules
         internal const double FlightTimeShare = 0.20;
         internal const int MostShips = 20;
 
-        internal static SortedDictionary<OwnerAnswer, double> Judge(LoopFlight f, AuditResult audit)
+        /// <param name="everyLaunch">The launches of the whole flight, when the audit holds one ship of several.</param>
+        internal static SortedDictionary<OwnerAnswer, double> Judge(LoopFlight f, AuditResult audit, List<AuditLaunch> everyLaunch = null)
         {
+            bool counted = everyLaunch != null;
+            everyLaunch = everyLaunch ?? audit.Launches;
             var broken = new SortedDictionary<OwnerAnswer, double>();
             void Break(OwnerAnswer answer, double size)
             {
@@ -69,11 +72,12 @@ namespace Parsek.Tests.LoopRules
             // Of one trip alone the windows are its two planets'; two trips, or a pass on the way, have clocks of their own.
             double window = trips.Count == 1
                 ? TransferWindowMath.SynodicPeriodSeconds(world.Bodies.OrbitPeriod(trips[0].From), world.Bodies.OrbitPeriod(trips[0].To)) : double.NaN;
-            for (int i = 1; i < audit.Launches.Count; i++)
+            for (int i = 1; i < everyLaunch.Count; i++)
             {
-                AuditLaunch a = audit.Launches[i - 1];
-                double spacing = audit.Launches[i].LaunchUT - a.LaunchUT, takes = a.EndUT - a.LaunchUT;
-                double ships = Math.Ceiling((takes - 1.0) / spacing);
+                AuditLaunch a = everyLaunch[i - 1];
+                double spacing = everyLaunch[i].LaunchUT - a.LaunchUT, takes = a.EndUT - a.LaunchUT;
+                // Several ships leave at uneven gaps where every second or third window is flown, so they are counted one by one.
+                double ships = counted ? everyLaunch.Take(i).Count(b => b.EndUT - 1.0 > a.LaunchUT) : Math.Ceiling((takes - 1.0) / spacing);
                 if (f.Route != null && trips.Count == 0 && ships > 1.0)
                     Break(OwnerAnswer.OneShip, ships);
                 if (ships > MostShips)
@@ -89,7 +93,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Whether the launch flies the path its window chose, and that path is one the answer allows (G7): within 20%,
         /// or the nearest to it that is not too dear. On top of the path a ship that lands comes up to one day of the
         /// target later, so that the place it lands on has turned to where it was, and one that goes on to a moon of the target up
-        /// to one lap of that moon.</summary>
+        /// to one lap of that moon. One timed to a real station there comes up to the time later that brings the station, or the
+        /// station and the landing place together, round again.</summary>
         private static bool IsTheWindowsPath(LoopFlight f, AuditResult audit, long launch, string from, string to, double longer)
         {
             ReaimMissionPlan? plan = f.Unit.ReaimPlan;
@@ -100,6 +105,8 @@ namespace Parsek.Tests.LoopRules
             double turn = longer - path.FlightTimeChangeSeconds, most = Math.Abs(f.World[to].rotationPeriod);
             foreach (LoopEvent e in audit.Events.Where(e => e.Kind == LoopEventKind.Edge && e.Entering && f.World.ParentOf(e.Body) == to))
                 most = Math.Max(most, f.World.Bodies.OrbitPeriod(e.Body));
+            if (plan.Value.ArrivalStationPid != 0)
+                most = Math.Max(most, f.Unit.ArrivalAlignPeriodSeconds);
             if (turn < -1.0 || turn > most + 1.0)
                 return false;
             return path.Kind == WindowPathKind.NearestAffordable ? path.Cost <= path.Allowed

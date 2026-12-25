@@ -68,7 +68,7 @@ namespace Parsek
             if (traj == null || units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
                 return null;
             double nowUT = Planetarium.GetUniversalTime();
-            shadowSections = GhostPlaybackLogic.HasCircledAwayFromStation(index, traj, nowUT, playbackUT, units);
+            shadowSections = GhostPlaybackLogic.DrawsFromOwnSamples(index, traj, nowUT, playbackUT, units);
             // Asked whatever that answer is, as the draw asks it (GhostPlaybackEngine.SetCirclingScope): a ship
             // that circles inside its approach to a station has not circled away from one.
             return GhostPlaybackLogic.TryGetCirclingOrbit(

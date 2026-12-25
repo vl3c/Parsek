@@ -26,7 +26,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - The game builds every loop and route with `ParsekSettings.LandingBodyAlignmentMode` (Loose). `LoopFlight` builds with the builder's own default (Tight), so rows of flights that LAND on a body they travel to are read with too little slack for its ground.
 - Measured by switching it (`LoopFlight.Mode`): 9 of about 4,700 cases read differently, all with a landing. In the game's mode launch 2 of `duna-station-landing-recorded` waits 92,219 s at Duna's edge (row: 4,460) and launch 3 of `kerbin-ground-duna-station-base` 113,242 s; `minmus-station-mun-base` and `kerbin-station-minmus-base` leave rarely (430 and 363 years apart); `eeloo-ground-slate-landing` reaches Slate 0.35 of its sphere off (row: 0.02); `tal-ground-polta-landing` is better than its row.
-- Fix: `LoopFlight.Mode` takes the game's mode by default, the nine rows are re-measured, and each row that is worse is looked at as a fault of the game. The dry flights of the route lanes (`RouteTimelineLaneTests`) and the looped lanes (`ReplayLaneModel`) already use it.
+- The two Duna faults are FIXED with LOOP-STATIONS-OF-TWO-PLANETS (2026-12-25): in the game's mode the wait at the edge is made for the station and the ground together, and such a flight was never asked whether its way in can be turned to both (`MissionLoopUnitBuilder.HoldForTheStationAlone`). `StationsOfOtherPlanetsTests.DownFromAStation_InTheGamesLandingMode...` reads five such flights in the game's mode. Still different: the two bases on the Mun and Minmus, Slate and Polta.
+- Fix: `LoopFlight.Mode` takes the game's mode by default, the other rows are re-measured, and each row that is worse is looked at as a fault of the game. The dry flights of the route lanes (`RouteTimelineLaneTests`) and the looped lanes (`ReplayLaneModel`) already use it.
 
 ## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6); supply routes, medium; computed with the production tick, no flight yet]
 
@@ -38,6 +39,26 @@ When referencing prior item numbers from source comments or plans, consult the r
 - The ship of a held launch is not drawn in any scene (design 10.4), and the countdown passes over its dock. "Send once" to a full station pauses at the launch instead of days later.
 - In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
 - Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Flights owed. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
+
+---
+
+## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28 and FFL-29 green 2026-12-25, FFL-30 owed on the fix of MAP-ICON-ON-THE-RECORDED-TAIL]
+
+- Before: a flight longer than the time between two transfer windows left at every 2nd (Dres), 3rd (Jool) or 5th (Eeloo) window, with one ship at a time. Owner, 2026-12-24: one ship for each window, at most 20 of one flight at once, only for trips from one planet to another.
+- Loops: BUILT. Every further ship is a loop unit of its own on rows of its own after the committed ones (`MissionLoopUnitBuilder.Ships.cs`, `PlaybackRows`, `docs/dev/plans/plan-ships-at-every-window.md`). A ship whose build disagrees leaves the flight with one ship and a `keeps ONE ship` line. The flight matrix judges the recorded, the second and the last ship of every looped flight.
+- Cost, measured on the cloud machine with 18 ships of 12 rows each: about 0.5 ms for a pass of the loop clock over all rows, about 0.4 s for a rebuild of the units (switching the loop on or changing it, a commit). FFL-30 (a made-up flight from Moho to Eeloo, 19 ships of 7 rows) reads the frame times in the game.
+- Waits seen in FFL-30 (6.05 s at the switch-on, 4.89 s at a jump), FIXED 2026-12-25: a start from the ground of a slowly turning planet (Moho) asks each launch for 31 hours, about 0.33 s for each ship, and 19 ships overflowed the 512 kept answers, so every build of the units solved them all again. Room for 8,192 now, and a window that cannot have left yet is not worked out. A build after the first takes 0.05 s (`LoopShipsTests.TheMadeUpFlightToEeloo_HasTheMostShipsUnderWay`).
+- OPEN, small: the first build of such a loop in a session still takes about 0.33 s for each ship (6 s for the 19 of the made-up flight), and the Missions window's next launch as much again once. Starts from Kerbin do not ask this: 5 ships to Eeloo build in 0.01 s, their first windows in 0.1 s.
+- FFL-29's red frame, FIXED 2026-12-25: in the frame a marker is placed the Director has no seed yet, and the faithful map check then measured the low orbit its window had turned by 153 degrees against the recorded one. It now asks the map for the launch's own orbit (`GhostMapPresence.TryGetOwnLegOfTheLaunch`). The picture was right.
+- A loop that changed its timing while a run was under way: a further ship on its window's own path could leave up to 23 days before the hand-over and appear in the middle of its flight. FIXED 2026-12-25, it leaves at its next window (`LoopThatRanBefore_NoShipLeavesEarlyOnItsWindowsOwnPath`).
+- A real station at the other planet that was moved or is gone: every ship flies to the recorded one, like the recorded ship (`StationsAsFlown`, `TourShipsTests.EveryShipToAMovedStation_FliesToTheRecordedOne`).
+- A real station at the other planet that stands a little later or earlier on its orbit (every docking shifts it): each ship on its way finishes its own run, then leaves again at its own window (`MissionLoopUnitBuilder.TryBuildShip`, `FinishesItsRun`, `StationsOfOtherPlanetsTests.AStationThatIsLaterOnItsOrbit_EveryShipOnItsWayFinishesItsRun`). Before 2026-12-25 only the recorded ship did, and the others were gone until its flight was over. A flight merged after such a shift moves the further ships' rows, and the kept runs with them (`LoopUnit.WithRowsMoved`).
+- OPEN, one made-up flight (`minmus-station-bop-station`): on the window of its fourth ship no turn is found, so the ship leaves on whole orbits of Minmus while its station stands on the other side of it, and steps 158 km just after the undock. Same cause as that flight's step at Jool's edge (`LOOP-STATIONS-OF-TWO-PLANETS`).
+- Left as it is: a flight past several planets keeps one ship, because each of its launches is searched for by itself and has no fixed window.
+- OPEN: routes. The route clock, its cycle ids and `RouteLaunchGate.ShowsNoShip` know one ship (part 2 of the plan).
+- Owed flights: FFL-30 on the fix of MAP-ICON-ON-THE-RECORDED-TAIL, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+
+---
 
 ## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
 
@@ -68,6 +89,57 @@ When referencing prior item numbers from source comments or plans, consult the r
 - BUILT 2026-12-24, the last coast before a dock ends where and when its station is, for loops and routes (`StationApproachCoast`, plan 4.3 item 7). Before, a launch that fits its station within seconds let the ship slide the rest, or run out of time: 52 to 236 m short of the port when the run said docked, up to 15 km beside a stretched orbit (LSD-2). Each launch aims the coast before the approach (an earlier one too when the last is too short, at most four) at the station's place at that second; what was flown between the coast and the dock moves along with the station. At most 100 m/s for all of it, never lower than the recorded coast or the air, and only from the last parting of the ship on; otherwise the approach takes up the rest as before (log `coast to the station: ...`). Of the 17 flights of the situation tables it touches, 13 dock with no miss and 1 keeps 50 m, the recording's own offset.
 - OPEN, small: a second or third dock of a launch with laps added on the way is not aimed (`kerbin-ground-two-stations` 52 m, 5.4 s early; `kerbin-station-long-stay` 143 m, 10 s early).
 - Flown green 2026-12-24: LSD-1, LSD-2, LSD-3, LSD-9, LSD-13 and the new LSD-23. On to a third station has no lane: the stations of `station-trio-recorded` line up too rarely.
+
+---
+
+## LOOP-STATIONS-OF-TWO-PLANETS: looped missions and supply routes between planets leave and meet the real stations [FILED and BUILT 2026-12-24, plan-one-launch-planner.md step 5, item 2 of 4.3; mission loops and supply routes, high; PARTLY BUILT, one lane flown]
+
+- What the player saw: a looped ship from a station round Kerbin to one round Duna left from an empty place, waited at Duna's edge and docked with a station up to 1,007 km away.
+- Now: it leaves the real station less than one lap from the window, and arrives up to one lap of the other station later, its whole way in turned to where that one is (`docs/parsek-missions-design.md` 7.5, "A station at either end"; `Reaim/LaunchStation.cs`, `Reaim/StationLap.cs`, `Reaim/OrbitArrivalTurn.StationArrival.cs`, `Missions/StationApproachGuide.cs`). Also from a station round the Mun or Minmus.
+- Still at the edge of the other planet, or not timed:
+  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
+  - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
+  - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
+  - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
+- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). Owed: a new flight of IR-18.
+
+---
+
+## LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING: a looped ship that brakes in the air of another planet and then docks there passes 1.1 km beside the station [FILED 2026-12-25 from FFL-36's first flight `2026-12-25_0259`, with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+
+- Seen on a made-up flight whose recording holds no station beside the ship. The timing is right and both edges are clean; the last stretch does not take the ship onto the live station: `dock reached ... ghostToStation=1096.65m recorded=n/a`, `handOverGap=n/a` on every frame, though the plan says `mode=LiveApproach` and has a hand-over.
+- The same kind of flight without the air braking (FFL-35, FFL-34) docks at 0.00 m.
+- Before LOOP-STATIONS-OF-TWO-PLANETS such a ship missed the station by up to 837 km.
+- Owed with the fix: FFL-36 again, its landing watched from the pad.
+
+---
+
+## LOOP-MAP-MARKER-OFF-A-GUIDED-WAY-IN: near a station of another planet that the recording did not see, the map shows the looped ship up to 12 km from where it is drawn [FILED 2026-12-25 from `MarkerMatrixTests` with LOOP-STATIONS-OF-TWO-PLANETS; map view and Tracking Station, low; OPEN]
+
+- Only for the last quarter of a lap before the dock (about 15 minutes at Duna), and only when the recording holds no station beside the ship. In flight the ship is led onto the real station (`StationApproachGuide`); the map's line, icon and marker stay on the ship's own turned orbit and end at the dock.
+- `BesideStationPaths` moves recorded samples, but most of such a way in is a coast, which the map draws as an orbit. Moving the few samples between the coasts alone would make the marker step 10 km there and back, so nothing is moved.
+- Fix: a coast on a guided way in is drawn from samples made for it, placed along the live station's orbit as the flight scene places the ship.
+
+---
+
+## LOOP-TILTED-STATION-THEN-GROUND: a looped flight that docks at another planet's tilted or stretched station and then lands there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+
+- The station has to be tilted by more than about 2 degrees, or its orbit stretched by more than about 2.5%. The landing place goes round the planet's pole and the station round its own orbit's normal, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight keeps the timing it had before stations were met: it lands on its place, and docks beside the real station or jumps at the planet's edge.
+- A station that goes round nearly in step with the ground (the first turn takes more than 4 laps) is refused the same way.
+- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (plan-one-launch-planner.md step 5.6 builds that wait).
+
+---
+
+## LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+
+- Such a flight (`duna-station-ike-recorded`, the made-up `kerbin-duna-station-ike-base-duna-station`) keeps its earlier timing (`MissionLoopUnitBuilder.GoesToAMoonOf`): turned to the station, it would leave for a moon that stands elsewhere.
+- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (step 5.6 of the plan).
+
+---
+
+## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station of another planet drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
+
+- On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spreads it over the recorded stretch beside the station, which is short. Same cure as LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP.
 
 ---
 
@@ -150,7 +222,7 @@ Fix: one check at startup per supported mod that finds its assembly and logs one
 - Fixed with it: a fast trip on a path that leaves the Sun (`jool-fast-trip-recorded`, TOF-2) lost its path on three launches of five and stepped 96 to 255 spheres at Kerbin's edge. Such a path is kept now.
 - Fixed with it: a loop switched on between a window's average day and that window's own launch waited for the next window.
 - Harness: RC-HOLD of the render check cannot tell a longer flight from a wait, so it counts a unit with own paths as not judged (`hold-window-paths`).
-- OPEN, these keep the recorded time at the average window, each with one log line (`... on the even step reason=...`): a start on a moon; a burn or a stop round the Sun; a landing timed from a parking orbit round the target; a flight against the planets or over one lap round the Sun; no room between two launches.
+- OPEN, these keep the recorded time at the average window, each with one log line (`... on the even step reason=...`): a start on a moon or at a station round the planet it leaves (`starts-at-a-moon` for both, they share the launch's timing); a burn or a stop round the Sun; a landing timed from a parking orbit round the target; a flight against the planets or over one lap round the Sun; no room between two launches.
 - Fixed after it: a window with no affordable path in its room flew the cheapest path of any flight time, up to 48% off the recorded one (KiKi and Archae of Minor Planets Expansion). It keeps within 20% now. Of the stock and Outer Planets test flights only the seventh launch of `moho-orbit-recorded` moves.
 - OPEN, a long trip that starts again soon after it ends has only days to leave in, so its path can cost far more than the recorded one (home from Lint Mikey: 2.55 times on the first launch), and a few windows have no path at all and fly the recorded one (Geito). One more window between two launches would close both.
 - OPEN, a stage left round the Sun stands still while a longer flight holds the clock.
@@ -599,7 +671,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - Fixed on the way: a ship let go round Tal that leaves it after the others was taken for one that comes in to Wal from outside, so the whole flight was not aimed (`MoonTrip.ReadNear`); and the crossing census read a moon's edge at the next frame when the recorder's one-frame hole lies there, not at the edge (`SeamCrossingTracker.IsReadAtMoonEdge`).
 - BUILT, from Tal to another planet: `ReaimClassifier.ClassifyMoonLaunch` reads the start one level deeper (`MoonLaunchShape.OuterMoon`; its planet is the outer moon's), and `MoonLaunchTiming` counts from two orbits (`MoonOrbits`): a launch is whole rounds of Tal after the first one, and among those within half a round of Wal from the best way home it takes the one that finds Wal nearest its place. `tal-ground-kerbin-orbit` was 306 spheres off at Kerbin; it now meets Kerbin on every launch and leaves Tal without a step.
 - BUILT, the way out from Tal: no turn follows two rounds, so each ship is aimed twice, from Tal's edge to Wal's and from there to Urlum's (`MoonLaunchAim.Around`, plan-reaim-moon-launch.md 17), at the launch where the two course changes together cost least (up to 12.4 and 6.2 m/s). Both edges had a step (0.55 and one sphere); now none is above 3 m. The search follows every low sample down: the times that suit both moons come once per round of Tal and are shorter than its step. A second ship that leaves Tal later is aimed too.
-- Supply routes at the bodies of the mod: a route between two stations round Tekto and one round Tal are computed and dock on every launch (`tekto-two-stations`, `tal-two-stations`). Lane OPM-2 flies the one round Tekto in the game (green `2026-12-24_1412`): two docks at the live station, the cargo counted. Lane OPM-3 flies one from Kerbin's launch pad to a station round Sarnus (`2026-12-25_0040`): two docks at the computed second, the cargo counted. From a station at another planet the ship docks where the target station is not, as with the stock planets (Jool to Sarnus 6,523 to 13,177 km off, Kerbin to Duna 318 to 824 km): gap `S5Real` of the matrices, step 5.2 of `plans/plan-one-launch-planner.md`. `OuterPlanetsStationDockTests.FromAStation_TheOtherStationIsNotWaitedFor` fails when that is built; lane OPM-4 (Jool to Sarnus) is written then.
+- Supply routes at the bodies of the mod: a route between two stations round Tekto and one round Tal are computed and dock on every launch (`tekto-two-stations`, `tal-two-stations`). Lane OPM-2 flies the one round Tekto in the game (green `2026-12-24_1412`): two docks at the live station, the cargo counted. Lane OPM-3 flies one from Kerbin's launch pad to a station round Sarnus (`2026-12-25_0040`): two docks at the computed second, the cargo counted. A route from a station at another planet docks at the real station too since LOOP-STATIONS-OF-TWO-PLANETS (`OuterPlanetsStationDockTests`; the ship was 318 to 13,177 km off); its lane, OPM-4 (Jool to Sarnus), is not written.
 - OPEN, a flight from Tal that also touched the ground or the air of Wal: it is not aimed and keeps the steps at both edges.
 - OPEN, a flight from a moon of one planet down to a moon of a moon of another: that end is refused (`air-or-ground-part-after-the-moon`), so it is not timed; no recorded or computed flight does it.
 - OPEN, a station round Wal met on the way out from Tal: not timed, and not refused either.

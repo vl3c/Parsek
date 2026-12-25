@@ -574,7 +574,9 @@ namespace Parsek.Tests.MapRender
         [InlineData(0.0, false, SeamCrossingTracker.VerdictClean)]
         [InlineData(0.0, true, SeamCrossingTracker.VerdictClean)]
         [InlineData(3e4, false, SeamCrossingTracker.VerdictJump)]
-        public void AReaimedChangeWithAStepInSpeed_IsReadWhereTheOrbitsMeet(double apart, bool frameBehind, string verdict)
+        [InlineData(0.0, false, SeamCrossingTracker.VerdictClean, 1.5e-8)] // a launch that arrives later, at the edge it leaves by
+        [InlineData(0.0, false, SeamCrossingTracker.VerdictJump, 5.0)]     // the clock stood
+        public void AReaimedChangeWithAStepInSpeed_IsReadWhereTheOrbitsMeet(double apart, bool frameBehind, string verdict, double lead = 0.0)
         {
             List<OrbitSegment> legs = FlyBy();
             OrbitSegment outbound = Leg(100, 200, "Kerbin", 5e6), transfer = Leg(200, 450, "Sun", 5e6 + 4e4 + apart);
@@ -584,6 +586,8 @@ namespace Parsek.Tests.MapRender
             a.Reaimed = b.Reaimed = true;
             a.Seed = outbound;
             b.Seed = transfer;
+            a.LeadSeconds = b.LeadSeconds = lead;
+            a.ArrivesLater = b.ArrivesLater = lead != 0.0;
             See(a);
             if (frameBehind)
             {

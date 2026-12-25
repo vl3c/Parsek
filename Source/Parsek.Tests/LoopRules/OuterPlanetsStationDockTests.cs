@@ -53,27 +53,18 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        // Lane OPM-3 flies the first.
+        // Lane OPM-3 flies the first, FFL-34 the last.
         [Theory]
         [InlineData("forged-opm-kerbin-ground-sarnus-station")]
         [InlineData("forged-opm-kerbin-ground-urlum-station")]
         [InlineData("forged-kerbin-ground-duna-station")]
-        public void FromTheGround_TheStationIsThere_OnEveryLaunch(string preset)
-        {
-            foreach (bool route in new[] { false, true })
-                Assert.All(Misses(preset, route), m => Assert.InRange(m, 0.0, 5.0));
-        }
-
-        // Gap S5Real (MatrixRow), open: the fix moves these into the test above. The route
-        // still delivers. When this fails, write lane OPM-4 (the flight from Jool).
-        [Theory]
         [InlineData("forged-opm-jool-station-sarnus-station")]
         [InlineData("forged-opm-kerbin-station-sarnus-station")]
         [InlineData("forged-kerbin-station-duna-station")]
-        public void FromAStation_TheOtherStationIsNotWaitedFor(string preset)
+        public void TheStationIsThere_OnEveryLaunch(string preset)
         {
             foreach (bool route in new[] { false, true })
-                Assert.All(Misses(preset, route), m => Assert.True(m > 1e5, m.ToString("R")));
+                Assert.All(Misses(preset, route), m => Assert.InRange(m, 0.0, 5.0));
         }
     }
 }

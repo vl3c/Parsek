@@ -58,7 +58,7 @@ namespace Parsek.Reaim
                 return CompanionReleasedBeforeArrival;
             if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf)))
                 return CompanionLeavesTarget;
-            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders))
+            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders, i.IsBesideItsStation))
                 return CompanionRelativeAnchor;
             if (HasUnrecordedCoastAfter(r, target, arr, refOf))
                 return CompanionCoastHole;
