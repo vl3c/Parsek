@@ -112,7 +112,9 @@ namespace Parsek.Tests.LoopRules
 
         internal void Check(MatrixRow row) => Check(row, row.Load, Launches);
 
-        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches)
+        /// <summary>Holds the flight to its row: every ship that is looked at, or the recorded ship alone, or the further ones
+        /// alone.</summary>
+        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches, bool recordedShip = true, bool furtherShips = true)
         {
             LoopFlight f = load(world);
             if (row.Refusal != null)
@@ -123,9 +125,12 @@ namespace Parsek.Tests.LoopRules
             }
             Assert.True(f.Refusal == null, row.Key + ": " + f.Refusal);
             // Of a flight that leaves at every window the second ship and the last are held to the row as well.
-            var ships = new List<LoopFlight> { f };
-            for (int ship = 1; ship < f.Ships; ship += Math.Max(1, f.Ships - 2))
+            var ships = new List<LoopFlight>();
+            if (recordedShip)
+                ships.Add(f);
+            for (int ship = 1; furtherShips && ship < f.Ships; ship += Math.Max(1, f.Ships - 2))
                 ships.Add(f.FurtherShip(ship));
+            Assert.NotEmpty(ships);
             var worst = new SortedDictionary<LoopRule, RuleBreak>();
             var answers = new SortedDictionary<OwnerAnswer, double>();
             List<AuditLaunch> everyLaunch = null;
