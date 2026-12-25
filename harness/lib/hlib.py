@@ -145,7 +145,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
-# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69 (todo
+# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
 # USI-FOUNDRIES-PARTS).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).

@@ -54,6 +54,25 @@ namespace Parsek.TestCommands
         /// spawn: it does not, its hold takes it the moment it is unpacked.</summary>
         internal const double HeldDescentMps = 0.0;
 
+        /// <summary>Where a sea case is held (metres above sea level): deep enough that the whole
+        /// part and its bubbles are under water, above the sea floor
+        /// <see cref="PartParityBurstPlan.FindWaterEastM"/> asks for.</summary>
+        internal const double SeaHoldAltitudeM = -5.0;
+
+        /// <summary>A sea case spawns this high over the water, flying: a spawn below sea level
+        /// takes stock's landed-or-splashed path. Its hold puts it under on its first physics
+        /// step.</summary>
+        internal const double SeaSpawnAltitudeM = 30.0;
+
+        /// <summary>The place of a sea slot: the band's spacing along the pad's meridian, moved
+        /// <paramref name="eastOfPadM"/> metres east of the pad.</summary>
+        internal static void SeaSlotLatLon(int index, int count, double bodyRadiusM, double eastOfPadM,
+            out double lat, out double lon)
+        {
+            SlotLatLon(index, count, bodyRadiusM, out lat, out _);
+            lon = PadLongitudeDeg + eastOfPadM / (2.0 * Math.PI * bodyRadiusM / 360.0);
+        }
+
         /// <summary>Metres north of the band centre for slot <paramref name="index"/> of a wave
         /// of <paramref name="count"/>: centred, <see cref="SlotSpacingM"/> apart.</summary>
         internal static double SlotNorthOffsetM(int index, int count)
@@ -333,8 +352,28 @@ namespace Parsek.TestCommands
         internal static void SpawnHeld(StepContext ctx, WaveCase wc, ConfigNode node, Vector3? exhaustLocal, int slot, int count)
         {
             CelestialBody body = ctx.Host != null ? ctx.Host.mainBody : FlightGlobals.GetHomeBody();
+            bool sea = wc.Fx.Option != null && wc.Fx.Option.NeedsWater;
             PartParityAirPlan.SlotLatLon(slot, count, body.Radius, out double lat, out double lon);
             double alt = PartParityStateRules.AirSpawnAltitudeM;
+            double spawnAlt = alt;
+            if (sea)
+            {
+                double slotLat = lat, metersPerDegree = 2.0 * Math.PI * body.Radius / 360.0;
+                double eastM = PartParityBurstPlan.FindWaterEastM(
+                    m => body.TerrainAltitude(slotLat, PartParityAirPlan.PadLongitudeDeg + m / metersPerDegree, true));
+                if (!body.ocean || double.IsNaN(eastM))
+                {
+                    wc.Status = TestCommandPartParitySweep.SetupSpawnTimeout;
+                    wc.Detail = "no sea east of the pad within " + PartParityBurstPlan.WaterSearchEndM.ToString("0", Ic) + " m";
+                    ParsekLog.Warn(Tag, $"case {wc.CaseId}: {wc.Detail}");
+                    return;
+                }
+                PartParityAirPlan.SeaSlotLatLon(slot, count, body.Radius, eastM, out lat, out lon);
+                alt = PartParityAirPlan.SeaHoldAltitudeM;
+                spawnAlt = PartParityAirPlan.SeaSpawnAltitudeM;
+                ParsekLog.Info(Tag, $"case {wc.CaseId}: sea slot {eastM.ToString("0", Ic)}m east of the pad, " +
+                    $"sea floor at {body.TerrainAltitude(lat, lon, true).ToString("0.0", Ic)}m");
+            }
             Quaternion rotation = GhostCoOrbitalRig.UprightRotation(body, lat, lon, alt, out Vector3 up);
             if (exhaustLocal.HasValue)
                 rotation = Quaternion.FromToRotation(rotation * exhaustLocal.Value, -up) * rotation;
@@ -343,8 +382,15 @@ namespace Parsek.TestCommands
                 Body = body, Latitude = lat, Longitude = lon, AltitudeM = alt,
                 SurfaceRelativeRotation = Quaternion.Inverse(body.bodyTransform.rotation) * rotation,
             };
-            wc.Pid = GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, alt, PartParityAirPlan.HeldDescentMps,
+            wc.Pid = GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, spawnAlt, PartParityAirPlan.HeldDescentMps,
                 wc.CaseId, Tag, rotation);
+            if (sea)
+            {
+                // Kilometres from the host on the pad, and stock packs a splashed vessel at 350 m.
+                Vessel spawned = FlightRecorder.FindVesselByPid(wc.Pid);
+                if (spawned != null) PartParityBurstDriver.WidenDustRanges(spawned);
+                else ParsekLog.Warn(Tag, $"case {wc.CaseId}: sea vessel not found after its spawn, ranges not widened");
+            }
             wc.SpawnRealtime = Time.realtimeSinceStartup;
             ParsekLog.Info(Tag, $"air spawn {wc.CaseId}: pid={wc.Pid.ToString(Ic)} held slot={slot.ToString(Ic)}/{count.ToString(Ic)} " +
                 $"lat={lat.ToString("0.00000", Ic)} lon={lon.ToString("0.00000", Ic)} alt={alt.ToString("0", Ic)}m " +
@@ -369,7 +415,7 @@ namespace Parsek.TestCommands
                 PartParityHeldSlot s = fx.HeldSlot;
                 double fell = s.AltitudeM - wc.Real.altitude;
                 fx.Hold = PartParityFxHold.AttachAtSlot(wc.Real, ctx.Host, s);
-                ParsekLog.Info(Tag, $"case {wc.CaseId}: held in the air at lat={s.Latitude.ToString("0.00000", Ic)} " +
+                ParsekLog.Info(Tag, $"case {wc.CaseId}: held in the {(s.AltitudeM < 0.0 ? "sea" : "air")} at lat={s.Latitude.ToString("0.00000", Ic)} " +
                     $"lon={s.Longitude.ToString("0.00000", Ic)} alt={s.AltitudeM.ToString("0", Ic)}m " +
                     $"(fell {fell.ToString("0.00", Ic)}m before the hold, srfSpeed={wc.Real.srfSpeed.ToString("0.00", Ic)}m/s, " +
                     $"situation={wc.Real.situation}, staticPressure={wc.Real.staticPressurekPa.ToString("0.0", Ic)}kPa)");

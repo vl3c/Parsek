@@ -468,7 +468,7 @@ PLATE_VIEW = "plate"
 FX_ORBIT_CONTEXTS: Tuple[str, ...] = (CONTEXT_ALONE, CONTEXT_PLATE)
 FX_EXCLUSION_REASONS: Tuple[str, ...] = (
     "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked",
-    "fx-no-light",
+    "fx-no-light", "fx-needs-water",
 )
 # fx.reference of a case judged reference-only (E.6).
 REFERENCE_WATERFALL = "waterfall"

@@ -343,8 +343,9 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 - PP-69 (run 2026-12-25_1324): 114 effect cases, 87 pass, 1 warn (`ka.engine.625.02` at low throttle, random flame puffs), 26 not compared, none of them a fault in Parsek:
   - 24 are 12 engines at two throttles that burn intake air or water and so do not light in orbit: `FTT.DuctedFan.Atl`, `.Jumbo`, `.Lg`, `.Med`, `FTT.Engine.375.02`, `KA.Jet.PropFan.01` to `.03`, `KA.Jet.Radial.01`, `KA.Jet.Stack.01`, `MiniSub.Engine` and `MiniSub.Engine125`.
   - `FTT.Engine.375.02`'s RCS has no nozzles in the game either: its config names `RCSThruster`, its model has only `RCSTransform`.
-  - `MiniSub.Pod`'s RCS: the sweep's press check predicted 14 firing nozzles, stock fired 13, so it stopped before comparing the ghost. Its RCS burns intake water.
-- Owed, low: the flames of those 12 engines are unproven on replays. Ten need an effects sweep in air (PP-61's shape, `contexts = "air", fx = "all"`, on `modded-usi`); the mini-sub's two engines and its pod's RCS need one under water, which the sweep has no context for.
+  - `MiniSub.Pod`'s RCS: the sweep's press check predicted 14 firing nozzles, stock fired 13, so it stopped before comparing the ghost. Cause: the 14th gets 1.5% of the input, and stock leaves a nozzle off at or under 5% (`ModuleRCS.CalculateThrust`). The sweep's forecast now has the same limit.
+- The 12 engines' own lane is PP-77 (owner, 2026-12-25: "test them near the KSC, like we do for other showcase engines"). Ten are held in the air over the KSC. The mini-sub's two engines and its pod's thrusters are held 5 m under the sea east of the pad, because USITools shuts those engines down when their ship does not touch water. The sweep now reads `IntakeAtm` as air and `IntakeLqd` as sea water, for every mod.
+- Owed: PP-77's first flight. Until then the flames of those 12 engines are unproven on replays.
 
 ## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
 
