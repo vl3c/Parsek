@@ -194,22 +194,29 @@ namespace Parsek
         // What the last stretch before each dock is drawn against.
         private static LoopStationApproachPlan ApproachesOfTheTour(in LaunchPlanRequest request, LaunchPlan launch)
         {
+            LoopStationApproachPlan first = ApproachesAt(launch.TourDocks, request, launch.TourDocksBesideFromUT);
+            MissionTrip leaves = request.OriginRead ? request.Trip : request.ReadTrip?.FromFirstStation();
+            return leaves == null || !leaves.StartFocus.IsSet ? first
+                : AddStartStation(first, leaves, false, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+        }
+
+        private static LoopStationApproachPlan ApproachesAt(
+            List<StationLockResult> docks, in LaunchPlanRequest request, List<double> besideFromUT = null)
+        {
             LoopStationApproachPlan first = null, last = null;
-            for (int i = 0; launch.TourDocks != null && i < launch.TourDocks.Count; i++)
+            for (int i = 0; docks != null && i < docks.Count; i++)
             {
                 LoopStationApproachPlan next = LaterApproach(
-                    launch.TourDocks[i], i + 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                    docks[i], i + 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                 if (next == null)
                     continue;
-                GuideOntoTheStation(next, launch.TourDocks[i], request, launch.TourDocksBesideFromUT[i]);
+                GuideOntoTheStation(next, docks[i], request, besideFromUT?[i] ?? double.NaN);
                 first = first ?? next;
                 if (last != null)
                     last.Next = next;
                 last = next;
             }
-            MissionTrip leaves = request.OriginRead ? request.Trip : request.ReadTrip?.FromFirstStation();
-            return leaves == null || !leaves.StartFocus.IsSet ? first
-                : AddStartStation(first, leaves, false, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+            return first;
         }
     }
 }

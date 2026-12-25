@@ -654,6 +654,12 @@ namespace Parsek
                         approaches.Next = next;
                 }
             }
+            else if (launch.Reaim?.MoonStations != null)
+            {
+                LaunchPlanRequest by = request;
+                by.Bodies = request.StationsAtMoons.Bodies;
+                approaches = ApproachesAt(DocksMetAtTheMoons(request, launch), by);
+            }
             MoonLaunchTiming timing = launch.ReaimSchedule?.MoonLaunch;
             MissionTrip trip = TripFromItsStation(request, timing);
             return trip == null ? approaches

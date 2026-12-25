@@ -260,13 +260,13 @@ namespace Parsek
             if (!unit.ReaimPlan.HasValue)
                 return false;
             bool arrived = loopUT >= unit.ReaimPlan.Value.RecordedArrivalUT;
-            if (arrived ? unit.ReaimPlan.Value.ArrivalStationPid == 0
+            if (arrived ? !unit.ReaimPlan.Value.ArrivesAtStations
                 : unit.MoonLaunch?.Station?.AsRecorded != true || !(loopUT < unit.ReaimPlan.Value.RecordedDepartureUT))
                 return false;
             List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
             int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
-                && !(arrived && unit.ReaimPlan.Value.IsBesideTheArrivalStation(sections[s],
+                && !(arrived && unit.ReaimPlan.Value.IsBesideTheArrivalStation(sections[s], ResolveReaimWindow(unit, currentUT),
                     unit.Launches.TryGetActive(currentUT, out long launch)
                         && unit.ArrivalTurnSource?.SecondWait?.MissesTheNextStation(launch) == true));
         }
