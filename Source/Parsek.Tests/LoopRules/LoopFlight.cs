@@ -214,11 +214,48 @@ namespace Parsek.Tests.LoopRules
         {
             World.BuildUT = NowUT;
             KeepToursOf(World);
-            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
-            Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
+            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
+            PlaybackRows.Publish(all.Ships?.Rows);
+            ships = null;
+            besideStations = all.BesideStations;
+            List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
+            Refusal = recorded.Count != 1 ? "the builder made " + recorded.Count + " loop units" : null;
             if (Refusal == null)
-                Unit = Units.UnitsByOwner.Values.Single();
+            {
+                SetUnit(recorded[0]);
+                all.Ships?.TryGet(Unit.OwnerIndex, out ships);
+            }
             return this;
+        }
+
+        private GhostPlaybackLogic.FlightShips ships;
+        private BesideStationPaths besideStations;
+
+        /// <summary>How many ships of the flight are under way at once, the recorded one's own among them.</summary>
+        internal int Ships => ships?.Count ?? 1;
+
+        internal GhostPlaybackLogic.FlightShips EveryShip => ships;
+
+        /// <summary>The first launches of all ships of the flight together, in the order they leave, each ending
+        /// <paramref name="takes"/> after it leaves.</summary>
+        internal List<AuditLaunch> LaunchesOfAllShips(double takes)
+            => Enumerable.Range(0, Ships + MatrixTests.Launches - 1)
+                .Select(n => ships.TryGetShip(n, out int ship, out long cycle) ? ships[ship].Launches.LaunchUT(cycle) : double.NaN)
+                .Where(ut => !double.IsNaN(ut)).Select(ut => new AuditLaunch { LaunchUT = ut, EndUT = ut + takes }).ToList();
+
+        /// <summary>Ship <paramref name="ship"/> of the flight (from 1) as a flight of its own, on the rows the scenes play it on
+        /// (<see cref="PlaybackRows"/>).</summary>
+        internal LoopFlight FurtherShip(int ship)
+        {
+            List<Recording> rows = PlaybackRows.All.ToList();
+            RecordingTree tree = Tree.ForShip(ship, r => rows.SingleOrDefault(x => x.RecordingId == ShipRowId.Of(r.RecordingId, ship)) ?? r.CreateShipRow(ship));
+            var of = new LoopFlight
+            {
+                World = World, Name = Name + " ship " + ship, Tree = tree, Committed = rows, NowUT = NowUT, Mission = Mission,
+                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations,
+            };
+            of.SetUnit(ships[ship]);
+            return of;
         }
 
         /// <summary>Plays another unit than the product's, to see what a wrong one looks like.</summary>
@@ -227,7 +264,7 @@ namespace Parsek.Tests.LoopRules
             Unit = unit;
             Units = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
-                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex)).WithBesideStations(besideStations);
         }
 
         internal MissionTrip Trip()

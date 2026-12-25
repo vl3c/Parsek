@@ -1555,7 +1555,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3102"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3112"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -16141,6 +16141,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "tree-handle-ambiguous": "driver-arg",
     "index-arg-invalid": "driver-arg",
     "index-out-of-range": "driver-arg",
+    # EnterWatchMode / FarWatch `rec=`: no playback row has that id.
+    "rec-unknown": "driver-arg",
     "loop-arg-invalid": "driver-arg",
     "interval-arg-invalid": "driver-arg",
     # MissionConfig `unit=` (GS-12): present and not exactly `sec` / `auto`.

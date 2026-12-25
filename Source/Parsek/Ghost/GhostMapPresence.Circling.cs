@@ -104,7 +104,7 @@ namespace Parsek
             sampleUT = liveUT;
             if (!GhostPlaybackLogic.MayCircleNow(committedIndex, liveUT, units))
                 return false;
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             Recording rec = committed != null && committedIndex >= 0 && committedIndex < committed.Count
                 ? committed[committedIndex] : null;
             if (rec == null)
@@ -242,7 +242,7 @@ namespace Parsek
                 return;
             }
 
-            IPlaybackTrajectory traj = RecordingStore.CommittedRecordings[index];
+            IPlaybackTrajectory traj = PlaybackRows.All[index];
             DropFromOtherMapPasses(index);
             uint pid = vessel.persistentId;
             double shift = ResolveMapLoopEpochShift(

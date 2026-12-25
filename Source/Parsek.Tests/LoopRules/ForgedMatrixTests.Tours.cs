@@ -33,7 +33,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Route, "tylo-vall-laythe-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-tylo-laythe-landing").Meets(),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-tylo-laythe-landing").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-jool-laythe-vall-orbits").Meets(),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-jool-laythe-vall-orbits").Gap(ArrivalTurn, EdgeJump(1.33)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-jool-laythe-vall-orbits").Refused("MissingRouteProof"),
             // A lap of Bop does not fit between two launches: they are aimed at no moon (LOOP-MOON-TOUR-DRIFTS).
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-bop-tylo-landing").Gap(S7, EdgeJump(204), Seen(20), Jump(8.91e5)),

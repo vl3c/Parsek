@@ -464,19 +464,23 @@ namespace Parsek.Reaim
                 && bff[bff.Count - 1].ut >= sec.endUT - RiderBodyFixedCoverSlackSeconds;
         }
 
+        /// <summary>The member or rider that flies the recording <paramref name="id"/>. A section names its
+        /// anchor by the recorded id, also when the flight planned is a further ship's (ShipRowId). Pure.</summary>
         internal static Recording FindRecordingById(
             string id, IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
         {
             if (string.IsNullOrWhiteSpace(id))
                 return null;
-            string key = id.Trim();
+            string key = ShipRowId.Recorded(id.Trim());
             if (members != null)
                 for (int m = 0; m < members.Count; m++)
-                    if (members[m] != null && string.Equals(members[m].RecordingId, key, StringComparison.Ordinal))
+                    if (members[m] != null
+                        && string.Equals(ShipRowId.Recorded(members[m].RecordingId), key, StringComparison.Ordinal))
                         return members[m];
             if (riders != null)
                 for (int r = 0; r < riders.Count; r++)
-                    if (riders[r] != null && string.Equals(riders[r].RecordingId, key, StringComparison.Ordinal))
+                    if (riders[r] != null
+                        && string.Equals(ShipRowId.Recorded(riders[r].RecordingId), key, StringComparison.Ordinal))
                         return riders[r];
             return null;
         }

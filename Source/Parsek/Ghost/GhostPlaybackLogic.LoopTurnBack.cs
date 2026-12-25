@@ -434,7 +434,8 @@ namespace Parsek
         /// <summary>
         /// Fills <paramref name="built"/>'s recording id -> drawn-with map (owner ruling 2026-12-09,
         /// "a Relative placement turns iff its anchor is drawn turned"): every member maps to the
-        /// set; every recording a member's Relative section names as its anchor maps to the set
+        /// set, a further ship's under its recorded id too; every recording a member's Relative
+        /// section names as its anchor maps to the set
         /// that anchor is itself drawn with (its own replay set when it is drawn on a loop clock,
         /// <see cref="IsLoopDrawnIndex"/>; null when it plays on the live clock or is not in the
         /// list), and that set's members and its own drawn-with entries map as it maps them (a
@@ -450,8 +451,13 @@ namespace Parsek
             var map = new Dictionary<string, LoopTurnBackBodies>(StringComparer.Ordinal);
             IReadOnlyList<string> ids = built.MemberIds;
             for (int k = 0; k < ids.Count; k++)
-                if (!string.IsNullOrEmpty(ids[k]))
-                    map[ids[k]] = built;
+            {
+                if (string.IsNullOrEmpty(ids[k]))
+                    continue;
+                map[ids[k]] = built;
+                // An anchor is named by its recorded id, also on the rows of a further ship.
+                map[ShipRowId.Recorded(ids[k])] = built;
+            }
             built.SetDrawnWith(map);
             if (members == null || trajectories == null)
                 return;

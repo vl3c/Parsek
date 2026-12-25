@@ -175,11 +175,11 @@ forbidden = [
   "FORCED FAITHFUL",
   "no arrival leads to every moon of ",
   "reaim window fell back faithful",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Jool verdict=(jump|unmeasured)",
-  "from=Jool to=Tylo verdict=(jump|unmeasured)",
-  "from=Tylo to=Jool verdict=(jump|unmeasured)",
-  "from=Jool to=Laythe verdict=(jump|unmeasured)",
+  "recId=[0-9a-f-]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f-]+ cycle=[uo]\\d+ from=Sun to=Jool verdict=(jump|unmeasured)",
+  "recId=[0-9a-f-]+ cycle=[uo]\\d+ from=Jool to=Tylo verdict=(jump|unmeasured)",
+  "recId=[0-9a-f-]+ cycle=[uo]\\d+ from=Tylo to=Jool verdict=(jump|unmeasured)",
+  "recId=[0-9a-f-]+ cycle=[uo]\\d+ from=Jool to=Laythe verdict=(jump|unmeasured)",
 ]
 
 [expectations.rewind]
