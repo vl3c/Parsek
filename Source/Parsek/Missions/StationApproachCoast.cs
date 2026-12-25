@@ -185,19 +185,19 @@ namespace Parsek
 
         // ------------------------------------------------------------------ one launch
 
-        IStationCoastLaunch IStationCoast.ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
-            => ForLaunch(offsetSeconds, turns, leftoverSeconds);
+        IStationCoastLaunch IStationCoast.ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds)
+            => ForLaunch(offsetSeconds, turnedSeconds, leftoverSeconds);
 
-        internal AimedApproach ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
+        internal AimedApproach ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds)
         {
-            if (double.IsNaN(offsetSeconds) || double.IsNaN(leftoverSeconds))
+            if (double.IsNaN(offsetSeconds) || double.IsNaN(turnedSeconds) || double.IsNaN(leftoverSeconds))
                 return null;
             long key = BitConverter.DoubleToInt64Bits(offsetSeconds);
             if (!launches.TryGetValue(key, out AimedApproach launch) || launch.Leftover != leftoverSeconds)
             {
                 if (launches.Count >= LaunchesKept)
                     launches.Clear();
-                launch = new AimedApproach(this, offsetSeconds, turns && body.Rotates ? 2.0 * Math.PI * (offsetSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
+                launch = new AimedApproach(this, offsetSeconds, body.Rotates ? 2.0 * Math.PI * (turnedSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
                 launch.Solve();
                 launches[key] = launch;
                 launch.Log();

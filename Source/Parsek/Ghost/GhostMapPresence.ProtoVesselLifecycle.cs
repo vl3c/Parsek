@@ -258,6 +258,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Remove(ghostPid);
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
+            nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
@@ -495,6 +496,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Clear();
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
+            nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
@@ -935,6 +937,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Remove(ghostPid);
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
+            nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
@@ -1728,7 +1731,7 @@ namespace Parsek
         /// Find a CelestialBody by name without LINQ allocation.
         /// Returns null if FlightGlobals.Bodies is null or name not found.
         /// </summary>
-        private static CelestialBody FindBodyByName(string bodyName)
+        internal static CelestialBody FindBodyByName(string bodyName)
         {
             if (FindBodyByNameForTesting != null)
             {

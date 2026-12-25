@@ -57,14 +57,7 @@ namespace Parsek
             double trueSpacing = sched.SynodicPeriodSeconds, needs = double.NaN;
             if (keep == null)
             {
-                DestinationConstraintExtractor.DestinationConstraintSet dest =
-                    DestinationConstraintExtractor.ExtractDestinationConstraints(
-                        request.Extraction.Constraints, plan.TargetBody, request.Bodies);
-                bool waitsThere = (roomToWaitAtTarget && dest.HasLandingRotation) || dest.HasStation || dest.ConstrainedMoonCount > 0;
-                double flown = SpanWithDestinationLoiterWhole(request.Span, launchSideCuts, launch.LoiterCuts);
-                double wait = waitsThere ? LongestArrivalWait(request, plan, dest, launchSideCuts, launch, trueSpacing, flown) : 0.0;
-                if (double.IsNaN(wait))
-                    wait = request.Bodies.RotationPeriod(plan.TargetBody);
+                double wait = WaitToKeepRoomFor(request, plan, launchSideCuts, launch, trueSpacing, roomToWaitAtTarget, out double flown);
                 needs = flown + Math.Abs(launchRotationPeriod) + Math.Abs(wait);
                 if (!(needs <= trueSpacing))
                     keep = "no-room";
@@ -85,6 +78,22 @@ namespace Parsek
             pad = ReaimWindowPlanner.KeepTrueWindows(pad, trueSpacing);
             launch.PhaseAnchorUT = pad.PhaseAnchorUT;
             sched.FirstDepartureUT = pad.FirstDepartureUT;
+        }
+
+        // How long a launch may wait at the target beside the flownSeconds it plays, one launch every cadenceSeconds, when they
+        // are to keep room for that; a day of the target where the wait is not known yet.
+        private static double WaitToKeepRoomFor(
+            in LaunchPlanRequest request, ReaimMissionPlan plan, List<GhostPlaybackLogic.LoopCut> launchSideCuts,
+            LaunchPlan launch, double cadenceSeconds, bool roomToWaitAtTarget, out double flownSeconds)
+        {
+            DestinationConstraintExtractor.DestinationConstraintSet dest =
+                DestinationConstraintExtractor.ExtractDestinationConstraints(
+                    request.Extraction.Constraints, plan.TargetBody, request.Bodies);
+            flownSeconds = SpanWithDestinationLoiterWhole(request.Span, launchSideCuts, launch.LoiterCuts);
+            if (!(roomToWaitAtTarget && dest.HasLandingRotation) && !dest.HasStation && !(dest.ConstrainedMoonCount > 0))
+                return 0.0;
+            double wait = LongestArrivalWait(request, plan, dest, launchSideCuts, launch, cadenceSeconds, flownSeconds);
+            return Math.Abs(double.IsNaN(wait) ? request.Bodies.RotationPeriod(plan.TargetBody) : wait);
         }
 
         // The span with the destination loiter whole: only the launch-side cuts, and only when the
@@ -495,7 +504,9 @@ namespace Parsek
                     // A planet that turns too slowly to wait for: the launch time is the turn, as at a moon.
                     else
                         moonSchedule = ResolveGroundLaunch(
-                            request, plan, supportedMemberIndex, sched, cuts, roomToWaitAtTarget);
+                            request, plan, supportedMemberIndex, sched, cuts,
+                            WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg),
+                            keepFirstLeg, moonRefusal, roomToWaitAtTarget, launch, playedSpan);
                 }
 
                 if (sched.Valid)
@@ -1366,6 +1377,8 @@ namespace Parsek
                                 launch.ArrivalHold = turnHold;
                                 if (plan.ArrivalMoon != null)
                                     launch.ArrivalHold.AmberReason = null;
+                                if (plan.MoonAim is OrbitWaitArrivalAim inOrbit)
+                                    launch.ArrivalHold.HoldAtUT = inOrbit.LeaveUT;
                                 plan.LaterPieces = AddCompanions(
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
                                     launch.ArrivalHold.AlignPeriodSeconds);

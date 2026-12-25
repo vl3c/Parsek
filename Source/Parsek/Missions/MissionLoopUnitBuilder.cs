@@ -213,7 +213,9 @@ namespace Parsek
             if (builtUnits == 0)
                 return GhostPlaybackLogic.LoopUnitSet.Empty;
 
-            return new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId);
+            var units = new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId);
+            return bodyInfo is IStationGeometrySource stations
+                ? units.WithBesideStations(new BesideStationPaths(stations, trees, committed)) : units;
         }
 
         /// <summary>
@@ -481,7 +483,7 @@ namespace Parsek
                 // The destination of a trip between stations (todo ROUTES-FINISH-1-0-6 C3): the
                 // extraction and the lock consider that station alone. None for a trip without one and
                 // for every other mission.
-                StationLockFocus routeFocus = trip?.DestinationFocus ?? StationLockFocus.None;
+                StationLockFocus routeFocus = trip?.LockFocus ?? StationLockFocus.None;
                 var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
                 // From here on a loop has its stations as its flight knows them, a route the live ones.
                 IBodyInfo realBodies = bodyInfo;
@@ -505,13 +507,27 @@ namespace Parsek
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
                     !timing.EarlierRules);
-                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip))
+                // A route keeps the reading of its destination whatever times it. One that only comes back to its
+                // start station is read by that dock where the moon times it, else as before (UnitTiming.Earlier too).
+                bool onlyComesBack = routeFocus.IsSet && !trip.DestinationFocus.IsSet;
+                if (routeFocus.IsSet && (settings.CountsFromItsAnchor || onlyComesBack)
+                    && (onlyComesBack || !TimesByDestination(extraction, stationLock, trip))
+                    && !MeetsBothStations(new LaunchPlanRequest
+                    {
+                        Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
+                        MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, SpanStartUT = spanStartUT,
+                        SpanEndUT = spanEndUT, DockedCuts = dockedCuts, Bodies = bodyInfo, Extraction = extraction,
+                        StationLock = stationLock,
+                    }, timingWindows))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
-                    trip = null;
-                    tripRefusal = LaunchRefusals.MoreThanTwoStations;
+                    if (settings.CountsFromItsAnchor)
+                    {
+                        tripRefusal = onlyComesBack ? null : LaunchRefusals.MoreThanTwoStations;
+                        trip = null;
+                    }
                     routeFocus = StationLockFocus.None;
-                    bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
+                    bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                         mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
@@ -666,7 +682,7 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
-                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo);
+                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch, mission, tree, memberWindowByIndex, committed);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
@@ -678,7 +694,7 @@ namespace Parsek
             //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
             if (launch.Reaim.HasValue)
                 launch.Reaim = StampDepartureTurn(request, launch);
-            EngageMoonTurn(mission.Name, committed, launch);
+            EngageMoonTurn(request, launch);
             ChooseWindowPaths(request, launch);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
@@ -1065,7 +1081,8 @@ namespace Parsek
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
                 unturnedLaunchIsAligned: unturnedLaunchIsAligned,
                 arrivesLaterSecondsForWindow: landing
-                    ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null);
+                    ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null,
+                heldShipId: (plan.MoonAim as OrbitWaitArrivalAim)?.ShipRecordingId);
         }
 
         /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;
@@ -1125,14 +1142,16 @@ namespace Parsek
             {
                 Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision = decisionOf(window);
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
-                    plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                    plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 if (turned.IsNone)
                     return null;
                 LaunchSideTurn turn = LaunchSideTurn.AtArrival(
                     decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
                     turned.MoonExtraDegrees);
-                return turned.OuterMoon == null ? turn
-                    : turn.Past(turned.OuterMoon, outerDay, turned.OuterExtraDegrees, turned.MoonExtraDegrees);
+                if (turned.OuterMoon != null)
+                    turn.Past(turned.OuterMoon, outerDay, turned.OuterExtraDegrees, turned.MoonExtraDegrees);
+                double further = plan.WayOnExtraDegreesAt(window, decision.OrbitArrivalTurnDeg, out double fromUT);
+                return turn.WithWayOn(fromUT, further);
             };
         }
 

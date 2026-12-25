@@ -284,7 +284,7 @@ namespace Parsek.Tests
                 string nose = lines.First(l => l.Contains("source=as-recorded"));
                 List<string> pinned = DepartureTurnLaneSyncTests.Patterns(spec, "required");
                 Assert.Contains(pinned, p => Regex.IsMatch(nose, p));
-                Check(spec, 15,
+                Check(spec, 16,
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
                     "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",

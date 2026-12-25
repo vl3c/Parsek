@@ -176,6 +176,10 @@ namespace Parsek
 
         private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
 
+        /// <summary>The wait it puts on a launch's clock.</summary>
+        internal LoopInsert ToInsert(double seconds)
+            => new LoopInsert { AtUT = HoldUT, Seconds = seconds, LapSeconds = LapSeconds, Holds = true };
+
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
@@ -310,6 +314,13 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>The recorded instant from which what lands is over its recorded ground again: as soon as the
+        /// stretch of its way down is found. Pure.</summary>
+        internal double TurnsFromUT => Wait.HoldUT + StretchFromHoldSeconds - StartSlackSeconds;
+
+        /// <summary>How long after the wait's instant the stretch of a way down begins.</summary>
+        internal const double StretchFromHoldSeconds = 0.5 * LandingWait.HoldBeforeEndSeconds;
+
         /// <summary>The recorded instant from which the member's orbits turn with the ground; null for
         /// none. Pure.</summary>
         internal double? ConicsTurnFromUT(int member)
@@ -331,9 +342,9 @@ namespace Parsek
 
     internal sealed partial class MissionRelaunchSchedule
     {
-        /// <summary>What the flight after this schedule's changed laps does with the ground, null when it
+        /// <summary>What the flight after this schedule's changed laps, or its longer low orbit, does with the ground, null when it
         /// does nothing there.</summary>
-        internal LandingAfterLaps Landing => knob?.Landing;
+        internal LandingAfterLaps Landing => knob?.Landing ?? LadderMeeting?.Landing;
 
         /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
         /// launch flies the recorded ones.</summary>
@@ -347,10 +358,7 @@ namespace Parsek
             if (!(wait > 0.0))
                 return entry;
             var inserts = entry.Inserts != null ? new List<LoopInsert>(entry.Inserts) : new List<LoopInsert>();
-            inserts.Add(new LoopInsert
-            {
-                AtUT = landing.Wait.HoldUT, Seconds = wait, LapSeconds = landing.Wait.LapSeconds, Holds = true,
-            });
+            inserts.Add(landing.Wait.ToInsert(wait));
             entry.Inserts = inserts;
             entry.EffectiveSpanSeconds += wait;
             return entry;
@@ -363,9 +371,6 @@ namespace Parsek
         /// </summary>
         internal double GroundRestoredSeconds(int member, double ut, long cycleIndex)
         {
-            double turned = PathTurningWaitSeconds(member, ut, cycleIndex);
-            if (turned != 0.0)
-                return turned;
             if (Landing == null || !Landing.TryFindStretch(member, ut, out GroundStretch stretch)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return 0.0;
@@ -399,7 +404,7 @@ namespace Parsek
         internal bool LeavesOutDroppedStage(int index, long cycleIndex)
         {
             if (LadderMeeting?.Companions.ComesDown(index) == true)
-                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Circling != null;
+                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Meeting.LeavesStagesOut;
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;
@@ -415,6 +420,16 @@ namespace Parsek
 
         /// <summary>The wait before the landing of a launch with <paramref name="timing"/>. Pure.</summary>
         internal double LandingWaitSeconds(in LaunchTimingEntry timing)
-            => Landing != null ? Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs) : 0.0;
+        {
+            if (Landing == null)
+                return 0.0;
+            if (knob != null)
+                return Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs);
+            double seconds = 0.0;
+            for (int i = 0; Landing.Wait != null && i < (timing.Inserts?.Count ?? 0); i++)
+                if (timing.Inserts[i].AtUT == Landing.Wait.HoldUT)
+                    seconds += timing.Inserts[i].Seconds;
+            return seconds;
+        }
     }
 }

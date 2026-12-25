@@ -173,12 +173,23 @@ namespace Parsek
                 Found = true,
                 LaunchGuid = GuidText(v.id),
                 VesselName = v.vesselName,
+                VesselPid = v.persistentId,
+                SurfaceAttitude = ReadSurfaceAttitude(v),
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
                 Packed = v.packed,
                 ReadUT = Planetarium.GetUniversalTime(),
             };
             ReadOrbitInto(v.orbit, ref live);
             return live;
+        }
+
+        // The vesselTransform is what the recorder and the flight scene hold an offset against.
+        private static UnityEngine.Quaternion ReadSurfaceAttitude(Vessel v)
+        {
+            CelestialBody body = v.mainBody;
+            UnityEngine.Transform own = v.vesselTransform;
+            return body == null || own == null ? default(UnityEngine.Quaternion)
+                : TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(body.bodyTransform.rotation), own.rotation);
         }
 
         // When a station was found gone: a loop finishes its run under way by this clock.
