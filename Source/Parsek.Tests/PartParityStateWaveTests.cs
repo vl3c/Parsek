@@ -163,6 +163,9 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1005.0 }, PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 1001.0, 1002.0 }, 2.0, false).ToArray());
             Assert.Equal(new[] { 1004.0 }, PartParityStateWave.EventRoutePrimeUTs(1000.0, null, 3.0, false).ToArray());
             Assert.Equal(new[] { 1001.0 }, PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 999.0, double.NaN }, double.NaN, false).ToArray());
+            // Never before the real part's own time, when one is given.
+            Assert.Equal(new[] { 1012.5 }, PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 1002.0 }, 3.0, false, 1012.5).ToArray());
+            Assert.Equal(new[] { 1006.0 }, PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 1002.0 }, 3.0, false, 1001.0).ToArray());
             List<double> sun = PartParityStateWave.EventRoutePrimeUTs(1000.0, new[] { 1002.0 }, 3.0, true);
             Assert.Equal(11, sun.Count);
             Assert.Equal(1006.0, sun[0]);

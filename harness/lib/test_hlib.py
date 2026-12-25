@@ -22720,6 +22720,53 @@ class PartParityUsiLanesShapeTests(unittest.TestCase):
                 self.assertEqual((2 if counts is None else 3) + len(batch), len(required))
 
 
+class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
+    """PP-77 (todo USI-FOUNDRIES-PARTS): the engines of the USI packs and Karbonite that burn
+    intake air or sea water, from a pad host, report-only."""
+
+    NAME = "PP-77-part-parity-usi-air-sea.toml"
+
+    def test_the_lane_sweeps_the_air_run_from_the_pad(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("modded-usi", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual(["pp77"], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
+        kind = {"label": "pp77", "contexts": "air", "fx": "all"}
+        self.assertEqual(dict(kind, op="reset"), sweeps[0]["args"])
+        self.assertEqual(2, len(sweeps[1:]))
+        for step in sweeps[1:]:
+            self.assertEqual(540, step["budget"])
+            self.assertEqual(dict(kind, op="run", source="UmbraSpaceIndustries", controls="true",
+                                  maxSeconds="480"), step["args"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+
+    def test_the_pins_match_the_tools_own_lines(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"]
+        head = "[Parsek][INFO][PartParity] "
+        lines = [
+            head + "PartParity step label=pp77 op=run ok=true label=pp77 done=true next=29 cases=29 "
+                   "complete=29 crashed=0 setupFaults=0 controls=ok wall=301.4",
+            "[Parsek][INFO][TestCommands] partparitysweep complete label=pp77 elapsed=301.4s "
+            "label=pp77 done=true next=29",
+            head + "fx cases: fx=all contexts=air install=29 (plume=28 rcs=1) planned=29",
+            head + "case ka.jet.stack.01--default--burn-full--air--0c14133b: held in the air at "
+                   "lat=-0.09000 lon=-74.53000 alt=1600m (fell 1.00m before the hold",
+            head + "case minisub.engine--default--burn-full--air--0c14133b: held in the sea at "
+                   "lat=-0.09000 lon=-74.20000 alt=-5m (fell 36.00m before the hold",
+        ]
+        for pin, line in zip(required, lines):
+            self.assertRegex(line, pin)
+        self.assertEqual(len(lines), len(required))
+        self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
+        self.assertNotRegex(lines[4].replace("the sea", "the air"), required[4])
+
+
 class FireflyLanesShapeTests(unittest.TestCase):
     """PP-73 to PP-76 (todo FIREFLY-ON-GHOSTS): the four lanes that need Firefly, on the one
     install that has it."""

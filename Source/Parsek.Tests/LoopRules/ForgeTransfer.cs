@@ -179,7 +179,7 @@ namespace Parsek.Tests.LoopRules
                 Edge top = ins[ins.Count - 1];
                 Vector3d r2 = sky.OrbitOf(top.Body).Pos(top.UT) + top.Pos;
                 if (!(top.UT > t1)) { Why = "it would arrive before it leaves"; return false; }
-                if (!(a.NearSpeed.HasValue ? ForgeSky.TryAim(sky.Mu(common), r1, a.NearSpeed.Value, t1, r2, top.UT, 40, out mid)
+                if (!(a.NearSpeed.HasValue ? ForgeSky.TryAim(sky.Mu(common), r1, a.NearSpeed.Value, t1, r2, top.UT, 40, true, out mid)
                     : ForgeSky.TryArc(sky.Mu(common), r1, t1, r2, top.UT, normal, out mid))) { Why = "no arc round " + common; return false; }
             }
             if (outs.Count == 0) a.Burn = (mid.Vel(t1) - v1).magnitude;

@@ -13,7 +13,7 @@ namespace Parsek.Tests.LoopRules
     /// Puts a forged flight in a save the game can load: the injection preset family <c>forged-NAME</c>
     /// (<see cref="ForgedFlights"/>, the stock system), <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
     /// <c>modded-planets</c> install) and <c>forged-mpe-NAME</c> (<see cref="MinorPlanetsFlights"/>, the
-    /// <c>modded-minor-planets</c> install). A new flight in any list is a preset by its name alone.
+    /// <c>modded-minor-planets</c> install), and the flights of <see cref="ProbesToJool"/>. A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
     /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
@@ -35,6 +35,10 @@ namespace Parsek.Tests.LoopRules
 
         internal static bool IsMinorPlanets(string preset) => preset.StartsWith(MinorPlanetsPrefix, StringComparison.Ordinal);
 
+        /// <summary>The flights of <see cref="ProbesToJool"/>: several ships, so not made from a list of stops.</summary>
+        internal static bool IsProbesToJool(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
+            && ProbesToJool.Names.Contains(preset.Substring(Prefix.Length));
+
         internal static LoopWorld World(string preset) => IsMinorPlanets(preset) ? MinorPlanetsTable.World()
             : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
@@ -45,13 +49,16 @@ namespace Parsek.Tests.LoopRules
                 return MinorPlanetsFlights.Make(world, preset.Substring(MinorPlanetsPrefix.Length));
             if (IsOuterPlanets(preset))
                 return OuterPlanetsFlights.Make(world, preset.Substring(OuterPlanetsPrefix.Length));
+            if (IsProbesToJool(preset))
+                return ProbesToJool.Make(world, preset.Substring(Prefix.Length));
             if (preset.StartsWith(Prefix, StringComparison.Ordinal))
                 return ForgedFlights.Make(world, preset.Substring(Prefix.Length));
             throw new ArgumentException("not a forged preset: " + preset);
         }
 
         /// <summary>The id of the preset's tree, without making the flight.</summary>
-        internal static string TreeId(string preset) => ForgeIds.TreeId(ForgedFlights.FromUT, (IsMinorPlanets(preset)
+        internal static string TreeId(string preset) => IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
+            : ForgeIds.TreeId(ForgedFlights.FromUT, (IsMinorPlanets(preset)
             ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
             ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
 
