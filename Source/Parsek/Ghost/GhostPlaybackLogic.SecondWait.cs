@@ -13,13 +13,20 @@ namespace Parsek
         /// <summary>The second wait of a unit's launches (<see cref="ArrivalTurnSource.SecondWait"/>).</summary>
         internal sealed class SecondWaitAtTarget
         {
+            /// <summary>The number of the dock at that next station (<see cref="LoopStationApproachPlan.LaterDock"/>): the one
+            /// after the dock where the ship waits.</summary>
+            internal const int NextStationDock = 2;
+
             private readonly Func<long, double> secondsForWindow;
+            private readonly Func<long, bool> missesTheNextStation;
             private readonly double readShare;
 
             // readShare: how fast the pair's orbit is read while the clock stands (LowOrbitWait.ReadShare).
             internal SecondWaitAtTarget(
-                double leaveUT, string shipId, OrbitSegment? stayOrbit, double readShare, Func<long, double> secondsForWindow)
+                double leaveUT, string shipId, OrbitSegment? stayOrbit, double readShare, Func<long, double> secondsForWindow,
+                Func<long, bool> missesTheNextStation = null)
             {
+                this.missesTheNextStation = missesTheNextStation;
                 this.readShare = readShare;
                 StandUT = leaveUT - AimedArrivalStandSeconds;
                 ShipId = shipId;
@@ -43,6 +50,10 @@ namespace Parsek
                 double seconds = ArrivalTurnSource.Answer(secondsForWindow, window);
                 return seconds > 0.0 ? seconds : 0.0;
             }
+
+            /// <summary>Launch <paramref name="window"/> waits for the moon alone, where the ship's next station is not in place
+            /// then: it is flown there as recorded. False where no station is waited for.</summary>
+            internal bool MissesTheNextStation(long window) => missesTheNextStation != null && missesTheNextStation(window);
 
             /// <summary>How far ahead the pair's orbit is read when the clock has stood for <paramref name="stood"/> seconds
             /// of a wait of <paramref name="seconds"/>. The second up to the instant the ship leaves was flown at the
