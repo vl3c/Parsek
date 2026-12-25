@@ -28,7 +28,7 @@ namespace Parsek.Tests.LoopRules
             },
         };
 
-        private static readonly MatrixRow[] Rows =
+        internal static readonly MatrixRow[] Rows =
         {
             Row("Laythe", Situations.FitsNoRule, true).Gap(NobodyRecorded, Parts(3110)),
             Row("Pol", Situations.BurnRoundTheSun, true).Gap(NobodyRecorded, Parts(6.365e7)),

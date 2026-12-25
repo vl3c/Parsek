@@ -1,7 +1,22 @@
+using System;
+using System.Collections.Generic;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek.Reaim
 {
+    /// <summary>The ships that leave one on its way and go their own way round the common parent, as that one's plan sees
+    /// them.</summary>
+    internal sealed class TourPartings
+    {
+        /// <summary>The recorded times they leave it: at none of them may a launch leave a lap out or wait.</summary>
+        internal readonly List<double> At = new List<double>();
+        /// <summary>The grounds and moons they came to before they left the planet they parted at, each with the time its ship
+        /// parted: up to there they are turned and timed with the piece that holds that time.</summary>
+        internal readonly List<KeyValuePair<double, TourTie>> Met = new List<KeyValuePair<double, TourTie>>();
+
+        internal bool AnyIn(double fromUT, double untilUT) => At.Exists(ut => ut >= fromUT && ut <= untilUT);
+    }
+
     /// <summary>
     /// Where a ship leaves another one that is on its way (route-and-loop-rules.md, "Flights past other planets"): in one
     /// launch the other one is at a certain place then, and nothing of that may be chosen. Near a planet the first piece of
@@ -28,6 +43,70 @@ namespace Parsek.Reaim
             var with = new TourBodyMemo(bodies);
             with.Add(point);
             return with;
+        }
+
+        /// <summary>
+        /// What a ship that leaves another one at <paramref name="partsUT"/> flew until its own first orbit
+        /// <paramref name="own"/>: on along the orbit of the one it left, into the next body's space with it, as long as that one
+        /// did not burn. Up to that orbit, or at its start alone when the two begin together: a burn the ship made as it left
+        /// is read against it. Empty where the other one is on no orbit near a planet then. Pure.
+        /// </summary>
+        internal static List<OrbitSegment> AlongWith(IReadOnlyList<OrbitSegment> other, string root, double partsUT, in OrbitSegment own)
+        {
+            var way = new List<OrbitSegment>();
+            int at = -1;
+            for (int i = 0; i < other.Count; i++)
+                if (other[i].bodyName != PointName && (at < 0 || other[i].startUT <= partsUT))
+                    at = i;
+            if (at < 0)
+                return way;
+            OrbitSegment on = other[at];
+            if (!(partsUT >= on.startUT && partsUT <= on.endUT) && on.bodyName != root)
+            {
+                if (at + 1 == other.Count || other[at + 1].bodyName != root)
+                    return way;
+                on = other[++at];
+            }
+            on.startUT = partsUT;
+            for (; at + 1 < other.Count && other[at + 1].startUT < own.startUT; at++)
+            {
+                OrbitSegment next = other[at + 1];
+                if (next.bodyName != on.bodyName)
+                {
+                    on.endUT = next.startUT;
+                    way.Add(on);
+                    on = next;
+                }
+                else if (!TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(on, next))
+                    break;
+            }
+            if (on.bodyName != own.bodyName && way.Count > 0)
+            {
+                on = way[0];
+                way.Clear();
+            }
+            on.endUT = Math.Max(partsUT, own.startUT);
+            way.Add(on);
+            return way;
+        }
+
+        /// <summary>Has the piece that is the point where a ship parts end with a big burn it made soon after, as the way out of a
+        /// planet's space does (<see cref="TourLeadOut"/>): the burn is the speed it leaves the other one's orbit with.
+        /// <paramref name="run"/> are the orbits from there on, <paramref name="onePerOrbit"/> the same with one per orbit
+        /// flown. Pure.</summary>
+        internal static void TakeTheBurn(TourPiece point, List<OrbitSegment> run, List<OrbitSegment> onePerOrbit, double mu)
+        {
+            int count = TourBurns.CountBeforeABigBurn(onePerOrbit, point.Station.Station.Body.LapSeconds, mu);
+            if (count == 0)
+                return;
+            double ut = onePerOrbit[count].startUT;
+            TwoBodyOrbit.TryCreateFromSegmentStoredFrame(onePerOrbit[0], mu, out TwoBodyOrbit before);
+            TwoBodyOrbit.TryCreateFromSegmentStoredFrame(onePerOrbit[count], mu, out TwoBodyOrbit after);
+            before.GetStateAtUT(ut, out _, out Vector3d was);
+            after.GetStateAtUT(ut, out _, out Vector3d goes);
+            point.UntilUT = point.ExitUT = ut;
+            point.ExitVel = goes - was;
+            run.RemoveAll(s => s.startUT < ut);
         }
 
         /// <summary>The first piece of a ship that parts on <paramref name="recorded"/>, at its start.</summary>
@@ -63,15 +142,17 @@ namespace Parsek.Reaim
                     on = s;
                 else if (s.bodyName == otherPlan.Root && s.endUT <= recordedUT && (!before.HasValue || s.endUT > before.Value.endUT))
                     before = s;
+            // Where nothing of it is drawn any more it goes on along its last orbit.
+            on = on ?? before;
             if (!on.HasValue || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(on.Value, otherPlan.RootMu, out TwoBodyOrbit orbit))
                 return null;
             orbit.Epoch += on.Value.aimedClockSeconds;
             const double SameClockSeconds = 1e-3;
-            bool hole = before.HasValue && System.Math.Abs(before.Value.aimedClockSeconds - on.Value.aimedClockSeconds) < SameClockSeconds;
-            double liveUT = (hole ? recordedUT : System.Math.Max(recordedUT, on.Value.startUT)) + on.Value.aimedClockSeconds;
+            bool hole = before.HasValue && Math.Abs(before.Value.aimedClockSeconds - on.Value.aimedClockSeconds) < SameClockSeconds;
+            double liveUT = (hole ? recordedUT : Math.Max(recordedUT, on.Value.startUT)) + on.Value.aimedClockSeconds;
             return new TourParting
             {
-                LiveUT = liveUT, AnchorUT = liveUT,
+                LiveUT = liveUT, AnchorUT = liveUT + first.ExitUT - recordedUT,
                 point = new TourBody { Name = PointName, Parent = otherPlan.Root, Orbit = orbit },
             };
         }

@@ -784,7 +784,7 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
-            AddPartedUnits(launch, committed, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
+            AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
             if (parted != null)
             {
                 foreach (GhostPlaybackLogic.LoopUnit ship in parted)
@@ -861,7 +861,7 @@ namespace Parsek
                 arrivalCutShift: ResolveArrivalCutShift(
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
                     launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
-                earlierRun: parted != null ? timing.EarlierRun?.WithRowsOf(ownerIndex, memberArray) : timing.EarlierRun,
+                earlierRun: parted != null ? timing.EarlierRun?.WithRowsOf(ownerIndex, memberArray, ownerIndex) : timing.EarlierRun,
                 windowPathMemberId: launch.ReaimSchedule?.Paths != null ? committed[launch.TransferMemberIndex].RecordingId : null,
                 leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
                     || stationLock.BasesLeftOut > 0,

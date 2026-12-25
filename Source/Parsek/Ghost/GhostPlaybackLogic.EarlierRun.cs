@@ -39,8 +39,8 @@ namespace Parsek
                 => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT);
 
             /// <summary><see cref="LoopUnit.WithRowsOf"/>.</summary>
-            internal EarlierLoopRun WithRowsOf(int ownerIndex, int[] memberIndices)
-                => new EarlierLoopRun(Unit.WithRowsOf(ownerIndex, memberIndices), UntilUT, LaunchesFromUT);
+            internal EarlierLoopRun WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)
+                => new EarlierLoopRun(Unit.WithRowsOf(ownerIndex, memberIndices, flightOwnerIndex), UntilUT, LaunchesFromUT);
         }
 
         /// <summary>

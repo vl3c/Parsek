@@ -108,7 +108,7 @@ namespace Parsek.Tests.LoopRules
         public void EveryLineOfTheList_IsAFlightOfAMatrix()
         {
             var flights = new HashSet<string>(SituationMatrixTests.AllRows.Concat(ForgedMatrixTests.AllRows).Concat(OuterPlanetsMatrixTests.Rows)
-                .Concat(MinorPlanetsMatrixTests.Rows).Select(r => r.Key));
+                .Concat(MinorPlanetsMatrixTests.Rows).Concat(ProbesToJoolMatrixTests.Rows).Select(r => r.Key));
             Assert.All(OwnerAnswersToday.Read(), line => Assert.Contains(line.Key, flights));
         }
     }

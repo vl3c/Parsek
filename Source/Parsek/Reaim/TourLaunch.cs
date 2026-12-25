@@ -69,6 +69,9 @@ namespace Parsek.Reaim
                 else if (i < plan.Arcs.Count)
                     AddArc(plan, aim, bodies, i, cuts, waits, drawn);
             }
+            if (plan.StartsAtThePoint && plan.Pieces[0].ExitUT > plan.StartUT)
+                drawn.Add(InRecordedTime(bodies.Find(TourParting.PointName).Orbit, plan.Root,
+                    aim.AnchorUT[0] - plan.Pieces[0].AnchorUT, plan.StartUT, plan.Pieces[0].ExitUT));
             foreach (StationStretch stretch in beside)
                 AddBeside(plan, stretch, stretch.Visit.Coasts, stretch.Visit.Own, true, plan.StartUT, plan.EndUT, drawn);
             if (plan.FreeStart.Count > 0)
@@ -130,7 +133,7 @@ namespace Parsek.Reaim
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
                 TourPiece piece = plan.Pieces[i];
-                if (piece.Station == null)
+                if (piece.Station == null || i == 0 && plan.StartsAtThePoint)
                     continue;
                 bool isAfter = i > 0 && plan.Arcs[i - 1].Stay != null, isBefore = i < plan.Arcs.Count && plan.Arcs[i].Stay != null;
                 stretches.Add(new StationStretch
@@ -309,7 +312,8 @@ namespace Parsek.Reaim
                 if (!TourBurns.TryBurn(plan.FreeEnd, k, plan.RootMu, out Vector3d at, out Vector3d burn))
                     continue;
                 double burnUT = plan.FreeEnd[k].startUT;
-                drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, burnUT));
+                if (burnUT > from)
+                    drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, burnUT));
                 from = burnUT;
                 orbit = TourBurns.AfterBurn(orbit, plan.RootMu, burnUT + liveMinusRecorded, at, burn);
             }

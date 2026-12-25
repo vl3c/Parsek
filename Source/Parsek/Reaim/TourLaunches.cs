@@ -14,8 +14,9 @@ namespace Parsek.Reaim
     /// </summary>
     internal sealed class TourLaunches : ISearchedLaunches
     {
-        // So many launches of the first ship are looked at for one that suits the others too; then the best is flown.
-        private const int MostTries = 8;
+        // So many launches of the first ship are looked at for one that suits the others too, within the years a loop may
+        // wait; then the best is flown.
+        private const int MostTries = 24;
 
         // The first ship and those that part from it, one after the other.
         private readonly MissionTour[] ships;
@@ -215,7 +216,8 @@ namespace Parsek.Reaim
             if (isWhole && (best == null || run.Cost < best.Cost))
                 best = run;
             double fromUT = run.Ships[0].Aim.AnchorUT[0] + search.OneLaunchSeconds;
-            if (++tries >= MostTries || fromUT >= searchUntilUT)
+            // One that does not fit itself was the best of all the years left.
+            if (!TourSearch.Fits(run.Ships[0].Aim) || ++tries >= MostTries || fromUT >= searchUntilUT)
                 return Take(best);
             search.Start(fromUT, searchUntilUT - fromUT);
             return false;

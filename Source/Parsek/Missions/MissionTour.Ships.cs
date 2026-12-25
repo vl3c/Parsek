@@ -17,6 +17,9 @@ namespace Parsek
             internal int From = -1;
             internal double PartsUT = double.NaN;
 
+            /// <summary>The recordings it draws, and those it shares with the ship it parts from.</summary>
+            internal readonly Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Drawn = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            internal readonly List<int> Own = new List<int>();
             // How many ships it came off one after the other, and when it left the last of them.
             internal int CameOff;
             internal double LeftUT = double.NegativeInfinity;
@@ -93,6 +96,73 @@ namespace Parsek
                     ship.LastRoundUT = s.endUT;
             }
             return ship;
+        }
+
+        /// <summary>The ships that leave ship <paramref name="i"/>, and what they came to before they left the planet they parted at.</summary>
+        private static TourPartings PartingsOf(int i, List<TourShip> ships, IReadOnlyList<Recording> committed, ITourBodies bodies)
+        {
+            var partings = new TourPartings();
+            void AddMet(int j, double partsUT)
+            {
+                double leavesUT = double.PositiveInfinity;
+                foreach (OrbitSegment s in OrbitsOf(ships[j].Way, committed, ships[j].Drawn))
+                    if (bodies.Find(s.bodyName) is TourBody at && at.Parent == null)
+                        leavesUT = Math.Min(leavesUT, s.startUT);
+                var near = new List<Leg>(ships[j].Way);
+                near.AddRange(OthersOf(ships[j].Way, committed, ships[j].Drawn));
+                near.RemoveAll(leg => !(leg.FromUT < leavesUT));
+                near = near.ConvertAll(leg => new Leg { Index = leg.Index, Id = leg.Id, FromUT = leg.FromUT, UntilUT = Math.Min(leg.UntilUT, leavesUT) });
+                foreach (KeyValuePair<string, double> on in GroundOf(near, committed, ships[j].Drawn))
+                    partings.Met.Add(new KeyValuePair<double, TourTie>(partsUT, new TourTie { Ground = true, Body = on.Key, RecordedUT = on.Value }));
+                foreach (KeyValuePair<string, double> met in MoonsOf(near, committed, ships[j].Drawn, bodies))
+                    partings.Met.Add(new KeyValuePair<double, TourTie>(partsUT, new TourTie { Body = met.Key, RecordedUT = met.Value }));
+                for (int k = j + 1; k < ships.Count; k++)
+                    if (ships[k].From == j && ships[k].PartsUT < leavesUT)
+                        AddMet(k, partsUT);
+            }
+            for (int j = i + 1; j < ships.Count; j++)
+                if (ships[j].From == i)
+                {
+                    partings.At.Add(ships[j].PartsUT);
+                    AddMet(j, ships[j].PartsUT);
+                }
+            return partings;
+        }
+
+        /// <summary>True when a ship that leaves ship <paramref name="i"/> does so near <paramref name="planet"/>, or stays there,
+        /// from <paramref name="since"/> on.</summary>
+        private static bool GoesThere(string planet, double since, int i, List<TourShip> ships, IReadOnlyList<Recording> committed, ITourBodies bodies)
+        {
+            string root = bodies.Find(planet)?.Parent;
+            var from = new HashSet<int> { i };
+            for (int j = i + 1; j < ships.Count; j++)
+            {
+                if (!from.Contains(ships[j].From))
+                    continue;
+                from.Add(j);
+                OrbitSegment on = OrbitsOf(ships[ships[j].From].Way, committed, ships[ships[j].From].Drawn).FindLast(s => s.startUT <= ships[j].PartsUT);
+                if (ships[j].PartsUT >= since && TourPlan.PlanetOf(on.bodyName, root, bodies) == planet
+                    || StaysAt(planet, since, ships[j].Way, committed, ships[j].Drawn, bodies)
+                    || StaysAt(planet, since, OthersOf(ships[j].Way, committed, ships[j].Drawn), committed, ships[j].Drawn, bodies))
+                    return true;
+            }
+            return false;
+        }
+
+        // True when a recording goes on from two others that different ships fly.
+        private static bool AnyTwoDockAgain(Dictionary<int, int> shipOf, IReadOnlyList<Recording> committed)
+        {
+            var endsIn = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (KeyValuePair<int, int> of in shipOf)
+            {
+                string into = of.Key >= 0 && of.Key < committed.Count ? committed[of.Key]?.ChildBranchPointId : null;
+                if (string.IsNullOrEmpty(into))
+                    continue;
+                if (endsIn.TryGetValue(into, out int other) && other != of.Value)
+                    return true;
+                endsIn[into] = of.Value;
+            }
+            return false;
         }
 
         // Which ship draws each recording: the first whose way it is on. A stage, a lander or debris goes with the ship it

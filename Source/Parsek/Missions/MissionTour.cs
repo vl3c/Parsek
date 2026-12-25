@@ -15,6 +15,8 @@ namespace Parsek
         internal const string ReasonNoShip = "no-ship-flies-round-the-sun";
         internal const string ReasonTwoShips = "two-ships-fly-round-the-sun";
         internal const string ReasonCutsAnother = "cuts-another-ship-short";
+        internal const string ReasonShipsMeetAgain = "ships-part-and-dock-again";
+        internal const string ReasonPartsElsewhere = "parts-where-the-first-ship-does-not-go";
 
         internal TourPlan Plan { get; private set; }
         /// <summary>The bodies it was read against, for its search.</summary>
@@ -141,7 +143,7 @@ namespace Parsek
             TourShipPlaces PlacesFor(List<Leg> ship) => stations == null || rotations == null || !new List<TourTie>(stations).Exists(tie => tie.Station.Body != null)
                 ? null : PlacesOf(ship, committed, windows, rotations, known);
             if (!ways.Exists(way => IsOneOfItsOwn(way, line)))
-                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor);
+                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor, null, null);
             if (stations != null && stations.Count > 0)
             {
                 // A station's place is read by the one ship that comes to it.
@@ -150,21 +152,31 @@ namespace Parsek
             }
             List<TourShip> ships = Place(ways, committed, windows, known);
             Dictionary<int, int> shipOf = OwnersOf(ships, view, committed, windows);
+            if (AnyTwoDockAgain(shipOf, committed))
+            {
+                // Each is aimed for itself, so nothing would bring them together.
+                reason = ReasonShipsMeetAgain;
+                return null;
+            }
+            for (int i = 0; i < ships.Count; i++)
+            {
+                foreach (KeyValuePair<int, int> of in shipOf)
+                    if (of.Value == i)
+                        ships[i].Own.Add(of.Key);
+                foreach (int index in ships[i].Own)
+                    ships[i].Drawn[index] = windows[index];
+                foreach (Leg leg in ships[i].Way)
+                    ships[i].Drawn[leg.Index] = windows[leg.Index];
+            }
             var tours = new List<MissionTour>();
             for (int i = 0; i < ships.Count; i++)
             {
-                var own = new List<int>();
-                var drawn = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
-                foreach (KeyValuePair<int, int> of in shipOf)
-                    if (of.Value == i)
-                        own.Add(of.Key);
-                foreach (int index in own)
-                    drawn[index] = windows[index];
-                foreach (Leg leg in ships[i].Way)
-                    drawn[leg.Index] = windows[leg.Index];
-                double endUT = Math.Min(spanEndUT, MissionMemberWindows.ComputeTimingSpanEndUT(drawn, committed, out _));
-                MissionTour from = i > 0 ? tours[ships[i].From] : null;
-                MissionTour tour = ReadShip(ships[i].Way, from, ships[i].PartsUT, committed, drawn, own, known, i > 0 ? ships[i].PartsUT : spanStartUT, endUT, out reason, null, PlacesFor);
+                TourShip ship = ships[i];
+                int at = i;
+                double endUT = Math.Min(spanEndUT, MissionMemberWindows.ComputeTimingSpanEndUT(ship.Drawn, committed, out _));
+                MissionTour from = i > 0 ? tours[ship.From] : null;
+                MissionTour tour = ReadShip(ship.Way, from, ship.PartsUT, committed, ship.Drawn, ship.Own, known, i > 0 ? ship.PartsUT : spanStartUT, endUT, out reason, null, PlacesFor,
+                    PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known));
                 if (tour == null)
                     return null;
                 tours.Add(tour);
@@ -179,20 +191,30 @@ namespace Parsek
         // One ship's tour, over its own part of the mission: from where it parts from another one on, or from the start.
         private static MissionTour ReadShip(List<Leg> line, MissionTour from, double partsUT, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<int> members, TourBodyMemo known,
-            double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations, Func<List<Leg>, TourShipPlaces> places)
+            double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations, Func<List<Leg>, TourShipPlaces> places,
+            TourPartings partings, Func<string, double, bool> aShipThatPartsGoes)
         {
             List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
+            if (from != null && orbits.Count > 0)
+                orbits.InsertRange(0, TourParting.AlongWith(from.Plan.Recorded, from.Plan.Root, partsUT, orbits[0]));
             // The other ships of the mission are turned and timed with this one, so where they stood counts as well.
             List<Leg> others = OthersOf(line, committed, windows);
             List<KeyValuePair<string, double>> ground = GroundOf(line, committed, windows);
             ground.AddRange(GroundOf(others, committed, windows));
             List<KeyValuePair<string, double>> moons = MoonsOf(others, committed, windows, known);
-            List<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = StandsOf(line, committed, windows);
+            List<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = StandsOf(line, committed, windows, partings);
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
                 (start, until, maySomethingStand) => IsAlone(line, committed, windows, start, until, maySomethingStand),
-                (planet, since) => StaysAt(planet, since, others, committed, windows, known), stations, places(line), from != null);
+                (planet, since) => StaysAt(planet, since, others, committed, windows, known) || (aShipThatPartsGoes?.Invoke(planet, since) ?? false),
+                stations, places(line), from != null, partings);
             if (plan == null)
                 return null;
+            if (from != null && !plan.StartsAtThePoint
+                && (from.Plan.PieceAt(partsUT) < 0 || from.Plan.Pieces[from.Plan.PieceAt(partsUT)].Planet != plan.Pieces[0].Planet))
+            {
+                reason = ReasonPartsElsewhere;
+                return null;
+            }
             foreach (Leg other in others)
                 if (LosesMoreThanAStay(plan, other, committed[other.Index], windows[other.Index].EndUT))
                 {
@@ -449,7 +471,7 @@ namespace Parsek
         // The times the ship stood on the ground with nothing going on: no part of any ship did anything, none was docked,
         // left or dropped, and nothing else of the mission was moving.
         private static List<GhostPlaybackLogic.LoopUnit.MemberWindow> StandsOf(List<Leg> line, IReadOnlyList<Recording> committed,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, TourPartings partings)
         {
             var standing = new List<GhostPlaybackLogic.LoopUnit.MemberWindow>();
             foreach (Leg leg in line)
@@ -461,6 +483,8 @@ namespace Parsek
             foreach (GhostPlaybackLogic.LoopUnit.MemberWindow stand in standing)
             {
                 var happens = new List<double> { stand.StartUT, stand.EndUT };
+                if (partings != null)
+                    happens.AddRange(partings.At);
                 foreach (int index in windows.Keys)
                 {
                     if (index < 0 || index >= committed.Count || committed[index] == null)

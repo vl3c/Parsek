@@ -47,6 +47,9 @@ namespace Parsek
                 request.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null);
             if (tour == null)
                 return reason;
+            if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)
+                // A supply route is one ship's; its other readers know no more than that one.
+                return MissionTour.ReasonTwoShips;
             if (!direct && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
@@ -91,7 +94,7 @@ namespace Parsek
 
         // The units of the ships that part from the flight of `first`, which is left without their recordings. The run a loop
         // finishes on its earlier timing is flown by all of them on that one clock.
-        private static void AddPartedUnits(LaunchPlan launch, IReadOnlyList<Recording> committed, in UnitTiming timing,
+        private static void AddPartedUnits(LaunchPlan launch, int firstOwner, in UnitTiming timing,
             Dictionary<int, HashSet<uint>> hiddenPartPids, out GhostPlaybackLogic.LoopUnit[] units)
         {
             units = null;
@@ -112,7 +115,7 @@ namespace Parsek
                     owner, ship.MemberIndices, ship.SpanStartUT, ship.SpanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
                     launch.OverlapCadenceSeconds, ship.MemberWindows, ship.RelaunchSchedule, null, null,
                     renderSpanEndUT: renderEndUT, memberHiddenPartPids: hiddenPartPids,
-                    earlierRun: timing.EarlierRun?.WithRowsOf(owner, ship.MemberIndices)));
+                    earlierRun: timing.EarlierRun?.WithRowsOf(owner, ship.MemberIndices, firstOwner)).WithRowsOf(owner, ship.MemberIndices, firstOwner));
             }
             units = made.ToArray();
         }
