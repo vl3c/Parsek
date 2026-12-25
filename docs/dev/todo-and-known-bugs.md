@@ -34,6 +34,12 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - The two moon bases and Slate are FIXED too: PR 3711 times the way down from a station of Kerbin to a base on Minmus, and `MoonTour` (LOOP-MOON-TOUR-DRIFTS) times the flights between two moons.
 - Fix: `LoopFlight.Mode` takes the game's mode, so every row reads what the player gets. Only the row of `tal-ground-polta-landing` changed with it (LOOP-MOON-OF-A-MOON-LANDING-JUMPS). New made-up flight `minmus-station-kerbin-base`, down from a moon's station to a base on its planet.
 
+## LOOP-RELEASED-SATELLITES-LEAVE-EARLY: in a loop, satellites released from one carrier leave the map long before the carrier [FILED 2026-12-25 from lane SAT-1; loops, question for the owner, after 1.0.6]
+
+- What happens: SAT-1 lets go of four satellites at UT 420.8 and commits at UT 900. The commit cuts each satellite's quiet coast 10 s after its last event (`TrimBoringTail: trimmed 'Kerbal X Probe' ... from endUT=900.0 to 430.9`, run `2026-12-25_1413`). The carrier keeps its whole recording to UT 900.
+- What the player sees: in each run of the loop the satellites are drawn from 2.8 s to 12.9 s after its start; the carrier flies on alone to the end, 8 minutes. After a rewind all five become real ships in the right place, so nothing is lost there.
+- Question: should a released ship stay on the map in a loop for as long as the mission's run lasts?
+
 ## LOOP-MOON-OF-A-MOON-LANDING-JUMPS: a loop from a moon of a moon to a landing on another moon jumps before it comes down [FILED 2026-12-25; loops, low, Outer Planets only]
 
 - `tal-ground-polta-landing` (Tal goes round Wal) leaves Wal up to 0.44 of its sphere off, and jumps up to 1.7 km where its last orbit round Polta ends and the recorded way down begins: the ground of Polta is up to five degrees off there (`TransitedBodyRotationMode.Loose`). It launches every 6.06 million seconds, where the stricter mode left 21 years between two launches.
