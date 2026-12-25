@@ -38,20 +38,23 @@ namespace Parsek
         /// window's own, closed by the resolver's check; the recorded one, which the map asks with, may be open.</summary>
         internal static bool StandsForAimedArrival(in LoopUnit unit, double loopUT)
             => (unit.ArrivalTurnSource != null || unit.PathClock != null) && !unit.Launches.IsListed
-                && Math.Abs(loopUT - (unit.AimedArrivalUT - AimedArrivalStandSeconds)) <= CoastLeadAgreeSeconds;
+                && (Math.Abs(loopUT - (unit.AimedArrivalUT - AimedArrivalStandSeconds)) <= CoastLeadAgreeSeconds
+                    || Math.Abs(loopUT - (unit.OrbitWaitUT - AimedArrivalStandSeconds)) <= CoastLeadAgreeSeconds);
 
         /// <summary>
         /// The wait of the active window as a <see cref="LoopInsert"/> that holds the clock, for the map's
-        /// bounds (<see cref="TryWidenCoastHoldBounds"/>). False on a unit or window that does not arrive
-        /// later.
+        /// bounds (<see cref="TryWidenCoastHoldBounds"/>), when its ship flies on to <paramref name="recordedUT"/>:
+        /// the unit's arrival, or <see cref="LoopUnit.OrbitWaitUT"/>. False on a unit or window that does not
+        /// arrive later.
         /// </summary>
-        internal static bool TryGetAimedArrivalHold(in LoopUnit unit, double currentUT, out LoopInsert hold)
+        internal static bool TryGetHoldFlownOnTo(
+            in LoopUnit unit, double currentUT, double recordedUT, out LoopInsert hold)
         {
             hold = default(LoopInsert);
-            double later = ArrivesLaterSecondsNow(unit, currentUT);
+            double later = ArrivesLaterSecondsAt(unit, currentUT, recordedUT);
             if (!(later > 0.0))
                 return false;
-            hold.AtUT = unit.AimedArrivalUT - AimedArrivalStandSeconds;
+            hold.AtUT = recordedUT - AimedArrivalStandSeconds;
             hold.Seconds = later;
             hold.Holds = true;
             return true;
@@ -73,9 +76,13 @@ namespace Parsek
 
         /// <summary>How much later than the loop clock's own arrival the leg that ends at
         /// <paramref name="recordedUT"/> gets there in the active window (negative: earlier): 0 unless that
-        /// instant is the unit's arrival and the window arrives at another time.</summary>
+        /// instant is the unit's arrival and the window arrives at another time, or the one the ship leaves an
+        /// orbit round the target at after its wait there.</summary>
         internal static double ArrivesLaterSecondsAt(in LoopUnit unit, double currentUT, double recordedUT)
             => Math.Abs(recordedUT - unit.AimedArrivalUT) <= CoastLeadAgreeSeconds
-                ? ArrivesLaterSecondsNow(unit, currentUT) : 0.0;
+                ? ArrivesLaterSecondsNow(unit, currentUT)
+                : Math.Abs(recordedUT - unit.OrbitWaitUT) <= CoastLeadAgreeSeconds
+                    && unit.PathClock.TryGetActive(currentUT, out long launch)
+                ? unit.PathClock.OrbitWaitSeconds(launch) : 0.0;
     }
 }
