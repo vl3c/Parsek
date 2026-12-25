@@ -3,7 +3,7 @@ id = "OPM-10-kerbin-edas-landing"
 # =====================================================================================
 # MINOR PLANETS: A LOOPED LANDING ON EDAS, A PLANET 4 KM ACROSS, MEETS IT ON THREE LAUNCHES (TODO
 # GHOST-FAST-ESCAPE-FROM-A-TINY-MOON).
-# AUTHORED 2026-12-24, NOT FLOWN YET. FLY IT FIRST of the lanes of Minor Planets Expansion: it reads the numbers.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0139` PASS (2e8d35846). READ IT FIRST of the lanes of Minor Planets Expansion: it reads the numbers.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
 # the recorded place. Edas pulls so little that the path past it is a straight line: the orbit that tells it is 0.89 m
@@ -40,7 +40,7 @@ id = "OPM-10-kerbin-edas-landing"
 tier = "operator"
 description = "A made-up flight (preset forged-mpe-kerbin-edas-landing) from the pad to a landing on Edas, a planet 4 km across of Minor Planets Expansion, looped for three launches running: no step at the edges of Kerbin and Edas. It also holds the numbers of seven bodies of the install to the table the made-up flights are computed with."
 instanceProfile = "modded-minor-planets"
-tags = ["OPM-10", "pending-flight", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "map-render", "ingame-batch"]
+tags = ["OPM-10", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "map-render", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
