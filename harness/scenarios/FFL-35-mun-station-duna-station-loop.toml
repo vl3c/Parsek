@@ -16,7 +16,7 @@ tier = "operator"
 # and 2710513000 (Duna). The injected mission has the docked ten minutes at the start unticked, so a launch is the
 # undock (left in, the loop is timed the same: `StationsOfOtherPlanetsTests`).
 #
-# WHAT IT PROVES, on launch 0, 1 and 2, the player on the station round Duna:
+# WHAT IT PROVES, on launch 0, 1 and 2, the edges seen from the pad and the dock from the station round Duna:
 #   1. No step at the edge of the Mun, of Kerbin nor of Duna.
 #   2. The drawn ship reaches the live station (`dock reached ... ghostToStation=` under 100 m), 5,724,108, 5,723,849 and
 #      5,722,124 s after its launch: three arrivals, each at that launch's own time.
@@ -31,7 +31,7 @@ tier = "operator"
 #   1 reuse: FFL-34 has the start at Kerbin; one boot, three launches.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 26 s at each dock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 540 s.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 800 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 description = "NOT FLOWN YET. A made-up flight (preset forged-mun-station-duna-station) from a station round the Mun to one round Duna, looped for three launches running: no step at the edge of the Mun, of Kerbin or of Duna, and a dock with the real station round Duna each time (todo LOOP-STATIONS-OF-TWO-PLANETS)."
@@ -46,7 +46,7 @@ craft              = []
 [driver]
 kind = "seam"
 steps = [
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -71,13 +71,22 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5671328}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5671556}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5671568}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0: from 150 s before its dock, beside the station.
+  # Launch 0: up to 300 s before its dock from the pad, then loaded on the station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5723957}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5723807}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl35-dock0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl35-dock0", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl35-near0" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5724087}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5724113}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl35-docked0" }, expect = "OK" },
+  # Back to the pad: a jump with the station loaded would leave it where it stands (TimeJumpManager.ExecuteJump).
+  { cmd = "SaveGame", args = { name = "ffl35-pad1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl35-pad1", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "1c9b5c1a18082c2344d548a23eb8e242" }, label = "s1", expect = "OK", budget = 300 },
@@ -96,13 +105,22 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5671068}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5671296}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5671308}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 1: from 150 s before its dock, beside the station.
+  # Launch 1: up to 300 s before its dock from the pad, then loaded on the station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5723698}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5723548}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl35-dock1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl35-dock1", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl35-near1" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5723828}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5723854}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl35-docked1" }, expect = "OK" },
+  # Back to the pad: a jump with the station loaded would leave it where it stands (TimeJumpManager.ExecuteJump).
+  { cmd = "SaveGame", args = { name = "ffl35-pad2" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl35-pad2", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "1c9b5c1a18082c2344d548a23eb8e242" }, label = "s2", expect = "OK", budget = 300 },
@@ -121,9 +139,13 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5669343}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5669571}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5669583}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 2: from 150 s before its dock, beside the station.
+  # Launch 2: up to 300 s before its dock from the pad, then loaded on the station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5721973}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5721823}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl35-dock2" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl35-dock2", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl35-near2" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5722103}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5722129}", maxRate = "1" }, expect = "OK", budget = 120 },

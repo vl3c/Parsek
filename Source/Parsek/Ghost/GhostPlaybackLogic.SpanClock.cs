@@ -303,8 +303,20 @@ namespace Parsek
             /// <summary>The recorded instant a ship that is at the target later or earlier than the loop time gets
             /// there at, and the recording that flies to it.</summary>
             internal double AimedArrivalUT => PathClock != null ? ReaimPlan.Value.RecordedArrivalUT : ArrivalHoldAtUT;
-            internal string AimedArrivalMemberId => PathClock != null ? windowPathMemberId : ArrivalTurnSource?.MemberId;
+            internal string AimedArrivalMemberId => PathClock != null ? windowPathMemberId : ArrivalTurnSource?.HeldShipId;
             private readonly string windowPathMemberId;
+
+            /// <summary>The recorded instant the ship leaves the orbit round the target at that it waits in, on a
+            /// unit whose ship is at the target off the loop time too (<see cref="PathClock"/>): the clock stands
+            /// at two instants there. NaN on every other unit; one that has the wait alone names it as
+            /// <see cref="AimedArrivalUT"/>.</summary>
+            internal double OrbitWaitUT
+                => PathClock != null && ArrivalTurnSource != null && ArrivalHoldAtUT > AimedArrivalUT + 1.0
+                    ? ArrivalHoldAtUT : double.NaN;
+
+            /// <summary>The recording that flies on while the clock stands at <paramref name="loopUT"/>.</summary>
+            internal string ShipThatFliesOnAt(double loopUT)
+                => !double.IsNaN(OrbitWaitUT) && loopUT > AimedArrivalUT ? ArrivalTurnSource.HeldShipId : AimedArrivalMemberId;
 
             /// <summary>The run this loop or route was flying when its timing rules changed, finished on the
             /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
@@ -984,7 +996,7 @@ namespace Parsek
                 Dictionary<int, LoopUnit> unitsByOwner,
                 Dictionary<int, int> ownerByIndex,
                 Dictionary<string, int> ownerByMissionId = null)
-                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false)
+                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false, null)
             {
             }
 
@@ -993,14 +1005,24 @@ namespace Parsek
                 Dictionary<int, int> ownerByIndex,
                 Dictionary<string, int> ownerByMissionId,
                 IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource,
-                bool drawsFallCopies)
+                bool drawsFallCopies,
+                BesideStationPaths besideStations)
             {
                 this.unitsByOwner = unitsByOwner ?? new Dictionary<int, LoopUnit>();
                 this.ownerByIndex = ownerByIndex ?? new Dictionary<int, int>();
                 this.ownerByMissionId = ownerByMissionId;
                 this.standaloneLoopSource = standaloneLoopSource;
                 this.drawsFallCopies = drawsFallCopies;
+                BesideStations = besideStations;
             }
+
+            /// <summary>Where the map draws this set's ships beside a real station; null for a set made without
+            /// a view of the live vessels.</summary>
+            internal BesideStationPaths BesideStations { get; }
+
+            /// <summary>This set with <see cref="BesideStations"/>.</summary>
+            internal LoopUnitSet WithBesideStations(BesideStationPaths paths)
+                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, paths);
 
             /// <summary>
             /// True in the flight scene's and the Tracking Station's sets: a member whose fall outlasts
@@ -1018,7 +1040,7 @@ namespace Parsek
             {
                 return drawsFallCopies || unitsByOwner.Count == 0
                     ? this
-                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true);
+                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true, BesideStations);
             }
 
             /// <summary>
@@ -1048,7 +1070,7 @@ namespace Parsek
                 if (standaloneView != null && ReferenceEquals(committed, standaloneViewSource))
                     return standaloneView;
                 standaloneViewSource = committed;
-                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies);
+                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies, BesideStations);
                 return standaloneView;
             }
 
@@ -1168,7 +1190,7 @@ namespace Parsek
                     timed.Add(kv.Key, kv.Value.At(currentUT));
                 }
                 timedViewOwners = owners;
-                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies);
+                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, BesideStations);
                 return timedView;
             }
 
@@ -1254,7 +1276,7 @@ namespace Parsek
                     if (kept.ContainsKey(kv.Value))
                         keptOwnerByIndex.Add(kv.Key, kv.Value);
                 }
-                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies);
+                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, BesideStations);
             }
 
             /// <summary>
@@ -2003,9 +2025,12 @@ namespace Parsek
             MissionRelaunchSchedule schedule, int memberIndex, long launchCycle,
             double currentUT, double launchUT, double loopUT, double spanStartUT)
         {
-            if ((schedule.Landing != null && schedule.Landing.Stands(memberIndex)) || schedule.PathTurn?.StandsAt(loopUT) == true)
+            if (schedule.Landing != null && schedule.Landing.Stands(memberIndex))
                 return 0.0;
-            return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
+            double late = ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT);
+            if (schedule.TryGetPathShiftSeconds(memberIndex, loopUT, launchCycle, late, out double shift))
+                return shift;
+            return late
                 + schedule.StayCutSecondsBefore(loopUT)
                 - schedule.GroundRestoredSeconds(memberIndex, loopUT, launchCycle);
         }

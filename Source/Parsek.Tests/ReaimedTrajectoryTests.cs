@@ -231,21 +231,21 @@ namespace Parsek.Tests
         public void LandingTurnSectionsBodies_OnlyAnEngagedArrivalTurnOnTheRecordedClock()
         {
             var landing = new ReaimMissionPlan { TargetBody = "Eve", LandingTurnEligible = true };
-            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 30.0, 0.0).Planet);
-            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, -85.0, 0.0).Planet);
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, 30.0, 0.0).Planet);
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, -85.0, 0.0).Planet);
             // A declined window (psi 0), a re-timed capture, no turn at all.
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0.0, 0.0).Planet);
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, double.NaN, 0.0).Planet);
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 30.0, -100.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, 0.0, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, double.NaN, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, 30.0, -100.0).Planet);
             var orbit = landing;
             orbit.OrbitArrivalTurnEligible = true;
             orbit.LandingTurnEligible = false;
             // An arrival that stays in orbit is drawn on its recorded sections too.
-            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 30.0, 0.0).Planet);
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 0.0, 0.0).Planet);
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 0, 30.0, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 0, 0.0, 0.0).Planet);
             var none = landing;
             none.LandingTurnEligible = false;
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(none, 30.0, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(none, 0, 30.0, 0.0).Planet);
         }
 
         /// <summary>

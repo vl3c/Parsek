@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM A STATION ROUND KERBIN TO A STATION ROUND DUNA LEAVES THE REAL ONE AND DOCKS WITH THE REAL OTHER,
 # ON TWO TRANSFER WINDOWS RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24. GREEN ON ITS FIRST FLIGHT 2026-12-25_0210 at d035daccf1, 817 s.
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 8 and 9; todo LOOP-STATIONS-OF-TWO-PLANETS): the ship undocks less
 # than one lap of its station from the window, when that station stands where the turned way out begins; it comes to Duna
@@ -39,7 +39,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-station-duna-station) from a station round Kerbin to one round Duna, run as a supply route: the ship is seen leaving the real station and docks at the real one round Duna on two transfer windows running, 10 LiquidFuel each time (todo LOOP-STATIONS-OF-TWO-PLANETS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-34", "forged-flight", "logistics", "route", "re-aim", "station", "docking", "kerbin", "duna", "pending-flight"]
+tags = ["FFL-34", "forged-flight", "logistics", "route", "re-aim", "station", "docking", "kerbin", "duna", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

@@ -405,7 +405,7 @@ namespace Parsek.Tests.LoopRules
             }
             output.WriteLine(beside + " places beside a station, worst " + worst + " m");
             Assert.True(beside > 5, beside + " places");
-            Assert.True(worst < 20000.0, worst + " m");
+            Assert.True(worst < 500.0, worst + " m"); // was 18 km while the ship is led over to the live station
         }
 
         // The Mun trip's loop docks with a station of its own flight: lined up with the live one, like the route's dock. Its

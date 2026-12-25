@@ -642,7 +642,10 @@ namespace Parsek
                 measured = true;
             }
 
-            if (frame.IsLiveStretch && stationApproachDrawMeasured && !measure.StationLive && !rt.StationLost)
+            // Lost for the rest of the cycle only when the station itself is gone: a pose that could not be read on one
+            // frame is read again on the next.
+            if (frame.IsLiveStretch && stationApproachDrawMeasured && !measure.StationLive && !rt.StationLost
+                && !IsStationLiveThisFrame(plan, ctx.currentUT))
             {
                 rt.StationLost = true;
                 ParsekLog.Info(LoopStationAnchor.Tag,

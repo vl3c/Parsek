@@ -61,16 +61,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The last low orbit <paramref name="ship"/> flew round <paramref name="planet"/> before
-        /// <paramref name="beforeUT"/>, or the <paramref name="first"/> one (a ship may go round again near a
-        /// high station, where a lap takes hours), over what <paramref name="pieces"/> draw of it: the wait is at
-        /// its recorded end. Null with <paramref name="reason"/> when it flew none that is round and level. Pure.
+        /// The last low orbit <paramref name="ship"/> flew round <paramref name="planet"/> between
+        /// <paramref name="fromUT"/> and <paramref name="beforeUT"/>, or the <paramref name="first"/> one (a ship may
+        /// go round again near a high station, where a lap takes hours), over what <paramref name="pieces"/> draw of
+        /// it: the wait is at its recorded end. Null with <paramref name="reason"/> when it flew none that is round
+        /// and level. Pure.
         /// </summary>
         internal static LowOrbitWait TryFind(
             IReadOnlyList<MoonTrip.Piece> pieces, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
-            double beforeUT, out string reason, bool first = false)
+            double beforeUT, out string reason, double fromUT = double.NegativeInfinity, bool first = false)
         {
-            reason = "no low orbit was flown before the burn";
+            reason = "no low orbit was flown";
             if (first)
                 beforeUT = Math.Min(beforeUT, FirstOrbitEndsBefore(pieces, ship, planet.BodyName));
             OrbitSegment last = default;
@@ -84,7 +85,7 @@ namespace Parsek
                     double endUT = Math.Min(at.endUT, pieces[i].ToUT);
                     if (at.isPredicted || !IsRound(at) || !IsLevel(at)
                         || !string.Equals(at.bodyName, planet.BodyName, StringComparison.Ordinal)
-                        || !(endUT > Math.Max(at.startUT, pieces[i].FromUT)) || !(endUT < beforeUT)
+                        || !(endUT > Math.Max(at.startUT, pieces[i].FromUT)) || !(endUT < beforeUT) || !(at.startUT >= fromUT)
                         || (found && !(endUT > last.endUT)))
                         continue;
                     last = at;

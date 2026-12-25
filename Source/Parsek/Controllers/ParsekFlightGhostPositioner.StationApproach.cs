@@ -92,7 +92,8 @@ namespace Parsek
             in LoopStationApproachFrame frame, out StationApproachMeasure measure)
         {
             measure = NewStationApproachMeasure();
-            if (state == null || traj == null || !frame.IsReanchored)
+            // A ship whose model is still being built (the first frames after a load) has no place to read yet.
+            if (state == null || state.ghost == null || traj == null || !frame.IsReanchored)
                 return false;
             // The run is recorded against another vessel, so the section decision does not apply:
             // the plan's station decides, through the same identity rule.

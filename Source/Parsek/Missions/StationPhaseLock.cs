@@ -109,7 +109,7 @@ namespace Parsek
     /// counts only that station as the mission's rendezvous and the station lock picks that dock
     /// by its UT, in or out of the tree; <see cref="None"/> keeps today's rules for every other
     /// mission. A trip hands out its stations in this shape
-    /// (<see cref="MissionTrip.DestinationFocus"/>). Pure value.
+    /// (<see cref="MissionTrip.LockFocus"/>). Pure value.
     /// </summary>
     internal struct StationLockFocus
     {
@@ -316,8 +316,7 @@ namespace Parsek
                 if (string.IsNullOrEmpty(extraction.LaunchBodyName) || double.IsNaN(extraction.UT0))
                     return NoConstraint(result, "no launch body to phase against");
                 string stationBody = live.Elements.bodyName;
-                if (stationBody != extraction.LaunchBodyName
-                    && !MissionPeriodicity.HasOrbitalConstraintForBody(extraction.Constraints, stationBody))
+                if (!MissionPeriodicity.FliesRoundBody(extraction.Constraints, extraction.LaunchBodyName, stationBody, bodyInfo))
                     return NoConstraint(result, "station orbits '" + (stationBody ?? "?") +
                         "', which the mission does not enter");
                 double dockPeriod = match.PeriodSeconds;
