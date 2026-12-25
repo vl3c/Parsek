@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE PAD TO A BASE ON THE GROUND OF DUNA DELIVERS ON TWO WINDOWS RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_2236` PASS on its first flight (747bb0dbe2, 552 s).
-# PINS RE-TIMED 2026-12-25, RE-FLIGHT OWED: each window flies its own path (rule G7, PR 3712) and the ship leaves without a
+# RE-TIMED 2026-12-25 AND GREEN AGAIN (`2026-12-25_1034`, main 2ed5e9b6b9, 570 s): each window flies its own path (rule G7, PR 3712) and the ship leaves without a
 # wait at Kerbin's edge (PR 3719), so launches and docks move.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route to another planet leaves at each launch window, Parsek turns the flown
