@@ -214,6 +214,20 @@ class B1MachineTests(unittest.TestCase):
                          [Action(mlib.ACTION_SET_CHUTE_DEPLOY_ALTITUDE, 2500.0),
                           Action(mlib.ACTION_DEPLOY_CHUTE)])
 
+    def test_chute_by_staging_fires_the_next_stage_once(self):
+        # kRPC's Parachute.Deploy does nothing on a RealChute part (RCH-1 2026-12-25_0129).
+        params = mlib.b1_params_from_dict({"chuteByStaging": True})
+        self.assertFalse(mlib.b1_params_from_dict({}).chute_by_staging)
+        state = replace(mlib.b1_initial_state(params), phase=mlib.B1_COAST)
+        state, actions = mlib.b1_decide(
+            state, snap(ut=10.0, altitude=15000.0, vertical_speed=-0.4))
+        self.assertEqual([a.kind for a in actions],
+                         [mlib.ACTION_SET_CHUTE_DEPLOY_ALTITUDE, mlib.ACTION_ACTIVATE_STAGE])
+        self.assertTrue(state.chute_deployed)
+        _, actions = mlib.b1_decide(
+            state, snap(ut=10.5, altitude=14998.0, vertical_speed=-5.0))
+        self.assertEqual(actions, [])
+
     def test_observed_canopy_latch_debounces_then_sticks(self):
         # Regression: craft_chute_full_seen needs B1_CANOPY_DEBOUNCE_K CONSECUTIVE
         # Deployed reads (stock flips ParachuteState at the START of the ~8 s canopy
