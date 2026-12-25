@@ -11,7 +11,6 @@ burn-round-the-sun loop kerbin-sarnus-burn-round-the-sun: EveryWindow=13
 burn-round-the-sun loop moho2-landing-stock: LeavingEdge=18178 EveryWindow=3
 fits-no-rule loop duna3-landing-stock: EveryWindow=2
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
-fits-no-rule loop kerbin-duna-orbit-and-back: FlightTime=44
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
 fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104

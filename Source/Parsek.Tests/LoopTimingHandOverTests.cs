@@ -207,7 +207,7 @@ namespace Parsek.Tests
                     List<double> next = Launches(unit, untilUT, 4);
                     if (next[0] < untilUT)
                         bad.Add(at + " launches " + (untilUT - next[0]).ToString("F0", IC) + " s before the run ended");
-                    double synodic = unit.ReaimSchedule.Value.SynodicPeriodSeconds;
+                    double synodic = old.ReaimSchedule.Value.SynodicPeriodSeconds;
                     double gap = next[0] - (double.IsNaN(last) ? loadUT : last);
                     if (!double.IsNaN(last) && gap < 0.5 * synodic)
                         bad.Add(at + " one window flown twice, " + gap.ToString("F0", IC) + " s apart");
