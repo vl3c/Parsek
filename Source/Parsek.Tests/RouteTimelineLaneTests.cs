@@ -341,6 +341,8 @@ namespace Parsek.Tests
         [InlineData("FFL-51-jool-route-third-ship-stays-home.toml", true)]
         [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", false)]
         [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", true)]
+        [InlineData("FFL-45-laythe-station-tylo-station-route.toml", false)]
+        [InlineData("FFL-45-laythe-station-tylo-station-route.toml", true)]
         [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", false)]
         [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", true)]
         [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", false)]

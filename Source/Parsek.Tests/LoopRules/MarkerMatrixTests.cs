@@ -14,7 +14,7 @@ namespace Parsek.Tests.LoopRules
     /// flight the trajectory the launch in the air draws, so each turn, aim and lap the one takes the other has to take too.
     /// </summary>
     [Collection("Sequential")]
-    public class MarkerMatrixTests : IDisposable
+    public partial class MarkerMatrixTests : IDisposable
     {
         private const int Instants = 60;
         private const double OffMetres = 1000.0;
@@ -49,8 +49,7 @@ namespace Parsek.Tests.LoopRules
         public void TheMarker_StandsWithTheShip(string key)
         {
             MatrixRow row = AllRows.Single(r => r.Key == key);
-            using (LoopWorld world = MinorPlanetsFlights.Names.Contains(row.Name) ? MinorPlanetsTable.World()
-                : OuterPlanetsFlights.Names.Contains(row.Name) ? OuterPlanetsTable.World() : LoopWorld.Stock())
+            using (LoopWorld world = WorldOf(row))
             {
                 LoopFlight f = row.Load(world);
                 if (f.Refusal != null)
@@ -61,6 +60,10 @@ namespace Parsek.Tests.LoopRules
                     StandWithTheShip(world, f.FurtherShip(1));
             }
         }
+
+        private static LoopWorld WorldOf(MatrixRow row)
+            => MinorPlanetsFlights.Names.Contains(row.Name) ? MinorPlanetsTable.World()
+                : OuterPlanetsFlights.Names.Contains(row.Name) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
         private static void StandWithTheShip(LoopWorld world, LoopFlight f)
         {

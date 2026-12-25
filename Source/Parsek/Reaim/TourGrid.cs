@@ -119,7 +119,7 @@ namespace Parsek.Reaim
             {
                 TourStay before = plan.Arcs[i - 1].Stay;
                 alone = before != null && (!plan.TurnAsOne(i - 1) || alone);
-                if (!alone && (plan.Arcs[i].Stay == null || plan.TurnAsOne(i)))
+                if (!alone && plan.Pieces[i].Station == null && (plan.Arcs[i].Stay == null || plan.TurnAsOne(i)))
                     Turned(i);
             }
         }

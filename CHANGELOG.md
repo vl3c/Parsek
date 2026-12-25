@@ -44,6 +44,8 @@ Not released yet.
   your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
 - **A ship's orbit line on the map is back at once when a replayed burn ends,** no longer up to half
   a second later. (MAP-LINE-DARK-AFTER-A-BURN)
+- **After a time jump over a burn, a ghost coasting down to land is on its new orbit on the map,**
+  no longer on the one from before the burn. (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -79,13 +81,15 @@ Not released yet.
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
-  planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
+  planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights and routes past planets or moons, there and back, from or to Sun orbits meet
   every one of them** and their stations. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Loops and routes now meet a station in orbit round the Sun,** on the way there, on the way on
+  or as their start: until now they missed it by millions of km. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
   to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to another planet flown much faster than usual now meets both planets** at its
@@ -218,6 +222,8 @@ Not released yet.
   smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
 - **Kerbal Foundries wheels, legs, landing gear and tracks roll, steer and fold on replays,** and
   the USI packs' airbags, floats and life boat inflate. (USI-FOUNDRIES-PARTS)
+- **The USI mini-sub's bubbles leave a replayed sub that stands still at their real speed,** not
+  twice as fast. (USI-FOUNDRIES-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
 - **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
@@ -281,6 +287,8 @@ Not released yet.
   (CUT-BRINGS-BACK-REMOVED-PARTS)
 - **A ghost's map icon no longer sweeps round the planet** when its path crosses longitude 180.
   (DATE-LINE-LONGITUDE-AVERAGED)
+- **A dropped stage that lands safely is no longer kept as crashed** when you then discard the rest
+  of that flight. (STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED)
 - **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
   it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
 - **When your ship and another ship of the flight break up in the same moment,** each piece is

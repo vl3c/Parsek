@@ -9,6 +9,7 @@ flown with no game in `RouteTimelineLaneTests` and `ReplayLaneSpecTests`. FFL-65
 FFL-66's first flight (`2026-12-25_1024`) docked four times at 0.00 m and was red at the Mun's edge: the map joined the two halves of a
 coast that is flown longer and drew the ship behind by all of it (186 and 96 km). Fixed (`MoonBend.TryAddSegments`); it now passes the
 end of that wait and the edge at 1x, and is green (`2026-12-25_1056`): no gap at the edge, four docks at 0.00 m.
+Green again with the fix of the map icon where such a coast changes its clock (`2026-12-25_1433`, at 760e521ee5).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

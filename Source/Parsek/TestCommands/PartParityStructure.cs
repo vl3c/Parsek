@@ -54,7 +54,8 @@ namespace Parsek.TestCommands
 
         /// <summary>Null for a visible renderer; else why it draws nothing a picture can
         /// show and the ghost leaves it out by design: <c>depth-mask</c> (a depth-only
-        /// shader) or <c>fx</c> (a runtime effect mesh such as a Waterfall plume). See
+        /// shader), <c>fx</c> (a runtime effect mesh such as a Waterfall plume) or
+        /// <c>no-mesh</c> (a renderer whose model gives it no mesh). See
         /// <see cref="PartParityStructure.NonVisualReason"/>.</summary>
         internal string NonVisual;
     }
@@ -147,6 +148,7 @@ namespace Parsek.TestCommands
 
         internal const string NonVisualDepthMask = "depth-mask";
         internal const string NonVisualFx = "fx";
+        internal const string NonVisualNoMesh = "no-mesh";
 
         /// <summary>
         /// Why a renderer is non-visual, from its shader names: a depth-mask shader (the
@@ -449,7 +451,8 @@ namespace Parsek.TestCommands
             => new PartParityRendererRef
             {
                 Key = key, Mesh = r.Mesh, Rendered = r.Rendered,
-                NonVisual = r.DepthMask ? NonVisualDepthMask : NonVisualReason(r.Shaders),
+                NonVisual = r.Mesh == null ? NonVisualNoMesh
+                    : r.DepthMask ? NonVisualDepthMask : NonVisualReason(r.Shaders),
             };
 
         private static void ComparePair(

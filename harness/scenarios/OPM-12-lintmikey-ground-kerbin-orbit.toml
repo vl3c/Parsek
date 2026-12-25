@@ -4,7 +4,7 @@ id = "OPM-12-lintmikey-ground-kerbin-orbit"
 # MINOR PLANETS: A LOOPED FLIGHT FROM THE GROUND OF LINT MIKEY, A PLANET 1.1 KM ACROSS, TO AN ORBIT OF KERBIN, BOTH EDGES ON
 # THREE LAUNCHES (TODO GHOST-FAST-ESCAPE-FROM-A-TINY-MOON).
 # AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0143` PASS (2e8d35846, 221 s).
-# 2026-12-25 RE-TIMED AFTER THAT FLIGHT, RE-FLIGHT OWED: a start from the ground no longer waits at Lint Mikey's edge, it leaves at
+# 2026-12-25 RE-TIMED AFTER THAT FLIGHT, GREEN `2026-12-25_1516` (bf8734a180, 278 s): a start from the ground no longer waits at Lint Mikey's edge, it leaves at
 # the hour at which the ground has turned (`Reaim/GroundLaunch.cs`). The launches are 36,781,096.2, 69,205,558.8 and 100,571,892.1.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet from the ground, one launch per true window. Lint Mikey is the

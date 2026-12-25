@@ -525,7 +525,7 @@ namespace Parsek.Tests
         private static string LongRunGap()
         {
             const double year = 426.0 * 6.0 * 3600.0;
-            return LogisticsRoutePresentation.FormatRunGap(50.0 * year - 1.0, 100.0 * year - 1.0);
+            return LogisticsRoutePresentation.FormatRunGap(50.0 * year - 1.0, 100.0 * year - 1.0, true);
         }
 
         // catches: any of the Logistics window's runtime-composed tooltips growing past

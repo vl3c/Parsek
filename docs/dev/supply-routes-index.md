@@ -238,6 +238,7 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 20:21 loops fly whole laps of a flown orbit, the rest at the edge | 12-24 10:57 a round, level orbit is left at any point of a lap |
 | 12-23 20:36 the cheapest path of each window | 12-24 11:04 the cheapest one within 20% of the flown flight time |
 | 12-24 10:59 (card) a route ship to the Mun at every line-up | 12-24 11:03 one ship at a time |
+| 12-23 21:04 (card) one ship at a time is for routes, a loop starts a copy at every launch that fits | 12-25 15:24 (card) one ship at a time for loops too, but between planets |
 | 12-10 and 12-12 a loop stops, with a message, while the other mission's station is moved or gone | 12-24 11:08, 11:16 it goes on with a ghost of the station; only routes hold |
 | 12-10 (Q4) a looped ship docks and disappears | 12-24 11:17, 12-23 20:44 it is drawn at the station coming and going, and flies on to its end |
 | 12-23 19:15 when two stations never line up only B is timed | 12-24 11:15 the closest launch of 20 years, with the first one in place |
@@ -263,7 +264,8 @@ decisions behind it.
   parameters, correction burns, orbit loiter counts, wait times etc."
 - 12-23 21:04 (card) the same rules for loops and routes in every situation (as he said at 17:36), with
   three exceptions (12-24 11:08 adds the fourth and largest: stations): a loop does not circle between stations, stops of 10 s are for routes, and one
-  ship at a time is for routes.
+  ship at a time is for routes (this third one replaced 12-25 15:24: loops too).
+- 12-25 15:24 (card) near one planet a loop flies one ship at a time, as a route does; between planets one for each window.
 - 12-23 19:09 one planner. 17:38 simulator first, then design docs, then the game. 19:25 a visible loop
   change the simulator does not show is described to him first. 12-20 14:45 all of it is 1.0.6.
 - 12-23 17:10 takeoffs and landings exactly on their recorded ground. 12-19 a landing is never off it.
@@ -343,6 +345,8 @@ Looped missions:
   rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
 - 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every
   kind that was taken there has to be there; only the extra circling fuel is left out where it has no tank for it (built).
+- Read from the 11:10 answer (2026-12-25, not a ruling of its own): cargo is delivered only by a ship that docks. A route with stations round
+  several moons of another planet sends no ship at a window where it would miss one of them; its row shows the next ship that leaves.
 - 2026-12-24: no ship leaves while the destination is full: "the point of supply routes is to keep it topped up". Read from this: cargo under way counts.
 - 2026-12-23: a run delivers until the station is full, checked on arrival, and the source pays for what
   lands, stop by stop (PR #3557).

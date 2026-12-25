@@ -28,22 +28,41 @@ namespace Parsek
 
         /// <summary>A flight between planets that is drawn against the stations it docks with leaves and arrives
         /// when each is in its place, so nothing is left over. A launch that found no way to its second station too
-        /// meets none there (<see cref="GhostPlaybackLogic.SecondWaitAtTarget.MissesTheNextStation"/>).</summary>
+        /// meets none there (<see cref="GhostPlaybackLogic.SecondWaitAtTarget.MissesTheNextStation"/>), and of the
+        /// stations round several moons it may miss some.</summary>
         internal override bool TryGetActiveStationLeftover(
             double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             leftoverSeconds = 0.0;
             if (unit.StationApproach != null && unit.ReaimPlan.HasValue && TryGetActive(ut, out launch))
-                return laterDock != GhostPlaybackLogic.SecondWaitAtTarget.NextStationDock
-                    || unit.ArrivalTurnSource?.SecondWait?.MissesTheNextStation(launch) != true;
+                return laterDock == 0 || (unit.ReaimPlan.Value.MeetsMoonStation(StationOf(laterDock), launch)
+                    && (laterDock != GhostPlaybackLogic.SecondWaitAtTarget.NextStationDock
+                        || unit.ArrivalTurnSource?.SecondWait?.MissesTheNextStation(launch) != true));
             return base.TryGetActiveStationLeftover(ut, laterDock, out launch, out leftoverSeconds);
+        }
+
+        internal override bool LeavesOut(long launch)
+            => launch >= 0 && unit.ReaimPlan?.SkipsMissedStations == true && !unit.ReaimPlan.Value.MeetsAllMoonStations(launch);
+
+        private uint StationOf(int laterDock)
+        {
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.LaterDock == laterDock)
+                    return plan.StationPid;
+            return 0;
         }
 
         internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
         {
             typicalSeconds = longestSeconds = GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
-            return !double.IsNaN(typicalSeconds) && !double.IsInfinity(typicalSeconds) && typicalSeconds > 0.0;
+            if (double.IsNaN(typicalSeconds) || double.IsInfinity(typicalSeconds) || !(typicalSeconds > 0.0))
+                return false;
+            if (unit.ReaimPlan?.SkipsMissedStations == true)
+                CountSent(1, out typicalSeconds, out longestSeconds);
+            return true;
         }
+
+        internal override double StepSeconds => GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
     }
 
     /// <summary>
@@ -160,6 +179,9 @@ namespace Parsek
             => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
                 ? ships[ship].Launches.LaunchUT(own) : double.NaN;
 
+        internal override bool LeavesOut(long launch)
+            => ships.TryGetShip(launch, out int ship, out long own) && ships[ship].Launches.LeavesOut(own);
+
         internal override double EndUT(long launch)
             => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
                 ? ships[ship].Launches.EndUT(own) : double.NaN;
@@ -169,7 +191,13 @@ namespace Parsek
         internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
         {
             typicalSeconds = longestSeconds = stepSeconds;
-            return stepSeconds > 0.0 && !double.IsInfinity(stepSeconds);
+            if (!(stepSeconds > 0.0) || double.IsInfinity(stepSeconds))
+                return false;
+            if (ships[0].ReaimPlan?.SkipsMissedStations == true)
+                CountSent(1, out typicalSeconds, out longestSeconds);
+            return true;
         }
+
+        internal override double StepSeconds => stepSeconds;
     }
 }

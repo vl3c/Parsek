@@ -93,11 +93,14 @@ namespace Parsek.TestCommands
             "ModuleB9AssignUiGroups",
         };
 
-        /// <summary>Modules whose look depends on context (ground, legs extending in free fall).</summary>
+        /// <summary>Modules whose look depends on context (ground, legs extending in free fall).
+        /// <c>FSwheel</c> is Firespitter's own wheel: in the air its <c>updateSuspension</c>
+        /// (Firespitter.dll, decompiled) hangs the wheel the full suspension distance down.</summary>
         internal static readonly string[] ContextDependentModules =
         {
             "LaunchClamp", "ModuleWheelBase", "ModuleWheelSuspension", "ModuleWheelDeployment",
             "ModuleGroundPart", "ModuleGroundExperiment", "ModuleGroundSciencePart", "ModuleGroundCommsPart",
+            "FSwheel",
         };
 
         /// <summary>The context-dependent modules whose part cannot exist in orbit at all

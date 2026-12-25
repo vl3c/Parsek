@@ -31,6 +31,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-ground-orbit-mun-station", "planet-to-own-moon", () => S(Pad(), Low("Kerbin", 100e3), At("M", "Mun", 20e3)));
             Add("kerbin-duna-orbit-ike-station", "planet-to-far-moon", () => S(Pad(), Low("Duna", 80e3, 2), At("I", "Ike", 20e3)));
             Add("kerbin-ground-sun-station", "fits-no-rule", () => S(Pad(), At("S", "Sun", 16e9)));
+            Add("kerbin-sun-station-and-back", "fits-no-rule", () => S(Pad(), At("S", "Sun", 16e9), Down("Kerbin")));
 
             // From a station or a base.
             Add("kerbin-station-landing", "orbit-to-landing", () => S(At("K", "Kerbin", 150e3), Pad()));
@@ -59,6 +60,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-ground-station-duna-station-ike-base", "planet-to-far-moon", () => S(Pad(), At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike")));
             Add("kerbin-ground-jool-station-eeloo-station", "burn-round-the-sun", () => S(Pad(), At("J", "Jool", 3000e3), At("E", "Eeloo", 50e3)));
             Add("kerbin-ground-laythe-vall-tylo-stations", "planet-to-far-moon", () => S(Pad(), At("L", "Laythe", 70e3), At("V", "Vall", 20e3), At("T", "Tylo", 50e3)));
+
+            // The second station is tilted: on some launches its plane is not where the way from the first one can reach it.
+            Add("kerbin-ground-laythe-tylo-stations", "planet-to-far-moon", () => S(Pad(), At("L", "Laythe", 70e3), Stop.Station("T", "Tylo", 40e3, 5.0)));
 
             // There and back.
             Add("minmus-base-kerbin-station-and-back", "planet-to-tilted-moon", () => S(Base("Minmus", 0.0, 10.0), At("K", "Kerbin", 150e3), Stop.AgainAtBase("Minmus Base")));

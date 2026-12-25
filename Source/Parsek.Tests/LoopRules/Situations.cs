@@ -196,7 +196,11 @@ namespace Parsek.Tests.LoopRules
                 && audit.Events.Any(e => e.Body == body && e.Kind == LoopEventKind.Landing))
                 return Math.Max(day, Reaim.LandingTurnHold.SlowTargetDaySeconds);
             List<string> moons = audit.Events.Select(e => e.Body).Where(b => b != null && f.World.ParentOf(b) == body).Distinct().ToList();
-            return moons.Count > 0 ? moons.Max(m => f.World.Bodies.OrbitPeriod(m)) : day;
+            if (moons.Count == 0)
+                return day;
+            double lap = moons.Max(m => f.World.Bodies.OrbitPeriod(m));
+            // "Several moons, some with stations: up to twelve laps of the slowest one, or 60 days."
+            return moons.Count > 1 && f.Unit.ReaimPlan?.MoonStations != null ? MoonsArrivalAim.LongestWaitSeconds(lap, true) : lap;
         }
 
         /// <summary>Ends the line of a part left out that is the last of the way to a station.</summary>
@@ -268,6 +272,9 @@ namespace Parsek.Tests.LoopRules
                         // A ship that came from another planet stands there, or stays docked, until the way on to the next one is open.
                         if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
                             && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
+                            break;
+                        // One round the Sun is timed like a planet: the way on opens with the planet it leads to.
+                        if (w.Body == f.World.Root && audit.Events.Any(e => e.Kind == LoopEventKind.Edge && e.Entering && e.UT > w.ReplayUT))
                             break;
                         // "Stays docked there until the moon is in reach, at most one lap of the moon."
                         LoopEvent undock = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Undock && e.UT > w.ReplayUT);
