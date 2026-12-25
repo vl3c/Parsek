@@ -81,6 +81,8 @@ namespace Parsek.Tests.Logistics
                 set => tanks[pid].amount = value;
             }
 
+            internal void Lose(uint pid) => vessels.Remove(pid);
+
             internal void Place(uint pid, double amount, double capacity)
             {
                 var tank = (ProtoPartResourceSnapshot)FormatterServices.GetUninitializedObject(

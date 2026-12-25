@@ -112,8 +112,14 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
     at = (n) => (exact || drifts ? W0 + n * P : whole(j + n * P));
   let n = Math.max(0, Math.floor((due - W0) / P) - 1);
   while (launch(at(n)) < due - 1) n++;
-  const W = at(n);
-  return { L: launch(W), W: free ? launch(W) : W, exact, drifts, late };
+  const trip = (W) => ({ L: launch(W), W: free ? launch(W) : W, exact, drifts, late, k, after: (n) => trip(W + n * syn) });
+  return trip(at(n));
+}
+// The ships of a route to another planet that takes k windows (MissionLoopUnitBuilder.PlannedShips): one leaves at every window, or at
+// every second or third where more than MOST would be under way. Each ship flies again after k windows.
+function oldShips(k) {
+  const every = Math.ceil(k / MOST - 1e-9);
+  return { k, every, ships: Math.ceil(k / every - 1e-9) };
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
@@ -439,6 +445,9 @@ function runsOld(R, N = 12) {
   const low = oldLowOrbit(R),
     ground = oldByGround(R),
     meeting = oldMeeting(R);
+  // to another planet: the first launch, and the ships that follow it (R.fleet, for the words on the page)
+  let fleet = null,
+    first = null;
   for (let i = 0; i < N; i++) {
     const there = meeting && oldThere(R, meeting, d);
     if (there) {
@@ -505,11 +514,15 @@ function runsOld(R, N = 12) {
         Y = F.Y;
       at = parked;
       if (sun) {
-        let { L: at, W } = oldPlanet({ ...sun, due });
+        if (!i) {
+          first = oldPlanet({ ...sun, due });
+          fleet = oldShips(first.k);
+        }
+        let { L: at, W } = fleet.ships > 1 ? first.after(Math.floor(i / fleet.ships) * fleet.k + (i % fleet.ships) * fleet.every) : oldPlanet({ ...sun, due });
         // the station it leaves goes round to where the turned path starts; the trip still meets the window
         const T = F.X.o.T,
           a = oldLeavesStation(R) || oldClimbs(R) ? near(W / sun.year - W / T, 1) * T : 0;
-        L = a ? (W + a < due - 1 ? W + a + T : W + a) : at;
+        L = a ? (fleet.ships < 2 && W + a < due - 1 ? W + a + T : W + a) : at;
         if (oldClimbs(R)) {
           const pass = 1 / Math.abs(1 / T - 1 / X.o.T);
           undock = L;
@@ -684,6 +697,7 @@ function runsOld(R, N = 12) {
     o.push(r);
     d = r.end;
   }
+  R.fleet = fleet;
   return o;
 }
 // a long trip that today's game does not aim: its target is somewhere else when the ship gets there
