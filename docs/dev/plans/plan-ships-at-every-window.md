@@ -5,7 +5,7 @@ a route sends a ship" and G6 (owner, 2026-12-24): only trips from one planet to 
 window, at most 20 of one flight at once; everything round one planet stays one ship at a time.
 
 State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes FFL-28, FFL-29 and FFL-30 (loops)
-green, for routes FFL-50 and FFL-52; FFL-51 is owed, and FFL-52 once more with new times.
+green, for routes FFL-50, FFL-51 and FFL-52.
 
 ## What the game did without it
 
