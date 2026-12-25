@@ -40,6 +40,9 @@ namespace Parsek.Tests
         /// <summary>With <c>ghostRenderTracing</c> on: the ghosts near the loaded vessel at an instant, a line each.</summary>
         internal Func<double, IEnumerable<string>> Near;
 
+        /// <summary>With the same setting: the flight ghost census at the end of a step.</summary>
+        internal Func<double, string> Census;
+
         /// <summary>The docks between two instants that the player sees from the station: the <see cref="DockLine"/> of each.</summary>
         internal Func<double, double, IEnumerable<string>> Docked;
 
@@ -175,6 +178,8 @@ namespace Parsek.Tests
             for (double at = Now; tracing && Near != null && at < ut; at += 2.0)
                 foreach (string line in Near(at))
                     log.Add("[Parsek][VERBOSE][GhostNearVessel] " + line);
+            if (tracing && Census != null)
+                log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] " + Census(ut));
             foreach (string line in Docked?.Invoke(Now, ut) ?? Enumerable.Empty<string>())
                 log.Add(line);
             Now = ut;

@@ -12,11 +12,12 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>The docked wait a mission hands its station ladder, unset when it hands none.</summary>
-        private static StationLadderStay LadderStayOf(Mission mission, bool waitsAfterDock, double spanStartUT, double spanEndUT)
+        private static StationLadderStay LadderStayOf(
+            Mission mission, bool waitsAfterDock, double spanStartUT, double spanEndUT, LapsBesideOtherShips beside)
         {
             StationLadderStay stay = waitsAfterDock ? mission.RouteLadderStay : default;
             stay.SpanSeconds = spanEndUT - spanStartUT;
-            return stay;
+            return StayBeside(stay, beside);
         }
 
         /// <summary>
@@ -27,12 +28,13 @@ namespace Parsek
         /// (<see cref="StationLadderCoast.FromDirect"/>), else null. Every number comes from the
         /// recording (the stations' laps from the recorded meetings), never from the live
         /// stations: a run under way must find the coast its saved laps were counted in, whatever
-        /// the stations do meanwhile. Pure.
+        /// the stations do meanwhile. <paramref name="beside"/>: the other ships the launch draws, null
+        /// for none. Pure.
         /// </summary>
         internal static StationLadderCoast ReadCoastBack(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, RecordingTree tree,
             in StationLockResult returnLock, in StationMeetingPoint destinationMeeting,
-            double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out string why)
+            double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out string why, LapsBesideOtherShips beside = null)
         {
             why = "return meeting unread";
             if (!returnLock.HaveMeeting || bodyInfo == null)
@@ -54,6 +56,8 @@ namespace Parsek
 
             List<ReaimLoiterCompressor.LoiterRun> runs =
                 ReaimLoiterCompressor.DetectRuns(segments, bodyInfo.GravParameter);
+            if (beside != null)
+                runs = beside.FreeParts(runs, segments, null, StationLadder.MaxExtraLaps);
             for (int i = runs.Count - 1; i >= 0; i--)
             {
                 ReaimLoiterCompressor.LoiterRun run = runs[i];
@@ -87,6 +91,7 @@ namespace Parsek
                     DestinationPeriodSeconds = startLap,
                     DestinationToleranceSeconds = startTolerance,
                     SpanSeconds = spanEndUT - spanStartUT,
+                    Beside = beside,
                 },
                 out DirectCoastRefusal refusal, out string detail);
             why = direct != null ? null : refusal + (detail.Length > 0 ? " (" + detail + ")" : "");
@@ -185,11 +190,13 @@ namespace Parsek
             {
                 Station = StationLadder.NextConstraint(reading, request.Extraction.UT0, next, out bool read),
             };
+            LapsBesideOtherShips beside = ShipsBeside(
+                request, FindMemberIndex(request.Committed, request.MemberIndices, reading.Candidate.Carrier));
             // A route knows its docked stay; a loop reads it from the recording.
             if (!request.Settings.CountsFromItsAnchor)
-                leg.Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT);
+                leg.Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT, beside);
             else if (request.StationLock.HaveMeeting)
-                ReadWaitAtDestination(request, out leg.Stay);
+                ReadWaitAtDestination(request, beside, out leg.Stay);
             string why = reading.State + " (" + reading.Reason + ")";
             if (read)
             {
@@ -206,10 +213,10 @@ namespace Parsek
             if (request.StationLock.HaveMeeting)
             {
                 leg.Coast = ReadCoastBack(request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
-                    request.SpanStartUT, request.SpanEndUT, request.Bodies, out noCoast);
+                    request.SpanStartUT, request.SpanEndUT, request.Bodies, out noCoast, beside);
                 if (request.Settings.MayCircle && StationLadder.CirclingEnabled)
                     leg.Circling = ReadCirclingBack(request.Committed, request.MemberIndices, request.Tree, reading,
-                        request.StationLock.Meeting, request.SpanStartUT, request.SpanEndUT, request.Bodies, out noCircling);
+                        request.StationLock.Meeting, request.SpanStartUT, request.SpanEndUT, request.Bodies, out noCircling, beside);
             }
             words = $" next=[{next.StationPid.ToString(CultureInfo.InvariantCulture)} {leg.Passes?.ToString() ?? "not met: " + why}] " +
                 $"stay=[{(leg.Stay.IsSet ? leg.Stay.ToString() : "none")}] " +
