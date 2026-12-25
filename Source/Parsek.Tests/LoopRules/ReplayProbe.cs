@@ -515,6 +515,20 @@ namespace Parsek.Tests.LoopRules
             return true;
         }
 
+        /// <summary>Where the placed icon of member <paramref name="i"/> stands at recorded time <paramref name="ut"/>. The map
+        /// reads it in place of the stock icon until the line of the climb has gone, a quarter of a second at any warp.</summary>
+        internal bool PlacedIcon(int i, double ut, double live, out ProbeGhost g)
+        {
+            g = new ProbeGhost { Member = i, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
+            if (g.Body == null)
+                return false;
+            world.StandAt(live, g.Body);
+            int cached = -1;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
+            return g.Placed;
+        }
+
         /// <summary>The path the map's line of member <paramref name="i"/> is made from.</summary>
         internal Recording DrawnOnTheMap(int i, double live)
         {

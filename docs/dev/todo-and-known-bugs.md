@@ -542,6 +542,13 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
+## ~~MAP-ICON-ON-THE-RECORDED-TAIL~~: at fast warp the icon of a looped ship jumps as its burn away from a planet ends [FOUND by FFL-30 `2026-12-25_0333`, FIXED 2026-12-25 (1.0.6), computed on 436 loops and routes; FFL-30 owed; map look, low]
+
+- What the player saw: ship 16 of a loop from Moho to Eeloo, in the Tracking Station at 1000x. For a quarter of a second after its last sample the icon stood 2,193 km from its orbit line, then jumped onto it. At 1x a quarter of a second is too short to see. Every loop between planets whose way out is turned did it, one ship or many.
+- Cause: for a quarter of a second after the line of the climb has gone the icon is placed by `GhostMapPlacementResolver`, not by the stock orbit. There `OnAimedOrbit` replaced the recorded samples with the orbit this launch flies and left the orbit after the last sample as recorded, 99 degrees off for that ship.
+- Fix: the orbit after the last sample is read from the launch's own orbit too, the one the flight ghost, the line and the stock icon use.
+- Tests: `MarkerMatrixTests` now also reads the placed icon, and looks at the start and the middle of the orbits after each piece's last sample (50 of 436 rows red before the fix); `GhostMapPlacementResolverTests`.
+
 ## ~~MAP-MARKER-OFF-THE-AIMED-COAST~~: over samples recorded on a coast that is aimed again, the map marker sits on the recorded path [FILED 2026-12-24 by the Outer Planets work, computed: 56 to 175 km off for Pol and Bop; FIXED 2026-12-24 (1.0.6), computed on 354 loops and routes, not looked at in the game; map look, low]
 
 - What the player saw: where a ghost has no orbit icon (a small burn, or the few samples on the way between a planet and its moon), its marker stood on the path of the recorded flight. On a trip round the Sun that is up to the width of a planet's orbit away from the ship.
