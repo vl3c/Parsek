@@ -198,9 +198,9 @@ namespace Parsek.Tests
             Assert.DoesNotContain(required, p => Regex.IsMatch(p, @"departure turn declined"));
         }
 
-        // What the build of the loop unit says, for the lanes that switch on a loop on the true windows
-        // (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): the spacing, the landing's room, the turned pieces.
-        // catches: a pin left at the whole-day spacing, and a lane whose loop would not ask for the true one.
+        // What the build of the loop unit says, for the lanes that switch on a loop from Kerbin's ground: the
+        // spacing, the hour of the first launch, the landing's room, the turned pieces.
+        // catches: a pin left at the whole-day launches with their wait at the edge.
         [Theory]
         [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock", 149661400.0)]
         [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded", 0.0)]
@@ -217,8 +217,9 @@ namespace Parsek.Tests
             // The piece count is the game's alone: its load adds a one-point row this one does not (V3L2's header).
             List<string> pins = Patterns(spec, "required").Where(p => (p.Contains("MissionLoopUnit: ") && !p.Contains("later pieces")) || p.StartsWith("synodic=", StringComparison.Ordinal)
                 || p.StartsWith("cadence=", StringComparison.Ordinal)).ToList();
-            Assert.Contains(pins, p => p.Contains("flies the TRUE WINDOWS: every "));
-            foreach (string l in lines.Where(l => l.Contains("TRUE WINDOWS") || l.Contains("ELIGIBLE (") || l.Contains("synodic=")))
+            Assert.Contains(pins, p => p.Contains(" TIMED to its ground: "));
+            Assert.Contains(pins, p => p.Contains("ground launch turn ELIGIBLE "));
+            foreach (string l in lines.Where(l => l.Contains("TIMED to its ground") || l.Contains("ELIGIBLE (") || l.Contains("synodic=")))
                 output.WriteLine(l);
             foreach (string p in pins.Select(p => Regex.Replace(p, @"mission='[\w -]+'", "mission='[^']*'")))
                 Assert.True(lines.Any(l => Regex.IsMatch(l, p)), p);

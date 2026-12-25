@@ -133,6 +133,7 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
+GroundWaitLaunch                        cut 1
 GroupHierarchyStore                     core
 HeldLaunch                              core
 IGhostMapScene                          core
@@ -209,6 +210,8 @@ LoopUnit                                cut 1
 LoopUnitSet                             core
 LostSwitchLinkRepair                    cut 3
 LostSwitchLinkRepairContext             cut 3
+LowOrbitLaunch                          cut 1
+LowOrbitMeeting                         cut 1
 ManualFolderFoldBack                    cut 3
 MapGroupLookup                          core
 MapLineGroups                           core

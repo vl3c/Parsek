@@ -261,9 +261,9 @@ namespace Parsek
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
                 EarlierRun = earlierRun;
                 this.windowPathMemberId = windowPathMemberId;
-                PathClock = relaunchSchedule == null && MoonLaunch == null && reaimPlan.HasValue
+                PathClock = relaunchSchedule == null && (MoonLaunch == null || MoonLaunch.Ground != null) && reaimPlan.HasValue
                     && reaimSchedule.HasValue && reaimSchedule.Value.Paths != null
-                    ? new WindowPathLaunches(reaimSchedule.Value.Paths) : null;
+                    ? new WindowPathLaunches(reaimSchedule.Value.Paths, MoonLaunch) : null;
                 LeavesOutBases = leavesOutBases;
                 Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule, spanStartUT, spanEndUT)
                     : PathClock != null ? PathClock
@@ -2002,7 +2002,7 @@ namespace Parsek
             MissionRelaunchSchedule schedule, int memberIndex, long launchCycle,
             double currentUT, double launchUT, double loopUT, double spanStartUT)
         {
-            if (schedule.Landing != null && schedule.Landing.Stands(memberIndex))
+            if ((schedule.Landing != null && schedule.Landing.Stands(memberIndex)) || schedule.PathTurn?.StandsAt(loopUT) == true)
                 return 0.0;
             return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
                 + schedule.StayCutSecondsBefore(loopUT)

@@ -207,10 +207,10 @@ namespace Parsek.Tests
                 }
 
                 Assert.Equal(new[] { "turned-way-in", "turned-way-in", "turned-way-in-edge-jump", "turned-way-in-edge-jump" }, flown.Select(x => x.Way));
-                Assert.Equal(new[] { -53.065, 45.698, -77.938 }, flown.Take(3).Select(x => x.Psi));
-                Assert.Equal(new[] { 6131799.1, 9264568.6, 12095050.2 }, flown.Take(3).Select(x => Math.Round(x.Launch, 1)));
-                Assert.Equal(new[] { 8752171.0, 11504124.8, 14718568.0 }, flown.Take(3).Select(x => Math.Round(x.Entry, 1)));
-                Assert.Equal(new[] { 8755672.4, 11507626.2, 14722069.4 }, flown.Take(3).Select(x => Math.Round(x.Touchdown, 1)));
+                Assert.Equal(new[] { -51.100, 46.338, -76.909 }, flown.Take(3).Select(x => x.Psi));
+                Assert.Equal(new[] { 6153348.7, 9286115.8, 12116600.0 }, flown.Take(3).Select(x => Math.Round(x.Launch, 1)));
+                Assert.Equal(new[] { 8758774.7, 11506273.2, 14722025.9 }, flown.Take(3).Select(x => Math.Round(x.Entry, 1)));
+                Assert.Equal(new[] { 8762276.0, 11509774.5, 14725527.3 }, flown.Take(3).Select(x => Math.Round(x.Touchdown, 1)));
             }
         }
 
@@ -348,7 +348,7 @@ namespace Parsek.Tests
 
                 // Lines only a running game writes, in the code's own wording.
                 double relaunch = MissionsWindowUI.ComputeNextRelaunchUT(unit, SwitchOnUT);
-                Assert.Equal(6131799.1, relaunch, 1);
+                Assert.Equal(6153348.7, relaunch, 1);
                 lines.Add("missionconfig applied: mission='Moho Direct Lander' tree=" + MohoDirectLandingFixture.TreeId
                     + " loop=True intervalSeconds=0 anchorUt=4350010 unitBuilt=True phaseAnchorUt=" + unit.PhaseAnchorUT.ToString("R", IC));
                 lines.Add("startloopplayback initiated: mission='Moho Direct Lander' tree=" + MohoDirectLandingFixture.TreeId
@@ -363,7 +363,7 @@ namespace Parsek.Tests
                 List<string> required = DepartureTurnLaneSyncTests.Patterns(spec, "required"),
                     forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
                 Assert.Equal(13, required.Count);
-                Assert.Equal(21, forbidden.Count);
+                Assert.Equal(23, forbidden.Count);
                 foreach (string p in required)
                     Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p);
                 foreach (string p in forbidden)
@@ -371,11 +371,13 @@ namespace Parsek.Tests
                 const string id = MohoDirectLandingFixture.RecordingId;
                 foreach (string bad in new[]
                 {
-                    LandingAim.FormatLine(id, 0, LandingWay.WaitAtEdge, -53.065, 213483.1, 1.0, 2.0, null),
-                    LandingAim.FormatLine(id, 2, LandingWay.JumpsFromCentre, -77.938, 0.0, 1.0, 2.0, "unreachable-plane"),
-                    LandingAim.FormatLine(id, 2, LandingWay.KeepsRecordedPath, -77.938, 0.0, double.NaN, double.NaN, "no-path"),
-                    LandingAim.FormatLine(id, 2, LandingWay.JumpsAtEdge, -77.938, 12.5, 1.0, 2.0, "not-inbound"),
+                    LandingAim.FormatLine(id, 0, LandingWay.WaitAtEdge, -51.100, 213483.1, 1.0, 2.0, null),
+                    LandingAim.FormatLine(id, 2, LandingWay.JumpsFromCentre, -76.909, 0.0, 1.0, 2.0, "unreachable-plane"),
+                    LandingAim.FormatLine(id, 2, LandingWay.KeepsRecordedPath, -76.909, 0.0, double.NaN, double.NaN, "no-path"),
+                    LandingAim.FormatLine(id, 2, LandingWay.JumpsAtEdge, -76.909, 12.5, 1.0, 2.0, "not-inbound"),
                     "MissionLoopUnit: mission='x' landing cadence RESERVED Kerbin->Moho",
+                    "MissionLoopUnit: mission='x' ground launch Kerbin->Moho keeps whole days: reason=no-room",
+                    "MissionLoopUnit: mission='x' ground launch turn not eligible reason=parked: leaves Kerbin on whole days of it",
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Moho verdict=jump ratio=1.5801 tol=",
                     "seam-crossing pid=1 recId=x cycle=u2 from=Sun to=Moho verdict=jump ratio=0.9995 tol=",
                     "seam-crossing pid=1 recId=x cycle=u2 from=Sun to=Moho verdict=clean ratio=0.0001 tol=",

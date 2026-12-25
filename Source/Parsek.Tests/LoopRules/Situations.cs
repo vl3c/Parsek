@@ -256,6 +256,9 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.Ground:
                     case WaitWhere.Docked:
+                        // On its way from one station by the ground to another it stands until that one comes.
+                        if (w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch)
+                            break;
                         double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds;
                         // A ship that came from another planet stands there until the way on to the next one is open.
                         if (w.Where == WaitWhere.Ground && CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge

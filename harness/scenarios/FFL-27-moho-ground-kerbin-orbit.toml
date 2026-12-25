@@ -1,5 +1,8 @@
 schema = 1
 id = "FFL-27-moho-ground-kerbin-orbit"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN `2026-12-25_0053` (docs/dev/route-and-loop-rules.md, G7). The launches are
+# 4,495,245.4, 7,179,578.8 and 10,267,325.1 (8,107 s earlier on launch 0, 120 s on the others). Launches 0 and 1 fly
+# 20,678 s longer round the Sun, so their stops at Kerbin move by that much. Every other stop stays.
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE GROUND OF MOHO TO KERBIN: MOHO TURNS ONCE IN 14 DAYS, SO THE LAUNCH TIME ITSELF IS THE TURN.
 # BOTH EDGES ON THREE LAUNCHES RUNNING.
@@ -17,7 +20,9 @@ id = "FFL-27-moho-ground-kerbin-orbit"
 #
 # WHAT IT PROVES, on launch 0, 1 and 2:
 #   1. Moho's edge has no step: the climb leaves from its own ground, and the transfer starts where the climb ends.
-#   2. Kerbin is there when the ship reaches it.
+#   2. Kerbin is there when the ship reaches it, on launches 0 and 1 later than recorded.
+# The way out turns a corner of 41, 14 and 26 degrees at Moho's edge, so the edge is flown at 1x: read later the `gap` grows
+# by up to 2.8 km a second, and on a launch that arrives later the census cannot go back to the edge itself.
 # A RED MEANS: at Moho, the drawn turn is not the one of the launch time; on `departure turn declined`, a window found no
 # hour to leave at; at Kerbin, the aim round the Sun.
 #
@@ -33,7 +38,7 @@ id = "FFL-27-moho-ground-kerbin-orbit"
 #   7 windows: exact recording count.          8 tier: operator; wall 191 s.
 # =====================================================================================
 tier = "operator"
-description = "A made-up flight (preset forged-moho-ground-kerbin-orbit) from the ground of Moho, which turns once in 56 Kerbin days, straight to Kerbin, looped for three launches running: each leaves at the hour its ground points it the right way, with no step at the edge of Moho or of Kerbin (todo LOOP-LAUNCH-FROM-A-SLOW-PLANET)."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-25 (see the top of this file). A made-up flight (preset forged-moho-ground-kerbin-orbit) from the ground of Moho, which turns once in 56 Kerbin days, straight to Kerbin, looped for three launches running: each leaves at the hour its ground points it the right way, with no step at the edge of Moho or of Kerbin (todo LOOP-LAUNCH-FROM-A-SLOW-PLANET)."
 instanceProfile = "stock-minimal"
 tags = ["FFL-27", "forged-flight", "player-loop", "loop-playback", "re-aim", "ground-launch", "seam-census", "moho", "kerbin", "map-render", "flown"]
 
@@ -59,16 +64,16 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3699}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3719}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: over the edge Sun to Kerbin at 1x.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2071449}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2071469}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2092126}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2092146}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "db055f8fe8666daff5716b33997ff2ef" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: over the edge Moho to Sun at 1x.
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+3699}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3719}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: over the edge Sun to Kerbin at 1x.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+2071449}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2071469}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+2092126}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2092146}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "db055f8fe8666daff5716b33997ff2ef" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: over the edge Moho to Sun at 1x.
