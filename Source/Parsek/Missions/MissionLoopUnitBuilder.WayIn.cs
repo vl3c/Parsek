@@ -14,11 +14,14 @@ namespace Parsek
         /// nothing leaves again: from where it enters that body's space, or from its start there. The step then lies where the ship
         /// enters, and the way down ends on its place. Null for every other flight: no landing on another body
         /// (<paramref name="extraction"/> asks for none), a ship that flies on from there, or a station met in orbit
-        /// there, which stands where the time says and not where the ground is. Pure.
+        /// there, which stands where the time says and not where the ground is. Nor a landing on the planet of the
+        /// moon it starts from: that planet's space is all of the way from the moon, and five degrees of its ground
+        /// are more than a moon's space out there. Pure.
         /// </summary>
         internal static Dictionary<int, double> ReadWaysInToTheGround(
             in ConstraintExtraction extraction,
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed,
+            Func<string, string> referenceBodyOf)
         {
             string body = null;
             double last = double.NegativeInfinity;
@@ -30,7 +33,7 @@ namespace Parsek
                 body = c.BodyName;
                 last = c.PhaseOffsetSeconds;
             }
-            if (body == null || windows == null)
+            if (body == null || windows == null || GoesRound(extraction.LaunchBodyName, body, referenceBodyOf))
                 return null;
             for (int i = 0; i < extraction.Constraints.Count; i++)
                 if (extraction.Constraints[i].Kind == ConstraintKind.VesselOrbital
@@ -50,12 +53,28 @@ namespace Parsek
                             return null;
                     }
                     else if (double.IsNaN(from))
-                        from = Math.Max(at.Key, member.Value.StartUT);
+                        from = at.Key;
                 }
                 if (!double.IsNaN(from))
                     waysIn[member.Key] = from;
             }
             return waysIn.Count > 0 && NothingElsewhereAfter(waysIn, windows) ? waysIn : null;
+        }
+
+        // True for a moon of the body, and for a moon of its moon.
+        private static bool GoesRound(string moon, string body, Func<string, string> referenceBodyOf)
+        {
+            string at = moon;
+            for (int depth = 0; depth < 8 && !string.IsNullOrEmpty(at); depth++)
+            {
+                string around = referenceBodyOf(at);
+                if (string.Equals(around, at, StringComparison.Ordinal))
+                    return false;
+                if (string.Equals(around, body, StringComparison.Ordinal))
+                    return true;
+                at = around;
+            }
+            return false;
         }
 
         // A member that starts after the others are there is there itself, or the flight went on from it.

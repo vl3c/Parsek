@@ -163,7 +163,7 @@ namespace Parsek.Tests
             }
             return MissionLoopUnitBuilder.ReadWaysInToTheGround(
                 new ConstraintExtraction { Constraints = new List<PhaseConstraint>(constraints), LaunchBodyName = "Minmus", UT0 = 0.0 },
-                windows, committed);
+                windows, committed, b => b == "Mun" || b == "Minmus" ? "Kerbin" : b == "Kerbin" ? "Sun" : b == "Sun" ? "Sun" : null);
         }
 
         private static readonly Recording Lander = Flown((0, "Minmus"), (100, "Kerbin"), (200, "Mun"), (300, "Mun"));
@@ -175,7 +175,7 @@ namespace Parsek.Tests
                 (Lander, 0, 300), (Flown((250, "Mun"), (320, "Mun")), 260, 320), (Flown((50, "Minmus"), (400, "Minmus")), 50, 400));
             Assert.Equal(2, ways.Count);
             Assert.Equal(200.0, ways[0]);
-            Assert.Equal(260.0, ways[1]);
+            Assert.Equal(250.0, ways[1]);
         }
 
         // catches: a ship drawn beside the station it meets, or stepping where it leaves for its next body.
@@ -190,6 +190,11 @@ namespace Parsek.Tests
             // What is trimmed off the flight's end counts for nothing.
             Assert.NotNull(WaysIn(StationToBase, (Flown((0, "Minmus"), (200, "Mun"), (300, "Kerbin")), 0, 290)));
         }
+
+        // catches: a step of up to two spheres where the ship leaves Minmus, all the way out from Kerbin's turned ground.
+        [Fact]
+        public void NoWayIn_DownToThePlanetOfTheMoonItStartsFrom()
+            => Assert.Null(WaysIn(new[] { Rotation("Kerbin", KerbinDay, 300.0) }, (Flown((0, "Minmus"), (200, "Kerbin"), (300, "Kerbin")), 0, 300)));
 
         [Fact]
         public void TheWayIn_ReplacesTheStayAtThatBody_FromThereOn()

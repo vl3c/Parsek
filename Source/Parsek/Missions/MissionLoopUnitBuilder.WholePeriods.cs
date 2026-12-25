@@ -85,7 +85,8 @@ namespace Parsek
                 knobInput = KeepLandingInPlace(
                     knobInput, mission, tree, extraction, stationLock, request.MemberWindowByIndex,
                     request.Committed, bodyInfo);
-                waysIn = ReadWaysInToTheGround(extraction, request.MemberWindowByIndex, request.Committed);
+                waysIn = ReadWaysInToTheGround(
+                    extraction, request.MemberWindowByIndex, request.Committed, bodyInfo.ReferenceBodyName);
                 AddWaysIn(knobInput?.Landing, waysIn);
             }
             // A station-locked schedule keeps the launches the last build resolved while
