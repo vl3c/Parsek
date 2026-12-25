@@ -304,7 +304,7 @@ Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Fut
 |---|---|---|
 | `ModulePulseEngineAnimator` (6 engines) | Each pulse runs the mod's clip, light, lasers and Waterfall plumes, stretched and spaced by the recorded throttle; the lasers of a sequence take turns. When the engine goes out everything is dark at once and the clip runs on to its end. | `GhostPulseEngines.cs`, `GhostPlaybackLogic.PulseEngines.cs`, `GhostVisualBuilder.PulseEngines.cs` |
 | `ModuleColorAnimator` | One named by an `FXModuleThrottleEffects` is a bell glow that moves to the throttle at the mod's own rate (`NozzleGlowInfo.rampsToLevel`; a stock colour changer runs to one end or the other). One a pulse engine names follows the pulses. The rest stand at their rest colour. | `GhostVisualBuilder.ColorAnimators.cs` |
-| `ModuleAntimatterTank` (7 tanks) | Green lamp while the tank holds fuel and its containment is on, else the red one. | same |
+| `ModuleAntimatterTank` (7 tanks; the ring tank has no lamps) | Green lamp while the tank holds fuel and its containment is on, else the red one. | same |
 | `FusionReactor`, `ModuleFusionEngine` | Recorded as a light. Green lamp while it runs; else red, with one blue lamp more a step of its charge; the lamp of its fuel mode in that mode's colour. | `AppendFusionReactorLamps`, two `ModPartModuleTable` rows |
 | `ModuleSpaceDustHarvester`, `...Scanner`, `...Telescope` | Recorded as deploys; the harvester's fan turns while it works and stops where it stands. | three `ModPartModuleTable` rows |
 
@@ -317,6 +317,8 @@ Known gaps, all small:
 - The Orion's five explosion puffs, which it leaves behind in space, are not drawn; its flash, cloud and glow are. Its flash sits at the mod's full distance, also near the ground.
 - The lamps of an antimatter tank, and the charge and mode lamps of a reactor, are those of the last saved look of the ship: a tank that runs empty in the recording keeps its green lamp. The alert lamp, which blinks before a tank blows up, is not shown.
 - The charge of a `ModuleChargeableEngine` shows nothing: the mod itself does not light it.
+- Not Parsek's: the bell of the microfission engine never heats, in the game or on the replay (its colour animator names a shader colour the model's material lacks), and the pulse clip of the laser fusion engine holds one pose.
+- Not Parsek's: the thin steering rods of Kerbal Atomics' smallest engine (`ntr-sc-0625-1`) stand along the part's axis, the one direction in which stock's look-at leaves the turn about the rod open. The shine on them can sit on another side than on the ship.
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 
 ## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)

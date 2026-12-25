@@ -22,16 +22,6 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## NERTEA-PARTS-2: Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future Technologies replay as built [FILED 2026-12-24, owner request; ghost parts; in work]
-
-Read from the mods' configs and decompiled plugins. The engines, tanks and radiators of the first three packs use modules Parsek already covers; SpaceDust and Far Future Technologies bring their own.
-
-- Done: the install `modded-nertea` and the picture lanes PP-53 to PP-56 (stowed, deployed, effects, motion), not flown yet. The sweeps press a mod's own deploying module when its table row names the button (family `mod-deploy`, `design-part-ghost-parity.md` D.1). SpaceDust's harvester (and its fan), scanner and telescope are recorded and replayed.
-- Done: Far Future Technologies' six pulsed engines (flash, plume, moving nozzle and lasers run the mod's own pulses from the recorded throttle), the bell and throttle glow of its `ModuleColorAnimator`, the lamps of its antimatter tanks, reactors and fusion engines. Contract and known gaps: `mod-compatibility-notes.md`, "Far Future Technologies".
-- Left: fly the four lanes, look at every picture that warns or fails, fix it or write it down.
-
----
-
 ## LOOP-MATRIX-READS-ANOTHER-LANDING-MODE: the matrices of loops and routes are read in a landing mode the game never uses [FILED 2026-12-25, test tooling; found by OPM-3 `2026-12-25_0040`]
 
 - The game builds every loop and route with `ParsekSettings.LandingBodyAlignmentMode` (Loose). `LoopFlight` builds with the builder's own default (Tight), so rows of flights that LAND on a body they travel to are read with too little slack for its ground.
@@ -505,6 +495,17 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - A stop in an orbit round the Sun far out on the way to Jool, Sarnus or Urlum: cut at its burns, so the way round the Sun is in three rows. The rows that hold it share one plan (`ReaimMissionPlan.FlightRows`, `Reaim/ReaimFlightRows.cs`): each builds its window from the whole flight and draws its own part, so the burn, the map lines and the ship agree; the last of them is the transfer member.
 - The last orbit of such a flight, and of one home from Tekto, Plock or past Wal, is a row too: it turns with the arrival (`OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceSet)`), where the whole arrival was refused before (`member-at-target`).
 - Tests: `CutTransferTests`, `LaterPieceTurnTests`, the rows `kerbin-jool-burn-round-the-sun` (its long wait is step 5.4 of the plan) and `kerbin-sarnus-burn-round-the-sun`. Lane: `FFL-13-kerbin-jool-burn-round-the-sun` (green on its first flight, `2026-12-24_0853`).
+
+---
+
+## NERTEA-PARTS-2: Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future Technologies replay as built [FILED 2026-12-24, owner request; ghost parts; in work]
+
+Read from the mods' configs and decompiled plugins. The engines, tanks and radiators of the first three packs use modules Parsek already covers; SpaceDust and Far Future Technologies bring their own.
+
+- Done: the install `modded-nertea` and the picture lanes PP-53 to PP-56 (stowed, deployed, effects, motion). The sweeps press a mod's own deploying module when its table row names the button (family `mod-deploy`, `design-part-ghost-parity.md` D.1). SpaceDust's harvester (and its fan), scanner and telescope are recorded and replayed.
+- Done: Far Future Technologies' six pulsed engines (flash, plume, moving nozzle and lasers run the mod's own pulses from the recorded throttle), the bell and throttle glow of its `ModuleColorAnimator`, the lamps of its antimatter tanks, reactors and fusion engines. Contract and known gaps: `mod-compatibility-notes.md`, "Far Future Technologies".
+- PP-54 flown 2026-12-25 (run 2026-12-25_0159): 53 pictures pass, 3 warn, none fail, and all three warned parts look the same as their replays. Four of the five `NerteaParts` cells were red on the test's own reading of the mods (a black flare counted as lit, a fan sampled once a whole turn, a tank with no lamps, a bell and a clip that do nothing in the mod either); the cells are corrected, the replays needed no change.
+- Left: fly PP-54 again and PP-53, PP-55, PP-56, look at every picture that warns or fails, fix it or write it down.
 
 ---
 
