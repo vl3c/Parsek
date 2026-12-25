@@ -43,7 +43,8 @@ tier = "operator"
 # (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-24, not flown yet.
+# AUTHORED 2026-12-24. Flown once, 2026-12-25: the sweep was good (61 of 64 pass), two UsiParts
+# cells failed through their own set-up and are fixed.
 description = "AUTHORED 2026-12-24 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-67"]

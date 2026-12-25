@@ -210,12 +210,13 @@ Not installed, so not looked at: the landing gear of B9 Legacy, which exists onl
 
 Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); on Kerbal Foundries replaying everything that moves: "its fine if its efficient"; and "use the visual comparison tool to validate looks and animations". The coordinator asks for the KSPWheel part to serve every mod that runs on KSPWheel.
 
-- Install `modded-usi` and the picture lanes PP-66 (stowed), PP-67 (deployed), PP-68 (motion) and PP-69 (effects): authored, never flown. The sweeps press the USITools modules, legs and landing gears themselves; rolling and tracks are left to the `UsiParts` cells.
+- Install `modded-usi` and the picture lanes PP-66 (stowed), PP-67 (deployed), PP-68 (motion) and PP-69 (effects). PP-67 flew on 2026-12-25: 61 of 64 parts pass, two of its four cells failed through their own set-up (a ghost left switched off) and are fixed; the rest has not flown. The sweeps press the USITools modules, legs and landing gears themselves; rolling and tracks are left to the `UsiParts` cells.
 - Read from the configs and the decompiled plugins, not seen in game. Already covered: stock modules, Firespitter's animations and propellers, Karbonite's drills and scoops (stock animation groups).
 - Built, USITools: `ModuleAirbag` (3 parts), `FloaterModule` (5), `LifeBoat` (1) and `USIAnimation` (1) are rows of `ModPartModuleTable`.
 - Built, KSPWheel, for every part of any mod that carries a `KSPWheelBase`, in three steps that each stand alone: wheels and legs (roll, steer, pressed in at rest, linkages, sliders, size, mirrored model, fold), landing gear, track belts. Rules and gaps: `docs/dev/mod-compatibility-notes.md`, the section on these packs.
 - Recording size: driving records nothing, as with stock wheels; a fold, an unfold, a break and a repair are one event each.
 - Left out: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours, a slider moved in flight.
+- Still different in PP-67's pictures: Karbonite's generator keeps its red lamp and dim vents while it runs (GHOST-STOWED-LAMP-LENS-LIT, same cause); the dish of its scanner turns at another phase of the same loop (no loop is phase-locked to the recording); the two end caps of the Otter's ballast tank lie in one plane and flicker into each other, on the real part too.
 - Owed: the flights, and the frame time beside stock wheels, which the `UsiParts` cell `WheelsCostLittleBesideStockWheels` writes to the log. A step that costs much more than stock wheels is taken out again.
 
 ## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
@@ -950,6 +951,7 @@ Between that recording's leaf check line and the next one's there is no file rea
 
 - What the player sees: Bluedog's Apollo EVA floodlight, folded and off, has a dark lens; its ghost's lens is white. Deployed it matches (PP-35).
 - Cause: the part's one clip turns the arm and also drives the lens colour. A clip that moves transforms is left to the pose sampling (`skippedMovesTransforms=1`, `colorsWritten=0`), so the folded lens colour is never written and the ghost keeps the model's own. Not from Firefly.
+- Also seen 2026-12-25 (PP-67): Karbonite's generator (`KA.Generator.250.01`), whose `Toggle` clip turns a lever and lights a green lamp and the vents; its ghost turns the lever and keeps the red lamp and the dim vents.
 - Proposed: write the colours of such a clip at rest too, and move them with the pose.
 
 ---

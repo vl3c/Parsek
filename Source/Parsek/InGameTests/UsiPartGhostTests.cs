@@ -34,12 +34,13 @@ namespace Parsek.InGameTests
                 AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: ModPartModulePoll.ModuleNames(prefab)
                     .IndexOf(KspWheelModule.BaseModuleName));
                 string problem = null;
-                WithGhost(rec, state =>
+                void Wrong(string what) => problem = problem == null ? what : problem + "; " + what;
+                WithDrawnGhost(rec, state =>
                 {
                     KspWheelPartGhostInfo part = WheelsOf(state);
                     if (part == null)
                     {
-                        problem = "no wheel part on the ghost";
+                        Wrong("no wheel part on the ghost");
                         return;
                     }
                     void Frame(double at)
@@ -48,14 +49,14 @@ namespace Parsek.InGameTests
                         GhostPlaybackLogic.UpdateKspWheels(state, t0 + at, null);
                     }
                     Frame(99.0);
-                    if (part.deployed || part.deployFraction != 0f) problem = "it does not start folded";
+                    if (part.deployed || part.deployFraction != 0f) Wrong("it does not start folded");
                     Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
                     Frame(100.1);
                     if (part.deployed || !(part.deployFraction > 0f && part.deployFraction < 1f))
-                        problem = "a tenth of a second in it is at " + part.deployFraction.ToString("F2", CultureInfo.InvariantCulture);
+                        Wrong("a tenth of a second in it is at " + part.deployFraction.ToString("F2", CultureInfo.InvariantCulture));
                     Frame(130.0);
-                    if (!part.deployed) problem = "it never stands";
-                    if (MovedSince(before) == 0) problem = "the event moves nothing";
+                    if (!part.deployed) Wrong("it never stands");
+                    if (MovedSince(before) == 0) Wrong("the event moves nothing");
                 });
                 return problem;
             });
@@ -67,46 +68,50 @@ namespace Parsek.InGameTests
             {
                 double t0 = Planetarium.GetUniversalTime();
                 Recording rec = Fixture(prefab, t0);
+                SeedFoldedOut(rec, prefab, PartPid);
                 string problem = null;
-                WithGhost(rec, state =>
+                void Wrong(string what) => problem = problem == null ? what : problem + "; " + what;
+                WithDrawnGhost(rec, state =>
                 {
                     KspWheelPartGhostInfo part = WheelsOf(state);
                     if (part == null)
                     {
-                        problem = "no wheel part on the ghost";
+                        Wrong("no wheel part on the ghost");
                         return;
                     }
                     KspWheelSpec spec = KspWheelSpec.Parse(prefab.partInfo.partConfig, null);
                     int belts = GhostVisualBuilder.KspWheelBeltMeshes(prefab.transform).Length > 0 ? spec.belts.Count : 0;
                     if (part.rollers.Count < spec.rollers.Count || part.belts.Count < belts
                         || part.struts.Count < spec.struts.Count || (spec.gear != null && part.gear == null))
-                        problem = $"found {part.rollers.Count} of {spec.rollers.Count} wheels, {part.belts.Count} of " +
+                        Wrong($"found {part.rollers.Count} of {spec.rollers.Count} wheels, {part.belts.Count} of " +
                             $"{belts} belts, {part.struts.Count} of {spec.struts.Count} suspensions" +
-                            (spec.gear != null && part.gear == null ? ", no gear" : "");
+                            (spec.gear != null && part.gear == null ? ", no gear" : ""));
+                    Play(rec, state, t0);
                     StandOnTheGround(state, 7f);
                     Dictionary<Transform, (Vector3 pos, Quaternion rot, Vector3 scale)> before = null;
+                    List<TrackSection> ground = OnTheGround(t0, t0 + 0.79);
                     for (int frame = 0; frame < 40; frame++)
                     {
                         if (frame == 37) before = Poses(state);
-                        GhostPlaybackLogic.UpdateKspWheels(state, t0 + frame * 0.02, OnTheGround(t0));
+                        GhostPlaybackLogic.UpdateKspWheels(state, t0 + frame * 0.02, ground);
                     }
                     // A track lets some of its wheels hang over the ground, so one still wheel is one wrong.
                     foreach (KspWheelRoller roller in part.rollers)
                         if (Quaternion.Angle(before[roller.t].rot, roller.t.localRotation) < 0.5f)
-                            problem = roller.t.name + " does not roll";
+                            Wrong(roller.t.name + " does not roll");
                     foreach (KspWheelBelt belt in part.belts)
                         if (belt.renderer.sharedMaterial.GetTextureOffset("_MainTex").x == 0f)
-                            problem = belt.renderer.name + " does not run";
+                            Wrong(belt.renderer.name + " does not run");
                     float pressed = state.synthesizedMotionInfos.kspWheels.compression;
                     if (part.springSum > 0f && !(pressed > 0f && pressed <= 1f))
-                        problem = "pressed in " + pressed.ToString("F2", CultureInfo.InvariantCulture);
-                    // In the air nothing rolls, and the suspension hangs out again.
+                        Wrong("pressed in " + pressed.ToString("F2", CultureInfo.InvariantCulture));
+                    // Past the section the ghost is in the air: nothing rolls, and the suspension hangs out again.
                     for (int frame = 40; frame < 80; frame++)
-                        GhostPlaybackLogic.UpdateKspWheels(state, t0 + frame * 0.02, null);
+                        GhostPlaybackLogic.UpdateKspWheels(state, t0 + frame * 0.02, ground);
                     before = Poses(state);
                     for (int frame = 80; frame < 90; frame++)
-                        GhostPlaybackLogic.UpdateKspWheels(state, t0 + frame * 0.02, null);
-                    if (MovedSince(before) != 0) problem = "it still moves in the air";
+                        GhostPlaybackLogic.UpdateKspWheels(state, t0 + frame * 0.02, ground);
+                    if (MovedSince(before) != 0) Wrong("it still moves in the air");
                     ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
                         "UsiParts wheels '{0}': rolling={1} steering={2} suspension={3} belts={4} gear={5} pressed={6:F2}",
                         prefab.partInfo.name, part.rollers.Count, part.steers.Count, part.struts.Count,
@@ -166,6 +171,7 @@ namespace Parsek.InGameTests
         {
             double t0 = Planetarium.GetUniversalTime();
             Recording rec = Fixture(prefab, t0);
+            SeedFoldedOut(rec, prefab, PartPid);
             ConfigNode one = rec.GhostVisualSnapshot.GetNode("PART");
             for (uint i = 1; i < CostParts; i++)
             {
@@ -173,11 +179,13 @@ namespace Parsek.InGameTests
                 copy.SetValue("persistentId", (PartPid + i).ToString(CultureInfo.InvariantCulture));
                 copy.AddValue("position", (i * 2).ToString(CultureInfo.InvariantCulture) + ",0,0");
                 rec.GhostVisualSnapshot.AddNode(copy);
+                SeedFoldedOut(rec, prefab, PartPid + i);
             }
             double micros = 0.0;
             int pieces = 0;
-            WithGhost(rec, state =>
+            WithDrawnGhost(rec, state =>
             {
+                Play(rec, state, t0);
                 KspWheelGhostSet set = state.synthesizedMotionInfos?.kspWheels;
                 if (ksp && set != null)
                     foreach (KspWheelPartGhostInfo part in set.parts)
@@ -187,7 +195,7 @@ namespace Parsek.InGameTests
                     pieces = state.roboticInfos.Count;
                 pieces /= CostParts;
                 if (pieces == 0) return;
-                List<TrackSection> ground = OnTheGround(t0);
+                List<TrackSection> ground = OnTheGround(t0, t0 + 500.0);
                 var watch = new Stopwatch();
                 for (int frame = 0; frame < CostFrames + 50; frame++)
                 {
@@ -198,19 +206,41 @@ namespace Parsek.InGameTests
                     else GhostPlaybackLogic.UpdateActiveRobotics(state, t0 + frame * 0.02, ground);
                 }
                 watch.Stop();
+                // Wheels nobody drives cost nothing.
+                InGameAssert.IsTrue(!ksp || set.compression > 0f, prefab.partInfo.name + " was measured without being driven");
                 micros = watch.Elapsed.TotalMilliseconds * 1000.0 / CostFrames / CostParts;
             });
             return (micros, pieces);
         }
 
+        /// <summary>A ghost is built switched off, and the wheels of one that is off are left alone.</summary>
+        private static void WithDrawnGhost(Recording rec, Action<GhostPlaybackState> check)
+            => WithGhost(rec, state =>
+            {
+                state.ghost.SetActive(true);
+                check(state);
+            });
+
+        /// <summary>A folding wheel starts folded unless the recording's first event stands it out.</summary>
+        private static void SeedFoldedOut(Recording rec, Part prefab, uint pid)
+        {
+            int wheel = ModPartModulePoll.ModuleNames(prefab).IndexOf(KspWheelModule.BaseModuleName);
+            if (wheel < 0 || !KspWheelSpec.Parse(prefab.partInfo.partConfig, null).folds) return;
+            rec.PartEvents.Add(new PartEvent
+            {
+                ut = rec.ExplicitStartUT, partPersistentId = pid, eventType = PartEventType.DeployableExtended,
+                partName = rec.VesselName, moduleIndex = wheel,
+            });
+        }
+
         private static KspWheelPartGhostInfo WheelsOf(GhostPlaybackState state)
             => state.synthesizedMotionInfos?.kspWheels?.parts.Find(p => p.partPersistentId == PartPid);
 
-        private static List<TrackSection> OnTheGround(double t0) => new List<TrackSection>
+        private static List<TrackSection> OnTheGround(double t0, double end) => new List<TrackSection>
         {
             new TrackSection
             {
-                environment = SegmentEnvironment.SurfaceMobile, startUT = t0 - 1.0, endUT = t0 + 500.0,
+                environment = SegmentEnvironment.SurfaceMobile, startUT = t0 - 1.0, endUT = end,
             },
         };
 
