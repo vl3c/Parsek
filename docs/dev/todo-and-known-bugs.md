@@ -1152,7 +1152,8 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 - Shape: a 5.9 s orbit piece between two flown legs, replayed at 180x, is on screen for three frames. The stock line came on, went off and the flown leg took over.
 - Cause: PR 3675 (GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END). Before it, the stamp of the last burn frame hid line and icon for the first frames of every orbit, so a piece this short never lit its line. That was the bug PR 3675 fixed, and it stays fixed: the icon is on the orbit from the first frame.
-- Fix: the line rule `held-short-piece`. A stock line that was off is not lit for a conic that ends within 8 frames at the clock's step (the trace's own blink window), and Parsek's own line draws the arc in its place. The answer follows the warp, so the same piece lights its line at 1x.
+- Fix: the line rule `held-short-piece`. A stock line that was off is not lit for a conic that ends within 8 frames at the clock's step (the trace's own blink window), and Parsek's own line draws the arc in its place. Only where that arc is queued this frame: inside a stay orbit the stock line is the only one, so it is lit. The answer follows the warp, so the same piece lights its line at 1x.
+- Flown: GS-13 `2026-12-25_1925` green, the piece logged `lineRule=held-short-piece`, no `line-blink`.
 - Tests: `GhostIconPlacementTests.IsConicTooShortToLight_*` and `HoldShortPiece_*`, `GhostTrajectoryPolylineBuildTests` (the arc Parsek draws instead).
 
 ---

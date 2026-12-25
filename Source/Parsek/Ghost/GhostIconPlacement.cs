@@ -87,8 +87,8 @@ namespace Parsek
         HeldFadedOut = 5,
 
         /// <summary>The conic would come on for a few frames only (a short orbit piece between two
-        /// flown legs, or any orbit piece at a high enough warp): the stock line stays off and
-        /// Parsek's own line draws the arc, while the frame stays Conic, so the icon is on the orbit
+        /// flown legs, or any orbit piece at a high enough warp) and Parsek's own line has the arc
+        /// queued: the stock line stays off and Parsek's line draws the arc, while the frame stays Conic, so the icon is on the orbit
         /// from its first frame (<see cref="GhostIconPlacement.IsConicTooShortToLight"/>).</summary>
         HeldShortPiece = 6,
     }
@@ -427,7 +427,7 @@ namespace Parsek
         /// A line already held is let on only with twice the frames left (the clock steps by whole
         /// physics ticks, so one frame's step can be double the next one's) and stays held on a
         /// frame the clock stood still. A previous record with no usable step (the clock went back,
-        /// a non-finite bound) never holds.
+        /// a non-finite bound) never holds, nor does a conic whose end is already past.
         /// </summary>
         internal static bool IsConicTooShortToLight(
             bool previousLineShown, bool previousHeld, int previousFrame, double previousUT,
@@ -437,7 +437,7 @@ namespace Parsek
             double step = ut - previousUT;
             double left = conicEndUT - ut;
             if (previousLineShown || frames <= 0 || double.IsNaN(step) || double.IsInfinity(step) || step < 0.0
-                || double.IsNaN(left) || double.IsInfinity(left))
+                || double.IsNaN(left) || double.IsInfinity(left) || left < 0.0)
                 return false;
             if (step == 0.0)
                 return previousHeld;

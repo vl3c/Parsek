@@ -481,6 +481,18 @@ namespace Parsek.Display
             return d != null && d.PendingDrawsFrame == frame;
         }
 
+        /// <summary>
+        /// Did this frame's forward pass queue the arc the head of this map vessel sits on, so the
+        /// draw pass paints it when the vessel's stock line is off? Read by the placement pass
+        /// (order -45, after the walk at -50) before it holds a stock line. False inside a stay
+        /// orbit, whose ellipse the forward pass leaves to the stock line.
+        /// </summary>
+        internal static bool IsCurrentArcQueuedOnFrame(uint pid, int frame)
+        {
+            Driver d = Driver.Instance;
+            return d != null && pid != 0u && d.PendingDrawsFrame == frame && d.HasPendingCurrentArc(pid);
+        }
+
         /// <summary>Test seam: drive the appear/disappear <c>PolylineLegChange</c> EVENT diff directly (the
         /// production caller is the Driver's per-frame onPreCull / walk, which needs a live render frame). Used
         /// by the Phase-8 tracer-coverage matrix in-game test to prove the Polyline / PolylineForwardArc
@@ -1610,6 +1622,15 @@ namespace Parsek.Display
             /// did THIS frame's LateUpdate reach its epilogue, where the ownership publish lives?
             /// No setter - the stamp stays single-writer inside the walk.</summary>
             internal int PendingDrawsFrame => pendingDrawsFrame;
+
+            /// <summary>READ-ONLY: is the arc the head of this map vessel sits on queued for this
+            /// frame's draw pass (<see cref="PendingForwardArcDraw.currentArcPid"/>)?</summary>
+            internal bool HasPendingCurrentArc(uint pid)
+            {
+                for (int i = 0; i < pendingForwardArcs.Count; i++)
+                    if (pendingForwardArcs[i].currentArcPid == pid) return true;
+                return false;
+            }
 
             // Step 3 C (forward additive pass): forward-ARC draws decided this frame, drawn in the same
             // post-pan onPreCull slot as the legs. Each entry is a (recordingId, arcIndex) into

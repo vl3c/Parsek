@@ -588,9 +588,14 @@ namespace Parsek
             }
 
             bool conicShown = d.Icons != OrbitRendererBase.DrawIcons.NONE;
-            GhostStockLineRule lineRule = HoldShortPiece(
-                ResolveLineRule(renderer, pid, d.LineActive, frame, ut),
+            GhostStockLineRule stockRule = ResolveLineRule(renderer, pid, d.LineActive, frame, ut);
+            GhostStockLineRule lineRule = HoldShortPiece(stockRule,
                 conicShown && d.HasBounds, d.EndUT, hadPrevious, previous, frame, ut);
+            // Parsek's line takes the arc only where the forward pass queued it (a stay orbit counts
+            // the stock line as drawn and queues none): anywhere else the stock line is the only one.
+            if (lineRule == GhostStockLineRule.HeldShortPiece
+                && !Parsek.Display.GhostTrajectoryPolylineRenderer.IsCurrentArcQueuedOnFrame(pid, frame))
+                lineRule = stockRule;
             bool conicBranch = GhostIconPlacement.IsConicAfterLineRule(d.LineActive, lineRule);
             PoseResolution pose = default(PoseResolution);
             if (GhostIconPlacement.NeedsPose(conicBranch, conicShown, d.Terminal))

@@ -940,6 +940,8 @@ namespace Parsek.Tests
         [InlineData(false, false, 100, 27402.0, 101, 27402.0, 27407.5, false)]
         // The step is per frame: ten frames of 4 s each with 60 s left light it.
         [InlineData(false, false, 100, 1000.0, 110, 1040.0, 1100.0, false)]
+        // The conic's end is already past.
+        [InlineData(false, false, 100, 1000.0, 101, 1001.0, 1000.5, false)]
         // No usable step or bound.
         [InlineData(false, false, 100, 1000.0, 101, 900.0, 901.0, false)]
         [InlineData(false, false, 101, 1000.0, 101, 1001.0, 1002.0, false)]
@@ -996,6 +998,29 @@ namespace Parsek.Tests
             // The orbit after the held piece lights when it lasts, since the line was off till then.
             Assert.Equal(GhostStockLineRule.AboveSurface, GhostIconPlacementPass.HoldShortPiece(
                 GhostStockLineRule.AboveSurface, true, 30395.5, true, record, 16307, 27405.4));
+        }
+
+        /// <summary>
+        /// catches: a held line drawn by nobody. Inside a stay orbit the forward pass counts the
+        /// stock line as drawn and queues neither the ellipse nor the head's arc, so the pass holds
+        /// a line only when the arc is queued this frame.
+        /// </summary>
+        [Fact]
+        public void HeldShortPiece_OnlyWhereParsekQueuedTheArc()
+        {
+            string pass = StripComments(File.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Controllers", "GhostIconPlacementPass.cs")));
+            Assert.Matches(@"if \(lineRule == GhostStockLineRule\.HeldShortPiece\s*"
+                + @"&& !Parsek\.Display\.GhostTrajectoryPolylineRenderer\.IsCurrentArcQueuedOnFrame\(pid, frame\)\)\s*"
+                + @"lineRule = stockRule;", pass);
+            Assert.Equal(-50, OrderOf(typeof(Parsek.Display.GhostTrajectoryPolylineRenderer.Driver)));
+            Assert.Equal(-45, OrderOf(typeof(GhostIconPlacementPass)));
+        }
+
+        private static int OrderOf(System.Type type)
+        {
+            return ((UnityEngine.DefaultExecutionOrder)System.Attribute.GetCustomAttribute(
+                type, typeof(UnityEngine.DefaultExecutionOrder))).order;
         }
 
         /// <summary>The held window is the one the render trace calls a blink.</summary>
