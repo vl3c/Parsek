@@ -340,6 +340,30 @@ namespace Parsek.Tests
             }
         }
 
+        // The ship falls towards the planet's middle past its moon and its record ends half way down; the recorded orbit goes on into
+        // the ground, which nobody saw.
+        // catches: a launch whose faster fall leads through the planet, let pass because the recorded orbit would have come lower still.
+        [Theory]
+        [InlineData(0.0, 0.0, true)]
+        [InlineData(-300.0, 0.0, true)]
+        [InlineData(-900.0, 0.0, false)]
+        [InlineData(-900.0, 400.0, true)]
+        public void AfterItsLastMoon_NoShipGoesThroughThePlanet(double faster, double sideways, bool flies)
+        {
+            var edge = new Vector3d(4e7, 0.0, 0.0);
+            var falls = new Vector3d(-600.0, 50.0, 0.0);
+            Assert.True(TwoBodyOrbit.TryCreate(edge, falls, PlanetGM, 0.0, out TwoBodyOrbit recorded));
+            recorded.GetStateAtUT(28000.0, out Vector3d end, out Vector3d endVelocity);
+            Assert.True(recorded.PeriapsisRadius < 6e5 && end.magnitude > 1e7);
+            foreach (double ground in new[] { 6e5, double.PositiveInfinity })
+            {
+                var coast = new MoonBend(1, false, 0.0, 28000.0, PlanetGM, end, endVelocity, edge, falls) { GoesFree = true, GroundRadius = ground };
+                // With the ground unknown no lower than the ship was, or a little.
+                Assert.Equal(flies && (faster == 0.0 || ground == 6e5),
+                    coast.TryAim(0.0, 0.0, Vector3d.zero, new Vector3d(faster, sideways, 0.0), out _));
+            }
+        }
+
         // A moon and its own moon, whose round is 1 / 18.36 of the outer one's (Tal's is about 1 / 20 of Wal's).
         private static MoonOfAMoonArrivalAim Nested(out MoonArrivalAim outer, out MoonArrivalAim inner)
         {

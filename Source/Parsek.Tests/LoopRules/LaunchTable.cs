@@ -37,8 +37,10 @@ namespace Parsek.Tests.LoopRules
             long first = 0;
             while (UT(first) <= afterUT)
                 first++;
-            for (long k = first; k < first + count; k++)
-                at.Add(new Launch { Cycle = k, UT = UT(k), EndUT = UT(k + 1) });
+            // A supply route sends no ship on a launch that would miss one of its stations.
+            for (long k = first; at.Count < count && k < first + 10 * count; k++)
+                if (!unit.Launches.LeavesOut(k))
+                    at.Add(new Launch { Cycle = k, UT = UT(k), EndUT = UT(k + 1) });
             return at;
         }
 

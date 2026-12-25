@@ -217,6 +217,24 @@ namespace Parsek.Tests.LoopRules
                 leadSeconds, 1.0, driftRadians / (2.0 * Math.PI) * o.Period);
         }
 
+        // catches: answers kept by the numbers of a clock (MoonsArrivalAim) that are handed to a flight whose meetings differ.
+        [Theory]
+        [InlineData(5000.0, 2900.0, 9000.0)]
+        [InlineData(5000.0, 0.0, 9900.0)]
+        public void TheNumbersOfAClock_HoldEveryMeetingAndItsLead(double firstUT, double leadSeconds, double laterUT)
+        {
+            Assert.Equal(Numbers(5000.0, 0.0, 9000.0), Numbers(5000.0, 0.0, 9000.0));
+            Assert.NotEqual(Numbers(5000.0, 0.0, 9000.0), Numbers(firstUT, leadSeconds, laterUT));
+
+            double[] Numbers(double first, double lead, double later)
+            {
+                MoonTour.StationClock clock = MoonTour.StationClock.TryRead(StopAt(20.0, first, leadSeconds: lead), 0.0, out string reason);
+                Assert.True(clock != null, reason);
+                Assert.True(clock.TryAdd(StopAt(20.0, later)));
+                return clock.Numbers().ToArray();
+            }
+        }
+
         private const double MunTurn = 2.0 * Math.PI / 138984.376;
 
         // catches: a clock that runs the wrong way for a station that goes round against the moon, and one that brings the

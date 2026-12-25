@@ -203,6 +203,38 @@ namespace Parsek.Tests.LoopRules
             Assert.True(TourSearch.Fits(all[0].Aim) && TourSearch.Fits(all.PartedLaunch(0, 0).Aim), "corner " + all[0].Aim.CornerDeg);
         }
 
+        // catches: a coast past the last moon that leads through the planet, taken as no lower than the recorded orbit, which would have
+        // come lower still had the ship flown it on to its lowest point.
+        [Theory]
+        [InlineData("carrier-probe-pol", 25)]
+        [InlineData(ProbesToJool.All, 4)]
+        public void NoProbe_FliesThroughJoolAfterItsLastMoon(string flight, int launches)
+        {
+            new ProbesToJool(world, flight).Flight.PutInStore();
+            TourBody jool = ((ITourBodies)world.Bodies).Find("Jool");
+            MissionTour tour = Read(out string reason);
+            Assert.True(tour != null, reason);
+            var all = new TourLaunches(tour, tour.Plan.EndUT, 0.0);
+            while (all.Count < launches && !all.Ended)
+                all.Step();
+            Assert.Equal(launches, all.Count);
+            IReadOnlyList<Recording> committed = LoopFlight.FromStore(world, "parts").Committed;
+            int past = 0;
+            for (int i = 0; i < launches; i++)
+                for (int ship = 0; ship <= tour.Parted.Count; ship++)
+                    foreach (int member in (ship == 0 ? tour : tour.Parted[ship - 1]).Members)
+                        foreach (OrbitSegment coast in all.PathOf(i, ship).OrbitsOf(member, committed[member].OrbitSegments))
+                        {
+                            if (coast.bodyName != "Jool")
+                                continue;
+                            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(coast, jool.Mu, out TwoBodyOrbit orbit));
+                            double lowest = Enumerable.Range(0, 2001).Min(k => orbit.GetPositionAtUT(coast.startUT + k * (coast.endUT - coast.startUT) / 2000.0).magnitude);
+                            Assert.True(lowest > jool.ClearRadius, "launch " + i + ", ship " + ship + " comes down to " + lowest + " m from Jool's middle");
+                            past++;
+                        }
+            Assert.True(past >= launches);
+        }
+
         // catches: a probe and its ship that part, each aimed for itself, and never meet where they docked.
         [Fact]
         public void ShipsThatDockAgain_AreNoSuchFlight()

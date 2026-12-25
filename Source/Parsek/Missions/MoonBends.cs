@@ -31,7 +31,7 @@ namespace Parsek
         private const int LapSamples = 24;
         private const int HoldTries = 60;
 
-        /// <summary>What a flight's way out and its way home may do besides being aimed.</summary>
+        /// <summary>What a flight's way out and its way home may do besides being aimed, and may not.</summary>
         internal struct Ways
         {
             /// <summary>The path on the planet's side of the coast does not turn with the moon: the ships leave it, or
@@ -46,6 +46,8 @@ namespace Parsek
             /// <summary>The flight's part at the moon turns with the moon's ground there: before its way home, and
             /// after its way out.</summary>
             public bool HomeFromGround, OutToGround;
+            /// <summary><see cref="MoonBend.GroundRadius"/>, null when it is not known.</summary>
+            public double? GroundRadius;
         }
 
         // The path on the planet's side of such a coast may be turned this much more or less (degrees), when the
@@ -429,7 +431,7 @@ namespace Parsek
                 ship[planetSide].Orbit.GetStateAtUT(endUT, out Vector3d endPosition, out Vector3d endVelocity);
                 reason = null;
                 return new MoonBend(crossing.Ship, false, crossing.UT, endUT, gravParameter, endPosition, endVelocity, edgePosition, edgeVelocity)
-                    { ClearRadius = clearRadius, Moon = moon.Name, Limit = limit, GoesFree = true };
+                    { GroundRadius = ways.GroundRadius ?? double.PositiveInfinity, Moon = moon.Name, Limit = limit, GoesFree = true };
             }
             MoonBend best = null;
             int bestGood = 0;
@@ -457,7 +459,7 @@ namespace Parsek
                     ship[i].Orbit.GetStateAtUT(jointUT, out Vector3d jointPosition, out Vector3d jointVelocity);
                     var bend = new MoonBend(crossing.Ship, arrives, crossing.UT, jointUT, gravParameter,
                         jointPosition, jointVelocity, edgePosition, edgeVelocity)
-                        { ClearRadius = clearRadius, Moon = moon.Name, Limit = limit };
+                        { ClearRadius = clearRadius, GroundRadius = ways.GroundRadius ?? double.PositiveInfinity, Moon = moon.Name, Limit = limit };
                     if (!bend.TryAim(0.0, 0.0, moonPosition, moonVelocity, out MoonBend.Aim aim)
                         || !limit.Allow(aim))
                         continue;

@@ -779,6 +779,8 @@ name = "Parsek.MoonsArrivalAim"
 reason = "the arrivals found so far at several moons of another planet"
 [type.fields]
 asked = "process: keyed by a digest of the moons' orbits and the aimed coasts, the step of the clock and the price; dropped as a whole past 65536"
+met = "process: keyed by a digest of the moons, their stations and the aimed coasts, and the arrival; dropped as a whole past 4096"
+everMet = "process: keyed by the same digest and the time between two windows; dropped as a whole past 4096"
 
 [[type]]
 name = "Parsek.MissionRelaunchSchedule"

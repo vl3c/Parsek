@@ -311,7 +311,7 @@ namespace Parsek
             leg.EveryText = LogisticsRoutePresentation.FormatEveryReadOnly(
                 windowed, route.CadenceMultiplier, FormatDuration(route.DispatchInterval));
             leg.RunGapText = windowed && RouteOrchestrator.TryGetRunGaps(route, currentUT, out double gap, out double longestGap)
-                ? LogisticsRoutePresentation.FormatRunGap(gap, longestGap) : null;
+                ? LogisticsRoutePresentation.FormatRunGap(gap, longestGap, RouteOrchestrator.WaitsForItsStations(route, currentUT)) : null;
             leg.EveryTooltip = LogisticsRoutePresentation.EveryTooltip(windowed, leg.BasisLabel, leg.RunGapText);
 
             // Realized deliveries: one event-log scan -> the latest run, its shortfall flag and

@@ -19,6 +19,13 @@ namespace Parsek.Reaim
         IEnumerable<double> TellsApart { get; }
     }
 
+    /// <summary>Such a window of a flight that docks with stations round those moons.</summary>
+    internal interface IMoonStationsInWindow
+    {
+        /// <summary>Whether every path of the window finds that station in its place. They all find the same ones.</summary>
+        bool MeetsStation(uint pid);
+    }
+
     /// <summary>The same in one window. All angles are the turn of the path about the planet's axis, in degrees from
     /// the recorded flight.</summary>
     internal interface IMoonWindowAim
