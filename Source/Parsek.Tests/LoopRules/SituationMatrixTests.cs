@@ -91,7 +91,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Loop, "duna-direct-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "dres-orbit-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-slow-trip-recorded").Meets(), // 1.6 turns round the Sun
-            Row(Situations.PlanetToPlanet, Loop, "jool-fast-trip-recorded").Gap(S6, EdgeJump(255), Seen(100)), // an open path round the Sun
+            Row(Situations.PlanetToPlanet, Loop, "jool-fast-trip-recorded").Meets(), // an open path round the Sun
             Row(Situations.PlanetToPlanet, Loop, "eeloo-orbit-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "jool-orbit-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-direct-landing-recorded").Meets(),
@@ -111,7 +111,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Loop, "minmus-kpark-duna-recorded").Meets(),
             Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "duna-ike-recorded").Meets(),
-            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(S5Waits, EdgeJump(5.58)).Gap(S5Real, Dock(8.78e5), EdgeJump(0.98), Seen(35)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(S5Waits, EdgeJump(5.58)).Gap(S5Real, Dock(1.12e6), EdgeJump(0.98), Seen(35)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "ike-station-recorded").Gap(S5Real, Dock(1.01e6)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Route, "ike-station-recorded").Gap(S5Real, Dock(1.01e6)).Gap(S5Stay, Wait(49)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-recorded").Meets(),
@@ -122,7 +122,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-bop-recorded").Gap(ArrivalTurn, EdgeJump(97.7), Seen(5)).Gap(S7, EdgeJump(97.7)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-tour-recorded").Gap(ArrivalTurn, EdgeJump(1.01), Seen(80)).Gap(S5Waits, EdgeWait(1.62e5)),
             Row(Situations.PastAMoon, Loop, "eve-orbit-recorded").Gap(S6, EdgeJump(8.62)),
-            Row(Situations.PastAMoon, Loop, "eve-gilly-recorded").Gap(S6, EdgeJump(8.62)).Gap(ArrivalTurn, EdgeJump(8.62)),
+            Row(Situations.PastAMoon, Loop, "eve-gilly-recorded").Gap(S6, EdgeJump(8.62)).Gap(ArrivalTurn, EdgeJump(8.62), EdgeWait(3.72e5)),
             Row(Situations.BurnRoundTheSun, Loop, "moho-orbit-recorded").Meets(),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-return-recorded").Meets(),
             Row(Situations.BurnRoundTheSun, Loop, "moho2-landing-stock").Meets(),

@@ -1,5 +1,12 @@
 schema = 1
 id = "LP-4-kerbin-jool-tylo-three-launches"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. The launches are
+# 34,226,254.4, 64,035,740.5 and 94,749,278.0; launch 1 flies longer than recorded and launch 2
+# shorter by 3,181,672 s, so its loop time goes over that much at Jool's edge. Modelled steps
+# 0.0001 to 0.0002 at Kerbin and 0.0008 to 0.0045 at Tylo. Every stop stands at the same moment of
+# the flight as before, taken off `ReplayLaneSpecTests`, which is green on these stops.
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN THROUGH JOOL TO TYLO FINDS THE MOON IN PLACE ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1157` PASS on its first flight.
@@ -17,7 +24,8 @@ id = "LP-4-kerbin-jool-tylo-three-launches"
 # crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
 # when they move.
 #
-# WHAT IT PROVES, on launch 0, 1 and 2 (30,272,705 s apart, about 3.3 Kerbin years):
+# WHAT IT PROVES, on launch 0, 1 and 2 (34,226,254, 64,035,741 and 94,749,278; each window leaves on its own day, about
+# 3.3 Kerbin years after the one before):
 #   1. Kerbin's edge has no step (`Kerbin to Sun ... clean`): the departure turn holds on every window.
 #   2. Neither has Jool's (`Sun to Jool ... clean`): the ship does not wait there, it arrives later.
 #   3. Tylo is there when the ship reaches it (`Jool to Tylo ... clean`), three arrivals of different lateness.
@@ -33,7 +41,7 @@ id = "LP-4-kerbin-jool-tylo-three-launches"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops B35's recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded) for three launches running and stops at the edges of Kerbin, Jool and Tylo: none shows a step."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Loops B35's recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded) for three launches running and stops at the edges of Kerbin, Jool and Tylo: none shows a step."
 instanceProfile = "stock-minimal"
 tags = ["LP-4", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "jool", "tylo", "map-render", "flown"]
 
@@ -56,54 +64,54 @@ steps = [
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40964}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40976}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+41204}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+41216}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40726}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40738}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40966}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40978}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22466647}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22466659}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22466887}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22466899}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22405588}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22405600}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22405828}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22405840}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Jool to Tylo, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+25000796}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+25000808}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+25001036}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+25001048}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+24939737}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+24939749}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+24939977}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+24939989}", maxRate = "1" }, expect = "OK", budget = 180 },
   # The next launch, most of a Jool year later.
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+52748}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+52760}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+52988}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+53000}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+51407}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+51419}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+51647}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+51659}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22564401}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22564413}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22564641}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22564653}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25071589}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25071601}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25071829}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25071841}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Jool to Tylo, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25098550}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25098562}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25098790}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25098802}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+27605738}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+27605750}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+27605978}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+27605990}", maxRate = "1" }, expect = "OK", budget = 180 },
   # And the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41266}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41278}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41506}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41518}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41563}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41575}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+41803}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+41815}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22435220}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22435232}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22435460}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22435472}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+19221212}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+19221224}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+19221452}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+19221464}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Jool to Tylo, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24969368}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24969380}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24969608}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24969620}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+21755360}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+21755372}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+21755600}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+21755612}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

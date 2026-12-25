@@ -1,5 +1,12 @@
 schema = 1
 id = "FW-1-far-watch-drone-swap"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. The one wait is read off
+# the answer of StartLoopPlayback (relaunchUt+10, modelled 25,043,236.6) and no longer written as
+# a UT: the written 24,306,590 stood 1,706 s after the launch already since the pad moved, more
+# than its 300 s budget at 10x. Every stop stands at the same moment of the flight as before. UTs,
+# run ids and readings named below are the even clock's and are history.
 # ====================================================================================
 # FLOWN GREEN (authored 2026-11-27 with the step 2 FarWatch seam verb, branch
 # far-watch-step2). First green flight 2026-11-28_0125 (PASS attempt 1, 58 s); tier operator, tag flown.
@@ -34,7 +41,7 @@ id = "FW-1-far-watch-drone-swap"
 # - explicit-UT WarpToUT waits: one. The first flight (2026-11-28_0036) showed
 #   StartLoopPlayback answering at UT 24306565.13 with the loop relaunch at 24306580.07, so
 #   `FarWatch start` 1.3 s later found no loop ghost (`no-far-watch-ghost`). WarpToUT
-#   24306590 lands about 10 s after the relaunch, before the far watch starts.
+#   relaunchUt+10 (24306590 on that flight) lands about 10 s after the relaunch, before the far watch starts.
 # - minimal dwells: no Wait steps; each FarWatch op is expected to answer when its
 #   transition completes (Following / Idle), so the budget is the only bound.
 # - b5 coast leads: not applicable (no autopilot coast).
@@ -65,7 +72,7 @@ id = "FW-1-far-watch-drone-swap"
 # only until the first green flight (the claim-is-not-gate rule).
 # ====================================================================================
 tier = "operator"
-description = "Far-watch drone swap on duna-ike-recorded-career: a far watch on the probe tree's loop ghost with the camera drone beside the Ike-orbiting DD1, the one allowed seam save fw1-probe during the watch, stop, then a load of fw1-probe back into FLIGHT: the save must carry no drone, the ship as the active vessel and the active tree in the outsider shape that restores through the vessel-switch path."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Far-watch drone swap on duna-ike-recorded-career: a far watch on the probe tree's loop ghost with the camera drone beside the Ike-orbiting DD1, the one allowed seam save fw1-probe during the watch, stop, then a load of fw1-probe back into FLIGHT: the save must carry no drone, the ship as the active vessel and the active tree in the outsider shape that restores through the vessel-switch path."
 instanceProfile = "stock-minimal"
 tags = ["far-watch", "loop-playback", "save-load", "flown"]
 
@@ -84,10 +91,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "StartRecording", expect = "OK", budget = 180 },
   { cmd = "MissionConfig", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, label = "slp", expect = "OK", budget = 300 },
   # The loop relaunch is about 15 s after StartLoopPlayback answers; wait past it so the
   # loop ghost exists when the far watch starts.
-  { cmd = "WarpToUT", args = { ut = "24306590", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+10}", maxRate = "10" }, expect = "OK", budget = 300 },
   # Far watch on the loop ghost; the drone spawns beside the ship and holds there (the
   # ghost is on another body, so `mode=hold`).
   { cmd = "FarWatch", args = { op = "start", tree = "ccb5e4afd7974dbe9118090468ac00ae", mode = "hold" }, expect = "OK", budget = 120 },

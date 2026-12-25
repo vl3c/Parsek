@@ -54,6 +54,8 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
+  in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
@@ -590,6 +592,8 @@ Not released yet.
 
 ### Supply routes
 
+- **A supply route sends no ship to a station that is full,** or that your ships on the way will
+  fill, and goes on when there is room. (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL)
 - **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
   its depot pays at each stop only for what that stop takes. (S7-G1)
 - **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)

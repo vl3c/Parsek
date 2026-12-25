@@ -150,7 +150,9 @@ namespace Parsek.Tests.LoopRules
             Assert.NotNull(field);
             typeof(GhostPlaybackLogic.LoopUnit).GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .SetValue(boxed, f.Unit.PhaseAnchorUT + seconds);
-            f.SetUnit((GhostPlaybackLogic.LoopUnit)boxed);
+            var shifted = (GhostPlaybackLogic.LoopUnit)boxed;
+            (shifted.Launches as SteppedLaunches)?.Bind(shifted);
+            f.SetUnit(shifted);
             List<LoopRule> broken = Broken(f, out AuditResult audit);
             output.WriteLine(string.Join(", ", broken) + "\n" + audit.Table());
             Assert.Contains((LoopRule)rule, broken);
@@ -235,20 +237,22 @@ namespace Parsek.Tests.LoopRules
         public void HeldAtTheEdge_TheReadPlaceIsTheDrawnOne()
         {
             LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
-            AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna")
-                .OrderByDescending(x => x.Seconds).First();
+            // Every launch: one that arrives before the recorded time has left the way round the Sun by then and has no joint.
             var probe = new ReplayProbe(f);
-            int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
-            double Off(double after)
-            {
-                ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
-                Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
-                Assert.InRange((read - world.BodyPos("Duna", w.LiveUT + after)).magnitude, 0.0, 1.01 * world.Row("Duna").Soi);
-                return (read - g.Pos).magnitude;
-            }
-            double early = Off(60.0), late = Off(w.Seconds - 60.0);
-            output.WriteLine(w.Seconds + " s: " + early + " to " + late + " m");
-            Assert.True(early < 1.0 && late < 1.0, early + " to " + late + " m");
+            List<AuditWait> waits = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits)
+                .Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna").ToList();
+            Assert.NotEmpty(waits);
+            foreach (AuditWait w in waits)
+                foreach (double after in new[] { 60.0, w.Seconds - 60.0 })
+                {
+                    int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
+                    ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
+                    Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
+                    Assert.InRange((read - world.BodyPos("Duna", w.LiveUT + after)).magnitude, 0.0, 1.01 * world.Row("Duna").Soi);
+                    double off = (read - g.Pos).magnitude;
+                    output.WriteLine("launch " + w.Launch + ", " + after + " of " + w.Seconds + " s: " + off + " m");
+                    Assert.True(off < 1.0, off + " m");
+                }
         }
 
         // A ship that circles inside the stretch of its approach to a station is drawn carried round the orbit

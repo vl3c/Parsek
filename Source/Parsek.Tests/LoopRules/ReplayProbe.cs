@@ -156,13 +156,8 @@ namespace Parsek.Tests.LoopRules
                 Overlapping(i, live, start, end, shown);
                 return;
             }
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, start, end,
-                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, live, start, end, out double loopUT, out long cycle, out _);
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved)
                 return;
 
@@ -197,13 +192,8 @@ namespace Parsek.Tests.LoopRules
             int parent = rec.LoopSyncParentIdx;
             if (!unit.MemberIndices.Contains(parent))
                 return;
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, rec.StartUT, rec.EndUT,
-                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, live, rec.StartUT, rec.EndUT, out double loopUT, out long cycle, out _);
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
                 return;
             shown.Add(Place(i, live, loopUT, cycle, GhostPlaybackLogic.PrimaryCopyCycle,

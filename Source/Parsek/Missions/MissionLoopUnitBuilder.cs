@@ -33,25 +33,34 @@ namespace Parsek
         /// set's map / Tracking Station sample seam also replay the scene's Recordings-tab loops on their
         /// own loop clock (<see cref="GhostPlaybackLogic.LoopUnitSet.WithStandaloneLoopSource"/>); the
         /// flight and Tracking Station drivers pass it, KSC (no map) does not.
+        /// <paramref name="missions"/> is the list <paramref name="built"/> was made from, as selected
+        /// THIS frame: the unit of a mission whose ship did not leave (<see cref="Mission.WaitsForLaunch"/>)
+        /// is left out too, so its members are in no scene's loop until the next launch leaves.
         /// </summary>
         internal static GhostPlaybackLogic.LoopUnitSet ResolveLiveUnits(
             string scene,
             GhostPlaybackLogic.LoopUnitSet built,
             GhostPlaybackLogic.LoopUnitSet previousLive,
             double currentUT,
-            IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource = null)
+            IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource = null,
+            IReadOnlyList<Mission> missions = null)
         {
             if (built == null)
                 built = GhostPlaybackLogic.LoopUnitSet.Empty;
-            GhostPlaybackLogic.LoopUnitSet live = built.LiveAt(currentUT);
+            List<int> waitingOwners = WaitingOwners(built, missions);
+            GhostPlaybackLogic.LoopUnitSet live = built.LiveAt(currentUT, waitingOwners);
             if (standaloneLoopSource != null)
                 live = live.WithStandaloneLoopSource(standaloneLoopSource);
             if (ReferenceEquals(live, previousLive) || built.Count == 0)
                 return live;
 
-            int pending = built.Count - live.Count;
-            int finishing = built.CountFinishingEarlierRun(currentUT);
-            if (pending == 0 && finishing == 0 && (previousLive == null || previousLive.Count == live.Count))
+            // The waiting units are counted on their own: they are past their first instance.
+            int waiting = waitingOwners?.Count ?? 0;
+            GhostPlaybackLogic.LoopUnitSet flying = built.LeavingOut(waitingOwners);
+            int pending = flying.Count - live.Count;
+            int finishing = flying.CountFinishingEarlierRun(currentUT);
+            if (pending == 0 && finishing == 0 && waiting == 0
+                && (previousLive == null || previousLive.Count == live.Count))
                 return live;
 
             var ic = CultureInfo.InvariantCulture;
@@ -66,7 +75,7 @@ namespace Parsek
             {
                 sb.Append(" [");
                 bool first = true;
-                foreach (var kv in built.UnitsByOwner)
+                foreach (var kv in flying.UnitsByOwner)
                 {
                     if (!GhostPlaybackLogic.IsLoopUnitBeforeFirstInstance(currentUT, kv.Value.At(currentUT)))
                         continue;
@@ -80,9 +89,43 @@ namespace Parsek
                 }
                 sb.Append("] (first run plays as an ordinary recording until the anchor)");
             }
+            if (waiting > 0)
+            {
+                sb.Append(" waitingForLaunch=").Append(waiting.ToString(ic)).Append(" [");
+                for (int i = 0; i < waiting; i++)
+                    sb.Append(i > 0 ? ", owner=#" : "owner=#").Append(waitingOwners[i].ToString(ic));
+                sb.Append("] (the ship did not leave, not drawn until a launch leaves)");
+            }
             if (!SuppressLogging)
                 ParsekLog.Info("MissionLoopFirstRun", sb.ToString());
             return live;
+        }
+
+        /// <summary>
+        /// The owner indices in <paramref name="built"/> of the missions whose ship did not leave
+        /// (<see cref="Mission.WaitsForLaunch"/>), in mission order. Null when none waits, so the steady
+        /// state allocates nothing. A waiting mission whose unit was not built, or lost its owner slot to
+        /// another mission of the same tree, names no owner: the unit drawn there is the other mission's.
+        /// Pure.
+        /// </summary>
+        internal static List<int> WaitingOwners(
+            GhostPlaybackLogic.LoopUnitSet built, IReadOnlyList<Mission> missions)
+        {
+            if (built == null || missions == null || built.Count == 0)
+                return null;
+            List<int> owners = null;
+            for (int i = 0; i < missions.Count; i++)
+            {
+                Mission mission = missions[i];
+                if (mission == null || !mission.WaitsForLaunch
+                    || !built.TryGetOwnerOfMission(mission.Id, out int owner))
+                    continue;
+                if (owners == null)
+                    owners = new List<int>();
+                if (!owners.Contains(owner))
+                    owners.Add(owner);
+            }
+            return owners;
         }
 
         /// <summary>
@@ -116,6 +159,7 @@ namespace Parsek
 
             var unitsByOwner = new Dictionary<int, GhostPlaybackLogic.LoopUnit>();
             var ownerByIndex = new Dictionary<int, int>();
+            var ownerByMissionId = new Dictionary<string, int>(System.StringComparer.Ordinal);
             int builtUnits = 0;
 
             for (int mi = 0; mi < missions.Count; mi++)
@@ -161,13 +205,15 @@ namespace Parsek
                         "kept the first claimant (expected one loop per tree)");
 
                 unitsByOwner[unit.OwnerIndex] = unit;
+                if (!string.IsNullOrEmpty(mission.Id) && !ownerByMissionId.ContainsKey(mission.Id))
+                    ownerByMissionId.Add(mission.Id, unit.OwnerIndex);
                 builtUnits++;
             }
 
             if (builtUnits == 0)
                 return GhostPlaybackLogic.LoopUnitSet.Empty;
 
-            return new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex);
+            return new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId);
         }
 
         /// <summary>
@@ -544,7 +590,8 @@ namespace Parsek
                     LeadCuts = leadCuts,
                     CadenceSeconds = cadence,
                     OverlapCadenceSeconds = overlapCadence,
-                    ReferenceUT = referenceUT,
+                    ReferenceUT = referenceUT - timing.WindowBeforeSeconds,
+                    LaunchNotBeforeUT = referenceUT,
                     Bodies = bodyInfo,
                     RotationMode = transitedBodyRotationMode,
                     ForceFaithful = forceFaithful,
@@ -632,6 +679,7 @@ namespace Parsek
             if (launch.Reaim.HasValue)
                 launch.Reaim = StampDepartureTurn(request, launch);
             EngageMoonTurn(mission.Name, committed, launch);
+            ChooseWindowPaths(request, launch);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -707,6 +755,7 @@ namespace Parsek
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
                     launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
                 earlierRun: timing.EarlierRun,
+                windowPathMemberId: launch.ReaimSchedule?.Paths != null ? committed[launch.TransferMemberIndex].RecordingId : null,
                 leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
                     || stationLock.BasesLeftOut > 0);
 

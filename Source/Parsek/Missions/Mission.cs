@@ -149,6 +149,12 @@ namespace Parsek
         // flies on as recorded.
         public double RouteNextDockUT = double.NaN;
 
+        // Set anew on every selection of the drawn missions, never saved: this mission's ship did not
+        // leave at its last launch, so the scenes leave its loop unit out of the set they publish
+        // (MissionLoopUnitBuilder.ResolveLiveUnits). Nothing Build reads: the unit stays built and
+        // BuildSignature must not carry it, or every held launch would rebuild all units twice.
+        internal bool WaitsForLaunch;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost
