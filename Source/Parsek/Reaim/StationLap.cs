@@ -25,6 +25,7 @@ namespace Parsek.Reaim
 
         /// <summary>+1 when the station goes round with the axis the arrival turns about, -1 against it.</summary>
         internal int Direction => direction;
+        internal double Eccentricity => eccentricity;
 
         /// <summary>The normal of the station's own orbit, which a tilted one turns about; null for the planet's
         /// pole.</summary>

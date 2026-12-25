@@ -59,6 +59,9 @@ namespace Parsek
         /// <summary>The last recorded undock, also when the drawn part ends before it; NaN when the
         /// recording ends docked.</summary>
         public double UndockUT = double.NaN;
+        /// <summary>Every recorded undock, in order: a ship that comes back to the station it left last is at one
+        /// stop.</summary>
+        public List<double> UndockUTs = new List<double>();
         public int Docks = 1;
         /// <summary>Each undock of the stop with the next dock, for a ship that flew off and came back.</summary>
         public readonly List<KeyValuePair<double, double>> Away = new List<KeyValuePair<double, double>>();
@@ -285,6 +288,7 @@ namespace Parsek
                     StationGuid = at.StationGuid,
                     DockUT = stop.DockUT,
                     UndockUT = stop.UndockUT,
+                    UndockUTs = stop.UndockUTs,
                     Docks = stop.Docks,
                     OnGround = stop.OnGround,
                 };

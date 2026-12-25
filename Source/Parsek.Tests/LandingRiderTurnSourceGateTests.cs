@@ -202,7 +202,7 @@ namespace Parsek.Tests
             int scope = debris.IndexOf("SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);", StringComparison.Ordinal);
             Assert.True(resolve >= 0 && scope > resolve, "the rider body is resolved, then the scope opens");
             int render = debris.IndexOf("RenderInRangeGhost(", scope, StringComparison.Ordinal);
-            int clear = debris.IndexOf("finally { landingRiderScopeBody = null; }", scope, StringComparison.Ordinal);
+            int clear = debris.IndexOf("finally { landingRiderScopeBody = null; ClearDrawnShiftScope(); }", scope, StringComparison.Ordinal);
             Assert.True(render > scope && clear > render, "the scope wraps the render and is cleared in a finally");
             Assert.Equal(1, Count(debris, "SetLandingRiderScope("));
 

@@ -17,7 +17,7 @@ namespace Parsek
     /// <para>All angles are degrees about the planet's axis from the recorded flight. Plain numbers in the
     /// stored element frame; nothing here names a body. Pure but for its log lines.</para>
     /// </summary>
-    internal sealed class MoonArrivalAim : IMoonAim
+    internal sealed class MoonArrivalAim : IMoonAim, IWaitedFor
     {
         /// <summary>What the part of the flight at the moon turns by.</summary>
         internal enum MoonPart
@@ -49,14 +49,18 @@ namespace Parsek
         private readonly Dictionary<double, Window> windows = new Dictionary<double, Window>();
         private const int WindowsKept = 64;
 
-        internal string MoonName { get; }
-        internal double LapSeconds => moon.Period;
+        public string MoonName { get; }
+        public double LapSeconds => moon.Period;
 
         /// <summary>How fast the moon goes round where it is nearest its planet, as a share of its mean rate.</summary>
-        internal double FastestShareOfItsRate => (1.0 + eccentricity) * (1.0 + eccentricity) / Math.Pow(1.0 - eccentricity * eccentricity, 1.5);
+        public double FastestShareOfItsRate => (1.0 + eccentricity) * (1.0 + eccentricity) / Math.Pow(1.0 - eccentricity * eccentricity, 1.5);
+
+        // Some launches would find no moment to leave at from a ship that comes by the moon's path less than once in a lap of it.
+        public double LeastLapsGained => FastestShareOfItsRate;
+        public double LapsGainedToSettle => 0.0;
 
         /// <summary>1 where the moon goes round with the planet's spin axis, -1 against it.</summary>
-        internal int Direction => direction;
+        public int Direction => direction;
 
         /// <summary>When the ships meet the moon on a path (the shift of the window's arrival, the turn of the path; how
         /// much later than recorded), where something else has a say in it too
@@ -147,7 +151,7 @@ namespace Parsek
 
         /// <summary>How far the clock lets the moon go on (its share of a lap, in degrees) for it to stand over
         /// a path turned by <paramref name="pathDeg"/>. 0 for 0. Pure.</summary>
-        internal double ClockDegrees(double pathDeg)
+        public double ClockDegrees(double pathDeg)
         {
             if (pathDeg == 0.0 || double.IsNaN(pathDeg) || double.IsInfinity(pathDeg))
                 return 0.0;
@@ -161,7 +165,7 @@ namespace Parsek
 
         /// <summary>The other way round: the turn of the path that has the moon over it once the clock has let
         /// it go on by <paramref name="clockDeg"/>, in (-180, 180]. Pure.</summary>
-        internal double PathDegrees(double clockDeg)
+        public double PathDegrees(double clockDeg)
             => clockDeg == 0.0 || double.IsNaN(clockDeg) || double.IsInfinity(clockDeg)
                 ? 0.0 : direction * Near(RoundAt(recordedMean + clockDeg * Degree) - recordedRound) / Degree;
 
@@ -169,7 +173,7 @@ namespace Parsek
         /// keeps its side has turned as long as the clock ran; every other flight turns along with the path, and
         /// one down to a moon that turns by itself takes a turn its ground has made. At a station the turn is
         /// taken back whole. Pure.</summary>
-        internal double MoonExtraDegrees(double pathDeg)
+        public double MoonExtraDegrees(double pathDeg)
             => part == MoonPart.TurnsWithGround ? Math.IEEERemainder(ClockDegrees(pathDeg) - pathDeg, 360.0)
                 : part == MoonPart.StaysWithStation && !double.IsNaN(pathDeg) && !double.IsInfinity(pathDeg) ? -pathDeg : 0.0;
 

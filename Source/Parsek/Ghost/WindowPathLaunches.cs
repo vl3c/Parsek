@@ -105,8 +105,15 @@ namespace Parsek
             double span = unit.SpanEndUT - unit.SpanStartUT;
             if (!(span > 0.0) || launch < 0)
                 return double.NaN;
-            Run run = RunOf(launch, out double played);
-            return run.LaunchUT + run.EarlySeconds + played + run.LaterSeconds + run.WaitSeconds;
+            return LiveUTAtTarget(launch, span) + (unit.ArrivalTurnSource?.SecondWait?.Seconds(launch) ?? 0.0);
+        }
+
+        /// <summary>When launch <paramref name="launch"/> has played <paramref name="playedSeconds"/> of its span (cuts
+        /// taken out), the way there and the wait at the target behind it.</summary>
+        internal double LiveUTAtTarget(long launch, double playedSeconds)
+        {
+            Run run = RunOf(launch, out double playedSpan);
+            return run.LaunchUT + run.EarlySeconds + Math.Min(playedSeconds, playedSpan) + run.LaterSeconds + run.WaitSeconds;
         }
 
         private Run RunOf(long launch, out double playedSpan)

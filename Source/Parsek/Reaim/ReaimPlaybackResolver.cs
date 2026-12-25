@@ -1076,6 +1076,11 @@ namespace Parsek.Reaim
                 arrivalTurned = true;
                 aimed = arrivesLaterSeconds > 0.0 && !landing.TurnsTheWayIn;
             }
+            if (NeedsATurnToWaitDocked(plan, arrivalTurned ? arrivalTurnDeg : 0.0))
+            {
+                arrivalTurned = true;
+                arrivalTurnDeg = NextToNoTurnDeg;
+            }
 
             OrbitSegment transferSeg = ReaimOrbitSegmentConverter.ToSegment(transferOrbit, plan.CommonAncestor);
             // Shift the transfer's epoch from the absolute departure into recorded-span time so the

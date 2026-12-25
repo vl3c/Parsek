@@ -144,7 +144,7 @@ namespace Parsek.Tests
     /// stations of the recorded fixtures by propagating their orbits, not by the schedule's own sums.
     /// </summary>
     [Collection("Sequential")]
-    public class StationLoopChainTests : IDisposable
+    public partial class StationLoopChainTests : IDisposable
     {
         private const uint PairA = 1u, PairB = 2u, PairC = 3u;
         private readonly List<string> logLines = new List<string>();
@@ -184,6 +184,8 @@ namespace Parsek.Tests
             public StationLadderStay Stay;
             public StationLadderCoast OnToC;
             public StationRole LastRole = StationRole.Next;
+            // The ship's undock from B, for the flights that change that stay (NaN: none does).
+            public double UndockB = double.NaN;
             public const double Longest = StationLadder.LoopLongestWaitSeconds;
 
             public double Span => End - UndockA;
@@ -214,7 +216,8 @@ namespace Parsek.Tests
                 double spacing = 0.0, IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN)
             {
                 MissionRelaunchSchedule s = StationLadder.TryBuildLoopSchedule(Constraints(), UndockA, Floor,
-                    Math.Max(spacing, Span), "loop", out string reason, Stay, OnToC, pins, now);
+                    Math.Max(spacing, Span), "loop", out string reason, Stay, OnToC, pins, now,
+                    undocks: double.IsNaN(UndockB) ? null : new[] { StationUndock.Of(DockB, UndockB, Span, null) });
                 Assert.True(s != null, Name + ": " + reason);
                 return s;
             }

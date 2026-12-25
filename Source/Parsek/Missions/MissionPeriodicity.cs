@@ -3485,6 +3485,9 @@ namespace Parsek
 
         /// <summary>Station ladder only: the launch's circling, null for none.</summary>
         public LadderCircling Circling;
+
+        /// <summary>Loops between stations only: <see cref="LadderLaunch.UndockWaits"/>.</summary>
+        public double[] UndockWaits;
     }
 
     /// <summary>
@@ -4304,10 +4307,17 @@ namespace Parsek
         /// wait. The body-fixed shift is computed only
         /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
+            => LaunchRetimesCoastToStation(cycleIndex)
+                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
+                    && (l.Later != null || l.UndockWaits != null));
+
+        /// <summary>The same for what lies before the dock the launches are timed to: later waits, and a changed stay
+        /// at that station, leave the way to it as it was.</summary>
+        internal bool LaunchRetimesCoastToStation(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0 || l.Later != null));
+                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0));
         }
 
         /// <summary>

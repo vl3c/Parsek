@@ -659,6 +659,37 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a ghost built in this frame placed without the shift of its member. One that takes over from the
+        // piece before it is seen in that very frame, where the planet had not turned it yet.
+        [UnityEntryFact]
+        public void Engine_AGhostBuiltInTheFrame_HasItsShiftBeforeItIsPlaced()
+        {
+            var positioner = new FakeStationPositioner();
+            var engine = new GhostPlaybackEngine(positioner) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            GhostPlaybackLogic.LoopUnitSet set = UnitSet(BiasedSchedule(), EnginePlan());
+            engine.SetLoopUnits(set);
+            var carrier = Traj("carrier", 1000.0, 1200.0);
+            // The build ends at the first Unity call, so what the state holds is what it was built with.
+            Drive(engine, 0, carrier, new List<IPlaybackTrajectory> { carrier, Traj("merged", 1200.0, 1300.0) }, 1050.0);
+
+            Assert.True(set.TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+            LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(
+                unit, 0, PadPeriod + 50.0, 1050.0);
+            Assert.True(frame.SkewSeconds > 0.0);
+            Assert.True(engine.ghostStates.TryGetValue(0, out GhostPlaybackState built));
+            Assert.Equal(frame.BodyFixedShiftSeconds, built.bodyFixedShiftSeconds, 9);
+        }
+
+        // A ship that is early stands at the port, its effects off, until its clock gets to the dock.
+        [Theory]
+        [InlineData(StationApproachStretch.Final, 99.9, false)]
+        [InlineData(StationApproachStretch.Final, 100.0, true)]
+        [InlineData(StationApproachStretch.Lead, 100.0, false)]
+        [InlineData(StationApproachStretch.None, 100.0, false)]
+        internal void AFrame_StandsAtDock_FromTheShipsArrival(StationApproachStretch stretch, double positionUT, bool stands)
+            => Assert.Equal(stands,
+                new LoopStationApproachFrame { Stretch = stretch, PositionUT = positionUT, DockUT = 100.0 }.StandsAtDock);
+
         [UnityEntryFact]
         public void Engine_NoPlan_LogsNothingAndAsksNothing()
         {

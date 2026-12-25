@@ -122,7 +122,12 @@ namespace Parsek.Reaim
         /// <summary>A stretch flown beside that station while the real one stands where the window needs it.</summary>
         internal bool IsBesideTheArrivalStation(TrackSection section)
             => ArrivalStationPid != 0 && !ArrivalStationAsRecorded && (section.anchorVesselId == ArrivalStationPid
-                || (section.anchorRecordingId != null && ArrivalStationRecordings.Contains(section.anchorRecordingId)));
+                || (section.anchorRecordingId != null && ArrivalStationRecordings.Contains(section.anchorRecordingId)))
+                || NextStation != null && !NextStation.AsRecorded && NextStation.IsBeside(section);
+
+        // The station round the same target the flight goes on to from that one, and that every launch waits for docked
+        // there; null for none.
+        internal StationMetNext NextStation;
 
         // What such an arrival turns about when that orbit is tilted: its normal; null for the target's pole.
         internal LaunchTurnAxis ArrivalAxis => ArrivalLap?.Axis;
@@ -134,6 +139,11 @@ namespace Parsek.Reaim
         // The ships' last coasts are aimed at that moon, or at all of several, again in every window; null for a
         // moon a turn alone leads to.
         internal IMoonAim MoonAim;
+
+        /// <summary>The flight docks with that station first and goes on to the moon, or to a second station
+        /// (<see cref="NextStation"/>), from there: the clock waits a second time, with the ship docked, until that one is in
+        /// place (<c>OrbitWaitArrivalAim.TryReadDocked</c>).</summary>
+        internal bool WaitsDockedAtItsStation => MoonAim != null && ArrivalStationPid != 0;
 
         /// <summary>That aim in loop window <paramref name="window"/>; null without one.</summary>
         internal IMoonWindowAim MoonAimIn(long window) => MoonAim?.InWindow(LandingHold.ArrivalShiftSeconds(window));
