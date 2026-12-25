@@ -217,14 +217,18 @@ namespace Parsek.Tests.LoopRules
             {
                 LoopFlight f = LoopFlight.Fixture(world, "minmus-station-recorded").Loop();
                 double launch = MissionsWindowUI.ComputeNextRelaunchUT(f.Unit, f.NowUT + 5.0);
+                // The loop is built again from the save, with the ship on its way.
+                Assert.DoesNotContain("cmd = \"TimeJump\"", spec);
+                f = f.Reload(launch + stops[stops.Length - 3]);
+                Assert.Null(f.Refusal);
                 var probe = new ReplayProbe(f);
                 LoopStationApproachPlan plan = f.Unit.StationApproach;
                 var lines = new List<string>();
-                double at = stops[0];
+                double at = stops[stops.Length - 2];
                 ParsekLog.TestSinkForTesting = lines.Add;
                 ParsekLog.VerboseOverrideForTesting = true;
                 ParsekLog.ClockOverrideForTesting = () => at;
-                for (; at <= stops[1]; at += 0.5)
+                for (; at <= stops[stops.Length - 1]; at += 0.5)
                     foreach (int member in new[] { plan.CarrierIndex, plan.DockedHoldNextIndex })
                         probe.Map(member, launch + at, out _);
                 ParsekLog.ResetTestOverrides();
