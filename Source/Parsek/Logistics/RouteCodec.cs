@@ -72,6 +72,7 @@ namespace Parsek.Logistics
         internal const string StoredResourcesNode = "STORED_RESOURCES";
         internal const string ResourceChildNode = "RESOURCE";
         internal const string HeldLaunchNode = "HELD_LAUNCH";
+        internal const string OpenRunNode = "OPEN_RUN";
         internal const string LadderWaitNode = "LADDER_WAIT";
         internal const string LadderCircleNode = "CIRCLE";
         private const string LadderWaitOfBase = "base";
@@ -260,6 +261,8 @@ namespace Parsek.Logistics
             // save format bump: a build without it ignores the key).
             if (route.CursorSeedPending)
                 node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
+            if (route.CursorSeedPending && !double.IsNaN(route.CursorSeedFromUT))
+                node.AddValue("cursorSeedFromUT", route.CursorSeedFromUT.ToString("R", ic));
             // Sparse launch check (additive key and node, no format bump).
             if (!double.IsNaN(route.LaunchesCheckedUT))
                 node.AddValue("launchesCheckedUT", route.LaunchesCheckedUT.ToString("R", ic));
@@ -276,7 +279,17 @@ namespace Parsek.Logistics
                     held.AddValue("counted", true.ToString());
                 if (route.HeldLaunches[i].Passed)
                     held.AddValue("passed", true.ToString());
+                if (route.HeldLaunches[i].NotSent)
+                    held.AddValue("notSent", true.ToString());
             }
+            for (int i = 0; route.OpenRuns != null && i < route.OpenRuns.Count; i++)
+            {
+                ConfigNode run = node.AddNode(OpenRunNode);
+                run.AddValue("cycle", route.OpenRuns[i].Cycle.ToString(ic));
+                run.AddValue("id", route.OpenRuns[i].CycleId);
+            }
+            for (int i = 0; route.DroppedRunIds != null && i < route.DroppedRunIds.Count; i++)
+                node.AddValue("droppedRun", route.DroppedRunIds[i]);
             // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
             // loop tick has stamped the clock the cursors count (additive keys; a route that
             // never ticked, or whose cursors were reset, writes neither).
@@ -285,6 +298,8 @@ namespace Parsek.Logistics
                 node.AddValue("backingCadenceSeconds", route.BackingCadenceSeconds.ToString("R", ic));
                 node.AddValue("backingPhaseAnchorUT", route.BackingPhaseAnchorUT.ToString("R", ic));
             }
+            if (!double.IsNaN(route.ShipsFromUT))
+                node.AddValue("shipsFromUT", route.ShipsFromUT.ToString("R", ic));
             // Sparse (additive key): absent on a route of 1.0.5 or one still finishing its run.
             if (route.RunsTodaysTiming)
                 node.AddValue("runsTodaysTiming", route.RunsTodaysTiming.ToString());
@@ -540,6 +555,7 @@ namespace Parsek.Logistics
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
+            TryParseDoubleWithDefault(node.GetValue("cursorSeedFromUT"), inv, ic, double.NaN, out route.CursorSeedFromUT);
             TryParseBool(node.GetValue("runsTodaysTiming"), out route.RunsTodaysTiming);
             TryParseDoubleWithDefault(node.GetValue("launchesCheckedUT"), inv, ic, double.NaN,
                 out route.LaunchesCheckedUT);
@@ -555,6 +571,7 @@ namespace Parsek.Logistics
                     kind = RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull;
                 TryParseBool(held.GetValue("counted"), out bool counted);
                 TryParseBool(held.GetValue("passed"), out bool passed);
+                TryParseBool(held.GetValue("notSent"), out bool notSent);
                 (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(new HeldLaunch
                 {
                     LaunchUT = heldUT,
@@ -562,8 +579,10 @@ namespace Parsek.Logistics
                         kind, held.GetValue("reason") ?? string.Empty, shortfall),
                     Counted = counted,
                     Passed = passed,
+                    NotSent = notSent,
                 });
             }
+            ReadOpenRuns(node, ic, route);
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
             // the unit's unreserved clock.
             TryParseDoubleWithDefault(node.GetValue("backingCadenceSeconds"), inv, ic, double.NaN,
@@ -572,6 +591,7 @@ namespace Parsek.Logistics
                 out route.BackingPhaseAnchorUT);
             if (!route.HasBackingClock)
                 route.ClearBackingClock();
+            TryParseDoubleWithDefault(node.GetValue("shipsFromUT"), inv, ic, double.NaN, out route.ShipsFromUT);
             TryParseLong(node.GetValue("countedLaunch"), ic, -1L, out route.CountedLaunch);
             TryParseDoubleWithDefault(node.GetValue("countedLaunchUT"), inv, ic, double.NaN,
                 out route.CountedLaunchUT);
@@ -1200,6 +1220,32 @@ namespace Parsek.Logistics
                 value = parsed;
             else
                 value = defaultValue;
+        }
+
+        // The runs under way and the ids of dropped ones. A damaged list is left out whole: a part of it would give two
+        // runs one id, and without it the one run the stops still tell of is found again (AdoptOpenRun).
+        private static void ReadOpenRuns(ConfigNode node, CultureInfo ic, Route route)
+        {
+            var runs = new List<OpenRouteRun>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            bool damaged = false;
+            foreach (ConfigNode run in node.GetNodes(OpenRunNode))
+            {
+                TryParseLong(run.GetValue("cycle"), ic, -1L, out long cycle);
+                string cycleId = run.GetValue("id");
+                damaged |= cycle < 0 || string.IsNullOrEmpty(cycleId) || !ids.Add(cycleId);
+                runs.Add(new OpenRouteRun { Cycle = cycle, CycleId = cycleId });
+            }
+            runs.Sort((a, b) => a.Cycle.CompareTo(b.Cycle));
+            for (int i = 1; i < runs.Count; i++)
+                damaged |= runs[i].Cycle == runs[i - 1].Cycle;
+            if (damaged)
+                ParsekLog.Warn(Tag, $"Route {RouteIds.Short(route.Id)}: the list of its {runs.Count.ToString(ic)} " +
+                    "runs under way is damaged and left out");
+            route.OpenRuns = damaged || runs.Count == 0 ? null : runs;
+            foreach (string cycleId in node.GetValues("droppedRun"))
+                if (!string.IsNullOrEmpty(cycleId) && ids.Add(cycleId))
+                    (route.DroppedRunIds = route.DroppedRunIds ?? new List<string>()).Add(cycleId);
         }
 
         private static void TryParseLong(string raw, CultureInfo ic, long defaultValue, out long value)

@@ -128,14 +128,15 @@ namespace Parsek.Logistics
             in RouteDispatchEvaluator.EligibilityResult hold, double runUT, double currentUT,
             bool laterShipLeft = false)
         {
-            string cycleId = NextCycleId(route);
+            string cycleId = NewCycleId(route);
             bool multi = route.Stops != null && route.Stops.Count > 1;
             route.SkippedCycles += 1;
             if (multi)
                 SnapCycleCursors(route, cycle);
             else
                 route.LastObservedLoopCycleIndex = cycle;
-            route.RecordHold(hold.Kind, hold.Reason, hold.Shortfall, currentUT);
+            if (!IsLaunchCheckHold(hold.Kind) || !NewestLaunchStaysHome(route))
+                route.RecordHold(hold.Kind, hold.Reason, hold.Shortfall, currentUT);
             bool heldRowWritten = TryEmitRouteHeldRow(
                 route, hold.Kind, hold.Reason, hold.Shortfall, currentUT, cycleId);
             ParsekLog.Info(Tag,
@@ -147,10 +148,30 @@ namespace Parsek.Logistics
                 $"snapped {(multi ? "stops+" : "")}lastObserved={cycle.ToString(IC)} " +
                 $"skippedCycles={route.SkippedCycles.ToString(IC)} runUT={runUT.ToString("R", IC)}");
             TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
-            if (laterShipLeft && RouteStatusPolicy.GhostDriving(route.Status)
-                && (hold.Kind == RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull
-                    || hold.Kind == RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo))
+            if (laterShipLeft && RouteStatusPolicy.GhostDriving(route.Status) && IsLaunchCheckHold(hold.Kind))
                 route.ClearHold("later-ship-left");
+        }
+
+        // The two reasons a ship stays home for (JudgeLaunch).
+        private static bool IsLaunchCheckHold(RouteDispatchEvaluator.EligibilityFailureKind kind) =>
+            kind == RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull
+                || kind == RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo;
+
+        // Whether the newest ship did not leave, its own dock still ahead: what holds it is what the route shows,
+        // until the next launch, and not what an older ship finds at its dock.
+        private static bool NewestLaunchStaysHome(Route route)
+        {
+            if (route.HeldLaunches == null || route.HeldLaunches.Count == 0)
+                return false;
+            HeldLaunch newest = route.HeldLaunches[route.HeldLaunches.Count - 1];
+            return !newest.Passed && !newest.NotSent && !newest.Counted;
+        }
+
+        // A ship docks, so nothing holds the route but what keeps a newer ship home.
+        private static void ClearHoldAtDock(Route route)
+        {
+            if (!IsLaunchCheckHold(route.LastHoldKind) || !NewestLaunchStaysHome(route))
+                route.ClearHold("crossing-eligible");
         }
 
         /// <summary>

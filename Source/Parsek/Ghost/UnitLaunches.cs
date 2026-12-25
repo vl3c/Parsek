@@ -134,4 +134,46 @@ namespace Parsek
             => double.IsNaN(anchorUT) || double.IsInfinity(anchorUT)
                 ? double.NaN : moon.NextLaunchUT(anchorUT, nowUT);
     }
+
+    /// <summary>
+    /// The launches of a flight with several ships under way, counted over all of them
+    /// (<see cref="GhostPlaybackLogic.FlightShips"/>). A number below its ship's first has no launch: NaN.
+    /// Where more ships than allowed would be under way the step is not quite even.
+    /// </summary>
+    internal sealed class ShipLaunches : LaunchTimings
+    {
+        private readonly GhostPlaybackLogic.FlightShips ships;
+        private readonly double stepSeconds;
+
+        internal ShipLaunches(GhostPlaybackLogic.FlightShips ships, double stepSeconds)
+        {
+            this.ships = ships;
+            this.stepSeconds = stepSeconds;
+        }
+
+        internal override bool TryGetActive(double ut, out long launch)
+        {
+            launch = -1L;
+            for (int s = 0; s < ships.Count; s++)
+                if (ships[s].Launches.TryGetActive(ut, out long own))
+                    launch = Math.Max(launch, ships.LaunchOf(s, own));
+            return launch >= 0L;
+        }
+
+        internal override double LaunchUT(long launch)
+            => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
+                ? ships[ship].Launches.LaunchUT(own) : double.NaN;
+
+        internal override double EndUT(long launch)
+            => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
+                ? ships[ship].Launches.EndUT(own) : double.NaN;
+
+        internal override double NextLaunchUT(double nowUT) => ships.NextLaunchUT(nowUT);
+
+        internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
+        {
+            typicalSeconds = longestSeconds = stepSeconds;
+            return stepSeconds > 0.0 && !double.IsInfinity(stepSeconds);
+        }
+    }
 }

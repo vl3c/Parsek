@@ -399,9 +399,14 @@ namespace Parsek
                 return -1;
             var windows = ComputeRouteWatchMemberWindows(
                 backing, view, GetCompositionRoots(tree), committed, GetCountingIndex(committed));
-            return PickMissionWatchTarget(committed.Count, windows.ContainsKey, flight.WatchedRecordingIndex,
+            int target = PickMissionWatchTarget(committed.Count, windows.ContainsKey, flight.WatchedRecordingIndex,
                 flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
                 out isWatchingThisRoute, out anyGhost, out farRefusal);
+            // The recorded ship may stay home while others fly.
+            for (int i = committed.Count; !anyGhost && i < PlaybackRows.All.Count; i++)
+                anyGhost = windows.ContainsKey(PlaybackRows.RecordedIndexOf(i)) && flight.HasActiveGhost(i);
+            return PickShipTarget(target, committed.Count, windows.ContainsKey, flight,
+                ref isWatchingThisRoute, ref farRefusal);
         }
 
         /// <summary>
@@ -655,16 +660,26 @@ namespace Parsek
                 flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
                 out isWatchingThisMission, out farRefusal);
             // A rewatch shows the flight that was flown, never a ship of its loop.
-            if (!PlaybackRows.HasShipRows || RewatchHooks.CallIsWatchingMission(mission.TreeId))
-                return target;
+            if (!RewatchHooks.CallIsWatchingMission(mission.TreeId))
+                target = PickShipTarget(target, committed.Count, windows.ContainsKey, flight,
+                    ref isWatchingThisMission, ref farRefusal);
+            return target;
+        }
+
+        // The Watch target of a mission or a route among the rows of its further ships.
+        private static int PickShipTarget(int recordedTarget, int recordedCount, Func<int, bool> isMember,
+            ParsekFlight flight, ref bool isWatching, ref string farRefusal)
+        {
+            if (!PlaybackRows.HasShipRows)
+                return recordedTarget;
             GhostPlaybackLogic.LoopUnitSet units = flight.Engine.CurrentLoopUnits;
             double nowUT = Planetarium.GetUniversalTime();
-            return PickMissionShipTarget(target, committed.Count, PlaybackRows.All.Count,
-                i => windows.ContainsKey(PlaybackRows.RecordedIndexOf(i)), flight.WatchedRecordingIndex,
+            return PickMissionShipTarget(recordedTarget, recordedCount, PlaybackRows.All.Count,
+                i => isMember(PlaybackRows.RecordedIndexOf(i)), flight.WatchedRecordingIndex,
                 flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
                 i => units != null && units.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit)
                     ? GhostPlaybackLogic.LastLoopLaunchUT(unit, nowUT) : double.NaN,
-                ref isWatchingThisMission, ref farRefusal);
+                ref isWatching, ref farRefusal);
         }
 
         /// <summary>

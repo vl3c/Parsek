@@ -127,6 +127,23 @@ namespace Parsek.Reaim
             return false;
         }
 
+        /// <summary>The turned pieces of this set that <paramref name="keep"/> accepts; <see cref="None"/> for none.
+        /// Pure.</summary>
+        internal LaterPieceSet Where(Func<Recording, bool> keep)
+        {
+            var kept = new List<int>();
+            for (int k = 0; k < TurnedRecordings.Length; k++)
+                if (keep(TurnedRecordings[k]))
+                    kept.Add(k);
+            if (kept.Count == 0)
+                return None;
+            string[] ids = kept.ConvertAll(k => TurnedIds[k]).ToArray();
+            int[] indices = kept.ConvertAll(k => TurnedIndices[k]).ToArray();
+            return new LaterPieceSet(Use, indices, ids, indices, ids, indices, kept.ConvertAll(k => TurnedRecordings[k]).ToArray(),
+                Decline, DeclinedPieceId, TargetRotationPeriodSeconds, SwitchOn,
+                TurnedDigests == null ? null : kept.ConvertAll(k => TurnedDigests[k]).ToArray());
+        }
+
         internal LaterPieceSet WithSwitch(bool switchOn, ulong[] turnedDigests)
             => new LaterPieceSet(Use, LineIndices, AcceptedIds, AcceptedIndices, TurnedIds, TurnedIndices,
                 TurnedRecordings, Decline,

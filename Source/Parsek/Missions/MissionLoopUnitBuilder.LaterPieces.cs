@@ -226,6 +226,7 @@ namespace Parsek
             stamped.ClockCuts = cuts?.Select(c => new KeptFirstLeg.LeftOutTurns { StartUT = c.StartUT, LengthSeconds = c.LengthSeconds }).ToArray();
             stamped.LaterPieces = StampPieceDigests(committed, plan.Value.LaterPieces, plan.Value, schedule.Value);
             stamped.LaunchPieces = StampPieceDigests(committed, plan.Value.LaunchPieces, stamped, schedule.Value);
+            stamped.ClimbPieces = StampPieceDigests(committed, plan.Value.ClimbPieces, stamped, schedule.Value);
             return stamped;
         }
 

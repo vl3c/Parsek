@@ -335,6 +335,7 @@ namespace Parsek
             inputs.LaunchMoon = timing.LaunchMoon;
             inputs.StartStation = timing.Station;
             inputs.StartStationRecordings = RecordingsOf(inputs.StartStation?.Pid ?? 0, inputs.StartStation?.Guid, committed);
+            inputs.DockedStayRecordings = timing.Climb?.StayRecordings;
             bool ofAMoon = timing.Orbits.OuterSeconds > 0.0;
             inputs.LaunchOuterMoon = ofAMoon ? request.Bodies.ReferenceBodyName(timing.LaunchMoon) : null;
             string detail = null;
@@ -378,10 +379,15 @@ namespace Parsek
                 detail = pieces.DeclinedPieceId;
             }
             plan.MoonTurnEligible = decline == null;
+            plan.MoonTurnDecline = decline;
             plan.MoonTurnAxis = decline == null ? axis : null;
             plan.MoonExitAim = decline == null ? aim : null;
+            ClimbToStation climb = timing.Climb;
             if (decline == null)
-                plan.LaunchPieces = pieces;
+            {
+                plan.LaunchPieces = climb == null ? pieces : pieces.Where(r => !climb.IsFlownBefore(r.StartUT));
+                plan.ClimbPieces = climb == null ? null : pieces.Where(r => climb.IsFlownBefore(r.StartUT));
+            }
             else if (!SuppressLogging)
                 ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + request.Mission.Name + "' moon turn not eligible reason="
                     + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.StartsAt

@@ -53,7 +53,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28 and FFL-29 green 2026-12-25, FFL-30 green the same day with the fix of MAP-ICON-ON-THE-RECORDED-TAIL]
+## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; loops BUILT the same day, supply routes too; lanes FFL-28, FFL-29 and FFL-30 green 2026-12-25; FFL-50 to FFL-52 (routes) owed]
 
 - Before: a flight longer than the time between two transfer windows left at every 2nd (Dres), 3rd (Jool) or 5th (Eeloo) window, with one ship at a time. Owner, 2026-12-24: one ship for each window, at most 20 of one flight at once, only for trips from one planet to another.
 - Loops: BUILT. Every further ship is a loop unit of its own on rows of its own after the committed ones (`MissionLoopUnitBuilder.Ships.cs`, `PlaybackRows`, `docs/dev/plans/plan-ships-at-every-window.md`). A ship whose build disagrees leaves the flight with one ship and a `keeps ONE ship` line. The flight matrix judges the recorded, the second and the last ship of every looped flight.
@@ -66,8 +66,21 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - A real station at the other planet that stands a little later or earlier on its orbit (every docking shifts it): each ship on its way finishes its own run, then leaves again at its own window (`MissionLoopUnitBuilder.TryBuildShip`, `FinishesItsRun`, `StationsOfOtherPlanetsTests.AStationThatIsLaterOnItsOrbit_EveryShipOnItsWayFinishesItsRun`). Before 2026-12-25 only the recorded ship did, and the others were gone until its flight was over. A flight merged after such a shift moves the further ships' rows, and the kept runs with them (`LoopUnit.WithRowsMoved`).
 - OPEN, one made-up flight (`minmus-station-bop-station`): on the window of its fourth ship no turn is found, so the ship leaves on whole orbits of Minmus while its station stands on the other side of it, and steps 158 km just after the undock. Same cause as that flight's step at Jool's edge (`LOOP-STATIONS-OF-TWO-PLANETS`).
 - Left as it is: a flight past several planets keeps one ship, because each of its launches is searched for by itself and has no fixed window.
-- OPEN: routes. The route clock, its cycle ids and `RouteLaunchGate.ShowsNoShip` know one ship (part 2 of the plan).
-- Owed flights: nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+- Supply routes: BUILT (part 2 of the plan). A route from one planet, or one of its moons, to another sends a ship at every window. Its clock counts the launches of all its ships (`RouteLoopClock`), each launch is checked for room with every ship under way counted, and a ship that stays home is not drawn until its own next launch. "Every N" counts the windows of all ships. "Send once" and a pause after this run send no further ship while one flies. Everything round one planet, two of its moons too, keeps one ship at a time.
+- A route that ran with one ship until now finishes the ship under way; the further ones leave from `Route.ShipsFromUT` on (saved key `shipsFromUT`), and no window is paid twice.
+- ~~Two older faults of an "Every N" change on a route between planets, fixed with it.~~ Changed between two docks of a run that was not flown, it started a run at the second stop with nothing aboard. Changed while a run was under way, it lost the windows after the change under high warp; they are owed now (`Route.CursorSeedFromUT`).
+- The start station elsewhere on its orbit than when a launch was held (a dock, a jump in time), FIXED 2026-12-25 before any release: every launch then moves by up to one of its laps, held launches were found again by their time within a minute, and the ship that stayed home appeared on its way and brought its cargo. A launch within a quarter of a window is the held one now (`MissionLoopUnitBuilder.HeldLaunchTolerance`; `RouteTimelineLaneTests.AShipThatStayedHome_IsNotDrawnAndBringsNothing_WhereverItsStartStationIsByThen`, and the same for a route with one ship).
+- A station off its orbit for a moment (over 2 m/s), FIXED 2026-12-25: the loop was timed without the start station meanwhile, its docks came up to 2.6 million s earlier, and a dock still ahead read as passed and its run as lost. The route keeps the clock it had until the station is back (`RouteOrchestrator.KeepsClockInPlace`), also when a flight is committed or "every N loops" changed meanwhile. OPEN, rare: a save loaded while the station is off its orbit has no such clock, so a dock due in the next weeks is still lost, and the window count can shift by one.
+- Its runs may be between their stops in any mix: ROUTE-STOPS-FAR-APART-SKIP-WINDOWS, built with it.
+- Route lanes FFL-50, FFL-52 and OPM-3 flown 2026-12-25. Owed flights: FFL-51, FFL-52 once more with its new times, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+
+## ~~ROUTE-STOPS-FAR-APART-SKIP-WINDOWS~~: a supply route between planets with stops far apart left transfer windows out [FILED and BUILT 2026-12-24 with the route part of LOOPS-SHIP-AT-EVERY-WINDOW]
+
+- What happened: such a route flew every window only when all its stops lay within about three quarters of a window; else every 2nd or 3rd one, or it kept one ship. It never was in a release.
+- Why: a run had no name of its own but the next number, `CompletedCycles + SkippedCycles`, so docks of two runs in turns would have mixed the two up. The ships were kept apart instead.
+- Fix: the route keeps a list of its runs under way (`Route.OpenRuns`, saved as `OPEN_RUN` nodes), each with its launch and its run id (`RouteOrchestrator.OpenRuns.cs`). A window at a later stop belongs to the run in the list with that launch; a launch that was not sent has none and passes. Where the cursors are renumbered (another clock, another interval) every run keeps the stops it still owes.
+- Started over (Activate, Send, a lost station found again), the next runs take the ids of the dropped ones (`Route.DroppedRunIds`, saved as `droppedRun`), so what those had loaded is still brought, once.
+- Tests: `RouteShipsTests` flies runs mixed between their stops at normal speed and under warp, over a save and a load at any moment, a pause, a changed interval, a full station and a restart, and 60 random mixes of all of them. Lane FFL-52 (owed): three runs between a stop round Kerbin and one at Jool.
 
 ---
 
@@ -103,7 +116,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## LOOP-STATIONS-OF-TWO-PLANETS: looped missions and supply routes between planets leave and meet the real stations [FILED and BUILT 2026-12-24, plan-one-launch-planner.md step 5, item 2 of 4.3; mission loops and supply routes, high; PARTLY BUILT, one lane flown]
+## LOOP-STATIONS-OF-TWO-PLANETS: looped missions and supply routes between planets leave and meet the real stations [FILED and BUILT 2026-12-24, plan-one-launch-planner.md step 5, item 2 of 4.3; mission loops and supply routes, high; PARTLY BUILT, FFL-34 to FFL-38 green 2026-12-25]
 
 - What the player saw: a looped ship from a station round Kerbin to one round Duna left from an empty place, waited at Duna's edge and docked with a station up to 1,007 km away.
 - Now: it leaves the real station less than one lap from the window, and arrives up to one lap of the other station later, its whole way in turned to where that one is (`docs/parsek-missions-design.md` 7.5, "A station at either end"; `Reaim/LaunchStation.cs`, `Reaim/StationLap.cs`, `Reaim/OrbitArrivalTurn.StationArrival.cs`, `Missions/StationApproachGuide.cs`). Also from a station round the Mun or Minmus.
@@ -111,8 +124,8 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
   - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
-  - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
-- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 was red at the dock (fixed, LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). Owed: new flights of FFL-36 and IR-18.
+  - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
+- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is green, `2026-12-25_0400`, after a first flight that was red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). FFL-38 is green on its first flight, `2026-12-25_0511`, and FFL-37 on its second, `2026-12-25_0519`. Owed: a new flight of IR-18.
 
 ---
 
@@ -129,7 +142,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - Cause: the pass through the air splits the recording, and a later piece of a landing hands out every stretch recorded beside a vessel as one over the ground (`OrbitArrivalTurn.ReadRelativeOverTheGround`), the one beside the real station too, so the approach found nothing recorded against it.
 - Fix: such a piece keeps the stretches beside the station the arrival is timed to while that one stands in its place (`ReaimMissionPlan.IsBesideTheArrivalStation`). One that was moved or is gone is met as recorded, over the ground as before.
 - The rule tables did not see it, because `ReplayProbe` read the recording's own sections; it now reads those of the piece the engine draws.
-- Owed: FFL-36 again; its landing is now watched from the pad (a far watch hands back to a vessel within 200 km of the ship).
+- FFL-36 is green with it, `2026-12-25_0400`: each dock at 0.00 m. Its landing is now watched from the pad (a far watch hands back to a vessel within 200 km of the ship).
 
 ---
 
@@ -145,19 +158,20 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 - The station has to be tilted by more than about 2 degrees, or its orbit stretched by more than about 2.5%. The landing place goes round the planet's pole and the station round its own orbit's normal, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight keeps the timing it had before stations were met: it lands on its place, and docks beside the real station or jumps at the planet's edge.
 - A station that goes round nearly in step with the ground (the first turn takes more than 4 laps) is refused the same way.
-- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (plan-one-launch-planner.md step 5.6 builds that wait).
+- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (`Reaim/ClimbToStation.cs`).
 
 ---
 
 ## LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
 
 - Such a flight (`duna-station-ike-recorded`, the made-up `kerbin-duna-station-ike-base-duna-station`) keeps its earlier timing (`MissionLoopUnitBuilder.GoesToAMoonOf`): turned to the station, it would leave for a moon that stands elsewhere.
-- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (step 5.6 of the plan).
+- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (as `Reaim/ClimbToStation.cs` waits for the window).
 
 ---
 
-## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station of another planet drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
+## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
 
+- The same at the station the flight starts from or goes up to: 27 to 34 km across about 10 s after the undock, from one stretched by 1 to 2% or tilted by 1 degree.
 - On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spreads it over the recorded stretch beside the station, which is short. Same cure as LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP.
 
 ---

@@ -257,6 +257,8 @@ namespace Parsek
                 moonWaitClocks = MoonLaunch != null && MoonLaunch.Pad != null
                     ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT, moonTurnClocks, arrivalCutShift)
                     : null;
+                climbClocks = MoonLaunch?.Climb != null && moonTurnClocks != null && reaimPlan.HasValue
+                    ? new ClimbClocks(MoonLaunch, launchSideTurnOf, loiterCuts, reaimPlan.Value.RecordedSoiExitUT, arrivalCutShift) : null;
                 arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
                 EarlierRun = earlierRun;
@@ -343,6 +345,26 @@ namespace Parsek
             /// Runtime-only, never persisted.</summary>
             internal LaunchTimings Launches { get; }
 
+            // The whole flight's unit (OfFlight): this ship's own, counted in the flight's launches.
+            private LoopUnit(in LoopUnit own, FlightShips ships)
+            {
+                this = own;
+                Ships = ships;
+                CadenceSeconds = own.CadenceSeconds / ships.Count;
+                Launches = new ShipLaunches(ships, CadenceSeconds);
+            }
+
+            /// <summary>The ships of the flight when this unit counts the launches of all of them
+            /// (<see cref="OfFlight"/>), as a supply route's clock does; null on every unit that is drawn.
+            /// What depends on the launch (its hold, its descent, its moon's time) is then asked of the
+            /// ship that flies it.</summary>
+            internal FlightShips Ships { get; }
+
+            /// <summary>This recorded flight's unit restated for all its <paramref name="ships"/>: the same
+            /// span, with <see cref="Launches"/> and <see cref="CadenceSeconds"/> those of the whole
+            /// flight.</summary>
+            internal LoopUnit OfFlight(FlightShips ships) => new LoopUnit(this, ships);
+
             /// <summary>The launches again when every window flies a path of its own (<see cref="Reaim.WindowPaths"/>),
             /// for the clock that goes with them; null on every other unit. Runtime-only, never persisted.</summary>
             internal WindowPathLaunches PathClock { get; }
@@ -380,13 +402,14 @@ namespace Parsek
 
             private readonly MoonWaitClocks moonWaitClocks;
             private readonly MoonTurnClocks moonTurnClocks;
+            private readonly ClimbClocks climbClocks;
             private readonly ArrivalTurnClocks arrivalTurnClocks;
 
             /// <summary>True when each launch waits its own time at the moon it starts from, or turns its
             /// launch or its arrival orbits by its own angle, so the shift is a question about one
             /// cycle.</summary>
             internal bool LaunchCutVariesByCycle
-                => moonWaitClocks != null || moonTurnClocks != null || arrivalTurnClocks != null || DrawsEachLaunch;
+                => climbClocks != null || moonWaitClocks != null || moonTurnClocks != null || arrivalTurnClocks != null || DrawsEachLaunch;
 
             /// <summary>True on a tour, where each launch draws every recording its own way
             /// (<see cref="PathOf"/>).</summary>
@@ -428,7 +451,8 @@ namespace Parsek
                     ? arrivalTurnClocks.ForCycle(cycle, LaunchSideClock(cycle)) : LaunchSideClock(cycle);
 
             private LaunchCutClock LaunchSideClock(long cycle)
-                => moonWaitClocks != null ? moonWaitClocks.ForCycle(cycle)
+                => climbClocks != null ? climbClocks.ForCycle(cycle)
+                    : moonWaitClocks != null ? moonWaitClocks.ForCycle(cycle)
                     : moonTurnClocks != null ? moonTurnClocks.ForCycle(cycle) : LaunchCut;
 
             /// <summary><see cref="LaunchCutForCycle"/> of the cycle flying at
@@ -2028,13 +2052,20 @@ namespace Parsek
         /// <summary>
         /// The phase of window <paramref name="window"/> of a moon launch with its wait in the moon's
         /// parking orbit taken out: the recorded revolution before the orbit's end comes round again until
-        /// the moon is in place, then the flight runs on. Identity without a
-        /// <see cref="Parsek.Reaim.MoonLaunchTiming.Pad"/>. Pure.
+        /// the moon is in place, then the flight runs on. A flight that waits docked at the station it went up to
+        /// first (<see cref="Parsek.Reaim.MoonLaunchTiming.Climb"/>) stands at one recorded instant instead. Identity
+        /// without either. Pure.
         /// </summary>
         internal static double ApplyMoonWaitToPhase(
             Parsek.Reaim.MoonLaunchTiming moonLaunch, long window, double phaseFromLaunch,
             IReadOnlyList<LoopCut> loiterCuts, double spanStartUT)
         {
+            if (moonLaunch?.Climb != null)
+            {
+                double holdPhase = CompressSpanUT(moonLaunch.Climb.HoldUT, loiterCuts) - spanStartUT;
+                return phaseFromLaunch <= holdPhase ? phaseFromLaunch
+                    : Math.Max(holdPhase, phaseFromLaunch - moonLaunch.WindowAt(window).WaitSeconds);
+            }
             if (moonLaunch?.Pad == null)
                 return phaseFromLaunch;
             return ApplyLoiterExtensionToPhase(
@@ -2256,7 +2287,7 @@ namespace Parsek
                 double moonLaunchUT = phaseAnchorUT
                     + (moonWindow * cadenceSeconds + moonLaunch.LaunchOffsetSeconds(moonWindow));
                 double moonUT = Math.Max(currentUT, moonLaunchUT);
-                if (moonLaunch.Pad != null)
+                if (moonLaunch.WaitsOnTheWay)
                     moonUT = moonLaunchUT + ApplyMoonWaitToPhase(
                         moonLaunch, moonWindow, moonUT - moonLaunchUT, loiterCuts, spanStartUT);
                 // This window's own wait at the target, constant for the one cycle the plain clock runs.
