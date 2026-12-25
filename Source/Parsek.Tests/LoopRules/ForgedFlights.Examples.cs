@@ -45,6 +45,7 @@ namespace Parsek.Tests.LoopRules
             Add("minmus-station-duna-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("D", "Duna", 60e3)));
             Add("laythe-base-vall-station", "moon-to-moon", () => S(Base("Laythe", 5.0, 60.0), At("V", "Vall", 20e3)));
             Add("moho-base-kerbin-station", "station-to-planet", () => S(Base("Moho", 5.0, 40.0), At("K", "Kerbin", 150e3)));
+            Add("minmus-station-kerbin-base", "planet-to-tilted-moon", () => S(At("N", "Minmus", 20e3), Low("Kerbin", 100e3, 2), Base("Kerbin", 0.0, 10.0)));
             Add("minmus-station-mun-base", "moon-to-moon", () => S(At("N", "Minmus", 20e3), Base("Mun")));
             Add("minmus-station-bop-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("B", "Bop", 30e3)));
 

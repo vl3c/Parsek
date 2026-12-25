@@ -50,6 +50,8 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
+- **A looped ship no longer stands still while its engine burns at another planet** on flights to
+  several moons or through that planet's air. (REAIM-LANDING-ARRIVAL-TURN)
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
   spacewalk its trip between two stations. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** its station
@@ -79,7 +81,7 @@ Not released yet.
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
-  planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  planet that bent their way** and their stations, as routes too. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
   to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to another planet flown much faster than usual now meets both planets** at its
@@ -646,8 +648,8 @@ Not released yet.
   at your own ship. (ROUTES-FINISH-1-0-6)
 - **A supply route no longer waits forever because the recorded flight itself pushed its station**
   or it misread its speed. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
-- **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it: its
-  last coast is bent to where the station is. (LOOPS-FOLLOW-STATIONS)
+- **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it, also
+  from flights recorded with older versions. (LOOPS-FOLLOW-STATIONS)
 - **A supply ship between two stations circles on the way until the other station is in place,** for
   at most a little extra fuel, which the first station pays. (ROUTES-FINISH-1-0-6)
 - **A supply ship from the ground now leaves whenever its station passes over the launch site,**

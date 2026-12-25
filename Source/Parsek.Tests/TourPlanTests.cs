@@ -156,7 +156,7 @@ namespace Parsek.Tests
                 if (wholeLaps)
                     Assert.Equal(Math.Round(wait / plan.LowOrbit.LapSeconds), wait / plan.LowOrbit.LapSeconds, 9);
                 Assert.InRange(Math.Abs(search.Aimer.MoonLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0])), 0.0, 1e-4);
-                Assert.InRange(Math.Abs(search.Aimer.GroundLagDeg(0, plan.LaunchGround.Value, aim.AnchorUT[0] - wait, aim.TurnDeg[0] - aim.LowOrbitDeg)), 0.0, 2e-4);
+                Assert.InRange(Math.Abs(search.Aimer.ExactLagDeg(0, plan.LaunchGround.Value, aim.AnchorUT[0] - wait, aim.TurnDeg[0] - aim.LowOrbitDeg)), 0.0, 2e-4);
             }
         }
 

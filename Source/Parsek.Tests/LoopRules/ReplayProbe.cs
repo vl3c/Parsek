@@ -471,7 +471,7 @@ namespace Parsek.Tests.LoopRules
                 return;
             // What the engine draws from: a turned piece of the ship hands out its own sections.
             IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(Trajectory(g.Member, live), frame.PositionUT);
-            if (!frame.FramesAlongOrbit
+            if (!frame.IsBesideNoSection
                 && !GhostPlaybackEngine.TryResolveStationApproachTarget(drawn, frame, frame.PositionUT, false, out _))
                 return;
             List<TrackSection> sections = drawn.TrackSections;
@@ -489,17 +489,15 @@ namespace Parsek.Tests.LoopRules
             g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
             Vector3d station = world.StationPos(pid, live) - origin;
-            Vector3d onStation;
             if (frame.FramesAlongOrbit)
             {
                 Vector3d speed = world.StationPos(pid, live + 0.5) - world.BodyPos(g.Body, live + 0.5)
                     - world.StationPos(pid, live - 0.5) + world.BodyPos(g.Body, live - 0.5);
-                if (!OrbitAxes.TryOutOf(station, speed, offset, out Vector3d inPlace))
+                if (!LoopStationAnchor.TryResolveAlongOrbit(
+                        frame, station, speed, AttitudeOf(pid, live), Quaternion.identity, out offset, out rot))
                     return;
-                onStation = (station + inPlace).xzy;
             }
-            else
-                LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out onStation, out _);
+            LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out Vector3d onStation, out _);
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }
 
@@ -536,6 +534,20 @@ namespace Parsek.Tests.LoopRules
             Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
                 ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
             return true;
+        }
+
+        /// <summary>Where the placed icon of member <paramref name="i"/> stands at recorded time <paramref name="ut"/>. The map
+        /// reads it in place of the stock icon until the line of the climb has gone, a quarter of a second at any warp.</summary>
+        internal bool PlacedIcon(int i, double ut, double live, out ProbeGhost g)
+        {
+            g = new ProbeGhost { Member = i, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
+            if (g.Body == null)
+                return false;
+            world.StandAt(live, g.Body);
+            int cached = -1;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
+            return g.Placed;
         }
 
         /// <summary>The path the map's line of member <paramref name="i"/> is made from.</summary>

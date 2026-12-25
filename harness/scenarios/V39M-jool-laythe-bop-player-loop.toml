@@ -22,7 +22,7 @@ id = "V39M-jool-laythe-bop-player-loop"
 # or the slack-clamp budget) is left loose until the reading names it; then pin it.
 # The engage line must NOT print. V33M's shape otherwise.
 # Since 2026-12-24 the refused hold no longer matters: each launch arrives when both moons can be flown to (todo
-# LOOP-MOON-TOUR-DRIFTS), so no amber is set and none may be. Not flown since.
+# LOOP-MOON-TOUR-DRIFTS), so no amber is set and none may be. Green so on 2026-12-25 (run 2026-12-25_0446, 53 s).
 # =====================================================================================
 # NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
 tier = "nightly"

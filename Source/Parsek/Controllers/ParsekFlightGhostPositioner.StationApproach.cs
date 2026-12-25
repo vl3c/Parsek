@@ -103,10 +103,12 @@ namespace Parsek
                 measure.StationLive = false;
                 return true;
             }
-            bool haveOffset = LoopStationAnchor.TryInterpolateRelativeOffset(
-                frame.ReanchoredFrames, frame.PositionUT, out Vector3d offset, out Quaternion relativeRot);
-            if (haveOffset && frame.FramesAlongOrbit)
-                haveOffset = TryTurnIntoStationAxes(frame, state, ref offset, out relativeRot);
+            Vector3d offset;
+            Quaternion relativeRot;
+            bool haveOffset = frame.FramesAlongOrbit
+                ? TryPlaceAlongStationOrbit(frame, state, out offset, out relativeRot)
+                : LoopStationAnchor.TryInterpolateRelativeOffset(
+                    frame.ReanchoredFrames, frame.PositionUT, out offset, out relativeRot);
             ApplyStationApproachBlendCore(index, traj, state, frame, haveOffset, offset, relativeRot, ref measure);
             return true;
         }
@@ -210,22 +212,19 @@ namespace Parsek
         // A place along the live station's orbit as an offset from its hull. The frames say nothing of the ship's
         // attitude, which stays as it is drawn.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool TryTurnIntoStationAxes(
-            in LoopStationApproachFrame frame, GhostPlaybackState state, ref Vector3d offset, out Quaternion relativeRot)
+        private bool TryPlaceAlongStationOrbit(
+            in LoopStationApproachFrame frame, GhostPlaybackState state, out Vector3d offset, out Quaternion relativeRot)
         {
+            offset = Vector3d.zero;
             relativeRot = Quaternion.identity;
             Vessel v = LiveStationVessels.Find(StationIdentityFor(frame.StationPid, frame.StationGuid), out _, out _);
             Orbit orbit = v != null ? v.orbit : null;
             if (orbit == null || state.ghost == null)
                 return false;
             double now = Planetarium.GetUniversalTime();
-            if (!OrbitAxes.TryOutOf(
-                    orbit.getRelativePositionAtUT(now), orbit.getOrbitalVelocityAtUT(now), offset, out Vector3d inPlace))
-                return false;
-            Quaternion hull = v.transform.rotation;
-            offset = TrajectoryMath.ComputeRelativeLocalOffset(inPlace.xzy, Vector3d.zero, hull);
-            relativeRot = TrajectoryMath.ComputeRelativeLocalRotation(state.ghost.transform.rotation, hull);
-            return true;
+            return LoopStationAnchor.TryResolveAlongOrbit(
+                frame, orbit.getRelativePositionAtUT(now), orbit.getOrbitalVelocityAtUT(now),
+                v.transform.rotation, state.ghost.transform.rotation, out offset, out relativeRot);
         }
 
         /// <summary>Where a held ship stands: the live station's pose applied to its last recorded offset.</summary>
