@@ -26,7 +26,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - The game builds every loop and route with `ParsekSettings.LandingBodyAlignmentMode` (Loose). `LoopFlight` builds with the builder's own default (Tight), so rows of flights that LAND on a body they travel to are read with too little slack for its ground.
 - Measured by switching it (`LoopFlight.Mode`): 9 of about 4,700 cases read differently, all with a landing. In the game's mode launch 2 of `duna-station-landing-recorded` waits 92,219 s at Duna's edge (row: 4,460) and launch 3 of `kerbin-ground-duna-station-base` 113,242 s; `minmus-station-mun-base` and `kerbin-station-minmus-base` leave rarely (430 and 363 years apart); `eeloo-ground-slate-landing` reaches Slate 0.35 of its sphere off (row: 0.02); `tal-ground-polta-landing` is better than its row.
-- Fix: `LoopFlight.Mode` takes the game's mode by default, the nine rows are re-measured, and each row that is worse is looked at as a fault of the game. The dry flights of the route lanes (`RouteTimelineLaneTests`) and the looped lanes (`ReplayLaneModel`) already use it.
+- The two Duna faults are FIXED with LOOP-STATIONS-OF-TWO-PLANETS (2026-12-25): in the game's mode the wait at the edge is made for the station and the ground together, and such a flight was never asked whether its way in can be turned to both (`MissionLoopUnitBuilder.HoldForTheStationAlone`). `StationsOfOtherPlanetsTests.DownFromAStation_InTheGamesLandingMode...` reads five such flights in the game's mode. Still different: the two bases on the Mun and Minmus, Slate and Polta.
+- Fix: `LoopFlight.Mode` takes the game's mode by default, the other rows are re-measured, and each row that is worse is looked at as a fault of the game. The dry flights of the route lanes (`RouteTimelineLaneTests`) and the looped lanes (`ReplayLaneModel`) already use it.
 
 ## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6); supply routes, medium; computed with the production tick, no flight yet]
 
@@ -71,6 +72,57 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOP-STATIONS-OF-TWO-PLANETS: looped missions and supply routes between planets leave and meet the real stations [FILED and BUILT 2026-12-24, plan-one-launch-planner.md step 5, item 2 of 4.3; mission loops and supply routes, high; PARTLY BUILT, one lane flown]
+
+- What the player saw: a looped ship from a station round Kerbin to one round Duna left from an empty place, waited at Duna's edge and docked with a station up to 1,007 km away.
+- Now: it leaves the real station less than one lap from the window, and arrives up to one lap of the other station later, its whole way in turned to where that one is (`docs/parsek-missions-design.md` 7.5, "A station at either end"; `Reaim/LaunchStation.cs`, `Reaim/StationLap.cs`, `Reaim/OrbitArrivalTurn.StationArrival.cs`, `Missions/StationApproachGuide.cs`). Also from a station round the Mun or Minmus.
+- Still at the edge of the other planet, or not timed:
+  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
+  - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
+  - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
+  - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
+- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). Owed: a new flight of IR-18.
+
+---
+
+## LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING: a looped ship that brakes in the air of another planet and then docks there passes 1.1 km beside the station [FILED 2026-12-25 from FFL-36's first flight `2026-12-25_0259`, with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+
+- Seen on a made-up flight whose recording holds no station beside the ship. The timing is right and both edges are clean; the last stretch does not take the ship onto the live station: `dock reached ... ghostToStation=1096.65m recorded=n/a`, `handOverGap=n/a` on every frame, though the plan says `mode=LiveApproach` and has a hand-over.
+- The same kind of flight without the air braking (FFL-35, FFL-34) docks at 0.00 m.
+- Before LOOP-STATIONS-OF-TWO-PLANETS such a ship missed the station by up to 837 km.
+- Owed with the fix: FFL-36 again, its landing watched from the pad.
+
+---
+
+## LOOP-MAP-MARKER-OFF-A-GUIDED-WAY-IN: near a station of another planet that the recording did not see, the map shows the looped ship up to 12 km from where it is drawn [FILED 2026-12-25 from `MarkerMatrixTests` with LOOP-STATIONS-OF-TWO-PLANETS; map view and Tracking Station, low; OPEN]
+
+- Only for the last quarter of a lap before the dock (about 15 minutes at Duna), and only when the recording holds no station beside the ship. In flight the ship is led onto the real station (`StationApproachGuide`); the map's line, icon and marker stay on the ship's own turned orbit and end at the dock.
+- `BesideStationPaths` moves recorded samples, but most of such a way in is a coast, which the map draws as an orbit. Moving the few samples between the coasts alone would make the marker step 10 km there and back, so nothing is moved.
+- Fix: a coast on a guided way in is drawn from samples made for it, placed along the live station's orbit as the flight scene places the ship.
+
+---
+
+## LOOP-TILTED-STATION-THEN-GROUND: a looped flight that docks at another planet's tilted or stretched station and then lands there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+
+- The station has to be tilted by more than about 2 degrees, or its orbit stretched by more than about 2.5%. The landing place goes round the planet's pole and the station round its own orbit's normal, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight keeps the timing it had before stations were met: it lands on its place, and docks beside the real station or jumps at the planet's edge.
+- A station that goes round nearly in step with the ground (the first turn takes more than 4 laps) is refused the same way.
+- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (plan-one-launch-planner.md step 5.6 builds that wait).
+
+---
+
+## LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+
+- Such a flight (`duna-station-ike-recorded`, the made-up `kerbin-duna-station-ike-base-duna-station`) keeps its earlier timing (`MissionLoopUnitBuilder.GoesToAMoonOf`): turned to the station, it would leave for a moon that stands elsewhere.
+- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (step 5.6 of the plan).
+
+---
+
+## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station of another planet drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
+
+- On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spreads it over the recorded stretch beside the station, which is short. Same cure as LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP.
+
+---
+
 ## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship that undocks from the second station of its flight steps 8 to 50 km onto its own path [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops, low; OPEN]
 
 - What the player sees: docked, the ship is at the real Station B. At the undock it stands beside it by as much as the launch missed the line-up, 8.6 to 34.4 km on `station-direct-recorded` and `station-phasing-recorded`.
@@ -112,7 +164,7 @@ Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Cont
 - `FXModuleConstrainPosition` (stock, unread anywhere in Parsek): the F119's nozzle plates, a cockpit, one part of Ven's.
 - `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts.
 - `SXTRotatingMk2Ring`: a ring that turns as long as it is switched on; it is an `FSanimateGeneric`, which replays as a clip played once.
-- `SXTAlouetteI` has four solar panel modules and only the first is recorded: SECOND-DEPLOYABLE-NOT-RECORDED.
+- `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
 Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).
 
@@ -150,7 +202,7 @@ Fix: one check at startup per supported mod that finds its assembly and logs one
 - Fixed with it: a fast trip on a path that leaves the Sun (`jool-fast-trip-recorded`, TOF-2) lost its path on three launches of five and stepped 96 to 255 spheres at Kerbin's edge. Such a path is kept now.
 - Fixed with it: a loop switched on between a window's average day and that window's own launch waited for the next window.
 - Harness: RC-HOLD of the render check cannot tell a longer flight from a wait, so it counts a unit with own paths as not judged (`hold-window-paths`).
-- OPEN, these keep the recorded time at the average window, each with one log line (`... on the even step reason=...`): a start on a moon; a burn or a stop round the Sun; a landing timed from a parking orbit round the target; a flight against the planets or over one lap round the Sun; no room between two launches.
+- OPEN, these keep the recorded time at the average window, each with one log line (`... on the even step reason=...`): a start on a moon or at a station round the planet it leaves (`starts-at-a-moon` for both, they share the launch's timing); a burn or a stop round the Sun; a landing timed from a parking orbit round the target; a flight against the planets or over one lap round the Sun; no room between two launches.
 - Fixed after it: a window with no affordable path in its room flew the cheapest path of any flight time, up to 48% off the recorded one (KiKi and Archae of Minor Planets Expansion). It keeps within 20% now. Of the stock and Outer Planets test flights only the seventh launch of `moho-orbit-recorded` moves.
 - OPEN, a long trip that starts again soon after it ends has only days to leave in, so its path can cost far more than the recorded one (home from Lint Mikey: 2.55 times on the first launch), and a few windows have no path at all and fly the recorded one (Geito). One more window between two launches would close both.
 - OPEN, a stage left round the Sun stands still while a longer flight holds the clock.
@@ -592,7 +644,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - Fixed on the way: a ship let go round Tal that leaves it after the others was taken for one that comes in to Wal from outside, so the whole flight was not aimed (`MoonTrip.ReadNear`); and the crossing census read a moon's edge at the next frame when the recorder's one-frame hole lies there, not at the edge (`SeamCrossingTracker.IsReadAtMoonEdge`).
 - BUILT, from Tal to another planet: `ReaimClassifier.ClassifyMoonLaunch` reads the start one level deeper (`MoonLaunchShape.OuterMoon`; its planet is the outer moon's), and `MoonLaunchTiming` counts from two orbits (`MoonOrbits`): a launch is whole rounds of Tal after the first one, and among those within half a round of Wal from the best way home it takes the one that finds Wal nearest its place. `tal-ground-kerbin-orbit` was 306 spheres off at Kerbin; it now meets Kerbin on every launch and leaves Tal without a step.
 - BUILT, the way out from Tal: no turn follows two rounds, so each ship is aimed twice, from Tal's edge to Wal's and from there to Urlum's (`MoonLaunchAim.Around`, plan-reaim-moon-launch.md 17), at the launch where the two course changes together cost least (up to 12.4 and 6.2 m/s). Both edges had a step (0.55 and one sphere); now none is above 3 m. The search follows every low sample down: the times that suit both moons come once per round of Tal and are shorter than its step. A second ship that leaves Tal later is aimed too.
-- Supply routes at the bodies of the mod: a route between two stations round Tekto and one round Tal are computed and dock on every launch (`tekto-two-stations`, `tal-two-stations`). Lane OPM-2 flies the one round Tekto in the game (green `2026-12-24_1412`): two docks at the live station, the cargo counted. Lane OPM-3 flies one from Kerbin's launch pad to a station round Sarnus (`2026-12-25_0040`): two docks at the computed second, the cargo counted. From a station at another planet the ship docks where the target station is not, as with the stock planets (Jool to Sarnus 6,523 to 13,177 km off, Kerbin to Duna 318 to 824 km): gap `S5Real` of the matrices, step 5.2 of `plans/plan-one-launch-planner.md`. `OuterPlanetsStationDockTests.FromAStation_TheOtherStationIsNotWaitedFor` fails when that is built; lane OPM-4 (Jool to Sarnus) is written then.
+- Supply routes at the bodies of the mod: a route between two stations round Tekto and one round Tal are computed and dock on every launch (`tekto-two-stations`, `tal-two-stations`). Lane OPM-2 flies the one round Tekto in the game (green `2026-12-24_1412`): two docks at the live station, the cargo counted. Lane OPM-3 flies one from Kerbin's launch pad to a station round Sarnus (`2026-12-25_0040`): two docks at the computed second, the cargo counted. A route from a station at another planet docks at the real station too since LOOP-STATIONS-OF-TWO-PLANETS (`OuterPlanetsStationDockTests`; the ship was 318 to 13,177 km off); its lane, OPM-4 (Jool to Sarnus), is not written.
 - OPEN, a flight from Tal that also touched the ground or the air of Wal: it is not aimed and keeps the steps at both edges.
 - OPEN, a flight from a moon of one planet down to a moon of a moon of another: that end is refused (`air-or-ground-part-after-the-moon`), so it is not timed; no recorded or computed flight does it.
 - OPEN, a station round Wal met on the way out from Tal: not timed, and not refused either.
@@ -962,19 +1014,28 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 
 ---
 
-## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy, lane RCH-1 written, never flown]
+## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: two canopies on one part, a repack; one canopy proven in a recorded flight 2026-12-25, lane RCH-1]
 
-- FLIGHT: `RealChuteLiveRead` has never read a real canopy in a recorded flight; PP-16, PP-17 and `RealChuteGhostVisual` only build ghosts. RCH-1 (2026-12-24, `modded-realchute`) flies B1's pad hop with its Mk16 as a RealChute part, requires the canopy's semi and full events by index, commits and requires `RealChute canopy deploy:` on the rewatch.
-- Left after RCH-1: two canopies on one part, a cut and a repack in a recorded flight (xUnit only today; needs a craft with the two-canopy cone), and the read of a loaded dropped stage, row ABANDONED-STAGE-REALCHUTE-LOADED (lane ASR-11 written, owes its first flight).
+- FLIGHT, done: RCH-1 (`2026-12-25_0158`, PASS, 249 s, `modded-realchute`) flew B1's pad hop with its Mk16 as a RealChute part. The recorder wrote the canopy's semi event at 15.07 km, the full one at 1007 m and a cut at the touchdown, and the rewatch ghost built and opened the canopy. Its first flight (`2026-12-25_0129`) was INVALID: kRPC 0.5.4's deploy does nothing on a RealChute part (it looks for "Deploy chute", the event is "Deploy Chute"), so the lane opens the chute by staging.
+- Left: two canopies on one part, a repack, and a cut seen on the replay (xUnit only today; needs a craft with the two-canopy cone), and the read of a loaded dropped stage, row ABANDONED-STAGE-REALCHUTE-LOADED (lane ASR-11 written, owes its first flight).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REALCHUTE-OPEN-CANOPY-PARITY: an open RealChute canopy on a ghost sits at another place along its lines than on the real part, and the cone.double drogue cluster is mirrored [FILED 2026-12-21 from PP-16-part-parity-realchute-air at 2b95dc5 (PASS; part parity report-only, run 2026-12-21_0057); mods, ghosts, cosmetic, low]
+## CHUTE-LANDING-ESTIMATE-WHILE-OPENING: a stage left in the seconds its canopies open to full is predicted to crash [FILED 2026-12-25 from RCH-1 `2026-12-25_0158`; OPEN; recordings, low]
 
-- Seen: every packed RealChute case matches exactly (PP-17: RC.* 4 of 4, converted stock chutes 4 of 4, radial drogue 1 of 1, IoU 1.00). The opened RealChute canopies (pp16) fail every picture: the canopy sits at another distance along the lines and its dome is a little taller or shorter, mostly in the side views (RC.cone.double white main: top views IoU 0.90, side views 0.33; RC.cone semi side 0.44); the cone.double three-canopy drogue cluster shows its canopies mirrored left to right from the top (IoU 0.30). The stack and radial canopies match in shape and colour; the ReStock-canopy stock chutes look the same and fail only the strict per-pixel line (sway and shading, IoU 0.64 to 0.95).
-- Not yet known: whether the real part is caught mid-clip (RealChute plays its deploy clip over `deploymentSpeed` seconds and adds `ParachuteNoise` sway), or the ghost's clip end pose or library canopy offset differs. Not to be told from the code alone. Next step: fly PP-16; since 2026-12-24 it logs both sides at the capture frame (`RealChute canopy poses`, `PartParityRealChute.LogCanopyPoses`: local position, scale and axes of the canopy transform, how far the real part's clips have run, the ghost's sampled stages). Ask the owner before changing how a canopy opens.
+- Seen: at the full opening of a RealChute canopy the prediction read `canopy=Deployed startAlt=1006.7 verticalSpeed=-207.55 terminal=Destroyed`; the ship landed at 9 m/s. The prediction is only an ending when Parsek stops watching the ship in those seconds, so an abandoned stage then ends as a crash where it would have landed. RCH-1's own recording is right.
+- Cause, by code reading: `ParachuteDescentPlanner.EstimateFullCanopyRate` scales the measured fall speed by open area now over full area, and `ParachuteProtoModuleRead.TryReadRealChuteCanopyArea` counts a DEPLOYED canopy as fully open at once. RealChute grows its drag from the half open area to the full one over `deploymentSpeed` seconds (6 on the Mk16; `Parachute.UpdateParachute`, decompiled), so the first second's 207 m/s is taken as the landing speed. With the half open area (0.8 m against 20.7 m across) the same estimate gives about 8 m/s.
+- Stock chutes are counted the same way (`OpenChuteTally.AccumulateChuteDrag` takes `fullyDeployedDrag` as soon as the state is DEPLOYED); check in the decompiled `ModuleParachute` how its drag grows before deciding for them.
+- Fix idea: while a canopy is opening, read its drag now as the share it has reached (time since its full event over its opening time), and let the predicted path slow down over that time instead of keeping the measured speed to the ground. The planner's rules are owner rulings (Q4, Q11, 2026-11-21), which this keeps: the landing speed is still the full canopies' speed.
+
+## ~~REALCHUTE-OPEN-CANOPY-PARITY: an open RealChute canopy on a ghost sits at another place along its lines than on the real part, and the cone.double drogue cluster is mirrored~~ DONE 2026-12-25, nothing to fix (filed 2026-12-21 from PP-16; mods, ghosts, cosmetic, low)
+
+- Measured by PP-16 `2026-12-25_0135` (`RealChute canopy poses`, both sides at the capture frame, 22 cases), and every picture looked at. The canopy hangs from the same point on both sides (under 1 mm in every case), no clip of the real part was running, and each ghost shows the right model, texture and stage.
+- The ten cases of the five converted stock chutes: same size, 1 to 4 degrees of sway apart (one turned 6 degrees about its line). That sway is RealChute's own noise, not replayed.
+- The twelve cases of RealChute's own parts: the real canopy is 5% shorter to 10% longer along its lines and up to 9% wider or narrower. That is the difference that was filed. RealChute hangs its library model unturned in the world, so the real canopy keeps a share of the part's uneven MODEL scale that depends on how the ship faced at flight start (both canopies of RC.cone.double keep the same share, about 0.7). No recording carries it; the ghost draws the even size RealChute's diameter asks for (`RealChuteLibraryLooks.TryLibraryRootLocalScale`).
+- The cone.double cluster is not mirrored: it is turned 180 degrees about its line. Its first aim has no roll of its own (`aim seed: ... roll=undefined`), so the clock position is chance in RealChute too. The radial and stack canopies are turned about 90 degrees; they are round with a repeating pattern, so it does not show.
 
 ---
 
@@ -1253,13 +1314,14 @@ Install `modded-stations` and lanes PP-62 (stowed), PP-63 (deployed), PP-64 (mot
 
 **Next:** fly the lanes, then record and build these modules, each checked against the real part.
 
-## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: one flight, PP-35]
+## ~~SECOND-DEPLOYABLE-NOT-RECORDED~~: a part with two stock deployables records only the first [FIXED 2026-12-24 (1.0.6); PP-35 green 2026-12-25 (`2026-12-25_0308`)]
 
 - Was: recorder, seeds, promotion facts and ghost builder all took the part's first `ModuleDeployablePart`, so five Bluedog parts lost a panel, an antenna or an axis on the replay, and the folded second wing of the double Skylab panel turned with the sun as soon as the first was out.
 - Fix: every further deployable that names a clip of its own (`PartStateSeeder.IsFurtherDeployable`) is recorded as a clip by its module index (`PartStatePoller.PollFurtherDeployables`), seeded, promoted and built as one more clip of the ghost (`GhostVisualBuilder.AddFurtherDeployables`). A sun tracker follows the sun only while its own panel is out (`SunTrackingGhostInfo.moduleIndex`).
 - A ghost relay antenna reads only the events of the deployable it waits for (`PartStateSeeder.DeployEventModule`), so a second panel folding on the same part does not switch it off.
 - Kept: a further panel that BREAKS is not recorded (a break has one event per part). Older recordings keep the first one only.
 - Tests: `SecondDeployableTests`. FLIGHT: PP-35, whose `PartPacks` cell now plays the event of the second deployable of four Bluedog parts (`PartPacks second deployable:`).
+- PP-35 flight 1 (`2026-12-25_0150`) PARSEK-FAIL on that cell, and the fault is the cell's: three of the four parts moved, and the Voyager scan platform (`bluedog_voyagerMarsOrbiter_PSP`) did not. The clip of its second axis moves nothing; it only lets that axis turn to the planet the ship is at. The log shows no closed gate and no unresolved aim for it, so the tracker had no target: the cell's ghost never names its planet, which a replayed ship does every frame. The cell names it now and prints the tracker's state, and a tracker held for want of a target logs `Sun tracking held (no target)`. Flight 2 (`2026-12-25_0308`, 452 s) is green: that axis turns to the planet (`module=1 moved=1 tracker=CURRENT gate=open`).
 
 ## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, rank 8 (GHOST-WATERFALL-PLUMES), rank 6 and rank 11 without Textures Unlimited (PART-PACK-SUPPORT) built and flown green the same day, rank 12 (PROCEDURAL-PART-SUPPORT) built 2026-12-23 on the owner's go; left: Textures Unlimited, and Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, which no test install has (found 2026-12-24); mods, ghosts, medium]
 

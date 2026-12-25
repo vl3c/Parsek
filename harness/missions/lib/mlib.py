@@ -5137,6 +5137,12 @@ class B1Params:
     # 2x physics warp while hanging under a settled canopy (spec key
     # chuteDescentPhysicsWarp; the params builder defaults it to True).
     chute_descent_warp: bool = False
+    # Open the chute by firing the next stage instead of kRPC's Parachute.Deploy (spec
+    # key chuteByStaging). kRPC 0.5.4's Deploy does nothing on a RealChute part and
+    # raises nothing: it asks HasEvent("Deploy chute"), RealChute's event is named
+    # "Deploy Chute" (decompiled; RCH-1 2026-12-25_0129). The craft must hold its chute
+    # in the stage after the booster's.
+    chute_by_staging: bool = False
 
 
 @dataclass(frozen=True)
@@ -5293,6 +5299,7 @@ def b1_params_from_dict(params: Dict) -> B1Params:
         frozen_tolerance_abs=float(params.get("frozenToleranceAbs",
                                               HOP_FROZEN_TOLERANCE_ABS)),
         chute_descent_warp=bool(params.get("chuteDescentPhysicsWarp", True)),
+        chute_by_staging=bool(params.get("chuteByStaging", False)),
     )
 
 
@@ -7269,7 +7276,8 @@ def b1_decide(state: B1State, snapshot: TelemetrySnapshot) -> Tuple[B1State, Lis
                 and abs(snapshot.vertical_speed) <= state.params.chute_arm_max_rate):
             actions.append(Action(ACTION_SET_CHUTE_DEPLOY_ALTITUDE,
                                   state.params.chute_full_deploy_alt))
-            actions.append(Action(ACTION_DEPLOY_CHUTE))
+            actions.append(Action(ACTION_ACTIVATE_STAGE if state.params.chute_by_staging
+                                  else ACTION_DEPLOY_CHUTE))
             chute_deployed = True
             armed_alt = snapshot.altitude if _is_finite(snapshot.altitude) else None
             armed_rate = snapshot.vertical_speed

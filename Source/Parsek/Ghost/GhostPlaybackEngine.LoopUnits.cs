@@ -582,7 +582,7 @@ namespace Parsek
             {
                 approachFrame.KnobShiftSeconds = bodyFixedShift;
                 bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
-                launchCut = null;
+                launchCut = launchCut?.TurnsAlone;
             }
             if (state != null)
             {
@@ -625,7 +625,7 @@ namespace Parsek
                     EndStationApproachDraw();
             }
             if (approachDraw)
-                ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, approachFrame, state);
+                ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, approachFrame, state, rendered);
             if (rendered)
             {
                 if (state != null)

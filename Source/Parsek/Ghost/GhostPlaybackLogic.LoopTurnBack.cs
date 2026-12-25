@@ -127,11 +127,13 @@ namespace Parsek
         /// Destroyed on, and, for a trajectory with points but no sections (nothing classifies
         /// them), every body its points name. Conservative: an unknown reads as coupled.
         /// <paramref name="among"/>: the list the recording stands in, for the pieces it was cut from. Only
-        /// what it did after <paramref name="afterUT"/> and before <paramref name="beforeUT"/> counts. Pure.
+        /// what it did after <paramref name="afterUT"/> and before <paramref name="beforeUT"/> counts.
+        /// <paramref name="turnsInTheAirOf"/>: a body whose air belongs to the path and not to the ground under it, on
+        /// a recording that does not come down there (<see cref="UnitAirOfThePath"/>); null for none. Pure.
         /// </summary>
         internal static void CollectSurfaceCoupledBodies(
             IPlaybackTrajectory traj, HashSet<string> into, IReadOnlyList<IPlaybackTrajectory> among,
-            double afterUT = double.NegativeInfinity, double beforeUT = double.PositiveInfinity)
+            double afterUT = double.NegativeInfinity, double beforeUT = double.PositiveInfinity, string turnsInTheAirOf = null)
         {
             traj = UnwrapForTurnBack(traj);
             if (traj == null || into == null || !(traj.EndUT > afterUT) || !(traj.StartUT < beforeUT))
@@ -144,8 +146,11 @@ namespace Parsek
                 for (int s = 0; s < sections.Count; s++)
                 {
                     TrackSection section = sections[s];
+                    bool fromOrToGround = s < risesTo || s >= fallsFrom;
                     if (!(section.endUT > afterUT) || !(section.startUT < beforeUT)
-                        || !MeetsTheGround(section.environment, s < risesTo || s >= fallsFrom))
+                        || !MeetsTheGround(section.environment, fromOrToGround)
+                        || (!fromOrToGround && section.environment == SegmentEnvironment.Atmospheric
+                            && turnsInTheAirOf != null && SectionBody(section) == turnsInTheAirOf))
                         continue;
                     AddFrameBodies(section.bodyFixedFrames, into);
                     AddFrameBodies(section.frames, into);
@@ -174,6 +179,11 @@ namespace Parsek
                     AddBody(traj.Points[traj.Points.Count - 1].bodyName, into);
             }
         }
+
+        private static string SectionBody(TrackSection section)
+            => section.bodyFixedFrames?.Count > 0 ? section.bodyFixedFrames[0].bodyName
+                : section.frames?.Count > 0 ? section.frames[0].bodyName
+                : section.checkpoints?.Count > 0 ? section.checkpoints[0].bodyName : null;
 
         // A section's frames are single-body in practice; reading the first and the last keeps
         // the scan O(sections) and still catches a boundary sample on the other side.
@@ -265,10 +275,12 @@ namespace Parsek
         /// <summary>
         /// Builds the surface-coupled body set of the replay set <paramref name="members"/>
         /// (indices into <paramref name="trajectories"/>), with <paramref name="timedToTheGroundOf"/>: a
-        /// body whose ground the unit's clock waits for (<see cref="UnitGroundTarget"/>). Pure.
+        /// body whose ground the unit's clock waits for (<see cref="UnitGroundTarget"/>), and
+        /// <paramref name="turnsInTheAirOf"/> (<see cref="UnitAirOfThePath"/>). Pure.
         /// </summary>
         internal static LoopTurnBackBodies BuildLoopTurnBackBodies(
-            IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories, string timedToTheGroundOf = null)
+            IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories, string timedToTheGroundOf = null,
+            string turnsInTheAirOf = null)
         {
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             AddBody(timedToTheGroundOf, coupled);
@@ -283,7 +295,7 @@ namespace Parsek
                     : null;
                 ids[k] = t?.RecordingId;
                 sections[k] = t?.TrackSections;
-                CollectSurfaceCoupledBodies(t, coupled, trajectories);
+                CollectSurfaceCoupledBodies(t, coupled, trajectories, turnsInTheAirOf: turnsInTheAirOf);
             }
             return new LoopTurnBackBodies(coupled, ids, sections);
         }
@@ -309,7 +321,8 @@ namespace Parsek
             if (cache.TryGet(index, out LoopTurnBackBodies cached) && cached.Matches(scratch, trajectories))
                 return cached;
             LoopTurnBackBodies built = BuildLoopTurnBackBodies(
-                scratch, trajectories, UnitGroundTarget(index, trajectories, units));
+                scratch, trajectories, UnitGroundTarget(index, trajectories, units),
+                UnitAirOfThePath(index, trajectories, units));
             built.PathTurn = UnitPathTurn(index, trajectories, units);
             built.DrawnInSpace = UnitDrawsEachLaunch(index, trajectories, units);
             built.ConicsTurnFromUT = UnitConicsTurnFromUT(index, trajectories, units);
@@ -333,7 +346,22 @@ namespace Parsek
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
                 && unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.LandingTurnEligible
-                && unit.ReaimPlan.Value.ArrivalMoon == null // that clock waits for the moon, not for the planet's ground
+                && !unit.ReaimPlan.Value.ArrivesOffTheGround
+                ? unit.ReaimPlan.Value.TargetBody : null;
+        }
+
+        /// <summary>
+        /// The planet whose air a flight timed to a real station there brakes in on its way: the station decides how far
+        /// the whole arrival turns, the ground under the pass does not, so what was flown in the air turns with the
+        /// orbits before and after it. Null on every other unit. Pure.
+        /// </summary>
+        private static string UnitAirOfThePath(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            return units != null
+                && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
+                && unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.LandingTurnEligible
+                && unit.ReaimPlan.Value.ArrivalStationPid != 0
                 ? unit.ReaimPlan.Value.TargetBody : null;
         }
 
@@ -651,7 +679,7 @@ namespace Parsek
                     index, liveUT, sampleUT, units, trajectories[index], clock);
                 TryGetCirclingOrbit(
                     index, trajectories[index], liveUT, sampleUT, units, out turnBack.Circling, clock);
-                turnBack.ShadowSections = HasCircledAwayFromStation(
+                turnBack.ShadowSections = DrawsFromOwnSamples(
                     index, trajectories[index], liveUT, sampleUT, units);
             }
             return turnBack;

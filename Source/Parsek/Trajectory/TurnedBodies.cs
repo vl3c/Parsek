@@ -18,6 +18,9 @@ namespace Parsek
         public string OuterMoon;
         /// <summary>The same as <see cref="MoonExtraDegrees"/>, round <see cref="OuterMoon"/>.</summary>
         public double OuterExtraDegrees;
+        /// <summary>What the orbits are turned about when that is not each body's pole: the normal of the tilted orbit
+        /// of the station an arrival is timed to; else null.</summary>
+        public LaunchTurnAxis Axis;
 
         internal TurnedBodies(
             string planet, string moon, double moonExtraDegrees = 0.0, string outerMoon = null, double outerExtraDegrees = 0.0)
@@ -28,6 +31,7 @@ namespace Parsek
             MoonExtraDegrees = moonExtraDegrees;
             OuterMoon = outerMoon;
             OuterExtraDegrees = outerExtraDegrees;
+            Axis = null;
         }
 
         /// <summary>Every body but <paramref name="body"/>.</summary>
