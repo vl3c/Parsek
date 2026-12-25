@@ -223,7 +223,7 @@ namespace Parsek
         /// ground launch waits round. None for every other ghost. Pure.
         /// </summary>
         internal static TurnedBodies TurnedConicBodiesOf(GhostPlaybackState state)
-            => state.turnedConicBodies.IsNone ? state.launchCut?.InertialConicBody : state.turnedConicBodies;
+            => state.turnedConicBodies.IsNone && state.turnedConicBodies.Tilts == null ? state.launchCut?.InertialConicBody : state.turnedConicBodies;
 
         /// <summary>
         /// The knob shift (seconds) a position read of <paramref name="state"/> at recorded time

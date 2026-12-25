@@ -84,6 +84,8 @@ Not released yet.
   also after a time jump. (MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
+- **Loops and routes to a station on a slightly tilted orbit round a moon launch far more often,**
+  about as often as to a level one. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
