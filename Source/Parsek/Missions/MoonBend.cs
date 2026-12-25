@@ -29,6 +29,10 @@ namespace Parsek
         /// <summary>As far out as this from the planet a coast may dip lower than the recorded one.</summary>
         public double ClearRadius = double.PositiveInfinity;
 
+        /// <summary>As far out as this from the planet a ship hits its ground or its air, infinite when that is not known.
+        /// No coast goes lower than this and than the ship really was.</summary>
+        public double GroundRadius = double.PositiveInfinity;
+
         /// <summary>The flight ends on this coast from the moon: nothing waits for the ship on the recorded path, so it burns
         /// nothing and goes on wherever it left the moon to.</summary>
         public bool GoesFree;
@@ -141,6 +145,8 @@ namespace Parsek
             if (Vector3d.Dot(from, leaving) < 0.0 && Vector3d.Dot(to, arriving) > 0.0
                 && LowPoint(from, leaving) < Math.Min(ClearRadius, 0.9 * LowPoint(jointPosition, jointVelocity)))
                 return false;
+            if (!double.IsPositiveInfinity(GroundRadius) && GoesTooLow(from, leaving, way.ExtraSeconds))
+                return false;
             // A ship that waits with the clock goes round only on a closed orbit.
             if (way.ExtraSeconds != 0.0 && !(0.5 * leaving.sqrMagnitude < gravParameter / from.magnitude))
                 return false;
@@ -155,11 +161,25 @@ namespace Parsek
         {
             aim.Position = position;
             aim.Velocity = velocity;
-            if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, CrossingUT, out TwoBodyOrbit orbit))
-                return false;
-            orbit.GetStateAtUT(EndUT + aim.ExtraSeconds, out Vector3d end, out Vector3d endVelocity);
-            return !(Vector3d.Dot(position, velocity) < 0.0 && (Vector3d.Dot(end, endVelocity) > 0.0 || end.magnitude < LowPoint(jointPosition, jointVelocity))
-                && LowPoint(position, velocity) < Math.Min(ClearRadius, 0.9 * LowPoint(jointPosition, jointVelocity)));
+            return !GoesTooLow(position, velocity, aim.ExtraSeconds);
+        }
+
+        // Where the recorded orbit would have come lowest says nothing when the ship was never there: a probe passes Pol on
+        // its way down to Jool and its record ends long before.
+        private bool GoesTooLow(Vector3d position, Vector3d velocity, double extraSeconds)
+            => !(LowestOn(position, velocity, StartUT, EndUT + extraSeconds)
+                >= Math.Min(GroundRadius, 0.9 * LowestOn(jointPosition, jointVelocity, JointUT, EndUT)));
+
+        // The lowest place from StartUT to `untilUT` on the orbit the ship is on at `atUT`.
+        private double LowestOn(Vector3d position, Vector3d velocity, double atUT, double untilUT)
+        {
+            if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, atUT, out TwoBodyOrbit orbit))
+                return 0.0;
+            if (BallisticExtrapolator.TryGetNextPeriapsisUT(orbit, StartUT, untilUT, out _))
+                return orbit.PeriapsisRadius;
+            orbit.GetStateAtUT(StartUT, out Vector3d first, out _);
+            orbit.GetStateAtUT(untilUT, out Vector3d last, out _);
+            return Math.Min(first.magnitude, last.magnitude);
         }
 
         /// <summary>The coast as an orbit segment of the recorded path (stored element frame). Its epoch is the middle
@@ -219,7 +239,7 @@ namespace Parsek
         internal double[] Numbers()
             => new[]
             {
-                Arrives ? 1.0 : 0.0, GoesFree ? 1.0 : 0.0, CrossingUT, JointUT, ClearRadius, Limit.BurnMetersPerSecond, Limit.EdgeStep, gravParameter,
+                Arrives ? 1.0 : 0.0, GoesFree ? 1.0 : 0.0, CrossingUT, JointUT, ClearRadius, GroundRadius, Limit.BurnMetersPerSecond, Limit.EdgeStep, gravParameter,
                 jointPosition.x, jointPosition.y, jointPosition.z, jointVelocity.x, jointVelocity.y, jointVelocity.z,
                 edgePosition.x, edgePosition.y, edgePosition.z, edgeVelocity.x, edgeVelocity.y, edgeVelocity.z,
             };

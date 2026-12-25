@@ -249,7 +249,7 @@ namespace Parsek
         private static void AimAt(string moon, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies)
         {
             TourPiece last = tour.Plan.Pieces[tour.Plan.Pieces.Count - 1];
-            MoonArrivalAim aim = MissionLoopUnitBuilder.AimAtTheMoon(last.Planet, moon, last.EntryUT, MoonArrivalAim.MoonPart.TurnsWithPath,
+            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(last.Planet, moon, last.EntryUT, MoonArrivalAim.MoonPart.TurnsWithPath,
                 tour.drawn, committed, new List<Recording>(), tour.Members, bodies, out string reason);
             if (aim != null)
                 tour.Plan.LastMoon = new TourMoonAim(moon, aim.InWindow(0.0), aim.ClockDegrees);

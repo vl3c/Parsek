@@ -77,7 +77,7 @@ namespace Parsek
         private static bool TryReadMoonTrip(
             in LaunchPlanRequest request, out MoonTrip trip, out List<MoonTrip.Piece> pieces, out bool several, out string reason)
         {
-            pieces = DrawnPieces(
+            pieces = MoonTripPieces.DrawnPieces(
                 request.MemberWindowByIndex, request.Committed, CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree));
             bool isRead = MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason);
             several = isRead && trip.VisitsSeveralMoons && GoesRoundABody(trip.PlanetName, request.Bodies);
@@ -271,23 +271,6 @@ namespace Parsek
                 GhostPlaybackLogic.CollectSurfaceCoupledBodies(pieces[i].Recording, touched, committed);
             return touched;
         }
-
-        /// <summary>What a loop of <paramref name="memberWindows"/> (committed index to the drawn part of it)
-        /// and <paramref name="riders"/> draws from <paramref name="fromUT"/> on. Pure.</summary>
-        internal static List<MoonTrip.Piece> DrawnPieces(
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, double fromUT = double.NegativeInfinity)
-        {
-            var pieces = new List<MoonTrip.Piece>();
-            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
-                pieces.Add(DrawnPiece(committed[member.Key], Math.Max(fromUT, member.Value.StartUT), member.Value.EndUT));
-            for (int i = 0; riders != null && i < riders.Count; i++)
-                pieces.Add(DrawnPiece(riders[i], fromUT, double.PositiveInfinity));
-            return pieces;
-        }
-
-        private static MoonTrip.Piece DrawnPiece(Recording rec, double fromUT, double toUT)
-            => new MoonTrip.Piece { Recording = rec, FromUT = fromUT, ToUT = toUT, Bridges = CoastBridgePlayback.Bridges(rec) };
 
         private static bool MeetsStationInOrbit(in ConstraintExtraction extraction, in StationLockResult stationLock)
         {

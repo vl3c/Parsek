@@ -157,6 +157,7 @@ flies up to that burn with Kerbin's piece, turned with it, and the arc begins af
 **The last moon** (`TourMoonAim`): a last piece that only a moon on a tilted or stretched orbit ties to a time meets it with aimed coasts, by the rules of a flight to such a
 moon (`MoonArrivalAim`, `MoonBends`). The coast after it is aimed back at the recorded path only where something hangs on it. A ship that coasts to the end of its
 record in less than a lap goes free (`MoonBend.GoesFree`): that burn cost up to 690 m/s after Pol and left one launch in three.
+No coast leads into the planet's ground or air, unless the ship itself flew that low (`MoonBend.GroundRadius`).
 
 ## 2. The search, once per launch
 
