@@ -17,7 +17,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-3 | stock-minimal | `pp3` (deployed states) | yes |
 | PP-5 | stock-minimal | `pp5`, `pp5fx`, `pp5mo` (in the air over KSC) | no |
 | PP-7 | stock-minimal | `pp7` (effects) | yes |
-| PP-12 | stock-minimal | `pp12burst` (P9 bursts; the dust half dropped, see the spec) | no, not green yet |
+| PP-12 | stock-minimal | `pp12burst` (P9 bursts; the dust half dropped, see the spec) | no |
 | PP-14 | stock-minimal | `pp14` (motion) | yes |
 | PP-2 | modded-compat | `pp2` (stowed, every skin) | yes |
 | PP-4 | modded-compat | `pp4` (deployed states) | yes |

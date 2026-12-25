@@ -11954,7 +11954,7 @@ Left as it is:
 - Moved out 2026-12-23: built and unit tested; the flight that has not shown it yet is one line of FLIGHTS-OWED-BY-FINISHED-FIXES in the live todo. 
 
 - Built: `RecordingOptimizer.SeedRemovedInventoryParts` writes a Removed event at the cut into the second half for each part whose last inventory event before the cut is a removal; a part last placed gets nothing. New cuts only, rows already cut stay as they are. Test: `SplitAtUT_PartsRemovedBeforeTheCut_AreRemovedInTheSecondHalf`.
-- Flight owed: remove a part with EVA construction, fly on through a cut (takeoff to space), watch the replay; log `Seeded N removed part(s) at the cut`.
+- Seen in the game 2026-12-25, EVA-25 `2026-12-25_2003`: `Seeded 1 removed part(s) at the cut`, and both halves' ghosts hide the panel.
 - Cause: `RecordingOptimizer.SeedEvents.cs` (34-47) does not carry InventoryPartRemoved to the second half, which keeps the first snapshot.
 - Proof: test `REC4-2`. Fix (S): seed Removed for each part whose last state is removed. Do not seed Placed blindly: a part whose first event is Placed is hidden.
 
@@ -11967,7 +11967,7 @@ Left as it is:
 - MAP1-5: `RemoveOverlapInstance` calls `RetargetPlanetariumCameraOffDyingGhost` before `Die()`, as the single removal does (GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE, done v12, saw stock's map throw every frame without it).
 - MAP1-1: `HandleCommittedRecordingRemoving` destroys the removed row's copies first; the reindex only forgot them.
 - MAP1-2 (a shifted copy lost its recording) was fixed by PR #3427 (`ShiftIndexKeyedPresence`, OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP).
-- Tests: `OverlapCopyBookkeepingTests`. Owed, a flight: the map focused on an older copy until it ends (FW-31's looped mission).
+- Tests: `OverlapCopyBookkeepingTests`. Seen in the game 2026-12-25, FW-41 `2026-12-25_2009`: the map camera on the older copy goes to the ship as that copy ends.
 
 ---
 
@@ -12020,7 +12020,7 @@ Left as it is:
 - Depots left behind (clean review of the fix, same day): the old pick cut, by luck, the depot left at the stop before a long last stay. Without it a depot recorded past the last dock ran the loop on to its own end: a flight that starts loose was refused (`derivedEnd=3700` for a dock at 3500), and a one-stop route that starts docked at its depot drew the depot over the live one and looped to its end. With a short last stay both were already so. `RouteBackingMission.ComputeDepotLegExcludedIntervalKeys` now cuts the leg of every depot such a route leaves before its last dock, with the two guards of the middle-stop cut (never a line that carries the transport again, never the last dock out of the loop; shared `CutStationLegs`). New builds of a Default start from a depot only: a route from the pad keeps what it recorded, a trimmed start has its own rule, and the auto-exclude of a saved route does not re-derive the cut.
 - Existing routes are not repaired on load: the wrong cut is stored in the route's excluded legs, the cut hop is also missing from its source list (so the freeze of new branches would cut it again), and a repaired route would need its stop cursors re-based. The changelog tells the player to delete the route and create it again.
 - Proof: the recorded rover relay (`rover-relay-c`, hop 61.64 s, stay 61.14 s) with the stay lengthened by 5 s built a loop ending at 227.76 with the last dock at 274.18; it now ends at the dock. The 14 fixture saves that hold docks analyse and build exactly as before (same status, stops, loop span, excluded legs and sources).
-- Owed: a lane. RVR-7 / RVR-9 fly the recorded relay with the short stay; no committed fixture has a last stay longer than its hop.
+- Seen in the game 2026-12-25, RVR-31 `2026-12-25_2013`: one run picks up at B and delivers at A after a last stay longer than its hop.
 
 ---
 
@@ -12264,7 +12264,7 @@ Done 2026-12-22. The conic turns by `BodyFixedShiftFor(body) - ReplayOffsetSecon
 
 ## ~~ABANDONED-STAGE-REALCHUTE-LOADED~~: a LOADED RealChute stage is not read as under chutes [FILED 2026-11-21 from WP11 (`asr-edgefix`); low (RealChute installs only); FIXED 2026-11-22, branch `realchute-parts`; xUnit `RealChuteLiveReadTests`; in-game check OWED]
 
-- Moved out 2026-12-23: built and unit tested; the flight that has not shown it yet is one line of FLIGHTS-OWED-BY-FINISHED-FIXES in the live todo. 
+- Seen in the game 2026-12-25, ASR-11 `2026-12-25_2015`: six open canopies read on the loaded booster, which ends as a predicted touchdown.
 
 `ParachuteProtoModuleRead` read RealChute's `RealChuteModule` from the persisted proto module of an UNLOADED vessel only; the loaded half of `ParachuteDescentLiveReader` read `ModuleParachute` (and its subclass `ModuleEvaChute`). A RealChute stage still loaded when Parsek stopped watching it was predicted to fall and crash.
 

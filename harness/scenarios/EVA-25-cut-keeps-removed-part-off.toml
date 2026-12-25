@@ -35,16 +35,15 @@
 # drifted out of the 7 m reach; shorten the settle. A red before `eva25-panels-off`: nothing about
 # the cut.
 #
-# A GUESS UNTIL THE FIRST FLIGHT: EVA construction by a floating kerbal (stock allows it from its
-# floating idle state; every flown construction lane stood on the ground), and whether Bill's own
-# recording is cut at 70 km too (count 4) or not (count 3).
+# READ ON THE FIRST FLIGHT: a floating kerbal can use EVA construction, and Bill's own recording is
+# cut at 70 km too (count 4).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) no committed lane cuts a recording after a removal;
 # (2) explicit-UT waits; (3) the fall itself, about 100 s at 1x while recording, 5x on the replay;
-# (4)(5) no burn, no b5 coast; (6) every verb refuses at once; (7) count 3..4, tighten on the first
-# flight; (8) operator until flown; (9) owed.
+# (4)(5) no burn, no b5 coast; (6) every verb refuses at once; (7) count exact;
+# (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_2003`, PASS, 262 s wall).
 # =============================================================================
 schema = 1
 id = "EVA-25-cut-keeps-removed-part-off"
@@ -52,7 +51,7 @@ tier = "operator"
 description = "EVA-25 (todo CUT-BRINGS-BACK-REMOVED-PARTS): engineer Bill, recorded, takes two solar panels off the Kerbal X in space, and the ship falls into the atmosphere, where the commit cuts its recording. The cut must restate the second removal on the second half, and on the replay that panel must be off the ghost in both halves."
 instanceProfile = "stock-minimal"
 tags = ["EVA-25", "eva", "eva-construction", "recording-cut", "atmosphere-entry", "ghost-render",
-        "rewind-to-launch", "kerbin", "sandbox", "pending-flight"]
+        "rewind-to-launch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-descent"
@@ -116,8 +115,8 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The ship in two halves, Bill in one piece or two.
-count = { min = 3, max = 4 }
+# The ship and Bill, each cut in two at 70 km.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [

@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM A STATION ROUND MINMUS TO ONE ROUND BOP: ITS THIRD SHIP LEAVES MINMUS TURNED LIKE THE OTHERS, AND A
 # LAUNCH WHOSE WAY IN AT JOOL IS THE FAR ONE CROSSES JOOL'S EDGE WITHOUT A JUMP AND DOCKS WITH THE REAL STATION.
-# AUTHORED 2026-12-25, not flown yet. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-25. Flown dry by `ReplayLaneSpecTests`. GREEN 2026-12-25 on its first flight (`2026-12-25_1839`, 301 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 10 and 11; todo REAIM-LANDING-ARRIVAL-TURN, the list on a station round a
 # moon of the target): a flight with a station round Bop comes in where Bop and that station are in place. Two faults:
@@ -32,7 +32,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-minmus-station-bop-station) from a station round Minmus to one round Bop, looped: its third ship leaves the real station and Kerbin's space cleanly, and the launch whose way in at Jool is the far one crosses the edges of Jool and Bop cleanly and docks with the real station (todo REAIM-LANDING-ARRIVAL-TURN)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-98", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "kerbin", "minmus", "jool", "bop", "map-render"]
+tags = ["FFL-98", "flown", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "kerbin", "minmus", "jool", "bop", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
