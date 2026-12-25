@@ -50,8 +50,9 @@ Science, Kerbal Planetary Base Systems, Mk2 and Mk3 Expansion, OPT, Airplane Plu
 Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
 Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
 Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
-Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies
-and Universal Storage 2 (the packs from TweakScale on part by part, not in a whole flight). Also
+Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies,
+Universal Storage 2, USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal
+Foundries (the packs from TweakScale on part by part, not in a whole flight). Also
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76). Handled in code but not flown: RealChute landings of abandoned stages (lane ASR-11), the
 classic TweakScale, StageRecovery.
