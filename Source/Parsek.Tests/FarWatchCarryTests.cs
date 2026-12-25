@@ -818,7 +818,17 @@ namespace Parsek.Tests
             Assert.True(carry >= 0 && swing > carry && seen > swing);
             string tick = FarWatchSource.Body(ctl, "private void TickSoiCameraSwing()");
             Assert.Contains("if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)", tick);
-            Assert.Contains("FlightGlobals.getMainBody((Vector3d)pivot.position)", tick);
+            // The body the ghost is played back in, as the horizon on screen: a looped ghost's position
+            // lies in the next body's sphere before its recording enters it (FW-40 2026-12-25_1459).
+            Assert.Contains("CelestialBody body = host.WatchedGhostBodyForFarWatch", tick);
+            Assert.DoesNotContain("getMainBody", tick);
+            Assert.DoesNotContain("TryHorizonAt(pivot.position, out", tick);
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            string shown = FarWatchSource.Body(watch, "private void UpdateHorizonProxy(GhostPlaybackState state)");
+            string read = FarWatchSource.Body(watch, "internal CelestialBody WatchedGhostBodyForFarWatch");
+            Assert.Contains("CelestialBody body = ResolveBody(state);", shown);
+            Assert.Contains("ResolveBody(state)", read);
+            Assert.Contains("IsWatchBodyReadingCurrent(", read);
             Assert.Contains("FarWatchCameraCarry.SoiSwingDir(soiSwingFrom, soiSwingTo, t)", tick);
             // The turn starts from the view of the frame before the change, not this frame's.
             Assert.Contains("FarWatchCameraCarry.ToHorizon(soiLastOffset / dist, up, north, east)", tick);
