@@ -137,8 +137,8 @@ namespace Parsek.Tests
             MoonArrivalAim a = Aim(moon, onOrbit, false, out _), b = Aim(moon, powered, false, out string reason);
             Assert.True(b != null, reason);
             double[] turns = Enumerable.Range(-60, 120).Select(i => 3.0 * i).ToArray();
-            Assert.All(turns, psi => Assert.Equal(a.Meets(0.0, psi), b.Meets(0.0, psi)));
-            Assert.Contains(turns, psi => psi != 0.0 && b.Meets(0.0, psi));
+            Assert.All(turns, psi => Assert.Equal(a.InWindow(0.0).Meets(psi), b.InWindow(0.0).Meets(psi)));
+            Assert.Contains(turns, psi => psi != 0.0 && b.InWindow(0.0).Meets(psi));
 
             // The last orbit before the edge says where the ship is there only while it coasts.
             OrbitSegment coast = powered.OrbitSegments[0];
@@ -166,8 +166,8 @@ namespace Parsek.Tests
         {
             MoonArrivalAim aim = Aim(0.55, 12.0);
             double[] turns = Enumerable.Range(-60, 120).Select(i => 3.0 * i).ToArray();
-            Assert.All(turns.Where(psi => aim.Meets(0.0, psi)), psi => Assert.True(aim.Reaches(0.0, psi)));
-            Assert.Contains(turns, psi => aim.Reaches(0.0, psi) && !aim.Meets(0.0, psi));
+            Assert.All(turns.Where(psi => aim.InWindow(0.0).Meets(psi)), psi => Assert.True(aim.InWindow(0.0).Reaches(psi)));
+            Assert.Contains(turns, psi => aim.InWindow(0.0).Reaches(psi) && !aim.InWindow(0.0).Meets(psi));
         }
 
         // catches: a landing on such a moon beside its recorded spot: its ground turns with the clock, not with the path.
@@ -201,14 +201,14 @@ namespace Parsek.Tests
             Assert.Equal(0.0, station.MoonExtraDegrees(double.NaN));
 
             int[] turns = Enumerable.Range(-179, 359).ToArray();
-            Assert.All(turns, psi => Assert.True(path.Meets(0.0, psi)));
-            int right = turns.Count(psi => station.Meets(0.0, psi)), wide = turns.Count(psi => station.Reaches(0.0, psi));
-            Assert.True(station.Meets(0.0, 0.0));
-            Assert.All(turns.Where(psi => station.Meets(0.0, psi)), psi => Assert.True(station.Reaches(0.0, psi)));
+            Assert.All(turns, psi => Assert.True(path.InWindow(0.0).Meets(psi)));
+            int right = turns.Count(psi => station.InWindow(0.0).Meets(psi)), wide = turns.Count(psi => station.InWindow(0.0).Reaches(psi));
+            Assert.True(station.InWindow(0.0).Meets(0.0));
+            Assert.All(turns.Where(psi => station.InWindow(0.0).Meets(psi)), psi => Assert.True(station.InWindow(0.0).Reaches(psi)));
             Assert.InRange(right, 120, 180);
             Assert.InRange(wide, right + 30, 240);
             Assert.False(station.TellsApart.SequenceEqual(path.TellsApart));
-            Assert.Contains("partThere=StaysWithStation", station.Describe(0.0, 25.0));
+            Assert.Contains("partThere=StaysWithStation", station.InWindow(0.0).Describe(25.0));
         }
 
         [Fact]
@@ -227,21 +227,21 @@ namespace Parsek.Tests
             int met = 0;
             for (double psi = -170.0; psi <= 180.0; psi += 10.0)
             {
-                if (psi == 0.0 || !aim.Meets(0.0, psi))
+                if (psi == 0.0 || !aim.InWindow(0.0).Meets(psi))
                     continue;
                 List<OrbitSegment> turned = ship.OrbitSegments.ConvertAll(s => ReaimSegmentAssembler.RotateLanForParkRephase(s, psi));
-                List<OrbitSegment> aimed = aim.PutInto(turned, "ship", 0.0, psi);
+                List<OrbitSegment> aimed = aim.InWindow(0.0).PutInto(turned, "ship", psi);
                 OrbitSegment last = aimed.Last(s => s.bodyName == "Planet");
                 Assert.Equal(Crossing, last.endUT);
                 double c = Math.Cos(psi * Degree), n = Math.Sin(psi * Degree);
                 var want = new Vector3d(c * recorded.x - n * recorded.y, n * recorded.x + c * recorded.y, recorded.z);
                 Assert.InRange((Edge(last, aim.ClockDegrees(psi)) - want).magnitude, 0.0, 1.0);
-                Assert.Same(turned, aim.PutInto(turned, "somebody else", 0.0, psi));
+                Assert.Same(turned, aim.InWindow(0.0).PutInto(turned, "somebody else", psi));
                 met++;
             }
             Assert.InRange(met, 5, 36);
-            Assert.False(aim.Meets(0.0, double.NaN));
-            Assert.Same(ship, aim.TrajectoryOf(ship, 0.0, 0.0));
+            Assert.False(aim.InWindow(0.0).Meets(double.NaN));
+            Assert.Same(ship, aim.InWindow(0.0).TrajectoryOf(ship, 0.0));
         }
 
         // A moon and its own moon, whose round is 1 / 18.36 of the outer one's (Tal's is about 1 / 20 of Wal's).
@@ -272,7 +272,9 @@ namespace Parsek.Tests
                     for (double other = later - Math.Floor((later - shift) / step) * step; other < shift + lap - 1e-3; other += step)
                         Assert.True(off <= Math.Abs(Off(other, outer, psi)) + 1e-3, $"shift={shift} psi={psi}: {other - later} s later is nearer");
                     Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(both.ClockDegrees(shift, psi) - later / lap * 360.0)), 0.0, 1e-6);
-                    Assert.Equal(inner.MoonExtraDegrees(psi), both.MoonExtraDegrees(psi));
+                    TurnedBodies turned = both.InWindow(shift).BodiesAt("Planet", psi);
+                    Assert.Equal((inner.MoonName, inner.MoonExtraDegrees(psi)), (turned.Moon, turned.MoonExtraDegrees));
+                    Assert.Equal((outer.MoonName, 0.0), (turned.OuterMoon, turned.OuterExtraDegrees));
                 }
 
             double Off(double later, MoonArrivalAim moon, double psi)

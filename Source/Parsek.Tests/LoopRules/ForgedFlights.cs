@@ -214,6 +214,7 @@ namespace Parsek.Tests.LoopRules
             Add("mun-long-stay-and-back", "long-wait", () => S(Pad(), Down("Mun", 432000.0), Down("Kerbin")));
 
             AddExamples();
+            AddTours();
         }
     }
 }

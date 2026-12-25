@@ -337,7 +337,8 @@ namespace Parsek
             double earliest = LadderEarliest(searchFrom);
             long first = LadderFirstStep(earliest, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
             long k = first;
-            for (int misses = 0; k < first + OverheadStepsPerSearch && misses < OverheadMissesPerSearch; k++)
+            long last = first + ((ladder.Overhead as MoonTurn)?.StepsPerSearch ?? OverheadStepsPerSearch);
+            for (int misses = 0; k < last && misses < OverheadMissesPerSearch; k++)
             {
                 if (!LadderStrictWithin(StationLadderGrid.Origin, k, 0.0, null, firstLeg: true))
                     continue;
@@ -399,7 +400,7 @@ namespace Parsek
             aim = default;
             if (moon == null || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
                 return false;
-            aim = (launch.Meeting as MoonMeeting.MetLaunch)?.Aim ?? new MoonLaunch(launch.LaunchUT - ladder.OriginGridUT0);
+            aim = (launch.Meeting as MoonMeeting.MetLaunch)?.Aim ?? new MoonLaunch(launch.LaunchUT - ladder.UT0);
             return true;
         }
 

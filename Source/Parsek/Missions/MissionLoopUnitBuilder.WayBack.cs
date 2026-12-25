@@ -136,8 +136,18 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, out StationLockFocus next, out StationLockResult reading)
         {
-            reading = default;
             next = StationNextLock.FocusFor(mission, trip);
+            return ReadLaterStation(mission, next, tree, memberWindowByIndex, committed, bodyInfo, out reading);
+        }
+
+        // The same for any later dock of the flight at a station in orbit: it is read, remembered for the
+        // signature and holds the route while it is not in its place.
+        private static bool ReadLaterStation(
+            Mission mission, in StationLockFocus next, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, out StationLockResult reading)
+        {
+            reading = default;
             if (!next.IsSet)
                 return false;
             reading = StationNextLock.Read(
