@@ -342,6 +342,11 @@ namespace Parsek
                 return;
             }
 
+            // A ghost that stands at one recorded instant (a ship held docked stands at its dock, which is
+            // such an event) has nothing to correlate: one line, not one a frame for as long as it stands.
+            if (currentUT == state.lastEmittedUT && state.lastTracedEventUT == mostRecentEventUT)
+                return;
+
             bool hadPrevEmit = !double.IsNaN(state.lastEmittedUT);
             float deltaMeters = 0f;
             float deltaSpeedMps = 0f;

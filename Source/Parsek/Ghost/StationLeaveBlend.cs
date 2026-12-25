@@ -35,17 +35,77 @@ namespace Parsek
             if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count
                 || sections[sectionIndex].referenceFrame != ReferenceFrame.Relative)
                 return false;
-            int last = sectionIndex, first = sectionIndex;
+            int last = sectionIndex;
             for (int next = last; next >= 0; next = NextBeside(sections, last, 1, recordings))
                 last = next;
             if (last + 1 >= sections.Count || sections[last + 1].referenceFrame == ReferenceFrame.Relative)
                 return false;
-            for (int before = first; before >= 0; before = NextBeside(sections, first, -1, recordings))
-                first = before;
+            int first = FirstBeside(sections, sectionIndex, recordings);
             endUT = sections[last].endUT;
             startUT = Math.Max(sections[first].startUT,
                 Math.Min(LastInstantClose(sections, first, last), endUT - LoopStationAnchor.MinHandOverSeconds));
             return endUT > startUT;
+        }
+
+        /// <summary>When the stretch beside one station that Relative section <paramref name="sectionIndex"/>
+        /// belongs to begins. Pure.</summary>
+        internal static double StretchStartUT(
+            IReadOnlyList<TrackSection> sections, int sectionIndex, IReadOnlyDictionary<string, Recording> recordings)
+            => sections[FirstBeside(sections, sectionIndex, recordings)].startUT;
+
+        /// <summary>The samples of the ship's own path that place it at <paramref name="ut"/> in Relative section
+        /// <paramref name="k"/>: the section's own where they reach, else the two on either side of the section's
+        /// edge (written to <paramref name="pair"/>), since a coasting ship is sampled seconds apart, a section can
+        /// end long after its last sample, and one a frame long holds a single one. Null when there are not two. Pure.</summary>
+        internal static List<TrajectoryPoint> OwnSamplesAt(
+            IReadOnlyList<TrackSection> sections, int k, double ut, List<TrajectoryPoint> pair)
+        {
+            List<TrajectoryPoint> own = sections[k].bodyFixedFrames;
+            if (own == null || own.Count == 0)
+                return null;
+            bool past = ut > own[own.Count - 1].ut;
+            if (own.Count >= 2 && !past && ut >= own[0].ut)
+                return own;
+            TrajectoryPoint edge = past ? own[own.Count - 1] : own[0];
+            int step = past ? 1 : -1;
+            if (TryFirstSampleBeyond(sections, k, step, edge, out TrajectoryPoint other)
+                || (own.Count < 2 && TryFirstSampleBeyond(sections, k, step = -step, edge, out other)))
+            {
+                pair.Clear();
+                pair.Add(step > 0 ? edge : other);
+                pair.Add(step > 0 ? other : edge);
+                return pair;
+            }
+            return own.Count >= 2 ? own : null;
+        }
+
+        // The sample nearest to edge in the section that section k touches on that side.
+        private static bool TryFirstSampleBeyond(
+            IReadOnlyList<TrackSection> sections, int k, int step, TrajectoryPoint edge, out TrajectoryPoint sample)
+        {
+            sample = default(TrajectoryPoint);
+            int j = k + step;
+            if (j < 0 || j >= sections.Count
+                || Math.Abs(step > 0 ? sections[j].startUT - sections[k].endUT : sections[k].startUT - sections[j].endUT)
+                    > LoopStationAnchor.RunGapToleranceSeconds)
+                return false;
+            List<TrajectoryPoint> samples = sections[j].referenceFrame == ReferenceFrame.Relative ? sections[j].bodyFixedFrames
+                : sections[j].referenceFrame == ReferenceFrame.Absolute ? sections[j].frames : null;
+            for (int i = step > 0 ? 0 : (samples?.Count ?? 0) - 1; samples != null && i >= 0 && i < samples.Count; i += step)
+                if ((samples[i].ut - edge.ut) * step > 1e-6)
+                {
+                    sample = samples[i];
+                    return string.Equals(sample.bodyName, edge.bodyName, StringComparison.Ordinal);
+                }
+            return false;
+        }
+
+        private static int FirstBeside(
+            IReadOnlyList<TrackSection> sections, int first, IReadOnlyDictionary<string, Recording> recordings)
+        {
+            for (int before = first; before >= 0; before = NextBeside(sections, first, -1, recordings))
+                first = before;
+            return first;
         }
 
         /// <summary>How far the anchor stands on the live station at <paramref name="ut"/>: 1 up to
