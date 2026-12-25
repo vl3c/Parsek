@@ -37,7 +37,7 @@ namespace Parsek.Tests.LoopRules
         private static Stop[] Shape(string shape)
         {
             Stop a = Stop.Station("A", "Mun", 20e3), low = Stop.Orbit("Mun", 60e3, 2.3), down = Stop.Ground("Mun", 0.0, 20.0, 3600.0),
-                b = Stop.Station("B", "Mun", 200e3), kerbinLow = Stop.Orbit("Kerbin", 100e3, 2.3), kerbinDown = Stop.Ground("Kerbin", 0.0, 60.0, 3600.0);
+                b = Stop.Station("B", "Mun", 200e3), ground = Stop.AtBase("Base", "Mun", 0.0, 20.0), kerbinLow = Stop.Orbit("Kerbin", 100e3, 2.3), kerbinDown = Stop.Ground("Kerbin", 0.0, 60.0, 3600.0);
             switch (shape)
             {
                 case "level": return new[] { a, low, down, low, b };
@@ -56,6 +56,13 @@ namespace Parsek.Tests.LoopRules
                 case "both-tilted":
                     Stop slant = Stop.Orbit("Kerbin", 100e3, 2.3, 10.0);
                     return new[] { Stop.Station("A", "Kerbin", 150e3, 10.0), slant, Stop.Ground("Kerbin", 0.0, 60.0, 3600.0), slant, Stop.Station("B", "Kerbin", 300e3, 10.0) };
+                case "back": return new[] { a, low, ground, low, Stop.Again("A") };
+                case "back-tilted": return new[] { Stop.Station("A", "Mun", 20e3, 10.0), Stop.Orbit("Mun", 60e3, 2.3, 10.0), Stop.AtBase("Base", "Mun", 5.0, 20.0), Stop.Orbit("Mun", 60e3, 2.3, 10.0), Stop.Again("A") };
+                case "back-stretched": return new[] { Stop.Station("A", "Mun", 20e3, double.NaN, 0.2), ground, Stop.Again("A") };
+                case "back-stretched-a-hair": return new[] { Stop.Station("A", "Mun", 20e3, double.NaN, 0.004), ground, Stop.Again("A") };
+                case "back-twice": return new[] { a, low, ground, low, Stop.Again("A"), low, Stop.AgainAtBase("Base"), low, Stop.Again("A") };
+                case "back-and-down": return new[] { a, low, ground, low, Stop.Again("A"), low, down };
+                case "back-and-on": return new[] { a, low, ground, low, Stop.Again("A"), low, b };
                 case "three": return new[] { a, low, b, low, down, low, Stop.Station("C", "Mun", 300e3) };
                 default: throw new ArgumentException(shape);
             }
@@ -109,6 +116,51 @@ namespace Parsek.Tests.LoopRules
                 if (i > 0)
                     Assert.InRange(at[i].UT - at[i - 1].UT, 0.0, f.Unit.SpanEndUT - f.Unit.SpanStartUT + landingWait + 6.0 * low.PeriodSeconds);
             }
+        }
+
+        // catches: a loop or route back to the station it left that runs back to back (its dock was up to 492 km off) or
+        // waits for whole turns of the ground (a route left every 431 Kerbin days): one pass of the station over the
+        // recorded ground repeats the whole flight, so every launch leaves, lands and docks in place, without a wait.
+        [Theory]
+        [InlineData("back", false, true)]
+        [InlineData("back", true, true)]
+        [InlineData("back-tilted", false, false)]
+        [InlineData("back-stretched", false, false)]
+        [InlineData("back-stretched", true, false)]
+        [InlineData("back-stretched-a-hair", false, false)]
+        [InlineData("back-twice", false, true)]
+        [InlineData("back-twice", true, true)]
+        [InlineData("back-and-down", false, true)]
+        public void BackToTheStationItLeft_EveryLaunchRepeatsTheFlight(string shape, bool route, bool onEveryPass)
+        {
+            LoopFlight f = Fly(shape, route);
+            Assert.Contains(log, l => l.Contains("method=ground-between-stations"));
+            var grid = Assert.IsType<SameStationLaunch>(f.Unit.RelaunchSchedule.LadderGrid);
+            AssertAllInPlace(RuleAudit.Run(f, 5));
+            List<LaunchTable.Launch> at = LaunchTable.First(f.Unit, 7);
+            double span = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
+            for (int i = 1; i < at.Count; i++)
+                Assert.InRange(at[i].UT - at[i - 1].UT, span - 1.0, span + (onEveryPass ? grid.PeriodSeconds + 1.0 : 50.0 * 21549.425));
+        }
+
+        // catches: a flight that calls at the station it left once more before it goes on to another one, timed by
+        // neither (both docks were up to 780 km off).
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void BackToTheStationItLeftAndOnToAnother_MeetsAllThree(bool route)
+        {
+            LoopFlight f = Fly("back-and-on", route);
+            Assert.Contains(log, l => l.Contains("method=ground-between-stations"));
+            Assert.NotNull(LowOrbitOf(f));
+            AssertAllInPlace(RuleAudit.Run(f, 6));
+        }
+
+        private static void AssertAllInPlace(AuditResult audit)
+        {
+            foreach (LoopEventKind kind in new[] { LoopEventKind.Undock, LoopEventKind.Landing, LoopEventKind.Liftoff, LoopEventKind.Dock })
+                Assert.True(audit.Worst(kind) < 1.0, kind + "\n" + audit.Table());
+            Assert.True(audit.WorstJump < 5.0, audit.Table());
         }
 
         // catches: a station on a tilted or stretched orbit met off its place: the ship stands on the ground until it

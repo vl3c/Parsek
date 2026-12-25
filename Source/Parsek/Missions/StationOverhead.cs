@@ -231,7 +231,7 @@ namespace Parsek
                 ? leftover : double.NaN;
 
         // Early or late by no more than the station may be.
-        private bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
+        internal bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
 
         /// <summary>The launch near step <paramref name="step"/> at which the station stands right on the turned
         /// place: a slightly stretched orbit passes it some seconds off the even steps. False when it passes too far

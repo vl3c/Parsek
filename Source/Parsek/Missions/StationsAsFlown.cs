@@ -75,7 +75,7 @@ namespace Parsek
             betweenStations = trip != null;
             if (trip != null)
             {
-                AddDock(trip.DestinationFocus);
+                AddDock(trip.LockFocus);
                 AddUndock(trip);
                 AddDock(trip.NextFocus);
                 for (int i = trip.WayOnIndex; i >= 0 && i < trip.Stops.Count; i++)
