@@ -1527,7 +1527,7 @@ PP-65 (run `2026-12-25_0424`, 28 cases: 22 pass, no warn, no fail, 6 not lit; `I
 
 PP-65 again with the fix (run `2026-12-25_0510`, green, 28 cases: 24 pass, 4 fail): the micro satellite's MonoPropellant and Ion engines, at full and low throttle, showed no flame on the ghost; its LiquidFuel engine matched.
 
-- Its config carries three EFFECTS nodes, one per engine. Stock loads each of them into the part's one list (`PartLoader` calls `Part.LoadEffects` per node); the ghost read the first alone, so an engine whose effect sits in a later node had none. FIXED (`EngineFxBuilder.ReadEffectsNode`: every EFFECTS node of the part, merged as stock merges them; engines, RCS and the Waterfall fallback read it). No other part of the four packs has more than one. Tests: `EngineFxBuilderTests`.
+- Its config carries three EFFECTS nodes, one per engine. Stock loads each of them into the part's one list (`PartLoader` calls `Part.LoadEffects` per node); the ghost read the first alone, so an engine whose effect sits in a later node had none. FIXED (`PristinePartFxResolver.ReadEffectsNode`: every EFFECTS node of the part, merged as stock merges them; engines, RCS and the Waterfall fallback read it). No other part of the four packs has more than one. Tests: `EngineFxBuilderTests`.
 
 PP-64 green (run `2026-12-25_0516`, 98 cases: 92 pass, 6 warn), the film of every warn looked at, nothing to fix: the four parts of run `2026-12-25_0412` (the accelerometer wedge with both doors) and `USACDMedium` (time measures; a cover that flicks open and shut between two pictures). The films match frame for frame.
 

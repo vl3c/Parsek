@@ -192,7 +192,7 @@ namespace Parsek
                     continue;
                 }
 
-                ConfigNode effectsNode = EngineFxBuilder.ReadEffectsNode(partConfig);
+                ConfigNode effectsNode = PristinePartFxResolver.ReadEffectsNode(partConfig);
 
                 // Determine the running effect name from the module.
                 // ModuleRCSFX exposes runningEffectName; base ModuleRCS defaults to "running".

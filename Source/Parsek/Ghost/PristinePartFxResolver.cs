@@ -115,6 +115,59 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A part's effects as one EFFECTS node. A part may carry several (Universal Storage's
+        /// advanced micro satellite has one per engine) and stock loads each in turn into one list
+        /// (PartLoader calls Part.LoadEffects per node; EffectList.LoadEffect loads an effect of a
+        /// group and type it already has, and of the same instance name when one is given, over the
+        /// earlier one). A part with a single node gets that node back, not a copy.
+        /// </summary>
+        internal static ConfigNode ReadEffectsNode(ConfigNode partConfig)
+        {
+            ConfigNode[] effectsNodes = partConfig?.GetNodes("EFFECTS");
+            if (effectsNodes == null || effectsNodes.Length == 0)
+                return null;
+            if (effectsNodes.Length == 1)
+                return effectsNodes[0];
+
+            var merged = new ConfigNode("EFFECTS");
+            for (int n = 0; n < effectsNodes.Length; n++)
+            {
+                ConfigNode[] groups = effectsNodes[n].GetNodes();
+                for (int g = 0; g < groups.Length; g++)
+                {
+                    ConfigNode target = merged.GetNode(groups[g].name);
+                    if (target == null)
+                    {
+                        merged.AddNode(groups[g].CreateCopy());
+                        continue;
+                    }
+
+                    ConfigNode[] effects = groups[g].GetNodes();
+                    for (int e = 0; e < effects.Length; e++)
+                    {
+                        ConfigNode earlier = FindEffectOfSameIdentity(target, effects[e]);
+                        if (earlier != null)
+                            target.nodes.Remove(earlier);
+                        target.AddNode(effects[e].CreateCopy());
+                    }
+                }
+            }
+            return merged;
+        }
+
+        private static ConfigNode FindEffectOfSameIdentity(ConfigNode group, ConfigNode effect)
+        {
+            string instanceName = effect.GetValue("name");
+            ConfigNode[] candidates = group.GetNodes(effect.name);
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                if (instanceName == null || candidates[i].GetValue("name") == instanceName)
+                    return candidates[i];
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Pure extraction: locates the PART node matching the runtime part name
         /// (KSP converts underscores to dots at compile time, so disk names are matched
         /// via diskName.Replace('_','.')) and pulls the FX-relevant pieces.
@@ -138,7 +191,7 @@ namespace Parsek
             }
 
             data.Found = true;
-            data.EffectsNode = EngineFxBuilder.ReadEffectsNode(match);
+            data.EffectsNode = ReadEffectsNode(match);
 
             ExtractModuleEffectNames(match, data);
 

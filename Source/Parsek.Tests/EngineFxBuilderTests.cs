@@ -103,7 +103,7 @@ namespace Parsek.Tests
             ConfigNode part = PartWithThreeEffectsNodes();
             string before = part.ToString();
 
-            ConfigNode effects = EngineFxBuilder.ReadEffectsNode(part);
+            ConfigNode effects = PristinePartFxResolver.ReadEffectsNode(part);
 
             Assert.Equal(
                 new[] { "liquidFuelRunning", "flameout", "monopropFuelRunning", "IonPlume" },
@@ -116,7 +116,7 @@ namespace Parsek.Tests
         [Fact]
         public void ReadEffectsNode_AnEffectGivenTwice_KeepsTheLaterOneAsStockDoes()
         {
-            ConfigNode flameout = EngineFxBuilder.ReadEffectsNode(PartWithThreeEffectsNodes()).GetNode("flameout");
+            ConfigNode flameout = PristinePartFxResolver.ReadEffectsNode(PartWithThreeEffectsNodes()).GetNode("flameout");
 
             Assert.Equal("second", Assert.Single(flameout.GetNodes("PREFAB_PARTICLE")).GetValue("prefabName"));
             Assert.Equal("first", Assert.Single(flameout.GetNodes("AUDIO")).GetValue("clip"));
@@ -149,19 +149,19 @@ namespace Parsek.Tests
     }
 }").GetNode("PART");
 
-            Assert.Equal(2, EngineFxBuilder.ReadEffectsNode(part).GetNode("running").CountNodes);
+            Assert.Equal(2, PristinePartFxResolver.ReadEffectsNode(part).GetNode("running").CountNodes);
         }
 
         [Fact]
         public void ReadEffectsNode_OneNodeOrNone_ReadsAsBefore()
         {
             var part = new ConfigNode("PART");
-            Assert.Null(EngineFxBuilder.ReadEffectsNode(null));
-            Assert.Null(EngineFxBuilder.ReadEffectsNode(part));
+            Assert.Null(PristinePartFxResolver.ReadEffectsNode(null));
+            Assert.Null(PristinePartFxResolver.ReadEffectsNode(part));
 
             var effects = new ConfigNode("EFFECTS");
             part.AddNode(effects);
-            Assert.Same(effects, EngineFxBuilder.ReadEffectsNode(part));
+            Assert.Same(effects, PristinePartFxResolver.ReadEffectsNode(part));
         }
 
         [Fact]
