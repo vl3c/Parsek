@@ -863,15 +863,17 @@ namespace Parsek
             launch = asRecorded;
             LaunchPlanRequest asExtracted = request;
             TimeToTheStationAtTheTarget(ref request);
-            // Where one of two stations is met, the last one is: the wait docked at the first only takes a flight
+            // Where one of two stations alone is met, the last one is: the wait docked at the first only takes a flight
             // that would meet neither.
-            bool toTheLast = DocksAtItsMoonToo(request)
+            bool toBoth = ReadStationAtItsMoon(ref request) && MeetsBothStations(ref request, asRecorded, out launch);
+            bool toTheLast = !toBoth && DocksAtItsMoonToo(request)
                 && MeetsThePlaceAtItsMoon(LaunchPlanner.Choose(LaunchMethods, asExtracted, asRecorded, false));
-            if (request.MoonPastTheStation != null)
+            if (!toBoth && request.MoonPastTheStation != null)
                 StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
-            if (!toTheLast)
+            if (!toBoth && !toTheLast)
                 launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
-            if (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch)))
+            if (!toBoth && (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch))
+                || (request.MoonBeforeTheStation != null && !MeetsBothInOneTurn(ref request, launch))))
             {
                 request = asExtracted;
                 launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
@@ -1180,6 +1182,8 @@ namespace Parsek
                 secondWait: docked == null ? null : new GhostPlaybackLogic.SecondWaitAtTarget(
                     docked.LeaveUT, docked.ShipRecordingId, docked.StayOrbit, docked.ReadShare,
                     window => docked.WaitSeconds(
+                        plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg),
+                    window => docked.MissesThePlace(
                         plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg)));
         }
 

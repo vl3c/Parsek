@@ -288,8 +288,10 @@ namespace Parsek
         /// <summary>How the orbit <paramref name="segment"/> turns with the planet: as the path of a loop
         /// that turns whole does, with the ground on a way down after changed laps, null for every other
         /// orbit. Pure.</summary>
+        // At its very end the ship is on it still, where the turn may have changed for what comes after.
         internal LoopPathTurn ConicTurn(in OrbitSegment segment)
-            => PathTurn?.At(DrawnUT > segment.startUT && DrawnUT <= segment.endUT ? DrawnUT : segment.startUT) ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
+            => PathTurn?.At(DrawnUT > segment.startUT && DrawnUT <= segment.endUT
+                ? Math.Max(segment.startUT, Math.Min(DrawnUT, segment.endUT - 2.0 * LoopPathTurn.JustBeforeSeconds)) : segment.startUT) ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
 
         /// <summary>
         /// This placement for the orbits on both sides of a leg that begins at <paramref name="legStartUT"/>:

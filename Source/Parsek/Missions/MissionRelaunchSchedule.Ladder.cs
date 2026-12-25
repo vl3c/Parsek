@@ -401,7 +401,7 @@ namespace Parsek
             aim = default;
             if (moon == null || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
                 return false;
-            aim = (launch.Meeting as MoonMeeting.MetLaunch)?.Aim ?? new MoonLaunch(launch.LaunchUT - ladder.UT0);
+            aim = launch.Meeting?.OfTheMoon ?? new MoonLaunch(launch.LaunchUT - ladder.UT0);
             return true;
         }
 

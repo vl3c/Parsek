@@ -79,6 +79,10 @@ namespace Parsek
         // Shorter than this a ship neither waits nor coasts longer.
         private const double SameTimeSeconds = 1e-3;
         private const double TwoPi = 2.0 * Math.PI;
+        // A wait that hangs on when the ship is at the moon is settled to this. The moon's mean turn is in every step, so
+        // what is left is only by how much it runs ahead of that on a stretched or tilted orbit.
+        private const double SettledSeconds = 1e-6;
+        private const int SettleSteps = 32;
 
         private readonly bool isHome;
         private readonly PlanetTie tie;
@@ -101,8 +105,9 @@ namespace Parsek
         internal PlanetTie Tie => tie;
 
         /// <summary>The recorded instant at which the path goes over from the planet's end to the moon's turn, or
-        /// back.</summary>
-        internal double TurnsAtUT => lowOrbit?.LeaveUT ?? moon.Bends.JointUTOf(isHome ? MoonLeg.Home : MoonLeg.Out);
+        /// back. What was recorded where an aimed coast ends has the turn that coast brings the ship to.</summary>
+        internal double TurnsAtUT
+            => lowOrbit?.LeaveUT ?? (isHome ? moon.Bends.JointUTOf(MoonLeg.Home) - LoopPathTurn.JustBeforeSeconds : moon.Bends.JointUTOf(MoonLeg.Out));
 
         /// <summary>The recorded instant the clock first changes at on this way.</summary>
         internal double ChangesFromUT => lowOrbit?.LeaveUT ?? bends[0].HoldUT;
@@ -119,7 +124,7 @@ namespace Parsek
             MoonLeg leg = isHome ? MoonLeg.Home : MoonLeg.Out;
             double shortest = double.PositiveInfinity;
             for (int i = 0; moon.Bends != null && i < moon.Bends.All.Count; i++)
-                if (moon.Bends.All[i].Leg == leg)
+                if (moon.Bends.All[i].Leg == leg && lowOrbit?.BodyName != moon.Bends.All[i].Moon)
                 {
                     bends.Add(moon.Bends.All[i]);
                     shortest = Math.Min(shortest, moon.Bends.All[i].EndUT - moon.Bends.All[i].StartUT);
@@ -140,6 +145,49 @@ namespace Parsek
             reason = aimedAlready ? "the ship is aimed at the moon before it leaves the low orbit"
                 : lowOrbit == null && way.bends.Count == 0 ? "the coast to the moon is not aimed" : null;
             return reason == null ? way : null;
+        }
+
+        /// <summary>
+        /// The way of a launch that is at its station of the planet <paramref name="offsetSeconds"/> later than recorded,
+        /// where that time is given and the one at the moon, <paramref name="atTheMoonSeconds"/>, follows from it.
+        /// False when it cannot be flown. Pure.
+        /// </summary>
+        internal bool TryFlyFromStation(double offsetSeconds, out double atTheMoonSeconds, out FlownWay flown)
+        {
+            flown = default;
+            atTheMoonSeconds = offsetSeconds;
+            if (lowOrbit == null)
+                return TryFlyStraightFromStation(offsetSeconds, ref atTheMoonSeconds, out flown);
+            // The moon goes on while the ship waits, faster than the ship when that waits in a very high orbit.
+            double seconds = 0.0, moonRate = moon.MeanTurnRate - tie.TurnRate;
+            for (int i = 0; i < SettleSteps; i++)
+            {
+                double last = seconds;
+                seconds = lowOrbit.SecondsFor(Ahead(atTheMoonSeconds) - moonRate * seconds, moonRate);
+                atTheMoonSeconds = isHome ? offsetSeconds - seconds : offsetSeconds + seconds;
+                if (Math.Abs(seconds - last) < SettledSeconds)
+                    return !(seconds > SameTimeSeconds) || lowOrbit.TryMake(seconds, Ahead(atTheMoonSeconds), out flown.Wait);
+            }
+            return false;
+        }
+
+        // As TryFlyStraight, from the other end. When it is at the moon goes with the length of the coast, and with that how
+        // far the moon's ground has turned: what the ship's speed steps by at the edge counts as a burn too.
+        private bool TryFlyStraightFromStation(double offsetSeconds, ref double atTheMoonSeconds, out FlownWay flown)
+        {
+            flown = default;
+            double least = double.PositiveInfinity;
+            for (int i = -StretchSteps; i <= StretchSteps; i++)
+            {
+                double extra = mostExtraSeconds == 0.0 ? 0.0 : i * mostExtraSeconds / StretchSteps, at = isHome ? offsetSeconds - extra : offsetSeconds + extra;
+                if (TryCoast(at, extra, SideTurn(at, extra), out MoonLaunch.Way way, out double burn, true) && burn < least)
+                {
+                    least = burn;
+                    atTheMoonSeconds = at;
+                    flown.Way = way;
+                }
+            }
+            return least < double.PositiveInfinity;
         }
 
         private double TieTurn(double offsetSeconds) => tie.TurnRate * offsetSeconds;
@@ -182,13 +230,15 @@ namespace Parsek
         {
             flown = default;
             double ahead = Ahead(offsetSeconds);
+            if (!tie.IsStation)
+                return lowOrbit.TryWaitForGround(ahead, tie.TurnRate, SameTimeSeconds, out flown.Wait);
             double seconds = lowOrbit.SecondsFor(ahead, tie.TurnRate);
             double lap = TwoPi / Math.Abs(lowOrbit.Rate - tie.TurnRate);
-            for (int laps = 0; laps <= (tie.IsStation ? MostExtraLaps : 0); laps++, seconds += lap)
+            for (int laps = 0; laps <= MostExtraLaps; laps++, seconds += lap)
             {
-                double late = tie.IsStation ? SecondsToStation(offsetSeconds, seconds) : 0.0;
+                double late = SecondsToStation(offsetSeconds, seconds);
                 // The last digits of the station's lap: no coast is aimed again for them.
-                if (tie.IsStation && tie.LapSeconds - late < SameTimeSeconds)
+                if (tie.LapSeconds - late < SameTimeSeconds)
                     late = 0.0;
                 if (!TryStretch(offsetSeconds, late, out MoonLaunch.Way way))
                     continue;
@@ -248,7 +298,7 @@ namespace Parsek
                 || TryCoast(offsetSeconds, late <= -early ? early : late, 0.0, out way, out _);
         }
 
-        private bool TryCoast(double offsetSeconds, double extraSeconds, double sideTurn, out MoonLaunch.Way way, out double burn)
+        private bool TryCoast(double offsetSeconds, double extraSeconds, double sideTurn, out MoonLaunch.Way way, out double burn, bool withEdgeStep = false)
         {
             burn = 0.0;
             way = new MoonLaunch.Way(extraSeconds, sideTurn);
@@ -258,7 +308,7 @@ namespace Parsek
             {
                 if (!moon.TryAimOne(bend, offsetSeconds, way, out MoonBend.Aim aim))
                     return false;
-                burn += aim.BurnMetersPerSecond;
+                burn += aim.BurnMetersPerSecond + (withEdgeStep ? aim.EdgeStep * bend.EdgeSpeed : 0.0);
             }
             return true;
         }

@@ -63,6 +63,8 @@ namespace Parsek
             OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock, out string amber)
         {
             amber = null;
+            if (request.MoonBeforeTheStation != null)
+                return DecidePastAMoonToItsStation(unit, hold, request, outcome, ref plan, out clock);
             string held = destination.Constraints != null && destination.Constraints.Count == 1 ? destination.Constraints[0].BodyName : null;
             StationLockResult station = MoonStationLock.Read(held, unit.RecordedArrivalUT, request.Tree,
                 MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
@@ -72,7 +74,7 @@ namespace Parsek
             string without = null;
             if (dock.PeriodSeconds > 0.0)
             {
-                without = DecideMoonArrival(unit, hold, dock, request, outcome, ref plan, out clock);
+                without = DecideMoonArrival(unit, hold, dock, true, request, outcome, ref plan, out clock);
                 if (without == null)
                 {
                     LogMoonStation(request.Mission, station, "timed: every launch takes a turn that has it at the dock");
@@ -85,12 +87,38 @@ namespace Parsek
             else if (station.HaveCandidate)
                 without = station.Reason ?? station.State.ToString();
             string decline = DecideMoonArrival(
-                unit, hold, default(LandingTurnHold.PlaceAtMoon), request, outcome, ref plan, out clock);
+                unit, hold, default(LandingTurnHold.PlaceAtMoon), false, request, outcome, ref plan, out clock);
             if (without != null)
                 LogMoonStation(request.Mission, station, "not timed: " + without);
             if (destination.MoonStation.HasValue)
                 amber = "station round '" + held + "': " + (without ?? "the flight does not dock with it") + "; the launches wait for the moon alone";
             return decline;
+        }
+
+        // The station round the planet comes round in its own lap, and has to be where the turned way leads after the moon: a
+        // place on a clock of its own, like the ground of a moon that turns by itself.
+        private static string DecidePastAMoonToItsStation(
+            OrbitArrivalTurn.LandingEligibilityInputs unit, in ArrivalHoldPlanner.ArrivalHoldResult hold, in LaunchPlanRequest request,
+            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
+        {
+            clock = default(ClockOfTheTurn);
+            StationLockResult read = request.TargetStation;
+            StationLap lap = LapToTurnTo(request, read, true);
+            if (read.Match.Class != StationOrbitClass.Match || !(lap?.MissShare <= StationLap.MaxMissShare))
+                return OrbitArrivalTurn.ReasonStationOffTheTurn;
+            if (!LandingTurnHold.GroundComesRound(request.Bodies.OrbitPeriod(request.MoonBeforeTheStation), read.Match.PeriodSeconds))
+                return OrbitArrivalTurn.ReasonStationTooSlow;
+            HashSet<string> station = RecordingsOf(read.Candidate.StationPid, read.Candidate.StationGuid, request.Committed);
+            unit.IsBesideItsStation = BesideTheStation(read.Candidate.StationPid, station);
+            string decline = DecideMoonArrival(unit, hold, new LandingTurnHold.PlaceAtMoon
+            {
+                PeriodSeconds = read.Match.PeriodSeconds, AheadSeconds = read.Match.BiasSeconds, DegreesOf = lap.ClockDegrees,
+            }, false, request, outcome, ref plan, out clock);
+            if (decline != null)
+                return decline;
+            ArriveAt(read, lap, station, ref plan);
+            plan.MeetsItsMoonFirst = true;
+            return null;
         }
 
         private static void LogMoonStation(Mission mission, in StationLockResult station, string what)
@@ -104,9 +132,10 @@ namespace Parsek
                 $"lap={station.Match.PeriodSeconds.ToString("F1", ic)}s ahead={station.Match.BiasSeconds.ToString("F1", ic)}s)", 60.0);
         }
 
+        // station: what has to be in place beside the moon; toStation: it goes round that moon, else round the planet.
         private static string DecideMoonArrival(
             in OrbitArrivalTurn.LandingEligibilityInputs unit, in ArrivalHoldPlanner.ArrivalHoldResult hold,
-            in LandingTurnHold.PlaceAtMoon station, in LaunchPlanRequest request,
+            in LandingTurnHold.PlaceAtMoon station, bool toStation, in LaunchPlanRequest request,
             OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
         {
             IMoonAim aimed = null;
@@ -117,7 +146,6 @@ namespace Parsek
             IReadOnlyCollection<int> memberIndices = request.MemberIndices;
             IBodyInfo bodies = request.Bodies;
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = request.MemberWindowByIndex;
-            bool toStation = station.PeriodSeconds != 0.0;
             uint transferShip = unit.TransferMember?.VesselPersistentId ?? 0u;
             HashSet<string> touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, memberIndices, committed);
             IReadOnlyList<Recording> riders = unit.LoopRiders;
@@ -153,9 +181,13 @@ namespace Parsek
                     return null;
                 },
                 Touched = touched,
-                StationLapSeconds = station.PeriodSeconds,
+                StationLapSeconds = toStation ? station.PeriodSeconds : 0.0,
             }, outcome, out string moon, out string outerOne);
             clock = default(ClockOfTheTurn);
+            bool toStationPastIt = station.PeriodSeconds != 0.0 && !toStation;
+            // One turn has two things in place, no third.
+            if (decline == null && toStationPastIt && (outerOne != null || touched.Contains(moon) && GroundTurnsByItself(moon)))
+                decline = OrbitArrivalTurn.ReasonStation;
             if (decline != null)
             {
                 outcome.TurnedCompanions.Clear();

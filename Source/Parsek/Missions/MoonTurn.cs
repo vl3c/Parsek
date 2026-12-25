@@ -70,6 +70,10 @@ namespace Parsek
 
         private readonly TwoBodyOrbit moon;
         private readonly double turnRate;
+
+        /// <summary>How fast the path turns with it, on average (radians per second).</summary>
+        internal double MeanTurnRate => turnRate;
+
         private readonly double moonRate;
         private readonly double moonSpeed;
         private readonly double[] crossingUTs;

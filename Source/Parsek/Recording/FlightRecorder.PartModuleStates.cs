@@ -594,9 +594,24 @@ namespace Parsek
                 {
                     return true;
                 }
+                if (IsBrokenKspWheel(p.Modules[m])) return true;
             }
             return false;
         }
+
+        /// <summary>By name, not stock's Modules.Contains, which reads a class id a module has only once it ran.</summary>
+        internal static bool HasKspWheel(Part p)
+        {
+            if (p?.Modules == null) return false;
+            for (int m = 0; m < p.Modules.Count; m++)
+                if (p.Modules[m] != null && p.Modules[m].moduleName == KspWheelModule.BaseModuleName) return true;
+            return false;
+        }
+
+        /// <summary>A KSPWheel wheel its own damage rules broke; its base module says so.</summary>
+        private static bool IsBrokenKspWheel(PartModule module)
+            => module != null && module.moduleName == KspWheelModule.BaseModuleName
+                && KspWheelModule.IsBrokenState(module.Fields?[KspWheelModule.StateField]?.GetValue(module) as string);
 
         /// <summary>
         /// The wheel break / repair edge. A plain reversible two-state signal, per PART: stock

@@ -78,11 +78,18 @@ namespace Parsek.Tests.LoopRules
         [InlineData("a second station", 1, "gone", false)]
         [InlineData("a second station", 1, "moved", true)]
         [InlineData("a second station", 1, "gone", true)]
+        [InlineData("a station round the moon", 0, "moved", true)]
+        [InlineData("a station round the moon", 0, "gone", false)]
+        [InlineData("a station round the moon", 1, "moved", false)]
+        [InlineData("a station round the moon", 1, "gone", false)]
+        [InlineData("a station round the moon", 1, "moved", true)]
+        [InlineData("a station round the moon", 1, "gone", true)]
         public void AwayWhileTheShipWaitsDocked_TheRunKeepsItsTimes(string waitsFor, int which, string how, bool backSoon)
         {
             LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577),
-                Stop.Station("D", "Duna", waitsFor == "a moon" ? 60e3 : 200e3),
-                waitsFor == "a moon" ? Stop.AtBase("Ike Base", "Ike") : Stop.Station("E", "Duna", 230e3)), true);
+                Stop.Station("D", "Duna", waitsFor == "a second station" ? 200e3 : 60e3),
+                waitsFor == "a moon" ? Stop.AtBase("Ike Base", "Ike")
+                    : waitsFor == "a second station" ? Stop.Station("E", "Duna", 230e3) : Stop.Station("E", "Ike", 50e3)), true);
             Assert.True(f.Refusal == null, f.Refusal);
             var got = new List<(int Stop, double UT)>();
             HandOver(got);

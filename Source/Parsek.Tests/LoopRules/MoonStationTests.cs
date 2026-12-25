@@ -309,10 +309,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-station-mun-station")]
         [InlineData("mun-station-kerbin-station")]
         [InlineData("kerbin-station-mun-station")]
+        [InlineData("minmus-base-kerbin-station-and-back")]
         public void ACoastFlownLongerOrShorter_IsDrawnOnTheMapWhereTheShipIs(string name)
         {
             LoopFlight l = Play(name, false);
-            MoonTurn moon = Meeting(l).Moon;
+            MoonTurn moon = ((LowOrbitMeeting)l.Unit.RelaunchSchedule.LadderGrid).Moon;
             int stretched = 0;
             foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 8))
             {
@@ -709,19 +710,6 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(was.Circling?.Seconds, kept.Circling?.Seconds);
                 Assert.True(LaunchOf(l, 2).LaunchUT >= Math.Max(now + again, was.LaunchUT + span));
             }
-        }
-
-        /// <summary>A loop that leaves a moon's ground, docks round the planet and flies on is not timed: it keeps its
-        /// interval, and waits no months until moon, ground and station all stand as recorded.</summary>
-        [Fact]
-        public void ALoopThatFliesOnAfterThePlanetsStation_KeepsItsInterval()
-        {
-            LoopFlight l = ForgedFlights.Play(world, "minmus-refinery-run-and-back", false);
-            Assert.True(l.Refusal == null, l.Refusal);
-            Assert.Equal("plain", LaunchTable.Kind(l.Unit));
-            List<LaunchTable.Launch> launches = LaunchTable.First(l.Unit, 3);
-            Assert.Equal(l.Unit.SpanEndUT, launches[0].UT, 0);
-            Assert.InRange(launches[1].UT - launches[0].UT, 1.0, l.Unit.SpanEndUT - l.Unit.SpanStartUT);
         }
 
         /// <summary>The clock such a flight had before it was timed at all, as version 1.0.5 ran it: one ship after the

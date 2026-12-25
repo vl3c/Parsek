@@ -102,6 +102,7 @@ FlightRecorder                          core
 FlightShips                             cut 1
 Flown                                   core
 ForeignInventoryTransfer                core
+FourWays                                cut 1
 FrameContext                            core
 FreeTechUnlockCapturePatch              core
 FundsModule                             core
@@ -265,6 +266,7 @@ ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3
 MoonMeeting                             cut 1
+MoonRoundTrip                           cut 1
 MoonStationLock                         core
 MoonTurn                                cut 1
 MoonWay                                 cut 1
@@ -397,6 +399,7 @@ RewindSpawnScope                        core
 RewindVesselHold                        core
 RosterRow                               core
 RosterRowSet                            core
+RoundLaunch                             cut 1
 Route                                   cut 4
 RouteAnalysisEngine                     core
 RouteBackingMission                     core

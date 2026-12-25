@@ -41,6 +41,11 @@ namespace Parsek
             public bool OutStretches, HomeStretches;
             /// <summary>The flight's part at the moon does not turn with the path.</summary>
             public bool MoonPartStays;
+            /// <summary>The flight leaves the moon for its planet and comes back: its way home is flown first.</summary>
+            public bool ComesBack;
+            /// <summary>The flight's part at the moon turns with the moon's ground there: before its way home, and
+            /// after its way out.</summary>
+            public bool HomeFromGround, OutToGround;
         }
 
         // The path on the planet's side of such a coast may be turned this much more or less (degrees), when the
@@ -184,7 +189,9 @@ namespace Parsek
                 reason = "no ship passes the moon's edge";
                 return null;
             }
-            result.NameLegs();
+            result.NameLegs(ways.ComesBack);
+            foreach (MoonBend b in result.bends)
+                b.EndsWithGround = b.Leg == MoonLeg.Home ? ways.HomeFromGround : b.Leg == MoonLeg.Out && ways.OutToGround;
             for (int i = 0; i < result.bends.Count; i++)
             {
                 MoonBend bend = result.bends[i];
@@ -201,6 +208,7 @@ namespace Parsek
                 if (again == null)
                     return null;
                 again.Leg = bend.Leg;
+                again.EndsWithGround = bend.EndsWithGround;
                 result.bends[i] = again;
             }
             if ((ways.OutStretches && !result.TryFindHold(MoonLeg.Out, pieces, trip.PlanetName))
@@ -231,10 +239,11 @@ namespace Parsek
         }
 
         // The way out ends where the first ship comes to the moon and the way home begins where the last one leaves it.
-        private void NameLegs()
+        // Of a flight that comes back to it each is one way.
+        private void NameLegs(bool comesBack)
         {
             foreach (MoonBend b in bends)
-                b.Leg = b.Arrives ? bends.Exists(o => !o.Arrives && o.CrossingUT < b.CrossingUT) ? MoonLeg.Between : MoonLeg.Out
+                b.Leg = comesBack ? b.Arrives ? MoonLeg.Out : MoonLeg.Home : b.Arrives ? bends.Exists(o => !o.Arrives && o.CrossingUT < b.CrossingUT) ? MoonLeg.Between : MoonLeg.Out
                     : bends.Exists(o => o.Arrives && o.CrossingUT > b.CrossingUT) ? MoonLeg.Between : MoonLeg.Home;
         }
 

@@ -83,7 +83,19 @@ namespace Parsek
             reason = "no low orbit was flown";
             if (first)
                 beforeUT = Math.Min(beforeUT, FirstOrbitEndsBefore(pieces, ship, planet.BodyName));
-            OrbitSegment last = default;
+            if (!TryFindLast(pieces, ship, planet.BodyName, fromUT, beforeUT, o => IsRound(o) && IsLevel(o), out OrbitSegment last))
+                return null;
+            LowOrbitWait wait = AtTheEndOf(last, ship, planet.GravParameter);
+            reason = wait == null ? "the low orbit does not propagate" : null;
+            return wait;
+        }
+
+        // The last recorded orbit of the ship round the body in that time that `fits`, cut where the piece is.
+        private static bool TryFindLast(
+            IReadOnlyList<MoonTrip.Piece> pieces, uint ship, string bodyName, double fromUT, double beforeUT,
+            Func<OrbitSegment, bool> fits, out OrbitSegment last)
+        {
+            last = default;
             bool found = false;
             for (int i = 0; pieces != null && i < pieces.Count; i++)
             {
@@ -92,8 +104,8 @@ namespace Parsek
                 {
                     OrbitSegment at = rec.OrbitSegments[s];
                     double endUT = Math.Min(at.endUT, pieces[i].ToUT);
-                    if (at.isPredicted || !IsRound(at) || !IsLevel(at)
-                        || !string.Equals(at.bodyName, planet.BodyName, StringComparison.Ordinal)
+                    if (at.isPredicted || !fits(at)
+                        || !string.Equals(at.bodyName, bodyName, StringComparison.Ordinal)
                         || !(endUT > Math.Max(at.startUT, pieces[i].FromUT)) || !(endUT < beforeUT) || !(at.startUT >= fromUT)
                         || (found && !(endUT > last.endUT)))
                         continue;
@@ -102,10 +114,27 @@ namespace Parsek
                     found = true;
                 }
             }
-            if (!found)
+            return found;
+        }
+
+        /// <summary>
+        /// The wait for the ground of <paramref name="body"/> in the last orbit <paramref name="ship"/> flew there in that
+        /// time: any point of a round, level one; from a tilted, or else a stretched, one that <paramref name="isClear"/> of the
+        /// ground all the way round the ship leaves at the recorded place alone, once the ground is back under it. Null with
+        /// <paramref name="reason"/> when it flew neither. Pure.
+        /// </summary>
+        internal static LowOrbitWait TryFindOverGround(
+            IReadOnlyList<MoonTrip.Piece> pieces, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation body,
+            double fromUT, double beforeUT, Func<OrbitSegment, bool> isClear, out string reason)
+        {
+            LowOrbitWait wait = TryFind(pieces, ship, body, beforeUT, out reason, fromUT);
+            if (wait != null || !(TryFindLast(pieces, ship, body.BodyName, fromUT, beforeUT, o => IsRound(o) && isClear(o), out OrbitSegment last)
+                    || TryFindLast(pieces, ship, body.BodyName, fromUT, beforeUT, isClear, out last)))
+                return wait;
+            LandingWait passes = LandingWait.TryBuild(last, body.GravParameter, body.RotationPeriod, out reason);
+            if (passes == null || (wait = InWholeLaps(last, ship, body.GravParameter)) == null)
                 return null;
-            LowOrbitWait wait = AtTheEndOf(last, ship, planet.GravParameter);
-            reason = wait == null ? "the low orbit does not propagate" : null;
+            wait.passes = passes;
             return wait;
         }
 
@@ -164,10 +193,12 @@ namespace Parsek
             ahead += moreLaps * TwoPi;
             double seconds = ahead / Math.Abs(rate);
             // The way over the pole side of a tilted lap is not quite the way round the axis: settle on it.
+            // What asks may turn faster than the ship goes round, and then a longer wait falls behind.
+            double gained = rate * Math.Sign(Rate);
             for (int i = 0; i < Steps; i++)
             {
                 double off = ArcRadians(turnAtZeroRadians + turnRate * seconds, seconds) - Math.Abs(Rate) * seconds;
-                seconds += off / (rate * Math.Sign(Rate));
+                seconds += off / gained;
                 if (Math.Abs(off) <= SettledRadians)
                     break;
             }
@@ -236,8 +267,10 @@ namespace Parsek
         /// <summary>True for a stretched or tilted orbit, which the ship leaves at the recorded place alone.</summary>
         internal bool WholeLaps => recorded.HasValue;
 
-        // The orbit it goes round then.
+        // The orbit it goes round then, and how the recorded place there comes back over the turning ground; null for a
+        // wait that no ground asks for.
         private OrbitSegment? recorded;
+        private LandingWait passes;
 
         /// <summary>The wait of whole laps at the end of <paramref name="orbit"/>, whatever its shape. Null when it does not
         /// propagate. Pure.</summary>
@@ -247,6 +280,33 @@ namespace Parsek
             if (wait != null)
                 wait.recorded = orbit;
             return wait;
+        }
+
+        /// <summary>How long a ship may have to go round before the ground, which turns by <paramref name="turnRate"/>, fits:
+        /// one lap over it from a round, level orbit, and never more turns of it than are looked through. An orbit that all but
+        /// stands over one place would take years. Pure.</summary>
+        internal double LongestOverGround(double turnRate)
+            => passes?.LongestSeconds
+                ?? Math.Min(TwoPi / Math.Abs(Rate - turnRate), LandingWait.TurnsLookedThrough * TwoPi / Math.Abs(turnRate));
+
+        /// <summary>
+        /// The wait after which the ship leaves <paramref name="turnAtZeroRadians"/> further round than recorded, where
+        /// every second of it asks for <paramref name="turnRate"/> more; null when it need not wait. False when no lap
+        /// brings it there. Pure.
+        /// </summary>
+        internal bool TryWaitForGround(double turnAtZeroRadians, double turnRate, double leastSeconds, out LadderCircling wait)
+        {
+            wait = null;
+            double seconds;
+            if (passes == null)
+            {
+                seconds = SecondsFor(turnAtZeroRadians, turnRate);
+                if (seconds > LandingWait.TurnsLookedThrough * TwoPi / Math.Abs(turnRate))
+                    return false;
+            }
+            else if (!passes.TryRead(turnAtZeroRadians / turnRate, out seconds, out _))
+                return false;
+            return !(seconds > leastSeconds) || TryMake(seconds, turnAtZeroRadians + turnRate * seconds, out wait);
         }
 
         /// <summary>So many laps of the recorded orbit, for a wait in whole laps. Pure.</summary>
@@ -313,6 +373,14 @@ namespace Parsek
             wait = null;
             if (!(seconds > 0.0) || double.IsInfinity(seconds) || double.IsNaN(turnRadians))
                 return false;
+            if (passes != null)
+            {
+                OrbitSegment round = recorded.Value;
+                round.startUT = LeaveUT;
+                round.endUT = LeaveUT + seconds;
+                wait = new LadderCircling(LeaveUT, 1, seconds, 0.0, round);
+                return true;
+            }
             double turn = turnRadians % TwoPi;
             Vector3d there = Turned(place, turn);
             Vector3d axis = Vector3d.Cross(place, there);

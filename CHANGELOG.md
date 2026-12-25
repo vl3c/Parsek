@@ -69,7 +69,7 @@ Not released yet.
 - **Loops and routes between planets leave the real station they start from** or go up to first, and
   dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Those that go on from that station to a moon or second station there now wait docked** until it
-  is in reach, not far out from the planet. (LOOP-STATION-THEN-ITS-MOON)
+  is in reach; a station round that moon is met too. (LOOP-STATION-THEN-ITS-MOON)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
@@ -84,8 +84,8 @@ Not released yet.
   in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
-- **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
-  planet that bent their way** and their stations, as routes too. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Looped flights and routes past planets or moons, there and back, from or to Sun orbits meet
+  every one of them** and their stations. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
   to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to another planet flown much faster than usual now meets both planets** at its
@@ -216,6 +216,8 @@ Not released yet.
   either side of the ship; B9 Aerospace's tilting engines too. (FIRESPITTER-WINGS)
 - **B9 Aerospace, SXT Continued and Ven's Stock Revamp replay as the real parts:** engine flames and
   smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
+- **Kerbal Foundries wheels, legs, landing gear and tracks roll, steer and fold on replays,** and
+  the USI packs' airbags, floats and life boat inflate. (USI-FOUNDRIES-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
 - **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
