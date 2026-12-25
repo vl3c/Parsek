@@ -3022,18 +3022,18 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 66,
-    "VERBOSE": 21,
+    "INFO": 68,
+    "VERBOSE": 22,
     "WARN": 4
    },
    "modules": {
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 53,
-    "Reaim": 22
+    "Missions": 54,
+    "Reaim": 24
    },
-   "sites": 91
+   "sites": 94
   },
   "ReaimArrival": {
    "levels": {
@@ -4471,7 +4471,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 247,
-  "sites": 13240,
+  "sites": 13243,
   "tags": 380
  }
 }
