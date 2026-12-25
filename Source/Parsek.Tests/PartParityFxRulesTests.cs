@@ -853,6 +853,13 @@ namespace Parsek.Tests
             facts["zzPointLamp"] = F(false, "Point");
             c = PartParityFxRules.ChooseControlSubject("ctl-plate-light-off-point", false, facts.Keys, Install(facts));
             Assert.Equal("aaPointLamp", c.Subject);
+            // Ven's Stock Revamp darkens the stock lamps (range 0); B9's lamp stands in.
+            Assert.False(PartParityFxRules.CanLightThePlate(0f));
+            Assert.True(PartParityFxRules.CanLightThePlate(3f));
+            var ven = new Dictionary<string, PartParityFxSubjectFacts>
+                { ["spotLight1"] = F(false), ["B9.Utility.Light.A1.White"] = F(false, "Spot") };
+            Assert.Equal("B9.Utility.Light.A1.White",
+                PartParityFxRules.ChooseControlSubject("ctl-plate-light-off", false, ven.Keys, Install(ven)).Subject);
             // A spot lamp with no Light of the type is refused by name.
             facts["spotLight2"] = F(false, "Point");
             facts["navLight1"] = F(false);

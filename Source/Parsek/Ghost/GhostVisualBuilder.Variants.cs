@@ -217,7 +217,22 @@ namespace Parsek
             if (gameObjectsNode == null || gameObjectsNode.values == null || gameObjectsNode.values.Count == 0)
                 return false;
 
-            var states = new Dictionary<string, bool>(System.StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, bool> states = ParseVariantGameObjectRules(gameObjectsNode);
+            if (states.Count == 0)
+                return false;
+
+            gameObjectStates = states;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: a variant's GAMEOBJECTS rules by object name. Names keep their case, as in stock's
+        /// PartVariant.FindChild: Ven's aerospike has a "fairing" of its own beside the stock
+        /// model's "Fairing", and the rule names only the latter.
+        /// </summary>
+        internal static Dictionary<string, bool> ParseVariantGameObjectRules(ConfigNode gameObjectsNode)
+        {
+            var states = new Dictionary<string, bool>(System.StringComparer.Ordinal);
             for (int i = 0; i < gameObjectsNode.values.Count; i++)
             {
                 var valueNode = gameObjectsNode.values[i];
@@ -233,12 +248,7 @@ namespace Parsek
 
                 states[key] = enabled;
             }
-
-            if (states.Count == 0)
-                return false;
-
-            gameObjectStates = states;
-            return true;
+            return states;
         }
 
         internal static bool TryGetSelectedVariantTextureRules(

@@ -210,6 +210,8 @@ Not released yet.
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
 - **Firespitter's wing flaps, slats, air brakes and tilting engines now move on replays,** on
   either side of the ship; B9 Aerospace's tilting engines too. (FIRESPITTER-WINGS)
+- **B9 Aerospace, SXT Continued and Ven's Stock Revamp replay as the real parts:** engine flames and
+  smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
 - **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their

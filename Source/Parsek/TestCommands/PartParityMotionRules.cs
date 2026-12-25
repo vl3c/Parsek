@@ -498,6 +498,10 @@ namespace Parsek.TestCommands
         /// <summary>The real-vs-real and late controls' subject (P6's state control part).</summary>
         internal const string ControlPart = PartParitySweepPlan.ControlStatePart;
 
+        /// <summary>The real-vs-real control's subjects, picked by
+        /// <see cref="PartParitySweepPlan.ChooseStockModelSubject"/>.</summary>
+        internal static readonly string[] RealVsRealCandidates = { ControlPart, "commDish" };
+
         /// <summary>The slow control's subject: a start-marked family (H.3).</summary>
         internal const string ControlSlowPart = "airbrake1";
 
@@ -1312,7 +1316,7 @@ namespace Parsek.TestCommands
             switch (controlId)
             {
                 case TestCommandPartParitySweep.ControlMotionRealVsReal:
-                    return ControlPart + " x2 in one wave, pressed in the same frame, copy B's live frames as the ghost rows";
+                    return "one antenna x2 in one wave, pressed in the same frame, copy B's live frames as the ghost rows";
                 case TestCommandPartParitySweep.ControlMotionGhostSlow:
                     return ControlSlowPart + " at motion-deployed, a second event route with its built clip length doubled";
                 case TestCommandPartParitySweep.ControlMotionGhostLate:
