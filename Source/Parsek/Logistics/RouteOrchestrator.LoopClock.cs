@@ -69,7 +69,7 @@ namespace Parsek.Logistics
 
             // Pure crossing-to-seconds math (gate-safe; reads only LoopUnit accessors).
             bool ok = RouteLoopClock.TryComputeSecondsToNextDockCrossing(
-                unit, nowUT, route.RecordedDockUT, route.LastObservedLoopCycleIndex, out seconds);
+                unit, nowUT, route.RecordedDockUT, LastCycleWithoutDelivery(route, unit), out seconds);
             if (!ok)
             {
                 ParsekLog.VerboseRateLimited(Tag, "next-cross-" + route.Id,
@@ -121,7 +121,7 @@ namespace Parsek.Logistics
         /// <param name="seconds">Seconds until the next deliverable dispatch
         /// window's launch (&gt; 0 on success); 0 on a false return.</param>
         /// <param name="basis">The derived window basis (FlatInterval when the
-        /// route is not ghost-driving / has no resolvable unit).</param>
+        /// route has no resolvable unit); a paused route has the one it will run on.</param>
         /// <param name="targetBody">The re-aim plan's target body for the basis
         /// label ("(Duna transfer)"), or null.</param>
         /// <returns>True when a finite windowed launch countdown exists.</returns>
@@ -151,12 +151,7 @@ namespace Parsek.Logistics
             if (route == null)
                 return false;
 
-            // Status gate: only ghost-driving routes run the loop clock (mirrors
-            // the H1 accessor, whose rate-limited log already names the status).
-            if (!RouteStatusPolicy.GhostDriving(route.Status))
-                return false;
-
-            GhostPlaybackLogic.LoopUnit? unitOpt = ResolveLoopUnit(route, nowUT);
+            GhostPlaybackLogic.LoopUnit? unitOpt = UnitOfItsRow(route, nowUT);
             if (!unitOpt.HasValue)
                 return false;
             GhostPlaybackLogic.LoopUnit unit = CountdownClock(route, unitOpt.Value, nowUT, out long windowAnchor);
@@ -164,6 +159,11 @@ namespace Parsek.Logistics
             basis = RouteLoopClock.DeriveWindowBasis(unit);
             if (basis == RouteWindowBasis.ReaimWindows && unit.ReaimPlan.HasValue)
                 targetBody = unit.ReaimPlan.Value.TargetBody;
+
+            // A route that does not run has the launches it will run on, but no next one (mirrors the H1
+            // accessor, whose rate-limited log already names the status).
+            if (!RouteStatusPolicy.GhostDriving(route.Status))
+                return false;
 
             switch (basis)
             {
@@ -239,8 +239,10 @@ namespace Parsek.Logistics
             if (double.IsNaN(cadence) || cadence <= 0.0)
                 return false;
 
-            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step.
-            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + (unit.MoonLaunch != null ? 0 : 1));
+            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step, one on
+            // a path of its own up to a fifth of a window.
+            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence)
+                + (unit.MoonLaunch != null || unit.PathClock != null ? 0 : 1));
             while (unit.Launches.LaunchUT(k) <= nowUT)
                 k++;
 
@@ -260,21 +262,29 @@ namespace Parsek.Logistics
             window = k;
             launchUT = unit.Launches.LaunchUT(k);
             earlySeconds = unit.MoonLaunch != null
-                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : anchorUT + k * cadence - launchUT;
+                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : unit.PhaseAnchorForCycle(k) + k * cadence - launchUT;
             return launchUT > nowUT;
         }
 
         /// <summary>
-        /// The time between two runs of a running route, on the average and at the longest
+        /// The unit a route's row describes. One that does not run is never built for its row: it shows the unit
+        /// it last ran on or was looked at with when it was paused, trimmed or loaded
+        /// (<c>RouteStaySwitch.SwitchIdle</c>). Null when there is none.
+        /// </summary>
+        private static GhostPlaybackLogic.LoopUnit? UnitOfItsRow(Route route, double nowUT)
+            => RouteStatusPolicy.GhostDriving(route.Status) ? ResolveLoopUnit(route, nowUT) : route.CachedLoopUnit;
+
+        /// <summary>
+        /// The time between two runs of a route, paused or not, on the average and at the longest
         /// (<see cref="LaunchTimings.TryGetGaps"/>). It resolves no launch of its own, so a look at the
-        /// route's row never settles a launch early. False for a route that is not running. Read-only.
+        /// route's row never settles a launch early. False with no launch windows. Read-only.
         /// </summary>
         internal static bool TryGetRunGaps(Route route, double nowUT, out double typicalSeconds, out double longestSeconds)
         {
             typicalSeconds = longestSeconds = double.NaN;
-            if (route == null || !RouteStatusPolicy.GhostDriving(route.Status))
+            if (route == null)
                 return false;
-            GhostPlaybackLogic.LoopUnit? unit = ResolveLoopUnit(route, nowUT);
+            GhostPlaybackLogic.LoopUnit? unit = UnitOfItsRow(route, nowUT);
             return unit.HasValue
                 && TryGetRunGaps(unit.Value, route.CadenceMultiplier, out typicalSeconds, out longestSeconds);
         }
@@ -301,7 +311,7 @@ namespace Parsek.Logistics
         /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps of that launch,
         /// or plus the time a re-aimed ship launches before its window (it waits that time out
-        /// on the way, so the dock keeps its date). The plain run length for every other route and
+        /// on the way) and what that window's own path takes longer or shorter to a dock at the target. The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
@@ -315,8 +325,10 @@ namespace Parsek.Logistics
             if (unit.HasValue)
                 unit = CountdownClock(route, unit.Value, nowUT, out windowAnchor);
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
-                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out _, out _, out double earlySeconds))
-                return route.RunSeconds + earlySeconds;
+                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out long window, out _, out double earlySeconds))
+                return route.RunSeconds + earlySeconds
+                    + (unit.Value.PathClock != null && route.RecordedDockUT >= unit.Value.AimedArrivalUT
+                        ? unit.Value.PathClock.AtTargetLaterSeconds(window) : 0.0);
             return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 

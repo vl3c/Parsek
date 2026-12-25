@@ -89,7 +89,7 @@ namespace Parsek
                 if (!reaches || section.referenceFrame == ReferenceFrame.Relative)
                     continue;
                 if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-                    section.checkpoints = Replace(section.checkpoints, coasts, section.startUT, section.endUT);
+                    section = section.WithLaunchOrbits(Replace(section.checkpoints, coasts, section.startUT, section.endUT));
                 section.frames = Replace(section.frames, coasts, planet) ?? section.frames;
                 result = result ?? new List<TrackSection>(recorded);
                 result[i] = section;
@@ -111,10 +111,19 @@ namespace Parsek
                 if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                         coast, planet.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
                     continue;
+                // A coast in two pieces (MoonBend.TryAddSegments) has no hole between them.
+                bool goesOn = false, wentBefore = false;
+                for (int o = 0; o < coasts.Count; o++)
+                {
+                    goesOn |= o != c && coasts[o].startUT == coast.endUT;
+                    wentBefore |= o != c && coasts[o].endUT == coast.startUT;
+                }
+                double from = coast.startUT - (wentBefore ? 0.0 : TrajectoryMath.EdgeHoleSeconds);
+                double to = coast.endUT + (goesOn ? 0.0 : TrajectoryMath.EdgeHoleSeconds);
                 for (int i = 0; i < recorded.Count; i++)
                 {
                     TrajectoryPoint p = recorded[i];
-                    if (!(p.ut >= coast.startUT - TrajectoryMath.EdgeHoleSeconds) || !(p.ut <= coast.endUT + TrajectoryMath.EdgeHoleSeconds)
+                    if (!(p.ut >= from) || !(p.ut <= to) || (goesOn && p.ut == to)
                         || !string.Equals(p.bodyName, coast.bodyName, StringComparison.Ordinal)
                         || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
                             orbit.GetPositionAtUT(p.ut), planet, p.ut, out double lat, out double lon, out double alt))

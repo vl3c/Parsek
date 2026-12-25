@@ -45,8 +45,8 @@ namespace Parsek
             string reason = decided.KeptLeg.DecideLoop(
                 KeptFirstLeg.ArrivalRefusal(ReaimPlaybackResolver.MayTurnArrival(decided), decided.OrbitArrivalTurnDecline,
                     decided.LandingTurnDecline, trial.Descent.MemberIndices != null, out string keepsPlace),
-                decided.DepartureTurnEligible ? null : decided.DepartureTurnDecline ?? "not-decided",
-                trial.ReaimSchedule?.MoonLaunch != null, cutEnd);
+                decided.DepartureTurnEligible || decided.MoonTurnEligible ? null : decided.DepartureTurnDecline ?? "not-decided",
+                trial.ReaimSchedule?.MoonLaunch?.LaunchMoon != null, cutEnd);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
                     mission.Name, committed[trial.TransferMemberIndex].RecordingId, decided.KeptLeg, reason,
@@ -56,7 +56,8 @@ namespace Parsek
                                 committed[trial.TransferMemberIndex].OrbitSegments), decided, trial.ReaimSchedule.Value,
                             KeptFirstLeg.LaunchesAskedAtBuild)
                         : -1,
-                    keepsPlace, TurnsInPlace(decided)));
+                    keepsPlace, TurnsInPlace(decided) ? "in-place"
+                        : trial.ReaimSchedule?.MoonLaunch?.Ground != null ? "hour" : "early"));
             return reason == null;
         }
 

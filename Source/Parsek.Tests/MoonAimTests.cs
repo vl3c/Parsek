@@ -114,7 +114,7 @@ namespace Parsek.Tests
                         continue;
                     Assert.Equal(rec.Points.Count, drawn.Points.Count);
                     Assert.Equal(rec.TrackSections.Count, drawn.TrackSections.Count);
-                    Assert.True(moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offset, out _, out List<OrbitSegment> coasts));
+                    Assert.True(moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, new MoonLaunch(offset), out _, out List<OrbitSegment> coasts));
                     string planet = coasts[0].bodyName;
                     List<OrbitSegment> turned = onMap.Select(s => Drawn(loop, m, s, offset, cache)).ToList();
                     List<OrbitSegment> atPlanet = onMap.Where(o => o.bodyName == planet).ToList();
@@ -312,7 +312,7 @@ namespace Parsek.Tests
             foreach (double launch in launches)
             {
                 Assert.True(loop.Moon.TryGetAimedSegments(ship.RecordingId, ship.OrbitSegments,
-                    launch - loop.Unit.SpanStartUT, out List<OrbitSegment> drawn, out _));
+                    new MoonLaunch(launch - loop.Unit.SpanStartUT), out List<OrbitSegment> drawn, out _));
                 for (int i = 1; i < drawn.Count; i++)
                     if (drawn[i].bodyName != drawn[i - 1].bodyName)
                         Assert.Equal(drawn[i].startUT, drawn[i - 1].endUT);
@@ -326,7 +326,7 @@ namespace Parsek.Tests
         {
             Loop loop = Load("minmus-orbit-recorded", null, OneAtATime);
             int m = loop.Unit.MemberIndices.First(i => loop.Moon.TryGetAimedSegments(
-                loop.Committed[i].RecordingId, loop.Committed[i].OrbitSegments, 0.0, out _, out _));
+                loop.Committed[i].RecordingId, loop.Committed[i].OrbitSegments, new MoonLaunch(0.0), out _, out _));
             Recording rec = loop.Committed[m];
             Assert.True(loop.Schedule.TryGetLadderLaunch(4, out LadderLaunch fourth));
             double live = fourth.LaunchUT + 10.0;

@@ -573,6 +573,19 @@ namespace Parsek
                 bodies, out meeting);
         }
 
+        /// <summary>The same meeting point with where the flight's recordings leave the station
+        /// (<see cref="StationLeftOrbit"/>), which is what a live station is judged against.</summary>
+        internal static bool TryReadMeetingPoint(
+            in StationMeetingCandidate candidate, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            Func<string, BodyRotation?> bodies, out StationMeetingPoint meeting)
+        {
+            if (!TryReadMeetingPoint(candidate, bodies, out meeting))
+                return false;
+            StationLeftOrbit.AddTo(ref meeting, candidate, tree, windows, bodies);
+            return true;
+        }
+
         /// <summary>
         /// The first launch's station phase residual (seconds of station travel, in [0, T/2]):
         /// the ghost reaches the meeting point at E + offset + shift on the loop clock, and the
@@ -625,7 +638,7 @@ namespace Parsek
             else if (!TryFindStation(tree, memberWindows, committed, emittedStationPid, out candidate))
                 return null;
 
-            bool haveMeeting = TryReadMeetingPoint(candidate, source.BodyRotationOf, out StationMeetingPoint meeting);
+            bool haveMeeting = TryReadMeetingPoint(candidate, tree, memberWindows, source.BodyRotationOf, out StationMeetingPoint meeting);
             StationOrbitMatchResult match = default;
             if (haveMeeting)
             {
@@ -749,6 +762,8 @@ namespace Parsek
               .Append(" speedFrom=").Append(haveMeeting ? meeting.VelocitySource.ToString() : "n/a");
             if (haveMeeting && !string.IsNullOrEmpty(match.Reason))
                 sb.Append(" reason='").Append(match.Reason).Append('\'');
+            if (haveMeeting)
+                sb.Append(StationLoopCancel.FormatAsLeft(match, meeting));
             return sb.ToString();
         }
 

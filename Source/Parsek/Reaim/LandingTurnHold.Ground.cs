@@ -6,7 +6,8 @@ namespace Parsek.Reaim
     // The clock side of a landing on a moon that turns by itself (Gilly): the moon and the landing place have to
     // be right together. The moon stands over the turned way in once the clock has let its lap go on by the turn,
     // and its ground has then gone round by some angle of its own. The landing place is under the ship where that
-    // angle is the turn too, which happens again and again as the turn goes round.
+    // angle is the turn too, which happens again and again as the turn goes round. A station round the moon is such a
+    // place as well: it comes round once in its own lap, and its orbit does not turn with the path.
     internal static partial class LandingTurnHold
     {
         /// <summary>How many times a moon has to turn while it goes round once for every launch to find such a
@@ -22,11 +23,31 @@ namespace Parsek.Reaim
         // The ground is looked at this many times while it, or the moon, goes round once.
         private const int LooksPerTurn = 16, LooksPerLap = 360;
 
+        /// <summary>A place at the moon that has to be there with it, on a clock of its own. A default value is
+        /// none.</summary>
+        internal struct PlaceAtMoon
+        {
+            /// <summary>How often it comes round, seconds (negative when it turns backwards).</summary>
+            public double PeriodSeconds;
+            /// <summary>How much further round than recorded it is when no time has gone by.</summary>
+            public double AheadSeconds;
+            /// <summary>It is there when it has come round to its recorded direction, however the path is
+            /// turned.</summary>
+            public bool KeepsItsDirection;
+        }
+
         internal partial struct Terms
         {
             /// <summary>The own day of the moon the flight lands on, seconds (negative when it turns backwards), when
             /// its ground does not keep step with its lap; else 0 and any turn has the ground in place.</summary>
             public double GroundDaySeconds;
+
+            /// <summary>What <see cref="GroundDaySeconds"/> is the time of keeps its direction among the stars
+            /// (<see cref="PlaceAtMoon.KeepsItsDirection"/>): a station, not ground.</summary>
+            public bool GroundKeepsItsDirection;
+
+            /// <summary><see cref="PlaceAtMoon.AheadSeconds"/>.</summary>
+            public double GroundAheadSeconds;
 
             /// <summary>Only some turns have the landing place under the ship (<see cref="TurnsOntoItsGround"/>).</summary>
             internal bool GroundTurnsByItself => Usable && GroundDaySeconds != 0.0;
@@ -38,7 +59,7 @@ namespace Parsek.Reaim
                 var turns = new List<double>();
                 if (!GroundTurnsByItself)
                     return turns;
-                double later = ArrivalShiftSeconds(window), unturned = HoldSeconds(window), lap = TargetDaySeconds;
+                double later = ArrivalShiftSeconds(window) + GroundAheadSeconds, unturned = HoldSeconds(window), lap = TargetDaySeconds;
                 int looks = (int)Math.Ceiling(Math.Max(LooksPerLap, LooksPerTurn * Math.Abs(lap / GroundDaySeconds)));
                 double from = 0.0, missFrom = MissAfter(this, 0.0);
                 for (int i = 1; i <= looks; i++)
@@ -88,7 +109,8 @@ namespace Parsek.Reaim
 
             // How far the ground has gone round past the turn of the path, degrees either side of 0.
             private double GroundMiss(double laterSeconds, double psiDeg)
-                => Math.IEEERemainder(360.0 * (laterSeconds % GroundDaySeconds) / GroundDaySeconds - psiDeg, 360.0);
+                => Math.IEEERemainder(360.0 * (laterSeconds % GroundDaySeconds) / GroundDaySeconds
+                    - (GroundKeepsItsDirection ? 0.0 : psiDeg), 360.0);
         }
     }
 }

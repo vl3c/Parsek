@@ -81,6 +81,12 @@ saveTemplate       = "fixtures/saves/depot-route-recorded"
 injectedRecordings = "none"
 craft              = []
 
+# Room for the route's cargo. The Depot is full in the fixture, and since 2026-12-24 no ship leaves for a
+# full station and none is drawn (todo ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL). LSD-19's block.
+[[fixture.liveState]]
+pid       = 3620499050
+resources = { LiquidFuel = 600, Oxidizer = 700 }
+
 [driver]
 kind = "seam"
 steps = [

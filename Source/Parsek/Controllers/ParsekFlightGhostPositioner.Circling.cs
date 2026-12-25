@@ -54,7 +54,7 @@ namespace Parsek
             if (body == null)
                 return false;
             GhostPlaybackLogic.TryResolveTailPlanetTurn(
-                body, turnBack.CirclingOrbitTurn(body.bodyName), out GhostPlaybackLogic.TailPlanetTurn turn);
+                body, turnBack.CirclingOrbitTurn(circling), out GhostPlaybackLogic.TailPlanetTurn turn);
             return GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out carry);
         }
 
