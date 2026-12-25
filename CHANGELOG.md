@@ -68,8 +68,8 @@ Not released yet.
   can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
 - **Loops and routes between planets leave the real station they start from** or go up to first, and
   dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
-- **Those that go on from that station to a moon or second station there now wait docked** until it is
-  in reach, not far out from the planet. (LOOP-STATION-THEN-ITS-MOON)
+- **Those that go on from that station to a moon or second station there now wait docked** until it
+  is in reach, not far out from the planet. (LOOP-STATION-THEN-ITS-MOON)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
