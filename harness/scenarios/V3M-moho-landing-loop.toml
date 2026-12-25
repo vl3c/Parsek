@@ -44,7 +44,7 @@
 # slow stretch covers one event, 70 wall seconds beside the ship in all. 4, 5, 10 no mission flown. 6 retry "none",
 # deterministic. 7 one recording. 8 expected wall about 400 s. 9 flight_efficiency.py owed after the first green flight.
 #
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED (docs/dev/route-and-loop-rules.md, G7): each transfer
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN 2026-12-24_2301 (docs/dev/route-and-loop-rules.md, G7): each transfer
 # window now leaves some days before or after its even step and flies a little shorter or longer than recorded. Launch
 # 1 now is one whose way in needs no step, so the lane looks at launches 0 and 2, one of each kind as before, at the
 # same moments of the flight. The numbers in this header are the new clock's.
@@ -52,7 +52,7 @@
 schema = 1
 id = "V3M-moho-landing-loop"
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED. Loops a flight that lands straight on Moho (preset moho-direct-landing): on launches 0 and 2 the way in is turned to the recorded landing place and nothing waits at Moho's edge, which launch 0 crosses without a jump and launch 2 with the one step it is built with; a far watch from the last coast to the ground"
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-24_2301. Loops a flight that lands straight on Moho (preset moho-direct-landing): on launches 0 and 2 the way in is turned to the recorded landing place and nothing waits at Moho's edge, which launch 0 crosses without a jump and launch 2 with the one step it is built with; a far watch from the last coast to the ground"
 instanceProfile = "stock-minimal"
 tags = ["V3M", "reaim", "landing-turn", "loop-playback", "interplanetary", "moho", "map-render", "scene-map", "far-watch", "synthetic"]
 
