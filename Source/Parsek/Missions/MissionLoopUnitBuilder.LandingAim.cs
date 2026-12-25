@@ -26,6 +26,7 @@ namespace Parsek
                 GroundAheadSeconds = clock.Place.AheadSeconds,
                 ClockDegreesOf = clock.DegreesOf,
                 PathDegreesOf = clock.PathDegreesOf,
+                WaitSecondsOf = clock.WaitSecondsOf,
                 FirstArrivalShiftSeconds = firstArrivalShiftSeconds,
                 WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };
