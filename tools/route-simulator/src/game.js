@@ -44,13 +44,12 @@ function truly(n, u) {
 }
 // The flights of an example in the game: null when there are none here, { no } when the game does not fly it, else Q, the flights as the page
 // has them, T0, when the recorded flight ended, and stops, where the ship stops. name: of the example, P: its places on the page.
-function gameOf(name, replay, P) {
-  const g = PLAYED[`${name} | ${replay}`];
+// g, ways: what was written of it, when it is not one of the examples (trips-view.js).
+function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYED[`${name} | ${replay} | way`]) {
   if (!g) return null;
   if (g.refused) return { no: REFUSED[Object.keys(REFUSED).find((k) => g.refused.includes(k))] || "The game does not fly this." };
-  const ways = PLAYED[`${name} | ${replay} | way`],
-    // a stop has the number and the colour of its place on the page: the next one there on the same body
-    seen = { i: -1 },
+  // a stop has the number and the colour of its place on the page: the next one there on the same body
+  const seen = { i: -1 },
     stops = g.stops.map(([b, ground, x, y, deg, turn]) => {
       const n = P.findIndex((p, i) => i > seen.i && (p.b == b || (p.b == DOT && b == "Sun")) && !!p.g == !!(ground || p.b == DOT)),
         at = n < 0 ? {} : P[(seen.i = n)];
@@ -136,7 +135,7 @@ function flight(g, stops, flown, L, takes, parts, miss, way) {
     if (!way || !q || q.game.b != p.game.b || p.game.kind[0] == "w" || q.game.kind[0] == "w") return;
     const [a, b] = [onGame(q, q.b), onGame(p, p.a)],
       off = a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
-    if (off > 0.03 * Math.hypot(...b) + 2e4) p.game.jump = off;
+    if (b && off > 0.03 * Math.hypot(...b) + 2e4) p.game.jump = off;
   });
   return { L, got: L + takes, end: Math.max(L + takes, ph.length ? ph[ph.length - 1].b : 0), ph, o, drawn: !!way };
 }

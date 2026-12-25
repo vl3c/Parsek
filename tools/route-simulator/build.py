@@ -38,6 +38,8 @@ def build():
         text("examples.js"),
         "const PLAYED = " + text("game.json").strip() + ";",
         text("game.js"),
+        "const TRIPS = " + text("trips.json").strip() + ";",
+        text("trips-view.js"),
         text("routes-view.js"),
         "})();",
     ])

@@ -18,7 +18,7 @@ let ST = [],
   DR = null;
 const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
   K = () => RU[mo] || [],
-  loop = () => REP == "loop" && tab == "r",
+  loop = () => REP == "loop" && tab != "s",
   // the word for one flight of the mission
   copy1 = () => (loop() ? "Copy " : "Ship "),
   // what the game does with this example (game.js), while that is what is shown
@@ -550,7 +550,7 @@ const when = (r) => (loop() ? r.L : r.got || r.end),
   cad = (Q) => (Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
 const gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
 const noToday = () => (RU.game ? !RU.game.Q : loop() || notToday(R)),
-  whyNot = () => (RU.game ? RU.game.no : loop() && !find(same2) ? "For looped missions today's game is here for the numbered examples only" : "Not worked out for this example"),
+  whyNot = () => (RU.game ? RU.game.no : loop() && !find(same2) ? "For looped missions today's game is here for the numbered examples and for the trips of the tab All trips only" : "Not worked out for this example"),
   // when the recorded flight ended: the game's test flight of an example was flown at another time than the one of the page
   startOf = (m) => (m == "old" && RU.game && RU.game.T0) || RU.T0;
 function lines() {
@@ -621,7 +621,7 @@ function one() {
   let s = bars([r], 0, 40, X, r.end, mo == "old").s;
   E("rone").setAttribute("viewBox", `0 0 ${W} 46`);
   E("rone").innerHTML = s + `<g id="rp1"><path d="M0 0V46" stroke="var(--ink)" stroke-width="2.5"/></g>`;
-  E("ronet").textContent = `${copy1()}${i + 1}: ${dur(r.end - r.L)} from start to end`;
+  E("ronet").textContent = `${copy1()}${i + 1}: ${dur(r.end - r.L)} from start to end${r.drawn === false ? `. Only ${copy1().toLowerCase()}1 is on the map` : ""}`;
   ships(i);
   E("rtab").innerHTML =
     '<thead><tr><th class="l">Part of the flight</th><th>Starts</th><th>Takes</th></tr></thead><tbody>' +
@@ -974,10 +974,11 @@ function solve() {
     RU = workOut(R);
     ({ ENDS } = RU);
     const n = BK ? 0 : find(same2),
-      G = n && gameOf(EXR[NUM[n - 1]][0], loop() ? "loop" : "route", R.P);
+      G = (n && gameOf(EXR[NUM[n - 1]][0], loop() ? "loop" : "route", R.P)) || (!BK && tripHere(R.P));
     if (G) {
       RU.game = G;
-      RU.old = RU.oldN = G.Q || [];
+      RU.old = G.Q || [];
+      RU.oldN = G.N || RU.old;
       if (G.Q) ENDS.old = G.T0 + (Math.max(G.Q[Math.min(4, G.Q.length - 1)].end - G.T0, ENDS.plan - RU.T0) * 1.02);
     }
     T0 = startOf(mo);
@@ -1085,7 +1086,7 @@ function orbits() {
   const say = [];
   if (loop() && typeof useReplay != "function") say.push("The rules for loops are not worked out on this page yet. The times shown are those of a supply route.");
   if (old) {
-    if (K().length) say.push(real() ? onTest(real()) : "This is an estimate: the game's own launches are here for the numbered examples only.");
+    if (K().length) say.push(real() ? onTest(real()) : "This is an estimate: the game's own launches are here for the numbered examples and the trips between two places.");
     say.push("The loiter orbit switches of the stops say what the recorded flight did. They change the ideal flights only.");
   }
   else {
@@ -1132,7 +1133,7 @@ function onTest(G) {
   const base = G.stops.filter((s) => s.g && s.at.g && s.no > 1 && Math.hypot(s.lat - s.at.lat, near(s.lon - s.at.lon, 360)) > 1);
   const { game: first } = (K()[0].ph.find((p) => p.game.kind == "c") || { game: { lap: Infinity } }),
     wait = first.was || 0;
-  return `This is what the game itself does with a test flight of this example.${wait > 0.9 * first.lap && !on(R.legs[0], "dep") ? ` That flight circled ${the(first.b)} for ${some(Math.round(wait / first.lap), "lap")} before it left.` : ""}${base.length ? ` It came down at ${list(base.map((s) => `${lat(s.lat).replace("equator", "the equator")}, ${lon(s.lon)}, on ${the(s.b)}`))}.` : ""} The bodies are where they really are, on their real orbits.`;
+  return `This is what the game itself does with a test flight of ${find(same2) ? "this example" : "this trip"}.${wait > 0.9 * first.lap && !on(R.legs[0], "dep") ? ` That flight circled ${the(first.b)} for ${some(Math.round(wait / first.lap), "lap")} before it left.` : ""}${base.length ? ` It came down at ${list(base.map((s) => `${lat(s.lat).replace("equator", "the equator")}, ${lon(s.lon)}, on ${the(s.b)}`))}.` : ""} The bodies are where they really are, on their real orbits.`;
 }
 function tickR() {
   const Q = K();
@@ -1223,6 +1224,12 @@ function stopR() {
   go = false;
   E("rplay").textContent = "Play";
 }
+// where Play ends: after the last ship, or after the last one that the map can show
+function over() {
+  const Q = K(),
+    seen = Q.filter((r) => r.drawn !== false).pop();
+  return Math.min(END, seen && T <= seen.end ? seen.end : Q[Q.length - 1].end);
+}
 function stepR(n) {
   if (!go) return;
   const Q = K(),
@@ -1233,14 +1240,15 @@ function stepR(n) {
     dt = Math.min(0.1, Math.max(0, n - lt) / 1000),
     X = r.o[0].l.X.o,
     circ = p && (p.k == "circ" || p.k == "circ2"),
-    still = !p || p.k == "load" || p.k == "wait";
+    still = !p || p.k == "load" || p.k == "wait",
+    till = over();
   let x = pace(
     {
       a,
       b,
       at: p ? (u) => ship(p, u) : (u) => spot(X, u),
       m: p ? reach(p, r, T) : X.r,
-      lap: circ ? (p.k == "circ" ? p.r.Tp : p.r.Tb) : still ? (p ? p.r.l.X.o : X).T : 0,
+      lap: circ ? (p.k == "circ" ? p.r.Tp : p.r.Tb) : still ? ((p && (p.r.l.X.o || p.game.at)) || X).T || 0 : 0,
       keep: circ ? 3 : 0.25,
       least: p && p.k == "trip" ? 3 : 0,
       z: still ? STOP : p && !ship(p, T) ? 2.2 : 0,
@@ -1251,8 +1259,8 @@ function stepR(n) {
   if (x >= b) x = b + 0.01;
   T = x;
   lt = n;
-  if (T >= END || T >= Q[Q.length - 1].end) {
-    T = Math.min(END, Q[Q.length - 1].end);
+  if (T >= till) {
+    T = till;
     stopR();
   }
   tickR();
@@ -1261,7 +1269,7 @@ function stepR(n) {
 E("rplay").onclick = () => {
   if (go) return stopR();
   if (!K().length) return;
-  if (T >= Math.min(END, K()[K().length - 1].end) - 1) T = T0;
+  if (T >= over() - 1) T = T0;
   go = true;
   E("rplay").textContent = "Pause";
   lt = performance.now();
@@ -1476,28 +1484,41 @@ function heading() {
     : R
       ? `Your route: ${R.P.map((p, i) => (i ? bare(p) : cap(bare(p)))).join(", ")}`
       : "Your route";
-  E("rprev").disabled = n == 1;
-  E("rnext").disabled = n == NUM.length;
-  E("rprev").onclick = () => load(NUM[Math.max(0, n - 2)], true);
-  E("rnext").onclick = () => load(NUM[n], true);
+  // a trip that was opened from the list of all trips goes on through that list
+  const t = tripListed ? TT.findIndex((t) => same2(ST, t.S())) : -1,
+    at = t < 0 ? n : t + 1,
+    to = t < 0 ? (k) => load(NUM[k], true) : tripShow;
+  E("rprev").disabled = at == 1;
+  E("rnext").disabled = at == (t < 0 ? NUM : TT).length;
+  E("rprev").onclick = () => to(Math.max(0, at - 2));
+  E("rnext").onclick = () => to(at);
+  E("rlist").textContent = t < 0 ? "All examples" : "All trips";
+  E("rlist").onclick = () => (t < 0 ? open("e") : (open("t"), scrollTo(0, tripTop)));
   E("rex")
     .querySelectorAll("button")
     .forEach((b) => b.setAttribute("aria-pressed", !!n && NUM[n - 1] == b.dataset.i));
 }
 const go2 = (id) => E(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
-E("rlist").onclick = () => go2("rexs");
 function load(i, show) {
+  tripListed = false;
   if (!here(EXR[i])) system(EXR[i][2]);
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
   solve();
   edit();
-  if (show) go2("res");
+  if (show) toRoute();
+}
+// the first tab with the route that is set, from its name and map on
+function toRoute() {
+  if (tab != "r") open("r");
+  go2("res");
 }
 E("rex").onclick = (e) => {
   const b = e.target.closest("button");
-  if (b) load(+b.dataset.i, true);
+  if (!b) return;
+  leave();
+  load(+b.dataset.i, true);
 };
 let ow = innerWidth;
 addEventListener("resize", () => {
@@ -1577,15 +1598,28 @@ E("rcmpt").onclick = (e) => {
 };
 // ---- the whole setup in the address of the page, so that it can be kept as a bookmark or sent
 const num = (v) => +(+v).toFixed(4);
+function address(h) {
+  try {
+    history.replaceState(null, "", h);
+  } catch (e) {} // a page inside another one may not change its address
+}
+// before a list is left for a route in it: "Back" in the browser goes to the list again, where it was scrolled to
+function leave() {
+  toLink();
+  try {
+    history.replaceState({ y: scrollY }, "", location.hash);
+    history.pushState(null, "", location.hash);
+  } catch (e) {}
+}
 function toLink() {
+  if (tab == "t") return address("#trips" + tripAddress());
+  if (tab == "e") return address("#examples" + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : ""));
   const bit = (v) => (v == null ? "" : +v);
   const s = ST.map((s) =>
     [s.b, s.g ? "g" : "o", ...(s.g ? [num(s.lat), num(s.lon)] : [num(s.h), ""]), bit(s.dep), bit(s.arr), bit(s.via), s.wl || "", s.past || "", s.tour || "", s.own ? 1 : ""].join(",").replace(/,+$/, ""),
   ).join(";");
   const two = [A.g ? [A.b, "g", ...(A.low ? [1] : [])] : [A.b, "o", num(A.h), num(A.hi)], [Z.b, "o", num(Z.h), num(Z.hi), num(Z.tilt), num(Z.turn)]].map((z) => z.join(",")).join(";");
-  try {
-    history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
-  } catch (e) {} // a page inside another one may not change its address
+  address("#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
 }
 function fromLink() {
   let h;
@@ -1596,8 +1630,9 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today and &two=; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today and &two=; one of the lists, #examples or #trips; or a whole setup
 function goTo(h) {
+  if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
   if (m && NUM[m[1] - 1]) {
     REP = /&loop(&|$)/.test(h) ? "loop" : "route";
@@ -1620,6 +1655,18 @@ function goTo(h) {
   if (setup(m[1], h)) return true;
   system(was);
   return false;
+}
+// #examples or #trips, with &loop, &opm and what the trips are narrowed to
+function listFrom(h) {
+  const y = (history.state || {}).y || 0;
+  load(1);
+  system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
+  REP = /&loop(&|$)/.test(h) ? "loop" : "route";
+  replays();
+  if (h.startsWith("#trips")) tripsFrom(h);
+  open(h.startsWith("#trips") ? "t" : "e");
+  scrollTo(0, y);
+  return true;
 }
 // a setup from the address: the stops, then the marks for the planets, for a loop and for today's game, then the two stations
 function setup(stops, h) {
@@ -1709,19 +1756,20 @@ const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop"
         ri = -1;
         solve();
         edit();
+        if (tab == "t") tripsShow();
         toLink();
       },
     );
 function view(v) {
   tab = v;
   engine();
-  E("rep").parentNode.hidden = v != "r";
-  E("vR").hidden = v != "r";
-  E("vS").hidden = v == "r";
+  E("rep").parentNode.hidden = v == "s";
+  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vS", "s"]]) E(i).hidden = v != k;
   stopR();
   stop();
   if (v == "r") show();
-  else use(now2());
+  else if (v == "t") tripsShow();
+  else if (v == "s") use(now2());
   if (toLink.on) toLink();
 }
 const tabs = () =>
@@ -1729,11 +1777,18 @@ const tabs = () =>
     "tabs",
     [
       ["r", "Whole routes"],
+      ["e", "Examples"],
+      ["t", "All trips"],
       ["s", "Two stations in detail"],
     ],
     tab,
     view,
   );
+function open(v) {
+  view(v);
+  tabs();
+  scrollTo(0, 0);
+}
 // ---- the planet system: everything on the page that names or lists bodies follows it
 function system(name) {
   if (name == SYS) return;
@@ -1745,6 +1800,7 @@ function system(name) {
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
     system(v);
+    if (tab == "t") tripsShow();
     // the route stays where all of its places exist there too
     if (!ST.every((s) => O[s.b])) load(1);
     else {
@@ -1758,10 +1814,11 @@ const systems = () =>
 systems();
 replays();
 tabs();
+E("rask").hidden = !ASK.length;
 if (ASK.length)
   E("rask").innerHTML = `<p class="l">Questions for you</p><ul>${ASK.map(([q, yes, see]) => `<li><b>${q}</b> Recommended: ${yes}. See ${see}.</li>`).join("")}</ul>`;
 // a link to an example works again when the address still names it
-E("vR").addEventListener("click", (e) => {
+for (const i of ["vR", "vE"]) E(i).addEventListener("click", (e) => {
   const a = e.target.closest('a[href^="#"]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
