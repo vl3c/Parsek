@@ -190,32 +190,39 @@ namespace Parsek.Tests
         /// <summary>The changes of body of the vessel that flies on through the most of them, in order.</summary>
         internal List<Edge> Edges() => MostEdges(out _);
 
-        // A ship that docks on its way flies on as another vessel after the undock: its edges follow the first one's.
         private List<Edge> MostEdges(out List<int> flownBy)
         {
-            List<Edge> all = MostEdges(double.NegativeInfinity, null, out flownBy);
-            while (all.Count > 0)
+            List<Edge> best = MostEdges(Unit.MemberIndices, out flownBy);
+            // A ship that docked on the way goes on as a recording of its own after the undock.
+            for (int again = 0; again < 8; again++)
             {
-                Edge last = all[all.Count - 1];
-                List<Edge> next = MostEdges(last.After.EndUT, last.To, out List<int> rows);
-                if (next.Count == 0)
+                List<int> before = flownBy;
+                List<Edge> onward = MostEdges(Unit.MemberIndices.Where(i => LeftAStationOf(before, Committed[i])), out List<int> rows);
+                if (onward.Count == 0 || onward[0].UT <= best.LastOrDefault().UT)
                     break;
-                all.AddRange(next);
-                flownBy.AddRange(rows.Except(flownBy));
+                best.AddRange(onward);
+                flownBy.AddRange(rows.Except(before).ToList());
             }
-            return all;
+            return best;
         }
 
-        private List<Edge> MostEdges(double fromUT, string fromBody, out List<int> flownBy)
+        private bool LeftAStationOf(List<int> rows, Recording ship)
+        {
+            BranchPoint from = Tree.BranchPoints?.Find(b => b.Id == ship.ParentBranchPointId);
+            return !ship.IsDebris && from != null && from.Type == BranchPointType.Undock && !rows.Contains(Committed.IndexOf(ship))
+                && rows.Any(r => from.ParentRecordingIds.Contains(Committed[r].RecordingId));
+        }
+
+        private List<Edge> MostEdges(IEnumerable<int> starts, out List<int> flownBy)
         {
             var best = new List<Edge>();
             flownBy = new List<int>();
-            foreach (int start in Unit.MemberIndices.Where(i => Committed[i].StartUT > fromUT - 1.0))
+            foreach (int start in starts)
             {
                 var edges = new List<Edge>();
                 var rows = new List<int>();
                 Recording rec = Committed[start], lastRec = null;
-                string body = fromBody;
+                string body = null;
                 for (int hop = 0; hop < 64 && rec != null; hop++)
                 {
                     rows.Add(Committed.IndexOf(rec));

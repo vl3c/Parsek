@@ -411,7 +411,7 @@ namespace Parsek.Tests
             {
                 TourAim aim = search.Next(best + after * Day, search.WaitSeconds(Year));
                 Assert.InRange(aim.AnchorUT[0] - best, after * Day, (after + 2.0) * Day);
-                Assert.InRange(search.Aimer.GroundLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0]), -1e-3, 1e-3);
+                Assert.InRange(search.Aimer.ExactLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0]), -1e-3, 1e-3);
             }
         }
 

@@ -256,7 +256,7 @@ namespace Parsek
             return line;
         }
 
-        private static bool IsInSpace(TrackSection s)
+        internal static bool IsInSpace(TrackSection s)
             => s.environment == SegmentEnvironment.ExoBallistic || s.environment == SegmentEnvironment.ExoPropulsive
                 || s.environment == SegmentEnvironment.Approach;
 

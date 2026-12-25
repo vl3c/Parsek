@@ -63,6 +63,8 @@ namespace Parsek
         /// stop.</summary>
         public List<double> UndockUTs = new List<double>();
         public int Docks = 1;
+        /// <summary>Each undock of the stop with the next dock, for a ship that flew off and came back.</summary>
+        public readonly List<KeyValuePair<double, double>> Away = new List<KeyValuePair<double, double>>();
         public bool OnGround;
     }
 
@@ -279,7 +281,7 @@ namespace Parsek
             foreach (MissionTripStop stop in Stops)
             {
                 MissionTripStop at = known.StopAt(stop.DockUT) ?? stop;
-                trip.Stops.Add(new MissionTripStop
+                var copy = new MissionTripStop
                 {
                     Station = stop.Station,
                     StationPid = at.StationPid,
@@ -289,7 +291,9 @@ namespace Parsek
                     UndockUTs = stop.UndockUTs,
                     Docks = stop.Docks,
                     OnGround = stop.OnGround,
-                });
+                };
+                copy.Away.AddRange(stop.Away);
+                trip.Stops.Add(copy);
             }
             return trip;
         }

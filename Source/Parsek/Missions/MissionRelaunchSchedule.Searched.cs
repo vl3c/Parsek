@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -24,6 +25,9 @@ namespace Parsek
 
         /// <summary>True when each launch draws the mission its own way (<see cref="LaunchTimingEntry.Path"/>).</summary>
         internal bool DrawsEachLaunch => searched != null;
+
+        /// <summary>The recordings of the real stations those launches meet; null for none.</summary>
+        internal HashSet<string> StationsMet;
 
         /// <summary>The body those launches go round on orbits of their own; null on every other schedule.</summary>
         internal string AimedRootBody => searched?.RootBody;

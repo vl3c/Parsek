@@ -234,17 +234,31 @@ namespace Parsek
                 if (own >= 0)
                     Add(found, tree, rec, leave.Sections, k, own, turned: true);
             }
+            if (approach == null || !approach.IsTurnedRound || approach.AsRecorded)
+                return found;
+            for (int k = approach.SectionIndex; k <= approach.RunLastSectionIndex && k < rec.TrackSections.Count; k++)
+            {
+                TrackSection s = rec.TrackSections[k];
+                s.referenceFrame = ReferenceFrame.Relative;
+                s.startUT = Math.Max(s.startUT, approach.SectionStartUT);
+                s.anchorRecordingId = null;
+                s.anchorVesselId = approach.StationPid;
+                s.bodyFixedFrames = s.frames;
+                s.frames = approach.ReanchoredFrames;
+                Add(found, tree, rec, new List<TrackSection>(rec.TrackSections) { [k] = s }, k, k, turned: true, onApproach: true);
+            }
             return found;
         }
 
         private static void Add(
-            Pieces to, RecordingTree tree, Recording rec, List<TrackSection> sections, int k, int own, bool turned = false)
+            Pieces to, RecordingTree tree, Recording rec, List<TrackSection> sections, int k, int own, bool turned = false,
+            bool onApproach = false)
         {
             TrackSection s = sections[k];
             if (s.bodyFixedFrames == null || s.bodyFixedFrames.Count == 0 || s.frames == null || s.frames.Count == 0)
                 return;
             LoopStationApproachPlan approach = to.Approach;
-            if (approach != null && (turned || approach.AsRecorded || k < approach.SectionIndex
+            if (approach != null && !onApproach && (turned || approach.AsRecorded || k < approach.SectionIndex
                 || k > Math.Max(approach.SectionIndex, approach.LastSectionIndex)))
                 approach = null;
             // The station's own piece, recorded from the ship that left it, stays where it was recorded.

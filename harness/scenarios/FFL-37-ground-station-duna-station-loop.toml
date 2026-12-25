@@ -33,9 +33,9 @@ tier = "operator"
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 900 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-ground-station-duna-station) from the pad up to a station round Kerbin and on to one round Duna, looped for three launches running: a dock with the real station, the wait there, the undock, and no step at the edge of Kerbin or of Duna (todo LOOP-STATIONS-OF-TWO-PLANETS)."
+description = "A made-up flight (preset forged-kerbin-ground-station-duna-station) from the pad up to a station round Kerbin and on to one round Duna, looped for three launches running: a dock with the real station, the wait there, the undock, and no step at the edge of Kerbin or of Duna (todo LOOP-STATIONS-OF-TWO-PLANETS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-37", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["FFL-37", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

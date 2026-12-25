@@ -22,7 +22,10 @@ namespace Parsek
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
         internal IReadOnlyList<int> Line { get; private set; }
         /// <summary>The same for two tours that fly the same launches: of the same orbits, ground and recordings.</summary>
-        internal ulong Digest { get; private set; }
+        internal ulong Digest => StationsDigest == 0UL ? DigestWithoutStations : ReaimWindowDigest.Mix(DigestWithoutStations, StationsDigest);
+        internal ulong DigestWithoutStations { get; private set; }
+        /// <summary>The orbits of the stations it docks with, 0 for none.</summary>
+        internal ulong StationsDigest { get; private set; }
         private List<Leg> legs;
         private Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn;
 
@@ -63,7 +66,7 @@ namespace Parsek
         internal static MissionTour Read(
             MissionThroughLineView view, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason)
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -102,7 +105,7 @@ namespace Parsek
             List<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = StandsOf(line, committed, windows);
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
                 (from, until, maySomethingStand) => IsAlone(line, committed, windows, from, until, maySomethingStand),
-                (planet, from) => StaysAt(planet, from, others, committed, windows, known));
+                (planet, from) => StaysAt(planet, from, others, committed, windows, known), stations);
             if (plan == null)
                 return null;
             foreach (Leg other in others)
@@ -115,15 +118,17 @@ namespace Parsek
             var tour = new MissionTour
             {
                 Plan = plan, Bodies = known, Line = line.ConvertAll(leg => leg.Index), legs = line,
-                Digest = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
+                DigestWithoutStations = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
                 drawn = drawn,
             };
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                tour.StationsDigest = stations[i].Station.Mix(ReaimWindowDigest.Mix(tour.StationsDigest, stations[i].RecordedUT));
             var members = new List<int>(windows.Keys);
             members.Sort();
             foreach (int index in members)
             {
                 double from = windows[index].StartUT, until = windows[index].EndUT;
-                tour.Digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.Digest, index), from), until);
+                tour.DigestWithoutStations = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.DigestWithoutStations, index), from), until);
                 if (plan.Clip(tour.LineUntilUT(index), ref from, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(from, until);
             }
@@ -145,8 +150,9 @@ namespace Parsek
             h = ReaimWindowDigest.Mix(h, plan.LeftOut.Count);
             h = ReaimWindowDigest.Mix(h, plan.LowOrbit?.LeaveUT ?? 0.0);
             foreach (TourArc link in plan.Arcs)
+                // The end of a docked stay moves with the station's lap, which is no part of what was flown.
                 h = link.Stay == null ? ReaimWindowDigest.Mix(h, 0)
-                    : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.UntilUT);
+                    : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.IsDocked ? 0.0 : link.Stay.UntilUT);
             foreach (Leg leg in line)
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, leg.Index),
                     leg.Id), leg.UntilUT);

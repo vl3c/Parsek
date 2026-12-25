@@ -201,6 +201,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-past-tylo-laythe", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), Low("Laythe", 80e3, 2)));
             Add("kerbin-duna-and-back", "fits-no-rule", () => S(Pad(), Down("Duna"), Down("Kerbin")));
             Add("kerbin-duna-orbit-and-back", "fits-no-rule", () => S(Pad(), Low("Duna", 80e3, 3), Down("Kerbin")));
+            Add("kerbin-duna-station-and-back", "fits-no-rule planet-to-planet", () => S(Pad(), Stop.Station("D", "Duna", 100e3), Down("Kerbin")));
             Add("kerbin-duna-long-stay-and-back", "fits-no-rule", () => S(Pad(), Down("Duna", 4e7), Down("Kerbin")));
             Add("kerbin-ike-ground-and-back", "fits-no-rule", () => S(Pad(), Down("Ike"), Down("Kerbin")));
             Add("kerbin-vall-ground-and-back", "fits-no-rule", () => S(Pad(), Down("Vall"), Down("Kerbin")));

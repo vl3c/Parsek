@@ -36,9 +36,9 @@ tier = "operator"
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
 #   8 tier operator; expected wall about 900 s. 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-ground-station-duna-station) from the pad up to a station round Kerbin and on to one round Duna, run as a supply route: 10 LiquidFuel into the real first station, the wait docked there, the undock and 10 LiquidFuel into the real one round Duna (todo LOOP-STATIONS-OF-TWO-PLANETS)."
+description = "A made-up flight (preset forged-kerbin-ground-station-duna-station) from the pad up to a station round Kerbin and on to one round Duna, run as a supply route: 10 LiquidFuel into the real first station, the wait docked there, the undock and 10 LiquidFuel into the real one round Duna (todo LOOP-STATIONS-OF-TWO-PLANETS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-38", "forged-flight", "logistics", "route", "re-aim", "station", "docking", "kerbin", "duna", "pending-flight"]
+tags = ["FFL-38", "forged-flight", "logistics", "route", "re-aim", "station", "docking", "kerbin", "duna", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

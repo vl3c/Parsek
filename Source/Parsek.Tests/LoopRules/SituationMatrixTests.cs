@@ -47,7 +47,7 @@ namespace Parsek.Tests.LoopRules
 
         private static readonly MatrixRow[] Rows =
         {
-            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Gap(S5Ground, Dock(50)),
+            Row(Situations.GroundToStation, Loop, "depot-route-recorded").Meets(),
             Row(Situations.GroundToStation, Loop, "bdock-recorded").Meets(),
             Row(Situations.GroundToStation, Loop, "station-direct-recorded").Gap(LeavesB, Dock(34400), Jump(34400)),
             Row(Situations.GroundToStation, Loop, "station-phasing-recorded").Gap(LeavesB, Dock(34400), Jump(34300)),
@@ -76,8 +76,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.OrbitToLanding, Loop, "kerbin-splashdown-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "mun-landing-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "mun-orbit-recorded").Meets(),
-            Row(Situations.PlanetToOwnMoon, Loop, "interbody-route-recorded", "02382fcd").Gap(OldApproach, Dock(1160)),
-            Row(Situations.PlanetToOwnMoon, Route, "interbody-route-recorded", "02382fcd").Gap(OldApproach, Dock(1160)),
+            Row(Situations.PlanetToOwnMoon, Loop, "interbody-route-recorded", "02382fcd").Meets(),
+            Row(Situations.PlanetToOwnMoon, Route, "interbody-route-recorded", "02382fcd").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "ike-orbit-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "laythe-orbit-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "tylo-orbit-recorded").Meets(),
@@ -110,7 +110,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Loop, "minmus-kpark-duna-recorded").Meets(),
             Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "duna-ike-recorded").Meets(),
-            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "ike-station-recorded").Gap(S5Real, Dock(1.09e6)).Gap(S5Waits, EdgeWait(60900)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Route, "ike-station-recorded").Gap(S5Real, Dock(1.09e6)).Gap(S5Waits, EdgeWait(60900)).Gap(S5Stay, Wait(49)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-recorded").Meets(),
@@ -127,7 +127,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.BurnRoundTheSun, Loop, "moho2-landing-stock").Meets(),
             Row(Situations.BurnRoundTheSun, Loop, "duna-park-recorded").Meets(),
             Row(Situations.FitsNoRule, Loop, "duna3-landing-stock").Gap(ArrivalTurn, EdgeJump(4.58)).Gap(S6, EdgeJump(4.58)).Gap(S5Waits, EdgeWait(60000)),
-            Row(Situations.FitsNoRule, Loop, "duna-one-recorded").Gap(ArrivalTurn, EdgeJump(1.12), Seen(15)).Gap(S5Waits, EdgeWait(56700)),
+            Row(Situations.FitsNoRule, Loop, "duna-one-recorded").Gap(ArrivalTurn, EdgeJump(1.12)).Gap(S5Waits, EdgeWait(56700)),
             Row(Situations.FitsNoRule, Loop, "sun-orbit-dres-recorded").Meets(), // starts round the Sun, so it leaves once per Dres year
             Row(Situations.LongWait, Loop, "rover-route-recorded").Gap(S5Laps, Wait(80.8)),
             Row(Situations.LongWait, Route, "station-stay-recorded").Gap(S5Stay, Wait(1970)),

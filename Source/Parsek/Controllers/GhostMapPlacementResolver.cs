@@ -19,8 +19,8 @@ namespace Parsek
     /// tail (in a loop, a predicted path that ends on the ground turned with the planet, as
     /// the flight ghost and the Space Center ghost draw it);</item>
     /// <item>in a loop whose launch is aimed again, the orbit that launch flies where the caller found
-    /// one (<see cref="GhostMapPresence.AimedOrbitAt"/>), in place of the samples below: they lie on
-    /// the path of the recorded flight (<see cref="OnAimedOrbit"/>);</item>
+    /// one (<see cref="GhostMapPresence.AimedOrbitAt"/>), in place of the recorded tail above and the
+    /// samples below: they lie on the path of the recorded flight (<see cref="OnAimedOrbit"/>);</item>
     /// <item>an orbit checkpoint stretch is refused: it is a conic phase, drawn by the stock
     /// icon; except a short one between two other sections (at most
     /// <see cref="ShortCheckpointBridgeMaxSeconds"/> across), which the samples bridge;</item>
@@ -358,8 +358,10 @@ namespace Parsek
         /// <summary>
         /// <paramref name="recorded"/>, the plan of the recording itself, put on
         /// <paramref name="aimed"/>, the orbit the drawn launch flies at that time, where the recording would
-        /// place the ghost from its samples or has none. A time outside the recording and an orbit checkpoint
-        /// stay refused (the stock icon is on the aimed orbit there), and a tail stays the recording's. Pure.
+        /// place the ghost from its samples or has none. The orbit after the last sample stays an
+        /// <see cref="PlacementSource.OrbitTail"/> and is read from <paramref name="aimed"/>. A time outside the
+        /// recording and an orbit checkpoint stay refused (the stock icon is on the aimed orbit there), and the way
+        /// from the last sample to a predicted tail that starts later stays the recording's. Pure.
         /// </summary>
         internal static PlacementPlan OnAimedOrbit(PlacementPlan recorded, OrbitSegment? aimed)
         {
@@ -368,6 +370,12 @@ namespace Parsek
             switch (recorded.Refusal)
             {
                 case PlacementRefusal.None:
+                    if (recorded.Source == PlacementSource.OrbitTail)
+                    {
+                        recorded.Segment = aimed.Value;
+                        recorded.BodyName = aimed.Value.bodyName;
+                        return recorded;
+                    }
                     if (recorded.Source != PlacementSource.Samples)
                         return recorded;
                     break;

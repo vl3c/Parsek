@@ -97,8 +97,8 @@ namespace Parsek.Tests
         // Every place the lane looks at, off its spec: the ship alone, beside its Depot, docked, and on
         // its own again at the Space Center, each with the stretch of recording it must fall in. The dock is
         // with a station of the mission's own recording: the ship is lined up with the live Depot, which
-        // stands in for the docked pair, so its clock runs ahead of the others by then: `aheadSeconds` less of
-        // a turn at the same instant.
+        // stands in for the docked pair, so its clock runs ahead of the others on the way in: up to
+        // `aheadSeconds` less of a turn at the same instant, given back up to the dock.
         private void AssertLooks(F.Loaded f, GhostPlaybackLogic.LoopUnitSet units, GhostPlaybackLogic.LoopUnit unit,
             double launch, IReadOnlyList<double> looks, double turnSeconds, double aheadSeconds)
         {
@@ -113,7 +113,7 @@ namespace Parsek.Tests
             void Look(double rel, double stays, string recordingId, ReferenceFrame frame, double ahead = 0.0)
             {
                 double shift = SurfaceShift(f, units, unit, recordingId, launch + rel, launch, out drawn, out turnBack);
-                Assert.Equal(turnSeconds - ahead, shift, 1);
+                Assert.InRange(shift, turnSeconds - ahead - 0.05, turnSeconds + 0.05);
                 double from = drawn;
                 Assert.Contains(f.Committed[F.IndexOf(f, recordingId)].TrackSections, x => x.referenceFrame == frame
                     && x.startUT <= from && from + stays <= x.endUT);
@@ -161,6 +161,8 @@ namespace Parsek.Tests
             double added = GhostPlaybackLogic.TotalInsertLength(t.Inserts);
             Assert.Equal(2.0 * t.Inserts[0].LapSeconds, added, 6);
             Assert.Equal(93.2, GhostPlaybackLogic.LoopTurnBackDegrees(added, KerbinDay), 1);
+            // Its station is 10 km from the recorded place and no coast is aimed: the way in is guided.
+            Assert.True(unit.StationApproach.FramesAlongOrbit && unit.StationApproach.BesideFrames != null);
             AssertLooks(f, units, unit, launch, new[] { 21375.0, 21500.0, 21645.0, 21760.0 }, added, 5.0);
         }
 

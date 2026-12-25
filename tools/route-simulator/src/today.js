@@ -741,8 +741,8 @@ const GAME = {
     st: "Not built. The picture shows the path past the moon in a simple form.",
   },
   "fits-no-rule": {
-    old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    st: "Built for looped missions. A moon passed on the way is not always met. Not built for routes.",
+    old: "Turns every part near a planet and aims the paths round the Sun anew, for a launch that fits cleanly. This picture still shows the older game: flown as recorded, with the planets where they happen to be.",
+    st: "Built, with the stations it leaves or docks with. A moon passed on the way is not always met.",
   },
   "moons-of-jool": {
     old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",

@@ -265,8 +265,8 @@ namespace Parsek.Tests.LoopRules
                         if (w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch)
                             break;
                         double most = Math.Max(f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds, NextPass(f, audit, w));
-                        // A ship that came from another planet stands there until the way on to the next one is open.
-                        if (w.Where == WaitWhere.Ground && CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
+                        // A ship that came from another planet stands there, or stays docked, until the way on to the next one is open.
+                        if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
                             && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
                             break;
                         // "Stays docked there until the moon is in reach, at most one lap of the moon."
