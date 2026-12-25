@@ -370,6 +370,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         for entry in ({"key": "a/RCSMask", "mesh": "", "rendered": True, "nonVisual": "depth-mask"},
                       {"key": "a/fx", "mesh": "", "rendered": True, "nonVisual": "fx"},
+                      {"key": "a/Ladder", "mesh": None, "rendered": True, "nonVisual": "no-mesh"},
                       # a sidecar from before the nonVisual key: the path decides
                       {"key": "a/RCSjet/Waterfall/FX/fx-cylinder/CylinderMesh", "mesh": "",
                        "rendered": True},

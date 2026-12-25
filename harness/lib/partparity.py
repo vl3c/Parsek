@@ -3485,7 +3485,7 @@ _NON_VISUAL_FALLBACK_RE = re.compile(r"(^|/)Waterfall(/|$)|mask[^/]*$", re.IGNOR
 
 def is_non_visual(entry: Dict) -> bool:
     """A renderer the ghost leaves out by design: the C# ``nonVisual`` reason
-    (``depth-mask`` / ``fx``, from its shader names). A sidecar written before that key
+    (``depth-mask`` / ``fx`` from its shader names, ``no-mesh``). A sidecar written before that key
     existed carries no shader, so its path decides: under a ``Waterfall`` segment, or a
     leaf name containing ``mask``."""
     if "nonVisual" in entry:

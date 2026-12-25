@@ -632,7 +632,10 @@ namespace Parsek
                 // PollAnimateGeneric emits at animTime 0.99 / 0.01, the end of stock's clip, which
                 // the Toggle event plays at speed 1 in flight (decompiled UpdateAnimSwitch).
                 if (deployableInfo != null)
+                {
                     StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, stop ?? 1f);
+                    CaptureStoppedStartPose(deployableInfo, prefab, standaloneAnimateGenericAnimName, partName, persistentId);
+                }
             }
 
             // A mod's engine shroud or mode clip, which follows the recorded engine events.

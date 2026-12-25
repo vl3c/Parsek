@@ -190,6 +190,8 @@ namespace Parsek
                     StampStartMarkedDeploy(clip, module.row, prefab.Modules[module.moduleIndex], share);
                 if (!moves) continue;
                 built++;
+                if (module.row == null && !module.cargoBay)
+                    CaptureStoppedStartPose(clip, prefab, module.animationName, partName, persistentId);
                 if (!clip.startSeedSnaps && !module.cargoBay)
                     StampEndMarkedDeployMotion(clip, partName, persistentId, label, 1f, 1f, stop ?? 1f);
             }
@@ -199,6 +201,92 @@ namespace Parsek
                 $"    Deploy clips '{partName}' pid={persistentId}: modules={modules.Count} moving={built} " +
                 $"sharedTransforms={clips[0].sharedPoses?.Count ?? 0} [{DescribeDeployClips(clips, modules)}]", 60.0);
             return clips[0];
+        }
+
+        /// <summary>One module start of a part that touches an Animation: a ModuleAnimateGeneric that
+        /// sets its clip, or a ModuleLight that stops every clip of its Animation.</summary>
+        internal struct ClipStart
+        {
+            /// <summary>The Animation it touches; -1 when the model has none for it.</summary>
+            public int animation;
+            public string clip;
+            public bool stopsAll;
+        }
+
+        /// <summary>
+        /// Pure: whether stock stops a <c>ModuleAnimateGeneric</c>'s clip before it is drawn once
+        /// (decompiled KSP 1.12.5). Modules start in order: its <c>OnStart</c> enables the clip at
+        /// <c>animTime</c>, and the <c>OnStart</c> of a later <c>ModuleLight</c> whose own clip is on the
+        /// same Animation ends with <c>anim.Stop()</c>, which stops every clip there. The part then
+        /// stands in its model's own pose, whatever <c>animTime</c> was saved, until the player plays
+        /// the clip: the doors of Ven's shielded docking ports stand open after every load.
+        /// </summary>
+        internal static bool IsClipStoppedAtStart(IList<ClipStart> starts, string clip)
+        {
+            bool stopped = false;
+            int animation = -1;
+            for (int i = 0; starts != null && i < starts.Count; i++)
+            {
+                if (starts[i].animation < 0) continue;
+                if (!starts[i].stopsAll && string.Equals(starts[i].clip, clip, StringComparison.Ordinal))
+                {
+                    animation = starts[i].animation;
+                    stopped = false;
+                }
+                else if (starts[i].stopsAll && starts[i].animation == animation)
+                {
+                    stopped = true;
+                }
+            }
+            return stopped;
+        }
+
+        private static List<ClipStart> CollectClipStarts(Part prefab)
+        {
+            var starts = new List<ClipStart>();
+            Animation[] animations = null;
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                var light = prefab.Modules[m] as ModuleLight;
+                string clip = light != null
+                    ? light.animationName : (prefab.Modules[m] as ModuleAnimateGeneric)?.animationName;
+                if (string.IsNullOrEmpty(clip)) continue;
+                if (animations == null) animations = FindModelRoot(prefab).GetComponentsInChildren<Animation>(true);
+                starts.Add(new ClipStart
+                {
+                    // Both modules take the first Animation that holds their clip.
+                    animation = Array.FindIndex(animations, a => a[clip] != null),
+                    clip = clip,
+                    stopsAll = light != null,
+                });
+            }
+            return starts;
+        }
+
+        /// <summary>
+        /// Keeps the model's own pose of a clip stock stops at start, for
+        /// <see cref="GhostPlaybackLogic.ShowDeployStartPoses"/>. Runs before anything poses the ghost,
+        /// whose objects still stand where the model has them.
+        /// </summary>
+        private static void CaptureStoppedStartPose(
+            DeployableGhostInfo info, Part prefab, string animationName, string partName, uint persistentId)
+        {
+            if (!IsClipStoppedAtStart(CollectClipStarts(prefab), animationName)) return;
+            info.startPoses = new DeployStartPose[info.transforms.Count];
+            int offStowed = 0;
+            for (int i = 0; i < info.startPoses.Length; i++)
+            {
+                DeployableTransformState state = info.transforms[i];
+                info.startPoses[i] = new DeployStartPose
+                {
+                    pos = state.t.localPosition, rot = state.t.localRotation, scale = state.t.localScale,
+                };
+                if (state.t.localPosition != state.stowedPos || state.t.localRotation != state.stowedRot
+                    || state.t.localScale != state.stowedScale) offStowed++;
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-start-pose-{partName}-{animationName}",
+                $"    Deploy clip '{animationName}' of '{partName}' pid={persistentId}: stopped at start by the part's " +
+                $"light, stands in the model's own pose (transforms={info.startPoses.Length} offStowed={offStowed})", 60.0);
         }
 
         /// <summary>
