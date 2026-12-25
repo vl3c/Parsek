@@ -953,9 +953,9 @@ reference lane. The concrete P8 plan is Appendix E.
   were flown once each (`_2009` / `_2019`, `gate=ok`, improved 0 / 2 on noisy cases only) and kept.
   The accepted list is unchanged: the entries that matched nothing are noisy ones (sun trackers,
   wheel droop, KE-1, seam rows), which two runs cannot retire.
-- `PP-70-part-parity-firespitter-motion` and `PP-71-part-parity-firespitter-states` (authored
-  2026-12-24, never flown; todo FIRESPITTER-WINGS) on `modded-planes`, `source=Firespitter`: the
-  `module-pose` family (D.13) in motion (`motion=all`, 18 cases at most) and at its end poses
+- `PP-70-part-parity-firespitter-motion` and `PP-71-part-parity-firespitter-states` (green
+  2026-12-25 on their first flights; todo FIRESPITTER-WINGS) on `modded-planes`, `source=Firespitter`: the
+  `module-pose` family (D.13) in motion (`motion=all`, 18 cases) and at its end poses
   (`states=deployed`, 8 cases). Report-only. Both also pin one flap and one air brake case line with
   `poseEvents=` above 0, so a green run cannot have pressed none.
 

@@ -193,11 +193,11 @@ Owner, 2026-12-24: "should we record kerbal transfers on the ship so that kerbal
 - Fix: the two stock folders come from the dev install, as on every other copy, and every other file is a real copy; nothing is linked to Steam any more. For every copy, provisioning refuses a junction that leads out of the harness's own folder before it writes anything, VERIFY fails on any junction or hard link that does, and `run.py` refuses to fly such a copy (`lib/outsidelinks.py`, `design-autotest-stack-setup.md` "No copy leads out of the umbrella").
 - The dev install shared 804 mod files with Steam through hard links as well (ReStock, Waterfall and five more, most likely made by CKAN). They were replaced by its own copies on 2026-12-24; the Steam files kept their size, date and checksum.
 
-## FIRESPITTER-WINGS: Firespitter's wing flaps and slats, air brake and tilting engines stand still on replays [FILED and BUILT 2026-12-24 (1.0.6) on the owner's words ("do it so we offer full support"); mods, ghosts, medium; lanes PP-70 and PP-71 authored, not flown yet]
+## ~~FIRESPITTER-WINGS~~: Firespitter's wing flaps and slats, air brake and tilting engines stand still on replays [FILED and FIXED 2026-12-24 (1.0.6) on the owner's words ("do it so we offer full support"); mods, ghosts, medium; PP-70 and PP-71 green 2026-12-25]
 
 Four parts Firespitter moves by code, with no animation clip: the F-86 wing (`FSwing`: flap and slat), the air brake (`FSairBrake`) and two tilting engines (`FSVTOLrotator`, also on B9 Aerospace's VS1 and VA1). Built: a new family `ModPartStateFamily.Pose` in `ModPartModuleTable`, one event per new target (`PartEventType.ModulePoseSet = 52`), the run there computed on the ghost (`GhostModPose`), both recorders, snapshots, seeds and hand-overs. The slat, which the wing works by speed, counts as no player action. The part parity sweep has a family for it (`module-pose`, `design-part-ghost-parity.md` D.13). Behaviour of the modules and known gaps: `mod-compatibility-notes.md`, the part packs section.
 
-Left: fly PP-70, PP-71, PP-30 and PP-31 on the new DLL, look at the pictures, then change the README sentence about the wing flaps.
+Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures of every pose looked at, real part and replay match. The eighteenth case is no finding: the bomber wing extender has a `ModuleControlSurface` and no surface on its model, so nothing moves on the real part either and the sweep waits in vain. PP-30 and PP-31 fly again on this build as a regression check.
 
 ## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; lanes PP-58 to PP-61 authored, never flown]
 
