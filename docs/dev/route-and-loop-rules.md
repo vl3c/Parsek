@@ -589,7 +589,7 @@ make the best of a bad situation".
      not take such a flight.
 10. After its last moon a ship that only coasts to the end of its record, for less than a lap, goes on wherever that moon sends it. It makes no
    burn to come back to its recorded path (built 2026-12-25; a choice of the build). A Pol probe like the one of point 9 had to find a launch where that
-   burn stayed small: one every 11 years, now one every 3.3 like the other three. A launch that would send it into the
+   burn stayed small: one every 11 years, now one every 3 to 4.4 like the other three. A launch that would send it into the
    planet's ground or air is passed over. A ship that comes down, burns, docks or lets another
    ship go after that moon still comes back to its recorded path: the owner's own Pol probe falls into Jool 18 hours after its pass, so his mission
    launches about every 11 years, each launch clean.
