@@ -87,7 +87,7 @@ namespace Parsek.Reaim
                 string why = DeclineOfTheMoonPastTheStation(s, i);
                 if (why != null)
                     return why;
-                i.ArrivalMoon = s.MoonPastTheStation;
+                i.ArrivalMoons = new[] { s.MoonPastTheStation };
             }
             else if (i.ConstrainedMoonCount > 0 || LineHasDataOnMoon(tm, pieces, target, arr, i.ReferenceBodyOf))
                 return ReasonMoonPass;

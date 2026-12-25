@@ -211,7 +211,7 @@ namespace Parsek
                 request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, request.Bodies, out reason);
             if (aim == null)
                 return null;
-            List<MoonTrip.Piece> pieces = PiecesFrom(
+            List<MoonTrip.Piece> pieces = DrawnFrom(
                 arrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices);
             if (MoonTrip.ReadNear(pieces, planet, moon).CrossingUTs[0] < stay.UndockUT)
             {
