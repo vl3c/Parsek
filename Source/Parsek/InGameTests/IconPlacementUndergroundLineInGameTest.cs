@@ -191,7 +191,7 @@ namespace Parsek.InGameTests
         {
             bool has = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement p);
             return GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(pid, null,
-                GhostIconPlacement.IsStockLineShownByPlacement(has, p.Mode));
+                GhostIconPlacement.IsStockLineShownByPlacement(has, p.Mode, p.LineRule));
         }
 
         // The coast near its apoapsis at liveUT (mean anomaly pi there): 250 km up, above the
