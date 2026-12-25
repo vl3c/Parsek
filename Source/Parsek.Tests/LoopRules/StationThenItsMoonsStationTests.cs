@@ -89,9 +89,8 @@ namespace Parsek.Tests.LoopRules
             Assert.NotNull(l.Unit.ReaimPlan.Value.NextStation);
             Assert.Equal(Launches, audit.Launches.Count);
             Assert.InRange(audit.WorstEdgeFraction, 0.0, 0.001);
-            // The way back meets its station with whole laps in the orbit round the moon alone, so it ends a few km off.
             foreach (AuditRow r in audit.Of(LoopEventKind.Dock))
-                Assert.True(r.MissMeters < (flight == "and back" && ReferenceEquals(r.Event, audit.Events.Last(e => e.Kind == LoopEventKind.Dock)) ? 15e3 : 5.0), r.Event.Name + " of launch " + r.Launch + " misses by " + r.MissMeters.ToString("F1", IC) + " m " + r.Reason);
+                Assert.True(r.MissMeters < 5.0, r.Event.Name + " of launch " + r.Launch + " misses by " + r.MissMeters.ToString("F1", IC) + " m " + r.Reason);
             Assert.All(audit.Launches, a => Assert.DoesNotContain(a.Waits, w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 1.0));
         }
 

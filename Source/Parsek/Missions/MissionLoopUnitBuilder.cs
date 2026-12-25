@@ -754,6 +754,7 @@ namespace Parsek
                 AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch, mission, tree, memberWindowByIndex, committed);
+                stationApproach = AddDocksBackHere(stationApproach, stationLock, request, launch);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
                     stationApproach = AddStartStation(
                         stationApproach, request.Trip, request.OriginLock.AsRecorded, mission, tree, memberWindowByIndex, committed);

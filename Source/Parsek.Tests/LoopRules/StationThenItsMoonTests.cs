@@ -113,19 +113,71 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine("longest wait " + (longest / lap).ToString("F2", IC) + " of at most " + (aim.LongestWaitSeconds / lap).ToString("F2", IC) + " laps of the moon");
         }
 
-        // catches: a ship that comes back to the station it left for the moon, its two docks there read as one long stay.
-        [Fact]
-        public void AFlightThatComesBackToTheSameStation_MeetsItTwice()
+        // catches: a ship that comes back to the station it left for the moon, its two docks there read as one long stay;
+        // and one that docks some kilometres off the second time, where the station's orbit is tilted or a little oval.
+        [Theory]
+        [InlineData(false, 300e3, 0.0, 0.0, "Ike's orbit")]
+        [InlineData(false, 300e3, 1.4, 0.0, "Ike's orbit")]
+        [InlineData(true, 300e3, 1.4, 0.0, "a base on Ike")]
+        [InlineData(false, 200e3, 0.0, 0.01, "a base on Ike")]
+        [InlineData(false, 60e3, 1.0, 0.0, "Ike's ground")]
+        public void AFlightThatComesBackToTheSameStation_MeetsItTwice(
+            bool route, double height, double tilt, double stretch, string between)
         {
-            LoopFlight l = Played(false, Pad, Station("Duna", 300e3), Stop.Orbit("Ike", 50e3, 2), Stop.Again("D"));
+            LoopFlight l = Played(route, Pad, Stop.Station("D", "Duna", height, tilt, stretch), Flights[between].Last(), Stop.Again("D"));
             AuditResult audit = Audit(l, 6);
             Assert.True(AimOf(l)?.IsDocked);
             Assert.InRange(audit.WorstEdgeFraction, 0.0, 0.001);
-            Assert.InRange(audit.WorstJump, 0.0, 7000.0);
-            Assert.All(audit.Of(LoopEventKind.Dock), r => Assert.InRange(r.MissMeters, 0.0, 7000.0));
-            // Its second visit: the last undock of the flight.
-            Assert.Equal(audit.Launches.Count, audit.Of(LoopEventKind.Undock).Count());
-            Assert.All(audit.Of(LoopEventKind.Undock), r => Assert.InRange(r.MissMeters, 0.0, 7000.0));
+            List<AuditRow> docks = audit.Of(LoopEventKind.Dock).Where(r => r.Event.StationPid == D).ToList();
+            Assert.Equal(2 * audit.Launches.Count, docks.Count);
+            Assert.All(docks, r => Assert.InRange(r.MissMeters, 0.0, 5.0));
+            LoopStationApproachPlan back = l.Unit.StationApproach?.Next;
+            Assert.Equal(D, back?.StationPid);
+            Assert.True(back.DockUT > l.Unit.StationApproach.DockUT);
+        }
+
+        // catches: a loop whose station was moved that flies its second dock at the real one, elsewhere.
+        [Fact]
+        public void AFlightThatComesBackToAMovedStation_DocksWithTheRecordedOneTwice()
+        {
+            LoopFlight l = Played(false, Pad, Station("Duna", 300e3), Stop.Orbit("Ike", 50e3, 2), Stop.Again("D"));
+            string there = LaunchesOf(l);
+            Change(D, true);
+            l = Again(l);
+            Assert.Equal(there, LaunchesOf(l));
+            for (LoopStationApproachPlan at = l.Unit.StationApproach; at != null; at = at.Next)
+                Assert.True(at.AsRecorded, at.Describe());
+            AuditResult audit = Audit(l, 3);
+            Assert.InRange(audit.WorstEdgeFraction, 0.0, 0.001);
+            Assert.All(audit.Launches, a => Assert.Empty(a.Unplaced));
+        }
+
+        [Fact]
+        public void DocksBack_AreEveryLaterDockWithThatStation_AlsoWithinOneStop()
+        {
+            var station = new MissionTripStation(7u, null);
+            var other = new MissionTripStation(8u, null);
+            var trip = new MissionTrip();
+            var stop = new MissionTripStop { Station = station, StationPid = 7u, DockUT = 100.0, Docks = 2 };
+            stop.Away.Add(new KeyValuePair<double, double>(150.0, 200.0));
+            trip.Stops.Add(stop);
+            trip.Stops.Add(new MissionTripStop { Station = other, StationPid = 8u, DockUT = 300.0 });
+            trip.Stops.Add(new MissionTripStop { Station = station, StationPid = 7u, DockUT = 400.0 });
+            StationLockResult first = default(StationLockResult);
+            first.Candidate = new StationMeetingCandidate { StationPid = 7u };
+            Assert.Equal(new[] { 200.0, 400.0 }, MissionLoopUnitBuilder.DocksBackAt(trip, first, 100.0).Select(d => d.DockUT));
+            Assert.Empty(MissionLoopUnitBuilder.DocksBackAt(null, first, 100.0));
+        }
+
+        [Theory]
+        [InlineData(50.0, false)]
+        [InlineData(120.0, true)]
+        [InlineData(350.0, false)]
+        public void LapsLeftOutBetweenTwoDocks_AreNoticed(double cutAt, bool between)
+        {
+            var cuts = new List<GhostPlaybackLogic.LoopCut> { new GhostPlaybackLogic.LoopCut { StartUT = cutAt, LengthSeconds = 40.0 } };
+            Assert.Equal(between, MissionLoopUnitBuilder.LeavesOutTimeBetween(100.0, 300.0, cuts));
+            Assert.False(MissionLoopUnitBuilder.LeavesOutTimeBetween(100.0, 300.0, null));
         }
 
         private AuditResult Audit(LoopFlight l, int launches)
