@@ -40,6 +40,9 @@ namespace Parsek.Reaim
         /// between two planets. Pure.</summary>
         internal bool IsNearAPlanet(double recordedUT) => plan.PieceAt(recordedUT) >= 0;
 
+        // Beside a station round the Sun nothing stands on what was recorded: the ship is on the launch's own orbits there too.
+        private bool IsTurned(double recordedUT) => plan.PieceAt(recordedUT) is int at && at >= 0 && plan.Pieces[at].Station == null;
+
         internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
         {
             foreach (TourLaunch.TurnedPart part in launch.Parts)
@@ -53,7 +56,7 @@ namespace Parsek.Reaim
         }
 
         public bool FliesAnArcAt(string recordingId, double recordedUT)
-            => !IsNearAPlanet(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
+            => !IsTurned(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
 
         // Drawn every frame, so each is made once.
         private readonly Dictionary<int, KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>> drawn =
@@ -68,7 +71,7 @@ namespace Parsek.Reaim
             if (!drawn.TryGetValue(member, out KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory> made)
                 || !ReferenceEquals(made.Key, recorded))
                 drawn[member] = made = new KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>(recorded,
-                    Of(recorded, tour.LineUntilUT(member))
+                    Of(recorded, tour.LineUntilUT(member), tour.PlacesOf(member))
                         // No part in the launch: over before it begins.
                         ?? new ReaimedTrajectory(recorded, Clock, new List<OrbitSegment>(), new List<PartEvent>(),
                             recorded.StartUT, recorded.StartUT - 1.0));
@@ -82,7 +85,7 @@ namespace Parsek.Reaim
             {
                 bool any = tour.TryGetWindow(member, out double from, out double until);
                 orbits[member] = made = new KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>(recorded,
-                    any ? SegmentsOf(recorded, tour.LineUntilUT(member), from, until) : new List<OrbitSegment>());
+                    any ? SegmentsOf(recorded, tour.PlacesOf(member), tour.LineUntilUT(member), from, until) : new List<OrbitSegment>());
             }
             return made.Value;
         }
@@ -97,16 +100,16 @@ namespace Parsek.Reaim
         /// (<c>MissionTour.LineUntilUT</c>) it is the ship's own line, which flies the arcs; a ship that is left then
         /// stays at that planet. Null when it is not of the line and none of it is flown near a planet. Pure.
         /// </summary>
-        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT)
+        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT, TourShipPlaces places = null)
         {
             double from = recorded.StartUT, until = recorded.EndUT;
             if (!plan.Clip(lineUntilUT, ref from, ref until))
                 return null;
-            List<OrbitSegment> segments = SegmentsOf(recorded.OrbitSegments, lineUntilUT, from, until);
+            List<OrbitSegment> segments = SegmentsOf(recorded.OrbitSegments, places, lineUntilUT, from, until);
             return new ReaimedTrajectory(recorded, Clock, segments, EventsOf(recorded.PartEvents), from, until);
         }
 
-        private List<OrbitSegment> SegmentsOf(List<OrbitSegment> recorded, double lineUntilUT, double from, double until)
+        private List<OrbitSegment> SegmentsOf(List<OrbitSegment> recorded, TourShipPlaces places, double lineUntilUT, double from, double until)
         {
             var segments = new List<OrbitSegment>();
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
@@ -117,6 +120,8 @@ namespace Parsek.Reaim
                 foreach (OrbitSegment s in launch.Segments)
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
                         Add(segments, s, from, until);
+            if (!(lineUntilUT >= until))
+                launch.AddBesideStations(plan, recorded, places, Math.Max(from, lineUntilUT), until, segments);
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             return segments;
         }

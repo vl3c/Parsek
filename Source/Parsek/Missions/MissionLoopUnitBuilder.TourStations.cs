@@ -123,30 +123,73 @@ namespace Parsek
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = source.BodyRotationOf(read.Meeting.BodyName);
             // The orbits were compared somewhere on the way in: it passes the dock, and the undock, as long after that as it did then.
             double passUT = read.Match.PassUT + (recordedUT - read.Candidate.UT);
+            string dock = request.Mission.Id + "|" + recordedUT.ToString("R", CultureInfo.InvariantCulture);
+            // Round the Sun it is flown to like a planet, whatever its orbit.
+            if (request.Bodies is ITourBodies known && known.Find(read.Meeting.BodyName) is TourBody around && around.Parent == null)
+            {
+                if (!live.Found || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                        live.Elements, around.Mu, out BallisticExtrapolator.TwoBodyOrbit orbit) || !orbit.IsElliptic)
+                    return "the orbit of one round the Sun cannot be read";
+                TourStation station = Steady(request.Mission.Id + "|" + read.Candidate.StationPid.ToString(CultureInfo.InvariantCulture),
+                    TourStation.RoundTheRoot(read.Candidate.StationPid, around.Name, orbit,
+                        StationOrbitMatch.RefinePassUT(orbit, read.Meeting.Inertial, read.Match.PassUT) - read.Meeting.UT, read.Meeting.UT, read.Meeting.Inertial), live);
+                ties.Add(new TourTie
+                {
+                    Body = around.Name, RecordedUT = recordedUT, Undocks = undocks,
+                    Station = TryShipAtADock(request, source, around.Name, recordedUT, out StationMeetingPoint ship)
+                        ? station.SeenAt(ship.UT, ship.Inertial) : station,
+                });
+                return null;
+            }
             StationLap lap = live.Found && planet.HasValue ? StationLap.TryRead(live.Elements, planet.Value, passUT) : null;
             if (lap == null || lap.MissShare > StationLap.MaxMissShare)
                 return "no turn of the flight follows the orbit of one";
             ties.Add(new TourTie
             {
                 Body = read.Meeting.BodyName, RecordedUT = recordedUT, Undocks = undocks,
-                Station = Steady(request.Mission.Id + "|" + recordedUT.ToString("R", CultureInfo.InvariantCulture),
+                Station = Steady(dock,
                     new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT), live),
             });
             return null;
         }
+
+        // Where the ship was as it docked or undocked, which is where the station was: by a recording that ends then, that of the
+        // docked pair at an undock, else by one that begins then.
+        private static bool TryShipAtADock(in LaunchPlanRequest request, IStationGeometrySource source, string body, double recordedUT, out StationMeetingPoint at)
+        {
+            var members = new List<int>(request.MemberWindowByIndex.Keys);
+            members.Sort();
+            foreach (bool ends in new[] { true, false })
+                foreach (int index in members)
+                {
+                    if (index < 0 || index >= request.Committed.Count || request.Committed[index] == null || request.Committed[index].IsDebris)
+                        continue;
+                    GhostPlaybackLogic.LoopUnit.MemberWindow flown = request.MemberWindowByIndex[index];
+                    if (Math.Abs((ends ? flown.EndUT : flown.StartUT) - recordedUT) <= AtADockSeconds
+                        && StationMeetingPointMath.TryShipAt(request.Committed[index], recordedUT, source.BodyRotationOf, out at) && at.BodyName == body)
+                        return true;
+                }
+            at = default;
+            return false;
+        }
+
+        private const double AtADockSeconds = 0.5;
 
         // The orbit of a ship that is loaded trembles, and a search is seconds of work: the last reading is kept while the new
         // one says the same of where it is at the time it is read. On rails it no longer trembles, and a lap a little longer
         // grows over the years to the launches found, so there both must agree that far ahead too.
         private static TourStation Steady(string dock, TourStation read, in StationLiveOrbit live)
         {
-            if (tourStations.TryGetValue(dock, out TourStation known) && known.SameAs(read, live.Elements.epoch)
-                && (!live.Packed || known.SameAs(read, live.Elements.epoch + YearsAhead)))
+            if (tourStations.TryGetValue(dock, out TourStation known) && known.SameAs(read, live.Elements.epoch, SamePlaceMetres)
+                && (!live.Packed || known.SameAs(read, live.Elements.epoch + YearsAhead, SamePlaceMetres)))
                 return known;
             if (tourStations.Count >= MaxToursKept)
                 tourStations.Clear();
             return tourStations[dock] = read;
         }
+
+        // For a station round the Sun. What is left of this is how far beside the real one a ship leaves it.
+        private const double SamePlaceMetres = 1000.0;
 
         // What the last stretch before each dock is drawn against.
         private static LoopStationApproachPlan ApproachesOfTheTour(in LaunchPlanRequest request, LaunchPlan launch)
@@ -158,7 +201,7 @@ namespace Parsek
                     launch.TourDocks[i], i + 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                 if (next == null)
                     continue;
-                GuideOntoTheStation(next, launch.TourDocks[i], request);
+                GuideOntoTheStation(next, launch.TourDocks[i], request, launch.TourDocksBesideFromUT[i]);
                 first = first ?? next;
                 if (last != null)
                     last.Next = next;

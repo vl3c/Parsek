@@ -533,6 +533,7 @@ StationOrbitMatch                       cut 1
 StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
+StationStretch                          cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core
 StatusCell                              cut 2
@@ -585,6 +586,9 @@ TourPath                                cut 1
 TourPiece                               cut 1
 TourPlan                                cut 1
 TourSearch                              cut 1
+TourStation                             cut 1
+TourStationVisit                        cut 1
+TourTie                                 cut 1
 TracedPathTreatment                     core
 TrackingStationGhostActionPresentation  core
 TrackingStationScene                    core

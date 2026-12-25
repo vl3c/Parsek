@@ -2088,11 +2088,17 @@ namespace Parsek
                     pid, anchorGuids[pid], out double period, out string body);
                 sb.Append(pid.ToString(ic)).Append('=')
                   .Append(found ? "1" : "0").Append(',')
-                  .Append(found ? System.Math.Floor(period).ToString("F0", ic) : "-").Append(',')
+                  .Append(found ? PeriodStep(period).ToString("F0", ic) : "-").Append(',')
                   .Append(found ? (body ?? "-") : "-").Append(';');
             }
             sb.Append('@');
         }
+
+        /// <summary>A lap in steps an orbit that trembles rarely crosses: whole seconds, for the laps of months round the Sun a
+        /// hundred-thousandth. A smaller push there is found when the station is next on rails (<c>Steady</c>), at the next
+        /// build. Pure.</summary>
+        internal static double PeriodStep(double period)
+            => System.Math.Floor(period / System.Math.Max(1.0, 1e-5 * System.Math.Pow(10.0, System.Math.Floor(System.Math.Log10(System.Math.Max(period, 1.0))))));
 
         /// <summary>Order-independent identity merge for the station-anchor digest: a non-null
         /// guid always beats null, and between two DIFFERENT non-null guids for one pid (the

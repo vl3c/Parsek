@@ -19,7 +19,7 @@ namespace Parsek
         /// <summary>
         /// Times and draws the launches of a tour: every part near a planet turned as a whole, the arcs round the Sun aimed
         /// anew. Not for a flight from one planet to another and no further, unless a weak pass is left out of it, it flew an open path between
-        /// them, or it passes a moon on its way out and all fits at its end; and not for one that meets a station it cannot be timed to
+        /// them, meets a station round the Sun, or passes a moon on its way out and all fits at its end; and not for one that meets a station it cannot be timed to
         /// (<see cref="ReadTourStations"/>).
         /// </summary>
         internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch)
@@ -37,10 +37,11 @@ namespace Parsek
                 return LaunchRefusals.MeetsAStation;
             }
             MissionTour tour = MissionTour.Read(MissionThroughLineBuilder.Build(request.Structure), request.Committed,
-                request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason, stations);
+                request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason, stations,
+                request.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null);
             if (tour == null)
                 return reason;
-            if (tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc
+            if (tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
@@ -49,6 +50,7 @@ namespace Parsek
             // Nothing is flown before the first launch is found; the schedule says when that is.
             launch.PhaseAnchorUT = request.ReferenceUT;
             launch.TourDocks = stations.Count > 0 ? docks : null;
+            launch.TourDocksBesideFromUT = docks.ConvertAll(dock => tour.Plan.BesideFromUT(dock.Candidate.StationPid, dock.Candidate.UT));
             launch.OverlapCadenceSeconds = launch.CadenceSeconds;
             launch.MemberWindows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             foreach (int index in request.MemberIndices)
@@ -106,7 +108,7 @@ namespace Parsek
                 if (stay == null)
                     way.Add(piece.Planet + ties);
                 else
-                    way[way.Count - 1] += (stay.OnTheGround ? "+stands" : "+laps") + ties;
+                    way[way.Count - 1] += (stay.IsBesideAStation ? "+docked" : stay.OnTheGround ? "+stands" : "+laps") + ties;
             }
             ParsekLog.InfoRateLimited("Mission", "tour|" + request.Mission.Id,
                 $"MissionLoopUnit: mission='{request.Mission.Name}' tree={request.Tree.Id} tour={string.Join("-", way)} " +

@@ -274,7 +274,7 @@ namespace Parsek.TestCommands
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void WidenDustRanges(Vessel v)
+        internal static void WidenDustRanges(Vessel v)
         {
             float load = (float)PartParityBurstPlan.DustLoadRangeM;
             var s = new VesselRanges.Situation(load, load + 500f, load + 1000f, load - 1000f);
