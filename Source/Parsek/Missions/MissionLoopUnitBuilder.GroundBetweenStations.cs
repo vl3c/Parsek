@@ -7,7 +7,8 @@ namespace Parsek
     // (docs/dev/route-and-loop-rules.md, sections 3 and 5): it leaves the first one when that passes over the
     // recorded ground, once a lap, so all of it up to the climb is flown over that ground, and goes round its
     // first low orbit after the climb until the second one is in place (LowOrbitLaunch). Without a round, level
-    // one, or to a tilted or stretched station, it waits on the ground instead (GroundWaitLaunch).
+    // one, or to a tilted or stretched station, it waits on the ground instead (GroundWaitLaunch). Back to the
+    // station it left it waits for nothing: the pass it left on repeats all of it (SameStationLaunch).
     internal static partial class MissionLoopUnitBuilder
     {
         // The last landed sample stands up to a sample interval before the lift-off.
@@ -59,15 +60,23 @@ namespace Parsek
             MissionTrip trip = request.Trip;
             refusal = LaunchRefusals.FliesOnToAnotherStation;
             reason = "it meets a station more than once, or a third one";
-            if (StationNextLock.FocusFor(request.Mission, trip).IsSet || !double.IsNaN(trip.ReturnDockUT))
+            bool comesBack = ComesBackFromTheGround(trip);
+            if (StationNextLock.FocusFor(request.Mission, trip).IsSet || (!comesBack && !double.IsNaN(trip.ReturnDockUT)))
                 return null;
+            // Stops back at the start station on the way are flown over the ground with the rest.
+            double leavesStartUT = double.NegativeInfinity;
             for (int i = 0; i < trip.DestinationIndex; i++)
                 if (!trip.Stops[i].OnGround)
-                    return null;
+                {
+                    if (!ReferenceEquals(trip.Stops[i].Station, trip.StartStation) || double.IsNaN(trip.Stops[i].UndockUT))
+                        return null;
+                    leavesStartUT = trip.Stops[i].UndockUT;
+                }
             refusal = LaunchRefusals.StartsAtStation;
             reason = "it does not come down between its two stations";
             double liftoffUT = LastOnTheGround(request, request.StationLock.Meeting.UT, out double standsUT);
-            if (double.IsNegativeInfinity(liftoffUT))
+            // An undock may give the ship a new identity: the stops then say that it was down.
+            if (double.IsNegativeInfinity(liftoffUT) && (double.IsNegativeInfinity(leavesStartUT) || !trip.Stops[0].OnGround))
                 return null;
             refusal = LaunchRefusals.StationNotLocked;
             StationLockResult originLock = request.OriginLock;
@@ -90,10 +99,21 @@ namespace Parsek
                 reason = $"the start station hardly ever passes over the recorded ground as it did [{start}]";
                 return null;
             }
-            LowOrbitLaunch low = ReadLowOrbitTo(request, station, liftoffUT, start, out refusal, out reason);
+            if (comesBack)
+            {
+                // One pass brings the station to every place it was met at.
+                StationOverhead back = StationOverhead.TryBuild(
+                    request.StationLock.Meeting,
+                    source.ReadStationOrbit(request.StationLock.Candidate.StationPid, request.StationLock.Candidate.StationGuid),
+                    source.BodyRotationOf(body).Value, request.StationLock.BiasSeconds, request.StationLock.ToleranceSeconds,
+                    request.StationLock.LeadSeconds, out reason, MissionPeriodicity.LateLimitSecondsFor(station));
+                return back != null ? new SameStationLaunch(start, back, body) : null;
+            }
+            LowOrbitLaunch low = ReadLowOrbitTo(request, station, Math.Max(liftoffUT, leavesStartUT), start, out refusal, out reason);
             if (low?.Anywhere == true)
                 return low;
-            if (passes != null && passes.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds)
+            // A wait on the ground would take the start station off its place at a stop there after it.
+            if (!(leavesStartUT > liftoffUT) && passes != null && passes.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds)
             {
                 if (TryReadShipsBesideTheStay(request, standsUT, out LowOrbitCompanions companions, out reason))
                     return new GroundWaitLaunch(start, passes, body, standsUT, companions);
@@ -106,6 +126,11 @@ namespace Parsek
             reason = $"the station it goes to is met at one place of its tilted or stretched orbit alone [{low}]";
             return null;
         }
+
+        /// <summary>Whether a flight docks in space with the station it left alone, and lands or calls at the ground
+        /// on the way. Pure.</summary>
+        internal static bool ComesBackFromTheGround(MissionTrip trip)
+            => trip != null && trip.StartFocus.IsSet && trip.DestinationIndex < 0 && trip.ReturnFocus.IsSet;
 
         // What else is up while the ship waits on the ground. A dropped stage in orbit would go round with the ground: a
         // launch that waits leaves it out. False for another ship in orbit (todo STATION-GROUND-STATION).

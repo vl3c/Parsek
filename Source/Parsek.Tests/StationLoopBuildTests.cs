@@ -279,11 +279,11 @@ namespace Parsek.Tests
 
         private string LoopLine() => lines.Last(l => l.Contains(" loops between its stations: "));
 
-        // The dock at C falls when the real C is where it was, by the unit's own clock, or no wait does
-        // that and the run is as recorded. These three stand on almost one orbit, where docked laps move
-        // little (StationLoopChainTests has the pairs they do) and laps of the coast after B bring C.
+        // The dock at C falls when the real C is where it was, by the unit's own clock, on every launch. These three
+        // stand on almost one orbit, where docked laps move little (StationLoopChainTests has the pairs they do):
+        // a launch meets all three about once in 24 days, by hundreds of docked laps or a few of the coast after B.
         [Fact]
-        public void OnToAThirdStation_WaitsUntilItIsInPlace_OrFliesOnAsRecorded()
+        public void OnToAThirdStation_EveryLaunchWaitsUntilItIsInPlace()
         {
             F.Loaded f = Trio();
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, TrioLoop(f)).UnitsByOwner.Values);
@@ -291,22 +291,17 @@ namespace Parsek.Tests
             Assert.Contains(" next=2710514000 in place stay=[653.43..6523.49 lap=1957.35s recorded=2] coast=[6614.63..8552.49 ", LoopLine());
             OrbitSegment b = f.Source.Live[TrioB].Elements, c = f.Source.Live[TrioC].Elements;
             double at = 16869.0;
-            int waited = 0;
             for (int i = 0; i < 30; i++)
             {
                 at = unit.Launches.NextLaunchUT(at + 1.0);
                 Assert.True(unit.RelaunchSchedule.TryGetLadderLaunchAfter(at - 0.5, out LadderLaunch launch));
                 Assert.Equal(at, launch.LaunchUT);
                 double shift = at - unit.SpanStartUT;
-                double later = (launch.Later ?? new LadderWait[0]).Sum(w => w.Steps * w.StepSeconds);
+                double later = (launch.Later ?? new LadderWait[0]).Sum(w => w.Steps * w.StepSeconds) + (launch.UndockWaits?.Sum() ?? 0.0);
                 Assert.InRange((At(b, TrioDockB + shift) - At(b, TrioDockB)).magnitude, 0.0, 41000.0);
-                if (later == 0.0)
-                    continue;
-                waited++;
                 Assert.InRange((At(c, TrioDockC + shift + later) - At(c, TrioDockC)).magnitude, 0.0, 41000.0);
             }
-            Assert.InRange(waited, 5, 29);
-            Assert.Single(lines, l => l.Contains("flies on to station 2710514000 as recorded: no wait it has lines it up"));
+            Assert.DoesNotContain(lines, l => l.Contains("flies on to station 2710514000 as recorded"));
             // Drawn against the real station at both docks.
             Assert.Equal(TrioB, unit.StationApproach.StationPid);
             Assert.Equal(TrioC, unit.StationApproach.Next.StationPid);

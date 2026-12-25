@@ -306,6 +306,7 @@ PhasingKnobInput                        cut 1
 PhysicsFramePatch                       core
 PickerWindowLayout                      core
 PlacementPlan                           core
+PlanetTie                               cut 1
 PlaybackRows                            core
 PlaybackScopeTracker                    cut 3
 PostLoadStripper                        core
@@ -470,6 +471,7 @@ RouteTrimWindowUI                       core
 RouteWindowBasisPresentation            cut 4
 RowContext                              core
 RowDeriveContext                        core
+SameStationLaunch                       cut 1
 SaveFileLoadIntent                      cut 3
 SaveFormat                              core
 SaveFormatInfo                          core
@@ -510,6 +512,7 @@ StationApproachGuide                    cut 1
 StationApproachInversion                core
 StationApproachPlanBuilder              core
 StationDockedHoldBuilder                core
+StationEnd                              cut 1
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
@@ -527,6 +530,7 @@ StationOrbitMatch                       cut 1
 StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
+StationUndock                           cut 1
 StationsAsFlown                         core
 StatusCell                              cut 2
 StayCuts                                cut 1

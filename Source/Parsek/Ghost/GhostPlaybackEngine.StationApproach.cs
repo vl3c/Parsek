@@ -366,9 +366,9 @@ namespace Parsek
                         decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
                     }
                 }
-                else if (TryHoldOnStation(i, traj, unit, plan, rt, ctx, unitCycle, spanLoopUT, decision, ref frame))
+                else if (TryHoldOnStation(i, traj, unit, plan, rt, ctx, unitCycle, spanLoopUT, decision, ref frame, out double heldUT))
                 {
-                    spanLoopUT = plan.DockUT;
+                    spanLoopUT = heldUT;
                     decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
                 }
                 else if (rt.Cycle == unitCycle && !rt.DockLogged

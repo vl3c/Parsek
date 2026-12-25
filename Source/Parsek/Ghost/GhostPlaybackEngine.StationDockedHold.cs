@@ -5,7 +5,7 @@ namespace Parsek
 {
     // The docked hold in the flight scene (GhostPlaybackLogic.StationDockedHold.cs): the carrier of a
     // station approach renders on at its dock instant, all on the live station, after its own window
-    // is over. Its effects are off and its part events stay at the dock, so it is the ship as it
+    // is over; one that is late flies the last seconds of its approach first (DockedHoldUT). Its effects are off and its part events stay at the dock, so it is the ship as it
     // docked; its window's end (the teardown, the end of a watched line) comes when the hold is over.
     internal partial class GhostPlaybackEngine
     {
@@ -34,7 +34,8 @@ namespace Parsek
                 && !GhostPlaybackLogic.TryGetStationDockedHold(unit, idx, currentUT, loopUT, this, out plan)
                 && ghostStates.TryGetValue(idx, out GhostPlaybackState state))
                 plan = state?.dockedHold;
-            heldAtUT = plan?.DockUT ?? double.NaN;
+            heldAtUT = plan == null ? double.NaN
+                : GhostPlaybackLogic.DockedHoldUT(unit, idx, plan, currentUT, loopUT);
             return plan != null;
         }
 
@@ -47,8 +48,9 @@ namespace Parsek
         private bool TryHoldOnStation(
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, LoopStationApproachPlan plan,
             StationApproachRuntime rt, FrameContext ctx, long unitCycle, double loopUT,
-            GhostPlaybackLogic.UnitMemberRenderDecision decision, ref LoopStationApproachFrame frame)
+            GhostPlaybackLogic.UnitMemberRenderDecision decision, ref LoopStationApproachFrame frame, out double heldUT)
         {
+            heldUT = double.NaN;
             bool held = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow
                 && (GhostPlaybackLogic.TryGetStationDockedHold(unit, i, ctx.currentUT, loopUT, this, out _)
                     || WaitsForNextPiece(unit, plan, rt, ctx.currentUT, unitCycle, loopUT));
@@ -76,7 +78,8 @@ namespace Parsek
                 rt.StationLost = false;
                 LogDockedHold("start", i, traj, plan, rt, loopUT);
             }
-            frame = GhostPlaybackLogic.DockedHoldFrame(plan, leftover);
+            heldUT = GhostPlaybackLogic.DockedHoldUT(unit, i, plan, ctx.currentUT, loopUT);
+            frame = GhostPlaybackLogic.DockedHoldFrame(plan, leftover, heldUT);
             dockedHoldScope = plan;
             return true;
         }

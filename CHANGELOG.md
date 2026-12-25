@@ -77,7 +77,7 @@ Not released yet.
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
-  fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
+  fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
@@ -347,7 +347,12 @@ Not released yet.
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or from another station. (LOOPS-FOLLOW-STATIONS)
-- **Loops and routes from one station by the ground to another now land and dock without jumps.**
+- **Loops and routes from a station by the ground to another, or back to the same one,** now land
+  and dock without jumps. (STATION-GROUND-STATION)
+- **A looped ship that calls at several stations docks with every one of them on each flight,** and
+  leaves the second without a jump. (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP)
+- **A looped or route ship no longer shows in a wrong place for one frame** where its flight goes
+  on in a new recording. (LOOP-NEW-GHOST-FIRST-FRAME)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**

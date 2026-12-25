@@ -342,7 +342,7 @@ namespace Parsek
             turnedSeconds = schedule.PathTurn == null ? 0.0 : offsetSeconds;
             leftoverSeconds = double.NaN;
             return (schedule.TryGetTurnAtMeeting(launch, ref turnedSeconds)
-                    || (!schedule.LaunchRetimesCoast(launch)
+                    || (!schedule.LaunchRetimesCoastToStation(launch)
                         && (schedule.PathTurn == null || ReferenceEquals(schedule.PathTurn, LoopPathTurn.WithGround))))
                 && schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds);
         }
