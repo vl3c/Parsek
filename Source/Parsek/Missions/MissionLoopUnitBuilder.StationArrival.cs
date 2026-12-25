@@ -160,6 +160,17 @@ namespace Parsek
             return stop != null;
         }
 
+        // A second station, round that moon: the wait docked at the first has the moon in place, not that station.
+        private static bool DocksAtItsMoonToo(in LaunchPlanRequest request)
+            => request.MoonPastTheStation != null && TryFindStay(request, request.TargetStation, out MissionTripStop stay)
+                && MoonStationLock.Read(request.MoonPastTheStation, stay.UndockUT, request.Tree,
+                    MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
+                    request.Committed, request.Bodies as IStationGeometrySource).HaveMeeting;
+
+        // Every launch has that moon in place and what the flight meets there.
+        private static bool MeetsThePlaceAtItsMoon(LaunchPlan launch)
+            => launch.Reaim is Parsek.Reaim.ReaimMissionPlan plan && plan.LandingTurnEligible && plan.LandingHold.GroundTurnsByItself;
+
         /// <summary>
         /// Whether the launches worked out for a flight that goes on from its station to a moon wait docked for that moon.
         /// A flight that cannot is worked out again without the station, timed to the moon alone, as a flight to a moon
@@ -210,7 +221,7 @@ namespace Parsek
             return OrbitWaitArrivalAim.TryReadDocked(
                 aim, pieces,
                 stay.DockUT, stay.UndockUT,
-                ClimbStayOrbit.Of(live.Elements, -read.Match.BiasSeconds, stay.DockUT, stay.UndockUT), planetBody.Value,
+                ClimbStayOrbit.Of(live.Elements, -read.Match.BiasSeconds, stay.DockUT, stay.UndockUT), lapSeconds, planetBody.Value,
                 (shift, psi) => LandingTurnHold.TurnedHoldSeconds(
                     LandingTurnHold.HoldArrivingLater(holdSeconds, shift - firstShiftSeconds, lapSeconds),
                     lap.ClockDegrees(psi), lapSeconds),

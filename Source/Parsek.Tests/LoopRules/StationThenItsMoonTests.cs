@@ -173,6 +173,96 @@ namespace Parsek.Tests.LoopRules
             Assert.True(waits >= 3, waits + " waits");
         }
 
+        // catches: a ship that is taken round for the wait at another speed than its station, and leaves from where that one
+        // is not: far off after many laps, however round the orbit is, or when the station is now a little higher.
+        [Theory]
+        [InlineData("Duna", 200e3, 0.0, 0.0, 0.1)]
+        [InlineData("Duna", 200e3, 0.015, 0.0, 60.0)]
+        [InlineData("Jool", 3000e3, 0.001, 0.0, 60.0)]
+        [InlineData("Jool", 3000e3, 0.0, 200.0, 10.0)]
+        public void TheShipLeavesWhereItsStationIs_HoweverLongItWaited(
+            string planet, double height, double stretch, double higherNow, double mostKm)
+        {
+            LoopFlight l = Played(false, planet == "Duna"
+                ? new[] { Pad, Stop.Orbit("Duna", 60e3), Stop.Station("D", "Duna", height, 0.0, stretch), Stop.Ground("Ike") }
+                : new[] { Pad, Stop.Orbit("Jool", 1000e3), Stop.Station("D", "Jool", height, 0.0, stretch), Stop.Ground("Pol") });
+            uint pid = D;
+            if (higherNow != 0.0)
+            {
+                OrbitSegment orbit = world.StationOrbit(pid);
+                world.RemoveStation(pid);
+                orbit.semiMajorAxis += higherNow;
+                world.AddStation(pid, null, "D", orbit);
+                l = Again(l);
+            }
+            GhostPlaybackLogic.SecondWaitAtTarget wait = l.Unit.ArrivalTurnSource.SecondWait;
+            var probe = new ReplayProbe(l);
+            double most = 0.0;
+            for (long k = 0; k < 12; k++)
+            {
+                // A little after the undock the ship is on its own path.
+                double live = GhostPlaybackLogic.LiveUTAfterArrivalHold(l.Unit, k,
+                    GhostPlaybackLogic.CompressSpanUT(wait.StandUT, l.Unit.LoiterCuts) - l.Unit.SpanStartUT) + wait.Seconds(k) + 21.0;
+                ProbeGhost ship = probe.Flight(live).Where(x => x.Placed && x.Cycle == k).OrderBy(x => l.Committed[x.Member].StartUT).Last();
+                double gap = (ship.Pos - world.StationPos(pid, live)).magnitude / 1000.0;
+                output.WriteLine("launch " + k + " waited " + wait.Seconds(k).ToString("F0", IC) + " s, " + gap.ToString("F2", IC) + " km from the station");
+                most = Math.Max(most, gap);
+            }
+            Assert.InRange(most, 0.0, mostKm);
+        }
+
+        // catches: a launch that comes in without a turn, as its station stands as recorded, and flies on at once to where the
+        // moon was in the recording.
+        [Fact]
+        public void ALaunchThatIsNotTurned_WaitsForTheMoonToo()
+        {
+            ForgedFlight f = FlightForge.Forge(world, 1e9, Flights["Ike's ground"]);
+            f.Name = "not turned";
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            GhostPlaybackLogic.ArrivalTurnSource turn = l.Unit.ArrivalTurnSource;
+            output.WriteLine(string.Join(" ", Enumerable.Range(0, 40).Select(n => turn.TurnDegrees(n).ToString("F3", IC) + "/" + turn.SecondWait.Seconds(n).ToString("F0", IC))));
+            long k = Enumerable.Range(0, 40).First(n => Math.Abs(turn.TurnDegrees(n)) < 0.011);
+            output.WriteLine("launch " + k + " waits " + turn.SecondWait.Seconds(k).ToString("F0", IC) + " s");
+            Assert.True(turn.SecondWait.Seconds(k) > 0.0);
+            AuditResult audit = RuleAudit.Run(l, 1, l.Unit.Launches.LaunchUT(k) - 1000.0);
+            output.WriteLine(audit.Table());
+            Assert.All(audit.Of(LoopEventKind.Edge).Where(r => r.Event.Body == "Ike"), r => Assert.InRange(r.SphereFraction, 0.0, 0.001));
+            Assert.All(audit.Of(LoopEventKind.Landing), r => Assert.InRange(r.MissMeters, 0.0, 5.0));
+        }
+
+        // catches: a flight that is not timed to its station because a probe it left at Kerbin was still recorded then; and one
+        // whose wait takes no notice of a ship left round the station's own planet.
+        [Theory]
+        [InlineData("Kerbin", true)]
+        [InlineData("Duna", false)]
+        public void AShipLeftBehind_KeepsTheTimingAwayFromTheStation_OnlyWhereItWouldBeSeen(string leftAt, bool waits)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT,
+                Pad, Stop.Orbit("Kerbin", 100e3, 3), Stop.Orbit("Duna", 80e3, 3), Station("Duna", 300e3), Stop.Orbit("Ike", 50e3, 2));
+            f.Name = "leaves a probe";
+            FlightForge.Piece park = f.Pieces.First(p => p.Body == leftAt && p.Kind == FlightForge.PieceKind.Coast
+                && p.Conic.Period > 0.0 && p.EndUT - p.StartUT > 2.0 * p.Conic.Period);
+            double ut = 0.5 * (park.StartUT + park.EndUT);
+            List<Recording> probe = LandingCompanionTests.LetGo(f, ut);
+            LandingCompanionTests.StayInOrbit(f, probe, ut + 10.0);
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            foreach (string s in log.Where(s => s.Contains("goes on from")).Distinct())
+                output.WriteLine(s);
+            Assert.Equal(waits, AimOf(l)?.IsDocked == true);
+            if (!waits)
+                return;
+            // The way out of Kerbin is another matter: it is not turned where the flight undocks from something there.
+            AuditResult audit = Audit(l, 6);
+            foreach (AuditRow r in audit.Rows.Where(r => r.Event.Body == "Ike" || r.Event.Body == "Duna" || r.Event.StationPid == D))
+                Assert.True(r.MissMeters < 5.0, r.Event.Name + " of launch " + r.Launch + " misses by " + r.MissMeters.ToString("F1", IC) + " m " + r.Reason);
+            Assert.InRange(audit.WorstJump, 0.0, 100.0);
+        }
+
         // catches: a loop that stops, or launches at other times, because its station is not where it was; and one that then
         // leaves the ghost of it for a moon that is elsewhere.
         [Theory]

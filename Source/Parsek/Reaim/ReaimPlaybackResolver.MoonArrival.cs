@@ -18,6 +18,11 @@ namespace Parsek.Reaim
         private const double NextToNoTurnDeg = 0.01;
         private const string ReasonOutOfReach = "moon-out-of-reach";
 
+        // The station such a window is timed to is in its recorded place, but its moon is not: it waits docked for that
+        // one as every other window does, which a window that reads as not turned would not.
+        private static bool NeedsATurnToWaitDocked(in ReaimMissionPlan plan, double turnDeg)
+            => plan.WaitsDockedForItsMoon && turnDeg == 0.0;
+
         // Only a turn that was asked for is refused; the one a window comes to by itself is not known yet.
         private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, long window, double? psiDeg, out string why)
         {

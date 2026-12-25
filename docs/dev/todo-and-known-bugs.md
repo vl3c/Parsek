@@ -147,8 +147,17 @@ When referencing prior item numbers from source comments or plans, consult the r
 ## ~~LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station~~ [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; BUILT 2026-12-24, lane FFL-39 not flown yet]
 
 - Fix: it meets the station as every other flight does, then stays docked until the moon stands where the turned way to it leads (`OrbitWaitArrivalAim.TryReadDocked`, `GhostPlaybackLogic.SecondWait.cs`; `docs/parsek-missions-design.md` 7.5 "From the station on to a moon there"). Measured on ten made-up flights, 12 launches each (`StationThenItsMoonTests`): the dock, the way into the moon's space and the landing fit within 3 m.
+- On a station orbit stretched by 0.1 to 1.5% the ship is 5 to 35 km off the real station just after the undock, however long it waited (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS); round, it is beside it. The docked pair goes round at the pace of the real station (`LowOrbitWait.ReadShare`), not of the circle through its place.
 - Left with the earlier timing, with one log line: a station tilted by more than 2 degrees or stretched by more than 2%, one that goes round too slowly, two moons, a moon passed before the dock, the ground of a moon that turns by itself (Gilly), a flight that also goes through the planet's air or lands there.
 - A second dock at the station on the way back from the moon comes within 7 km by itself, because the two stand to each other as recorded from the undock on; the last stretch is ROUTE-LATER-STATIONS-NOT-TIMED.
+
+---
+
+## LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS: a looped flight to another planet that lets a probe go in its parking orbit jumps at the edge of Kerbin's space, and at the target's [FILED 2026-12-24 from `StationThenItsMoonTests`; computed on a made-up flight, not looked at in the game; mission loops and supply routes, medium; OPEN]
+
+- What the player sees: every launch leaves Kerbin the recorded way and jumps by the size of Kerbin's sphere at its edge; without the probe the way out is turned and fits.
+- Cause: the undock of the flight's own probe reads as one from a station (`OrbitDepartureTurn`, log `departure turn not eligible reason=launch-station at=Undock@...`), and a probe recorded past the arrival as another ship at the target (`orbit-arrival turn not eligible reason=member-at-target`; the turns of a landing and of a dock with a station do not have this).
+- Proposed: an undock counts as a station only when one side of it is not of this flight; the probe goes on round Kerbin untouched, as one left behind does where laps are left out.
 
 ---
 

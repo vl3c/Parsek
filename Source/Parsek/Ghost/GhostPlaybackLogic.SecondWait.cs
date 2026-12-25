@@ -14,9 +14,13 @@ namespace Parsek
         internal sealed class SecondWaitAtTarget
         {
             private readonly Func<long, double> secondsForWindow;
+            private readonly double readShare;
 
-            internal SecondWaitAtTarget(double leaveUT, string shipId, OrbitSegment? stayOrbit, Func<long, double> secondsForWindow)
+            // readShare: how fast the pair's orbit is read while the clock stands (LowOrbitWait.ReadShare).
+            internal SecondWaitAtTarget(
+                double leaveUT, string shipId, OrbitSegment? stayOrbit, double readShare, Func<long, double> secondsForWindow)
             {
+                this.readShare = readShare;
                 StandUT = leaveUT - AimedArrivalStandSeconds;
                 ShipId = shipId;
                 StayOrbit = stayOrbit;
@@ -39,6 +43,16 @@ namespace Parsek
                 double seconds = ArrivalTurnSource.Answer(secondsForWindow, window);
                 return seconds > 0.0 ? seconds : 0.0;
             }
+
+            /// <summary>How far ahead the pair's orbit is read when the clock has stood for <paramref name="stood"/> seconds
+            /// of a wait of <paramref name="seconds"/>. The second up to the instant the ship leaves was flown at the
+            /// wait's start, at the orbit's own speed. Pure.</summary>
+            internal double LeadAfter(double stood, double seconds)
+                => stood * (OrbitSeconds(seconds) + AimedArrivalStandSeconds) / (seconds + AimedArrivalStandSeconds);
+
+            /// <summary>What a wait of <paramref name="seconds"/> moves the pair on along its orbit, in seconds of
+            /// that orbit. Pure.</summary>
+            internal double OrbitSeconds(double seconds) => seconds * readShare;
 
             /// <summary>True for the docked pair on the orbit put in the place of its samples. Pure.</summary>
             internal bool PutsOnTheStayOrbit(IPlaybackTrajectory traj, double ut)
@@ -67,14 +81,13 @@ namespace Parsek
             double seconds = wait == null || !frame.Resolved ? 0.0 : wait.Seconds(frame.CycleIndex);
             if (!(seconds > 0.0))
                 return frame;
-            double lead = ut - LiveUTAfterArrivalHold(
+            double stood = ut - LiveUTAfterArrivalHold(
                 unit, frame.CycleIndex, CompressSpanUT(wait.StandUT, unit.LoiterCuts) - unit.SpanStartUT);
-            if (!(lead > 0.0))
+            if (!(stood > 0.0))
                 return frame;
-            // Up to the instant the ship leaves: the second between was flown at the wait's start.
-            if (lead <= seconds + AimedArrivalStandSeconds)
+            if (stood <= seconds + AimedArrivalStandSeconds)
                 return new SpanLoopFrame(true, wait.StandUT, frame.CycleIndex, false,
-                    frame.HasSecondary, frame.SecondaryLoopUT, frame.SecondaryCycleIndex, lead);
+                    frame.HasSecondary, frame.SecondaryLoopUT, frame.SecondaryCycleIndex, wait.LeadAfter(stood, seconds));
             SpanLoopFrame earlier = ComputeUnitLoopFrameWithoutSecondWait(unit, ut - seconds);
             return new SpanLoopFrame(earlier.Resolved, earlier.LoopUT, frame.CycleIndex, earlier.IsInInterCycleTail,
                 frame.HasSecondary, frame.SecondaryLoopUT, frame.SecondaryCycleIndex, earlier.CoastLeadSeconds);
@@ -95,7 +108,8 @@ namespace Parsek
                 return false;
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             hold.AtUT = wait.StandUT;
-            hold.Seconds = frame.Resolved ? wait.Seconds(frame.CycleIndex) : 0.0;
+            // The map's clock runs on by the lead, so its bounds are the orbit's.
+            hold.Seconds = frame.Resolved ? wait.OrbitSeconds(wait.Seconds(frame.CycleIndex)) : 0.0;
             hold.Holds = true;
             return hold.Seconds > 0.0;
         }

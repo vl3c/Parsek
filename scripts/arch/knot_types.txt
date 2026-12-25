@@ -8,6 +8,7 @@ ApplyDeliveryContext                    core
 ArcClipPlan                             core
 ArcLogState                             core
 ArrivalHoldPlanner                      cut 1
+ArrivalTurnSource                       with ArrivalTurnSource
 AttemptDiscardSummary                   core
 BackgroundPartPollSink                  core
 BackgroundRecorder                      core
@@ -478,6 +479,7 @@ ScienceLabCreditCapture                 cut 3
 ScienceModule                           core
 SeamCrossingTracker                     core
 SeamMarkerEvent                         cut 1
+SecondWaitAtTarget                      with ArrivalTurnSource
 SegmentBoundaryLogic                    core
 SegmentPhaseClassifier                  core
 SessionMerger                           core

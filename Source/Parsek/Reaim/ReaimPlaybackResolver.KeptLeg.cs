@@ -90,6 +90,8 @@ namespace Parsek.Reaim
                             burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, out arrivesLaterSeconds, ref cornerDeg);
                         aimed = arrivesLaterSeconds > 0.0;
                     }
+                    if (NeedsATurnToWaitDocked(plan, arrivalTurnDeg))
+                        arrivalTurnDeg = NextToNoTurnDeg;
                 }
                 if (shell.Shell.Turned)
                 {

@@ -633,8 +633,15 @@ namespace Parsek
                 TimeToTheStationAtTheTarget(ref request);
                 // Which way the launches are timed: LaunchMethods, one row per way.
                 LaunchPlan asRecorded = launch;
-                launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
-                if (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch))
+                // Where one of two stations is met, the last one is: the wait docked at the first only takes a flight
+                // that would meet neither.
+                bool toTheLast = DocksAtItsMoonToo(request)
+                    && MeetsThePlaceAtItsMoon(LaunchPlanner.Choose(LaunchMethods, asExtracted, asRecorded, false));
+                if (request.MoonPastTheStation != null)
+                    StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
+                if (!toTheLast)
+                    launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
+                if (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch)))
                 {
                     request = asExtracted;
                     launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
@@ -1111,7 +1118,7 @@ namespace Parsek
                     ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null,
                 heldShipId: docked == null ? (plan.MoonAim as OrbitWaitArrivalAim)?.ShipRecordingId : null,
                 secondWait: docked == null ? null : new GhostPlaybackLogic.SecondWaitAtTarget(
-                    docked.LeaveUT, docked.ShipRecordingId, docked.StayOrbit,
+                    docked.LeaveUT, docked.ShipRecordingId, docked.StayOrbit, docked.ReadShare,
                     window => docked.WaitSeconds(
                         plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg)));
         }

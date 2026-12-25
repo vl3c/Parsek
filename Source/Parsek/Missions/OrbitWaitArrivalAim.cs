@@ -80,11 +80,12 @@ namespace Parsek
         /// there (rules file section 9): the clock waits at the edge until the station is in place
         /// (<paramref name="waitAtTheEdge"/>), and a second time at the end of the stay, with the ship docked, until the
         /// moon is. A stay with no orbit of its own is flown on the station's, <paramref name="stationOrbit"/> at the
-        /// recorded times. Null with <paramref name="reason"/> for a station that is not round and level, or when another
-        /// part of the flight is drawn there. Pure.
+        /// recorded times. The ship goes round with the real station, a lap in <paramref name="lapSeconds"/>. Null with
+        /// <paramref name="reason"/> for a station that is not round and level, or when another part of the flight is
+        /// drawn round that planet then. Pure.
         /// </summary>
         internal static OrbitWaitArrivalAim TryReadDocked(MoonArrivalAim moon, IReadOnlyList<MoonTrip.Piece> pieces,
-            double dockUT, double undockUT, in OrbitSegment stationOrbit, in BodyRotation planet,
+            double dockUT, double undockUT, in OrbitSegment stationOrbit, double lapSeconds, in BodyRotation planet,
             Func<double, double, double> waitAtTheEdge, out string reason)
         {
             if (!LowOrbitWait.IsRound(stationOrbit) || !LowOrbitWait.IsLevel(stationOrbit))
@@ -125,10 +126,14 @@ namespace Parsek
                 }
             }
             last.endUT = leaveUT;
-            Recording there = OnlyOneThere(pieces, ship, true, leaveUT, out reason);
+            // What is round another planet or the Sun then stands with the clock, as it does through a wait at the edge.
+            string round = planet.BodyName, to = moon.MoonName;
+            Recording there = OnlyOneThere(
+                pieces.Where(p => !(StructureLocationFormatter.BodyAtUT(p.Recording, StandAt(leaveUT)) is string at) || at == round || at == to).ToList(),
+                ship, true, leaveUT, out reason);
             if (reason == null && (there == null || (stay == null && !GhostPlaybackLogic.MemberFliesOrbitAt(there, StandAt(leaveUT)))))
                 reason = "the docked ship is not on an orbit before it leaves the station";
-            LowOrbitWait orbit = reason != null ? null : LowOrbitWait.AtTheEndOf(last, ship, planet.GravParameter);
+            LowOrbitWait orbit = reason != null ? null : LowOrbitWait.AtTheEndOf(last, ship, planet.GravParameter, lapSeconds);
             if (reason == null && orbit == null)
                 reason = "the orbit of the station does not propagate";
             if (orbit != null && !GainsALapOn(moon, orbit.Rate))
@@ -187,6 +192,9 @@ namespace Parsek
         /// <paramref name="pathDeg"/>; 0 for one that is not turned.</summary>
         internal double WaitSeconds(double arrivalShiftSeconds, double pathDeg)
             => pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).WaitSeconds;
+
+        /// <summary>How fast the orbit is read while the clock waits (<see cref="LowOrbitWait.ReadShare"/>).</summary>
+        internal double ReadShare => orbit.ReadShare;
 
         /// <summary>The recorded instant the ship leaves the orbit at, and the clock waits at.</summary>
         internal double LeaveUT => orbit.LeaveUT;
