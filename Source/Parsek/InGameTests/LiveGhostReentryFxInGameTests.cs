@@ -11,7 +11,8 @@ namespace Parsek.InGameTests
     /// re-derives the reentry intensity the engine aims at for it, and checks that a hot ghost
     /// is lit. The engine draws a ghost's effects only near the ship or while it is watched, so the
     /// cell first watches a hot ghost (the batch start has just ended any watch) and leaves it at
-    /// the end. Passes on the first lit hot sample with no defect run; skips when no live ghost
+    /// the end. Beyond 50 km an unwatched ghost is not drawn at all, so with no hot ghost on
+    /// screen the cell watches the first one the distance hides, which brings its mesh back. Passes on the first lit hot sample with no defect run; skips when no live ghost
     /// was hot in the window (a lane that pins <c>passed=1</c> reds then).
     /// </summary>
     public class LiveGhostReentryFxInGameTests
@@ -47,6 +48,8 @@ namespace Parsek.InGameTests
                 yield return new WaitForEndOfFrame();
                 if (ParsekFlight.Instance != flight || flight.Engine == null) break;
                 watched = FindHotGhost(flight.Engine);
+                if (watched < 0)
+                    watched = FindGhostHiddenByDistance(flight.Engine);
             }
             if (watched >= 0)
             {
@@ -83,6 +86,16 @@ namespace Parsek.InGameTests
                     return kv.Key;
             }
             return -1;
+        }
+
+        // A watch forces the hidden ghost's mesh to load (WatchModeController.TryResolveWatchEntryState).
+        private static int FindGhostHiddenByDistance(GhostPlaybackEngine engine)
+        {
+            int first = -1;
+            foreach (KeyValuePair<int, GhostPlaybackState> kv in engine.ghostStates)
+                if (kv.Value != null && kv.Value.hiddenByZone && (first < 0 || kv.Key < first))
+                    first = kv.Key;
+            return first;
         }
 
         private static IEnumerator SampleHotGhosts(ParsekFlight flight)

@@ -208,6 +208,39 @@ namespace Parsek.Tests
             Assert.True(Due(stateVersion: 9, now: retryAfter, retryAfter: retryAfter));
         }
 
+        // catches: a stage of a dropped flight never looked at again (ASR-10,
+        // `2026-12-25_1416`): the commit's pass skipped it as owned by the live flight, and the
+        // drop moved no committed list
+        [Fact]
+        public void AnOwnerComingOrGoing_WakesAPass()
+        {
+            bool Changed(string active = "t1", string lastActive = "t1", string pending = null,
+                string lastPending = null, bool reFly = false, bool lastReFly = false)
+                => PredictedCrashReconcilerHost.LiveOwnerChanged(
+                    active, lastActive, pending, lastPending, reFly, lastReFly);
+
+            Assert.False(Changed());
+            Assert.False(Changed(active: null, lastActive: null));
+            Assert.True(Changed(active: null));
+            Assert.True(Changed(lastActive: null));
+            Assert.True(Changed(active: "t2"));
+            Assert.True(Changed(pending: "t1"));
+            Assert.True(Changed(lastPending: "t1"));
+            Assert.True(Changed(reFly: true));
+            Assert.True(Changed(lastReFly: true));
+        }
+
+        [Fact]
+        public void TheHost_ChecksTheOwnersBeforeTheRule()
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Controllers", "PredictedCrashReconcilerHost.cs");
+            string src = SourceScanText.StripCommentsAndMaskLiterals(SourceScanText.ReadSourceText(path));
+            int tickAt = src.IndexOf("private void Tick()", StringComparison.Ordinal);
+            string tick = SourceScanText.BraceMatchedBlock(src, src.IndexOf('{', tickAt));
+            Assert.Matches(new Regex(@"if \(LiveOwnerChanged\([\s\S]*lastActiveTreeId = activeTreeId;[\s\S]*lastPendingTreeId = pendingTreeId;[\s\S]*lastReFlyLive = reFlyLive;[\s\S]*evaluatedOnce = false;\s*\}\s*bool due = IsPassDue\("), tick);
+        }
+
         [Fact]
         public void TheHost_AsksTheRule_AndAFailureBlocksTheNextPass()
         {

@@ -3152,6 +3152,21 @@ namespace Parsek
         }
 
         internal WatchCameraMode CurrentWatchCameraModeForFarWatch => currentCameraMode;
+
+        /// <summary>
+        /// The body whose horizon <see cref="UpdateHorizonProxy"/> holds the watched ghost level
+        /// with. Null while the ghost is not placed: its body is then a reading from before.
+        /// </summary>
+        internal CelestialBody WatchedGhostBodyForFarWatch
+        {
+            get
+            {
+                GhostPlaybackState state = FindWatchedGhostState();
+                return state != null && IsWatchBodyReadingCurrent(
+                    state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone)
+                    ? ResolveBody(state) : null;
+            }
+        }
         internal bool UserModeOverrideForFarWatch => userModeOverride;
         internal bool LastModeChangeByPlayerForFarWatch => lastModeChangeByPlayer;
         private bool lastModeChangeByPlayer;
