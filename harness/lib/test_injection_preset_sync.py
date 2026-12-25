@@ -90,7 +90,11 @@ class ForgedPresetFamilyTests(unittest.TestCase):
         return set(re.findall(r"(?m)^\s+Add(?:WithLander)?\(\"([a-z0-9-]+)\"", text))
 
     def test_every_forged_lane_names_a_flight_of_its_install(self):
-        stock = self._flights("ForgedFlights")
+        # The flights of several ships are named after the moon a probe goes to, and all of them together.
+        probes = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ProbesToJool.cs"))
+        together = re.search(r"\bAll = \"([a-z0-9-]+)\"", probes).group(1)
+        stock = self._flights("ForgedFlights") | {together} | {
+            "carrier-probe-" + moon.lower() for moon in re.findall(r"\bMoon = \"(\w+)\"", probes)}
         # prefix -> (flights, install)
         packs = {"forged-opm-": (self._flights("OuterPlanetsFlights"), "modded-planets"),
                  "forged-mpe-": (self._flights("MinorPlanetsFlights"), "modded-minor-planets")}
