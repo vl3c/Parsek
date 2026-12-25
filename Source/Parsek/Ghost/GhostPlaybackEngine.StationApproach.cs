@@ -111,8 +111,10 @@ namespace Parsek
 
         private readonly StationLiveReading[] stationLiveCache =
         {
+            // The start station, the destination and the later docks; those past the end share the last one.
             new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN },
-            new StationLiveReading { UT = double.NaN },
+            new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN },
+            new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN },
         };
 
         internal IReadOnlyDictionary<string, StationApproachRuntime> StationApproachRuntimeForTesting
@@ -275,7 +277,7 @@ namespace Parsek
             if (plan == null)
                 return none;
             if (!unit.Launches.TryGetActiveStationLeftover(
-                    currentUT, plan.IsLaterDock, out long launch, out double leftover))
+                    currentUT, plan.LaterDock, out long launch, out double leftover))
                 return none;
             if (plan.IsStartDock || GhostPlaybackLogic.CoastArrivesOnTime(unit, plan, launch))
                 leftover = 0.0;
@@ -440,7 +442,8 @@ namespace Parsek
 
         private bool IsStationLiveThisFrame(LoopStationApproachPlan plan, double frameUT)
         {
-            ref StationLiveReading reading = ref stationLiveCache[plan.IsStartDock ? 2 : plan.IsLaterDock ? 1 : 0];
+            ref StationLiveReading reading = ref stationLiveCache[
+                plan.IsStartDock ? 0 : Math.Min(1 + plan.LaterDock, stationLiveCache.Length - 1)];
             if (reading.UT == frameUT && reading.Pid == plan.StationPid
                 && string.Equals(reading.Guid, plan.StationGuid, StringComparison.Ordinal))
                 return reading.Live;

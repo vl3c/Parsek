@@ -234,7 +234,7 @@ Route-owned backing missions only (fields set by `RouteBackingMission.BuildMissi
 SpanStartFloorUT: double = -1               - the route's span floor: the UT a mining-site route's loop starts at, inside a recording
 RouteHiddenPartPidsByRecordingId            - parts the loop ghost of a recording hides (a middle stop draws the transporter alone)
 KnownTrip: MissionTrip                      - the stations the route knows from its cargo (see below)
-RouteNextDockUT: double                     - the dock every launch waits for, docked at the destination (NaN = flies on as recorded)
+RouteNextDockUT: double                     - the dock every launch waits for, docked at the destination (NaN = flies on as recorded); the docks after it are read from KnownTrip
 RouteLadderBase / RouteLadderNext           - the base of the route's station ladder and the launch announced after it
 ```
 
