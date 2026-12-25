@@ -9,6 +9,7 @@ ApplyDeliveryContext                    core
 ArcClipPlan                             core
 ArcLogState                             core
 ArrivalHoldPlanner                      cut 1
+ArrivalTurnSource                       with ArrivalTurnSource
 AttemptDiscardSummary                   core
 BackgroundPartPollSink                  core
 BackgroundRecorder                      core
@@ -271,7 +272,7 @@ NoSaveSceneExit                         cut 3
 OneLaunch                               cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
-OrbitWaitArrivalAim                     cut 1
+OrbitWaitArrivalAim                     core
 OrbitalCheckpointDensifier              core
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
@@ -480,6 +481,7 @@ ScienceLabCreditCapture                 cut 3
 ScienceModule                           core
 SeamCrossingTracker                     core
 SeamMarkerEvent                         cut 1
+SecondWaitAtTarget                      with ArrivalTurnSource
 SegmentBoundaryLogic                    core
 SegmentPhaseClassifier                  core
 SessionMerger                           core

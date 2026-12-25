@@ -233,7 +233,7 @@ namespace Parsek.Tests
                     foreach (OrbitSegment s in rec.OrbitSegments ?? new List<OrbitSegment>())
                     {
                         if (body != null && s.bodyName != body)
-                            edges.Add(new Edge { Before = lastRec, After = rec, UT = s.startUT, From = body, To = s.bodyName });
+                            edges.Add(new Edge { Before = lastRec ?? rec, After = rec, UT = s.startUT, From = body, To = s.bodyName });
                         body = s.bodyName;
                         lastRec = rec;
                     }
