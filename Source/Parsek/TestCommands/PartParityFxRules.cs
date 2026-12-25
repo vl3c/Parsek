@@ -71,6 +71,10 @@ namespace Parsek.TestCommands
         /// (<see cref="PartParityFxRules.GlowReadsMainThrottle"/>).</summary>
         internal bool MainThrottleGlow;
 
+        /// <summary>How long the part's slowest propeller runs up before its disc stands for its
+        /// blades (<see cref="PartParityFxRules.DiscSwapSecondsFor"/>); 0 without such a disc.</summary>
+        internal double DiscSwapSeconds;
+
         // ----- P9 burst and dust cases (design Appendix G); unset on every P8 case -----
 
         /// <summary>A burst case's <c>explosionPotential</c> (an explode, decouple or
@@ -421,6 +425,11 @@ namespace Parsek.TestCommands
         /// bell is half hot by then; at the end of a spool it is a fifth to a third.</summary>
         internal const double MainThrottleGlowBurnSeconds = 60.0;
 
+        /// <summary>The margin after a propeller's disc swap, and the longest swap a case waits
+        /// for (a slower propeller is photographed on its blades).</summary>
+        internal const double DiscSwapPadSeconds = 2.0;
+        internal const double MaxDiscSwapSeconds = 30.0;
+
         /// <summary>The <c>currentThrottle</c> a plume's done signal reads within this of the request.</summary>
         internal const double ThrottleDoneTolerance = 0.01;
 
@@ -750,7 +759,11 @@ namespace Parsek.TestCommands
                     cases.Add(main);
                 }
             }
-            for (int i = first; i < cases.Count; i++) cases[i].NeedsWater = water;
+            for (int i = first; i < cases.Count; i++)
+            {
+                cases[i].NeedsWater = water;
+                cases[i].DiscSwapSeconds = DiscSwapSecondsFor(statePart, cases[i].EngineAccelerationSpeed);
+            }
             if (air || water)
                 r.Exclusions.Add(NotInOrbit(part, FamilyPlume, m, water ? ExcludeNeedsWater : ExcludeNeedsAir));
         }
@@ -972,7 +985,36 @@ namespace Parsek.TestCommands
         /// <summary>The least time a case burns from its press before its ghosts are built (0 for
         /// none).</summary>
         internal static double MinBurnSeconds(PartParityFxOption o)
-            => o != null && o.MainThrottle && o.MainThrottleGlow ? MainThrottleGlowBurnSeconds : 0.0;
+        {
+            if (o == null) return 0.0;
+            double glow = o.MainThrottle && o.MainThrottleGlow ? MainThrottleGlowBurnSeconds : 0.0;
+            double disc = o.DiscSwapSeconds > 0.0 && o.DiscSwapSeconds <= MaxDiscSwapSeconds
+                ? o.DiscSwapSeconds + DiscSwapPadSeconds : 0.0;
+            return Math.Max(glow, disc);
+        }
+
+        /// <summary>
+        /// The longest run-up to the disc among the part's Firespitter propellers, beside an engine
+        /// of this acceleration. The module closes its share of full speed on 1 by
+        /// <c>engineAccelerationSpeed / spinUpTime</c> a second and shows the disc above
+        /// <c>rotorDiscFadeInStart</c> (decompiled <c>FSplanePropellerSpinner.Update</c>, with its
+        /// field defaults). A case built before the swap compares blades with a disc.
+        /// </summary>
+        internal static double DiscSwapSecondsFor(PartParityStatePart part, double engineAccelerationSpeed)
+        {
+            double longest = 0.0;
+            if (part?.Modules == null || !(engineAccelerationSpeed > 0.0)) return longest;
+            foreach (PartParityStateModule m in part.Modules)
+            {
+                if (m == null || m.Name != ModPartModuleTable.FirespitterPropellerModuleName
+                    || ParseDouble(m.Value("useRotorDiscSwap"), 0.0) != 1.0) continue;
+                double from = ParseDouble(m.Value("rotorDiscFadeInStart"), 0.5);
+                double seconds = ParseDouble(m.Value("spinUpTime"), 10.0);
+                if (!(from > 0.0) || !(from < 1.0) || !(seconds > 0.0)) continue;
+                longest = Math.Max(longest, -Math.Log(1.0 - from) * seconds / engineAccelerationSpeed);
+            }
+            return longest;
+        }
 
         /// <summary>The <c>independentThrottlePercentage</c> a plume case authors: 100 or 30.</summary>
         internal static int IndependentThrottlePercentageFor(PartParityFxOption o)

@@ -229,6 +229,34 @@ namespace Parsek.Tests
             Assert.False(PartParityFxRules.GlowReadsMainThrottle(null, 0));
         }
 
+        private static PartParityStatePart Fan(params string[] spinner)
+            => Part("FTT.DuctedFan.Jumbo", Mod(0, "ModuleEngines", "ModuleEngines,PartModule",
+                    "engineAccelerationSpeed=1.0", "PROPELLANT.name=IntakeAir"),
+                Mod(1, "FSplanePropellerSpinner", "FSplanePropellerSpinner,PartModule", spinner));
+
+        [Fact]
+        public void APropellersDisc_IsWaitedFor_BeforeTheGhostsAreBuilt()
+        {
+            // PP-77 2026-12-25: the ducted fan's ring stood on one side and its blades on the other.
+            PartParityFxOption fan = Enumerate(Fan("useRotorDiscSwap=1", "rotorDiscFadeInStart=0.95", "spinUpTime=3.5"))
+                .Cases.Single(k => k.State == "burn-low").FxOption;
+            Assert.Equal(10.485, fan.DiscSwapSeconds, 3);
+            Assert.Equal(12.485, PartParityFxRules.MinBurnSeconds(fan), 3);
+            // Firespitter's own defaults: from 0.5, 10 s.
+            Assert.Equal(10.0 * Math.Log(2.0), PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=1"), 1.0), 6);
+            // No swap, or nothing that turns it.
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=0", "spinUpTime=3.5"), 1.0));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("rotorDiscFadeInStart=0.95"), 1.0));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=1", "rotorDiscFadeInStart=1.0"), 1.0));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=1"), double.NaN));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(null, 1.0));
+            // One too slow to wait for is photographed on its blades.
+            Assert.Equal(0.0, PartParityFxRules.MinBurnSeconds(new PartParityFxOption { DiscSwapSeconds = 69.0 }));
+            // The longer of the two waits.
+            Assert.Equal(60.0, PartParityFxRules.MinBurnSeconds(new PartParityFxOption
+                { MainThrottle = true, MainThrottleGlow = true, DiscSwapSeconds = 10.0 }));
+        }
+
         private static string[] Selected(PartParityStatePart p, string[] fx, bool air = true)
             => Enumerate(p).Cases.Where(k => PartParityFxRules.KeySelected(k, fx, air)).Select(k => k.State).ToArray();
 

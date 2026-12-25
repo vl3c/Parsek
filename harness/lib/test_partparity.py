@@ -2616,6 +2616,23 @@ class NoiseCapTests(unittest.TestCase):
         self.assertEqual((pp.VERDICT_PASS, pp.VERDICT_FAIL),
                          (cv.routes[0].verdict, cv.routes[1].verdict))
 
+    def test_the_usi_fans_and_propellers_spin_too(self):
+        # PP-77 2026-12-25: the picture differed by the blades' angle alone.
+        for part, key in (("FTT.DuctedFan.Jumbo", "model/VTOLRCS/RotoTop/PropBody/TopBlades"),
+                          ("LFKA.Jet.PropFan.02", "model/tailMount/tailMountProps2/tailMountDisc2"),
+                          ("KA.Jet.Radial.01", "model/Ka-RadialAir/exhaustBlades2"),
+                          ("MiniSub.Engine", "model/SubEngine/Pivot/Cowling/Blades")):
+            with self.subTest(part):
+                spin = {"key": key, "positionDeltaM": 0.0, "rotationDeltaDeg": 60.0,
+                        "scaleDeltaPct": 0.0}
+                cv = pp.judge_case(self._scanner(part=part, entries=[spin]))
+                self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+                self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+                # Blades on one side and the disc on the other is a difference of its own.
+                cv = pp.judge_case(self._scanner(part=part, entries=[spin],
+                                                 renderedDiffers=[{"key": key}]))
+                self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+
     # -- lights stock does not show (PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK) --
 
     def _lit(self, family="cabin-light", event="no-info", start="no-info", ghost=None,
@@ -2696,6 +2713,11 @@ class NoiseCapTests(unittest.TestCase):
         self.assertEqual(pp.VERDICT_PASS, pp.judge_case(doc).verdict)
         # Its blades are still judged by the body pictures.
         self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(self._propeller(ghost=_shifted())).verdict)
+        # Stock's flameout sparks are held by a running engine and shown by a dead one.
+        sparks = [{"key": "fx_exhaustSparks_flameout<FTT.DuctedFan.Jumbo (x)", "rendered": False},
+                  {"key": "SparksBurst<fx_exhaustSparks_flameout", "rendered": False}]
+        self.assertEqual(("event", "start"),
+                         pp.no_exhaust_routes(self._propeller(missing=sparks)))
 
     def test_a_propeller_without_exhaust_keeps_its_spin_cap(self):
         def structure():
@@ -2722,6 +2744,8 @@ class NoiseCapTests(unittest.TestCase):
                 ("the real engine draws a flame", {"real": REAL_FX, "event": "no-info"}),
                 ("the real engine emits", {"count": 3.0}),
                 ("the real part holds an effect the ghost lacks", {"missing": [asset]}),
+                ("flameout sparks that show", {"missing": [
+                    {"key": "SparksBurst<fx_exhaustSparks_flameout", "rendered": True}]}),
                 ("the engine did not light", {"ignited": False}),
                 ("another outcome", {"event": "not-reached", "start": "not-reached"})):
             with self.subTest(label):

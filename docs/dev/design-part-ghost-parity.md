@@ -1946,7 +1946,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
-    `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`), on a route whose ghost outcome is
+    `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
+    propellers, 15 parts, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -1968,7 +1969,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   or smoke, so its ghost carries no exhaust info and its route reads `no-info` while its blades and
   disc turn. A `plume` case where neither side drew anything at a reached state (the
   `fx-no-real-effect` stand-down's rule), whose real part emitted no particle, and whose FX
-  structure lists nothing missing on the ghost is not applicable on such a route: the same two
+  structure lists nothing missing on the ghost, stock's hidden flameout sparks apart
+  (`fx_exhaustSparks_flameout`: they show when an engine dies), is not applicable on such a route: the same two
   flags are dropped and the report-only `no-exhaust:<route>` is added. An effect the real part
   holds and does not show here (a plume that needs vacuum) is listed as missing, so its flag stands.
 - Press proof (a writer contradiction, design decision of S4): on a case whose setup is not a
@@ -2760,6 +2762,15 @@ an engine down on every physics step its vessel does not touch water (decompiled
 orbit nor the band can light it. The case spawns 30 m over the water, because a spawn below sea level
 takes the splashed path, and its load ranges are widened like a dust slot's (stock packs a splashed
 vessel 350 m from the active one). A part's own state decides nothing here: the propellant does.
+
+Propeller discs (2026-12-25, PP-77). A Firespitter propeller with `useRotorDiscSwap = 1` hides its
+blades and shows a disc once its share of full speed passes `rotorDiscFadeInStart`, which is
+`-ln(1 - fadeInStart) * spinUpTime / engineAccelerationSpeed` after ignition (10.5 s for FTT's
+ducted fans). The burn settled at 5.6 to 6.6 s, so the real structure was read on the blades, its
+pictures were taken on the ring, and the event ghost, posed at its last event plus 4 s, fell on
+either side. Such a case burns until 2 s past the swap (`DiscSwapSeconds`, in `MinBurnSeconds`; a
+swap over 30 s is not waited for), and its event ghost is posed no earlier than the real part's own
+time. A disc on one side and blades on the other stays a fail.
 
 Acceptance (2026-11-23, stock-minimal, throwaway spec, one flight
 `2026-11-23_1014_PPS-10a-fx-f7-air-stock`, PASS attempt 1, DLL sha256 prefix 5059a943; evidence

@@ -22735,7 +22735,7 @@ class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
         sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
         kind = {"label": "pp77", "contexts": "air", "fx": "all"}
         self.assertEqual(dict(kind, op="reset"), sweeps[0]["args"])
-        self.assertEqual(3, len(sweeps[1:]))
+        self.assertEqual(2, len(sweeps[1:]))
         for step in sweeps[1:]:
             self.assertEqual(540, step["budget"])
             self.assertEqual(dict(kind, op="run", source="UmbraSpaceIndustries", controls="true",

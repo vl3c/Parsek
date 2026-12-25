@@ -14,8 +14,8 @@ tier = "operator"
 # The sweep's `source=` filter is the first path segment of a part's model url; an air run plans
 # only what needs air or water, so nothing of PP-69 is flown twice.
 #
-# SIZING. 24 engine cases, one RCS case and four controls in waves of four. PP-61 took 60 to 87 s a
-# wave; here the slowest spools are the propfans (0.15 /s, 31 s) and the mini-sub (0.12 /s, 38 s).
+# SIZING. 34 engine cases, one RCS case and four controls in waves of four took 598 s of steps
+# (446 and 152) on 2026-12-25; the ducted fans' wait for their ring adds about 6 s a wave.
 # A run step stops itself after its `maxSeconds` and the next one resumes; a last step that answers
 # `done=false` reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
@@ -31,8 +31,9 @@ tier = "operator"
 # reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of
 # a mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-25, not flown yet.
-description = "AUTHORED 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of the USI and Karbonite engines that need air or water on modded-usi: ten air-breathing engines burning full and low held over the KSC showcase band, and the mini-sub's two engines and its pod's thrusters held 5 m under the sea off the KSC, beside their Parsek ghosts, over three resumable source-filtered contexts=air PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# GREEN 2026-12-25 (run 2026-12-25_1438, 693 s): 35 cases, every engine lit. A second flight is owed
+# for the mini-sub's bubbles and the ducted fans, whose cases now wait for their ring.
+description = "GREEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of the USI and Karbonite engines that need air or water on modded-usi: ten air-breathing engines burning full and low held over the KSC showcase band, and the mini-sub's two engines and its pod's thrusters held 5 m under the sea off the KSC, beside their Parsek ghosts, over two resumable source-filtered contexts=air PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-77"]
 
@@ -53,7 +54,6 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   # Time-boxed steps over one selection.
   { cmd = "PartParitySweep", args = { label = "pp77", op = "reset", contexts = "air", fx = "all" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp77", op = "run", source = "UmbraSpaceIndustries", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp77", op = "run", source = "UmbraSpaceIndustries", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp77", op = "run", source = "UmbraSpaceIndustries", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -87,9 +87,9 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, one reset of 120 s, 3 run steps) come to 2040 s; the rest is the
+# The step budgets (LoadGame 300, one reset of 120 s, 2 run steps) come to 1500 s; the rest is the
 # slower boot of the modded install.
-budgetSeconds = 2220
+budgetSeconds = 1680
 
 [retry]
 policy = "none"
