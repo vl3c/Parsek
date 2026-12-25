@@ -414,7 +414,7 @@ namespace Parsek.Tests.LoopRules
         private void CarryRound(ref ProbeGhost g, double live, LoopCircling circling, GhostPlaybackState state)
         {
             CelestialBody body = world[circling.Orbit.bodyName];
-            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling.Orbit.bodyName),
+            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling),
                 out GhostPlaybackLogic.TailPlanetTurn turn);
             if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
             {

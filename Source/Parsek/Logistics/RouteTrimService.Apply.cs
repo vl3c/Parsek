@@ -644,6 +644,7 @@ namespace Parsek.Logistics
             to.CountedDock = from.CountedDock;
             to.CountedUntilUT = from.CountedUntilUT;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
+            to.RunsTodaysTiming = from.RunsTodaysTiming;
             to.CopyLadderBaseFrom(from);
         }
 

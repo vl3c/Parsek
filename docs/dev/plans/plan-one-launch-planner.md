@@ -110,7 +110,7 @@ is theirs.
 | 3b | Each window between planets flies its own path: the cheapest within 20% of the recorded flight time (rule G7) | launch days and flight times of loops and routes between planets; fast trips on an open path loop clean | BUILT 2026-12-24, about 35 lanes re-timed; not yet for starts on moons, burns or stops round the Sun, and landings timed from an orbit round the target |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; whole turns of a wait round the Sun before a big burn are left out (2026-12-24); a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, a dock with a base on the ground counts as such a landing, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green), a station round that moon in place too; a real station there is met up to one lap later and the real start station is left (4.3 item 2, 2026-12-24, no lane flown); several moons and the few launches that cannot arrive as late as the moon needs still wait there |
-| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; a stay on the way is as long as the way on needs; a pass that hardly turned the path is left out; where the ship stays at every planet each trip takes about its flown time; next are a moon on the way that is met exactly and docks, so that routes get it |
+| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; a stay on the way is as long as the way on needs, and a round orbit is left at any point of a lap; a pass that hardly turned the path is left out; where the ship stays at every planet each trip takes about its flown time; a flight past a moon of its first planet leaves when that moon is in place; next are several moons on the way that are all met exactly and docks, so that routes get it |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
 
@@ -242,17 +242,16 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 
 - Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
-  flights that start round the Sun. The last three each need a recording lane first, authored
+  flights that start round the Sun (past more than one planet: built 2026-12-24, `TourPlan.FreeStart`). The last three each need a recording lane first, authored
   2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: built
-  the same day, its whole turn is left out and the rest is aimed, 4.3 item 4), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
-  the re-aim takes it but throws away every open path, so three launches of five step 96 to 255 spheres
-  at Kerbin's edge and the other two are aimed on a stretched closed path, corners of 118 to 164 degrees;
-  0.3 asks for more than the ship holds; since rule G7, 2026-12-24, such a flight keeps an open path and
-  its loop flies clean) and SUN-1 (from a Sun orbit to Dres,
+  the same day, its whole turn is left out and the rest is aimed, 4.3 item 4), TOF-2 (Jool on an open Sun path in 0.39 of the usual time, `jool-fast-trip-recorded`:
+  built 2026-12-24, it is flown as a tour of one arc (`TourPlan.FliesAnOpenArc`), leaves at every window and meets both planets
+  within 6 m, with corners up to 6 degrees and up to 950 m/s; the re-aim drew closed orbits only, so three launches of five
+  stepped 96 to 255 spheres at Kerbin's edge; the re-aim keeps an open path too since rule G7, 2026-12-24) and SUN-1 (from a Sun orbit to Dres,
   `sun-orbit-dres-recorded`). The last loop already replays with no break: it leaves once per Dres year
   (5.2 Kerbin years), when Dres is back in its place, and flies the recorded path as it is. The
   re-aim would only let it leave more often.
-  Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
+  A loop that passes the Mun first leaves up to 3.3 days earlier or later, when the Mun is in place (built 2026-12-24).
   A station or ship in an orbit round the Sun, at either end of the trip, is timed like a planet, with a
   new path for every window (example 36). A slingshot past a moon, such as Tylo on arrival at Jool, needs
   that moon in place too, like a slingshot past a planet (example 38). A loop whose planets or moons

@@ -28,6 +28,7 @@ namespace Parsek
                 Parent = root ? null : parent.bodyName,
                 Mu = body.gravParameter,
                 SoiRadius = body.sphereOfInfluence,
+                ClearRadius = body.Radius + System.Math.Max(body.atmosphere ? body.atmosphereDepth : 0.0, OrbitClearance.ResolveMaxTerrainAltitude(body)),
                 DaySeconds = body.rotates ? body.rotationPeriod : 0.0,
                 InitialRotationDeg = body.initialRotation,
             };
