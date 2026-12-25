@@ -52,6 +52,8 @@ Not released yet.
   or landing place too; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **A loop that docks at a base on the ground keeps its launch time,** and a route flown straight
   to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
+- **Loops and routes from a station of one moon to a base on another launch twice a year,** not
+  once in centuries, and no longer jump before they land. (LOOP-MATRIX-READS-ANOTHER-LANDING-MODE)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch

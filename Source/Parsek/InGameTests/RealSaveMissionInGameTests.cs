@@ -362,7 +362,7 @@ namespace Parsek.InGameTests
                         continue;
                     effective.Add(extraction.Constraints[i]);
                 }
-                int anchorIdx = MissionPeriodicity.SelectAnchorConstraintIndex(
+                int anchorIdx = MissionPeriodicity.SelectLaunchAnchorIndex(
                     effective, FlightGlobalsBodyInfo.Instance, launchBody, tbrMode);
                 PhaseConstraint anchor = effective[anchorIdx];
 

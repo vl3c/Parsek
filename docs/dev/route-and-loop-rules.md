@@ -457,7 +457,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits until both moons are back at their recorded places. | Same. |
+| **Today** | Waits until both moons are back near their recorded places, on launches that are exact for the ground it starts from or a station it meets, whichever leaves less room (2026-12-25; before, for a moon, so a station fitted once in centuries). A landing at the end stands on its place: from the edge of that moon's space on the ship flies over the turned ground, and what the moon and its ground are off shows as one step at the edge. | Same. |
 | **Decided** | A new path is aimed between the two moons, as between planets: a tour such as Laythe to Bop can launch often, and the path between the moons bends a little to meet them (12-23 21:05, replacing the ruling of 11-07). Not built. | The same (12-23 21:05). Circling at either end may cost 2% (12-23 14:00). Not built. |
 
 ## 8. `planet-to-planet`: from one planet to another

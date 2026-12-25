@@ -314,10 +314,11 @@ namespace Parsek
             => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || unit.LeavesOutBases
                 || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
 
-        // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
+        // Its run waits before the way down or turns its way in to the ground, flies its recorded laps alone, or
+        // leaves in step with something else; the earlier rules do none of it.
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule != null
-                && (unit.RelaunchSchedule.Landing != null || unit.RelaunchSchedule.KeepsLapsForItsLanding);
+                && (unit.RelaunchSchedule.PinsAnotherThanBefore || unit.RelaunchSchedule.Landing != null || unit.RelaunchSchedule.KeepsLapsForItsLanding);
 
         // Its launches are not evenly spaced, so one equal launch and spacing never makes it another clock's equal.
         private static bool IsTimedByItsStations(in GhostPlaybackLogic.LoopUnit unit)
