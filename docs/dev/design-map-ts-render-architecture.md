@@ -1640,11 +1640,14 @@ This section states which surface owns it.
   is subsurface. It has no recorded samples to fall back on, so the FIX #27 leg
   compensation cannot apply to it; excluding it draws nothing at all.
 - A RECORDED hyperbola whose periapsis is under the ground but whose own span stays above it
-  (`IsRecordedHyperbolaAboveSurface`, 2026-12-23, todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN) is
+  (`IsEdgeConicAboveSurface`, 2026-12-23, todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN) is
   ORBIT-OWNED too: an approach from the edge of the sphere of influence, or a steep escape to it, has
   no sample of its own body on the edge's side, so leaving it to a leg leaves a hole the Director
   fills with the orbit before it. The stock line then shows only the recorded window
-  (`lineRule=clipped`). A recorded ellipse keeps the FIX #27 rule.
+  (`lineRule=clipped`). A recorded ellipse keeps the FIX #27 rule. A coast to or from a moon that one
+  launch of a loop AIMED (`OrbitSegment.isAimedCoast`, set by `MoonBend.TryWriteSegment`, 2026-12-24) is
+  ORBIT-OWNED on the same terms when it is an ellipse: the recorded samples follow another shape and stop at
+  the edge or the burn, so without its orbit the Director held the ship on the moon it had left.
 - A PREDICTED tail conic whose span DOES reach the body radius (the ballistic
   descent) is POLYLINE-owned and is drawn as a traced LEG, sampled from the conic
   itself through the same `ConicGapSampler` seam the interior gap fill uses. Its

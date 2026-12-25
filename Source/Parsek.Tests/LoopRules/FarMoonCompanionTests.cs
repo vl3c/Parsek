@@ -142,8 +142,8 @@ namespace Parsek.Tests.LoopRules
             f.PutInStore();
             LoopFlight without = LoopFlight.FromStore(world, f.Name).Loop(m => m.ExcludedIntervalKeys.Add("mate-0")),
                 with = LoopFlight.FromStore(world, f.Name).Loop();
-            Assert.Equal(0.0, without.Unit.ReaimPlan.Value.MoonAim.MoonExtraDegrees(0.0, 30.0));
-            Assert.NotEqual(0.0, with.Unit.ReaimPlan.Value.MoonAim.MoonExtraDegrees(0.0, 30.0));
+            Assert.Equal(0.0, ((MoonArrivalAim)without.Unit.ReaimPlan.Value.MoonAim).MoonExtraDegrees(30.0));
+            Assert.NotEqual(0.0, ((MoonArrivalAim)with.Unit.ReaimPlan.Value.MoonAim).MoonExtraDegrees(30.0));
             // What a window is remembered by, for the same recording under the two.
             var arrives = with.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Sun")).OrbitSegments;
             Assert.NotEqual(

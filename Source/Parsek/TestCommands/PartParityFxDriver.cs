@@ -227,6 +227,8 @@ namespace Parsek.TestCommands
                 }
                 PartParityFxEngineCharge.AuthorModule(info.partConfig, modName, mn);
             });
+            bool chosen = o.Family == PartParityFxRules.FamilyPlume
+                && PartParityFxEngineCharge.AuthorEngineChoice(info.partConfig, subject, o.RecorderKeyIndex);
             List<string> fuels = PartParityFxEngineCharge.ReactorFuels(info.partConfig);
             foreach (string fuel in fuels)
                 PartParityStateDriver.AddResource(subject, fuel, PartParityFxEngineCharge.FuelAmount);
@@ -237,7 +239,8 @@ namespace Parsek.TestCommands
             ParsekLog.Verbose(Tag, $"case {wc.CaseId}: authored FX vessel part={info.name} family={o.Family} state={o.State} " +
                 $"module={o.Module} midx={o.ModuleIndex.ToString(Ic)} engineId={o.EngineId ?? "-"} multiMode={(o.MultiMode ? "true" : "false")} " +
                 $"throttle%={(o.MainThrottle ? "main" : PartParityFxRules.IndependentThrottlePercentageFor(o).ToString(Ic))} primaryId={primary ?? "-"} " +
-                $"prepared={(PartParityFxEngineCharge.Applies(info.partConfig) ? "true" : "false")} fuels={(fuels.Count > 0 ? string.Join(",", fuels.ToArray()) : "-")}");
+                $"prepared={(PartParityFxEngineCharge.Applies(info.partConfig) ? "true" : "false")} fuels={(fuels.Count > 0 ? string.Join(",", fuels.ToArray()) : "-")} " +
+                $"engineChoice={(chosen ? o.RecorderKeyIndex.ToString(Ic) : "-")}");
             return ProtoVessel.CreateVesselNode(PartParityCaseRules.VesselName(wc.CaseId), VesselType.Probe, placeholder, 0, new[] { subject });
         }
 

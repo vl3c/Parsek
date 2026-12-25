@@ -312,7 +312,8 @@ Center. Grounds are touched outside those coasts, so they stay exact. Lines: `ai
 | Duna orbit to Ike | 9181691 / 9202985 / 9224278 (were 9225916 / 9291434) | 46 m/s |
 | Eve orbit to Gilly | 16132112 / 16520699 / 16909286 (were 16152620 / 16541208) | 203 m/s |
 
-Moon to moon of one planet: both ends move; that is a re-aimed window (H1, H4), not a turn. The turning code belongs to
+Moon to moon of one planet: both ends move. Built 2026-12-24 as a turn with aimed coasts (`Missions/MoonTour.cs`, `MoonTurn.Tour.cs`): each pair
+of moons is tried, the launches stand where the pair is as recorded, and the coasts to the other moons are aimed. The turning code belongs to
 track S (`MoonLaunchTurns`, `LaunchCutClock.TurnAt`, PR 3551). Agreed with its thread 2026-12-23: this track builds it, after
 PR 3551, and shows them any diff in `Source/Parsek/Reaim`. What to use:
 - `LaunchCutClock.Turn`, one per run, turns the recorded ground-fixed samples; its `EndUT` is infinity for a trip that never

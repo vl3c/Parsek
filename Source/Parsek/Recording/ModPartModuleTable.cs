@@ -107,6 +107,20 @@ namespace Parsek
         /// <summary>Deploy rows: a saved bool that is True while the part is broken: DeployableBroken,
         /// and no deploy opinion. Null for none.</summary>
         internal string brokenField;
+        /// <summary>The text of <see cref="brokenField"/> that means broken when it is no bool.</summary>
+        internal string brokenValue;
+        /// <summary>The config field naming the object a break takes off the part
+        /// (<see cref="DeployableGhostInfo.breakSubtreeRoot"/>). Null for none.</summary>
+        internal string breakObjectField;
+
+        /// <summary>Deploy rows: the saved percent of the clip the placed part opens to. Null for all of it.</summary>
+        internal string limitField;
+        /// <summary>Deploy rows: the module plays the clip on every animation of the model that holds it
+        /// (one per shape the part can have), not on the first.</summary>
+        internal bool everyAnimation;
+        /// <summary>Start-marked rows: the module plays its clip first and sets the flag after a wait, for
+        /// good, so a running clip is the on state too.</summary>
+        internal bool clipStartsState;
         /// <summary>The objects not shown while broken, and not until the first deploy or shroud
         /// jettison (<see cref="DeployableGhostInfo.stowedObjects"/>).</summary>
         internal string[] hiddenObjects;
@@ -156,6 +170,24 @@ namespace Parsek
             foreach (string value in values.Split('|'))
                 if (string.Equals(text, value, StringComparison.OrdinalIgnoreCase)) return true;
             return false;
+        }
+
+        /// <summary>Pure: whether the text of <see cref="brokenField"/> says broken; null when unreadable.</summary>
+        internal bool? ReadsBroken(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (brokenValue != null) return string.Equals(raw.Trim(), brokenValue, StringComparison.OrdinalIgnoreCase);
+            return bool.TryParse(raw, out bool broken) ? broken : (bool?)null;
+        }
+
+        /// <summary>Pure: a module's turning flag, or the speed it turns at, which counts from 0.01 on (a
+        /// rotor that runs down never quite reads 0). Null when unreadable.</summary>
+        internal static bool? ReadsTurning(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (bool.TryParse(raw, out bool on)) return on;
+            return float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float speed)
+                ? speed > 0.01f : (bool?)null;
         }
 
         /// <summary>
@@ -245,6 +277,8 @@ namespace Parsek
         internal ModClipKind kind;
         /// <summary>The config field naming the clip. A part that leaves it empty has no such clip.</summary>
         internal string clipField;
+        /// <summary>What the module puts behind the field's name: one clip per sample, "Sample1", "Sample2".</summary>
+        internal string clipSuffix;
         internal float speed = 1f;
         /// <summary>The config field multiplying <see cref="speed"/>. Null for none.</summary>
         internal string speedField;
@@ -256,8 +290,13 @@ namespace Parsek
         /// <summary>Held: the level is <see cref="levelField"/> over <see cref="limitField"/>.</summary>
         internal string levelField;
         internal string limitField;
-        /// <summary>Held: a bool instead of a level (0 or 1); not saved by the module.</summary>
+        /// <summary>Held: the level the clip starts at: the second sample's clip runs from 1 to 2.</summary>
+        internal float levelStart;
+        /// <summary>Held: a bool instead of a level (0 or 1); not read from a snapshot.</summary>
         internal string flagField;
+        /// <summary>Held, with a flag: the saved percent of the clip the placed part opens to. Null for
+        /// all of it.</summary>
+        internal string flagPercentField;
         /// <summary>Held: shown only while deployed: out after the deploy clip, back with the retract.</summary>
         internal bool onlyWhileDeployed;
 
@@ -320,6 +359,7 @@ namespace Parsek
         internal const string FirespitterEngineModuleName = "FSengine";
         internal const string FirespitterRotorModuleName = "FSengineBladed";
         internal const string ScanSatModuleName = "SCANsat";
+        internal const string WindTurbineModuleName = "ModulePETTurbine";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -505,6 +545,41 @@ namespace Parsek
             // their lamps is AppendFusionReactorLamps, so the rows name none.
             FusionReactorRow("FusionReactor"),
             FusionReactorRow("ModuleFusionEngine"),
+            // Planetside Exploration Technologies' wind turbines. The state flips at the clip's end and
+            // four of the eight have no clip. "isActive" stays True in a calm and on an airless body, so
+            // the rotor goes by its speed.
+            new ModPartModuleRow
+            {
+                moduleName = WindTurbineModuleName, family = ModPartStateFamily.Deploy,
+                stateField = "deployState", onValue = "EXTENDED", offValue = "RETRACTED",
+                clipField = "animationName", layerField = "animationLayer", spinField = "turbineSpeed",
+                brokenField = "deployState", brokenValue = "BROKEN", breakObjectField = "breakName",
+                pressEvent = "ExtendEvent",
+            },
+            // Universal Storage 2. Its bays have two clips with a flag each, both flipped at the press.
+            new ModPartModuleRow
+            {
+                moduleName = "USAnimateGeneric", family = ModPartStateFamily.Deploy, stateField = "primaryDeployed",
+                clipField = "primaryAnimationName", speedField = "customAnimationSpeed", limitField = "primaryDeployLimit",
+                pressEvent = "toggleEventPrimary", startMarked = true, ownClip = true, everyAnimation = true, clips = new[]
+                {
+                    new ModClipRow
+                    {
+                        kind = ModClipKind.Held, clipField = "secondaryAnimationName",
+                        speedField = "customAnimationSpeed", flagField = "secondaryDeployed",
+                        flagPercentField = "secondaryDeployLimit",
+                    },
+                },
+            },
+            UniversalStorageScienceRow("USSimpleScience", null),
+            // One clip per sample, out while the bay is open.
+            UniversalStorageScienceRow("USAdvancedScience", new[] { UniversalSample(1), UniversalSample(2) }),
+            new ModPartModuleRow
+            {
+                moduleName = "USDecouple", family = ModPartStateFamily.Deploy, stateField = "isDecoupled",
+                clipField = "DecoupleAnimationName", speedField = "AnimationSpeed",
+                pressEvent = "Decouple", startMarked = true, ownClip = true, everyAnimation = true, clipStartsState = true,
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -521,6 +596,17 @@ namespace Parsek
                 { "sspx-expandable-centrifuge-375-1", Spin("B_Center", 35f, "Counterweight", -70f) },
                 { "sspx-expandable-centrifuge-375-2", Spin("SpinCenter", 25f, "Counterweights", -70f) },
                 { "sspx-expandable-centrifuge-5-1", Spin("B_SpinCore", -35f, "B_Counterweight", 70f) },
+                // Planetside: 200 degrees per second, times the part's factor, times wind and air density,
+                // which are not recorded: about 1 in a normal wind at Kerbin, a tenth of it on Duna, where
+                // the low density one belongs.
+                { "Benjee10.MMSEV.baseTurbineGiant", Rotor(200f) },
+                { "Benjee10.MMSEV.baseTurbineHighDensity", Rotor(1000f) },
+                { "Benjee10.MMSEV.baseTurbineMedDensity", Rotor(200f) },
+                { "Benjee10.MMSEV.baseTurbineLowDensity", Rotor(200f) },
+                { "Benjee10.MMSEV.baseTurbineHelicalLarge1", Rotor(400f) },
+                { "Benjee10.MMSEV.baseTurbineHelicalLarge2", Rotor(200f) },
+                { "Benjee10.MMSEV.baseTurbineHelicalSmall", Rotor(400f) },
+                { "Benjee10.MMSEV.baseTurbineHelicalTiny", Rotor(600f) },
             };
 
         // Near Future Aeronautics and Launch Vehicles.
@@ -563,6 +649,27 @@ namespace Parsek
 
         internal const float SpinAcceleration = 1f;
         internal const float SpinCounterweightAcceleration = 2f;
+
+        // A turbine closes a share of the gap to its speed each second: half way in 0.7 s.
+        private static ModSpinBodyRow[] Rotor(float rate) => new[]
+        {
+            new ModSpinBodyRow { transformName = "pivot", degreesPerSecond = rate, acceleration = rate * 0.7f },
+        };
+
+        private static ModPartModuleRow UniversalStorageScienceRow(string moduleName, ModClipRow[] clips)
+            => new ModPartModuleRow
+            {
+                moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "IsDeployed",
+                clipField = "deployAnimationName", speedField = "animSpeed", startMarked = true, clips = clips,
+                pressEvent = "ToggleEvent",
+            };
+
+        private static ModClipRow UniversalSample(int number) => new ModClipRow
+        {
+            kind = ModClipKind.Held, clipField = "sampleAnimationName",
+            clipSuffix = number.ToString(CultureInfo.InvariantCulture), levelField = "experimentsNumber",
+            levelStart = number - 1, onlyWhileDeployed = true,
+        };
 
         private static ModSpinBodyRow[] Spin(string ring, float ringRate, string counter, float counterRate)
         {

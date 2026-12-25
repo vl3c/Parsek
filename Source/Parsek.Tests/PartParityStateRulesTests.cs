@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Parsek.TestCommands;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -225,6 +226,20 @@ namespace Parsek.Tests
             Assert.Equal(PartParityStateRules.FamilyModDeploy, o.Family);
             Assert.Equal(press, o.Action);
             Assert.Equal(3, o.ModuleIndex);
+        }
+
+        [Theory]
+        [InlineData("attach")]
+        [InlineData(null)]
+        public void ModDeploy_AShapeThatWaitsForANeighbour_GetsOneOnItsNode(string node)
+        {
+            PartParityStateModule m = Mod(1, "SomeModule");
+            m.ModDeployRow = new ModPartModuleRow { moduleName = "SomeModule", pressEvent = "Open" };
+            m.ModDeployClip = "Door";
+            m.ModDeployNode = node;
+            var r = Enumerate(Part("core", "", m));
+            Assert.Equal(new[] { "deployed/alone" }, r.Cases.Select(Pair));
+            Assert.Equal(node == null ? new string[0] : new[] { node }, r.Cases[0].StateOption.NodeNames);
         }
 
         [Fact]
@@ -720,6 +735,22 @@ namespace Parsek.Tests
         }
 
         // ----- the ghost side -----
+
+        [Fact]
+        public void DeployablePoseShown_ATrackersLockClipNeedsNoPose()
+        {
+            // HabTech2's truss: the first deployable's clip opens a lock and moves nothing.
+            var o = Opt("deployable");
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, true, null, false));
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, false, false, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, true, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, null, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, false, false));
+            Assert.False(PartParityStateRules.DeployablePoseShown(Opt("mod-deploy"), false, false, true));
+
+            Assert.False(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.0005f, 0f, 0f)));
+            Assert.True(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.002f, 0f, 0f)));
+        }
 
         [Fact]
         public void GhostStateReached_ReadsTheGhostsOwnPlaybackState()

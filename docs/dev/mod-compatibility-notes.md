@@ -323,6 +323,27 @@ Known gaps, all small:
 - Not Parsek's: the Harrier of Cryogenic Engines draws its old particle flames and its Waterfall plume together, because the pack's patch does not remove the first (`!EFFECTS` without braces).
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 
+## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)
+
+Todo STATION-PACKS. Read from the configs and the decompiled plugins of HabTech2 1.1.0, Planetside Exploration Technologies 1.0.2, Shuttle Orbiter Construction Kit 1.1.8 and Universal Storage 2 4.0.4. The shuttle kit has no plugin and only stock modules. HabTech2's large solar trusses and triple radiator carry three to six stock deployables each, every one recorded by its module index (SECOND-DEPLOYABLE-NOT-RECORDED).
+
+| Mod module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModulePETTurbine` (Planetside's wind turbines) | deployed, broken, and a rotor that turns while the real one's speed is above 0.01 | the unfolding clip and a turning rotor, no top once broken; the head faces the way it was saved (`PoseWindTurbineHead`) |
+| `USAnimateGeneric` (Universal Storage 2's doors) | one clip per door, each to the opening limit set on the part | the clip on every shape the part shows (`everyAnimation`) |
+| `USSimpleScience`, `USAdvancedScience` (its instruments) | deployed; the advanced one also a clip per sample taken | the instrument's clip and the sample clips |
+| `USDecouple` | open from the moment its clip runs (the mod's own flag follows after a wait) | the clip of the opening covers |
+| `USMeshSwitch`, `USSolarSwitch`, `USModuleGreeble`, the details of `USAdvancedScience` | nothing | the saved shape, solar cells and details; a detail that checks its bottom node shows while something hangs on it (`GhostMeshSwitches`) |
+| `ModuleHabTechSolarPanel` (four HabTech2 parts) | nothing | the mounts of the roll-out array, only while the array is stored in that slot (`GhostMeshSwitches`) |
+
+Known gaps:
+
+- The wind's strength is not recorded: a rotor turns at one rate, and the head does not follow a turn of the wind.
+- HabTech2's roll-out solar array stays rolled up. The mod adds its panel module while the game runs, so neither the part's config nor its prefab has it.
+- A sample that was returned or thrown away stays drawn on its instrument.
+- Universal Storage 2's two micro satellites have a stock antenna, which owns the part's deploy events, so their doors and instruments are not recorded beside it.
+- One of a part's further solar panels that breaks is not recorded as broken.
+
 ## DMagic Orbital Science - science parts that move on the mod's own modules
 Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
 
@@ -342,7 +363,7 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 | `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
 | `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
 
-`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the first one's clips are recorded and shown (`ModPartModulePoll.HoldsPartClips`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the clips of the first one that has any are recorded and shown (`ModPartModulePoll.ClipHolder`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
 
 NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
 

@@ -772,6 +772,12 @@ tourLaunches = "process: keyed by a digest of the flight, its start and its inte
 SuppressLogging = "scoped: the Missions window and RouteOrchestrator.ResolveLoopUnit set and restore it around one build"
 
 [[type]]
+name = "Parsek.MoonsArrivalAim"
+reason = "the arrivals found so far at several moons of another planet"
+[type.fields]
+asked = "process: keyed by a digest of the moons' orbits and the aimed coasts, the step of the clock and the price; dropped as a whole past 65536"
+
+[[type]]
 name = "Parsek.MissionRelaunchSchedule"
 reason = "the clock all launch searches share"
 [type.fields]
