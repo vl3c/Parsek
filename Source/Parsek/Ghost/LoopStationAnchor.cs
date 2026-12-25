@@ -145,7 +145,7 @@ namespace Parsek
 
         /// <summary>Which dock after the timed station's this is: 1 for the one the ship's leg on from there
         /// ends at (the next station, or back at the start station), 2 and up for those after it, 0 for the
-        /// timed station itself. Its time error is that dock's own
+        /// timed station itself, also at a dock the ship comes back to it at. Its time error is that dock's own
         /// (<see cref="MissionRelaunchSchedule.TryGetLaterStationLeftoverSeconds"/>), and a launch
         /// that does not meet it draws it as recorded.</summary>
         internal int LaterDock;
