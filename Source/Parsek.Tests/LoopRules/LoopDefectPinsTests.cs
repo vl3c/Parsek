@@ -102,12 +102,13 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
 
         // A re-aimed launch hands the engine its orbits and no samples, so what was flown on samples is named to it: the
-        // launch side, a turned arrival, and since 2026-12-24 an arrival that does not turn.
+        // launch side, a turned arrival (the Jool tour), and since 2026-12-24 an arrival that does not turn (Duna).
         // catches: a ship that stands still in the flight scene through each burn at the target while its map marker,
         // placed from the recording, goes on, and one placed beside the orbits before and after the burn.
         [Theory]
         [InlineData("jool-tour-recorded", 28907655.5, 28908277.4)]
         [InlineData("jool-tour-recorded", 28945545.6, 28946187.0)]
+        [InlineData("duna-one-recorded", 70960611.1, 70960696.4)]
         public void ABurnAtTheTarget_IsDrawnInFlight_AsOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();

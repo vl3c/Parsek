@@ -115,11 +115,9 @@ namespace Parsek.Reaim
             public bool DescentTriggerEngaged;
             public bool HasStation;
             public int ConstrainedMoonCount;
-            /// <summary>The moon of the target the flight ends at, whose orbits turn with the target's; null
+            /// <summary>The moons of the target the flight ends at, whose orbits turn with the target's; null
             /// for a flight to the target itself.</summary>
-            public string ArrivalMoon;
-            /// <summary>The moon <see cref="ArrivalMoon"/> goes round, where that is one of the target's.</summary>
-            public string ArrivalOuterMoon;
+            public ICollection<string> ArrivalMoons;
             public bool DropMode;
             /// <summary>The unit's final arrival hold: applied, a plain rotation hold (not station,
             /// joint or moon configuration), its align period and where it sits.</summary>
@@ -466,19 +464,23 @@ namespace Parsek.Reaim
                 && bff[bff.Count - 1].ut >= sec.endUT - RiderBodyFixedCoverSlackSeconds;
         }
 
+        /// <summary>The member or rider that flies the recording <paramref name="id"/>. A section names its
+        /// anchor by the recorded id, also when the flight planned is a further ship's (ShipRowId). Pure.</summary>
         internal static Recording FindRecordingById(
             string id, IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
         {
             if (string.IsNullOrWhiteSpace(id))
                 return null;
-            string key = id.Trim();
+            string key = ShipRowId.Recorded(id.Trim());
             if (members != null)
                 for (int m = 0; m < members.Count; m++)
-                    if (members[m] != null && string.Equals(members[m].RecordingId, key, StringComparison.Ordinal))
+                    if (members[m] != null
+                        && string.Equals(ShipRowId.Recorded(members[m].RecordingId), key, StringComparison.Ordinal))
                         return members[m];
             if (riders != null)
                 for (int r = 0; r < riders.Count; r++)
-                    if (riders[r] != null && string.Equals(riders[r].RecordingId, key, StringComparison.Ordinal))
+                    if (riders[r] != null
+                        && string.Equals(ShipRowId.Recorded(riders[r].RecordingId), key, StringComparison.Ordinal))
                         return riders[r];
             return null;
         }

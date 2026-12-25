@@ -58,6 +58,8 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **A looped flight to a far planet now sends a ship at every transfer window,** so several of its
+  ships can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
 - **Loops and routes between planets leave the real station they start from** and dock with the real
   one at the other planet, without a wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
@@ -68,6 +70,8 @@ Not released yet.
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
+- **Looped flights that visit several moons meet every moon,** also after a flight from another
+  planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never

@@ -97,6 +97,7 @@ FlightGlobalsBodyInfo                   core
 FlightGlobalsProvider                   core
 FlightGlobalsVesselSet                  core
 FlightRecorder                          core
+FlightShips                             cut 1
 Flown                                   core
 ForeignInventoryTransfer                core
 FrameContext                            core
@@ -302,6 +303,7 @@ PhasingKnobInput                        cut 1
 PhysicsFramePatch                       core
 PickerWindowLayout                      core
 PlacementPlan                           core
+PlaybackRows                            core
 PlaybackScopeTracker                    cut 3
 PostLoadStripper                        core
 PostWalkActionReconciler                core
@@ -484,6 +486,8 @@ SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipInTheAir                            cut 4
+ShipPlan                                core
+ShipUnits                               cut 1
 SidecarVersionResolution                core
 SlotInteractionSeal                     core
 SmoothingPipeline                       core

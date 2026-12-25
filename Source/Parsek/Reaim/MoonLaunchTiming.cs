@@ -272,7 +272,8 @@ namespace Parsek.Reaim
                     Station.WholeLapsOnly, Station.Lap);
             return new MoonLaunchTurns(Departure, OffBest, TurnPeriodSeconds, (k, ut) => solveAt(k, ut, false),
                 LeavesAStationAtItsMoon ? Station.StepsWithItsMoon(MoonPeriodSeconds, Shift, ut => solveAt(0, ut, true))
-                    : Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds), Shift, ut => solveAt(0, ut, true)));
+                    : Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds), Shift, ut => solveAt(0, ut, true)),
+                Ground == null ? (Func<long, double, MoonTurnAnswer>)null : (k, ut) => solveAt(k, ut, true));
         }
 
         /// <summary>The same launches with their turns; <see cref="MoonLaunchPlanner.WithTurns"/> moves the
@@ -384,6 +385,10 @@ namespace Parsek.Reaim
         /// at the moon included (<see cref="SpreadOf"/>): what a wait at the target may not use.</summary>
         internal double SpreadSeconds => SpreadOf(Orbits, Pad, Ground, LeavesAStationAtItsMoon ? Station : null);
 
+        /// <summary>No window leaves more than this before its even step counted from window 0: its best day and window
+        /// 0's lie up to <see cref="WindowPathTerms.MaxShiftSeconds"/> from the even step each. Pure.</summary>
+        internal double MostEarlierSeconds => SpreadSeconds + 2.0 * (Paths?.Terms.MaxShiftSeconds ?? 0.0);
+
         /// <summary>A launch goes to within half a moon orbit of its window. One from the ground slides by up to
         /// one more moon day, and its wait is up to a day (and half a revolution) long; both grow by the days a
         /// launch goes earlier for a closer exit. One from the planet's own ground goes by its best day. From a
@@ -418,6 +423,9 @@ namespace Parsek.Reaim
             long even = (long)(elapsedSeconds / CadenceSeconds);
             for (long k = even + 1; k >= Math.Max(0L, even - 1); k--)
             {
+                // No window leaves earlier than this, and working one out can take a third of a second (GroundLaunch).
+                if (k * CadenceSeconds - MostEarlierSeconds > elapsedSeconds)
+                    continue;
                 if (k * CadenceSeconds + LaunchOffsetSeconds(k) <= elapsedSeconds)
                 {
                     window = k;

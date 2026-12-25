@@ -730,7 +730,7 @@ namespace Parsek.Tests
             Assert.Contains("\n            StopThrustersLeftOff(state);", reset);
             string host = read("Controllers/ParsekFlightPlaybackHost.cs");
             int ahead = host.IndexOf("CompareSeamSnapshotsAhead(committed, RecordingStore.StateVersion);", StringComparison.Ordinal);
-            int run = host.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);", StringComparison.Ordinal);
+            int run = host.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, rowFlags, ctx);", StringComparison.Ordinal);
             Assert.True(ahead > 0 && run > ahead);
             Assert.Contains("engine.ResolveSeamHandoverPair = idx => PlaybackHost.ResolveSeamHandoverPair(idx);",
                 read("Controllers/ParsekFlight.cs"));

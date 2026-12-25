@@ -140,6 +140,11 @@ namespace Parsek
 
             /// <summary>False when the loop clock hides the member this frame.</summary>
             public bool InWindow;
+
+            /// <summary>The row of a further ship of a looped flight that carries that ship's descent
+            /// icon (<see cref="GhostPlaybackLogic.IsDescentIconCarrierOfItsShip"/>): it beats the other
+            /// rows of its ship as the descent carrier index beats the recorded flight's.</summary>
+            public bool CarriesShipDescent;
         }
 
         /// <summary>
@@ -249,8 +254,10 @@ namespace Parsek
         // (ties keep the first, so the answer does not depend on the walk order of equal indices).
         private static bool IsBetterCarrier(Member candidate, Member current, int descentCarrierIndex)
         {
-            bool candidateIsDescent = descentCarrierIndex >= 0 && candidate.RecordingIndex == descentCarrierIndex;
-            bool currentIsDescent = descentCarrierIndex >= 0 && current.RecordingIndex == descentCarrierIndex;
+            bool candidateIsDescent = candidate.CarriesShipDescent
+                || (descentCarrierIndex >= 0 && candidate.RecordingIndex == descentCarrierIndex);
+            bool currentIsDescent = current.CarriesShipDescent
+                || (descentCarrierIndex >= 0 && current.RecordingIndex == descentCarrierIndex);
             if (candidateIsDescent != currentIsDescent)
                 return candidateIsDescent;
             return candidate.RecordingIndex > current.RecordingIndex;

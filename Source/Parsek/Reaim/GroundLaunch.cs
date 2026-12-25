@@ -77,7 +77,7 @@ namespace Parsek.Reaim
 
         // A path that meets both planets before one that jumps at the target, that one before none; then the one that
         // changes course least.
-        private static bool IsBetter(in MoonTurnAnswer a, in MoonTurnAnswer than)
+        internal static bool IsBetter(in MoonTurnAnswer a, in MoonTurnAnswer than)
         {
             if (a.Decline != null || than.Decline != null)
                 return a.Decline == null && than.Decline != null;

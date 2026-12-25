@@ -88,7 +88,7 @@ namespace Parsek.Reaim
                     {
                         MeetTheMoonFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody, targetBody,
                             burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, out arrivesLaterSeconds, ref cornerDeg);
-                        aimed = arrivesLaterSeconds > 0.0;
+                        aimed = arrivesLaterSeconds > 0.0 && !landing.TurnsTheWayIn;
                     }
                 }
                 if (shell.Shell.Turned)
@@ -104,7 +104,7 @@ namespace Parsek.Reaim
                 reason = KeptFirstLeg.ReasonBurnTurn;
             if (reason == null)
             {
-                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg, window);
+                assembled = AssembleKeptLeg(memberSegments, plan, window, burnUT, flight, shell, arrivalTurnDeg);
                 if (assembled == null || assembled.Count == 0)
                     reason = KeptFirstLeg.ReasonAssemble;
             }
@@ -266,8 +266,8 @@ namespace Parsek.Reaim
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc
         // (or two), the arrival turned to meet it, or as recorded when it may not turn.
         private static List<OrbitSegment> AssembleKeptLeg(
-            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
-            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg, long window)
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, long window, double liveBurnUT,
+            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg)
         {
             double shift = plan.KeptLeg.BurnUT - liveBurnUT;
             var kept = new List<OrbitSegment>(flight.Orbits.Length);
@@ -281,9 +281,9 @@ namespace Parsek.Reaim
                 memberSegments,
                 AsRecorded(ReaimSegmentAssembler.ShiftInTime(
                     ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
-                plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
+                plan, window, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
                 secondArc, shell.Shell.FoldUT + shift,
-                keptFirstLeg: kept, window: window);
+                keptFirstLeg: kept);
         }
 
         // One orbit of the first leg in recorded time. The loop clock jumps over its whole turns, and those are

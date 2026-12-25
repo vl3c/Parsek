@@ -81,6 +81,7 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Minmus and Mun round Kerbin: \\[every=159570\\.67s [^\\r\\n]*tour=Minmus ",
   "ExtractConstraints: moon-rooted frame launchMoon=Minmus planet=Kerbin launchMoonPeriod=",
   "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Minmus ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Mun\\) same-parent P=[^;\\r\\n]+; Orbital\\(Minmus\\) same-parent P=",
   "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=\\w+ anchor [^ \\r\\n]+ P=43092[0-9]{2}(\\.[0-9]+)? method=joint-best-fit ",
