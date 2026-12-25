@@ -1,8 +1,8 @@
 schema = 1
 id = "NCF-1-ghost-playback-no-fixes"
-# STOCK KSP WITHOUT KSPCommunityFixes (todo NEXT-TESTS-TO-BUILD-2026-11-11). AUTHORED
-# 2026-12-24, NEVER FLOWN. The profile `stock-nofixes` carries only Harmony, ModuleManager,
-# ClickThroughBlocker, ToolbarControl, Parsek and the test stack; provision it from the same
+# STOCK KSP WITHOUT KSPCommunityFixes (todo NEXT-TESTS-TO-BUILD-2026-11-11). LIVE-PROVEN
+# 2026-12-25 (`2026-12-25_2013`, PASS, 106 s wall). The profile `stock-nofixes` carries only Harmony,
+# ModuleManager, ClickThroughBlocker, ToolbarControl, Parsek and the test stack; provision it from the same
 # worktree as stock-minimal (run.py admits it only on a byte-identical Parsek.dll).
 #
 # S1.4's steps, host, corpus and counts, unchanged (a twin; when S1.4 moves, move this). WHAT
@@ -10,9 +10,8 @@ id = "NCF-1-ghost-playback-no-fixes"
 # particles (GhostWorldSpaceEmitter), stock's ModuleColorChanger.Update writes the engine glow
 # every frame, and the ghosts are built from parts stock's own loader compiled.
 #
-# READ ON THE FIRST FLIGHT: the split (S1.4 has 40 passed and 2 skipped; a different skip is
-# read by name before it is pinned), and whether the corpus prints `Throttle glow:
-# ModuleColorChanger.Update writes every frame (stock)`; if it does, require that line here.
+# READ ON THE FIRST FLIGHT: S1.4's split with the same two skips, now pinned. The corpus does not
+# print `Throttle glow: ModuleColorChanger.Update writes every frame (stock)`.
 #
 # THE INSTALL WITNESS: `Load(Assembly): KSPCommunityFixes` is KSP's own line for the plugin
 # it must NOT load; hit, the wrong install flew and the run proves nothing.
@@ -20,7 +19,7 @@ id = "NCF-1-ghost-playback-no-fixes"
 tier = "operator"
 description = "NCF-1 (todo NEXT-TESTS-TO-BUILD-2026-11-11): S1.4's injected corpus and the GhostPlayback batch on stock KSP without KSPCommunityFixes."
 instanceProfile = "stock-nofixes"
-tags = ["NCF-1", "playback", "ghost", "ingame-batch", "no-community-fixes", "pending-flight"]
+tags = ["NCF-1", "playback", "ghost", "ingame-batch", "no-community-fixes", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/gloops-airshow"
@@ -49,7 +48,7 @@ count = { min = 274, max = 274 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=42 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=GhostPlayback scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=42 passed=40 failed=0 skipped=2 category=GhostPlayback scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

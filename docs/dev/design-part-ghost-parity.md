@@ -4,7 +4,7 @@ Working with the tool (lanes, regenerating and viewing the pictures, what is saf
 
 Status: BUILT and in use since 2026-11-22. Phases P0 to P8 have flown; the lanes for stowed parts
 (PP-1, PP-2), states (PP-3, PP-4), stock plumes (PP-7) and motion (PP-14, PP-15) are armed. Of P9,
-reentry and splash have flown (FXC-1, SPL-1); the burst lane PP-12 is not green yet (its dust half was dropped, G.7 X7) and FXC-2
+reentry and splash have flown (FXC-1, SPL-1); the burst lane PP-12 is green (its dust half was dropped, G.7 X7) and FXC-2
 was not made. `docs/dev/autotest-status.md` holds the state of every lane. The sections and appendices
 below keep the plan text they were built from. Rev 1 was reviewed by two clean-context reviewers
 (Opus 5.5 high, Fable 5.2 high); rev 2 folds their findings in (disposition table in Appendix A).
@@ -231,7 +231,10 @@ poses and material colours at 0.5 s and 0.7 s, photographs it at 0.7 s and again
 and logs `settle probe <caseId>: ... sameLook= coverage=a/b maxShapeBlob=a/b ...` and per step
 `settle probe step label= cases= released= wrong= max...Delta= rendererDiffers=`. `released` counts
 the cases a "look unchanged for 0.2 s" rule would photograph at 0.7 s, `wrong` those whose look
-changed after it. It writes no file and changes no sidecar.
+changed after it. It writes no file and changes no sidecar. Read on 2026-12-25 (PP-1 `_1958`, PP-3
+`_0436`, PP-7 `_0447`): 9 cases still moving at 0.7 s, 5 would be released, none wrong, no renderer
+difference; those 5 settle by themselves at 2 s, so the rule would save about 6 s over three lanes. It
+is not built and the 5 s cap stays.
 
 A case vessel can die after it settled, while the cases before it in the wave capture (the
 mirrored `largepropeller` variant exploded on unpack in P3, a negative-scale collider). The capture
@@ -1014,7 +1017,7 @@ summary; per-case Verbose lines; Warn for a setup fault.
 | P6 | States and contexts (9.1); FGV configurations migrated. DONE (PP-3 / PP-4 armed, PP-5 / PP-6 report-only; Appendix D): 12 transformation families, two ghost routes per state case, the jettison node contexts, chutes deployed for real in the air near KSC, the FGV fairing contexts, new report-only lanes PP-3 / PP-4 (orbit) and PP-5 / PP-6 (air). | Chute and deployables covered: every in-scope state case on both installs has a sidecar or a recorded setup fault, the state controls behave, the press gate holds, the owner reads stowed and deployed side by side. |
 | P7 | Animation strips + GIF / APNG (9.2). DONE (PP-14 / PP-15 armed 2026-12-04; Appendix H): motion cases for the P6 families reached by motion plus servos and control surfaces; the real clip live, frames every T / 8 from the press, the ghost primed afterwards at each real frame's UT (same time) and at the same progress; timing measures (lag, duration ratio, curve shape, snap, steps) judged, per-frame pictures report-only; timing controls (real-vs-real, slowed and late ghosts); new report-only lanes PP-14 / PP-15 and an air label in PP-5 / PP-6; four motion defects read from the code (H.6). | Antennas, panels, robotics scrubbed in lock-step. |
 | P8 | Plumes and FX (9.3). DONE (PP-7 armed 2026-11-27, PP-8 to PP-10 report-only; Appendix E): engine plumes and smoke, RCS puffs (the ghost's all-nozzle firing a known difference, owner ruling R4), engine and RCS glow (body atlas), `ModuleAnimateHeat` glow, the light a lamp casts on a plate; stochastic effects compared as accumulated coverage and colour from 8-bit tiles with split-half convergence and broken-plume controls; Waterfall cases reference-only; a Waterfall-free `modded-restock` profile; new report-only lanes PP-7 / PP-8 / PP-9 (orbit), PP-10 and a jet label in PP-5 / PP-6 (air); a later flight-camera reentry reference lane (R1). | Engine plumes compared on stock and on ReStock without Waterfall; reference-only on Waterfall: every in-scope FX case on every install has a sidecar or a recorded setup fault, the FX controls behave, the owner reads real and ghost plumes side by side. |
-| P9 | Effects Parsek builds itself. PARTLY DONE (FXC-1 and SPL-1 flown, PP-12 not green, FXC-2 not made; Appendix G): explosions (stock FXMonger on both sides and Parsek's stand-ins), the decouple / joint-break puff, launch dust against stock `ModuleSurfaceFX`, reentry fire, glow and char against stock `AerodynamicsFX` and blackbody; bursts sampled in time bins over repeated trials; rig lanes PP-11 / PP-12, flight lanes FXC-1 (reentry, splash) and FXC-2 (pad launch, crash), all report-only. | Every in-scope burst and dust case on stock-minimal and modded-restock has a sidecar or a recorded setup fault, the burst and dust controls behave, the owner reads the FXC reference pages. |
+| P9 | Effects Parsek builds itself. PARTLY DONE (FXC-1, SPL-1 and PP-12 flown, FXC-2 not made; Appendix G): explosions (stock FXMonger on both sides and Parsek's stand-ins), the decouple / joint-break puff, launch dust against stock `ModuleSurfaceFX`, reentry fire, glow and char against stock `AerodynamicsFX` and blackbody; bursts sampled in time bins over repeated trials; rig lanes PP-11 / PP-12, flight lanes FXC-1 (reentry, splash) and FXC-2 (pad launch, crash), all report-only. | Every in-scope burst and dust case on stock-minimal and modded-restock has a sidecar or a recorded setup fault, the burst and dust controls behave, the owner reads the FXC reference pages. |
 
 ## 13. Open questions
 
@@ -4054,7 +4057,7 @@ too, a ghost that flickers between its two halves has its fails held at `warn` a
 
 ## Appendix G. P9 plan: effects Parsek builds itself (rev 1, 2026-11-26)
 
-Status: BUILT, partly flown (FXC-1 and SPL-1 green, PP-12 not yet, FXC-2 not made). The text is the
+Status: BUILT, flown but for one part (FXC-1, SPL-1 and PP-12 green, FXC-2 not made). The text is the
 plan; the "as built" notes in G.7 and G.10 say what was built. The owner (2026-11-26) asked for the parity comparison to
 cover the effects Parsek draws itself, explosions and reentry fire first: "I would like if they
 looked like stock". P8 (Appendix E) compares a part's OWN EFFECTS (plumes, smoke, RCS, heat clips,
@@ -4785,7 +4788,7 @@ measured from its own atlas tile by the X3 transcription, so the recompute passe
 
 X7 as built (2026-12-11, todo PARTPARITY-REGEN-MODULE). One rig lane: PP-12
 (`harness/scenarios/PP-12-part-parity-burst-dust-stock.toml`, stock-minimal, operator,
-report-only, flown once on 2026-12-11 and not green yet), labels `pp12burst` (fx = explode, vessel-explode, burst-custom,
+report-only, green on 2026-12-25, `2026-12-25_1953`), labels `pp12burst` (fx = explode, vessel-explode, burst-custom,
 decouple, contexts = air, 2 run steps) and `pp12dust` (fx = dust, contexts = ground, 4 run
 steps), controls on, 480 s per step, `budgetSeconds = 4000`; step counts come from the throwaway
 P9-burst-dust flight of 2026-11-28 (`pb` 47 cases in one 220 s step, `pd` 117 cases over three

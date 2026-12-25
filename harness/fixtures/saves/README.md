@@ -1293,8 +1293,8 @@ other half's FL-T400. The empty tanks carry the pieces: a full FL-T200 per half 
 the upper one, whose first tank to strike carries its FL-T200 and a cone. Turned off
 its orbit and back, the upper half lands on the lower one and only the empty tanks break. Part
 bodies are donor text (`lab-lko-sandbox`, `bdock-recorded`, `gs1-two-stage-pad`) but for the tank
-amounts and the ejection force; positions and identities are invented. Never loaded in the game
-yet. Built and drift-gated by `harness/tools/build_collision_pair_lko.py` (`--check`) and
+amounts and the ejection force; positions and identities are invented. Flown
+2026-12-25. Built and drift-gated by `harness/tools/build_collision_pair_lko.py` (`--check`) and
 `harness/lib/test_collision_pair_lko.py`. Host of `COL-1-two-ships-shed-in-one-collision`.
 
 ## lab-pad-career (GAME Mode = CAREER, 1 VESSEL PRELAUNCH, derived from strategy-career + lab-pad-seeded)
