@@ -279,19 +279,28 @@ namespace Parsek
             return -1;
         }
 
+        /// <summary>A turn this near half a turn, on either side, has no circle near a tilted orbit
+        /// (<see cref="TryMake"/>).</summary>
+        internal double RefusedRadians
+        {
+            get
+            {
+                double speedStep = (velocity - Vector3d.Cross(normal, place).normalized * Math.Sqrt(gravParameter / place.magnitude)).magnitude
+                    / velocity.magnitude;
+                double left = Math.Sqrt(Math.Max(0.0, MaxSpeedStep * MaxSpeedStep - speedStep * speedStep));
+                return 2.0 * Math.Asin(Math.Min(1.0, Tilt / left));
+            }
+        }
+
         private double Tilt => Math.Acos(Math.Min(1.0, Math.Abs(normal.z)));
 
         // Turned by t, a plane tilted by i stands 2 i sin(t/2) off itself, and the circle through both places leaves the
-        // recorded path at i / cos(t/2) at the most: too much within `refused` of half a turn. Each lap more moves the
+        // recorded path at i / cos(t/2) at the most: too much within RefusedRadians of half a turn. Each lap more moves the
         // turn on by what the ground turns in it.
         private int MostMoreLaps(double turnRate)
         {
-            double speedStep = (velocity - Vector3d.Cross(normal, place).normalized * Math.Sqrt(gravParameter / place.magnitude)).magnitude
-                / velocity.magnitude;
-            double left = Math.Sqrt(Math.Max(0.0, MaxSpeedStep * MaxSpeedStep - speedStep * speedStep));
-            double refused = 2.0 * Math.Asin(Math.Min(1.0, Tilt / left));
             double perLap = TwoPi * Math.Abs(turnRate / (Rate - turnRate));
-            double laps = Math.Ceiling(2.0 * refused / perLap);
+            double laps = Math.Ceiling(2.0 * RefusedRadians / perLap);
             return laps < int.MaxValue ? (int)laps : int.MaxValue - 1;
         }
 

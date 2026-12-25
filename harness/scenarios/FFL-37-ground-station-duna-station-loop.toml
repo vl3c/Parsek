@@ -55,8 +55,12 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "16df8abdfaf687969bcee57be4a964c3", loop = "true" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "16df8abdfaf687969bcee57be4a964c3" }, label = "s0", expect = "OK", budget = 300 },
+  # A few seconds at 1x after each jump that is followed by another or by a save: a landed ship just taken off rails
+  # reads as not landed until it touches the ground again (stock Vessel.checkLanded), and a save of that loses it.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 0: up to 300 s before its dock with the station over Kerbin from the pad, then loaded on that station.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1213}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1219}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "ffl37-dock0" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl37-dock0", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
@@ -89,8 +93,10 @@ steps = [
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "16df8abdfaf687969bcee57be4a964c3" }, label = "s1", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 1: up to 300 s before its dock with the station over Kerbin from the pad, then loaded on that station.
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1213}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1219}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "ffl37-dock1" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl37-dock1", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
@@ -123,8 +129,10 @@ steps = [
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "16df8abdfaf687969bcee57be4a964c3" }, label = "s2", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 2: up to 300 s before its dock with the station over Kerbin from the pad, then loaded on that station.
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+1213}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+1219}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "ffl37-dock2" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl37-dock2", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },

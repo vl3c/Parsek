@@ -59,6 +59,9 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "30f3041858d7dcb1f473e0447708e3e3", loop = "true" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "30f3041858d7dcb1f473e0447708e3e3" }, label = "s0", expect = "OK", budget = 300 },
+  # A few seconds at 1x after each jump that is followed by another or by a save: a landed ship just taken off rails
+  # reads as not landed until it touches the ground again (stock Vessel.checkLanded), and a save of that loses it.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+88470}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+88482}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -72,6 +75,7 @@ steps = [
   # Launch 0: up to 300 s before its dock from the pad, then loaded on the station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6166808}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6166814}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "ffl39-dock0" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl39-dock0", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
@@ -80,6 +84,11 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6167088}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6167114}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl39-docked0" }, expect = "OK" },
+  # The same place again: a flight scene writes 8,000 `[GhostNearVessel]` lines at the most, and the wait would use them up.
+  { cmd = "SaveGame", args = { name = "ffl39-stay0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl39-stay0", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   # Launch 0: it undocks from the real station, 2,698 s after the dock.
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6169766}", maxRate = "50" }, expect = "OK", budget = 240 },
   { cmd = "MissionMark", args = { label = "ffl39-undocks0" }, expect = "OK" },
@@ -106,6 +115,7 @@ steps = [
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "30f3041858d7dcb1f473e0447708e3e3" }, label = "s1", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+88470}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+88482}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -119,6 +129,7 @@ steps = [
   # Launch 1: up to 300 s before its dock from the pad, then loaded on the station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6627204}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6627210}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "ffl39-dock1" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl39-dock1", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
@@ -127,6 +138,11 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6627484}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6627510}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl39-docked1" }, expect = "OK" },
+  # The same place again: a flight scene writes 8,000 `[GhostNearVessel]` lines at the most, and the wait would use them up.
+  { cmd = "SaveGame", args = { name = "ffl39-stay1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl39-stay1", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   # Launch 1: it undocks from the real station, 2,278 s after the dock.
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6629742}", maxRate = "50" }, expect = "OK", budget = 240 },
   { cmd = "MissionMark", args = { label = "ffl39-undocks1" }, expect = "OK" },
@@ -153,6 +169,7 @@ steps = [
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "30f3041858d7dcb1f473e0447708e3e3" }, label = "s2", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+88470}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+88482}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -166,6 +183,7 @@ steps = [
   # Launch 2: up to 300 s before its dock from the pad, then loaded on the station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6625367}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6625373}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "ffl39-dock2" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl39-dock2", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
@@ -174,6 +192,11 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6625647}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6625673}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl39-docked2" }, expect = "OK" },
+  # The same place again: a flight scene writes 8,000 `[GhostNearVessel]` lines at the most, and the wait would use them up.
+  { cmd = "SaveGame", args = { name = "ffl39-stay2" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl39-stay2", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   # Launch 2: it undocks from the real station, 1,830 s after the dock.
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6627457}", maxRate = "50" }, expect = "OK", budget = 240 },
   { cmd = "MissionMark", args = { label = "ffl39-undocks2" }, expect = "OK" },
@@ -211,7 +234,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight: watching a loop records nothing.
-count = { min = 8, max = 8 }
+count = { min = 9, max = 9 }
 
 [expectations.logContracts]
 required = [

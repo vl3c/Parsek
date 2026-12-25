@@ -43,7 +43,23 @@ namespace Parsek
             this.moon = moon;
             this.orbit = orbit;
             this.planet = planet;
+            LongestWaitSeconds = IsDocked ? LongestDockedWait(moon, orbit) : moon.LapSeconds;
         }
+
+        // The most times the ship lets the moon's path go by before it leaves the station. More would hold a ship for weeks.
+        private const int MostPassesLetGo = 40;
+
+        // The ship comes by the moon's path so many times in a lap of the moon, each time turned on by the same share of a
+        // turn. Where some turns have no circle (LowOrbitWait.RefusedRadians), it takes as many passes as cannot all fall
+        // among those: the clock has no other wait to fall back on. -1 when that never comes, near a whole number of passes.
+        private static int PassesLetGo(MoonArrivalAim moon, LowOrbitWait orbit)
+        {
+            double refusedDeg = Math.Min(360.0, 2.0 * orbit.RefusedRadians / Degree * moon.FastestShareOfItsRate);
+            return LowOrbitWait.LapsForEveryPlace(360.0 / LapsGainedOn(moon, orbit.Rate), 360.0 - refusedDeg, MostPassesLetGo);
+        }
+
+        private static double LongestDockedWait(MoonArrivalAim moon, LowOrbitWait orbit)
+            => moon.LapSeconds * Math.Max(1.0, (PassesLetGo(moon, orbit) + 1) * moon.FastestShareOfItsRate / LapsGainedOn(moon, orbit.Rate));
 
         /// <summary>
         /// <paramref name="moon"/> with the wait in the last round, level orbit <paramref name="ship"/> flew round
@@ -138,6 +154,8 @@ namespace Parsek
                 reason = "the orbit of the station does not propagate";
             if (orbit != null && !GainsALapOn(moon, orbit.Rate))
                 reason = "the station goes round too slowly to come by the moon's path once in every lap of the moon";
+            else if (orbit != null && PassesLetGo(moon, orbit) < 0)
+                reason = "the tilted station comes by the moon's path at the same few places in every lap of the moon";
             return reason != null ? null : new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId, stay, waitAtTheEdge);
         }
 
@@ -175,7 +193,10 @@ namespace Parsek
         // Seen from the moon the ship must go a whole lap round in each lap of the moon, or some launches find no
         // moment to leave at; and as fast as the moon is at its fastest, or the search for that moment does not settle.
         private static bool GainsALapOn(MoonArrivalAim moon, double shipRate)
-            => Math.Abs(shipRate * moon.LapSeconds / (2.0 * Math.PI) - moon.Direction) >= moon.FastestShareOfItsRate;
+            => LapsGainedOn(moon, shipRate) >= moon.FastestShareOfItsRate;
+
+        private static double LapsGainedOn(MoonArrivalAim moon, double shipRate)
+            => Math.Abs(shipRate * moon.LapSeconds / (2.0 * Math.PI) - moon.Direction);
 
         /// <summary>The recording of the ship while it waits.</summary>
         internal string ShipRecordingId { get; }
@@ -194,7 +215,7 @@ namespace Parsek
             => pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).WaitSeconds;
 
         /// <summary>The most any window waits (<see cref="For"/>).</summary>
-        internal double LongestWaitSeconds => moon.LapSeconds;
+        internal double LongestWaitSeconds { get; }
 
         /// <summary>How fast the orbit is read while the clock waits (<see cref="LowOrbitWait.ReadShare"/>).</summary>
         internal double ReadShare => orbit.ReadShare;
@@ -240,10 +261,10 @@ namespace Parsek
             // The moon goes on through the wait at the edge too.
             arrivalShiftSeconds += waitAtTheEdge?.Invoke(arrivalShiftSeconds, pathDeg) ?? 0.0;
             double lap = 2.0 * Math.PI / Math.Abs(orbit.Rate);
-            for (long laps = 0; laps * lap < moon.LapSeconds && !found.InReach; laps++)
+            for (long laps = 0; laps * lap < LongestWaitSeconds && !found.InReach; laps++)
             {
                 if (!TryWaitAfter(laps * lap, arrivalShiftSeconds, pathDeg, out double seconds, out double furtherDeg)
-                    || !(seconds < moon.LapSeconds))
+                    || !(seconds < LongestWaitSeconds))
                     continue;
                 double farDeg = pathDeg + furtherDeg;
                 IMoonWindowAim atMoon = moon.InWindow(arrivalShiftSeconds);

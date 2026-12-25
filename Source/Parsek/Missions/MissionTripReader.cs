@@ -211,6 +211,7 @@ namespace Parsek
                     if (ReferenceEquals(trip.Stops[i].Station, station))
                     {
                         trip.Stops[i].UndockUT = bp.UT;
+                        trip.Stops[i].UndockUTs.Add(bp.UT);
                         break;
                     }
             }

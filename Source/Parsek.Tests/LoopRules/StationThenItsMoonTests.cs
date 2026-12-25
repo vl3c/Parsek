@@ -90,6 +90,44 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(l.Unit.Launches.EndUT(i - 1) < audit.Launches[i].LaunchUT, "launch " + i + " goes before the one before is over");
         }
 
+        // A high station comes by the moon's path once in a lap of the moon, and a tilted one cannot be left about half a lap
+        // round from where it was.
+        // catches: a launch that finds no moment to leave at, and flies on at once to a moon that is elsewhere.
+        [Theory]
+        [InlineData(1500e3, 0.0)]
+        [InlineData(1500e3, 0.5)]
+        [InlineData(1500e3, 1.4)]
+        [InlineData(1000e3, 1.4)]
+        public void FromAHighTiltedStation_EveryLaunchFindsAMomentToLeave(double height, double tilt)
+        {
+            LoopFlight l = Played(false, Pad, Stop.Station("D", "Duna", height, tilt), Stop.Orbit("Ike", 50e3, 2));
+            OrbitWaitArrivalAim aim = AimOf(l);
+            Assert.True(aim?.IsDocked);
+            double lap = world.Bodies.OrbitPeriod("Ike"), longest = 0.0;
+            for (double shift = 0.0; shift < lap; shift += lap / 23.0)
+                for (double psi = 3.0; psi < 360.0; psi += 9.0)
+                {
+                    Assert.True(aim.InWindow(shift).Reaches(psi), "turned by " + psi.ToString("F0", IC) + " deg, " + shift.ToString("F0", IC) + " s later: no wait");
+                    longest = Math.Max(longest, aim.WaitSeconds(shift, psi));
+                }
+            output.WriteLine("longest wait " + (longest / lap).ToString("F2", IC) + " of at most " + (aim.LongestWaitSeconds / lap).ToString("F2", IC) + " laps of the moon");
+        }
+
+        // catches: a ship that comes back to the station it left for the moon, its two docks there read as one long stay.
+        [Fact]
+        public void AFlightThatComesBackToTheSameStation_MeetsItTwice()
+        {
+            LoopFlight l = Played(false, Pad, Station("Duna", 300e3), Stop.Orbit("Ike", 50e3, 2), Stop.Again("D"));
+            AuditResult audit = Audit(l, 6);
+            Assert.True(AimOf(l)?.IsDocked);
+            Assert.InRange(audit.WorstEdgeFraction, 0.0, 0.001);
+            Assert.InRange(audit.WorstJump, 0.0, 7000.0);
+            Assert.All(audit.Of(LoopEventKind.Dock), r => Assert.InRange(r.MissMeters, 0.0, 7000.0));
+            // Its second visit: the last undock of the flight.
+            Assert.Equal(audit.Launches.Count, audit.Of(LoopEventKind.Undock).Count());
+            Assert.All(audit.Of(LoopEventKind.Undock), r => Assert.InRange(r.MissMeters, 0.0, 7000.0));
+        }
+
         private AuditResult Audit(LoopFlight l, int launches)
         {
             AuditResult audit = RuleAudit.Run(l, launches);
@@ -334,7 +372,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("stretched", "stretched or tilted")]
         [InlineData("as slow as the moon", "goes round too slowly")]
         [InlineData("a moon that turns by itself", "")]
-        [InlineData("two moons", "")]
+        [InlineData("two moons", "several moons")]
         [InlineData("a moon passed on the way in", "at that moon before it left the station")]
         public void WhereThatDoesNotFit_TheFlightKeepsItsTiming_AndSaysWhy(string which, string why)
         {

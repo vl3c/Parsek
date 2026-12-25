@@ -132,7 +132,7 @@ namespace Parsek
         }
 
         // The one moon of the station's planet the flight goes on to after its stay there; null for none. False for a
-        // flight that has several to meet, or its moon before the station: that one is timed to the moon alone.
+        // flight that has several to meet, or does not leave the station again: that one is timed to the moon alone.
         private static bool TryReadMoonPastTheStation(in LaunchPlanRequest request, in StationLockResult read, out string moon)
         {
             string found = null, planet = read.Meeting.BodyName;
@@ -142,28 +142,43 @@ namespace Parsek
                     if (found != null && c.BodyName != found)
                     {
                         moon = null;
+                        LogGoesOn(request, read, "several moons", false, "the flight goes to several moons there");
                         return false;
                     }
                     found = c.BodyName;
                 }
             moon = found;
-            return found == null || TryFindStay(request, read, out _);
+            if (found == null || TryFindStay(request, read, out _))
+                return true;
+            LogGoesOn(request, read, found, false, "the flight does not leave the station again");
+            return false;
         }
 
-        // The stop of the flight at the station it is timed to, when it leaves it again.
+        private static void LogGoesOn(
+            in LaunchPlanRequest request, in StationLockResult station, string moon, bool waits, string reason)
+        {
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "docked-wait|" + request.Mission.Id + "|" + waits,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' goes on from station={station.Candidate.StationPid} " +
+                    $"to {moon}: " + (waits ? "every launch waits docked until the moon is in place"
+                        : "timed to the moon alone, reason=" + reason), 60.0);
+        }
+
+        // The stop of the flight at the station it is timed to, when it leaves it again. It may come back there.
         private static bool TryFindStay(in LaunchPlanRequest request, in StationLockResult read, out MissionTripStop stop)
         {
             // The reading's own instant is where the two meet, some way before the dock.
             double meetUT = read.Candidate.UT;
             uint pid = read.Candidate.StationPid;
-            stop = (request.Trip ?? request.ReadTrip)?.Stops.Find(s => s.StationPid == pid && s.UndockUT > meetUT);
+            stop = (request.Trip ?? request.ReadTrip)?.Stops.Find(
+                s => s.StationPid == pid && s.UndockUTs.Exists(ut => ut > meetUT));
             return stop != null;
         }
 
         // A second station, round that moon: the wait docked at the first has the moon in place, not that station.
         private static bool DocksAtItsMoonToo(in LaunchPlanRequest request)
             => request.MoonPastTheStation != null && TryFindStay(request, request.TargetStation, out MissionTripStop stay)
-                && MoonStationLock.Read(request.MoonPastTheStation, stay.UndockUT, request.Tree,
+                && MoonStationLock.Read(request.MoonPastTheStation, stay.UndockUTs.Find(ut => ut > stay.DockUT), request.Tree,
                     MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
                     request.Committed, request.Bodies as IStationGeometrySource).HaveMeeting;
 
@@ -181,11 +196,8 @@ namespace Parsek
             bool waits = launch.Reaim.HasValue && launch.Reaim.Value.LandingTurnEligible && launch.Reaim.Value.WaitsDockedForItsMoon;
             if (waits)
                 KeepReading(request, request.TargetStation);
-            if (!SuppressLogging)
-                ParsekLog.InfoRateLimited("Reaim", "docked-wait|" + request.Mission.Id + "|" + waits,
-                    $"MissionLoopUnit: mission='{request.Mission.Name}' goes on from station={request.TargetStation.Candidate.StationPid} " +
-                    $"to {request.MoonPastTheStation}: " + (waits ? "every launch waits docked until the moon is in place"
-                        : "timed to the moon alone, reason=" + (launch.Reaim?.LandingTurnDecline ?? "no flight between planets")), 60.0);
+            LogGoesOn(request, request.TargetStation, request.MoonPastTheStation, waits,
+                launch.Reaim?.LandingTurnDecline ?? "no flight between planets");
             return waits;
         }
 
@@ -213,19 +225,30 @@ namespace Parsek
                 return null;
             List<MoonTrip.Piece> pieces = DrawnFrom(
                 arrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices);
-            if (MoonTrip.ReadNear(pieces, planet, moon).CrossingUTs[0] < stay.UndockUT)
+            double atMoonUT = MoonTrip.ReadNear(pieces, planet, moon).CrossingUTs[0];
+            double undockUT = stay.UndockUTs.FindLast(ut => ut > stay.DockUT && ut <= atMoonUT);
+            if (!(undockUT > stay.DockUT))
             {
                 reason = "the flight was at that moon before it left the station";
                 return null;
             }
-            return OrbitWaitArrivalAim.TryReadDocked(
+            OrbitWaitArrivalAim docked = OrbitWaitArrivalAim.TryReadDocked(
                 aim, pieces,
-                stay.DockUT, stay.UndockUT,
-                ClimbStayOrbit.Of(live.Elements, -read.Match.BiasSeconds, stay.DockUT, stay.UndockUT), lapSeconds, planetBody.Value,
+                stay.DockUT, undockUT,
+                ClimbStayOrbit.Of(live.Elements, -read.Match.BiasSeconds, stay.DockUT, undockUT), lapSeconds, planetBody.Value,
                 (shift, psi) => LandingTurnHold.TurnedHoldSeconds(
                     LandingTurnHold.HoldArrivingLater(holdSeconds, shift - firstShiftSeconds, lapSeconds),
                     lap.ClockDegrees(psi), lapSeconds),
                 out reason);
+            if (docked == null)
+                return null;
+            // Launches that may yet leave up to a day early, to turn the way out, need that day too.
+            double day = unit.LaunchHoldPeriodSeconds > 0.0 ? 0.0 : Math.Abs(request.Bodies.RotationPeriod(request.Extraction.LaunchBodyName));
+            double room = OrbitArrivalTurn.RoomToWaitSeconds(unit) - (day > 0.0 && !double.IsInfinity(day) ? day : 0.0);
+            if (room >= lapSeconds + docked.LongestWaitSeconds)
+                return docked;
+            reason = "the next launch leaves too soon for the wait at the station";
+            return null;
         }
 
         // A planet the flight did not start at, nor at a moon of it.
