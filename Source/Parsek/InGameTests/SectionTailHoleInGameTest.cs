@@ -41,7 +41,7 @@ namespace Parsek.InGameTests
             var engine = new GhostPlaybackEngine(flight.Positioner);
             GameObject ghost = null;
             int frames = 0, inHoles = 0, hidden = 0;
-            double worst = 0.0;
+            double worst = 0.0, worstUT = Start;
             string firstHidden = null;
             try
             {
@@ -66,13 +66,14 @@ namespace Parsek.InGameTests
                     else
                     {
                         Vector3d on = body.GetWorldSurfacePosition(lat, lon + LonPerSecond * (ut - Start), alt);
-                        worst = Math.Max(worst, ((Vector3d)engine.ghostStates[0].ghost.transform.position - on).magnitude);
+                        double off = ((Vector3d)engine.ghostStates[0].ghost.transform.position - on).magnitude;
+                        if (off > worst) { worst = off; worstUT = ut; }
                     }
                     yield return null;
                 }
                 ParsekLog.Info("TestRunner", string.Format(ic,
-                    "SectionTailHole: frames={0} inHoles={1} hidden={2} firstHiddenUT={3} worstOffPathM={4:F3}",
-                    frames, inHoles, hidden, firstHidden ?? "none", worst));
+                    "SectionTailHole: frames={0} inHoles={1} hidden={2} firstHiddenUT={3} worstOffPathM={4:F3} worstUT={5:F3}",
+                    frames, inHoles, hidden, firstHidden ?? "none", worst, worstUT));
                 InGameAssert.IsTrue(inHoles >= 10, "only " + inHoles + " frames fell into the holes");
                 InGameAssert.AreEqual(0, hidden, "the ghost was hidden, first at ut=" + firstHidden);
                 InGameAssert.IsLessThan(worst, PathLimitMeters, "the ghost left the probe's path");
@@ -132,16 +133,17 @@ namespace Parsek.InGameTests
                 ParentAnchorRecordingId = "ingame-tail-hole-ship", PlaybackEnabled = true, GhostVisualSnapshot = vessel,
                 ExplicitEndUT = SecondEnd + 60.0,
             };
+            // No ground clearance (NaN): the struct default 0 reads as "on the ground" and draws the ghost there.
             TrajectoryPoint At(double ut) => new TrajectoryPoint
             {
                 ut = ut, latitude = lat, longitude = lon + LonPerSecond * (ut - Start), altitude = alt,
-                bodyName = body, rotation = Quaternion.identity,
+                bodyName = body, rotation = Quaternion.identity, recordedGroundClearance = double.NaN,
             };
             // Metres beside the ship: read as a latitude and a longitude they are far off the path.
             TrajectoryPoint Offset(double ut) => new TrajectoryPoint
             {
                 ut = ut, latitude = 12.0 + ut - Start, longitude = -40.0, altitude = 5.0,
-                bodyName = body, rotation = Quaternion.identity,
+                bodyName = body, rotation = Quaternion.identity, recordedGroundClearance = double.NaN,
             };
             TrackSection Beside(double startUT, double endUT, params double[] uts)
             {

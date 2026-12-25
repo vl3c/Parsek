@@ -4,7 +4,8 @@ id = "SGH-3-section-tail-hole"
 # A PROBE THAT CAME OFF ITS SHIP STAYS ON SCREEN WHERE A RECORDED SECTION ENDS AFTER ITS LAST
 # SAMPLE.
 #
-# AUTHORED 2026-12-26 (todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE), never flown.
+# AUTHORED 2026-12-26 (todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE). First flight 2026-12-25_2213 red:
+# the made-up points carried a ground clearance of 0, so the ghost was drawn on the ground.
 #
 # HOST: `mun-landing-recorded-v4`, as SGH-1: it boots into FLIGHT on a landed ship. The probe is made up.
 #

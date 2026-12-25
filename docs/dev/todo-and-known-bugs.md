@@ -22,7 +22,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~REWATCH-ENDS-IN-SECTION-TAIL-HOLE~~: a Mission Rewatch ended by itself just after the first probe came off its ship [FILED from the owner's rewatch of 2026-12-25 and FIXED 2026-12-26 (1.0.6); rewatch and ghosts, high; owed: the first flight of SGH-3]
+## ~~REWATCH-ENDS-IN-SECTION-TAIL-HOLE~~: a Mission Rewatch ended by itself just after the first probe came off its ship [FILED from the owner's rewatch of 2026-12-25 and FIXED 2026-12-26 (1.0.6); rewatch and ghosts, high; owed: a green flight of SGH-3]
 
 - What the player saw: the camera followed the probe that had just separated, and the rewatch ended with the ship and the other probes still flying. Log on his PC: `logs/2026-12-25_2328_jool-moons-rewatch-green-ghosts`.
 - Cause: a section recorded beside the ship ends a few physics ticks after its last sample (0.04 s there; the longest in that flight is 1 s, on a coast sampled every 3 s). For a part that came off a ship (debris, or a probe: any recording with a parent anchor) one frame in that hole read as missing coverage, retired the ghost (`relative-and-body-fixed-frames-out-of-range`) and ended the watch, and the lost watch was not held because the watched recording was itself the one still flying.
