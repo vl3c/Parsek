@@ -117,25 +117,6 @@ namespace Parsek
             return ut >= endUT ? 0.0 : 1.0 - LoopStationAnchor.Smoothstep((ut - startUT) / (endUT - startUT));
         }
 
-        /// <summary>
-        /// Whether section <paramref name="index"/> is a moment recorded over the ground between two stretches
-        /// beside the same station, near enough to be one stretch (<see cref="StretchStartUT"/> reads across it
-        /// too). It is drawn beside that station as they are, held at the offset the first one ends with: on its
-        /// own path the ship would leap away by the whole gap for a frame and back. Pure.
-        /// </summary>
-        internal static bool IsBetweenStretches(IReadOnlyList<TrackSection> sections, int index)
-        {
-            if (sections == null || index < 1 || index + 1 >= sections.Count)
-                return false;
-            TrackSection before = sections[index - 1], after = sections[index + 1];
-            return sections[index].referenceFrame == ReferenceFrame.Absolute
-                && before.referenceFrame == ReferenceFrame.Relative && after.referenceFrame == ReferenceFrame.Relative
-                && !string.IsNullOrEmpty(before.anchorRecordingId)
-                && string.Equals(before.anchorRecordingId, after.anchorRecordingId, System.StringComparison.Ordinal)
-                && before.frames != null && before.frames.Count > 0 && after.frames != null && after.frames.Count > 0
-                && after.frames[0].ut - before.frames[before.frames.Count - 1].ut <= LoopStationAnchor.RunGapToleranceSeconds;
-        }
-
         /// <summary>Where a stretch recorded beside a live station stands (<see cref="Settle"/>).</summary>
         internal enum Side { Beside, FarBeside, HandingOver, OwnPath }
 
@@ -237,6 +218,11 @@ namespace Parsek
                 return at;
             return ut - from <= to - ut ? at - 1 : at + 1;
         }
+
+        /// <summary>Whether section <paramref name="k"/> is such a piece (<see cref="DrawnSectionAt"/>). Pure.</summary>
+        internal static bool IsDrawnByItsNeighbours(List<TrackSection> sections, int k)
+            => k > 0 && k + 1 < sections.Count && sections[k].referenceFrame == ReferenceFrame.Absolute
+                && DrawnSectionAt(sections, 0.5 * (sections[k].startUT + sections[k].endUT)) != k;
 
         /// <summary>
         /// The body-fixed samples around <paramref name="ut"/> in such a piece (<see cref="DrawnSectionAt"/>), of the

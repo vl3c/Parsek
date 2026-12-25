@@ -95,7 +95,7 @@ namespace Parsek.Tests.LoopRules
                 LoopFlight f = AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
                 var probe = new ReplayProbe(f);
                 LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
-                int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsBetweenStretches(f.Committed[i].TrackSections, 1)
+                int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsDrawnByItsNeighbours(f.Committed[i].TrackSections, 1)
                     && f.Committed[i].TrackSections[1].startUT < 6534.0 && f.Committed[i].TrackSections[1].endUT > 6534.0);
                 uint station = f.Committed.First(r => r.RecordingId == f.Committed[member].TrackSections[0].anchorRecordingId).VesselPersistentId;
                 foreach (double ut in new[] { 6533.98, 6534.0, 6534.03 })
@@ -120,7 +120,7 @@ namespace Parsek.Tests.LoopRules
                 LoopFlight f = AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
                 var probe = new ReplayProbe(f);
                 LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
-                int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsBetweenStretches(f.Committed[i].TrackSections, 1));
+                int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsDrawnByItsNeighbours(f.Committed[i].TrackSections, 1));
                 TrackSection stretch = f.Committed[member].TrackSections[2];
                 double from = LiveAt(f.Unit, stretch.startUT + 1.0, launch.UT + 1e-3, launch.EndUT - 1e-3);
                 var keys = new HashSet<long>();

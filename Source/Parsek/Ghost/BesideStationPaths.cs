@@ -35,6 +35,8 @@ namespace Parsek
             // recorded from the station's side, StationLeaveInversion, or a sample between two stretches).
             internal int OwnIndex;
             internal bool Absolute;
+            // Whether the station's offsets were turned round for it: its readers turn it as the ship's own path.
+            internal bool TurnedRound;
             // The station it was recorded beside, null when the flight has no recording of it.
             internal Recording Station;
             // The approach this section is a part of, or null. Its station can be another one: a ship on its way
@@ -212,7 +214,7 @@ namespace Parsek
                 if (rec.TrackSections[k].referenceFrame != ReferenceFrame.Relative)
                     continue;
                 Add(found, tree, rec, rec.TrackSections, k, k);
-                if (!StationLeaveBlend.IsBetweenStretches(rec.TrackSections, k + 1))
+                if (!StationLeaveBlend.IsDrawnByItsNeighbours(rec.TrackSections, k + 1))
                     continue;
                 TrackSection between = rec.TrackSections[k];
                 between.startUT = rec.TrackSections[k + 1].startUT;
@@ -253,7 +255,7 @@ namespace Parsek
             {
                 Sections = sections, Index = k, OwnIndex = own,
                 Absolute = rec.TrackSections[own].referenceFrame == ReferenceFrame.Absolute,
-                Station = inTree ? station : null, Approach = approach,
+                TurnedRound = turned, Station = inTree ? station : null, Approach = approach,
                 StartUT = s.startUT, EndUT = s.endUT,
                 StretchStartUT = StationLeaveBlend.StretchStartUT(sections, k, tree.Recordings),
             };
@@ -322,7 +324,7 @@ namespace Parsek
             LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, then, atUT, committed, units, turnBodies);
             double knob = copy ? GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(index, atUT, units)
                 : GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(index, then, atUT, units);
-            now.Turn = piece.Absolute ? turnBack.ShiftFor(bodyName, knob)
+            now.Turn = piece.TurnedRound ? turnBack.ShiftFor(bodyName, knob)
                 : turnBack.AnchoredShiftFor(GhostPlaybackLogic.TurnBackAnchorKey(piece.Sections[piece.Index]), bodyName, knob);
             turnBack.ShadowSections = true;
             now.OwnTurn = turnBack.ShiftFor(bodyName, knob);
