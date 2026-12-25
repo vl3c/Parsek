@@ -1074,6 +1074,7 @@ namespace Parsek
                 DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
                 LaunchDaySeconds = bodyInfo.RotationPeriod(plan.LaunchBody),
                 HasLaunchStation = station,
+                StoodAt = (id, ut) => MissionPeriodicity.StandsAt(MissionPeriodicity.FindCommittedRecordingById(committed, id), ut),
                 LaunchOrbitOnly = !coupled.Contains(plan.LaunchBody ?? ""),
                 KeepsFirstLeg = plan.KeptLeg != null,
                 FlightRows = plan.FlightRows,
