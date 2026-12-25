@@ -2514,16 +2514,16 @@
   "Mission": {
    "levels": {
     "INFO": 52,
-    "VERBOSE": 66,
+    "VERBOSE": 67,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 2,
-    "Missions": 84,
+    "Missions": 85,
     "UI": 44
    },
-   "sites": 133
+   "sites": 134
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -3006,7 +3006,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 60,
+    "INFO": 61,
     "VERBOSE": 21,
     "WARN": 4
    },
@@ -3014,10 +3014,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 47,
+    "Missions": 48,
     "Reaim": 22
    },
-   "sites": 85
+   "sites": 86
   },
   "ReaimArrival": {
    "levels": {
@@ -3849,15 +3849,15 @@
   },
   "StationApproach": {
    "levels": {
-    "INFO": 7,
-    "VERBOSE": 6
+    "INFO": 8,
+    "VERBOSE": 7
    },
    "modules": {
     "Controllers": 2,
     "Ghost": 6,
-    "Missions": 5
+    "Missions": 7
    },
-   "sites": 13
+   "sites": 15
   },
   "StockPoolReference": {
    "levels": {
@@ -4455,7 +4455,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13192,
+  "sites": 13196,
   "tags": 379
  }
 }
