@@ -190,7 +190,7 @@ namespace Parsek.Reaim
                 {
                     bool missesTheNext = plan.MoonAimIn(window)?.MissesTheStation(psi) == true;
                     OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points,
-                        section => plan.IsBesideTheArrivalStation(section, missesTheNext));
+                        section => plan.IsBesideTheArrivalStation(section, window, missesTheNext));
                 }
             }
             catch (Exception ex)

@@ -259,14 +259,25 @@ namespace Parsek
 
         // A flight between planets that leaves a real station or arrives at one, each window timed to it.
         private static bool MeetsAStationInItsWindows(in GhostPlaybackLogic.LoopUnit unit)
-            => (unit.ReaimPlan?.ArrivalStationPid ?? 0u) != 0u || unit.MoonLaunch?.Station != null;
+            => unit.ReaimPlan?.ArrivesAtStations == true || unit.MoonLaunch?.Station != null;
 
         // Both arrive at the same station on the same orbit at the same time of its lap, or at none.
         private static bool SameArrivalStation(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
             => (a.ReaimPlan?.ArrivalStationPid ?? 0u) == (b.ReaimPlan?.ArrivalStationPid ?? 0u)
                 && Parsek.Reaim.StationLap.Same(a.ReaimPlan?.ArrivalLap, b.ReaimPlan?.ArrivalLap)
                 && Math.Abs((a.ReaimPlan?.ArrivalStationLateSeconds ?? 0.0) - (b.ReaimPlan?.ArrivalStationLateSeconds ?? 0.0)) <= SameLaunchSeconds
-                && Parsek.Reaim.StationMetNext.Same(a.ReaimPlan?.NextStation, b.ReaimPlan?.NextStation, SameLaunchSeconds);
+                && Parsek.Reaim.StationMetNext.Same(a.ReaimPlan?.NextStation, b.ReaimPlan?.NextStation, SameLaunchSeconds)
+                && SameMoonStations(a.ReaimPlan?.MoonStations, b.ReaimPlan?.MoonStations);
+
+        private static bool SameMoonStations(Parsek.Reaim.StationMetNext[] a, Parsek.Reaim.StationMetNext[] b)
+        {
+            if (a?.Length != b?.Length)
+                return false;
+            for (int i = 0; a != null && i < a.Length; i++)
+                if (!Parsek.Reaim.StationMetNext.Same(a[i], b[i], SameLaunchSeconds))
+                    return false;
+            return true;
+        }
 
         // The run in the air now is on the same launch by both builds, or none is by either: nothing to finish.
         private static bool SameRunAt(in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
@@ -298,7 +309,7 @@ namespace Parsek
         // that station cannot be read.
         private static double ReadClock(in GhostPlaybackLogic.LoopUnit unit, IStationGeometrySource source)
         {
-            uint atTheWindows = unit.ReaimPlan?.ArrivalStationPid ?? 0u;
+            uint atTheWindows = unit.ReaimPlan?.MoonStations?[0].Pid ?? unit.ReaimPlan?.ArrivalStationPid ?? 0u;
             if (source != null && (atTheWindows != 0u || unit.MoonLaunch?.Station != null))
                 return source.ReadStationOrbit(atTheWindows != 0u ? atTheWindows : unit.MoonLaunch.Station.Pid, null).ReadUT;
             LoopStationApproachPlan plan = unit.StationApproach;

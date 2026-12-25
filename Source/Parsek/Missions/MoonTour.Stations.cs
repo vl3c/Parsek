@@ -20,6 +20,13 @@ namespace Parsek
             public StationMeetingPoint Meeting;
             public StationLiveOrbit Live;
             public double ToleranceSeconds;
+            /// <summary>How long before the meeting the ship moves across to the station: it sets how far off it may pass.</summary>
+            public double LeadSeconds;
+            /// <summary>When the ship leaves the station in the recording, and how far from its recorded place (metres) the
+            /// station may be then; 0 metres for no limit.</summary>
+            public double LeaveUT, LeaveGapMeters;
+            /// <summary>How much the station is ahead of the recording, its orbit being the recorded one.</summary>
+            public double BiasSeconds;
             /// <summary>How the station passes the meeting on a path turned by a given angle after an offset; null
             /// when that cannot be read. The builder makes it (<see cref="StationOverhead"/>), which keeps this
             /// class apart from the station's timing rules.</summary>
@@ -36,6 +43,9 @@ namespace Parsek
             private readonly double side;
             private readonly List<ITurnedLaunchGrid> passes = new List<ITurnedLaunchGrid>();
             private readonly List<double> tolerances = new List<double>();
+            // What the passes were read from.
+            private readonly List<double> asked = new List<double>();
+            private readonly List<(double UT, Vector3d Recorded, double GapMeters)> leaves = new List<(double, Vector3d, double)>();
 
             /// <summary>How fast the station goes round (radians a second, signed).</summary>
             internal readonly double Rate;
@@ -75,6 +85,13 @@ namespace Parsek
                     return false;
                 passes.Add(pass);
                 tolerances.Add(stop.ToleranceSeconds);
+                asked.AddRange(new[] { stop.Meeting.UT, stop.Meeting.Inertial.x, stop.Meeting.Inertial.y, stop.Meeting.Inertial.z,
+                    stop.BiasSeconds, stop.ToleranceSeconds, stop.LeadSeconds });
+                if (stop.LeaveGapMeters > 0.0)
+                {
+                    orbit.GetStateAtUT(stop.LeaveUT - stop.BiasSeconds, out Vector3d recorded, out _);
+                    leaves.Add((stop.LeaveUT, recorded, stop.LeaveGapMeters));
+                }
                 return true;
             }
 
@@ -92,12 +109,70 @@ namespace Parsek
                 return ground + Near(turned - ground);
             }
 
-            /// <summary>Whether the station is at every one of its recorded meetings then. Pure.</summary>
+            /// <summary>Everything the turn and the meetings are worked out from. Pure.</summary>
+            internal IEnumerable<double> Numbers()
+            {
+                foreach (double number in new[]
+                         {
+                             orbit.GravitationalParameter, orbit.SemiMajorAxis, orbit.Eccentricity, orbit.Inclination,
+                             orbit.LongitudeOfAscendingNode, orbit.ArgumentOfPeriapsis, orbit.MeanAnomalyAtEpoch, orbit.Epoch,
+                             meeting.x, meeting.y, meeting.z, meetingUT, groundRate,
+                         })
+                    yield return number;
+                foreach (double number in asked)
+                    yield return number;
+                foreach ((double UT, Vector3d Recorded, double GapMeters) leave in leaves)
+                {
+                    yield return leave.UT;
+                    yield return leave.Recorded.x;
+                    yield return leave.Recorded.y;
+                    yield return leave.Recorded.z;
+                    yield return leave.GapMeters;
+                }
+            }
+
+            internal double LapSeconds => orbit.Period;
+
+            /// <summary>How long after the recorded meeting the station first comes nearest to that very place, on its
+            /// orbit as it is now: from there on once in every lap. Within half a lap. Pure.</summary>
+            internal double BackAfterSeconds
+            {
+                get
+                {
+                    double at = 0.0, step = orbit.Period / PlacesOnLap;
+                    for (int i = -PlacesOnLap / 2; i < PlacesOnLap / 2; i++)
+                        if (Away(i * step) < Away(at))
+                            at = i * step;
+                    for (; step > 1e-3; step *= 0.5)
+                        at = Away(at - step) < Away(at) ? at - step : Away(at + step) < Away(at) ? at + step : at;
+                    return at;
+                }
+            }
+
+            private const int PlacesOnLap = 180;
+
+            private double Away(double laterSeconds)
+            {
+                orbit.GetStateAtUT(meetingUT + laterSeconds, out Vector3d position, out _);
+                return (position - meeting).sqrMagnitude;
+            }
+
+            /// <summary>Whether the station is at every one of its recorded meetings then, and near enough to its recorded place
+            /// when the ship leaves it. Pure.</summary>
             internal bool IsMet(double offsetSeconds)
             {
                 for (int i = 0; i < passes.Count; i++)
                     if (!(Math.Abs(passes[i].LeftoverOrNaN(offsetSeconds)) <= tolerances[i]))
                         return false;
+                double turn = leaves.Count > 0 ? TurnAt(offsetSeconds) : 0.0, cos = Math.Cos(turn), sin = Math.Sin(turn);
+                foreach ((double UT, Vector3d Recorded, double GapMeters) leave in leaves)
+                {
+                    orbit.GetStateAtUT(leave.UT + offsetSeconds, out Vector3d there, out _);
+                    var turned = new Vector3d(
+                        leave.Recorded.x * cos - leave.Recorded.y * sin, leave.Recorded.x * sin + leave.Recorded.y * cos, leave.Recorded.z);
+                    if (!((there - turned).magnitude <= leave.GapMeters))
+                        return false;
+                }
                 return true;
             }
         }
@@ -142,26 +217,36 @@ namespace Parsek
                     return false;
                 }
             }
-            MeetsStations = stops.Count > 0;
+            MeetsStations |= stops.Count > 0;
             return true;
         }
 
         // Past the widest angle an edge may have the coast itself could only take back a little.
         private const double EdgeRoom = 1.2;
 
+        /// <summary>Whether every station is at its recorded meetings then, whatever the path is turned by. Pure.</summary>
+        internal bool StationsAreInPlace(double offsetSeconds)
+        {
+            for (int i = 0; i < Moons.Count; i++)
+                if (Moons[i].Clock != null && !Moons[i].Clock.IsMet(offsetSeconds))
+                    return false;
+            return true;
+        }
+
         /// <summary>Whether every station is in its place on a flight launched <paramref name="offsetSeconds"/>
         /// after the recorded one, on a path turned by <paramref name="pathTurn"/>, and the coasts may make up
         /// for the angles. Pure.</summary>
         internal bool StationsAreMet(double offsetSeconds, double pathTurn, int price)
+            // The angles first: they rule out most steps, and the meetings cost more to read.
+            => StationAnglesFit(offsetSeconds, pathTurn, price) && StationsAreInPlace(offsetSeconds);
+
+        /// <summary>Whether the coasts may make up for the angle between the path and the part at each station. Pure.</summary>
+        internal bool StationAnglesFit(double offsetSeconds, double pathTurn, int price)
         {
             double widest = EdgeRoom * (price == Prices - 1 ? DearestEdgeStep : MoonBend.MaxEdgeStep);
-            // The angles of all of them first: they rule out most steps, and the meetings cost more to read.
             for (int i = 0; i < Moons.Count; i++)
                 if (Moons[i].Clock != null
                     && 2.0 * Math.Abs(Math.Sin((Moons[i].Clock.TurnAt(offsetSeconds) - pathTurn) / 2.0)) > widest)
-                    return false;
-            for (int i = 0; i < Moons.Count; i++)
-                if (Moons[i].Clock != null && !Moons[i].Clock.IsMet(offsetSeconds))
                     return false;
             return true;
         }
