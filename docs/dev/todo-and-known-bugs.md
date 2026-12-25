@@ -22,6 +22,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~CAMERA-TOOLS-IN-WATCH~~: Camera Tools Continued films the watched ship in a Rewatch and a far watch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-sqcpa4`; owner request and decision; CAM-1 to CAM-3 green]
+
+Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools continued"; some players which make videos for youtube probably would benefit from it"; then picked "Rewatch and distant watch". Built (`design-far-watch.md` 7.10, `mod-compatibility-notes.md` "Camera Tools Continued"): the mod runs while the camera drone is the active vessel and stays off in a near watch. Chase and path cameras are put on the watched ship; a standing camera is held by the planet, because the mod cannot see the drone's shifts of the scene's origin. `CameraToolsWatchTests` cover the rules and the reading of the mod. Green: CAM-1 (a fly-by in orbit, the chase camera, V and End, the near watch), `2026-12-25_0132`. HUL-1 stays green with the change (`2026-12-25_0228`). CAM-3's first flight (`2026-12-25_0223`) showed a standing camera straying 21.6 m by float rounding over 340 km; its place is held as a double now. The second (`2026-12-25_0258`) showed 7.3 m in the frame where the warp ended; the mod's speed limit is now read from the ship's speed, not from a distance per time. Green with both: CAM-2 (a launch), `2026-12-25_0414`, and CAM-3 (a distant watch: a camera path, the chase camera in a warp, the next copy of a loop, the hand-back), `2026-12-25_0409`.
+
 ## LOOP-MATRIX-READS-ANOTHER-LANDING-MODE: the matrices of loops and routes are read in a landing mode the game never uses [FILED 2026-12-25, test tooling; found by OPM-3 `2026-12-25_0040`]
 
 - The game builds every loop and route with `ParsekSettings.LandingBodyAlignmentMode` (Loose). `LoopFlight` builds with the builder's own default (Tight), so rows of flights that LAND on a body they travel to are read with too little slack for its ground.

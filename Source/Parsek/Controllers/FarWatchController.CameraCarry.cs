@@ -56,7 +56,7 @@ namespace Parsek
             if (pivot == null)
                 return false;
             Vector3 pivotPos = pivot.position;
-            Vector3 offset = cam.transform.position - pivotPos;
+            Vector3 offset = WatchViewOffset(cam, pivot);
             distance = offset.magnitude;
             if (!(distance > 1e-3f))
                 return false;
@@ -65,6 +65,24 @@ namespace Parsek
                 return false;
             horizonDir = FarWatchCameraCarry.ToHorizon(offset / distance, up, north, east);
             return true;
+        }
+
+        /// <summary>
+        /// The watch camera's offset from its pivot. While a mod holds stock's camera away from the
+        /// pivot (Camera Tools, 7.10), the picture is the mod's, so the view under it comes from
+        /// stock's angles and zoom.
+        /// </summary>
+        private static Vector3 WatchViewOffset(FlightCamera cam, Transform pivot)
+        {
+            if (cam.transform.parent != pivot)
+            {
+                FarWatchCameraFrame frame = FarWatchCameraCarry.ResolveFrame(cam.mode, cam.autoMode);
+                if (frame != FarWatchCameraFrame.Unsupported)
+                    return FarWatchCameraCarry.ComposeDirection(
+                        FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS),
+                        cam.camPitch, cam.camHdg) * cam.Distance;
+            }
+            return cam.transform.position - pivot.position;
         }
 
         private static bool TryHorizonAt(Vector3 pivotPos, out Vector3 up, out Vector3 north, out Vector3 east)
@@ -944,7 +962,7 @@ namespace Parsek
             viewSamplePitch = cam.camPitch;
             viewSampleHdg = cam.camHdg;
             viewSampleDist = cam.Distance;
-            soiLastOffset = cam.transform.position - pivot.position;
+            soiLastOffset = WatchViewOffset(cam, pivot);
             soiLastOffsetValid = soiLastOffset.sqrMagnitude > 1e-6f;
             soiLastForward = pivot.forward;
             soiLastUp = pivot.up;
