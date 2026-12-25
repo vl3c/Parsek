@@ -272,7 +272,7 @@ Four parts Firespitter moves by code, with no animation clip: the F-86 wing (`FS
 
 Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures of every pose looked at, real part and replay match. The eighteenth case is no finding: the bomber wing extender has a `ModuleControlSurface` and no surface on its model, so nothing moves on the real part either and the sweep waits in vain. PP-30 and PP-31 fly again on this build as a regression check.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; PP-59, PP-60 and PP-61 green, repeat of PP-58 owed]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; all four green; Ven's docking port doors fixed after, that fix not flown yet]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -295,7 +295,7 @@ Known limits from the same pictures, left as they are:
 - A thruster fired at under a fifth of its power (Ven's `heavyRCS`, SXT's `rcsBoonExt`) shows a faint puff on the ghost where the real one shows next to none.
 - At low throttle a flame is a few large particles, so two pictures of it never match exactly (nine burn-low warnings, the same look on both sides).
 - The lens of Ven's docking port lamps stays dark on the real part while the light shines, and lights on the ghost (cause under PP-59).
-- Ven's bare aerospike glows orange at two spots of its top rim, which the ghost lacks (the fails of its two burns); a tank above it hides them.
+- Ven's bare aerospike glows orange at two spots of its top rim, which the ghost lacks (the fails of its two burns); a tank above it hides them. Only at the lowest texture setting, which this install has: the small copy of the texture smears its glow map onto the rim. In the first PP-58 and PP-59, whose pictures are sharp, the same part matches to the pixel.
 
 The sweep's, not the ghost's: the six docking port lamps read different brightness on the plate because their light takes about three seconds to come up (0.3 a second) and the sweep takes the picture on the way (real at 0.48 to 0.81, ghost at 0.36 to 0.70, the ghost that starts lit at 1). The eight lamps without light read `plate-not-lit` on both sides, which is right.
 
@@ -308,20 +308,28 @@ PP-59 (`2026-12-25_0347`: 237 states, 221 pass, 4 warn, 11 fail, 1 error; 117 mo
 
 Known limits from PP-59's pictures, left as they are:
 
-- The doors of Ven's shielded and inline docking ports (`dockingPort1`, `dockingPortLateral`) stand closed on the ghost and open on the real part until the player first uses them: the model is built open, and the bumper clip Ven's adds stops the clip that would close it. The same clip keeps the lens of its docking port lamps dark on the real part while the light shines; the ghost lights both.
+- The lens of Ven's docking port lamps is dark on the real part while the light shines; the ghost lights both.
 - The deflectors of B9's stack separator (`B9.Structure.StackSeparator.MSR`) open without the small lights under them: a stock animation that moves and colours a part replays its movement only.
 - The head of Ven's orbital scanner turns all the time; the ghost's stands at another angle of the turn.
 - The fold of SXT's folding wing is not recorded, only its flap.
 - Four landing legs differ by the give of their foot, which depends on the load.
-- Ven's bare aerospike shows faint orange lines on its rim that the ghost lacks.
+- Ven's bare aerospike shows faint orange lines on its rim that the ghost lacks (the texture setting, above).
 
 Not Parsek's, or not a fault: `SXTSolarPanelHex` is a fixed panel, `MEMDescentMod` names a fairing its model lacks, and the timings of `SXTmk2cargoadapter` and the airlock's shade are the sweep's (a bay spawned closed at clip time 1 opens in one frame; a quarter-second clip gives two pictures). The ten control surface timings are the sweep's too: the test craft held the surface level with the centre of mass, where stock's deploy side flips each frame (deflection 0, -1.5, -4, -1.5, 1, .. 10). PR 3699 fixed that in the sweep.
 
-PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INVALID by the same `ctl-wrong-skin`; the picture of every warn and fail was read). Nothing to fix. Known limits, left as they are:
+PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INVALID by the same `ctl-wrong-skin`; the picture of every warn and fail was read), and again on main `bf8734a180` (`2026-12-25_1406`, PASS, 1,163 pass, 7 warn, 9 fail). One fault of the ghost, fixed after that flight and not flown yet:
+
+- ~~The doors of Ven's shielded and inline docking ports (`dockingPort1`, `dockingPortLateral`) stood closed on the ghost and open on the real part until the player first uses them.~~ Cause (decompiled): the modules of a part start in order. The door's `ModuleAnimateGeneric` enables its clip at the saved time, then the `ModuleLight` Ven's adds ends its `OnStart` with `anim.Stop()`, which stops every clip of that Animation, so the door stays as the model is built, which is open, after every load. Fix: `GhostVisualBuilder.IsClipStoppedAtStart` finds such a clip on any part, the builder keeps the model's own pose of it (`DeployableGhostInfo.startPoses`), and the ghost starts there (`GhostPlaybackLogic.ShowDeployStartPoses`) while the clip is saved stowed. The first recorded opening still runs from the closed end, as the real one does. A retract event, also the one a split writes, closes it (`atStartPose`). Left: a recording that starts in the scene where the player closed the doors again shows them open until they next move; the save cannot tell the two apart. The lane repeats PP-58 and PP-59 prove it.
+
+The test's, not the ghost's:
+
+- B9's `B9.Engine.VS1` and `B9.Engine.VA1` (new, since the ghost poses their holder): Firespitter turns the holder only on the active vessel, and the sweep's craft is not the active one, so its holder keeps the model's own turn, 180 degrees away. In flight the real one stands as the ghost does.
+- Ven's bare aerospike (new): the texture setting, above.
+
+Known limits, left as they are:
 
 - Animations that play by themselves, with no module behind them, stand still on the ghost: the rings inside B9's HX1 generator (`B9.Structure.HX1.G`) and the fan of SXT's two inline intakes.
 - Until SXT's ring is first switched on, the live one creeps backwards (a turn in about 8 minutes) with its windows lit; the ghost's stands still and dark.
-- Ven's two docking ports with doors, as in PP-59.
 - The seven warnings on Ven's landing legs and on wheels are the give of the suspension, which depends on the load, and the eighth (SXT's Mk3 cargo ramp, 119 px) is a line of light on an edge.
 
 PP-61 (`2026-12-25_0526`, PASS; 56 engine cases: 13 pass, 2 warn, 37 fail, 4 error; parachutes: 10 warn, 2 error, motion 10 pass, 2 error; every picture was read). Nothing to fix on the replayed ship: SXT's propellers spin up into their disc, B9's and SXT's jets, their glow and Ven's canopies match. Fixed in the sweep and its judge:
@@ -342,8 +350,8 @@ Not measured: SXT's mini jet (`ModuleEngines.ThrustUpdate` throws on the real pa
 
 Open:
 
-- The repeat of PP-58, and PP-61 once more for the parachute docking port. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE) and flies once more. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
-- `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts. Built with Firespitter's own wings, not here.
+- PP-58 and PP-59 on the docking port fix, and PP-61 once more for the parachute docking port. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE); its repeat on main `bf8734a180` (`2026-12-25_1419`) is green, 89 pass, 1 warn. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
+- `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts, replays since FIRESPITTER-WINGS; the coming PP-59 photographs it on B9 for the first time.
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
 Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).
@@ -368,11 +376,13 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
   - `MiniSub.Pod`'s RCS: the sweep's press check predicted 14 firing nozzles, stock fired 13, so it stopped before comparing the ghost. Its RCS burns intake water.
 - Owed, low: the flames of those 12 engines are unproven on replays. Ten need an effects sweep in air (PP-61's shape, `contexts = "air", fx = "all"`, on `modded-usi`); the mini-sub's two engines and its pod's RCS need one under water, which the sweep has no context for.
 
-## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
+## ~~KER-SWITCH-TO-TARGET-SKIPS-GATES~~: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; FIXED 2026-12-25 (1.0.6, PR #3778); lane KER-1 on `modded-parts` green, run `2026-12-25_1452`; mod support, low]
 
 - What it does: the mod's Target Selector readout has a "Switch to Target" button (`TargetSelector.DrawTarget` -> `FlightEngineerCore.SwitchToVessel`), and the next `Update` calls `FlightGlobals.SetActiveVessel(vessel)`. Parsek's rules sit at the stock controls, not in `SetActiveVessel` (`ReFlySwitchGate`), so this path meets none of `MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch`: during a Re-Fly it can leave the re-flown vessel, and with a recording running the merge / discard step before the switch does not run and no switch intent is armed.
 - What already holds: a target that is a replay opens the watch (`GhostVesselSwitchPatch`), and in a far watch the switch waits for the ship and then takes the normal rules (`CameraDroneSwitchTokenPatch`).
-- Fix: a Prefix on `KerbalEngineer.Flight.FlightEngineerCore.SwitchToVessel(Vessel, ITargetable)`, found by name like the HullcamVDS patches (absent mod = no patch), that asks `PrepareOwnedVesselSwitch` with its own path name. Decide whether the mod's own hand-over of the target (the old ship becomes the target) is kept.
+- Fix: `KerbalEngineerSwitchPatch` reads the button's stored request at the start of the mod's next `Update` (not at the button: the rules can switch by themselves, and the mod keeps switches out of OnGUI) and sends it through `PrepareOwnedVesselSwitch` as `kerbalEngineer`, like the alarm dialog's Jump. Refused in a Re-Fly for another ship and in a Mission Rewatch; a ghost still opens the watch. A request that may not switch, or that the rules carried out, is dropped. Another shape of the mod: one warning, no patch.
+- The mod's own hand-over of the target (the ship left becomes the target) is kept, also when the merge / discard step makes the switch; a far-watch camera is never handed over.
+- Flown: KER-1, all three presses. The segment on the probe was discarded as a no-op (2 s of coasting), as the map switch does. Compatibility notes: "Kerbal Engineer Redux".
 - The rest of the mod was read and nothing else conflicts: no Harmony patches, nothing written to the save, and it only reads the active vessel, the target and the vessel list. In a far watch or a rewatch the active vessel is Parsek's camera, so its readouts show the camera's numbers, or hide in a career whose access comes from an Engineer or an Engineer part.
 
 ## ~~MOD-PART-GLOW-THROW-AND-CLIP-SLOTS~~: a mod part module that throws could cost position samples, and two modules on one part shared clip slots [FILED and FIXED 2026-12-24 (1.0.6) from the mod support review; recorder, low, no case known; unit tests only]
