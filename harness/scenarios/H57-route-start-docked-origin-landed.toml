@@ -2,15 +2,17 @@ schema = 1
 id = "H57-route-start-docked-origin-landed"
 tier = "nightly"
 # =====================================================================================
-# FLIGHT LEDGER. SEVEN FLIGHTS OF THIS LANE, PLUS ONE NEGATIVE CONTROL. THE FIRST TWO EACH
+# FLIGHT LEDGER. EIGHT FLIGHTS OF THIS LANE, PLUS ONE NEGATIVE CONTROL. THE FIRST TWO EACH
 # BOUGHT SOMETHING; THE THIRD CELL'S CENSUS AND THE ARMED RE-FLIGHT ON THE PIN TAKEN OFF IT
 # ARE `2026-09-06_1650` AND `2026-09-06_1727`; THE NEWEST BOUGHT NOTHING AND SAYS SO.
+#   2026-12-25_1902  GREEN ON THE FIX (94fbfde5bb), 79 s, all three cells; the re-pinned bind token
+#         matched (`pickup=GainFromPredecessorWindow pickupValidated=1`).
 #   2026-12-25_1837  RED, A PRODUCT FAULT (f6ac99e48a), `total=3 passed=2 failed=1`: since
 #         ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED the bind also reads the dock's window off the
 #         recording before this one, and it took the load for a delivery
 #         (`bind skipped ... reason=SkipDeliveryWindow`). Fixed 2026-12-25: the pickup is
 #         measured from that dock to this undock. The third cell's bind token below is
-#         re-pinned to the new line and OWES ITS FIRST FLIGHT.
+#         re-pinned to the new line.
 #   2026-09-06_2021  RE-FLOWN GREEN ON THE NEXT DLL, BUYING NOTHING NEW AND SAYING SO.
 #         PASS attempt 1, 81 s, every verifier PASS, `analyzer red=0`, `expectations
 #         mismatches=0` at `recordings.count=5`, `BATCH_COMPLETE v1 total=3 passed=3
