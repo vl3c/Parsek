@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD PAST TYLO TO A STATION ROUND JOOL: EVERY EDGE AND THE DOCK WITH THE REAL STATION ON TWO
 # LAUNCHES RUNNING.
-# AUTHORED 2026-12-25. NOT FLOWN YET.
+# AUTHORED 2026-12-25, flown green on its first flight (`2026-12-25_1347`, 384 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14 and "Four cases that had no rule", case 4): a pass of a moon is like one
 # of a planet, so Tylo has to be in place, and the station has to be where the flight docks with it. The ship arrives up to
@@ -34,7 +34,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-past-tylo-jool-station) from the pad past Tylo to a station round Jool, looped for two launches running: no step at any edge, and a dock with the real station each time (todo FLYBY-SEAM-CENSUS-MISSES-JUMPS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-94", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "kerbin", "jool", "tylo", "map-render", "pending-flight"]
+tags = ["FFL-94", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "kerbin", "jool", "tylo", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
