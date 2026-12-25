@@ -197,7 +197,7 @@ namespace Parsek
                     out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
                 return null;
             TurnedBodies bodies = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
-                plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
             if (bodies.IsNone)
                 return null;
             targetBodies = bodies;
@@ -291,7 +291,7 @@ namespace Parsek
                     out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
                 return null;
             TurnedBodies bodies = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
-                plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
             if (bodies.IsNone)
                 return null;
             targetBodies = bodies;

@@ -17,7 +17,15 @@ namespace Parsek.Reaim
         // launchBody null: the path starts from a burn round the Sun.
         private static LandingAim.Window DecideLandingWindow(in ReaimMissionPlan plan, long window,
             CelestialBody launchBody, CelestialBody targetBody, bool met, in LiveShell shell)
-            => LandingAim.DecideWindow(plan.LandingHold, window, met, shell.Shell.PsiDeg, shell.Inputs,
+            => plan.LandingHold.WaitsInOrbit
+                ? new LandingAim.Window
+                {
+                    // The wait comes after the way in, so that one is turned to nothing but its own path. One without
+                    // a path to the edge jumps there.
+                    TurnsTheWayIn = !met, PsiDeg = NextToNoTurnDeg, AimCost = double.NaN,
+                    WaitSeconds = plan.LandingHold.HoldSeconds(window, met ? shell.Shell.PsiDeg : NextToNoTurnDeg),
+                }
+                : LandingAim.DecideWindow(plan.LandingHold, window, met, shell.Shell.PsiDeg, shell.Inputs,
                 t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, EndAt(launchBody), EndAt(targetBody));
 
         private static TripCost.End EndAt(CelestialBody body)
@@ -185,14 +193,15 @@ namespace Parsek.Reaim
         private static List<OrbitSegment> TurnOnlyTheWayIn(string memberId, IReadOnlyList<OrbitSegment> memberSegments,
             in ReaimMissionPlan plan, long window, ref double arrivalTurnDeg)
         {
-            if (!plan.LandingHold.TurnsWithoutAPath || !ShouldSolveLandingTurn(plan) || memberSegments == null)
+            bool waitsInOrbit = plan.LandingHold.WaitsInOrbit;
+            if (!(plan.LandingHold.TurnsWithoutAPath || waitsInOrbit) || !ShouldSolveLandingTurn(plan) || memberSegments == null)
                 return null;
-            double psi = plan.LandingHold.TurnWithoutAPath(window);
+            double psi = waitsInOrbit ? NextToNoTurnDeg : plan.LandingHold.TurnWithoutAPath(window);
             if (plan.LandingHold.GroundTurnsByItself)
                 psi = TurnsThatMeetTheMoon(plan, window, 0.0, false).Concat(TurnsThatMeetTheMoon(plan, window, 0.0, true))
                     .DefaultIfEmpty(psi).First();
             List<OrbitSegment> turned = ReaimSegmentAssembler.TurnArrivalChain(
-                memberSegments, plan.ArrivalBodiesAt(psi), plan.RecordedArrivalUT, psi);
+                memberSegments, plan.ArrivalBodiesAt(window, psi), plan.RecordedArrivalUT, psi);
             if (turned == null)
                 return null;
             arrivalTurnDeg = psi;
@@ -209,7 +218,7 @@ namespace Parsek.Reaim
         {
             if (!plan.LandingHold.Usable)
                 return;
-            LandingWay way = !landing.TurnsTheWayIn ? aimed ? LandingWay.ArrivesLater : LandingWay.WaitAtEdge
+            LandingWay way = !landing.TurnsTheWayIn ? plan.LandingHold.WaitsInOrbit ? LandingWay.WaitsInOrbit : aimed ? LandingWay.ArrivesLater : LandingWay.WaitAtEdge
                 : aimed ? LandingWay.AimedAtTurnedEntry
                 : met ? LandingWay.JumpsAtEdge : LandingWay.JumpsFromCentre;
             ParsekLog.Info("Reaim", LandingAim.FormatLine(memberId, window, way, turnDeg,

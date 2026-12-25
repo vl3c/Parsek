@@ -119,7 +119,7 @@ namespace Parsek.MapRender
 
         /// <summary>
         /// <paramref name="s"/> on its loop's own clock where that clock stands while the ship flies on to
-        /// its target (<see cref="GhostPlaybackLogic.TryGetAimedArrivalHold"/>) or circles: the head is where the clock
+        /// its target (<see cref="GhostPlaybackLogic.TryGetHoldFlownOnTo"/>) or circles: the head is where the clock
         /// stands and the rest is the lead. A map vessel's offset leaves the lead out, so the head read from
         /// it runs on past the arrival for the whole stand and falls back after it, as a restart would.
         /// Every other launch is unchanged. Pure.
@@ -127,16 +127,12 @@ namespace Parsek.MapRender
         internal static Sample OnStandingClock(Sample s, in GhostPlaybackLogic.LoopUnit unit, double liveUT)
         {
             double later = GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, liveUT, unit.AimedArrivalUT);
-            if (later < 0.0)
-            {
-                s.ArrivesEarlierSeconds = -later;
-                return s;
-            }
-            bool arrives = GhostPlaybackLogic.TryGetAimedArrivalHold(unit, liveUT, out _);
+            s.ArrivesEarlierSeconds = Math.Max(0.0, -later);
             if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _)
-                || !(arrives || GhostPlaybackLogic.CirclesNow(unit, liveUT, loopUT)))
+                || !(later > 0.0 || GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, liveUT, unit.OrbitWaitUT) > 0.0
+                    || GhostPlaybackLogic.CirclesNow(unit, liveUT, loopUT)))
                 return s;
-            s.ArrivesLater = arrives;
+            s.ArrivesLater = later > 0.0;
             s.LeadSeconds = s.HeadUT + s.LeadSeconds - loopUT;
             s.HeadUT = loopUT;
             return s;
