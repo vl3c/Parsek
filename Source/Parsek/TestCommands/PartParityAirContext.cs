@@ -636,18 +636,18 @@ namespace Parsek.TestCommands
         /// <see cref="PartParityStateDriver.Step"/>): the full case raises
         /// <c>deployAltitude</c> to 5000 once its chute is SEMIDEPLOYED and still, the slider
         /// a player drags in flight, and its timeout restarts at the full wait.</summary>
-        internal static void StepFull(WaveCase wc, PartParityStateRun run, Part part, float now, bool animating)
+        internal static void StepFull(WaveCase wc, PartParityStateRun run, Part part, float now, bool moving)
         {
             if (run == null || !run.Air || run.Option == null) return;
             if (run.Option.Canopy >= 0)
             {
-                StepFullRealChute(wc, run, part, now, animating);
+                StepFullRealChute(wc, run, part, now, moving);
                 return;
             }
             ModuleParachute chute = ChuteOf(part, run.Option);
             if (chute == null) return;
             string ds = chute.deploymentState.ToString();
-            if (!PartParityAirPlan.ShouldRaiseForFull(run.Option.State, ds, animating, run.FullRaised)) return;
+            if (!PartParityAirPlan.ShouldRaiseForFull(run.Option.State, ds, moving, run.FullRaised)) return;
             float before = chute.deployAltitude;
             chute.deployAltitude = (float)PartParityStateRules.ChuteDeployAltitudeFull;
             run.FullRaised = true;
@@ -663,10 +663,10 @@ namespace Parsek.TestCommands
         /// <c>PREDEPLOYED</c> and no clip plays, its <c>Parachute.deploymentAlt</c> goes to
         /// <see cref="PartParityStateRules.ChuteDeployAltitudeFull"/>, under which RealChute's own
         /// <c>UpdateParachute</c> opens it fully on its next physics frame.</summary>
-        private static void StepFullRealChute(WaveCase wc, PartParityStateRun run, Part part, float now, bool animating)
+        private static void StepFullRealChute(WaveCase wc, PartParityStateRun run, Part part, float now, bool moving)
         {
             string ds = PartParityRealChute.CanopyState(part, run.Option.Canopy);
-            if (!PartParityAirPlan.ShouldRaiseForFull(run.Option.State, ds, animating, run.FullRaised, true)) return;
+            if (!PartParityAirPlan.ShouldRaiseForFull(run.Option.State, ds, moving, run.FullRaised, true)) return;
             object canopy = PartParityRealChute.Canopy(PartParityRealChute.ModuleOf(part), run.Option.Canopy, out string failure);
             float before = PartParityRealChute.ReadFloat(canopy, PartParityRealChute.CanopyFieldDeploymentAlt);
             bool written = canopy != null && PartParityRealChute.SetField(canopy, PartParityRealChute.CanopyFieldDeploymentAlt,

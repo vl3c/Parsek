@@ -339,6 +339,8 @@ namespace Parsek.Tests
         [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", true)]
         [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", false)]
         [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", true)]
+        [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", false)]
+        [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
