@@ -577,7 +577,7 @@ namespace Parsek.Tests
                 n = 0;
                 double one = 10.0 / 360.0 * Orbit, other = 50.0 / 360.0 * Orbit, least = bendsLeast == "one" ? one : 0.5 * (one + other);
                 MoonWindowTurn between = MoonLaunchTurns.Settle(5.0e6, 0.0, Orbit, ut => new MoonTurnAnswer { PsiDeg = n++ % 2 == 0 ? 10.0 : 50.0 },
-                    ut => bendsLeast == "none" ? new MoonTurnAnswer { Decline = "x" }
+                    solveFixedAt: ut => bendsLeast == "none" ? new MoonTurnAnswer { Decline = "x" }
                         : new MoonTurnAnswer { BendMetersPerSecond = Math.Abs(ut - 5.0e6 - least) });
                 bool leaves = bendsLeast != "none";
                 Assert.Equal((leaves ? null : MoonWindowTurn.ReasonNotSettled, leaves), (between.Decline, between.ExitFixed));

@@ -23,6 +23,9 @@ namespace Parsek
         /// <summary>The other moons of a flight that ends at several, each with its own such degrees; null for
         /// none.</summary>
         public KeyValuePair<string, double>[] OtherMoons;
+        /// <summary>What the orbits are turned about when that is not each body's pole: the normal of the tilted orbit
+        /// of the station an arrival is timed to; else null.</summary>
+        public LaunchTurnAxis Axis;
 
         internal TurnedBodies(
             string planet, string moon, double moonExtraDegrees = 0.0, string outerMoon = null, double outerExtraDegrees = 0.0,
@@ -35,6 +38,7 @@ namespace Parsek
             OuterMoon = outerMoon;
             OuterExtraDegrees = outerExtraDegrees;
             OtherMoons = otherMoons;
+            Axis = null;
         }
 
         internal bool IsNone => string.IsNullOrEmpty(Planet) && AllBut == null;
@@ -57,6 +61,18 @@ namespace Parsek
                 return turnDeg + OuterExtraDegrees;
             int other = IndexOfOther(bodyName);
             return other < 0 ? turnDeg : turnDeg + OtherMoons[other].Value;
+        }
+
+        /// <summary>The same bodies where the planet's orbits are turned <paramref name="degrees"/> further and those
+        /// round the moons are not.</summary>
+        internal TurnedBodies MoonsTurnedLess(double degrees)
+        {
+            TurnedBodies t = this;
+            t.MoonExtraDegrees -= degrees;
+            t.OuterExtraDegrees -= degrees;
+            t.OtherMoons = OtherMoons == null ? null
+                : Array.ConvertAll(OtherMoons, m => new KeyValuePair<string, double>(m.Key, m.Value - degrees));
+            return t;
         }
 
         private int IndexOfOther(string bodyName)

@@ -49,7 +49,7 @@ namespace Parsek.Tests.LoopRules
         // Ten launches a case: each is searched for, and twenty take over ten seconds on GitHub's runners.
         [Theory]
         [InlineData("jool-tour-recorded", 0, 0, 6, "Laythe", "Vall", "Tylo")]
-        [InlineData("jool-tour-recorded", 10, 0, 5, "Laythe", "Vall", "Tylo")]
+        [InlineData("jool-tour-recorded", 10, 0, 4, "Laythe", "Vall", "Tylo")]
         [InlineData("jool-laythe-bop-recorded", 0, 0, 3, "Laythe", "Bop")]
         [InlineData("jool-laythe-bop-recorded", 10, 0, 4, "Laythe", "Bop")]
         public void ARecordedTour_MeetsEveryMoonAtTwentyLaunches(string fixture, int skipped, int edgeWaits, int edgeJumps, params string[] moons)

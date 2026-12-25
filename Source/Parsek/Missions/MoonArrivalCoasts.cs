@@ -60,6 +60,13 @@ namespace Parsek
 
         public abstract TurnedBodies BodiesAt(string planet, double pathDeg);
 
+        // Nothing waits on the way: the path turns by one angle up to the moon.
+        public double WayOnExtraDegrees(double pathDeg, out double fromUT)
+        {
+            fromUT = double.NaN;
+            return 0.0;
+        }
+
         public abstract string Describe(double pathDeg);
 
         /// <summary>Every coast on a path turned by <paramref name="pathDeg"/>, in the order of

@@ -39,11 +39,16 @@ namespace Parsek.Reaim
         /// own angle.</summary>
         TurnedBodies BodiesAt(string planet, double pathDeg);
 
+        /// <summary>How many degrees further than the path the way on turns from <paramref name="fromUT"/> on: that of a
+        /// ship that waits there in the orbit it flies. 0 for one that does not.</summary>
+        double WayOnExtraDegrees(double pathDeg, out double fromUT);
+
         /// <summary>The orbits of a recording, already turned by <paramref name="pathDeg"/>, with its coasts to and
         /// from the moons aimed again; or the list itself.</summary>
         List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg);
 
-        /// <summary>The recording as it is before that turn, its samples on those coasts moved onto them; or itself.</summary>
+        /// <summary>The recording as it is before that turn, its samples on those coasts moved onto them; or itself. What
+        /// <see cref="WayOnExtraDegrees"/> turns further is left to the clock's turn (<c>LaunchSideTurn</c>).</summary>
         IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg);
 
         /// <summary>The words that say what a window turned by <paramref name="pathDeg"/> asks of its ships.</summary>

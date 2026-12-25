@@ -190,8 +190,13 @@ namespace Parsek.Tests.LoopRules
         // The target's day, or the way round it of the moon the flight goes to, the slowest one of several.
         private static double ComesRoundIn(LoopFlight f, AuditResult audit, string body)
         {
+            double day = Math.Abs(f.World[body].rotationPeriod);
+            // "When the station and the landing place are both in place": looked for in up to 24 hours.
+            if (audit.Events.Any(e => e.Body == body && e.Kind == LoopEventKind.Dock && !e.OnGround)
+                && audit.Events.Any(e => e.Body == body && e.Kind == LoopEventKind.Landing))
+                return Math.Max(day, Reaim.LandingTurnHold.SlowTargetDaySeconds);
             List<string> moons = audit.Events.Select(e => e.Body).Where(b => b != null && f.World.ParentOf(b) == body).Distinct().ToList();
-            return moons.Count > 0 ? moons.Max(m => f.World.Bodies.OrbitPeriod(m)) : Math.Abs(f.World[body].rotationPeriod);
+            return moons.Count > 0 ? moons.Max(m => f.World.Bodies.OrbitPeriod(m)) : day;
         }
 
         /// <summary>Ends the line of a part left out that is the last of the way to a station.</summary>
@@ -268,7 +273,8 @@ namespace Parsek.Tests.LoopRules
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.Orbit:
-                        if (w.Seconds > Lap(f, w) * 1.01)
+                        // "Goes on round that orbit until the moon is in reach, at most one lap of the moon": that one orbit only.
+                        if (w.Seconds > (WaitsForTheMoon(f, w) ? ComesRoundIn(f, audit, w.Body) : Lap(f, w) * 1.01))
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.FlyingOn:
@@ -338,6 +344,9 @@ namespace Parsek.Tests.LoopRules
 
         private static double Period(LoopWorld world, double sma, string body)
             => 2.0 * Math.PI * Math.Sqrt(Math.Pow(sma, 3) / world[body].gravParameter);
+
+        private static bool WaitsForTheMoon(LoopFlight f, AuditWait w)
+            => f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim aim && Math.Abs(w.ReplayUT - aim.LeaveUT) < 5.0;
 
         // G7: how much longer than recorded the launch may fly between two planets.
         private static double LongerWay(LoopFlight f, AuditWait w)

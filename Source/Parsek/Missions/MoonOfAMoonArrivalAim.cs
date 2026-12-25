@@ -102,6 +102,13 @@ namespace Parsek
                 return turned;
             }
 
+            // Nothing waits on the way: the path turns by one angle up to the moon.
+            public double WayOnExtraDegrees(double pathDeg, out double fromUT)
+            {
+                fromUT = double.NaN;
+                return 0.0;
+            }
+
             public List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg)
                 => inner.PutInto(outer.PutInto(turned, recordingId, pathDeg), recordingId, pathDeg);
 

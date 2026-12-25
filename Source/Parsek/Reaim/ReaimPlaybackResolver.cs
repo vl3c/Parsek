@@ -597,6 +597,8 @@ namespace Parsek.Reaim
                         built = TrajectoryMath.CloseEdgeHoles(
                             TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg));
                     built = AimedAtItsMoon(memberId, built, plan, window, orbitArrivalTurnDeg);
+                    if (plan.LandingHold.WaitsInOrbit && orbitArrivalTurnDeg != 0.0)
+                        arrivesLaterSeconds = plan.LandingHold.HoldSeconds(window, orbitArrivalTurnDeg);
                     built = ReaimFlightRows.PartOf(plan.FlightRows, memberId, built);
                 }
             }
@@ -1004,6 +1006,11 @@ namespace Parsek.Reaim
             LandingAim.Window landing = landingTurn
                 ? DecideLandingWindow(plan, windowIndex, launchBody, targetBody, arriveDecline == null, shell)
                 : default(LandingAim.Window);
+            // A window that meets its station's planet and cannot arrive later keeps the turn solved for its path, without a
+            // jump, and waits at the edge for the station to stand over it: less than a lap where the flight lands nowhere.
+            bool waitsForTheStation = plan.ArrivalStationPid != 0u && arriveDecline == null;
+            if (waitsForTheStation && landing.TurnsTheWayIn)
+                landing = default(LandingAim.Window);
             string notAimed = null, engagedLine = null;
             double cornerDeg = double.NaN;
             bool aimed = landing.TurnsTheWayIn && TryAimAtTurnedEntry(
@@ -1026,7 +1033,9 @@ namespace Parsek.Reaim
                     progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
                     ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT,
                     ref departureTurnDeg, ref engagedLine, ref landing, out arrivesLaterSeconds, out cornerDeg, out notAimed);
-                if (landing.ArrivesLater && !aimed)
+                if (landing.ArrivesLater && !aimed && waitsForTheStation)
+                    landing = default(LandingAim.Window);
+                else if (landing.ArrivesLater && !aimed)
                 {
                     landing.TurnTheWayIn(plan.LandingHold, windowIndex);
                     aimed = TryAimAtTurnedEntry(
@@ -1349,7 +1358,7 @@ namespace Parsek.Reaim
             return SolveShellLive(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 entryPos, entryVel, RecordedExitVelocity(plan, launchBody), centreTiltRepinned,
                 FoldPolicyOf(plan), out live, fixedPsiDeg: fixedPsiDeg,
-                latestFoldSeconds: LatestFoldSeconds(plan), mayLeave: plan.MayLeaveTheSun);
+                arrivalAxis: ArrivalAxisInSpace(plan, targetBody), latestFoldSeconds: LatestFoldSeconds(plan), mayLeave: plan.MayLeaveTheSun);
         }
 
         // The leg's arcs are stored at its recorded times, whatever time the window takes.
@@ -1402,7 +1411,7 @@ namespace Parsek.Reaim
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
             TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null, bool toCentre = false,
-            double? fixedPsiDeg = null, double? latestFoldSeconds = null, bool mayLeave = false)
+            double? fixedPsiDeg = null, Vector3d arrivalAxis = default(Vector3d), double? latestFoldSeconds = null, bool mayLeave = false)
         {
             var ic = CultureInfo.InvariantCulture;
             live = default(LiveShell);
@@ -1439,6 +1448,7 @@ namespace Parsek.Reaim
                     MayLeave = mayLeave,
                     ToCentre = toCentre,
                     FixedPsiDeg = fixedPsiDeg,
+                    ArrivalAxis = arrivalAxis,
                 };
                 double soi = targetBody.sphereOfInfluence;
                 OrbitArrivalTurn.ShellResult shell = OrbitArrivalTurn.SolveShell(inputs);
@@ -1481,6 +1491,19 @@ namespace Parsek.Reaim
                 live.Detail = "shell solve threw " + ex.GetType().Name;
                 return OrbitArrivalTurn.ReasonEntryState;
             }
+        }
+
+        // The normal the arrival turns about (ReaimMissionPlan.ArrivalAxis) in the synthesizer's .xzy frame as it
+        // stands now; zero for the target's pole.
+        private static Vector3d ArrivalAxisInSpace(in ReaimMissionPlan plan, CelestialBody targetBody)
+        {
+            if (plan.ArrivalAxis == null)
+                return Vector3d.zero;
+            Vector3d n = plan.ArrivalAxis.Normal;
+            var round = new Orbit(
+                Math.Atan2(Math.Sqrt(n.x * n.x + n.y * n.y), n.z) * 180.0 / Math.PI, 0.0, targetBody.sphereOfInfluence * 0.5,
+                Math.Atan2(n.x, -n.y) * 180.0 / Math.PI, 0.0, 0.0, 0.0, targetBody);
+            return Vector3d.Cross(round.getRelativePositionAtUT(0.0), round.getOrbitalVelocityAtUT(0.0)).normalized.xzy;
         }
 
         private static Orbit StockConic(Vector3d position, Vector3d velocity, CelestialBody parent, double ut)

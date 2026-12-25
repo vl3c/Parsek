@@ -258,12 +258,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>The row of that vessel the loop shows at a live instant, -1 for none.</summary>
-        internal int WatchedRowAt(double live, out string body, out double head)
+        internal int WatchedRowAt(double live, out string body, out double head, string named = null)
         {
             body = null;
             if (!GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out head, out long cycle))
                 return -1;
-            foreach (int i in ShipRows())
+            foreach (int i in named == null ? ShipRows() : Unit.MemberIndices.Where(i => Committed[i].RecordingId == named))
             {
                 Recording r = Committed[i];
                 if (head < r.StartUT || head >= r.EndUT)

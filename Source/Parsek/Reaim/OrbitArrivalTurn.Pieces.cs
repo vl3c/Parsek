@@ -562,18 +562,21 @@ namespace Parsek.Reaim
         /// (identification declines them). <paramref name="groundTailBody"/> (a launch piece,
         /// <see cref="GroundTailBody"/>) keeps the predicted path that ends on that body's ground as
         /// recorded: the playback turns it with the planet. <paramref name="launchTurnAxis"/> (a launch piece
-        /// from a moon with a tilted orbit) turns the orbits about that axis instead of the pole. Pure.
+        /// from a moon with a tilted orbit) turns the orbits about that axis instead of the pole. An orbit that starts
+        /// before <paramref name="fromUT"/> stays as recorded. Pure.
         /// </summary>
         internal static TurnedPieceSurface TurnPieceSurface(
             IReadOnlyList<OrbitSegment> segments, List<TrackSection> sections, List<TrajectoryPoint> points,
             TurnedBodies bodies, double psiDeg, double bodyFixedTurnDeg, string groundTailBody = null,
-            LaunchTurnAxis launchTurnAxis = null)
+            LaunchTurnAxis launchTurnAxis = null, double fromUT = double.NegativeInfinity)
         {
+            launchTurnAxis = launchTurnAxis ?? bodies.Axis;
             var result = new TurnedPieceSurface { Axis = launchTurnAxis };
             var segs = new List<OrbitSegment>(segments != null ? segments.Count : 0);
             if (segments != null)
                 for (int s = 0; s < segments.Count; s++)
-                    segs.Add(groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody)
+                    segs.Add(segments[s].startUT < fromUT
+                        || (groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody))
                         ? segments[s] : TurnIfTarget(segments[s], bodies, psiDeg, launchTurnAxis));
             result.Segments = TrajectoryMath.CloseEdgeHoles(segs);
 
@@ -588,7 +591,8 @@ namespace Parsek.Reaim
                     {
                         var cps = new List<OrbitSegment>(sec.checkpoints.Count);
                         for (int c = 0; c < sec.checkpoints.Count; c++)
-                            cps.Add(TurnIfTarget(sec.checkpoints[c], bodies, psiDeg, launchTurnAxis));
+                            cps.Add(sec.checkpoints[c].startUT < fromUT ? sec.checkpoints[c]
+                                : TurnIfTarget(sec.checkpoints[c], bodies, psiDeg, launchTurnAxis));
                         sec = sec.WithLaunchOrbits(cps);
                     }
                     if (shift && sec.referenceFrame == ReferenceFrame.Absolute)

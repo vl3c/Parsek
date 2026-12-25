@@ -22,6 +22,9 @@ namespace Parsek.Reaim
         /// <summary>No wait: the path round the Sun arrives when the landing place has come round, and the way
         /// in is turned to meet it.</summary>
         ArrivesLater = 5,
+        /// <summary>The ship goes in as its path came, and waits for its moon in the orbit round the planet that
+        /// it flew on the way.</summary>
+        WaitsInOrbit = 6,
     }
 
     /// <summary>
@@ -150,8 +153,8 @@ namespace Parsek.Reaim
 
         /// <summary>The angle left between the path's direction at the edge and the turned way in, in
         /// degrees; NaN when there is no solved path.</summary>
-        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf)
-            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAboutPole(entryVel, psiDeg), arrivalVinf);
+        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf, Vector3d axis = default(Vector3d))
+            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAbout(axis, entryVel, psiDeg), arrivalVinf);
 
         /// <summary>The words of <see cref="FormatLine"/>'s <c>way=</c>.</summary>
         internal static string Name(LandingWay way)
@@ -163,6 +166,7 @@ namespace Parsek.Reaim
                 case LandingWay.JumpsFromCentre: return "turned-way-in-centre-leg";
                 case LandingWay.KeepsRecordedPath: return "turned-way-in-recorded-leg";
                 case LandingWay.ArrivesLater: return "arrives-later";
+                case LandingWay.WaitsInOrbit: return "orbit-wait";
                 default: return "edge-wait";
             }
         }
