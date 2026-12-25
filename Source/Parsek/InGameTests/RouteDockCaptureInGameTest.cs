@@ -1624,6 +1624,8 @@ namespace Parsek.InGameTests
                 TransportPartPersistentIds = transportPids,
                 EndpointPartPersistentIds = depotPids,
                 DockTransportResources = dockManifest,
+                DockTransportInventory = VesselSnapshotOps.ExtractInventoryPayloadItems(
+                    FlightRecorder.TryBackupSnapshot(merged), transportPids),
             };
 
             var predecessor = new Recording

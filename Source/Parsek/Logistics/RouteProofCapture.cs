@@ -1615,9 +1615,18 @@ namespace Parsek
                 return evidence;
             }
 
+            // Both dock manifests were read off one snapshot, and a ship that held nothing of a
+            // kind reads null there. So one known manifest makes the other an empty one, not an
+            // unknown one; with neither there is nothing to compare against.
+            if (latest.DockTransportResources == null && latest.DockTransportInventory == null)
+            {
+                evidence.Outcome = PredecessorPickupOutcome.Unmeasurable;
+                return evidence;
+            }
+
             OriginPickupKind rise = ClassifyOriginPickup(
-                latest.DockTransportResources, endResources,
-                latest.DockTransportInventory, endInventory);
+                latest.DockTransportResources ?? new Dictionary<string, ResourceAmount>(), endResources,
+                latest.DockTransportInventory ?? new List<InventoryPayloadItem>(), endInventory);
 
             if (rise == OriginPickupKind.Gain)
                 evidence.Outcome = PredecessorPickupOutcome.GainFromPredecessorWindow;
@@ -2010,7 +2019,7 @@ namespace Parsek
             // two conditions, and both are load-bearing:
             //
             //   * the in-recording pickup is NOT already a Gain - a rise measured here needs
-            //     no help and must keep its own spelling;
+            //     no help and must keep its own spelling (but see the whole stay below);
             //   * the dock was NOT witnessed in this recording. A witnessed dock that moved
             //     nothing onto the transport is POSITIVE delivery evidence, and a stale
             //     window one recording back must never overturn what this recording saw.
@@ -2020,9 +2029,11 @@ namespace Parsek
             //
             // When an earlier leg of this same stay holds the dock's window, that window is the
             // one asked, over the WHOLE stay: its dock to this undock. A load before the split
-            // counts, and cargo given away on any leg is still a delivery.
+            // counts, and a stay that gave more than it took is a delivery even when the last leg
+            // took some back.
             PredecessorPickupEvidence predecessorEvidence = null;
-            if (pickup != OriginPickupKind.Gain && !dockWitnessed && !halfDecision.FlowContradictsFocus)
+            if ((pickup != OriginPickupKind.Gain || witnessedOnEarlierLeg)
+                && !dockWitnessed && !halfDecision.FlowContradictsFocus)
             {
                 predecessorEvidence = ClassifyPredecessorPickup(
                     witnessedOnEarlierLeg ? recordingConnectionWindows : predecessorConnectionWindows,
@@ -2032,8 +2043,11 @@ namespace Parsek
                     witnessedOnEarlierLeg ? undockUT : recordingStartUT,
                     witnessedOnEarlierLeg ? undockTransportResources : startTransportResources,
                     witnessedOnEarlierLeg ? undockTransportInventory : startInventoryBaseline);
-                if (predecessorEvidence.IsValidating)
+                if (predecessorEvidence.IsValidating && pickup != OriginPickupKind.Gain)
                     pickup = OriginPickupKind.GainFromPredecessorWindow;
+                else if (pickup == OriginPickupKind.Gain
+                    && predecessorEvidence.Outcome == PredecessorPickupOutcome.NoRise)
+                    pickup = OriginPickupKind.Carried;
             }
             string evidenceRecordingId = witnessedOnEarlierLeg ? stayWindowRecordingId : predecessorContext;
             string predecessorToken =

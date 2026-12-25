@@ -495,6 +495,7 @@ namespace Parsek.Tests.Logistics
         // catches: an origin loaded before the stay was split (another session, a kerbal's trip
         // outside) read as a delivery, because the leg at the undock saw nothing come aboard; and,
         // the other way round, a delivery or a load given back before the undock taken for a load.
+        // A stay that gave more than it took is a delivery although its last leg took some back.
         // The window is closed by the undock itself, or stays open when its recording is committed.
         [Theory]
         [InlineData(0, 500, 500, true)]
@@ -503,6 +504,10 @@ namespace Parsek.Tests.Logistics
         [InlineData(500, 500, 0, false)]
         [InlineData(0, 500, 0, false)]
         [InlineData(300, 300, 300, false)]
+        [InlineData(500, 100, 200, false)]
+        [InlineData(500, 0, 500, false)]
+        [InlineData(0, 200, 500, true)]
+        [InlineData(300, 200, 500, true)]
         public void OriginOfASplitStay_IsReadOverTheWholeStay(
             double atDock, double atSplit, double atUndock, bool isOrigin)
         {
@@ -540,7 +545,8 @@ namespace Parsek.Tests.Logistics
                 Assert.Equal(isOrigin, RouteAnalysisEngine.HasDockedOriginProof(last));
                 Assert.Contains(log, l => l.Contains(isOrigin
                         ? "RouteOriginProof bound at undock:" : "RouteOriginProof bind skipped:")
-                    && l.Contains(isOrigin ? "pickup=GainFromPredecessorWindow" : "reason=SkipDeliveryWindow")
+                    && l.Contains(isOrigin ? (atUndock > atSplit ? "pickup=Gain " : "pickup=GainFromPredecessorWindow")
+                        : "reason=SkipDeliveryWindow")
                     && l.Contains("transportSignal=WitnessedDockWindow dockWitnessed=0")
                     && l.Contains("predecessor=" + carrier + " predecessorPickup="
                         + (isOrigin ? "GainFromPredecessorWindow" : "NoRise")));
