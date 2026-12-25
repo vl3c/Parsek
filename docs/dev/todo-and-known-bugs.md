@@ -1362,7 +1362,7 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-62 and PP-63 green 2026-12-25; PP-64 flown once, its findings fixed, to fly again; mods, ghosts, medium]
+## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-62 and PP-63 green 2026-12-25; PP-64 and PP-65 found nothing wrong in the replay, two faults of the sweeps fixed, both to fly again; mods, ghosts, medium]
 
 Install `modded-stations`, lanes PP-62 (stowed), PP-63 (deployed, then the in-game cells `StationParts`), PP-64 (motion) and PP-65 (plumes, heat glow, lamps). What the configs and decompiled plugins show, and what is built:
 
@@ -1403,7 +1403,14 @@ PP-63 again with the fixes (run `2026-12-25_0304`, 135 cases: 127 pass, 6 warn, 
 - `ht2.saw.radiator` and `ht2.radiatorsingle`: the length switch again (`skin-not-modelled:b9`); the panels match but for a hair of sun tracking.
 - The two probe cores timed out: their door is one of the details `USModuleGreeble` hides while nothing hangs on the node `attach`, so on a lone part neither the real part nor the ghost has a door to open. The sweep now puts a neighbour on such a node (`PartParityStateModule.ModDeployNode`); PP-64 shows the two doors.
 
-**Next:** fly PP-64 again with the fixes, read PP-65, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
+PP-64 again with the fixes (run `2026-12-25_0412`, 98 cases: 94 pass, 4 warn, no fail; `INVALID(parity-instrument)`), the film of every warn looked at, nothing to fix in the replay:
+
+- `usaccelgravwedge`, `ht2.radiatorsingle` and `usadaptorshroud1250` (time measures) and `ht2.saw.radiator` (the length switch, `skin-not-modelled:b9`): the films match frame for frame, as above. Both probe cores open their door.
+- The verdict: `scout-render-disagree` on one frame each of `usadaptorshroud1500` and `usgoobaywedge`. A door swings quickly, then back slowly past the same pose (0.007 and 0.02 degrees off in the mod's clips); the sweep looked for the picture's pose from the nearest point downhill and ended 0.2 s away. FIXED in the sweep (`PartParityMotionMetrics.ProgressOnScout`: a pose that lies between the two points around it is read there).
+
+PP-65 (run `2026-12-25_0424`, 28 cases: 22 pass, no warn, no fail, 6 not lit; `INVALID(parity-state-press)`): every thruster, plume, lamp and glow that was lit matches. The six are the three engines of `USAdvancedMicroSatWedge`: `USEngineSwitch` keeps every engine off but the one chosen in the editor, and on a bare part none is. FIXED in the sweep (`PartParityFxEngineCharge.AuthorEngineChoice`, with the engine's nozzle and tank).
+
+**Next:** fly PP-64 and PP-65 again with the two sweep fixes, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
 
 ## ~~SECOND-DEPLOYABLE-NOT-RECORDED~~: a part with two stock deployables records only the first [FIXED 2026-12-24 (1.0.6); PP-35 green 2026-12-25 (`2026-12-25_0308`)]
 
