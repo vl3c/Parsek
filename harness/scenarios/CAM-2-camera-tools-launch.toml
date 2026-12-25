@@ -3,7 +3,8 @@ id = "CAM-2-camera-tools-launch"
 # =====================================================================================
 # CAM-2: CAMERA TOOLS CONTINUED FILMS A LAUNCH IN A MISSION REWATCH: THE CHASE CAMERA FROM THE
 # PAD, THEN A FLY-BY OF THE CLIMB. AUTHORED 2026-12-24 (branch `agent/project-thread-sqcpa4`, todo
-# CAMERA-TOOLS-IN-WATCH; docs/dev/design-far-watch.md 7.10). NOT YET GREEN: `2026-12-25_0303` asked
+# CAMERA-TOOLS-IN-WATCH; docs/dev/design-far-watch.md 7.10). LIVE-PROVEN 2026-12-25
+# (`2026-12-25_0414` PASS, 191 s). The flight before, `2026-12-25_0303`, asked
 # for a chase camera over the pad's deck, where the mod does not put it.
 #
 # WHY BESIDE CAM-1. CAM-1 films in orbit at 103 km, where the scene's axes stand still and the
@@ -30,9 +31,9 @@ id = "CAM-2-camera-tools-launch"
 # 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NOT YET GREEN (authored 2026-12-24, launch changed 2026-12-25, todo CAMERA-TOOLS-IN-WATCH). A recorded Jumping Flea launch with Camera Tools Continued, then its Mission Rewatch: the mod's chase camera films the ship from the countdown through the liftoff, over the ground, and a fly-by camera of the mod stands still while the ship climbs past it."
+description = "LIVE-PROVEN 2026-12-25 (2026-12-25_0414 PASS, todo CAMERA-TOOLS-IN-WATCH). A recorded Jumping Flea launch with Camera Tools Continued, then its Mission Rewatch: the mod's chase camera films the ship from the countdown through the liftoff, over the ground, and a fly-by camera of the mod stands still while the ship climbs past it."
 instanceProfile = "modded-parts"
-tags = ["CAM-2", "camera-tools", "far-watch", "rewatch", "watch-camera", "modded-parts", "kerbin", "sandbox"]
+tags = ["CAM-2", "camera-tools", "far-watch", "rewatch", "watch-camera", "modded-parts", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"
