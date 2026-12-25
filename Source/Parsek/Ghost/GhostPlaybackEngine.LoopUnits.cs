@@ -584,18 +584,12 @@ namespace Parsek
                 bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
                 launchCut = launchCut?.TurnsAlone;
             }
-            if (state != null)
-            {
-                state.bodyFixedShiftSeconds = bodyFixedShift;
-                state.launchCut = launchCut;
-            }
             // (5e) A route's docking ship drawn in-tree relative to its start station: the
             // station is read where the recording had it at the drawn UT (StartStationPhase), so
             // the ship docks at the live destination on every rung. Unset for every other member
             // and unit (the loop turn-back stamp cleared it this entry).
             StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i, ctx.currentUT);
-            if (state != null)
-                state.startStationPhase = startStation;
+            SetDrawnShiftScope(state, bodyFixedShift, launchCut, startStation);
 
             // (6) Render THIS member at the shared loopUT via the normal in-range path. Override the
             // frame UT for positioning (same technique as TryUpdateLoopSyncedDebris). The station
@@ -614,7 +608,9 @@ namespace Parsek
             bool rendered;
             try
             {
-                rendered = RenderInRangeGhost(i, traj, f, renderCtx, suppressVisualFx || dockedHoldScope != null,
+                // A ship that stands on the station's port, early or in its docked stay, burns nothing.
+                rendered = RenderInRangeGhost(i, traj, f, renderCtx,
+                    suppressVisualFx || dockedHoldScope != null || approachFrame.StandsAtDock,
                     hasPointData,
                     allowEarlyDestroyedDebrisCompletion: false,
                     ref state, ref ghostActive);
@@ -623,6 +619,7 @@ namespace Parsek
             {
                 if (approachDraw)
                     EndStationApproachDraw();
+                ClearDrawnShiftScope();
             }
             if (approachDraw)
                 ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, approachFrame, state, rendered);
@@ -634,11 +631,6 @@ namespace Parsek
                         && cycleBeforeRender != unitCycle)
                         EmitLoopCycleTrace(i, traj, state, cycleBeforeRender, unitCycle, "unit");
                     state.loopCycleIndex = unitCycle;
-                    // A ghost spawned THIS frame got positioned before the stash above could reach
-                    // its fresh state object; stamp it now so the next frame derotates.
-                    state.bodyFixedShiftSeconds = bodyFixedShift;
-                    state.launchCut = launchCut;
-                    state.startStationPhase = startStation;
                 }
                 ReleaseDockedHoldTo(i, unit);
             }

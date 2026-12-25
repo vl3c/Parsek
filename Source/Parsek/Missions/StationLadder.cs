@@ -190,6 +190,9 @@ namespace Parsek
         /// <summary>How many of <see cref="Later"/> lie before the first later dock, the ones a launch is
         /// searched with.</summary>
         public int LegPlaces => FurtherLegs.Length > 0 ? FurtherLegs[0].FirstPlace : Later.Length;
+        /// <summary>The stations a loop's ship leaves again, in recorded order; none on a supply route. Never
+        /// null.</summary>
+        public StationUndock[] Undocks = Array.Empty<StationUndock>();
         /// <summary>True when a timed dock lies after one of <see cref="Later"/>: launches then pick
         /// their laps there. False: only launches that already have some fly them.</summary>
         public bool SearchesLater;
@@ -304,6 +307,9 @@ namespace Parsek
         public LadderCircling CirclingBack;
         /// <summary>Both as the route saves them.</summary>
         public LadderWait[] Later;
+        /// <summary>The seconds each stay of <see cref="StationLadderInput.Undocks"/> is longer than recorded, on
+        /// top of its changed laps; null when none is.</summary>
+        public double[] UndockWaits;
         public StationLadderGrid Grid;
         public long GridK;
         public double GridOriginUT;
@@ -664,7 +670,7 @@ namespace Parsek
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
             string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
             bool isLoop = false, bool loopChain = false, bool meetsLaterToo = false,
-            IReadOnlyList<StationLegOn> further = null)
+            IReadOnlyList<StationLegOn> further = null, IReadOnlyList<StationUndock> undocks = null)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -704,6 +710,7 @@ namespace Parsek
                 later.Role = StationRole.Next;
                 input.Strict = new[] { input.Strict[0], later };
             }
+            ApplyUndocks(input, undocks);
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
