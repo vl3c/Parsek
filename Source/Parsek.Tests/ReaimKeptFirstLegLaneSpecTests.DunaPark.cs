@@ -95,10 +95,10 @@ namespace Parsek.Tests
                 {
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=jump ratio=1.000 ",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Duna verdict=jump ratio=1.000 ",
                     "landing place: member=x window=1 way=edge-wait psi=1.000",
-                    "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
+                    "seam-join pid=1 recId=0a cycle=u0 body=Sun verdict=gap gap=5000m",
                     "drone follow target jumped kind=SameBody",
                 })
                     Assert.True(forbidden.Any(p => Regex.IsMatch(b, p)), "nothing forbids " + b);

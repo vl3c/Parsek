@@ -114,12 +114,13 @@ namespace Parsek
             // Raw read: the consumers calling this pass their own raw index
             // into the committed list. Routing through ERS would shift the
             // index space and break every caller. Allowlisted for this reason
-            // — see scripts/ers-els-audit-allowlist.txt.
-            var committed = RecordingStore.CommittedRecordings;
-            if (committed == null || index >= committed.Count) return false;
-            var rec = committed[index];
+            // — see scripts/ers-els-audit-allowlist.txt. A further ship of a
+            // looped flight answers with its recording.
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            if (rows == null || index >= rows.Count) return false;
+            var rec = rows[index];
             if (rec == null) return false;
-            return EffectiveState.IsInSessionSuppressedSubtree(rec, marker);
+            return EffectiveState.IsInSessionSuppressedSubtree(rec.ShipRowOf ?? rec, marker);
         }
 
         // Internal: surface the transition-detection routine so tests can

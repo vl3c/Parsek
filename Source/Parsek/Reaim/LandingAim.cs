@@ -153,8 +153,8 @@ namespace Parsek.Reaim
 
         /// <summary>The angle left between the path's direction at the edge and the turned way in, in
         /// degrees; NaN when there is no solved path.</summary>
-        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf)
-            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAboutPole(entryVel, psiDeg), arrivalVinf);
+        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf, Vector3d axis = default(Vector3d))
+            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAbout(axis, entryVel, psiDeg), arrivalVinf);
 
         /// <summary>The words of <see cref="FormatLine"/>'s <c>way=</c>.</summary>
         internal static string Name(LandingWay way)

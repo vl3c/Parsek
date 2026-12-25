@@ -124,7 +124,8 @@ namespace Parsek.Reaim
         private const double ShortestOfHalfEllipse = 0.4, LongestOfHalfEllipse = 1.9;
         private const int CoarseCells = 10;
 
-        private const int MostKept = 64;
+        // Room for the ships of several flights, 20 each, that every build asks for two or three of.
+        private const int MostKept = 256;
         private static readonly List<WindowPaths> kept = new List<WindowPaths>();
 
         internal readonly WindowPathTerms Terms;

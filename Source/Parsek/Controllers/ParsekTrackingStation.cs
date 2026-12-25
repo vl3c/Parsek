@@ -327,6 +327,7 @@ namespace Parsek
             nextLifecycleCheckTime = 0f;
             atmosCachedIndices.Clear();
             lastKnownCommittedCount = RecordingStore.CommittedRecordings?.Count ?? 0;
+            // The rows of further ships the creation above published stay: its ghosts stand on them.
             // The map-presence stores this scene drives are keyed by committed index; a
             // table delete or a deferred merge dialog can restructure the list mid-scene.
             RecordingStore.CommittedRecordingRemoving += OnCommittedRecordingRemoving;
@@ -729,13 +730,17 @@ namespace Parsek
                     $"TS Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
                     $"routeMissions={routeMissions.Count} fallCopies={builtLoopUnits.DrawsFallCopies}");
             }
+            // The further ships' rows go with the units that name them, before anything reads either.
+            PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
+            PlaybackRows.Refresh();
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekKSC). Every frame so
             // the recorder holds the live unit set; the plan RECORD is signature-deduped inside
             // NotePlan. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
-                "TrackingStation", signature, builtLoopUnits, committed, unioned, routeSelectUT);
+                "TrackingStation", signature, builtLoopUnits, rows, unioned, routeSelectUT);
             cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, committed, unioned);
+                "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, rows, unioned);
         }
 
         void OnGUI()
@@ -791,7 +796,7 @@ namespace Parsek
                 return;
             }
 
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || committed.Count == 0)
             {
                 summary.NoCommittedRecordings++;
@@ -1156,7 +1161,7 @@ namespace Parsek
         private static VesselType ResolveVesselTypeWithFallback(IReadOnlyList<Recording> committed, Recording rec)
         {
             // The ship's chosen type first (ruling 11).
-            if (VesselNameStore.TryGetDisplayType(rec.RecordingId, out VesselType chosen))
+            if (VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(rec.RecordingId), out VesselType chosen))
                 return chosen;
             if (rec.VesselSnapshot != null)
                 return GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
@@ -1290,7 +1295,7 @@ namespace Parsek
             // past the recording's end it does not.
             if (!GhostMapPlacementResolver.IsInsidePlacementSpan(rec, currentUT))
                 return AtmosphericMarkerSkipReason.OutsideTimeRange;
-            if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
+            if (suppressedIds != null && suppressedIds.Contains(ShipRowId.Recorded(rec.RecordingId)))
                 return AtmosphericMarkerSkipReason.SuppressedByChainFilter;
             // OrbitSegmentActive veto - BYPASSED when the polyline OWNS this recording's current
             // phase (playtest-12 icon fix): ownership means the proto orbit line/icon is hidden (or
@@ -1721,9 +1726,10 @@ namespace Parsek
             long copyCycle = GhostMapPresence.TryGetOverlapCycleForPid(selection.GhostPid, out _, out long cycle)
                 ? cycle
                 : selection.LoopCopyCycle;
-            return GhostPlaybackLogic.IsLoopReplay(
+            // A further ship of a looped flight is a replay whatever its own clock says.
+            return PlaybackRows.IsShipRow(index) || GhostPlaybackLogic.IsLoopReplay(
                 index,
-                RecordingStore.CommittedRecordings,
+                PlaybackRows.All,
                 cachedLoopUnits,
                 GhostPlaybackLogic.ResolveGlobalAutoLoopIntervalSeconds(),
                 currentUT,

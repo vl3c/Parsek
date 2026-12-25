@@ -94,12 +94,14 @@ namespace Parsek
         // version and watched identity (the engine asks once per ghost per frame at high warp).
         private int watchSuccessorCacheWatched = -1;
         private int watchSuccessorCacheVersion = int.MinValue;
+        private object watchSuccessorCacheShips;
         private string watchSuccessorCacheGuid;
         private int watchSuccessorCacheIndex = -1;
         // The walk past successors the clock has already passed (ResolveWatchSuccessorIndexAt):
         // its answer holds for currentUT in (walkFromUT, walkToUT].
         private int watchSuccessorWalkWatched = -1;
         private int watchSuccessorWalkVersion = int.MinValue;
+        private object watchSuccessorWalkShips;
         private string watchSuccessorWalkGuid;
         private double watchSuccessorWalkFromUT = double.NaN;
         private double watchSuccessorWalkToUT = double.NaN;
@@ -107,6 +109,7 @@ namespace Parsek
         // The control-split carrier for the warp hide, asked once per frame (every slot asks).
         private int controlSplitCarrierWatched = -1;
         private int controlSplitCarrierVersion = int.MinValue;
+        private object controlSplitCarrierShips;
         private double controlSplitCarrierUT = double.NaN;
         private int controlSplitCarrierIndex = -1;
 
@@ -121,12 +124,13 @@ namespace Parsek
         /// </summary>
         internal int ResolveWatchSuccessorIndex(int watchedIndex)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null)
                 return -1;
             int version = RecordingStore.StateVersion;
             string guid = CurrentWatchedIdentityGuid();
             if (watchedIndex == watchSuccessorCacheWatched && version == watchSuccessorCacheVersion
+                && ReferenceEquals(watchSuccessorCacheShips, PlaybackRows.ShipRowsKey)
                 && string.Equals(guid, watchSuccessorCacheGuid, StringComparison.Ordinal))
                 return watchSuccessorCacheIndex;
             var scenario = ParsekScenario.Instance;
@@ -135,6 +139,7 @@ namespace Parsek
                 object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes, guid);
             watchSuccessorCacheWatched = watchedIndex;
             watchSuccessorCacheVersion = version;
+            watchSuccessorCacheShips = PlaybackRows.ShipRowsKey;
             watchSuccessorCacheGuid = guid;
             watchSuccessorCacheIndex = successor;
             ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
@@ -155,7 +160,7 @@ namespace Parsek
         internal int ResolveWatchSuccessorIndexAt(int watchedIndex, double currentUT)
         {
             int first = ResolveWatchSuccessorIndex(watchedIndex);
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (first < 0 || first >= committed.Count || committed[first] == null || double.IsNaN(currentUT))
                 return first;
             if (!(committed[first].EndUT < currentUT))
@@ -163,6 +168,7 @@ namespace Parsek
             int version = RecordingStore.StateVersion;
             string guid = CurrentWatchedIdentityGuid();
             if (watchedIndex == watchSuccessorWalkWatched && version == watchSuccessorWalkVersion
+                && ReferenceEquals(watchSuccessorWalkShips, PlaybackRows.ShipRowsKey)
                 && string.Equals(guid, watchSuccessorWalkGuid, StringComparison.Ordinal)
                 && currentUT > watchSuccessorWalkFromUT && !(currentUT > watchSuccessorWalkToUT))
                 return watchSuccessorWalkIndex;
@@ -183,6 +189,7 @@ namespace Parsek
             }
             watchSuccessorWalkWatched = watchedIndex;
             watchSuccessorWalkVersion = version;
+            watchSuccessorWalkShips = PlaybackRows.ShipRowsKey;
             watchSuccessorWalkGuid = guid;
             watchSuccessorWalkFromUT = fromUT;
             watchSuccessorWalkToUT = committed[at].EndUT < currentUT ? double.PositiveInfinity : committed[at].EndUT;
@@ -199,7 +206,7 @@ namespace Parsek
         /// </summary>
         internal bool IsWatchSuccessorWarpExemptSlot(int index, int watchedIndex, double currentUT)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null)
                 return false;
             // A Profile jump's follow hands the watch to the row's side at each separation
@@ -224,12 +231,13 @@ namespace Parsek
         /// </summary>
         internal int ResolveControlSplitCarrierForWarp(int watchedIndex, double currentUT)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null
                 || double.IsNaN(currentUT))
                 return -1;
             int version = RecordingStore.StateVersion;
             if (watchedIndex == controlSplitCarrierWatched && version == controlSplitCarrierVersion
+                && ReferenceEquals(controlSplitCarrierShips, PlaybackRows.ShipRowsKey)
                 && currentUT == controlSplitCarrierUT)
                 return controlSplitCarrierIndex;
             var scenario = ParsekScenario.Instance;
@@ -239,7 +247,8 @@ namespace Parsek
             // The watch's follow stands down for these (WatchModeController.ControlSplitStandDownReason),
             // so the carrier is not the watch's next ship and keeps the ordinary warp hide.
             Recording watchedRec = committed[watchedIndex];
-            if (carrier >= 0 && (GhostPlaybackEngine.ShouldLoopPlayback(watchedRec) || RewatchHooks.CallIsJumpFollowActive()
+            if (carrier >= 0 && (watchedRec.ShipRowOf != null
+                    || GhostPlaybackEngine.ShouldLoopPlayback(watchedRec) || RewatchHooks.CallIsJumpFollowActive()
                     || (engine != null && engine.TryResolveUnitMemberPlaybackUT(
                         watchedIndex, currentUT, watchedRec.StartUT, watchedRec.EndUT, out _))))
                 carrier = -1;
@@ -249,6 +258,7 @@ namespace Parsek
                     watchedIndex, committed[watchedIndex].RecordingId, carrier, currentUT));
             controlSplitCarrierWatched = watchedIndex;
             controlSplitCarrierVersion = version;
+            controlSplitCarrierShips = PlaybackRows.ShipRowsKey;
             controlSplitCarrierUT = currentUT;
             controlSplitCarrierIndex = carrier;
             return carrier;

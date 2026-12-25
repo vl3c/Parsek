@@ -600,6 +600,18 @@ namespace Parsek
             return drawn;
         }
 
+        // Frames along the station's orbit belong to no section of the recording: the ship is drawn on its own path first,
+        // whatever that is there (samples or a coast), and is taken towards the live station from it.
+        private void GuideAlongTheOrbit(
+            int i, IPlaybackTrajectory traj, GhostPlaybackState state, in LoopStationApproachFrame frame)
+        {
+            if (!(positioner is IStationApproachPositioner sap)
+                || !sap.TryBlendReanchoredStationApproach(i, traj, state, frame, out StationApproachMeasure measure))
+                return;
+            stationApproachDrawMeasured = true;
+            stationApproachDrawMeasure = measure;
+        }
+
         /// <summary>
         /// After the carrier's render: reads the ghost against the live station (the positioner's
         /// own measure on a live frame, a separate read on a lead frame), marks a station lost
@@ -608,12 +620,14 @@ namespace Parsek
         /// </summary>
         private void ObserveStationApproachAfterRender(
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
-            double spanLoopUT, in LoopStationApproachFrame frame, GhostPlaybackState state)
+            double spanLoopUT, in LoopStationApproachFrame frame, GhostPlaybackState state, bool rendered)
         {
             LoopStationApproachPlan plan = unit.StationApproachOf(i);
             if (plan == null
                 || !stationApproachRuntime.TryGetValue(StationApproachKey(traj, plan), out StationApproachRuntime rt))
                 return;
+            if (rendered && frame.FramesAlongOrbit && frame.IsLiveStretch && !rt.StationLost)
+                GuideAlongTheOrbit(i, traj, state, frame);
 
             bool measured = false;
             StationApproachMeasure measure = default;
@@ -628,7 +642,10 @@ namespace Parsek
                 measured = true;
             }
 
-            if (frame.IsLiveStretch && stationApproachDrawMeasured && !measure.StationLive && !rt.StationLost)
+            // Lost for the rest of the cycle only when the station itself is gone: a pose that could not be read on one
+            // frame is read again on the next.
+            if (frame.IsLiveStretch && stationApproachDrawMeasured && !measure.StationLive && !rt.StationLost
+                && !IsStationLiveThisFrame(plan, ctx.currentUT))
             {
                 rt.StationLost = true;
                 ParsekLog.Info(LoopStationAnchor.Tag,
@@ -823,7 +840,7 @@ namespace Parsek
             {
                 EndStationApproachDraw();
             }
-            ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, frame, state);
+            ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, frame, state, rendered: true);
             return drawn;
         }
 
