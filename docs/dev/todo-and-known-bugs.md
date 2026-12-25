@@ -22,6 +22,26 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-ENDS-IN-SECTION-TAIL-HOLE~~: a Mission Rewatch ended by itself just after the first probe came off its ship [FILED from the owner's rewatch of 2026-12-25 and FIXED 2026-12-26 (1.0.6); rewatch and ghosts, high]
+
+- What the player saw: the camera followed the probe that had just separated, and the rewatch ended with the ship and the other probes still flying. Log on his PC: `logs/2026-12-25_2328_jool-moons-rewatch-green-ghosts`.
+- Cause: a section recorded beside the ship ends a few physics ticks after its last sample (0.04 s there; the longest in that flight is 1 s, on a coast sampled every 3 s). For a part that came off a ship (debris, or a probe: any recording with a parent anchor) one frame in that hole read as missing coverage, retired the ghost (`relative-and-body-fixed-frames-out-of-range`) and ended the watch, and the lost watch was not held because the watched recording was itself the one still flying.
+- **Fix 1, the ghost:** such a frame is a section seam now (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, as other ships had since GHOST-TAIL-LEFTOVERS), drawn in flight, on the map and at the Space Center. With no sample to draw towards the ghost carries on along its last stretch for one of the section's own sample intervals, 0.5 to 3 s; towards a next sample the bound stays 0.5 s. A longer hole still hides it.
+- **Fix 2, the rewatch:** a watch lost while the watched recording itself still covers the clock is held like one whose ship flies on in another recording: the camera goes back to it, and the end runs only when that fails for 5 s (`RewatchSession.LostWatch.cs`).
+- Tests: `ParentAnchoredSectionSeamTests` (`HoleInsideTheSectionsTail_*`, `LongHoleInsideTheSectionsTail_StillRetires`, `..._CarryOnBound_*`), `MissionRewatchNextShipTests.LostWatch_TheWatchedRecordingStillFlies_*`, in-game `SectionTailHole` (lane SGH-3, green 2026-12-25_2224).
+
+---
+
+## ~~GHOST-INDICATORLIGHTS-LED-NOT-MODELLED~~: with the IndicatorLights mod every lamp of a replayed ship was bright green [REOPENED by the owner 2026-12-25 and FIXED 2026-12-26 (1.0.6); ghosts with mods, medium; unit tests only]
+
+- What the player saw: green squares and dots on many parts of the probes. The mod's lamp models carry a pure green placeholder that its modules overwrite each frame; a ghost runs no modules.
+- **Fix:** the ghost's lamps get the colour the mod gives them for the part's saved state (`IndicatorLampColors`, `GhostVisualBuilder.IndicatorLamps.cs`): battery charge, resource flow, reaction wheel, docking port, crew by profession, science held, the lamp the player switched. A lamp whose state the recording does not hold is off. What it does and leaves out: `mod-compatibility-notes.md`, "IndicatorLights lamps on ghosts".
+- Not Parsek's, seen in the VAB the same day: a part held by the mouse shows the same green, because the stock editor writes its highlight over the mod's colour, and with ReStock some lamps sit off the part's model.
+- Older text: `done/todo-and-known-bugs-v13.md` (a PicoPort's lamp, out of scope then).
+- Tests: `GhostIndicatorLampTests`.
+
+---
+
 ## ~~LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS~~: a looped flight whose probes come off the carrier round the Sun missed every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool) and FIXED 2026-12-25 (1.0.6); mission loops, high; LIVE-PROVEN by FFL-97 `2026-12-25_1938`]
 
 - What the player saw: a launch every 3.67 million seconds whatever the planets did, a jump at the edge of Kerbin's space (17 to 314 spheres of Kerbin) and of Jool's, and no probe at its moon: Laythe 1.7 to 14.5 of its spheres away, Vall 7 to 35, Bop 46 to 206, Pol 221 to 344. One probe alone failed like all four together.
@@ -1218,7 +1238,7 @@ Between that recording's leaf check line and the next one's there is no file rea
 ## ~~GHOST-TAIL-LEFTOVERS: places where a ghost could still vanish for a moment past a section's last sample~~ DONE 2026-12-24 (filed 2026-12-23 with GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL; ghosts, map, low)
 
 - The end of a recording, and a section followed by an orbit-only one: with no sample to draw towards, `DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam` carries the ghost on along the section's last stretch, for at most the 0.5 s the seam rule already allows.
-- The map icon and the Space Center ask the same rule now (`RelativeEdgeSeamSamples`, read by `GhostMapPlacementResolver.Plan` and `ParsekKSC.SelectKscInterpolationFrames`). A longer hole still hides the ghost. Debris and probes recorded beside their parent keep their own rule (`IsOnAuthoredSectionSeam`).
+- The map icon and the Space Center ask the same rule now (`RelativeEdgeSeamSamples`, read by `GhostMapPlacementResolver.Plan` and `ParsekKSC.SelectKscInterpolationFrames`). A longer hole still hides the ghost. Debris and probes recorded beside their parent kept their own rule until REWATCH-ENDS-IN-SECTION-TAIL-HOLE.
 - Tests: `ParentAnchoredSectionSeamTests` (the three `..._CarriesOnAlongTheLastStretch`, `MapIcon_IsPlacedAcrossTheSeam...`, `SpaceCenter_DrawsAForeignAnchoredSectionAcrossTheSeam` cells). No flight of its own: MRW-23 flies the flight-scene half.
 
 ---

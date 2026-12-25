@@ -18,8 +18,8 @@ Not released yet.
   chase, fly-by and path cameras. (CAMERA-TOOLS-IN-WATCH)
 - **A rewatch's `>>>` warp starts at full speed and stops 5 s before the moment,** 30 s before a
   touchdown or dock; only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
-- **A rewatch no longer ends when you warp over an undock,** and the camera stays with the ship when
-  a kerbal or a piece without controls leaves it. (REWATCH-ENDS-AT-A-WARPED-UNDOCK)
+- **A rewatch no longer ends when a probe separates or you warp over an undock,** and the camera
+  stays with the ship when a kerbal or a dropped piece leaves it. (REWATCH-ENDS-AT-A-WARPED-UNDOCK)
 - **The watch camera no longer jumps or turns by itself** when a stage drops, you reach a planet or
   moon, switch ships, or change between Free and Horizon. (WATCH-PIVOT-JUMPS-AT-STAGING)
 - **The map keeps your zoom while you watch,** also when the ship leaves for another planet or moon
@@ -82,6 +82,8 @@ Not released yet.
 
 ### Other mods
 
+- **With IndicatorLights, a replayed ship's lamps show their part's real colour,** or are off, no
+  longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **Kerbal Engineer's "Switch to Target" button works like a switch on the map:** it keeps your
   recording and is blocked in a Re-Fly and a Rewatch. (KER-SWITCH-TO-TARGET-SKIPS-GATES)
 - **With Waterfall, replayed engines and thrusters show their Waterfall plume,** the same one the
