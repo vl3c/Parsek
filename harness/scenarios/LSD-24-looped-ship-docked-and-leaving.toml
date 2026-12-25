@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # LSD-24: A LOOPED SHIP STANDS ON THE LIVE STATION'S PORT WHILE IT IS DOCKED AND LEAVES FROM THERE, IN A
 # FLIGHT RECORDED BEFORE THE STATION'S HALF OF AN UNDOCK CAME FIRST (todo
-# LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, points 2 and 3). AUTHORED 2026-12-24. Flown once, 2026-12-24_2318, red
-# by its own drive: see THE DRIVE.
+# LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, points 2 and 3). AUTHORED 2026-12-24. FLOWN GREEN
+# 2026-12-24_2359 (274 s). The first flight, 2026-12-24_2318, was red by its own drive: see THE DRIVE.
 #
 # WHAT IS NEW HERE. LSD-1's flight ends one second after its undock, and the routes end at their last dock,
 # so no lane sees a ship leave. Here it is docked for 40 s and flies for 15 s more.
@@ -35,7 +35,7 @@ tier = "operator"
 # =====================================================================================
 description = "LSD-24 a looped ship on the live station's port and leaving it (todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH): on minmus-station-recorded the loop is watched from the station through the approach, 40 docked seconds and the undock, whose stretch was recorded the wrong way round."
 instanceProfile = "stock-minimal"
-tags = ["LSD24", "missions", "loop", "docking", "station", "minmus", "pending-flight"]
+tags = ["LSD24", "missions", "loop", "docking", "station", "minmus", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-station-recorded"

@@ -88,12 +88,12 @@ tier = "operator"
 # +8475, 9.4 s past the last after-dock member.
 #
 # THE MAP AROUND THE DOCK (2026-12-24, todo FLIGHTS-OWED-BY-FINISHED-FIXES row
-# LOOPED-DOCK-LIVE-STATION; not green yet with it). A map dump and a picture 24 s before the
+# LOOPED-DOCK-LIVE-STATION; flown green 2026-12-25_0004, 292 s). A map dump and a picture 24 s before the
 # dock (the docking ship's own map vessel) and one 1.5 s after it, inside the 4.1 s in which the
 # recordings after the dock still play: the docked ship's map vessel is there with its icon hidden
 # (the live station has its own), and no marker takes its place. The flight's probe (58843aab, a
 # spent stage left in its own orbit at UT 691) plays to 8855.65, after the dock, so its icon stays:
-# two ghost map vessels, one icon hidden. First flown 2026-12-24_2330 with `protoGhosts=0`, which
+# two ghost map vessels, one icon hidden. The flight 2026-12-24_2330 asked for `protoGhosts=0`, which
 # forgot both; the dock (2.94 m) and the docked hold were right.
 # The icon's place on the station is read from the before picture and the dump.
 #
