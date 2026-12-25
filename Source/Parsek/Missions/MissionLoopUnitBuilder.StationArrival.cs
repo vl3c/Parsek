@@ -656,6 +656,12 @@ namespace Parsek
                 // Everything after the first stay there is turned as far as the station goes round.
                 approaches = AddDocksBack(approaches, request.TargetStation, request.TargetStation.Dock.UT, request, launch.LoiterCuts);
             }
+            else if (launch.Reaim?.MoonStations != null)
+            {
+                LaunchPlanRequest by = request;
+                by.Bodies = request.StationsAtMoons.Bodies;
+                approaches = ApproachesAt(DocksMetAtTheMoons(request, launch), by);
+            }
             MoonLaunchTiming timing = launch.ReaimSchedule?.MoonLaunch;
             MissionTrip trip = TripFromItsStation(request, timing);
             return trip == null ? approaches

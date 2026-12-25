@@ -61,12 +61,12 @@ namespace Parsek.Logistics
         /// </summary>
         private static void CountLaunchesAsChecked(Route route, in GhostPlaybackLogic.LoopUnit unit, double ut)
         {
-            List<HeldLaunch> held = route.HeldLaunches;
+            double tolerance = HeldLaunchTolerance(unit);
+            List<HeldLaunch> held = WithLeftOutLaunches(route.HeldLaunches, unit, ut, tolerance);
             route.ClearLaunchChecks(checkedUT: ut);
             if (held == null)
                 return;
             double newestUT = NewestLaunchUTAt(unit, ut);
-            double tolerance = HeldLaunchTolerance(unit);
             var kept = new List<HeldLaunch>();
             foreach (HeldLaunch entry in held)
             {
@@ -86,6 +86,22 @@ namespace Parsek.Logistics
             }
             if (kept.Count > 0)
                 route.HeldLaunches = kept;
+        }
+
+        // held, with the launches of the ships now drawn that would have missed a station: no ship left at one, checked or not.
+        private static List<HeldLaunch> WithLeftOutLaunches(
+            List<HeldLaunch> held, in GhostPlaybackLogic.LoopUnit unit, double ut, double tolerance)
+        {
+            long newest = NewestLaunchAt(unit, ut);
+            for (long cycle = Math.Max(0L, newest - (unit.Ships?.Count ?? 1) + 1L); cycle <= newest; cycle++)
+            {
+                double launchUT = unit.Launches.LaunchUT(cycle);
+                if (!unit.Launches.LeavesOut(cycle) || (held != null && held.Exists(h => Math.Abs(h.LaunchUT - launchUT) <= tolerance)))
+                    continue;
+                held = new List<HeldLaunch>(held ?? new List<HeldLaunch>()) { new HeldLaunch { LaunchUT = launchUT, NotSent = true } };
+                held.Sort((a, b) => a.LaunchUT.CompareTo(b.LaunchUT));
+            }
+            return held;
         }
 
         // The cycle that leaves at launchUT; the launch after the newest one may have left early.
@@ -215,14 +231,17 @@ namespace Parsek.Logistics
             bool lastWasHeld = route.HeldLaunches != null
                 && (run.Unit.Ships == null || !route.HeldLaunches[route.HeldLaunches.Count - 1].Passed);
             PassHeldLaunches(run, cycle);
-            if (!IsStillToFly(run, cycle))
+            // Also at a window "every Nth window" flies empty: its ship is not drawn either.
+            bool missesAStation = WouldMissAStation(run, cycle);
+            if (!missesAStation && !IsStillToFly(run, cycle))
                 return;
             ForgetHeldLaunch(run, launchUT);
-            if (KeepsForTheLastRun(run, cycle, launchUT))
+            if (missesAStation || KeepsForTheLastRun(run, cycle, launchUT))
             {
                 HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, NotSent = true });
                 ParsekLog.Info(Tag, $"LaunchCheck: route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} not sent: " +
-                    $"the route pauses after a run on its way launchUT={launchUT.ToString("R", IC)} " +
+                    (missesAStation ? "it would miss a station round one of the moons" : "the route pauses after a run on its way") +
+                    $" launchUT={launchUT.ToString("R", IC)} " +
                     $"at ut={currentUT.ToString("R", IC)}");
                 return;
             }
@@ -295,7 +314,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// False for a run that brings nothing and is not counted: its number has no ship
-        /// (<see cref="RouteLoopClock.HasShip"/>), or its ship was not sent (<see cref="HeldLaunch.NotSent"/>).
+        /// (<see cref="RouteLoopClock.HasShip"/>), its ship would miss a station (<see cref="RouteLoopClock.SendsShip"/>), or it
+        /// was not sent (<see cref="HeldLaunch.NotSent"/>).
         /// </summary>
         private static bool FliesLaunch(LoopRouteRun run, long cycle, double runUT)
         {
@@ -307,10 +327,16 @@ namespace Parsek.Logistics
                 double tolerance = HeldLaunchTolerance(run.Unit);
                 int index = held?.FindIndex(h => h.NotSent && Math.Abs(h.LaunchUT - launchUT) <= tolerance) ?? -1;
                 if (index < 0)
-                    return true;
-                HeldLaunch notSent = held[index];
-                notSent.Counted = true;
-                held[index] = notSent;
+                {
+                    if (RouteLoopClock.SendsShip(run.Unit, cycle))
+                        return true;
+                }
+                else
+                {
+                    HeldLaunch notSent = held[index];
+                    notSent.Counted = true;
+                    held[index] = notSent;
+                }
             }
             ParsekLog.VerboseRateLimited(Tag, "no-ship-" + run.Route.Id,
                 $"LoopRoute: route {ShortIdForLog(run.Route)} loopCycle={cycle.ToString(IC)} brings nothing: " +
@@ -412,7 +438,7 @@ namespace Parsek.Logistics
                 return;
             try
             {
-                route.NextLaunchHeld = IsStillToFly(run, cycle) && (KeepsForTheLastRun(run, cycle, launchUT)
+                route.NextLaunchHeld = WouldMissAStation(run, cycle) || IsStillToFly(run, cycle) && (KeepsForTheLastRun(run, cycle, launchUT)
                     || !JudgeLaunch(run, cycle, launchUT, env, out _).Eligible);
                 route.NextLaunchUT = launchUT;
             }
@@ -479,6 +505,9 @@ namespace Parsek.Logistics
             return held != null && held.Exists(h => Math.Abs(h.LaunchUT - launchUT) <= tolerance);
         }
 
+        private static bool WouldMissAStation(LoopRouteRun run, long cycle) =>
+            run.Unit.Launches.LeavesOut(cycle) && FirstStopAhead(run, cycle) >= 0;
+
         // False for a run the cursors have passed and for one "every Nth window" flies empty.
         private static bool IsStillToFly(LoopRouteRun run, long cycle)
         {
@@ -512,7 +541,7 @@ namespace Parsek.Logistics
             double tolerance = HeldLaunchTolerance(unit);
             for (; cycle <= last; cycle++)
             {
-                if (!RouteLoopClock.HasShip(unit, cycle))
+                if (!RouteLoopClock.SendsShip(unit, cycle))
                     continue;
                 double launchUT = unit.Launches.LaunchUT(cycle);
                 if (route.HeldLaunches == null
@@ -590,7 +619,7 @@ namespace Parsek.Logistics
                 int stop = FirstStopAhead(run, cycle);
                 double launchUT = run.Unit.Launches.LaunchUT(cycle);
                 int open = IndexOfOpenRun(route, cycle);
-                if (stop < 0 || (openOnly && open < 0) || !(launchUT <= leftBy + LaunchToleranceSeconds)
+                if (stop < 0 || run.Unit.Launches.LeavesOut(cycle) || (openOnly && open < 0) || !(launchUT <= leftBy + LaunchToleranceSeconds)
                     || run.Unit.Launches.EndUT(cycle) < ut - 1.0)
                     continue;
                 if (cycle != withoutCycle && IsStillToFly(run, cycle) && !IsHeldLaunch(route, run.Unit, launchUT))
