@@ -16,7 +16,7 @@ namespace Parsek
         /// for: a flight with a second station (its start) names neither or the other in the extraction. A loop whose
         /// station was moved or lost keeps its launches and arrives where the recording has the station
         /// (<see cref="StationsAsFlown"/>); a supply route is not timed to one that is not where the flight met it, and holds
-        /// (<see cref="KeepReading"/>). A flight that also comes down there past a station no turn over the ground follows
+        /// (<see cref="KeepReading"/>), except one that waits docked there (<see cref="TryReadAsRecorded"/>). A flight that also comes down there past a station no turn over the ground follows
         /// (<see cref="LeavesNoTurnToTheGround"/>) and every other flight are untouched. Changes the request, not the lists it was made with.
         /// </summary>
         private static void TimeToTheStationAtTheTarget(ref LaunchPlanRequest request)
@@ -31,7 +31,11 @@ namespace Parsek
             if (moon == null || !timed)
                 KeepReading(request, read);
             if (moon != null && !timed)
-                return;
+            {
+                if (!TryReadAsRecorded(ref request, ref read))
+                    return;
+                timed = true;
+            }
             if (timed && LeavesNoTurnToTheGround(request, read, out string why))
             {
                 if (!SuppressLogging)
@@ -74,10 +78,27 @@ namespace Parsek
         // flight docks with more than one, this one is what it is rebuilt by and holds for.
         private static void KeepReading(in LaunchPlanRequest request, in StationLockResult read)
         {
-            if (request.Settings.ReadsStationsAsFlown || request.StationLock.HaveMeeting)
+            if (request.Settings.ReadsStationsAsFlown || request.StationLock.HaveMeeting || read.AsRecorded)
                 return;
             StationLockMemo.Remember(request.Mission.Id, read);
             StationLoopCancel.ObserveRouteBacking(request.Mission, read, request.Committed);
+        }
+
+        // A supply route that waits docked there holds while the station is away, and goes on by the recorded one: a clock
+        // without the wait would take the ship docked there now ahead by the rest of it, and hand its cargo over that early.
+        private static bool TryReadAsRecorded(ref LaunchPlanRequest request, ref StationLockResult read)
+        {
+            if (request.Settings.ReadsStationsAsFlown || !read.LiveRead)
+                return false;
+            LaunchPlanRequest held = request;
+            held.Bodies = (IBodyInfo)StationsAsFlown.InPlaceOf(
+                request.Mission, request.Tree, request.ReadTrip ?? request.Trip, request.MemberWindowByIndex, request.Committed, request.Bodies);
+            held.StationLock = default(StationLockResult);
+            if (!TryReadStationAtTarget(held, out StationLockResult recorded) || recorded.Match.Class != StationOrbitClass.Match)
+                return false;
+            request.Bodies = held.Bodies;
+            read = recorded;
+            return true;
         }
 
         // The air and the ground turn about the planet's pole alone, so a flight that goes through both cannot follow a
