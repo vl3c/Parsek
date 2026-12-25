@@ -157,6 +157,55 @@ namespace Parsek.Tests
             Assert.False(Find(5, out _, out _, Own(0, 10)));
         }
 
+        private static TrackSection Sampled(ReferenceFrame frame, double from, double to, params double[] at)
+        {
+            var points = new List<TrajectoryPoint>();
+            foreach (double ut in at)
+                points.Add(new TrajectoryPoint { ut = ut, bodyName = "Duna" });
+            return new TrackSection
+            {
+                referenceFrame = frame, startUT = from, endUT = to, anchorRecordingId = frame == ReferenceFrame.Relative ? "a1" : null,
+                frames = points, bodyFixedFrames = frame == ReferenceFrame.Relative ? points : null,
+            };
+        }
+
+        // The shape of a recorded undock at Duna: a section one sample long, one whose last sample lies 3.5 s before its end, one sample more.
+        // catches: a ship on its own path that stands still for the 3.5 s and then steps 2.6 km, or that is drawn beside a far station
+        // for the first frame because one sample alone gives no speed.
+        [Theory]
+        [InlineData(1, 12.0, "10.04 13 16.5")]
+        [InlineData(1, 18.0, "16.5 20")]
+        [InlineData(1, 10.03, "9.9 10.04")]
+        [InlineData(2, 20.01, "20 20.04")]
+        [InlineData(3, 29.0, "20.04 25")] // nothing follows: its own, carried on
+        public void BeyondASectionsOwnSamples_TheNextOnesPlaceTheShip(int section, double ut, string samples)
+        {
+            var sections = new List<TrackSection>
+            {
+                Sampled(ReferenceFrame.Absolute, 0.0, 10.02, 0.0, 9.9),
+                Sampled(ReferenceFrame.Relative, 10.02, 20.0, 10.04, 13.0, 16.5),
+                Sampled(ReferenceFrame.Relative, 20.0, 20.02, 20.0),
+                Sampled(ReferenceFrame.Relative, 20.02, 30.0, 20.04, 25.0),
+            };
+            Assert.Equal(samples, Uts(StationLeaveBlend.OwnSamplesAt(sections, section, ut, new List<TrajectoryPoint>())));
+        }
+
+        [Fact]
+        public void ASingleSampleWithNothingBefore_TakesTheOneAfter_AndAloneIsNoPath()
+        {
+            var sections = new List<TrackSection>
+            {
+                Sampled(ReferenceFrame.Relative, 5.0, 5.02, 5.01), Sampled(ReferenceFrame.Relative, 5.02, 9.0, 5.03, 9.0),
+            };
+            var pair = new List<TrajectoryPoint>();
+            Assert.Equal("5.01 5.03", Uts(StationLeaveBlend.OwnSamplesAt(sections, 0, 5.0, pair)));
+            sections.RemoveAt(1);
+            Assert.Null(StationLeaveBlend.OwnSamplesAt(sections, 0, 5.0, pair));
+        }
+
+        private static string Uts(List<TrajectoryPoint> samples)
+            => string.Join(" ", samples.ConvertAll(p => p.ut.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
         [Fact]
         public void TheWeight_FallsFromTheStationToTheOwnPath()
         {
