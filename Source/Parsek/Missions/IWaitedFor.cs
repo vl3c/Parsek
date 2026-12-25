@@ -18,9 +18,12 @@ namespace Parsek
         /// <summary>How fast it goes round where it is fastest, as a share of its mean rate.</summary>
         double FastestShareOfItsRate { get; }
 
-        /// <summary>The fewest laps the waiting ship must gain on it in a lap of its own for the search of the moment to
-        /// leave to settle.</summary>
+        /// <summary>The fewest laps the waiting ship must gain on it in a lap of its own.</summary>
         double LeastLapsGained { get; }
+
+        /// <summary>From how many on the search for the moment to leave settles by itself. Below that the two swing past
+        /// each other more than once before one is gone by.</summary>
+        double LapsGainedToSettle { get; }
 
         /// <summary>The moon, whose own part of the flight may turn by an angle of its own; null for a station.</summary>
         string MoonName { get; }

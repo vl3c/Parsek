@@ -122,6 +122,23 @@ namespace Parsek.Tests.LoopRules
         private uint First => Pid(60e3);
         private uint Second => Pid(300e3);
 
+        // Two stations a few kilometres apart in height come by each other once in many laps, and a stretched one swings ahead
+        // and back meanwhile.
+        // catches: a search that never settles there, or ends at the wrong one of several meetings.
+        [Theory]
+        [InlineData(4e3, 0.0)]
+        [InlineData(4e3, 0.01)]
+        [InlineData(-4e3, 0.01)]
+        [InlineData(12e3, 0.01)]
+        public void TwoStationsNearlyTogether_AreMetTooAfterALongWait(double higher, double stretch)
+        {
+            LoopFlight l = Played(false, Pad, Stop.Station("A", "Duna", 200e3, 0.0), Stop.Station("B", "Duna", 200e3 + higher, 0.0, stretch));
+            WaitsForBoth(l);
+            AuditResult audit = Audit(l, 6);
+            Fits(audit);
+            Assert.True(audit.Launches.Max(a => l.Unit.ArrivalTurnSource.SecondWait.Seconds(a.Cycle)) > world.Bodies.RotationPeriod("Duna"));
+        }
+
         // A stay in samples has no orbit of its own to go on round.
         [Fact]
         public void AStayRecordedInSamples_WaitsForTheSecondStationToo()
@@ -213,7 +230,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("the second one tilted", "no turn about the pole follows the second station")]
         [InlineData("the first one tilted", "no turn about the pole follows the first station")]
         [InlineData("the first one stretched", "stretched or tilted")]
-        [InlineData("the second one stretched, nearly together", "go round nearly together")]
+        [InlineData("both on one orbit", "nearly together")]
         [InlineData("back to the first one", "comes back to the first station")]
         public void WhereThatDoesNotFit_TheFirstStationIsMetAlone_AndTheLogSaysWhy(string which, string why)
         {
@@ -222,7 +239,7 @@ namespace Parsek.Tests.LoopRules
                 : which == "the first one tilted" ? new[] { Pad, Stop.Station("A", "Duna", 60e3, 15.0), Stop.Station("B", "Duna", 300e3, 0.0) }
                 : which == "the first one stretched" ? new[] { Pad, Stop.Orbit("Duna", 80e3), Stop.Station("A", "Duna", 300e3, 0.0, 0.022), At("B", "Duna", 600e3) }
                 : which == "back to the first one" ? new[] { Pad, At("A", "Duna", 60e3), At("B", "Duna", 300e3), Stop.Again("A") }
-                : new[] { Pad, At("A", "Duna", 200e3), Stop.Station("B", "Duna", 204e3, 0.0, 0.02) });
+                : new[] { Pad, At("A", "Duna", 200e3), At("B", "Duna", 200e3) });
             foreach (string s in log.Where(s => s.Contains("goes on from") || s.Contains("landing turn")).Distinct().Take(6))
                 output.WriteLine(s);
             Assert.Null(l.Unit.ReaimPlan?.NextStation);

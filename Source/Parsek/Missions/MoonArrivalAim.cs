@@ -57,6 +57,7 @@ namespace Parsek
 
         // Some launches would find no moment to leave at from a ship that comes by the moon's path less than once in a lap of it.
         public double LeastLapsGained => FastestShareOfItsRate;
+        public double LapsGainedToSettle => 0.0;
 
         /// <summary>1 where the moon goes round with the planet's spin axis, -1 against it.</summary>
         public int Direction => direction;

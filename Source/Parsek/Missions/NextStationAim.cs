@@ -30,7 +30,9 @@ namespace Parsek
         public int Direction => station.Lap.Direction;
         public double FastestShareOfItsRate
             => (1.0 + eccentricity) * (1.0 + eccentricity) / Math.Pow(1.0 - eccentricity * eccentricity, 1.5);
-        public double LeastLapsGained => SettlesByHalf * (FastestShareOfItsRate - 1.0);
+        public double LapsGainedToSettle => SettlesByHalf * (FastestShareOfItsRate - 1.0);
+        // How long that may take is for the room before the next launch to say.
+        public double LeastLapsGained => 1e-6;
         public string MoonName => null;
 
         private double LateDegrees => station.LateSeconds / LapSeconds * 360.0;

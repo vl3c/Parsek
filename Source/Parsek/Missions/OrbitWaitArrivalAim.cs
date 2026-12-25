@@ -297,6 +297,8 @@ namespace Parsek
             double earliest, double arrivalShiftSeconds, double pathDeg, out double seconds, out double furtherDeg)
         {
             double rate = 2.0 * Math.PI / moon.LapSeconds * moon.Direction, part = 0.0;
+            if (LapsGainedOn(moon, orbit.Rate) < moon.LapsGainedToSettle)
+                return TryWaitUntilItComesBy(earliest, orbit.Rate - rate, Further, out seconds, out furtherDeg);
             seconds = earliest;
             furtherDeg = Further(earliest);
             for (int i = 0; i < Settlings; i++)
@@ -313,6 +315,50 @@ namespace Parsek
 
             double Further(double wait) => Math.IEEERemainder(
                 moon.PathDegrees((arrivalShiftSeconds + wait) / moon.LapSeconds % 1.0 * 360.0) - pathDeg, 360.0);
+        }
+
+        // How closely the moment is looked at where the two swing past each other several times before one is gone by.
+        private const int LooksPerLap = 24;
+
+        // The same for one that goes round so nearly with the ship that it swings ahead and back by more in a lap than the ship
+        // gains on it: the first moment after `earliest` at which the two are together, looked for from where the swing can
+        // bring them there. `gainRate` is what the ship gains, in radians a second about the planet's axis.
+        private bool TryWaitUntilItComesBy(
+            double earliest, double gainRate, Func<double, double> furtherAt, out double seconds, out double furtherDeg)
+        {
+            double swing = 2.0 * moon.LapsGainedToSettle, step = moon.LapSeconds / LooksPerLap;
+            double from = earliest, behind = Behind(from);
+            if (behind < 0.0)
+                behind += 2.0 * Math.PI;
+            from += Math.Max(0.0, (behind - swing) / Math.Abs(gainRate));
+            double last = from + 2.0 * swing / Math.Abs(gainRate) + moon.LapSeconds;
+            seconds = furtherDeg = double.NaN;
+            behind = Behind(from);
+            for (double to = from + step; to < last + step; from = to, to += step)
+            {
+                double then = Behind(to);
+                // Together, and not half a lap apart.
+                if (behind >= 0.0 && then <= 0.0 && behind - then < Math.PI)
+                {
+                    for (int i = 0; i < Settlings; i++)
+                    {
+                        double half = 0.5 * (from + to);
+                        if (Behind(half) > 0.0)
+                            from = half;
+                        else
+                            to = half;
+                    }
+                    seconds = to;
+                    furtherDeg = furtherAt(to);
+                    return true;
+                }
+                behind = then;
+            }
+            return false;
+
+            // How far the ship has yet to gain, in (-pi, pi].
+            double Behind(double wait) => Math.IEEERemainder(
+                (furtherAt(wait) * Degree - orbit.TurnAfter(wait)) * Math.Sign(gainRate), 2.0 * Math.PI);
         }
 
         // ------------------------------------------------------------------ what the re-aim code asks
