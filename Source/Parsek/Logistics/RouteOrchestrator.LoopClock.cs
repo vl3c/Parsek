@@ -320,6 +320,12 @@ namespace Parsek.Logistics
             }
             int every = Math.Max(1, RouteLoopClock.ResolveResidualCadence(
                 RouteLoopClock.DeriveWindowBasis(unit), cadenceMultiplier));
+            if (every > 1 && unit.ReaimPlan?.SkipsMissedStations == true)
+            {
+                // Some of the launches it would take are left out, and those between are not all sent.
+                unit.Launches.CountSent(every, out typicalSeconds, out longestSeconds);
+                return true;
+            }
             typicalSeconds *= every;
             longestSeconds *= every;
             return true;

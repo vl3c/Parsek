@@ -671,22 +671,16 @@ namespace Parsek
                     OriginRead = originRead,
                 };
                 request.StationsAtMoons = ReadStationsAtMoons(request);
-                LaunchPlanRequest asExtracted = request;
-                TimeToTheStationAtTheTarget(ref request);
-                // Which way the launches are timed: LaunchMethods, one row per way.
+                LaunchPlanRequest read = request;
                 LaunchPlan asRecorded = launch;
-                // Where one of two stations is met, the last one is: the wait docked at the first only takes a flight
-                // that would meet neither.
-                bool toTheLast = DocksAtItsMoonToo(request)
-                    && MeetsThePlaceAtItsMoon(LaunchPlanner.Choose(LaunchMethods, asExtracted, asRecorded, false));
-                if (request.MoonPastTheStation != null)
-                    StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
-                if (!toTheLast)
-                    launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
-                if (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch)))
+                ChooseLaunches(ref request, mission, asRecorded, out launch);
+                if (request.StationsAtMoons?.AreNeverTogether == true)
                 {
-                    request = asExtracted;
-                    launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
+                    // One that comes back may change that.
+                    StationLockMemo.RememberDocks(mission.Id, request.StationsAtMoons.Docks);
+                    request = read;
+                    request.StationsAtMoons = null;
+                    ChooseLaunches(ref request, mission, asRecorded, out launch);
                 }
                 HoldByMoonStations(request, launch);
             }
@@ -861,6 +855,27 @@ namespace Parsek
                 stationLock, readTrip, trip);
 
             return true;
+        }
+
+        // Which way the launches are timed: LaunchMethods, one row per way.
+        private static void ChooseLaunches(ref LaunchPlanRequest request, Mission mission, LaunchPlan asRecorded, out LaunchPlan launch)
+        {
+            launch = asRecorded;
+            LaunchPlanRequest asExtracted = request;
+            TimeToTheStationAtTheTarget(ref request);
+            // Where one of two stations is met, the last one is: the wait docked at the first only takes a flight
+            // that would meet neither.
+            bool toTheLast = DocksAtItsMoonToo(request)
+                && MeetsThePlaceAtItsMoon(LaunchPlanner.Choose(LaunchMethods, asExtracted, asRecorded, false));
+            if (request.MoonPastTheStation != null)
+                StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
+            if (!toTheLast)
+                launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
+            if (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch)))
+            {
+                request = asExtracted;
+                launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
+            }
         }
 
         /// <summary>

@@ -245,7 +245,7 @@ namespace Parsek.Reaim
             return h;
         }
 
-        private static ulong Mix(ulong h, ulong value)
+        internal static ulong Mix(ulong h, ulong value)
         {
             for (int i = 0; i < 8; i++)
             {

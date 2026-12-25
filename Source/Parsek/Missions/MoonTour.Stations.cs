@@ -218,19 +218,29 @@ namespace Parsek
         // Past the widest angle an edge may have the coast itself could only take back a little.
         private const double EdgeRoom = 1.2;
 
+        /// <summary>Whether every station is at its recorded meetings then, whatever the path is turned by. Pure.</summary>
+        internal bool StationsAreInPlace(double offsetSeconds)
+        {
+            for (int i = 0; i < Moons.Count; i++)
+                if (Moons[i].Clock != null && !Moons[i].Clock.IsMet(offsetSeconds))
+                    return false;
+            return true;
+        }
+
         /// <summary>Whether every station is in its place on a flight launched <paramref name="offsetSeconds"/>
         /// after the recorded one, on a path turned by <paramref name="pathTurn"/>, and the coasts may make up
         /// for the angles. Pure.</summary>
         internal bool StationsAreMet(double offsetSeconds, double pathTurn, int price)
+            // The angles first: they rule out most steps, and the meetings cost more to read.
+            => StationAnglesFit(offsetSeconds, pathTurn, price) && StationsAreInPlace(offsetSeconds);
+
+        /// <summary>Whether the coasts may make up for the angle between the path and the part at each station. Pure.</summary>
+        internal bool StationAnglesFit(double offsetSeconds, double pathTurn, int price)
         {
             double widest = EdgeRoom * (price == Prices - 1 ? DearestEdgeStep : MoonBend.MaxEdgeStep);
-            // The angles of all of them first: they rule out most steps, and the meetings cost more to read.
             for (int i = 0; i < Moons.Count; i++)
                 if (Moons[i].Clock != null
                     && 2.0 * Math.Abs(Math.Sin((Moons[i].Clock.TurnAt(offsetSeconds) - pathTurn) / 2.0)) > widest)
-                    return false;
-            for (int i = 0; i < Moons.Count; i++)
-                if (Moons[i].Clock != null && !Moons[i].Clock.IsMet(offsetSeconds))
                     return false;
             return true;
         }

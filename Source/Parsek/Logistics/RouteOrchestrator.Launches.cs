@@ -231,10 +231,11 @@ namespace Parsek.Logistics
             bool lastWasHeld = route.HeldLaunches != null
                 && (run.Unit.Ships == null || !route.HeldLaunches[route.HeldLaunches.Count - 1].Passed);
             PassHeldLaunches(run, cycle);
-            if (!IsStillToFly(run, cycle))
+            // Also at a window "every Nth window" flies empty: its ship is not drawn either.
+            bool missesAStation = WouldMissAStation(run, cycle);
+            if (!missesAStation && !IsStillToFly(run, cycle))
                 return;
             ForgetHeldLaunch(run, launchUT);
-            bool missesAStation = run.Unit.Launches.LeavesOut(cycle);
             if (missesAStation || KeepsForTheLastRun(run, cycle, launchUT))
             {
                 HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, NotSent = true });
@@ -437,7 +438,7 @@ namespace Parsek.Logistics
                 return;
             try
             {
-                route.NextLaunchHeld = IsStillToFly(run, cycle) && (run.Unit.Launches.LeavesOut(cycle) || KeepsForTheLastRun(run, cycle, launchUT)
+                route.NextLaunchHeld = WouldMissAStation(run, cycle) || IsStillToFly(run, cycle) && (KeepsForTheLastRun(run, cycle, launchUT)
                     || !JudgeLaunch(run, cycle, launchUT, env, out _).Eligible);
                 route.NextLaunchUT = launchUT;
             }
@@ -503,6 +504,9 @@ namespace Parsek.Logistics
             double tolerance = HeldLaunchTolerance(unit);
             return held != null && held.Exists(h => Math.Abs(h.LaunchUT - launchUT) <= tolerance);
         }
+
+        private static bool WouldMissAStation(LoopRouteRun run, long cycle) =>
+            run.Unit.Launches.LeavesOut(cycle) && FirstStopAhead(run, cycle) >= 0;
 
         // False for a run the cursors have passed and for one "every Nth window" flies empty.
         private static bool IsStillToFly(LoopRouteRun run, long cycle)

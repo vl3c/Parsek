@@ -62,6 +62,14 @@ namespace Parsek
         private static readonly Dictionary<(ulong Digest, int Price, long Step), Moment> asked =
             new Dictionary<(ulong Digest, int Price, long Step), Moment>();
         private const int MomentsKept = 65536;
+        // The answers of the windows asked so far with stations, likewise: one that finds none in place has looked at every
+        // moment there is. And whether a flight's stations are ever in place together.
+        private static readonly Dictionary<(ulong Digest, double Arrives), List<Meeting>> met =
+            new Dictionary<(ulong Digest, double Arrives), List<Meeting>>();
+        private static readonly Dictionary<(ulong Digest, double Window), bool> everMet =
+            new Dictionary<(ulong Digest, double Window), bool>();
+        private const int AnswersKeptOfAll = 4096;
+        private readonly ulong digestOfAll;
 
         /// <summary>The flight timed to some of its stations.</summary>
         private sealed class Way
@@ -114,6 +122,7 @@ namespace Parsek
             recordedAt = new Vector3d[bends.All.Count];
             for (int b = 0; b < recordedAt.Length; b++)
                 tour.Find(bends.All[b].Moon).Orbit.GetStateAtUT(bends.All[b].CrossingUT, out recordedAt[b], out _);
+            digestOfAll = ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, withinSeconds);
             foreach (Way way in ways)
             {
                 ulong digest = ReaimWindowDigest.OffsetBasis;
@@ -123,6 +132,9 @@ namespace Parsek
                     digest = Mix(digest, bend.Moon, bend.Numbers());
                 foreach (double number in StationNumbers(way.Tour))
                     digest = ReaimWindowDigest.Mix(digest, number);
+                digestOfAll = ReaimWindowDigest.Mix(digestOfAll, digest);
+                foreach (int station in way.Stations)
+                    digestOfAll = ReaimWindowDigest.Mix(digestOfAll, station);
                 way.Beats.Add(new Beat
                 {
                     StepSeconds = stepSeconds, LongestWaitSeconds = Math.Min(LongestWaitLaps * lapSeconds, withinSeconds), Digest = digest,
@@ -256,13 +268,25 @@ namespace Parsek
             return meeting == null ? Math.Min(waitUnaimed(arrivalShiftSeconds), withinSeconds - stepSeconds) : meeting.WaitSeconds;
         }
 
-        /// <summary>Whether a window of the next <paramref name="seconds"/> finds every station in place.</summary>
-        internal bool FindsAllStationsWithin(double seconds)
+        // Fewer than so many windows with every station in place are none to fly by.
+        private const int FewestWindows = 2;
+
+        /// <summary>Whether windows within <paramref name="seconds"/> after the recorded flight, one every
+        /// <paramref name="windowSeconds"/>, find every station in place. It asks the geometry alone and not the launches of
+        /// this unit, so every ship of a flight, and every build of it, gets the same answer.</summary>
+        internal bool FindsAllStationsWithin(double seconds, double windowSeconds)
         {
-            for (double shift = 0.0; StationsNotMet.Count == 0 && shift <= seconds; shift += cadenceSeconds)
-                if (Of(firstOffsetSeconds + shift).Way?.Stations.Count == StationsMet.Count)
-                    return true;
-            return false;
+            // Two stations round one moon can each be met, but by no one turn.
+            if (StationsNotMet.Count > 0 || ways[0].Stations.Count < StationsMet.Count || !(windowSeconds > 0.0))
+                return false;
+            if (everMet.TryGetValue((digestOfAll, windowSeconds), out bool known))
+                return known;
+            int found = 0;
+            for (double shift = windowSeconds; found < FewestWindows && shift <= seconds; shift += windowSeconds)
+                found += MeetingsIn(ways[0], shift).Count > 0 ? 1 : 0;
+            if (everMet.Count >= AnswersKeptOfAll)
+                everMet.Clear();
+            return everMet[(digestOfAll, windowSeconds)] = found >= FewestWindows;
         }
 
         /// <summary>The stations by their pid, with their numbers; null for a flight with none.</summary>
@@ -298,12 +322,13 @@ namespace Parsek
             internal MoonBend.Aim[][] Aims;
         }
 
+        // For a moment at which the stations are in place.
         private MoonBend.Aim[] AimsAt(Moment moment, int k, Way way, double offsetSeconds, int price)
         {
             if (!moment.Tried[k])
             {
                 moment.Tried[k] = true;
-                if (!way.Tour.MeetsStations || way.Tour.StationsAreMet(offsetSeconds, moment.Turns[k] * Degree, price))
+                if (!way.Tour.MeetsStations || way.Tour.StationAnglesFit(offsetSeconds, moment.Turns[k] * Degree, price))
                     moment.Aims[k] = way.Tour.AimAll(bends, offsetSeconds, moment.Turns[k] * Degree, price);
             }
             return moment.Aims[k];
@@ -336,15 +361,23 @@ namespace Parsek
         // By turn, for the lowest price that has any, with as many stations in place as there can be.
         private List<Meeting> MeetingsIn(double arrives)
         {
-            foreach (Way way in ways)
-            {
-                List<Meeting> found = MeetingsIn(way, arrives, 0.0, Math.Min(lapSeconds, withinSeconds));
-                if (found.Count == 0)
-                    found = MeetingsIn(way, arrives, lapSeconds, withinSeconds);
-                if (found.Count > 0)
-                    return found;
-            }
-            return new List<Meeting>();
+            bool isKept = ways.Count > 1;
+            if (isKept && met.TryGetValue((digestOfAll, arrives), out List<Meeting> known))
+                return known;
+            var found = new List<Meeting>();
+            for (int i = 0; i < ways.Count && found.Count == 0; i++)
+                found = MeetingsIn(ways[i], arrives);
+            if (!isKept)
+                return found;
+            if (met.Count >= AnswersKeptOfAll)
+                met.Clear();
+            return met[(digestOfAll, arrives)] = found;
+        }
+
+        private List<Meeting> MeetingsIn(Way way, double arrives)
+        {
+            List<Meeting> found = MeetingsIn(way, arrives, 0.0, Math.Min(lapSeconds, withinSeconds));
+            return found.Count > 0 ? found : MeetingsIn(way, arrives, lapSeconds, withinSeconds);
         }
 
         private static ulong Mix(ulong digest, string moon, double[] numbers)
@@ -355,7 +388,12 @@ namespace Parsek
             return digest;
         }
 
-        internal static void ForgetMomentsForTesting() => asked.Clear();
+        internal static void ForgetMomentsForTesting()
+        {
+            asked.Clear();
+            met.Clear();
+            everMet.Clear();
+        }
 
         internal static int MomentsKeptForTesting => asked.Count;
 
@@ -371,6 +409,11 @@ namespace Parsek
                     moments.Add((wait, beat, step));
                 }
             moments.Sort((a, b) => a.Wait.CompareTo(b.Wait));
+            // Where the stations stand has nothing to do with the turn or the price, and rules out nearly every moment. The
+            // dearest price reaches farthest.
+            if (way.Tour.MeetsStations)
+                moments.RemoveAll(m => MomentAt(way, m.Beat, m.Step, MoonTour.Prices - 1).Turns.Length == 0
+                    || !way.Tour.StationsAreInPlace(m.Beat.Offset(m.Step)));
             var found = new SortedDictionary<int, Meeting>();
             for (int price = 0; price < MoonTour.Prices && found.Count == 0; price++)
                 foreach ((double wait, Beat beat, long step) in moments)

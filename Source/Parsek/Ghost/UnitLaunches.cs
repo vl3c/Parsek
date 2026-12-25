@@ -56,9 +56,11 @@ namespace Parsek
             if (double.IsNaN(typicalSeconds) || double.IsInfinity(typicalSeconds) || !(typicalSeconds > 0.0))
                 return false;
             if (unit.ReaimPlan?.SkipsMissedStations == true)
-                CountLeftOut(ref typicalSeconds, out longestSeconds);
+                CountSent(1, out typicalSeconds, out longestSeconds);
             return true;
         }
+
+        internal override double StepSeconds => GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
     }
 
     /// <summary>
@@ -190,8 +192,10 @@ namespace Parsek
             if (!(stepSeconds > 0.0) || double.IsInfinity(stepSeconds))
                 return false;
             if (ships[0].ReaimPlan?.SkipsMissedStations == true)
-                CountLeftOut(ref typicalSeconds, out longestSeconds);
+                CountSent(1, out typicalSeconds, out longestSeconds);
             return true;
         }
+
+        internal override double StepSeconds => stepSeconds;
     }
 }

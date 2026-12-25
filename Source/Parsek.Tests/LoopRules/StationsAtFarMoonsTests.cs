@@ -56,6 +56,9 @@ namespace Parsek.Tests.LoopRules
             ["tilted"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 20.0), Stop.Station("V", "Vall", 20e3, 60.0) },
             ["stretched"] = new[] { Pad, Stop.Station("L", "Laythe", 200e3, 0.0, 0.05), At("V", "Vall", 20e3) },
             ["far ones"] = new[] { Pad, At("B", "Bop", 30e3), At("P", "Pol", 20e3) },
+            ["steep"] = new[] { At("K", "Kerbin", 200e3), Stop.Station("L", "Laythe", 70e3, 80.0), Stop.Station("T", "Tylo", 40e3, 60.0) },
+            ["steepest"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 90.0), Stop.Station("T", "Tylo", 40e3, 90.0) },
+            ["two round one moon"] = new[] { Pad, Stop.Orbit("Vall", 50e3, 2), At("L", "Laythe", 70e3), At("M", "Laythe", 150e3) },
             ["three laps later"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, waitSeconds: 60000.0), Stop.Station("V", "Vall", 20e3, waitSeconds: 60000.0) },
         };
 
@@ -214,6 +217,58 @@ namespace Parsek.Tests.LoopRules
             Launches(l, at, at, 1.0);
             Assert.Contains(l.Route.HeldLaunches, h => h.NotSent && Math.Abs(h.LaunchUT - u.Launches.LaunchUT(skipped)) < 1.0);
             Assert.DoesNotContain(l.Route.HeldLaunches, h => Math.Abs(h.LaunchUT - u.Launches.LaunchUT(skipped - 1)) < 1.0);
+        }
+
+        // catches: one ship of a route timed to stations that are never in place together and the others not, so its cargo is
+        // handed over in passing; and such a route that is no longer timed to its moons either.
+        [Theory]
+        [InlineData("steepest")]
+        [InlineData("two round one moon")]
+        public void StationsNeverInPlaceTogether_LeaveTheRouteTimedToItsMoons(string flight)
+        {
+            LoopFlight l = Played(true, Flights[flight]);
+            HandOver();
+            Launches(l, l.NowUT, l.NowUT, 1.0);
+            GhostPlaybackLogic.LoopUnit u = l.Route.CachedLoopUnit.Value;
+            for (int ship = 0; ship < (u.Ships?.Count ?? 1); ship++)
+            {
+                ReaimMissionPlan plan = (u.Ships == null ? u : u.Ships[ship]).ReaimPlan.Value;
+                Assert.NotNull(plan.MoonAim);
+                Assert.Null(plan.MoonStations);
+                Assert.False(plan.SkipsMissedStations);
+            }
+        }
+
+        // catches: ships of one route that answer differently whether the stations are ever in place together, asked each by the
+        // few windows of its own.
+        [Fact]
+        public void StationsSeldomInPlaceTogether_AreTheSameForEveryShip()
+        {
+            LoopFlight l = Played(true, Flights["steep"]);
+            Assert.True(l.Ships > 1);
+            for (int ship = 0; ship < l.Ships; ship++)
+                Assert.True(l.EveryShip[ship].ReaimPlan.Value.SkipsMissedStations);
+        }
+
+        // catches: a ship drawn that would miss a station, at a window the route flies empty anyway.
+        [Fact]
+        public void EverySecondWindow_DrawsNoShipThatWouldMissAStation()
+        {
+            LoopFlight l = Played(true, Flights["from a station"]);
+            HandOver();
+            l.Route.CadenceMultiplier = 2;
+            Launches(l, l.NowUT, l.NowUT, 1.0);
+            GhostPlaybackLogic.LoopUnit u = l.Route.CachedLoopUnit.Value;
+            foreach (long skipped in Enumerable.Range(1, 8).Select(k => (long)k).Where(u.Launches.LeavesOut).Take(2))
+            {
+                double at = u.Launches.LaunchUT(skipped) + 1000.0;
+                Launches(l, world.ClockUT, at, 0.01 * u.CadenceSeconds);
+                Assert.Contains(l.Route.HeldLaunches, h => h.NotSent && Math.Abs(h.LaunchUT - u.Launches.LaunchUT(skipped)) < 1.0);
+            }
+            // The launches left out are the ones between: the row counts them once.
+            u.Launches.CountSent(2, out double typical, out double longest);
+            Assert.InRange(typical, 1.9 * u.Launches.StepSeconds, 3.1 * u.Launches.StepSeconds);
+            Assert.True(longest >= typical);
         }
 
         // catches: a time between two runs that counts the windows no ship leaves at.

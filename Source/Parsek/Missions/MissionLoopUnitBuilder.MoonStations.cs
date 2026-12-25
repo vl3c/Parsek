@@ -16,6 +16,8 @@ namespace Parsek
             /// <summary>One for each dock, with the readings in the same order.</summary>
             internal readonly List<MoonTour.StationStop> Stops = new List<MoonTour.StationStop>();
             internal readonly List<StationLockResult> Docks = new List<StationLockResult>();
+            /// <summary>No flight finds them in place together: it is timed to its moons alone.</summary>
+            internal bool AreNeverTogether;
             /// <summary>What they were read from: a supply route whose station was moved goes on by the recorded one.</summary>
             internal IBodyInfo Bodies;
         }

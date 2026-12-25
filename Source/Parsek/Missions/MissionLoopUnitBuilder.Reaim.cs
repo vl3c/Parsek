@@ -1388,7 +1388,7 @@ namespace Parsek
                                     || (turnDestSet.HasStation && request.StationsAtMoons == null);
                                 var moonsOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                                 meetsSeveralMoons = DecideMoonsArrival(request, moonsInputs, launch.ArrivalHold, arrivalShift, launch.CadenceSeconds,
-                                    memberIndices, committed, bodyInfo, memberWindowByIndex, moonsOutcome, ref plan, out turnClock) == null;
+                                    launch.ReaimSchedule?.SynodicPeriodSeconds ?? launch.CadenceSeconds, memberIndices, committed, bodyInfo, memberWindowByIndex, moonsOutcome, ref plan, out turnClock) == null;
                                 if (meetsSeveralMoons)
                                 {
                                     turnHold = moonsHold;

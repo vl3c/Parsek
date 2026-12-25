@@ -305,7 +305,7 @@ namespace Parsek
         /// waits as the unit did before, by <paramref name="before"/>.</summary>
         private static string DecideMoonsArrival(
             in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, ArrivalHoldPlanner.ArrivalHoldResult before,
-            double firstOffsetSeconds, double cadenceSeconds, IReadOnlyCollection<int> memberIndices,
+            double firstOffsetSeconds, double cadenceSeconds, double windowSeconds, IReadOnlyCollection<int> memberIndices,
             IReadOnlyList<Recording> committed, IBodyInfo bodies,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
@@ -346,8 +346,12 @@ namespace Parsek
                                 before.HoldSeconds, shift - firstOffsetSeconds, before.AlignPeriodSeconds) % before.AlignPeriodSeconds
                             : 0.0,
                         stations?.Stops, sendsEveryShip, out why);
-                    return aimed == null ? why
-                        : !sendsEveryShip && !aimed.FindsAllStationsWithin(LongestSearchSeconds) ? "stations-never-in-place-together" : null;
+                    if (aimed == null)
+                        return why;
+                    if (sendsEveryShip || aimed.FindsAllStationsWithin(LongestSearchSeconds, windowSeconds))
+                        return null;
+                    stations.AreNeverTogether = true;
+                    return "stations-never-in-place-together";
                 },
             }, outcome, out string lastMoon, out _);
             clock = default(ClockOfTheTurn);

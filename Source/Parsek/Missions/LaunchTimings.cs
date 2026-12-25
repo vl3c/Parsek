@@ -46,25 +46,35 @@ namespace Parsek
         /// that overlaps itself this counts every copy's launch.</summary>
         internal abstract double NextLaunchUT(double nowUT);
 
-        // So many windows are looked at for the time between two launches that leaves some of them out.
-        private const int WindowsCounted = 12;
+        // So many windows are looked at for the time between two launches that leaves some of them out: each may have to be
+        // worked out first.
+        private const int WindowsCounted = 12, MostWindowsCounted = 36;
 
-        /// <summary>From <paramref name="stepSeconds"/> between two launches to the time between two that are not left out, on
-        /// the average and at the longest, of the first <see cref="WindowsCounted"/>. No launch is resolved for it.</summary>
-        protected void CountLeftOut(ref double stepSeconds, out double longestSeconds)
+        /// <summary>From one step to the next; NaN for launches with no even step.</summary>
+        internal virtual double StepSeconds => double.NaN;
+
+        /// <summary>The time between two launches that are not left out, on the average and at the longest, of the first
+        /// <see cref="WindowsCounted"/>, or of every <paramref name="every"/>th window from the first such launch on, as a
+        /// route counts them. No launch is resolved for it.</summary>
+        internal void CountSent(int every, out double typicalSeconds, out double longestSeconds)
         {
-            int sent = 0, since = 0, longest = 1;
-            for (long launch = 0; launch < WindowsCounted; launch++)
+            int windows = Math.Max(WindowsCounted, Math.Min(MostWindowsCounted, WindowsCounted * every));
+            int sent = 0, since = 0, longest = every;
+            long first = -1L;
+            for (long launch = 0; launch < windows; launch++)
             {
                 since++;
-                if (LeavesOut(launch))
+                if ((first >= 0 && (launch - first) % every != 0) || LeavesOut(launch))
                     continue;
-                if (sent++ > 0)
+                if (first < 0)
+                    first = launch;
+                else
                     longest = Math.Max(longest, since);
+                sent++;
                 since = 0;
             }
-            longestSeconds = Math.Max(longest, since) * stepSeconds;
-            stepSeconds *= WindowsCounted / (double)Math.Max(1, sent);
+            longestSeconds = Math.Max(longest, since) * StepSeconds;
+            typicalSeconds = Math.Max(every, windows / (double)Math.Max(1, sent)) * StepSeconds;
         }
 
         /// <summary>While no next launch is known: when the search for one goes on, and up to where it
