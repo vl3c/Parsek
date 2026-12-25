@@ -80,9 +80,12 @@ namespace Parsek
             pieces = DrawnPieces(
                 request.MemberWindowByIndex, request.Committed, CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree));
             bool isRead = MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason);
-            several = isRead && trip.VisitsSeveralMoons && !string.IsNullOrEmpty(request.Bodies.ReferenceBodyName(trip.PlanetName));
+            several = isRead && trip.VisitsSeveralMoons && GoesRoundABody(trip.PlanetName, request.Bodies);
             return isRead;
         }
+
+        // False for a sun: what goes round it are planets.
+        private static bool GoesRoundABody(string body, IBodyInfo bodies) => !string.IsNullOrEmpty(bodies.ReferenceBodyName(body));
 
         /// <summary>True for a loop that visits several moons of one planet: its stations are timed together with those
         /// moons, so it keeps the trip that names them.</summary>
@@ -215,6 +218,12 @@ namespace Parsek
             }
             if (trip.VisitsSeveralMoons)
             {
+                if (!GoesRoundABody(trip.PlanetName, bodyInfo))
+                {
+                    // Several planets: TimeByTour aims every way between them.
+                    reason = "the flight visits planets, not moons of one planet";
+                    return null;
+                }
                 MoonTour moons = MoonTour.TryRead(trip, orbits, geometry, bodyInfo, out reason);
                 if (moons != null && stops != null && !moons.TryTimeTo(stops, out reason))
                 {

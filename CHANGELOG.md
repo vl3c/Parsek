@@ -66,8 +66,12 @@ Not released yet.
   planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
-- **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
+- **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
   planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
+  to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight to another planet flown much faster than usual now meets both planets** at its
+  transfer windows. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **Loops and routes leave out whole turns round the Sun:** they fly only the last part of a turn,

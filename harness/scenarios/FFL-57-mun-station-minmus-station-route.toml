@@ -3,7 +3,7 @@ id = "FFL-57-mun-station-minmus-station-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM A STATION ROUND THE MUN TO ONE ROUND MINMUS DOCKS ON TWO LAUNCHES.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0126, on ec1297a9b).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 7, between moons of one planet): the part of the flight at a moon
 # turns to where its station is, the burns between the moons take up the angle, and a launch is offered only when
@@ -37,11 +37,11 @@ tier = "operator"
 #     approach's stretch, as in FFL-2).
 #   4 3.1 million game s at 100000x (about 60 s wall with the ramps). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 540 s. 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; measured wall 516 s. 9 flight_efficiency.py owed (the archive is on the PC).
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-mun-station-minmus-station) from a station round the Mun to one round Minmus, run as a supply route: on the first run neither edge shows a step in the map, and the ship docks at the live Minmus station on two launches running, 10 LiquidFuel each time (todo LOOP-MOON-TOUR-DRIFTS)."
+description = "LIVE-PROVEN 2026-12-25. A made-up flight (preset forged-mun-station-minmus-station) from a station round the Mun to one round Minmus, run as a supply route: on the first run neither edge shows a step in the map, and the ship docks at the live Minmus station on two launches running, 10 LiquidFuel each time (todo LOOP-MOON-TOUR-DRIFTS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-57", "forged-flight", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render", "pending-flight"]
+tags = ["FFL-57", "forged-flight", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

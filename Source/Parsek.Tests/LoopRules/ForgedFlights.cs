@@ -171,9 +171,12 @@ namespace Parsek.Tests.LoopRules
 
             // 12 to 15: passes, burns on the way, round trips, long waits.
             Add("kerbin-past-mun-duna", "past-a-moon", () => S(Pad(), Stop.FlyBy("Mun", 20e3), Low("Duna", 80e3, 2)));
+            Add("kerbin-tilted-past-mun-duna", "past-a-moon", () => S(Pad(), Stop.Orbit("Kerbin", 90e3, 2, inc: 12.0), Stop.FlyBy("Mun", 20e3), Low("Duna", 80e3, 2)));
             Add("kerbin-duna-burn-round-the-sun", "burn-round-the-sun", () => S(Pad(), Stop.Orbit("Sun", 17e9, 0.1), Low("Duna", 80e3, 2)));
             Add("kerbin-jool-burn-round-the-sun", "burn-round-the-sun", () => S(Pad(), Stop.Orbit("Sun", 30e9, 0.1), Low("Jool", 1000e3, 2)));
             Add("kerbin-sun-orbit", "fits-no-rule", () => S(Pad(), Stop.Orbit("Sun", 16e9, 0.2)));
+            Add("sun-orbit-duna-orbit-jool", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 5), Low("Jool", 1000e3, 2)));
+            Add("sun-orbit-duna-orbit-sun-orbit", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 5), Stop.Orbit("Sun", 25e9, 0.2)));
             Add("sun-orbit-duna", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 2)));
             Add("kerbin-past-eve-moho", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Low("Moho", 50e3, 2)));
             Add("kerbin-past-eve-duna-airbrake-ike", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.AirBrake("Duna", 15e3, 2000e3), Low("Ike", 30e3, 2)));

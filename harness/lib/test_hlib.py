@@ -11395,7 +11395,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FFL-25-kerbin-mun-minmus-and-home.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 72dbf4c63, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops a made-up flight from the launch pad to the ground of the Mun, the ground of Minmus and home for three launches, all four edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-26-tylo-vall-laythe-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 72dbf4c63, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops a made-up flight from an orbit round Tylo past Vall to the ground of Laythe for three launches, all four edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-56-kerbin-tylo-laythe-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at be33409b8, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops a made-up flight from the pad to an orbit round Tylo and the ground of Laythe for three launches, all five edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
-        "FFL-57-mun-station-minmus-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight red on the map check alone, tag `pending-flight`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: a made-up supply route from a station round the Mun to one round Minmus: both edges clean on the first run, the ship at the live Minmus station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the first green flight, then the ordinary promotion call",
+        "FFL-57-mun-station-minmus-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at ec1297a9b, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: a made-up supply route from a station round the Mun to one round Minmus: both edges clean on the first run, the ship at the live Minmus station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the first green flight, then the ordinary promotion call",
         "LP-14-tylo-bop-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at be33409b8, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops `tylo-bop-recorded` for three launches with both coasts aimed, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-18-gilly-orbit-duna-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at b921ea396, tag `flown`), NOT debt; loops a made-up flight from an orbit round Gilly to Duna for three launches, aimed on its way out, all three edges each time (todo LOOP-FROM-A-MOON-NOT-TIMED); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-27-moho-ground-kerbin-orbit.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-24, tag `flown`), NOT debt; todo LOOP-LAUNCH-FROM-A-SLOW-PLANET: loops a made-up flight from the ground of Moho straight to Kerbin for three launches, each at the hour its ground points it the right way, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
@@ -14559,7 +14559,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
         # bucket: warp100 10602 -> 10626, warp1000 2170 -> 2160, warpHigh 0 -> 0,
         # warpPhys 0 -> 0, warp1x 322078 -> 322868. unevaluable 334342 -> 335146.
         # WINDOWS: dwells {1,32} (the sibling lanes' identical anti-vacuity floor),
-        # unevaluable {max 500000}, requireSeamKinds ["rigid","flexible-soi"], and -
+        # unevaluable {max 1700, was 500000}, requireSeamKinds ["rigid","flexible-soi"], and -
         # THE FIRST IN THE SUITE - warpBuckets ["warp100","warp1000"]. That key is
         # what this lane exists to author: both armed lanes above may NEVER declare it
         # (their clocks are instantaneous TimeJumps, 1x-only by construction), and
@@ -15430,6 +15430,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
     def test_v8_declares_the_render_composition_block_armed_without_a_cycles_floor(self):
         """V8, ARMED 2026-08-25 off reading run `2026-08-25_0956`: dwells 2,
         unevaluable 76, seamKinds {rigid 6, flexible-soi 4} - and cycles 0.
+        `unevaluable` measured again on 2026-12-24 (314) for the lane's 1x part.
 
         THE OMISSION IS THE POINT and is pinned as such. This subject closed ZERO
         cycles (one `cycle-rollover` bounding none), so a `min = 1` floor would red
@@ -15444,7 +15445,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                          "render-composition block; every armed window needs its own "
                          "report-only reading run behind it")
         self.assertEqual({"min": 1, "max": 32}, block["dwells"])
-        self.assertEqual({"max": 250}, block["unevaluable"])
+        self.assertEqual({"max": 1000}, block["unevaluable"])
         self.assertEqual(["rigid", "flexible-soi"], block["requireSeamKinds"])
         self.assertNotIn("cycles", block)
         self.assertNotIn("warpBuckets", block)
@@ -15452,7 +15453,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
     def test_v24w_declares_the_render_composition_block_armed_with_the_warp_buckets(self):
         """V24W, ARMED 2026-08-25 off the PAIR `2026-08-25_1502` (full measurement,
         pre-registered anomaly red) + `2026-08-25_1616` (clean PASS re-fly): dwells 2
-        (+2 open), cycles 1, unevaluable 334342 / 335146, seamKinds
+        (+2 open), cycles 1, unevaluable 518 twice (dropped records once), seamKinds
         {rigid 11, flexible-soi 4}, and the histogram warp100 10602/10626 and
         warp1000 2170/2160 with warpHigh and warpPhys ZERO on both.
 
@@ -15487,7 +15488,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                          "reading run behind it - and this lane's arming rests on a "
                          "MATCHING PAIR of readings, not one")
         self.assertEqual({"min": 1, "max": 32}, block["dwells"])
-        self.assertEqual({"max": 500000}, block["unevaluable"])
+        self.assertEqual({"max": 1700}, block["unevaluable"])
         self.assertEqual(["warp100", "warp1000"], block["warpBuckets"])
         self.assertEqual(["rigid", "flexible-soi"], block["requireSeamKinds"])
         self.assertNotIn("cycles", block)

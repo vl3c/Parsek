@@ -933,7 +933,7 @@ namespace Parsek.MapRender
                 PhaseAnchorUT = unit.PhaseAnchorUT,
                 IsReaim = unit.IsReaim,
                 HasRelaunchSchedule = unit.Launches.IsListed,
-                WindowPaths = unit.PathClock != null,
+                WindowPaths = unit.FliesOwnPaths,
                 ArrivalHoldSeconds = unit.ArrivalHoldSeconds,
                 ArrivalHoldAtUT = unit.ArrivalHoldAtUT,
                 ArrivalAlignPeriodSeconds = unit.ArrivalAlignPeriodSeconds,

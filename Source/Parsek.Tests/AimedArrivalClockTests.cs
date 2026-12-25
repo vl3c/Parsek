@@ -238,9 +238,10 @@ namespace Parsek.Tests
                 AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
             body = body.Substring(body.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
             int drop = body.IndexOf("ReplaceSeedOfAnotherClock(", StringComparison.Ordinal);
+            int before = body.IndexOf("double shiftBefore = StoredEpochShift(vessel.persistentId);", StringComparison.Ordinal);
             int store = body.IndexOf("ghostOrbitEpochShift[vessel.persistentId] = ", StringComparison.Ordinal);
             int drive = body.IndexOf("vessel.orbitDriver.updateFromParameters();", StringComparison.Ordinal);
-            Assert.True(0 < drop && drop < store && store < drive);
+            Assert.True(0 < before && before < drop && drop < store && store < drive);
         }
 
         // catches: the arrival probe reading the drawn leg where it was recorded to end, hours before the planet.

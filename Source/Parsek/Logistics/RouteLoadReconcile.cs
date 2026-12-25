@@ -634,6 +634,7 @@ namespace Parsek.Logistics
                 kept.CountedLaunchUT = saved.CountedLaunchUT;
                 kept.CountedDock = saved.CountedDock;
                 kept.CountedUntilUT = saved.CountedUntilUT;
+                kept.RunsTodaysTiming = saved.RunsTodaysTiming;
                 if (kept.IsLoopRoute)
                     kept.TrueWindowsFromUT = loadedSaveUT;
                 // So does the ladder chain those cursors count in (lock plan 4.6 item 4).

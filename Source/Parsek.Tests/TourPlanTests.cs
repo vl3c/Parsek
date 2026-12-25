@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Parsek.Reaim;
@@ -109,6 +110,81 @@ namespace Parsek.Tests
             Assert.Equal(new[] { false, true }, duna.Ties.Select(t => t.Ground));
         }
 
+        // The Mun says when the ship leaves its low orbit, and the ground when it launches: a low, round, level orbit between the two is
+        // left at any point of a lap, any other low one after whole laps.
+        [Theory]
+        [InlineData(7e5, 0.01, 0.5, true)]
+        [InlineData(7e5, 0.01, 0.5, false, true)]
+        [InlineData(7.5e5, 0.05, 0.5, true, false, true)]
+        [InlineData(7e5, 0.01, 5.0, true, false, true)]
+        [InlineData(7e5, 0.01, 5.0, false, true)]
+        [InlineData(7e5, 0.2, 0.5, false)]
+        [InlineData(3.453e6, 0.0, 0.0, false)]
+        // From the ground straight to the Mun: the way there is no orbit to wait in.
+        [InlineData(6.85e6, 0.89, 0.5, false)]
+        public void AMoonAtHome_IsMetOutOfItsLowOrbit(double radius, double eccentricity, double inclination, bool waits,
+            bool somethingStands = false, bool wholeLaps = false)
+        {
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            OrbitSegment way = flown[0];
+            double leaves = way.startUT + 1000.0;
+            flown[0] = Orbit("Kerbin", radius, eccentricity, way.startUT, leaves, inclination);
+            flown.Insert(1, Orbit("Mun", 3e5, 1.5, leaves, leaves + 5000.0));
+            flown.Insert(2, From(way, leaves + 5000.0));
+
+            TourPlan plan = TourPlan.Read(flown, new[] { Ground("Kerbin", way.startUT - 500.0) }, bodies, double.NegativeInfinity,
+                double.PositiveInfinity, out string reason, alone: (from, until, maySomethingStand) => !somethingStands || maySomethingStand);
+            Assert.Null(reason);
+            Assert.True(plan.PassesAMoonAtHome);
+            // It has a launch at every window like any other flight to one planet.
+            Assert.False(plan.PassesOthers);
+            Assert.Equal(waits, plan.LowOrbit != null);
+            Assert.Equal(waits ? new[] { false } : new[] { true, false }, plan.Pieces[0].Ties.Select(t => t.Ground));
+            if (!waits)
+                return;
+            Assert.Equal(leaves, plan.LowOrbit.LeaveUT);
+            Assert.Equal(wholeLaps, plan.LowOrbit.WholeLaps);
+
+            // Every launch has the site and the Mun in place and is clean.
+            var search = new TourSearch(plan, bodies);
+            for (double from = 3e7; from < 1.2e8; from += 2e7)
+            {
+                TourAim aim = search.Next(from, 20.0 * 426.0 * Day);
+                Assert.True(TourSearch.Fits(aim), aim.CornerDeg + " degrees");
+                double wait = aim.LowOrbit?.Seconds ?? 0.0;
+                Assert.InRange(wait, 0.0, search.Aimer.MostInLowOrbitSeconds);
+                if (wholeLaps)
+                    Assert.Equal(Math.Round(wait / plan.LowOrbit.LapSeconds), wait / plan.LowOrbit.LapSeconds, 9);
+                Assert.InRange(Math.Abs(search.Aimer.MoonLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0])), 0.0, 1e-4);
+                Assert.InRange(Math.Abs(search.Aimer.GroundLagDeg(0, plan.LaunchGround.Value, aim.AnchorUT[0] - wait, aim.TurnDeg[0] - aim.LowOrbitDeg)), 0.0, 2e-4);
+            }
+        }
+
+        // The ship leaves at the end of its laps in the low orbit, also when they are read as two orbits a little apart; where it waits
+        // in the first of the two, no launch leaves that time out.
+        [Theory]
+        [InlineData(1.0003, true)]
+        [InlineData(1.02, false)]
+        public void TheClockStands_WhereNoLapIsLeftOut(double wider, bool atTheEnd)
+        {
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            OrbitSegment way = flown[0];
+            double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(7.5e5, 3) / bodies.Find("Kerbin").Mu);
+            double leaves = way.startUT + 1000.0, nudge = leaves - 7.0 * lap, starts = nudge - 3.0 * lap;
+            flown[0] = Orbit("Kerbin", 7.5e5, 0.01, starts, nudge, 5.0);
+            flown.Insert(1, Orbit("Kerbin", 7.5e5 * wider, 0.01, nudge, leaves, 5.0));
+            flown.Insert(2, Orbit("Mun", 3e5, 1.5, leaves, leaves + 5000.0));
+            flown.Insert(3, From(way, leaves + 5000.0));
+
+            TourPlan plan = TourPlan.Read(flown, new[] { Ground("Kerbin", starts - 500.0) }, bodies, double.NegativeInfinity,
+                double.PositiveInfinity, out string reason, alone: (from, until, maySomethingStand) => true);
+            Assert.Null(reason);
+            Assert.True(plan.LowOrbit.WholeLaps);
+            Assert.Equal(atTheEnd ? leaves : nudge, plan.LowOrbit.LeaveUT);
+            Assert.Equal(atTheEnd, plan.Pieces[0].Cuts.Count > 0);
+            Assert.DoesNotContain(plan.Pieces[0].Cuts, cut => plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
+        }
+
         [Fact]
         public void ALapBetweenTwoThingsThatHaveToBeInPlace_IsKept()
         {
@@ -171,7 +247,7 @@ namespace Parsek.Tests
         }
 
         // Out to Duna, some laps there and home.
-        private List<OrbitSegment> ThereAndBack(double lapsSeconds, out int round)
+        private List<OrbitSegment> ThereAndBack(double lapsSeconds, out int round, double eccentricity = 0.05)
         {
             double leave = 5.0e6, there = leave + 6.5e6, back = there + lapsSeconds + 6.0e6;
             Assert.True(bodies.Find("Duna") != null);
@@ -183,7 +259,7 @@ namespace Parsek.Tests
                 flown[i] = Later(flown[i], lapsSeconds);
             OrbitSegment leaves = Later(From(pass, mid), lapsSeconds);
             flown[enters] = Until(pass, mid);
-            flown.Insert(enters + 1, Orbit("Duna", 400000.0, 0.0, mid, mid + lapsSeconds));
+            flown.Insert(enters + 1, Orbit("Duna", 400000.0, eccentricity, mid, mid + lapsSeconds));
             flown.Insert(enters + 2, leaves);
             round = enters + 1;
             return flown;
@@ -191,7 +267,7 @@ namespace Parsek.Tests
 
         private static OrbitSegment Later(OrbitSegment s, double by) { s.startUT += by; s.endUT += by; s.epoch += by; return s; }
 
-        private TourPlan Read(IReadOnlyList<OrbitSegment> flown, System.Func<double, double, bool> alone,
+        private TourPlan Read(IReadOnlyList<OrbitSegment> flown, Func<double, double, bool, bool> alone,
             GhostPlaybackLogic.LoopUnit.MemberWindow[] stands, params KeyValuePair<string, double>[] grounds)
         {
             TourPlan plan = TourPlan.Read(flown, grounds, bodies, double.NegativeInfinity, double.PositiveInfinity, out string reason, null, stands, alone);
@@ -204,7 +280,7 @@ namespace Parsek.Tests
         {
             List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round);
             double lap = ReaimLoiterCompressor.OrbitalPeriod(400000.0, bodies.Find("Duna").Mu);
-            TourPlan plan = Read(flown, (from, until) => true, null);
+            TourPlan plan = Read(flown, (from, until, standing) => true, null);
 
             Assert.Equal(new[] { "Kerbin", "Duna", "Duna", "Kerbin" }, plan.Pieces.Select(p => p.Planet));
             Assert.Equal(new[] { "Kerbin", "Duna", "Kerbin" }, plan.Planets);
@@ -226,11 +302,44 @@ namespace Parsek.Tests
         public void GroundBeforeTheLaps_TurnsBothHalvesWithIt()
         {
             List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round);
-            TourPlan plan = Read(flown, (from, until) => true, null, Ground("Duna", flown[round].startUT - 60.0));
+            TourPlan plan = Read(flown, (from, until, standing) => true, null, Ground("Duna", flown[round].startUT - 60.0));
             Assert.True(plan.TurnAsOne(1));
             Assert.Single(plan.Pieces[1].Ties);
             Assert.False(plan.Pieces[1].TurnsFreely);
             Assert.False(plan.Pieces[2].TurnsFreely);
+        }
+
+        // A round orbit is left at any point of a lap, so its two halves are turned apart, unless both have something to meet.
+        [Theory]
+        [InlineData(0.0, false, false, true)]
+        [InlineData(0.019, false, false, true)]
+        [InlineData(0.021, false, false, false)]
+        [InlineData(0.0, true, false, true)]
+        [InlineData(0.0, false, true, true)]
+        public void ARoundOrbit_IsLeftAtAnyPointOfALap(double eccentricity, bool groundBefore, bool groundAfter, bool any)
+        {
+            List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round, eccentricity);
+            var grounds = new List<KeyValuePair<string, double>>();
+            if (groundBefore)
+                grounds.Add(Ground("Duna", flown[round].startUT - 60.0));
+            if (groundAfter)
+                grounds.Add(Ground("Duna", flown[round].endUT + 60.0));
+            TourPlan plan = Read(flown, (from, until, standing) => true, null, grounds.ToArray());
+            TourStay stay = plan.Arcs[1].Stay;
+            Assert.True(plan.IsInOrbit(1));
+            Assert.Equal(any, stay.Round.HasValue);
+            Assert.Equal(!any, plan.TurnAsOne(1));
+            Assert.Equal(!groundBefore && !groundAfter, plan.Pieces[1].TurnsFreely && plan.Pieces[2].TurnsFreely);
+            // Without the part of a lap each half keeps the speeds of its own edge.
+            Assert.Equal(any, plan.Pieces[1].ExitVel == Vector3d.zero);
+            if (!any)
+                return;
+            double mu = bodies.Find("Duna").Mu;
+            BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(flown[round], mu, out BallisticExtrapolator.TwoBodyOrbit orbit);
+            BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(stay.Round.Value, mu, out BallisticExtrapolator.TwoBodyOrbit circle);
+            Assert.InRange((orbit.GetPositionAtUT(stay.AtUT) - circle.GetPositionAtUT(stay.AtUT)).magnitude, 0.0, 0.1);
+            Assert.Equal(90.0 / 360.0 * circle.Period, plan.PartOfALapSeconds(1, 90.0), 3);
+            Assert.Equal(orbit.GetPositionAtUT(stay.AtUT).magnitude, circle.GetPositionAtUT(stay.AtUT + 0.3 * circle.Period).magnitude, 1);
         }
 
         // Less than 5 degrees is left out; a burn on the way past is a reason to have been there.
@@ -277,11 +386,12 @@ namespace Parsek.Tests
         [InlineData("a pass")]
         public void AStayThatHasToBeAsRecorded_IsNone(string why)
         {
-            List<OrbitSegment> flown = why == "a pass" ? TourForge.EveThenDuna(bodies) : ThereAndBack(10 * Day, out _);
-            OrbitSegment at = flown.Find(s => s.bodyName == "Duna" && s.eccentricity == 0.0);
+            int round = 0;
+            List<OrbitSegment> flown = why == "a pass" ? TourForge.EveThenDuna(bodies) : ThereAndBack(10 * Day, out round);
+            OrbitSegment at = flown[round];
             var grounds = why == "ground on both sides"
                 ? new[] { Ground("Duna", at.startUT - 60.0), Ground("Duna", at.endUT + 60.0) } : new KeyValuePair<string, double>[0];
-            TourPlan plan = Read(flown, (from, until) => why != "another ship is flown then", null, grounds);
+            TourPlan plan = Read(flown, (from, until, standing) => why != "another ship is flown then", null, grounds);
             Assert.All(plan.Arcs, arc => Assert.Null(arc.Stay));
             Assert.Equal(3, plan.Pieces.Count);
         }
