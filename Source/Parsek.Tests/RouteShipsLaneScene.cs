@@ -71,6 +71,9 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>When the ships that are drawn left.</summary>
+        internal double[] LaunchesDrawn(double ut) => live.UnitsByOwner.Values.Select(u => GhostPlaybackLogic.LastLoopLaunchUT(u, ut)).OrderBy(x => x).ToArray();
+
         /// <summary>The rows the Tracking Station makes a map vessel of when it opens (<c>CreateGhostVesselsFromCommittedRecordings</c>):
         /// in their window on the loop's clock, on an orbit there.</summary>
         internal int OnTheMap(double ut)

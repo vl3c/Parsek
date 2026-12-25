@@ -49,7 +49,8 @@ namespace Parsek.Tests
         /// <summary>What the scenes draw of the routes, for a lane that reads it.</summary>
         internal RouteShipsLaneScene Drawn;
 
-        /// <summary>In the map with <c>mapRenderTracing</c> on: what the crossing census writes at an instant the lane stops at.</summary>
+        /// <summary>In the map with <c>mapRenderTracing</c> on: what the crossing census writes at an instant the lane stops at.
+        /// <see cref="Drawn"/> writes it for a flight with several ships.</summary>
         internal Func<double, IEnumerable<string>> Crossed;
 
         /// <summary>What the flight scene does with the route's launches on a frame: it says when the first one leaves
@@ -64,6 +65,9 @@ namespace Parsek.Tests
 
         /// <summary>The flight a lane makes its route of when its save is no committed fixture.</summary>
         internal RecordingTree Source;
+
+        /// <summary>What a step <c>Do</c> with that name does: a test's own moment, which no lane has a command for.</summary>
+        internal Dictionary<string, Action<RouteLaneDryFlight>> Moments;
 
         private readonly F.Loaded f;
         private readonly ConfigNode savedRoutes;
@@ -198,7 +202,7 @@ namespace Parsek.Tests
                 log.Add(line);
             Now = ut;
             Drawn?.Look(Now, scene);
-            if (inMap && mapTracing && Crossed != null)
+            if (inMap && mapTracing && Drawn == null && Crossed != null)
                 foreach (string line in Crossed(ut))
                     log.Add("[Parsek][VERBOSE][MapRender] " + line);
         }
@@ -315,6 +319,9 @@ namespace Parsek.Tests
                         break;
                     case "TimeJump":
                         Jump(Arg("ut"));
+                        break;
+                    case "Do":
+                        Moments[Arg("name")](this);
                         break;
                     case "SetVesselOrbit":
                         MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));

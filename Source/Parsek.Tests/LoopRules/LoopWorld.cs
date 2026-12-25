@@ -433,6 +433,15 @@ namespace Parsek.Tests.LoopRules
             s.Orbit = o;
         }
 
+        /// <summary>Makes a station's orbit so many times as large: it is not where any recording left it.</summary>
+        internal void PushStation(uint pid, double times)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.semiMajorAxis *= times;
+            s.Orbit = o;
+        }
+
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
         internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
         internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;

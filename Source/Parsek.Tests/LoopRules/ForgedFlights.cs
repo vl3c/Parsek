@@ -162,6 +162,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-duna-airbrake-station", "planet-to-planet", () => S(Pad(), Stop.AirBrake("Duna", 15e3, 2000e3), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-duna-airbrake-station-landing", "planet-to-planet", () => S(Pad(), Stop.AirBrake("Duna", 15e3, 2000e3), Stop.Station("D", "Duna", 100e3, 0.0), Down("Duna")));
             Add("kerbin-station-duna-station", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
+            Add("kerbin-station-jool-station", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("J", "Jool", 3000e3)));
             Add("kerbin-station-duna-direct-landing", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Down("Duna")));
             Add("kerbin-ground-station-duna-station", "station-to-planet next-station", () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
             // The stops are more than three windows apart, so every ship but the last has docked at one and not at the other: FFL-52.
