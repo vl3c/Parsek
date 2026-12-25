@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT THAT DOCKS WITH THE REAL STATION ROUND DUNA, WAITS DOCKED UNTIL IKE IS IN REACH, AND LANDS ON IKE, ON
 # THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24. GREEN 2026-12-25: run 2026-12-25_1011 (4c0ebe19d4), first flight.
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 8 and 11; todo LOOP-STATION-THEN-ITS-MOON): the way in turns to where
 # the station is and the ship comes up to one lap of it later; it stays docked, going round Duna with the station, until
@@ -34,11 +34,11 @@ tier = "operator"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 26 s at a dock, 60 s at an undock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 1,200 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed; first green flight 1,264 s.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-duna-station-ike-landing) that docks with a station round Duna and goes on to land on Ike, looped for three launches running: a dock with the real station, a docked wait until Ike is in reach, no step at the edge of Kerbin, Duna or Ike, and a landing on its recorded spot each time (todo LOOP-STATION-THEN-ITS-MOON)."
+description = "A made-up flight (preset forged-kerbin-duna-station-ike-landing) that docks with a station round Duna and goes on to land on Ike, looped for three launches running: a dock with the real station, a docked wait until Ike is in reach, no step at the edge of Kerbin, Duna or Ike, and a landing on its recorded spot each time (todo LOOP-STATION-THEN-ITS-MOON)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-39", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "landing", "kerbin", "duna", "ike", "map-render", "far-watch", "pending-flight"]
+tags = ["FFL-39", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "landing", "kerbin", "duna", "ike", "map-render", "far-watch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

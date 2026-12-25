@@ -68,14 +68,21 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a clock without the docked wait while the station is away, which hands the next stop's cargo over at once.
         [Theory]
-        [InlineData("moved", false)]
-        [InlineData("gone", false)]
-        [InlineData("moved", true)]
-        [InlineData("gone", true)]
-        public void AwayWhileTheShipWaitsDocked_TheRunKeepsItsTimes(string how, bool backSoon)
+        [InlineData("a moon", 0, "moved", false)]
+        [InlineData("a moon", 0, "gone", false)]
+        [InlineData("a moon", 0, "moved", true)]
+        [InlineData("a moon", 0, "gone", true)]
+        [InlineData("a second station", 0, "moved", false)]
+        [InlineData("a second station", 0, "gone", true)]
+        [InlineData("a second station", 1, "moved", false)]
+        [InlineData("a second station", 1, "gone", false)]
+        [InlineData("a second station", 1, "moved", true)]
+        [InlineData("a second station", 1, "gone", true)]
+        public void AwayWhileTheShipWaitsDocked_TheRunKeepsItsTimes(string waitsFor, int which, string how, bool backSoon)
         {
             LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577),
-                Stop.Station("D", "Duna", 60e3), Stop.AtBase("Ike Base", "Ike")), true);
+                Stop.Station("D", "Duna", waitsFor == "a moon" ? 60e3 : 200e3),
+                waitsFor == "a moon" ? Stop.AtBase("Ike Base", "Ike") : Stop.Station("E", "Duna", 230e3)), true);
             Assert.True(f.Refusal == null, f.Refusal);
             var got = new List<(int Stop, double UT)>();
             HandOver(got);
@@ -91,7 +98,7 @@ namespace Parsek.Tests.LoopRules
             Ticks(f.NowUT, away - 3000.0, 0.01 * u.CadenceSeconds);
             Ticks(away - 2900.0, away, 100.0);
             int before = got.Count;
-            uint pid = u.ReaimPlan.Value.ArrivalStationPid;
+            uint pid = which == 0 ? u.ReaimPlan.Value.ArrivalStationPid : u.ReaimPlan.Value.NextStation.Pid;
             OrbitSegment there = world.StationOrbit(pid), higher = there;
             higher.semiMajorAxis *= 1.5;
             world.RemoveStation(pid);

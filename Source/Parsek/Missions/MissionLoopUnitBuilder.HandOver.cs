@@ -265,7 +265,8 @@ namespace Parsek
         private static bool SameArrivalStation(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
             => (a.ReaimPlan?.ArrivalStationPid ?? 0u) == (b.ReaimPlan?.ArrivalStationPid ?? 0u)
                 && Parsek.Reaim.StationLap.Same(a.ReaimPlan?.ArrivalLap, b.ReaimPlan?.ArrivalLap)
-                && Math.Abs((a.ReaimPlan?.ArrivalStationLateSeconds ?? 0.0) - (b.ReaimPlan?.ArrivalStationLateSeconds ?? 0.0)) <= SameLaunchSeconds;
+                && Math.Abs((a.ReaimPlan?.ArrivalStationLateSeconds ?? 0.0) - (b.ReaimPlan?.ArrivalStationLateSeconds ?? 0.0)) <= SameLaunchSeconds
+                && Parsek.Reaim.StationMetNext.Same(a.ReaimPlan?.NextStation, b.ReaimPlan?.NextStation, SameLaunchSeconds);
 
         // The run in the air now is on the same launch by both builds, or none is by either: nothing to finish.
         private static bool SameRunAt(in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
