@@ -218,7 +218,11 @@ namespace Parsek.Tests.LoopRules
         {
             ForgedFlight f = FlightForge.Forge(world, 1e9, Flights["Ike's ground"]);
             f.Name = "not turned";
-            LoopFlight l = ForgedFlights.Play(world, f, false);
+            // On paths of their own the launches of this flight are all turned.
+            MissionLoopUnitBuilder.FliesEvenStepsForTesting = true;
+            LoopFlight l;
+            try { l = ForgedFlights.Play(world, f, false); }
+            finally { MissionLoopUnitBuilder.FliesEvenStepsForTesting = false; }
             Assert.True(l.Refusal == null, l.Refusal);
             GhostPlaybackLogic.ArrivalTurnSource turn = l.Unit.ArrivalTurnSource;
             output.WriteLine(string.Join(" ", Enumerable.Range(0, 40).Select(n => turn.TurnDegrees(n).ToString("F3", IC) + "/" + turn.SecondWait.Seconds(n).ToString("F0", IC))));

@@ -60,10 +60,12 @@ namespace Parsek
                     && ut >= stay.startUT && ut <= stay.endUT;
         }
 
-        /// <summary>When launch <paramref name="launch"/> of an evenly stepped or moon-timed unit has played
+        /// <summary>When launch <paramref name="launch"/> of a unit that lists none has played
         /// <paramref name="playedSeconds"/> of its span (cuts taken out), its arrival wait behind it.</summary>
         internal static double LiveUTAfterArrivalHold(in LoopUnit unit, long launch, double playedSeconds)
         {
+            if (unit.PathClock != null)
+                return unit.PathClock.LiveUTAtTarget(launch, playedSeconds);
             double cadence = UnitLaunchCadenceSeconds(unit);
             ResolveSpanLoopHoldsAndSlack(
                 unit.SpanEndUT - unit.SpanStartUT, cadence, launch, unit.PhaseAnchorUT, unit.SpanStartUT, unit.LoiterCuts,

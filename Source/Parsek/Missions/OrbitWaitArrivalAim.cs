@@ -193,6 +193,9 @@ namespace Parsek
         internal double WaitSeconds(double arrivalShiftSeconds, double pathDeg)
             => pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).WaitSeconds;
 
+        /// <summary>The most any window waits (<see cref="For"/>).</summary>
+        internal double LongestWaitSeconds => moon.LapSeconds;
+
         /// <summary>How fast the orbit is read while the clock waits (<see cref="LowOrbitWait.ReadShare"/>).</summary>
         internal double ReadShare => orbit.ReadShare;
 
