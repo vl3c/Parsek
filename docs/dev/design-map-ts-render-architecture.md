@@ -403,6 +403,12 @@ PlaybackResolver.RunFrame(ghost):                       (= ShadowRenderDriver.Ru
   Both stamps outlive their frame by that tolerance and the readers ask for the traced one first, so
   a conic decision also removes the ghost's traced stamp (`ShadowRenderDriver.StampIntent`): in the frame a
   burn ends, the stale one left the ghost with no line and no icon (todo GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END).
+  The icon is on the orbit from its first frame, the stock line only when it will last: a line that was
+  off and whose conic ends within 8 frames at the clock's step stays off (line rule `held-short-piece`,
+  `GhostIconPlacement.IsConicTooShortToLight`) and Parsek's own line draws the arc
+  (todo MAP-LINE-FLASH-ON-A-SHORT-ORBIT-PIECE). It holds only where the forward pass queued that arc this
+  frame (`IsCurrentArcQueuedOnFrame`): inside a stay orbit the ellipse is the stock line's, so it is lit.
+  A line already lit is never taken off by this rule.
   "Full collapse" applies only to the OWNED surfaces (TracedPath, markers), which lose their
   side-channels entirely.
 

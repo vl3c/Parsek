@@ -129,7 +129,13 @@ namespace Parsek.Tests
                 drawn.SetUnit(model.Unit);
             }
 
-            // The player sits on this station from the load on: what is drawn of the first launches up to its dock.
+            private IEnumerable<ReplayLaneModel> EveryShip => new[] { m }.Concat(m.FurtherShips);
+
+            // What is drawn of one ship of the flight.
+            private ReplayProbe ProbeOf(ReplayLaneModel ship) => new ReplayProbe(m.World, m.Units, ship.Committed, ship.Unit);
+
+            // The player sits on this station from the load on: what is drawn of the first launches, and of the one under way,
+            // up to its dock.
             private void SitOn(uint station)
             {
                 seat = station;
@@ -139,7 +145,7 @@ namespace Parsek.Tests
                 besideItsStation = Approaches().Any(p => p.StationPid == station);
                 if (!besideItsStation) return;
                 int said = log.Count;
-                AuditResult seen = RuleAudit.Run(drawn, 3);
+                AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(3, (int)underWay + 1) : 3);
                 // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
                 // other lines are not the lane's.
                 List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ")).ToList();
@@ -170,7 +176,7 @@ namespace Parsek.Tests
                     yield return RouteLaneDryFlight.HoldEndLine(leave, held);
                 int said = log.Count;
                 ParsekLog.ResetRateLimitsForTesting();
-                new ReplayProbe(m.World, m.Units, m.Committed).Flight(leave.LiveUT + 0.1).ToList();
+                ProbeOf(m).Flight(leave.LiveUT + 0.1).ToList();
                 List<string> written = log.Skip(said).Where(l => l.Contains("] leaving a station: ")).ToList();
                 log.RemoveRange(said, log.Count - said);
                 foreach (string l in written)
@@ -187,7 +193,7 @@ namespace Parsek.Tests
             private void NoteWaits(double ut)
             {
                 if (!looping) return;
-                foreach (ReplayLaneModel ship in new[] { m }.Concat(m.FurtherShips))
+                foreach (ReplayLaneModel ship in EveryShip)
                 {
                     if (!GhostPlaybackLogic.TryComputeUnitLoopUT(ship.Unit, ut, out double head, out _)) continue;
                     foreach (int i in ship.Unit.MemberIndices)
@@ -219,7 +225,7 @@ namespace Parsek.Tests
                 for (int i = 0; i < shipCensus.Count; i++)
                     foreach (SeamCrossingTracker.Crossing c in m.FurtherShips[i].ObserveAt(shipCensus[i], now))
                         log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
-                foreach (ReplayLaneModel ship in atSpaceCenter ? new[] { m }.Concat(m.FurtherShips) : Enumerable.Empty<ReplayLaneModel>())
+                foreach (ReplayLaneModel ship in atSpaceCenter ? EveryShip : Enumerable.Empty<ReplayLaneModel>())
                 {
                     int row = ship.WatchedRowAt(now, out string body, out double head);
                     if (row < 0 || body != "Kerbin" || !shownThere.Add(row)) continue;
@@ -237,7 +243,7 @@ namespace Parsek.Tests
             private void CheckWatchRange()
             {
                 if (!(watching || watchingNear) || watched < 0 || !m.World.StationPids.Contains(seat)) return;
-                ProbeGhost ship = new ReplayProbe(watchedShip.World, watchedShip.Units, watchedShip.Committed).Flight(now)
+                ProbeGhost ship = ProbeOf(watchedShip).Flight(now)
                     .FirstOrDefault(g => g.Placed && g.Member == watched);
                 if (ship.Body == null || ship.Body != m.World.StationBody(seat)) return;
                 double away = (ship.Pos - m.World.StationPos(seat, now)).magnitude;
@@ -340,11 +346,11 @@ namespace Parsek.Tests
                                     log.AddRange(LeaveLines(leave).ToList());
                             if (flightCensus)
                             {
-                                var probe = new ReplayProbe(m.World, m.Units, m.Committed);
+                                var probes = EveryShip.Select(x => (Ship: x, Probe: ProbeOf(x))).ToList();
                                 double rate = s.Args.TryGetValue("maxRate", out string max) ? double.Parse(max, IC) : 1.0;
                                 for (double at = now; at < to; at += 1.0)
                                 {
-                                    List<string> near = m.NearVesselLines(probe, at).ToList();
+                                    List<string> near = probes.SelectMany(x => x.Ship.NearVesselLines(x.Probe, at)).ToList();
                                     CountNearLines(1.0 / rate, near.Count);
                                     log.AddRange(near);
                                 }
@@ -372,14 +378,14 @@ namespace Parsek.Tests
                             {
                                 watched = -1;
                                 watchedShip = s.Args.TryGetValue("index", out string row)
-                                    ? new[] { m }.Concat(m.FurtherShips).Single(x => x.Unit.MemberIndices.Contains(int.Parse(row, IC))) : m;
+                                    ? EveryShip.Single(x => x.Unit.MemberIndices.Contains(int.Parse(row, IC))) : m;
                                 watchedId = s.Args.TryGetValue("rec", out string rec) ? rec : null;
                                 followBody = null;
                             }
                             if (watching) Follow();
                             CheckWatchRange();
                             if (flightCensus && s.Args["op"] == "start") // up to 20 s until the drone flies
-                                CountNearLines(20.0, m.NearVesselLines(new ReplayProbe(m.World, m.Units, m.Committed), now).Count());
+                                CountNearLines(20.0, m.NearVesselLines(ProbeOf(m), now).Count());
                             break;
                         case "EnterWatchMode":
                             (watchingNear, watched, watchedShip, followBody) = (true, -1, m, null);
