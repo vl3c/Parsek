@@ -663,8 +663,9 @@ section records only how it hangs off the station lock.
   re-anchored run when the carrier's last Relative run to the dock is anchored to another
   vessel and the recording has the station's pose on that anchor at the dock (a supply
   route's tug that flew from Station A to Station B; rendering design 7.10.1, "re-anchored
-  approach"); `TimingOnly` when it has neither (every recording
-  committed before step 4, owner decision: old recordings get timing only) or when the
+  approach"); else `LiveApproach` turned round, when the station's own recording holds it
+  relative to the ship up to the dock (`StationApproachInversion`, 2026-12-25; the same section,
+  "Approach recorded the wrong way round"); `TimingOnly` when it has none of these or when the
   guids show a different launch of the station. No plan for a unit with no station lock.
 - **Skew.** The carrier's playback clock is skewed by up to 0.05 s per second (the
   schedule's admissible rate, `MissionPeriodicity.MaxApproachSkewRate`) across the lead

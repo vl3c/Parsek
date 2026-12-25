@@ -311,6 +311,52 @@ namespace Parsek.Tests
             Assert.Contains("no coast", reason);
         }
 
+        // A ship aimed at a moon first, then at the station round it.
+        private sealed class Moon : IAimedLaunch
+        {
+            internal readonly List<OrbitSegment> Coast = new List<OrbitSegment>();
+
+            public bool TryGetAimedSegments(string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
+                out List<OrbitSegment> segments, out List<OrbitSegment> coasts)
+            {
+                segments = new List<OrbitSegment>(recorded);
+                coasts = Coast;
+                return true;
+            }
+
+            public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds) => recorded;
+            public Recording DrawnRecording(Recording recorded, double offsetSeconds) => recorded;
+        }
+
+        // catches: either of the two aims lost, and a new path, so a new map line, on every frame.
+        [Fact]
+        public void AfterAMoon_BothAimsAreFlown()
+        {
+            StationApproachCoast coasts = Build(station, out _);
+            IStationCoastLaunch launch = coasts.ForLaunch(1000.0, 1000.0, 6.0);
+            Assert.NotNull(launch);
+            Assert.Same(launch, launch.After(null));
+            Recording ship = Ship();
+            var moon = new Moon();
+            moon.Coast.Add(ship.OrbitSegments[0]);
+            IAimedLaunch both = launch.After(moon);
+            Assert.Same(both, launch.After(moon));
+            Assert.NotSame(both, launch.After(new Moon()));
+
+            Assert.True(launch.TryGetAimedSegments("ship", ship.OrbitSegments, 1000.0, out List<OrbitSegment> alone, out List<OrbitSegment> own));
+            both = launch.After(moon);
+            Assert.True(both.TryGetAimedSegments("ship", ship.OrbitSegments, 1000.0, out List<OrbitSegment> segments, out List<OrbitSegment> flown));
+            Assert.Equal(alone, segments);
+            Assert.Equal(moon.Coast.Concat(own), flown);
+            Assert.True(both.TryGetAimedSegments("ship", ship.OrbitSegments, 1000.0, out List<OrbitSegment> again, out _));
+            Assert.Same(segments, again);
+            // A recording that does not dock is the moon's alone.
+            Assert.True(both.TryGetAimedSegments("other", ship.OrbitSegments, 1000.0, out _, out flown));
+            Assert.Same(moon.Coast, flown);
+            Assert.Equal(launch.AimedTrajectory(ship, 1000.0).OrbitSegments, both.AimedTrajectory(ship, 1000.0).OrbitSegments);
+            Assert.Equal(launch.DrawnRecording(ship, 1000.0).OrbitSegments, both.DrawnRecording(ship, 1000.0).OrbitSegments);
+        }
+
         [Fact]
         public void AnotherRecordingIsLeftAlone()
         {

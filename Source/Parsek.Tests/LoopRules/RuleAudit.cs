@@ -475,7 +475,7 @@ namespace Parsek.Tests.LoopRules
                 result.Launches.Add(launch);
                 // An early next copy lifts off up to one turn of the launch body before its slot.
                 double slack = LaunchTable.SlotSlackSeconds(f.Unit), from = launchUT - slack - 1.0, to = nextUT + slack - 1e-3;
-                List<Shown> track = Track(cycle, from, to);
+                List<Shown> track = Track(cycle, from, to, launchUT);
                 if (!track.Any(s => s.Any))
                 {
                     launch.Reason = "the launch shows no ship";
@@ -544,11 +544,12 @@ namespace Parsek.Tests.LoopRules
 
             // Live times with what is shown at each, dense wherever the recorded time stops running evenly with the live
             // one: between two neighbours it runs evenly, stands still, or the step itself is there.
-            private List<Shown> Track(long cycle, double from, double to)
+            private List<Shown> Track(long cycle, double from, double to, double launchUT)
             {
                 var track = new List<Shown> { At(cycle, from) };
                 double flight = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
-                var grid = new SortedSet<double>();
+                // A short way up to a station the ship is hidden at can be over before the first instant of the grid.
+                var grid = new SortedSet<double> { Math.Max(from, launchUT) + 1.0 };
                 for (int n = 1; n <= GridPerLaunch; n++)
                 {
                     grid.Add(from + (to - from) * n / GridPerLaunch);

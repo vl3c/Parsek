@@ -104,6 +104,38 @@ namespace Parsek.Tests
             }
         }
 
+        // A flight that waits docked for its window goes up on the last usable pass before it.
+        // catches: a pass after the undock, one left out in between, a wait longer than the planner makes room for, and a
+        // pass a tilted or stretched station does not make as recorded.
+        [Theory]
+        [InlineData(0.0, 0.0, 0.0)]
+        [InlineData(0.0, 180.0, 500.0)]
+        [InlineData(0.04, 0.0, -300.0)]
+        [InlineData(0.02, 5.0, 0.0)]
+        [InlineData(0.0, 50.0, 900.0)]
+        public void TheLastPassBeforeAnUndock_IsTheLatestUsableOne_AndTheWaitFitsItsRoom(double e, double inclination, double bias)
+        {
+            StationLiveOrbit s = Station(200000.0, e, inclination);
+            StationMeetingPoint meeting = MeetingOf(s);
+            s.Elements.epoch -= bias;
+            StationOverhead o = StationOverhead.TryBuild(meeting, s, StationMeetingPointTests.Bodies("Kerbin").Value, bias, 20.0, 600.0, out string reason);
+            Assert.True(o != null, reason);
+            double room = o.LongestGapSeconds();
+            Assert.False(double.IsInfinity(room));
+            var climb = new Parsek.Reaim.ClimbToStation("Kerbin", StationMeetingPointTests.Bodies("Kerbin").Value, MeetingUT, MeetingUT + 5000.0, MeetingUT + 5005.0,
+                4990.0, room, o.PeriodSeconds, o.BiasSeconds, o.LastPassBefore);
+            for (int i = 0; i < 60; i++)
+            {
+                double undock = 3.7e7 + i * 7321.0, launch = climb.LaunchShiftSeconds(undock);
+                Assert.InRange(climb.WaitSeconds(undock), 0.0, room);
+                Assert.True(o.TryReadPass(launch, out double late, out double miss));
+                Assert.InRange(late, -0.01, 0.01);
+                Assert.InRange(miss, 0.0, o.MissLimitMeters);
+                for (long k = (long)Math.Floor((launch + o.BiasSeconds) / o.PeriodSeconds) + 2; k * o.PeriodSeconds - o.BiasSeconds < undock + 4990.0 - 60.0; k++)
+                    Assert.False(o.ExactPass(k, out bool usable) <= undock + 4990.0 && usable, "a later pass at " + k);
+            }
+        }
+
         [Fact]
         public void AStationFlyingTheOtherWay_PassesMoreOften()
         {

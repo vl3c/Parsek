@@ -145,6 +145,10 @@ namespace Parsek.Reaim
                     foreach (double number in station.Lap.TellsApart)
                         h = Mix(h, number);
                     h = Mix(h, schedule.MoonLaunch.FirstExitShiftSeconds);
+                    ClimbToStation climb = schedule.MoonLaunch.Climb;
+                    if (climb != null)
+                        foreach (double number in new[] { climb.DaySeconds, climb.DockUT, climb.HoldUT, climb.StayCutSeconds, climb.PassEverySeconds, climb.PassLateSeconds })
+                            h = Mix(h, number);
                 }
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)
                     h = Mix(Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds), schedule.MoonLaunch.FirstExitShiftSeconds);

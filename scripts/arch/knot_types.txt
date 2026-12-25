@@ -1,4 +1,5 @@
 ActivePartPollSink                      core
+AfterAMoon                              core
 AimedApproach                           core
 AnchorCandidateBuilder                  core
 AnchorCorrectionInterval                core
@@ -502,6 +503,8 @@ SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
 StationApproachCoast                    core
+StationApproachGuide                    cut 1
+StationApproachInversion                core
 StationApproachPlanBuilder              core
 StationDockedHoldBuilder                core
 StationLadder                           cut 1

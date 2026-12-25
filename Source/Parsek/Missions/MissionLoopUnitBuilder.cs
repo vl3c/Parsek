@@ -615,6 +615,11 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingOrigin(mission);
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
+                if (trip?.Start != MissionTripStart.Ground || !trip.FromFirstStationAboveTheGround().StartFocus.IsSet)
+                {
+                    StationLoopCancel.ForgetRouteBackingFirst(mission);
+                    StationLockMemo.Forget(StationLockMemo.FirstKey(mission.Id));
+                }
                 if (!StationNextLock.FocusFor(mission, trip).IsSet)
                     StationNextLock.Forget(mission, 0);
                 // Read again further down, by a flight that is timed to a moon of its target.
@@ -1812,11 +1817,13 @@ namespace Parsek
                             {
                                 // The destination, and the start station: a class change rebuilds the
                                 // unit, and the build reads that station again (StationOriginLock). "-"
-                                // while the last build found none. The next station's token names its
+                                // while the last build found none. The station a route goes up to first has one
+                                // only while it has such a station. The next station's token names its
                                 // dock too (AppendRouteNextStation).
                                 sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource))
                                     .Append("@SO:").Append(StationLockMemo.SignatureToken(
-                                        StationOriginLock.MemoKey(m.Id), stationSource));
+                                        StationOriginLock.MemoKey(m.Id), stationSource))
+                                    .Append(StationLockMemo.FirstSignatureToken(m.Id, stationSource));
                                 StationLockMemo.AppendDocks(sb, m.Id, stationSource);
                                 // A later one round another moon, which the mission does not name.
                                 if (double.IsNaN(m.RouteNextDockUT))

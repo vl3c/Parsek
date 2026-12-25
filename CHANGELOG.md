@@ -64,8 +64,8 @@ Not released yet.
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and supply routes to a far planet now send a ship at every transfer window,** so several
   can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
-- **Loops and routes between planets leave the real station they start from** and dock with the real
-  one at the other planet, without a wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
+- **Loops and routes between planets leave the real station they start from** or go up to first, and
+  dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
@@ -646,8 +646,8 @@ Not released yet.
   at your own ship. (ROUTES-FINISH-1-0-6)
 - **A supply route no longer waits forever because the recorded flight itself pushed its station**
   or it misread its speed. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
-- **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it: its
-  last coast is bent to where the station is. (LOOPS-FOLLOW-STATIONS)
+- **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it, also
+  from flights recorded with older versions. (LOOPS-FOLLOW-STATIONS)
 - **A supply ship between two stations circles on the way until the other station is in place,** for
   at most a little extra fuel, which the first station pays. (ROUTES-FINISH-1-0-6)
 - **A supply ship from the ground now leaves whenever its station passes over the launch site,**

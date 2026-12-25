@@ -185,6 +185,9 @@ namespace Parsek.Reaim
         // Exclusive with DepartureTurnEligible, which refuses a launch moon.
         public bool MoonTurnEligible;
 
+        /// <summary>Why it is not, for the build that asks (a reason token); null while it is or was never asked.</summary>
+        public string MoonTurnDecline;
+
         // Set on an eligible unit whose moon goes round a tilted orbit: its windows then turn about that
         // orbit's normal, not the planet's pole. Null everywhere else.
         public LaunchTurnAxis MoonTurnAxis;
@@ -235,9 +238,15 @@ namespace Parsek.Reaim
         // moves none, and its own segments key its own entry (LaterPieceSet.TryGetSubstitutedPiece).
         public LaterPieceSet LaunchPieces;
 
+        /// <summary>The recordings flown before the undock on a flight that goes up from the ground to a station first
+        /// (<see cref="ClimbToStation"/>): turned as far as the ground is at that launch, whatever the transfer does. Null
+        /// on every other unit.</summary>
+        public LaterPieceSet ClimbPieces;
+
         /// <summary>True when either piece set is substituted at playback.</summary>
         internal bool SubstitutesPieces
-            => (LaterPieces != null && LaterPieces.SwitchOn) || (LaunchPieces != null && LaunchPieces.SwitchOn);
+            => (LaterPieces != null && LaterPieces.SwitchOn) || (LaunchPieces != null && LaunchPieces.SwitchOn)
+                || (ClimbPieces != null && ClimbPieces.SwitchOn);
 
         /// <summary>The switched-on set that turns <paramref name="recordingId"/> (no recording is in
         /// both: <see cref="OrbitDepartureTurn.IdentifyLaunchPieces"/>), with its cache digest and
@@ -249,6 +258,9 @@ namespace Parsek.Reaim
             if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
                 return true;
             set = LaunchPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = ClimbPieces;
             if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
                 return true;
             set = null;
