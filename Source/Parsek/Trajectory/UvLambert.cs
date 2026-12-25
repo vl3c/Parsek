@@ -215,7 +215,7 @@ namespace Parsek
 
         /// <summary>
         /// The same answer as <see cref="Solve(double, Vector3d, Vector3d, double, bool, Vector3d, out Vector3d, out Vector3d)"/>
-        /// to about a part in 1e9, not to the bit, in a fraction of the time: for a search that solves thousands of arcs.
+        /// to about a part in 1e8, not to the bit, in a fraction of the time: for a search that solves thousands of arcs.
         /// Newton on the logarithm of the flight time, which is close to straight in z, kept inside the single-revolution
         /// range from the first step, so no solve wanders and starts over. Pure.
         /// </summary>
