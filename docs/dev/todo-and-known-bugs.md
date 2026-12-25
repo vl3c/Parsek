@@ -1817,7 +1817,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED: a stage stock lands keeps the predicted crash when the flight that dropped it is discarded~~ FIXED 2026-12-25 (filed the same day from ASR-10's first flight; recording, low; the lane's green flight closes it)
+## ~~STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED: a stage stock lands keeps the predicted crash when the flight that dropped it is discarded~~ FIXED 2026-12-25 (filed the same day from ASR-10's first flight; recording, low; LIVE-PROVEN by ASR-10 `2026-12-25_1547`)
 
 - Seen (`2026-12-25_1416_ASR-10-stock-lands-a-predicted-crash`): the booster was committed in flight as a predicted crash at UT 43.4, its chutes were opened after the commit, and the rest of the flight was dropped. The save still said Destroyed (predicted), and the crash check logged nothing after the commit. The lane also stopped at UT 290 with the booster still 250 m up; its second flight (`2026-12-25_1516`, with the fix) showed the check running every 10 s and waiting for the landing, so the lane now waits to UT 430.
 - Cause: the pass the commit wakes skips a stage of the live flight's own tree (`OwnedElsewhere`) and schedules no later look at it. Dropping the flight ends that ownership but moves no committed list, so nothing woke the next pass until a new commit or a scene change.
@@ -1834,9 +1834,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ABANDONED-STAGE-LANES-OWED: one lane for the abandoned-stage work owes its flight [FILED 2026-11-21; OPEN: ASR-10's green flight, its first one found STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED]
+## ~~ABANDONED-STAGE-LANES-OWED: the abandoned-stage work's lanes owe their flights~~ [FILED 2026-11-21; CLOSED 2026-12-25]
 
-- Left: fly ASR-10 again (stock-minimal, about 5 minutes; it waits to UT 430 now): a stage committed as a predicted crash whose chutes open after the commit and which stock lands in physics range must end Landed. Proof: `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' ... newTerminal=Landed`.
+- The last one, ASR-10, is green (`2026-12-25_1547`): `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' predictedCrashUT=43.414 nowUT=397.766 ... newTerminal=Landed`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

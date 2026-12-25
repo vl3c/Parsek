@@ -2,7 +2,7 @@ schema = 1
 id = "ASR-10-stock-lands-a-predicted-crash"
 # =====================================================================================
 # ASR-10: A STAGE COMMITTED AS A PREDICTED CRASH, WHICH STOCK THEN BRINGS DOWN IN ONE
-# PIECE, ENDS LANDED. AUTHORED 2026-12-24, NEVER FLOWN.
+# PIECE, ENDS LANDED. AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (`2026-12-25_1547`, PASS, 270 s wall).
 # =====================================================================================
 #
 # WHAT IT PROVES (owner rulings P-STOCK / Q1b; todo ABANDONED-STAGE-LANES-OWED). A chute
@@ -37,13 +37,13 @@ id = "ASR-10-stock-lands-a-predicted-crash"
 #
 # FAST-LANE CHECKLIST. 1 No committed host leaves an unchuted stage in the air near the
 # ground. 2 Explicit-UT waits. 3 No dwell beyond the landing. 6 A press refusal is the step's
-# own reply. 7 count {2,3}, ASR-8's. 8 operator until its first flight (est. 5 min wall).
+# own reply. 7 count {2,3}, ASR-8's. 8 operator by the calibration discipline.
 # =====================================================================================
 tier = "operator"
 description = "Owner rulings P-STOCK / Q1b: on gs1-low-chute-drop the probe-cored booster is decoupled 1.4 km up and committed in flight with its chutes stowed, so it is committed as a predicted crash. Its chutes are opened after the commit, stock lands it in physics range, and the crash reconciler drops the prediction: the committed ending becomes Landed."
 instanceProfile = "stock-minimal"
 tags = ["ASR", "ASR-10", "Q1b", "predicted-tail", "parachute", "reconciler", "staging",
-        "controlled-child", "commit-in-flight", "kerbin", "sandbox", "pending-flight"]
+        "controlled-child", "commit-in-flight", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-low-chute-drop"
