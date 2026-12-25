@@ -211,7 +211,10 @@ namespace Parsek.TestCommands
         /// <paramref name="renderS"/>), the nearest pose is the local minimum reached from the
         /// scout point nearest that offset, not the global one: a transform that comes back to
         /// a pose it held earlier (out and back, a spinning drill bit) is equally near both
-        /// points, and the global search would take the earlier one.</para>
+        /// points, and the global search would take the earlier one. A render between two scout
+        /// points whose pose lies between their two poses (no further from either than they are
+        /// from each other) is read between them: the walk would leave them for a point further off
+        /// that a slow way back brings nearer.</para>
         /// </summary>
         internal static double ProgressOnScout(IList<PartParityMotionTrack> scoutTracks,
             PartParityMotionSideProgress scoutSide, IList<PartParityMotionPose> renderPoses)
@@ -239,12 +242,17 @@ namespace Parsek.TestCommands
                     d[k] = Step(track.Poses[k], pose, t.Channel);
                     if (d[k] < d[best]) best = k;
                 }
-                int anchor = scoutS != null && scoutS.Count == n ? IndexOfOffset(scoutS, renderS) : -1;
-                if (anchor >= 0) best = LocalMinimumFrom(d, anchor);
+                bool timed = scoutS != null && scoutS.Count == n;
+                int anchor = timed ? IndexOfOffset(scoutS, renderS) : -1;
+                int before = timed ? IntervalAround(scoutS, renderS) : -1;
+                bool within = before >= 0 && Math.Max(d[before], d[before + 1])
+                    <= Step(track.Poses[before], track.Poses[before + 1], t.Channel);
+                if (within) best = before;
+                else if (anchor >= 0) best = LocalMinimumFrom(d, anchor);
                 double f = t.Fraction[best];
                 if (d[best] > 0.0)
                 {
-                    int other = best == 0 ? 1 : best == n - 1 ? n - 2
+                    int other = within ? before + 1 : best == 0 ? 1 : best == n - 1 ? n - 2
                         : (d[best - 1] <= d[best + 1] ? best - 1 : best + 1);
                     if (other >= 0 && other < n && d[best] + d[other] > 0.0)
                         f += (t.Fraction[other] - t.Fraction[best]) * d[best] / (d[best] + d[other]);
@@ -253,6 +261,17 @@ namespace Parsek.TestCommands
                 sum += t.Weight * f;
             }
             return weights > 0.0 ? sum / weights : double.NaN;
+        }
+
+        /// <summary>Pure: the index of the point before <paramref name="at"/> when it stands between
+        /// two points of an increasing series; -1 on a point or outside.</summary>
+        internal static int IntervalAround(IList<double> s, double at)
+        {
+            for (int k = 1; s != null && k < s.Count; k++)
+                if (at > s[k - 1] + PartParityMotionRules.ScoutMergeEpsilonSeconds
+                    && at < s[k] - PartParityMotionRules.ScoutMergeEpsilonSeconds)
+                    return k - 1;
+            return -1;
         }
 
         /// <summary>Pure: the index of the local minimum of <paramref name="d"/> reached by
