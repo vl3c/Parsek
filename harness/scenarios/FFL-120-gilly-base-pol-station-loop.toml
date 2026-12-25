@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT THAT UNDOCKS FROM A BASE ON THE GROUND OF GILLY AND DOCKS WITH A STATION ROUND POL: NO JUMP ON THE WHOLE WAY,
 # AND THE SHIP DOCKS WITH THE REAL STATION.
-# AUTHORED 2026-12-25. Flown dry by `ReplayLaneSpecTests`. NOT FLOWN YET.
+# AUTHORED 2026-12-25. Flown dry by `ReplayLaneSpecTests`. GREEN 2026-12-25 on its first flight (`2026-12-25_2225`, 346 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 8 and 10; todo ROUTE-FROM-A-BASE-LEAVES-UNTURNED): a base turns with its
 # ground, so a flight that undocks from one leaves like a flight from bare ground: timed to the moon and turned to its window.
@@ -29,12 +29,12 @@ tier = "operator"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x an edge stop, 48 s
 #     before the edge of Gilly, 15 s at the dock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 500 s.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 350 s.
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-gilly-base-pol-station) that undocks from a base on Gilly and docks with a station round Pol, looped: two ships leave Gilly and Eve cleanly, and the first one crosses the edges of Jool and Pol cleanly and docks with the real station (todo ROUTE-FROM-A-BASE-LEAVES-UNTURNED)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-120", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "eve", "gilly", "jool", "pol", "map-render"]
+tags = ["FFL-120", "flown", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "eve", "gilly", "jool", "pol", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

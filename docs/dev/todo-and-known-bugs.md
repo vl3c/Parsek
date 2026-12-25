@@ -561,7 +561,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## ~~ROUTE-FROM-A-BASE-LEAVES-UNTURNED~~: a flight that starts docked at a base and goes to another planet leaves in the recorded direction [FILED 2026-12-25 from the owner's look at "Gilly base, Pol station" and from the paths of the simulator's 946 trips; FIXED 2026-12-25 (1.0.6); supply routes and mission loops, high; lane FFL-120 not flown yet]
+## ~~ROUTE-FROM-A-BASE-LEAVES-UNTURNED~~: a flight that starts docked at a base and goes to another planet leaves in the recorded direction [FILED 2026-12-25 from the owner's look at "Gilly base, Pol station" and from the paths of the simulator's 946 trips; FIXED 2026-12-25 (1.0.6); supply routes and mission loops, high; lane FFL-120 green]
 
 - What the player saw: at the edge of the space of the planet it leaves the ship jumped by one radius of that space and turned by up to 179 degrees, another angle at every window. From the bases on Gilly and Minmus the flight was not timed at all when it circled there for less than one lap: it was played back to back as recorded, jumped by 437 of Gilly's spaces and passed Pol station 126 km off (was LOOP-MOON-GROUND-NEEDS-A-LAP).
 - Where: every trip to another planet from a base on the ground of any planet or moon.
