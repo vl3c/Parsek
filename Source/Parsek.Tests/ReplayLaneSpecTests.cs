@@ -89,6 +89,14 @@ namespace Parsek.Tests
             private readonly LoopCirclingLog flightWaits = new LoopCirclingLog("flight"), mapWaits = new LoopCirclingLog("map");
             private readonly List<AuditRow> docks = new List<AuditRow>();
             private bool looping;
+            private double nearLines; // [GhostNearVessel] lines so far: one a frame at 60 frames a second
+
+            private void CountNearLines(double seconds, int ghosts)
+            {
+                Assert.True(ghosts == 0 || nearLines < GhostNearVesselTrace.MaxLinesPerFlight,
+                    "[GhostNearVessel] is out of lines at " + now.ToString("R", IC) + ": " + nearLines.ToString("F0", IC));
+                nearLines += 60.0 * seconds * ghosts;
+            }
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
             internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
@@ -167,6 +175,10 @@ namespace Parsek.Tests
             internal void Fly(IEnumerable<Step> steps)
             {
                 foreach (Step s in steps)
+                {
+                    s.Args.TryGetValue("name", out string name);
+                    Assert.True(!watching || Parsek.TestCommands.TestCommandFarWatch.IsAllowedDuringFarWatch(s.Cmd, name),
+                        "the far watch refuses " + s.Cmd + " " + name);
                     switch (s.Cmd)
                     {
                         case "MissionConfig":
@@ -202,7 +214,21 @@ namespace Parsek.Tests
                                 now = from;
                             }
                             log.AddRange(docks.Where(d => d.LiveUT > now && d.LiveUT <= to).Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
+                            if (flightCensus)
+                            {
+                                var probe = new ReplayProbe(m.World, m.Units, m.Committed);
+                                double rate = s.Args.TryGetValue("maxRate", out string max) ? double.Parse(max, IC) : 1.0;
+                                for (double at = now; at < to; at += 1.0)
+                                {
+                                    List<string> near = m.NearVesselLines(probe, at).ToList();
+                                    CountNearLines(1.0 / rate, near.Count);
+                                    log.AddRange(near);
+                                }
+                            }
                             MoveTo(to, "a warp");
+                            break;
+                        case "MissionMark":
+                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "RunTests":
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
@@ -214,9 +240,8 @@ namespace Parsek.Tests
                             watching = s.Args["op"] != "stop";
                             watched = s.Args["op"] == "start" ? -1 : watched;
                             if (watching) Follow();
-                            break;
-                        case "MissionMark":
-                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
+                            if (flightCensus && s.Args["op"] == "start") // up to 20 s until the drone flies
+                                CountNearLines(20.0, m.NearVesselLines(new ReplayProbe(m.World, m.Units, m.Committed), now).Count());
                             break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;
@@ -228,6 +253,7 @@ namespace Parsek.Tests
                             if (saves.TryGetValue(s.Args["name"], out double saved)) now = saved;
                             break;
                     }
+                }
                 log.Add("[Parsek][VERBOSE][MapRender] " + census.FormatCensus());
             }
 
