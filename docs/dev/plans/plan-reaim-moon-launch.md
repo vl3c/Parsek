@@ -960,7 +960,7 @@ A flight that leaves whole turns round the Sun out (todo REAIM-SUN-STAY-CUT) get
 left out before the hour is looked for, and the room it needs is counted from what it plays, not from what was recorded.
 
 Starts that keep whole days and the wait are named in the log (`keeps whole days: reason=`): `launch-station` and `launch-moon`
-(a station or a moon of the launch planet on the way out), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
+(a station in orbit or a moon of the launch planet on the way out; a base on the ground is none, 2026-12-25), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
 when the mission ends), and `no-room`: a flight so long that the day of room would make it skip a window. That one is found out
 by working the unit out a second time on whole days, asked only when the day costs a window, and it keeps whole days when those
 give more launches. The day is counted from the planet's edge (the laps cut before it come back as room), with the wait at the

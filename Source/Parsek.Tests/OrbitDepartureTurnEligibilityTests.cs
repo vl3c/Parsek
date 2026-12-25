@@ -261,7 +261,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void DockUndockOrStationAtTheLaunchPlanet_DeclinesLaunchStation_UnlessItStandsOnTheGround()
+        public void DockUndockOrStationAtTheLaunchPlanet_DeclinesLaunchStation()
         {
             Row("launch-station", c => c.Branches.Add(Bp(BranchPointType.Dock, 300.0, "tm")), "Dock@bp");
             // The partner recorded in the mission's own tree is still a station that stays put.
@@ -279,21 +279,6 @@ namespace Parsek.Tests
                 sec.anchorVesselId = 99u;
                 c.Transfer.TrackSections.Add(sec);
             }, "tm");
-            // A base on the ground is none, whether the stack stood there before the undock, after a dock or beside the ship; one
-            // that flew then, or stood there at another time, is a station.
-            void Stood(Case c, string who, double when) => c.In.StoodAt = (id, ut) => id == who && ut == when;
-            Row(null, c => { c.Branches.Add(Bp(BranchPointType.Undock, 0.0, "ascent")); Stood(c, "ascent", 0.0); });
-            Row(null, c =>
-            {
-                BranchPoint dock = Bp(BranchPointType.Dock, 300.0, "tm");
-                dock.ChildRecordingIds = new List<string> { "docked" };
-                c.Branches.Add(dock);
-                Stood(c, "docked", 300.0);
-            });
-            Row(null, c => { c.Transfer.TrackSections.Add(Frames(ReferenceFrame.Relative, "Kerbin", 300.0, 340.0, "base", shadow: true)); Stood(c, "base", 340.0); });
-            Row("launch-station", c => { c.Transfer.TrackSections.Add(Frames(ReferenceFrame.Relative, "Kerbin", 300.0, 340.0, "base", shadow: true)); Stood(c, "base", 9000.0); });
-            Row("launch-station", c => { c.Branches.Add(Bp(BranchPointType.Undock, 0.0, "ascent")); Stood(c, "ascent", 9000.0); });
-            Row("launch-station", c => { c.Branches.Add(Bp(BranchPointType.Undock, 0.0, "ascent")); Stood(c, "probe", 0.0); });
             // Not stations: a dock at the target, a stage separation, a kerbal back aboard, a dock of
             // another vessel or before the replayed span.
             Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, 5500.0, "tm")));
@@ -301,6 +286,32 @@ namespace Parsek.Tests
             Row(null, c => c.Branches.Add(Bp(BranchPointType.Board, 300.0, "tm", "kerbal")));
             Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, 300.0, "someone-else")));
             Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, -50.0, "ascent")));
+        }
+
+        // catches: a base on the ground taken for a station in space (a start from Moho's base kept whole days of Moho); a
+        // station in space let through because the ship also met a base.
+        [Fact]
+        public void ABaseOnTheGround_TurnsWithItsPlanet_AndAStationInSpaceDoesNot()
+        {
+            void Meets(string expected, bool onTheGround, bool aBase, bool dockIsAStation = false)
+            {
+                Row(expected, c =>
+                {
+                    BranchPoint undock = Bp(BranchPointType.Undock, 0.0, "ascent");
+                    c.Branches.Add(undock);
+                    if (dockIsAStation)
+                        c.Branches.Add(Bp(BranchPointType.Dock, 300.0, "tm"));
+                    c.In.HappensOnTheGround = bp => onTheGround && ReferenceEquals(bp, undock);
+                    // Pushed off at the undock, the ship is written against the base for its first second.
+                    TrackSection sec = Frames(ReferenceFrame.Relative, "Kerbin", 0.0, 1.0, "base row", shadow: true);
+                    c.Ascent.TrackSections.Insert(0, sec);
+                    c.In.MeetsABase = (r, s) => aBase && ReferenceEquals(r, c.Ascent) && s.anchorVesselId == sec.anchorVesselId;
+                });
+            }
+            Meets(null, onTheGround: true, aBase: true);
+            Meets("launch-station", onTheGround: false, aBase: true);
+            Meets("launch-station", onTheGround: true, aBase: false);
+            Meets("launch-station", onTheGround: true, aBase: true, dockIsAStation: true);
         }
 
         [Fact]

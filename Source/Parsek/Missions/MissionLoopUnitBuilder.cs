@@ -1064,6 +1064,7 @@ namespace Parsek
             // A mission that begins docked counts as its station's, and names the ship that left as the vessel it meets.
             bool IsStartOrMember(uint pid) => pid == start.Pid || members.Exists(r => r.VesselPersistentId == pid);
             HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
+            List<string> baseMeetings = extraction.BaseMeetings;
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
             {
                 LaunchBody = plan.LaunchBody,
@@ -1075,7 +1076,6 @@ namespace Parsek
                 DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
                 LaunchDaySeconds = bodyInfo.RotationPeriod(plan.LaunchBody),
                 HasLaunchStation = station,
-                StoodAt = (id, ut) => MissionPeriodicity.StandsAt(MissionPeriodicity.FindCommittedRecordingById(committed, id), ut),
                 LaunchOrbitOnly = !coupled.Contains(plan.LaunchBody ?? ""),
                 KeepsFirstLeg = plan.KeptLeg != null,
                 FlightRows = plan.FlightRows,
@@ -1086,6 +1086,8 @@ namespace Parsek
                 LoopRiders = riders,
                 MemberIndices = memberIndices,
                 BranchPoints = request.Tree.BranchPoints,
+                HappensOnTheGround = bp => MissionPeriodicity.HappensOnTheGround(bp.Id, committed),
+                MeetsABase = (r, sec) => baseMeetings?.Contains(MissionPeriodicity.AnchorKey(r, sec)) == true,
                 ReferenceBodyOf = b => bodyInfo.ReferenceBodyName(b),
             };
             detail = null;

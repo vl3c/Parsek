@@ -21,8 +21,8 @@ namespace Parsek.Reaim
         /// <summary>The mission starts at a moon, or passes one of the launch planet's moons: the
         /// moon is where the calendar puts it, not where a turned orbit would meet it.</summary>
         internal const string ReasonLaunchMoon = "launch-moon";
-        /// <summary>A dock, undock or station at the launch planet: the live station does not
-        /// turn.</summary>
+        /// <summary>A dock, undock or station in space at the launch planet: the live station does not
+        /// turn. A base on the ground does, with the planet.</summary>
         internal const string ReasonLaunchStation = "launch-station";
         /// <summary>The launch planet does not turn, or its day is longer than
         /// <see cref="LongestLaunchDay"/>: the ghost would stand at the SOI edge for days.</summary>
@@ -140,9 +140,6 @@ namespace Parsek.Reaim
             /// <summary>The constraint extraction, or a supply route's origin, names a station at the
             /// launch planet.</summary>
             public bool HasLaunchStation;
-            /// <summary>Whether the recording with this id stood on the ground at a recorded instant. A vessel met there is a
-            /// base: it turns with its ground, as the launch does. Null: every vessel met is taken for a station.</summary>
-            public Func<string, double, bool> StoodAt;
             /// <summary>No member or loop rider touches the launch planet's ground or air: such a unit turns
             /// where it stands, so nothing waits before the exit.</summary>
             public bool LaunchOrbitOnly;
@@ -162,6 +159,12 @@ namespace Parsek.Reaim
             public IReadOnlyCollection<int> MemberIndices;
             /// <summary>The mission tree's branch points (docks and undocks are read from here).</summary>
             public IReadOnlyList<BranchPoint> BranchPoints;
+            /// <summary>Whether a dock or undock happened on the ground
+            /// (<see cref="MissionPeriodicity.HappensOnTheGround"/>); null for none.</summary>
+            public Func<BranchPoint, bool> HappensOnTheGround;
+            /// <summary>Whether a Relative section of a member is a meeting with a base on the ground
+            /// (<see cref="ConstraintExtraction.BaseMeetings"/>); null for none.</summary>
+            public Func<Recording, TrackSection, bool> MeetsABase;
             public Func<string, string> ReferenceBodyOf;
         }
 
@@ -295,7 +298,8 @@ namespace Parsek.Reaim
         }
 
         // A station at the launch planet, from the constraint extraction, a dock / undock / foreign
-        // transfer of a member there, or a member recorded against a vessel outside the unit. A base on the ground is none.
+        // transfer of a member there, or a member recorded against a vessel outside the unit. A base on the
+        // ground is none: it turns with its planet, as the climb from it does.
         private static bool MeetsLaunchStation(in EligibilityInputs i, out string detail)
         {
             detail = null;
@@ -307,7 +311,7 @@ namespace Parsek.Reaim
                 {
                     BranchPoint bp = i.BranchPoints[b];
                     if (bp == null || !JoinsAnotherVessel(bp) || !(bp.UT >= i.SpanStartUT - ExitSlackSeconds)
-                        || IsAtTheStart(bp.UT, i) || !IsAtLaunchPlanet(bp, i) || IsOnTheGround(bp, i.StoodAt))
+                        || IsAtTheStart(bp.UT, i) || !IsAtLaunchPlanet(bp, i) || i.HappensOnTheGround?.Invoke(bp) == true)
                         continue;
                     detail = bp.Type + "@" + bp.Id;
                     return true;
@@ -328,7 +332,7 @@ namespace Parsek.Reaim
                         || (i.StartStation != null && (sec.anchorVesselId == i.StartStation.Pid
                             || (sec.anchorRecordingId != null && i.StartStationRecordings?.Contains(sec.anchorRecordingId) == true)))
                         || OrbitArrivalTurn.FindRecordingById(sec.anchorRecordingId, i.Members, i.LoopRiders) != null
-                        || (sec.anchorRecordingId != null && i.StoodAt?.Invoke(sec.anchorRecordingId, sec.endUT) == true))
+                        || i.MeetsABase?.Invoke(r, sec) == true)
                         continue;
                     detail = r.RecordingId;
                     return true;
@@ -340,12 +344,6 @@ namespace Parsek.Reaim
         // The stay at the start station: its undock and everything before it, a dock there included.
         private static bool IsAtTheStart(double ut, in EligibilityInputs i)
             => i.StartStation != null && ut <= i.StartStation.UndockUT + ExitSlackSeconds;
-
-        // The stack before or after it stood there. The two ships of an undock hop and count as flying for a second, so
-        // neither of them says so.
-        private static bool IsOnTheGround(BranchPoint bp, Func<string, double, bool> stoodAt)
-            => stoodAt != null && ((bp.ParentRecordingIds?.Exists(id => stoodAt(id, bp.UT)) ?? false)
-                || (bp.ChildRecordingIds?.Exists(id => stoodAt(id, bp.UT)) ?? false));
 
         // A dock's partner recorded in the mission's own tree is no proof that it is not a station
         // (a depot joins the tree as a background member), so every dock and undock counts. A board

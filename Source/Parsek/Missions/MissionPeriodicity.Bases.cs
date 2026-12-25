@@ -29,7 +29,7 @@ namespace Parsek
 
         /// <summary>
         /// Takes every vessel that the flight met standing on the ground out of <paramref name="anchors"/>
-        /// and returns how many vessels it took. The recordings alone decide, so a base that was moved,
+        /// and returns how many vessels it took, their entries in <paramref name="taken"/>. The recordings alone decide, so a base that was moved,
         /// recovered or destroyed since changes no launch time: a vessel is a base when a meeting with it
         /// happened on the ground (either side landed, or docked into or undocked from a stack that stood
         /// there), or when it stood still under a ship flying low. A vessel also met in space is a station
@@ -40,8 +40,9 @@ namespace Parsek
             Dictionary<string, VesselAnchorInfo> anchors,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             uint selfPid, string selfGuid,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, string missionTag)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, string missionTag, out List<string> taken)
         {
+            taken = new List<string>();
             if (anchors == null || anchors.Count == 0 || memberWindows == null || committed == null)
                 return 0;
             var met = new List<MetVessel>();
@@ -66,6 +67,7 @@ namespace Parsek
                     continue;
                 for (int k = 0; k < vessel.Keys.Count; k++)
                     anchors.Remove(vessel.Keys[k]);
+                taken.AddRange(vessel.Keys);
                 basePids.Add(vessel.Pid.ToString(CultureInfo.InvariantCulture));
             }
             if (basePids.Count > 0 && !SuppressLogging)
@@ -139,6 +141,21 @@ namespace Parsek
                 partOfIt |= IsSameAnchorIdentity(vessel.Pid, vessel.Guid, r.VesselPersistentId, r.RecordedVesselGuid);
             }
             return stood && partOfIt;
+        }
+
+        /// <summary>True when the dock or undock at a branch point happened on the ground: one of the vessels before or
+        /// after it stood there. Pure.</summary>
+        internal static bool HappensOnTheGround(string branchPointId, IReadOnlyList<Recording> committed)
+        {
+            for (int i = 0; !string.IsNullOrEmpty(branchPointId) && committed != null && i < committed.Count; i++)
+            {
+                Recording r = committed[i];
+                if (r != null && !r.IsDebris
+                    && ((r.ParentBranchPointId == branchPointId && StandsAt(r, r.StartUT))
+                        || (r.ChildBranchPointId == branchPointId && StandsAt(r, r.EndUT))))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>True when <paramref name="rec"/> is on the ground at <paramref name="ut"/>: its section
