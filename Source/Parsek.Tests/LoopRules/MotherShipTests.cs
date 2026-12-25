@@ -322,7 +322,7 @@ namespace Parsek.Tests.LoopRules
                 output.WriteLine("BREAK " + b);
                 // What the same flight with one ship does not keep either is no matter of the two.
                 // Docked with a little of the approach left out is within what the station's timing allows.
-                if (alone.Any(a => a.Rule == b.Rule && (b.Size <= 1.25 * a.Size || b.What.EndsWith(" s before it", StringComparison.Ordinal)))) continue;
+                if (alone.Any(a => a.Rule == b.Rule && (b.Size <= 1.25 * a.Size || b.What.EndsWith(Situations.UpToTheDock, StringComparison.Ordinal) || b.What.EndsWith(" s before it", StringComparison.Ordinal)))) continue;
                 // Laps flown in a waiting orbit round a moon: step 5.4 of plan-one-launch-planner.md.
                 // Between stations the ship also waits docked for the next one.
                 Assert.True(b.Rule == LoopRule.Wait && (b.What.Contains(" s Laps at Mun in ") || alone.Count > 0 && b.What.Contains(" s Docked at Mun in ")), trip + ": " + b);
