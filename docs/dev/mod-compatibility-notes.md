@@ -665,7 +665,7 @@ Fallback. When Firefly is loaded but cannot be bound (another version with other
 
 Flame shapes. Firefly's patches and some part mods (Space Shuttle System, the Shuttle Orbiter Construction Kit, Bluedog's Apollo) add `atmofx_envelope` meshes to parts: shapes for the flames to wrap round, which Firefly hides on a real vessel. A ghost hides them too, with or without a usable Firefly, and its Firefly flames use them.
 
-**Status:** xUnit (`GhostFireflyFxTests`, `GhostAeroFxTests`); lane H52-reentry-fx covers the fallback with the replacement forced on (todo GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY). Firefly 1.0.6 with FireflyAPI 1.0.0.0 is on the `modded-bluedog` install since 2026-12-24; lanes PP-73 to PP-76 are never flown (todo FIREFLY-ON-GHOSTS).
+**Status:** xUnit (`GhostFireflyFxTests`, `GhostAeroFxTests`); lane H52-reentry-fx covers the fallback with the replacement forced on (todo GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY). Firefly 1.0.6 with FireflyAPI 1.0.0.0 is on the `modded-bluedog` install since 2026-12-24; lanes PP-73 to PP-76 are green, 2026-12-25 (todo FIREFLY-ON-GHOSTS).
 
 ## Waterfall (incl. Stock Waterfall Effects) and ReStock / ReStock+ - ghost FX recovery
 
