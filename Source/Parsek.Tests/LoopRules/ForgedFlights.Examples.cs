@@ -45,6 +45,7 @@ namespace Parsek.Tests.LoopRules
             Add("minmus-station-duna-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("D", "Duna", 60e3)));
             Add("laythe-base-vall-station", "moon-to-moon", () => S(Base("Laythe", 5.0, 60.0), At("V", "Vall", 20e3)));
             Add("moho-base-kerbin-station", "station-to-planet", () => S(Base("Moho", 5.0, 40.0), At("K", "Kerbin", 150e3)));
+            Add("minmus-station-kerbin-base", "planet-to-tilted-moon", () => S(At("N", "Minmus", 20e3), Low("Kerbin", 100e3, 2), Base("Kerbin", 0.0, 10.0)));
             Add("minmus-station-mun-base", "moon-to-moon", () => S(At("N", "Minmus", 20e3), Base("Mun")));
             Add("minmus-station-bop-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("B", "Bop", 30e3)));
 
@@ -61,6 +62,11 @@ namespace Parsek.Tests.LoopRules
 
             // There and back.
             Add("minmus-base-kerbin-station-and-back", "planet-to-tilted-moon", () => S(Base("Minmus", 0.0, 10.0), At("K", "Kerbin", 150e3), Stop.AgainAtBase("Minmus Base")));
+            // From a station to a base and back to the same station.
+            Add("kerbin-station-mun-base-and-back", "planet-to-own-moon", () => S(At("K", "Kerbin", 150e3), Base("Mun"), Stop.Again("K")));
+            Add("kerbin-station-minmus-base-and-back", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), Base("Minmus"), Stop.Again("K")));
+            Add("mun-station-mun-base-and-back", "next-station", () => S(At("M", "Mun", 50e3), Base("Mun"), Stop.Again("M")));
+            Add("kerbin-station-kerbin-base-and-back", "next-station", () => S(At("K", "Kerbin", 150e3), Base("Kerbin", 0.0, 20.0), Stop.Again("K")));
             Add("kerbin-mun-base-and-back", "planet-to-own-moon", () => S(Pad(), Base("Mun"), Down("Kerbin")));
             Add("kerbin-duna-base-and-back", "fits-no-rule planet-to-planet", () => S(Pad(), Base("Duna"), Down("Kerbin")));
             Add("kerbin-duna-station-ike-base-duna-station", "station-to-planet", () => S(At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike"), Stop.Again("D")));

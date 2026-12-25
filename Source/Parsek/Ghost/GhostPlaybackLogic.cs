@@ -871,11 +871,15 @@ namespace Parsek
                 || watched.TreeId != current.TreeId)
                 return false;
 
+            // The ships of one looped flight share its tree and its vessels' pids; each has debris of its own.
+            if (ShipRowId.ShipOf(watched.RecordingId) != ShipRowId.ShipOf(current.RecordingId))
+                return false;
+
             if (IsLoopSyncedDebrisOfWatchedLineage(committed, watched, current))
                 return true;
 
             RecordingTree tree = FindTreeById(committedTrees, watched.TreeId);
-            return IsDebrisDescendedFromWatchedLineage(watched, current, tree);
+            return IsDebrisDescendedFromWatchedLineage(watched.ShipRowOf ?? watched, current, tree);
         }
 
         internal static double ComputeWatchLineageProtectionUntilUT(

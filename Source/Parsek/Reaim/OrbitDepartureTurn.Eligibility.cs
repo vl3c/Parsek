@@ -117,6 +117,12 @@ namespace Parsek.Reaim
             /// <summary>The moon <see cref="LaunchMoon"/> goes round, on a flight that starts at a moon of a moon;
             /// else null.</summary>
             public string LaunchOuterMoon;
+            /// <summary>Set, without a <see cref="LaunchMoon"/>, to ask the same for a flight that leaves a real
+            /// station (<see cref="LaunchStation"/>): that station turns with the launch time, so meeting it is no
+            /// reason. Any other station is.</summary>
+            public LaunchStation StartStation;
+            /// <summary>The recordings of <see cref="StartStation"/>, a member or not.</summary>
+            public ICollection<string> StartStationRecordings;
             /// <summary>Set to ask for a launch from the planet's own ground whose launch time is its turn
             /// (<see cref="GroundLaunch"/>): nothing waits before the exit, so the length of the planet's day and the
             /// coast to wait on are not asked about.</summary>
@@ -174,7 +180,8 @@ namespace Parsek.Reaim
                 return OrbitArrivalTurn.ReasonNotHeliocentric;
             if (i.DepartedFromHeliocentricPark)
                 return OrbitArrivalTurn.ReasonSolarPark;
-            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon), waits = !fromMoon && !i.LaunchTimeTurns;
+            // The launch time itself may carry the turn: nothing has to wait before the exit then.
+            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon), waits = !fromMoon && !i.LaunchTimeTurns && i.StartStation == null;
             if (!fromMoon && TouchesLaunchMoon(i, out detail))
                 return ReasonLaunchMoon;
             if (MeetsLaunchStation(i, out detail))
@@ -294,7 +301,7 @@ namespace Parsek.Reaim
                 {
                     BranchPoint bp = i.BranchPoints[b];
                     if (bp == null || !JoinsAnotherVessel(bp) || !(bp.UT >= i.SpanStartUT - ExitSlackSeconds)
-                        || !IsAtLaunchPlanet(bp, i))
+                        || IsAtTheStart(bp.UT, i) || !IsAtLaunchPlanet(bp, i))
                         continue;
                     detail = bp.Type + "@" + bp.Id;
                     return true;
@@ -312,6 +319,8 @@ namespace Parsek.Reaim
                     TrackSection sec = r.TrackSections[t];
                     if (sec.referenceFrame != ReferenceFrame.Relative || !(sec.endUT > i.SpanStartUT)
                         || !SectionIsAt(sec, i.LaunchBody, i.ReferenceBodyOf)
+                        || (i.StartStation != null && (sec.anchorVesselId == i.StartStation.Pid
+                            || (sec.anchorRecordingId != null && i.StartStationRecordings?.Contains(sec.anchorRecordingId) == true)))
                         || OrbitArrivalTurn.FindRecordingById(sec.anchorRecordingId, i.Members, i.LoopRiders) != null)
                         continue;
                     detail = r.RecordingId;
@@ -320,6 +329,10 @@ namespace Parsek.Reaim
             }
             return false;
         }
+
+        // The stay at the start station: its undock and everything before it, a dock there included.
+        private static bool IsAtTheStart(double ut, in EligibilityInputs i)
+            => i.StartStation != null && ut <= i.StartStation.UndockUT + ExitSlackSeconds;
 
         // A dock's partner recorded in the mission's own tree is no proof that it is not a station
         // (a depot joins the tree as a background member), so every dock and undock counts. A board

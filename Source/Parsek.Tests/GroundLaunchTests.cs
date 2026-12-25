@@ -174,7 +174,7 @@ namespace Parsek.Tests
                 ReaimMissionPlan plan = u.ReaimPlan.Value;
                 MoonLaunchTiming timing = u.MoonLaunch;
                 Assert.False(timing.Ground.LongDay);
-                Assert.False(timing.ExitIsFixed);
+                Assert.False(timing.ExitIsFixed(default(MoonWindowTurn)));
                 Assert.True(plan.MoonTurnEligible);
                 Assert.Equal((false, OrbitDepartureTurn.ReasonLaunchTimeTurns), (plan.DepartureTurnEligible, plan.DepartureTurnDecline));
                 double day = Math.Abs(timing.Ground.DaySeconds);

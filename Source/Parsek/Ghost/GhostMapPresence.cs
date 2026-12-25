@@ -718,6 +718,22 @@ namespace Parsek
             mapLoopUnits = loopUnits;
         }
 
+        /// <summary>
+        /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
+        /// ones (a window of a re-aimed loop turns its launch orbits), read from the units the scene seeds its conics
+        /// with. <paramref name="leg"/> is the one that covers recorded time <paramref name="recordedUT"/>, null for none.
+        /// </summary>
+        internal static bool TryGetOwnLegOfTheLaunch(
+            int index, Recording rec, double liveUT, double recordedUT, out OrbitSegment? leg)
+        {
+            leg = null;
+            List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(index, rec, liveUT, mapLoopUnits);
+            if (drawn == null || ReferenceEquals(drawn, rec.OrbitSegments))
+                return false;
+            leg = TrajectoryMath.FindOrbitSegment(drawn, recordedUT);
+            return true;
+        }
+
         /// <summary>The exact UT a ghost's OrbitDriver was propagated at by the icon-drive Prefix,
         /// plus the frame it was recorded on. See <see cref="ghostIconDrivePropagation"/>.</summary>
         internal struct IconDrivePropagation
@@ -1024,7 +1040,7 @@ namespace Parsek
                 && vesselsByChainPid.Count == 0)
                 return 0;
 
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             var byId = new Dictionary<string, Recording>(StringComparer.Ordinal);
             for (int i = 0; i < committed.Count; i++)
                 if (committed[i] != null && !string.IsNullOrEmpty(committed[i].RecordingId))
@@ -1394,7 +1410,7 @@ namespace Parsek
             index = FindRecordingIndexByVesselPid(vesselPid);
             if (index < 0)
                 return false;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || index >= committed.Count)
                 return false;
             trajectory = committed[index];
@@ -1437,23 +1453,41 @@ namespace Parsek
             if (mapLoopUnits == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
                 return default(LoopTurnBack);
             LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(
-                index, RecordingStore.CommittedRecordings, mapLoopUnits);
+                index, PlaybackRows.All, mapLoopUnits);
             double? conicsTurnFromUT = GhostPlaybackLogic.UnitConicsTurnFromUT(
-                index, RecordingStore.CommittedRecordings, mapLoopUnits);
+                index, PlaybackRows.All, mapLoopUnits);
             if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
                 && (!segment.isPredicted || !mapLoopUnits.IsMember(index)))
                 return default(LoopTurnBack);
-            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, RecordingStore.CommittedRecordings, mapLoopUnits))
+            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, PlaybackRows.All, mapLoopUnits))
                 return new LoopTurnBack { ConicsTurned = true };
             double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
+                ReplayOffsetSeconds = loopEpochShiftSeconds,
                 PathTurn = pathTurn,
                 ConicsTurnFromUT = conicsTurnFromUT,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
                 PathWait = GhostPlaybackLogic.UnitPathWait(index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
             };
+        }
+
+        /// <summary>
+        /// The recorded leg <paramref name="leg"/> of committed recording <paramref name="index"/> with the bounds of
+        /// the piece of it that the launch in the air flies at <paramref name="recordedUT"/>: a launch aimed again on the
+        /// way leaves only the rest of a coast as recorded. The leg itself for every other launch, and where the launch
+        /// flies another orbit.
+        /// </summary>
+        internal static OrbitSegment PieceOfLegFlownAt(int index, Recording rec, OrbitSegment leg, double recordedUT)
+        {
+            OrbitSegment? flown = AimedOrbitAt(index, rec, recordedUT, CurrentUTNow(), mapLoopUnits);
+            if (flown.HasValue && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(flown.Value, leg))
+            {
+                leg.startUT = flown.Value.startUT;
+                leg.endUT = flown.Value.endUT;
+            }
+            return leg;
         }
 
         /// <summary>
@@ -1467,7 +1501,7 @@ namespace Parsek
             LoopTurnBackBodiesCache cache)
         {
             return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                index, liveUT, sampleUT, RecordingStore.CommittedRecordings, units, cache);
+                index, liveUT, sampleUT, PlaybackRows.All, units, cache);
         }
 
         /// <summary>
@@ -1490,7 +1524,7 @@ namespace Parsek
                 || ReferenceEquals(vessel, null)
                 || vessel.persistentId != pid)
                 return false;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || idx >= committed.Count || committed[idx] == null)
                 return false;
             Recording rec = committed[idx];
@@ -1505,13 +1539,16 @@ namespace Parsek
                 rec.ChainId,
                 unitMember && unit.HasDescentTrigger && unit.IsDescentMember(idx),
                 unitMember ? unit.OwnerIndex : -1);
+            member.CarriesShipDescent = PlaybackRows.IsShipRow(idx)
+                && GhostPlaybackLogic.IsDescentIconCarrierOfItsShip(committed, idx, ut, units);
             return true;
         }
 
         /// <summary>
         /// Map icons step 10: the committed index that carries a mission loop unit's descent icon
         /// this frame (<see cref="GhostPlaybackLogic.ResolveFlightDescentIconCarrier"/>, the rule the
-        /// plain markers read), or -1.
+        /// plain markers read), or -1. The recorded flights' own rows only: a further ship's row answers
+        /// for itself (<see cref="GhostIconCarrier.Member.CarriesShipDescent"/>).
         /// </summary>
         internal static int ResolveIconCarrierDescentIndex(double ut, GhostPlaybackLogic.LoopUnitSet units)
         {
@@ -1629,7 +1666,7 @@ namespace Parsek
             out Recording recording)
         {
             return TryGetCommittedRecordingById(
-                RecordingStore.CommittedRecordings,
+                PlaybackRows.All,
                 recordingId,
                 out recordingIndex,
                 out recording);
@@ -1680,7 +1717,7 @@ namespace Parsek
 
         internal static Recording GetCommittedRecordingByRawIndex(int recordingIndex)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null || recordingIndex < 0 || recordingIndex >= committed.Count)
                 return null;
             return committed[recordingIndex];

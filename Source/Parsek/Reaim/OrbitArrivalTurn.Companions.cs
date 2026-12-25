@@ -43,9 +43,8 @@ namespace Parsek.Reaim
                 return null;
             if (r.LoopAnchorVesselId != 0)
                 return CompanionLoopAnchor;
-            string arrivalMoon = i.ArrivalMoon, outerMoon = i.ArrivalOuterMoon;
-            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf) && !string.Equals(b, arrivalMoon, StringComparison.Ordinal)
-                    && !string.Equals(b, outerMoon, StringComparison.Ordinal)))
+            ICollection<string> arrivalMoons = i.ArrivalMoons;
+            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf) && (arrivalMoons == null || !arrivalMoons.Contains(b))))
                 return CompanionMoon;
             if (StartsBeforeDestinationCutEnds(FirstDataUT(r), arr, i.LoiterCutEndUTs)
                 && HasSamplesBefore(r, LastCutEndAfter(i.LoiterCutEndUTs, arr))
@@ -58,7 +57,7 @@ namespace Parsek.Reaim
                 return CompanionReleasedBeforeArrival;
             if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf)))
                 return CompanionLeavesTarget;
-            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders))
+            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders, i.IsBesideItsStation))
                 return CompanionRelativeAnchor;
             if (HasUnrecordedCoastAfter(r, target, arr, refOf))
                 return CompanionCoastHole;
@@ -71,17 +70,20 @@ namespace Parsek.Reaim
         /// Absolute one those frames make, and the flat points of it likewise. A Relative section is drawn
         /// against its anchor's own recorded orbit, which does not turn, while the clock's wait stands the
         /// body-fixed samples where the turned ships are: a lander beside its ship just before it docks would
-        /// be drawn on the ship's old orbit. Pure; the recording's own lists are left as they are.
+        /// be drawn on the ship's old orbit. A section <paramref name="isBesideALiveStation"/> says yes to stays as it is:
+        /// the ship is drawn beside the real station there. Pure; the recording's own lists are left as they are.
         /// </summary>
         internal static void ReadRelativeOverTheGround(
-            ref TurnedPieceSurface surface, List<TrackSection> recordedSections, List<TrajectoryPoint> recordedPoints)
+            ref TurnedPieceSurface surface, List<TrackSection> recordedSections, List<TrajectoryPoint> recordedPoints,
+            Func<TrackSection, bool> isBesideALiveStation = null)
         {
             List<TrackSection> from = surface.Sections ?? recordedSections;
             List<TrackSection> read = null;
             for (int t = 0; from != null && t < from.Count; t++)
             {
                 TrackSection sec = from[t];
-                if (sec.referenceFrame != ReferenceFrame.Relative || !BodyFixedFramesCoverSection(sec))
+                if (sec.referenceFrame != ReferenceFrame.Relative || !BodyFixedFramesCoverSection(sec)
+                    || isBesideALiveStation?.Invoke(sec) == true)
                     continue;
                 if (read == null)
                     read = new List<TrackSection>(from);

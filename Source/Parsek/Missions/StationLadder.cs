@@ -292,10 +292,11 @@ namespace Parsek
         /// <summary>The circling of rung 3, null on the others: the run docks and ends
         /// <see cref="LadderCircling.Seconds"/> later.</summary>
         public LadderCircling Circling;
-        /// <summary>The wait in the last orbit before a landing after a longer low orbit
-        /// (<see cref="LowOrbitLaunch.LandingSeconds"/>); 0 for none. Never saved: it follows from the
-        /// circling.</summary>
-        public double LandingSeconds;
+        /// <summary>What a flight timed by what it meets changes on its way (<see cref="LowOrbitMeeting"/>),
+        /// <see cref="Circling"/> with it; null on every other ladder.</summary>
+        public LowOrbitMeeting.Launch Meeting;
+        /// <summary>The wait before a landing after the station it meets; 0 for none.</summary>
+        public double LandingSeconds => Meeting?.LandingSeconds ?? 0.0;
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;
@@ -662,7 +663,8 @@ namespace Parsek
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
             string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
-            bool isLoop = false, bool loopChain = false, IReadOnlyList<StationLegOn> further = null)
+            bool isLoop = false, bool loopChain = false, bool meetsLaterToo = false,
+            IReadOnlyList<StationLegOn> further = null)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -696,6 +698,12 @@ namespace Parsek
                 input.MeetsNext &= !loopChain;
                 AddFurtherLegs(input, further);
             }
+            else if (meetsLaterToo)
+            {
+                StationLadderStrict later = input.Strict[0];
+                later.Role = StationRole.Next;
+                input.Strict = new[] { input.Strict[0], later };
+            }
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
@@ -719,13 +727,14 @@ namespace Parsek
         /// <summary>
         /// The schedule of a flight between a planet and its moon: every launch on a step of
         /// <paramref name="moon"/>, spaced and numbered like every other chain, each leaving out
-        /// <paramref name="stayCuts"/>. False when the input is degenerate. Pure apart from one Verbose line.
+        /// <paramref name="stayCuts"/>. <paramref name="destinationPid"/> and <paramref name="laterDock"/>: the
+        /// station it docks with and whether it docks again later, on a flight timed to them. False when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildMoonSchedule(
             MoonTurn moon, double ut0, double floorUT, out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             MissionRelaunchSchedule.StayCuts stayCuts, double lastTimedEventUT,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN)
+            string tag, double buildUT = double.NaN, uint destinationPid = 0u, StationRole? laterDock = null, bool isLoop = false)
         {
             schedule = null;
             double startUT = MissionRelaunchSchedule.StayCuts.StartLater(ut0, stayCuts);
@@ -737,6 +746,7 @@ namespace Parsek
                 UT0 = startUT,
                 OriginPeriodSeconds = moon.PeriodSeconds,
                 OriginBiasSeconds = moon.BiasSeconds,
+                DestinationPid = destinationPid,
                 DestinationPeriodSeconds = moon.PeriodSeconds,
                 Strict = new[]
                 {
@@ -747,10 +757,18 @@ namespace Parsek
                     },
                 },
                 Overhead = moon,
+                IsLoop = isLoop,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
+            // One turn brings every station of the flight into its place, the later one too.
+            if (laterDock.HasValue)
+            {
+                StationLadderStrict later = input.Strict[0];
+                later.Role = laterDock.Value;
+                input.Strict = new[] { input.Strict[0], later };
+            }
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT, stayCuts)
             {

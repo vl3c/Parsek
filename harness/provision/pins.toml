@@ -662,6 +662,28 @@ sha256 = "ef30a528e7ce1b04e226f9b94f72ccd4461fbf6cac86d2d80294d20034613435"
 gamedataRoot = "Gamedata"
 gamedataFolders = ["Bluedog_DB", "DMagicScienceAnimate", "SimpleAdjustableFairings", "DeployableEngines", "SystemHeat", "Waterfall", "CommunityResourcePack"]
 
+[firefly]
+# Firefly 1.0.6 (MirageDev): reentry flames, sparks and smoke in place of stock's (2026-12-24,
+# todo FIREFLY-ON-GHOSTS). Parsek draws them on ghosts from the installed mod by reflection and
+# ships nothing of it. Code GPL-3.0, models and textures All Rights Reserved. It needs
+# ModuleManager and the fireflyapi pin. Hash equal to CKAN's recorded digest. 1412574 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.6"
+downloadUrl = "https://github.com/M1rageDev/Firefly/releases/download/1.0.6/Firefly-1.0.6.zip"
+sha256 = "27dfac2da215f9f2a83571720e71eed6857c5af445d57a99fe9fd52a8943360b"
+gamedataRoot = "Firefly-1.0.6/GameData"
+gamedataFolders = ["Firefly"]
+
+[fireflyapi]
+# FireflyAPI 1.0.0.0 (MirageDev), GPL-3.0: the plugin Firefly needs. Hash equal to CKAN's.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.0.0"
+downloadUrl = "https://github.com/M1rageDev/FireflyAPI/releases/download/1.0.0.0/FireflyAPI-1.0.0.0.zip"
+sha256 = "e58136ad0d22c7c4427b35061151ec367ea429592e798b4b8dff56a52b5fe2b0"
+gamedataFolders = ["FireflyAPI"]
+
 [contractconfigurator]
 # Contract Configurator 2.14.0.0 (KSP-RO, the maintained one), MIT: ResearchBodies needs it for its
 # four contracts. Hash equal to CKAN's recorded digest. 601502 bytes.
@@ -741,6 +763,18 @@ version = "2.4.5.6"
 downloadUrl = "https://github.com/linuxgurugamer/KSPTrajectories/releases/download/2.4.5.6/Trajectories-1.12.5-2.4.5.6.zip"
 sha256 = "7d0b7ca679407ddcf3db93dc9636d25037b016fc13007da30bcf15f1236e348e"
 gamedataFolders = ["Trajectories"]
+
+[cameratools]
+# Camera Tools Continued 1.37.1 (BrettRyland, GPLv3): chase, fly-by and path cameras for videos
+# (todo CAMERA-TOOLS-IN-WATCH, owner request 2026-12-24). It needs no other mod, adds no parts and
+# leaves the camera alone until its key or the seam starts it. The checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-24: GameData/CameraTools/. 3576314 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.37.1"
+downloadUrl = "https://github.com/BrettRyland/CameraTools/releases/download/v1.37.1/CameraTools.1.37.1.0_2025-10-22T10.51.54%2B00.00.zip"
+sha256 = "301b150f66203570c89738a82bda73054c2a1e1d7546680d5c204f1528c8d1b7"
+gamedataFolders = ["CameraTools"]
 
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
@@ -998,3 +1032,62 @@ downloadUrl = "https://github.com/ExosLab/Minor-Planets-Expansion/releases/downl
 sha256 = "bfe744fc4cdb97ebdfa029298e9fdd21b20184046e6bf4da5e61584c9ca71207"
 gamedataRoot = "Minor-Planets-Expansion/Gamedata"
 gamedataFolders = ["MPE"]
+
+# ---------------------------------------------------------------------------
+# Nertea's engines and tanks of modded-nertea (2026-12-24, todo NERTEA-PARTS-2). Each zip hashed to
+# the digest CKAN records for it when it was downloaded. Every zip bundles copies of what it needs:
+# each shared folder has one owner here, and SystemHeat 0.9.1 comes from the [systemheat] pin. B9
+# Part Switch, Waterfall and ModuleManager come from the dev install. None of their files is ever
+# committed here.
+# ---------------------------------------------------------------------------
+
+[kerbalatomics]
+# Kerbal Atomics 1.3.4 (Nertea): nuclear thermal engines. All Rights Reserved. 81856509 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.4"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/KerbalAtomics/releases/download/1.3.4/KerbalAtomics_1_3_4.zip"
+sha256 = "33fda9a71809fac42c99e7b621e27d929850bd9cf8c54e9bf801b91d84e29739"
+gamedataFolders = ["KerbalAtomics"]
+
+[cryoengines]
+# Cryogenic Engines 2.0.8 (Nertea): hydrogen and methane engines. All Rights Reserved.
+# 94750771 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.8"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/CryoEngines/releases/download/2.0.8/Cryogenic_Engines-2.0.8.zip"
+sha256 = "36e8458c1252c00aa25354e419a6e02a4c1c0989b652693dba362258f9e7d07d"
+gamedataFolders = ["CryoEngines"]
+
+[cryotanks]
+# Cryo Tanks 1.6.7 (Nertea): insulated hydrogen, methane and oxygen tanks. All Rights Reserved, its
+# boiloff plugin MIT. 60345527 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.7"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/CryoTanks/releases/download/1.6.7/CryoTanks_1_6_7.zip"
+sha256 = "3b708e3512a9f5f2a6885d0008dfde650eeca83b01eccb6e6829d2cc0d097024"
+gamedataFolders = ["CryoTanks"]
+
+[farfuturetechnologies]
+# Far Future Technologies 1.4.2 (Nertea): fusion, fission-fragment and antimatter engines, reactors
+# and tanks. Art All Rights Reserved, code CC-BY-NC-SA-4.0. This pin also owns the shared
+# CommunityResourcePack 1.4.2, DeployableEngines 1.3.1 and DynamicBatteryStorage 2.3.3 folders its
+# zip bundles. 241549768 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.2"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/FarFutureTechnologies/releases/download/1.4.2/FarFutureTechnologies_1_4_2.zip"
+sha256 = "034c88676b776f997c0d3d0c9c6982fe9cac16e6f2de15d658e1fa503ec215ac"
+gamedataFolders = ["FarFutureTechnologies", "CommunityResourcePack", "DeployableEngines", "DynamicBatteryStorage"]
+
+[spacedust]
+# SpaceDust 0.5.5 (Nertea), required by Far Future Technologies: scoops, scanners and a telescope for
+# resources in space. CC-BY-NC-SA-4.0. 10608297 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5.5"
+downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
+sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
+gamedataFolders = ["SpaceDust"]

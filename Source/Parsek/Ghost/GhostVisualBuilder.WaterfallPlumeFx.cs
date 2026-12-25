@@ -30,15 +30,20 @@ namespace Parsek
 
             plans = new List<WaterfallPlumeModulePlan>();
             var log = new StringBuilder();
+            bool first = true;
             ConfigNode partConfig = prefab.partInfo?.partConfig;
+            List<PulseEnginePlan> pulses = PulseEnginePlan.ParseAll(partConfig);
             if (partConfig != null)
                 foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
                 {
                     if (module.GetValue("name") != WaterfallLightFxPlan.ModuleName) continue;
                     ConfigNode switched = GhostB9Subtypes.FindModuleData(b9Selections, module, out bool active);
                     WaterfallPlumeModulePlan plan = active
-                        ? WaterfallPlumePlan.ParseModule(module, switched, FindWaterfallTemplate)
+                        ? WaterfallPlumePlan.ParseModule(module, switched, FindWaterfallTemplate,
+                            PulseEnginePlan.PushedControllers(
+                                pulses, module.GetValue("moduleID") ?? "", first))
                         : new WaterfallPlumeModulePlan { moduleId = module.GetValue("moduleID") ?? "" };
+                    first = false;
                     if (!active) plan.skipped.Add("switched off by the part's B9 subtype");
                     log.Append(' ').Append(WaterfallPlumePlan.Describe(plan));
                     if (switched != null) log.Append(" (B9 data)");

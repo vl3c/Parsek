@@ -1314,7 +1314,7 @@ namespace Parsek
         {
             if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel))
                 return;
-            var committedForTurn = RecordingStore.CommittedRecordings;
+            var committedForTurn = PlaybackRows.All;
             ApplyOrbitToVessel(vessel, segment, string.Format(ic, "recording #{0}", recordingIndex),
                 loopEpochShiftSeconds,
                 committedForTurn != null && recordingIndex >= 0 && recordingIndex < committedForTurn.Count
@@ -1336,7 +1336,7 @@ namespace Parsek
             // from the recording's raw OrbitSegments at the segment's raw start UT, then
             // shifted by the same loop epoch offset applied to ghostOrbitBounds above,
             // keeping the loop-shifted edge cases identical to per-segment arc clipping.
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             // Re-aim: a re-aim owner's body-frame bounds must come from the SAME re-aimed segment list
             // the orbit was applied from (effectiveOrbitSegments), not the recorded segments, so the
             // orbit-line draw window matches the re-aimed arc. Null for non-re-aim => recorded segments.
@@ -1731,7 +1731,7 @@ namespace Parsek
         /// Find a CelestialBody by name without LINQ allocation.
         /// Returns null if FlightGlobals.Bodies is null or name not found.
         /// </summary>
-        private static CelestialBody FindBodyByName(string bodyName)
+        internal static CelestialBody FindBodyByName(string bodyName)
         {
             if (FindBodyByNameForTesting != null)
             {
@@ -2420,14 +2420,7 @@ namespace Parsek
         }
 
         /// <summary>True for an object on the flight camera's own rig (its pivot and below).</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool IsUnderFlightCamera(Transform t)
-        {
-            FlightCamera cam = FlightCamera.fetch;
-            if (t == null || cam == null) return false;
-            Transform pivot = cam.GetPivot();
-            return t.IsChildOf(pivot != null ? pivot : cam.transform);
-        }
+        internal static bool IsUnderFlightCamera(Transform t) => GhostNotHull.IsUnderFlightCamera(t);
 
         internal static void LogGhostVesselMadeInert(
             uint pid, string vesselName, int parts, int colliders, int renderers, string logContext)
@@ -2454,7 +2447,7 @@ namespace Parsek
         /// </summary>
         internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot, string recordingId)
         {
-            if (VesselNameStore.TryGetDisplayType(recordingId, out VesselType chosen))
+            if (VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(recordingId), out VesselType chosen))
                 return chosen;
             return ResolveVesselType(vesselSnapshot);
         }

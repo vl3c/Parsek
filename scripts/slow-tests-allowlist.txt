@@ -50,3 +50,5 @@ Parsek.Tests.LoopRules.TourReplayTests.TheMap_ShowsTheShipWhereTheFlightSceneDoe
 Parsek.Tests.LoopRules.MarkerMatrixTests.TheMarker_StandsWithTheShip(key: "fits-no-rule loop kerbin-past-eve-moho")	11.51
 Parsek.Tests.LoopRules.TourShipsTests.ADroppedStage_FallsFromTheShip(name: "kerbin-past-eve-moho", ending: Orbiting)	11.4
 Parsek.Tests.LoopRules.TourShipsTests.ADroppedStage_FallsFromTheShip(name: "kerbin-past-eve-moho", ending: Destroyed)	11.2
+Parsek.Tests.ReplayLaneSpecTests.ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-30-moho-eeloo-nineteen-ships.toml")	13.23
+Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-moho-eeloo-landing", host: "pad-runway-pair", route: False)	11.08

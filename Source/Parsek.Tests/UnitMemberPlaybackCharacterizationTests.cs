@@ -432,7 +432,9 @@ namespace Parsek.Tests
             Member(engine, 0, trajs[0], Ctx(2150, 1f), trajs, false, null, false, "launch-hold-live");
             Member(engine, 1, trajs[1], Ctx(2150, 1f), trajs, false, null, false, "launch-hold-live");
 
-            AssertGolden("3247C4568CEA9CAF", 78);
+            // The second member is asked at the same instant, so the unit's clock answers it without working it
+            // out, and saying it, again.
+            AssertGolden("511B4B82014569F7", 64);
         }
 
         // The early second ghost is copy N+1, so it plays that copy's trajectory, never the slot's.

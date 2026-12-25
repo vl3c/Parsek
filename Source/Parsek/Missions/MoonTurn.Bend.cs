@@ -27,7 +27,7 @@ namespace Parsek
         private bool followsMoon;
         private double recordedAzimuth;
         // The answers of the launches asked about last: the schedule asks, then every scene that draws them.
-        private readonly Dictionary<double, MoonBend.Aim[]> aims = new Dictionary<double, MoonBend.Aim[]>();
+        private readonly Dictionary<MoonLaunch, MoonBend.Aim[]> aims = new Dictionary<MoonLaunch, MoonBend.Aim[]>();
         private const int AimsKept = 256;
 
         /// <summary>The coasts that are aimed for each launch; null when the whole flight is only turned.</summary>
@@ -36,12 +36,13 @@ namespace Parsek
         /// <summary>
         /// The launches of <paramref name="trip"/> with its ships aimed at the moon on the way, for a moon that
         /// <see cref="TryBuild"/> refused; or null with <paramref name="reason"/>.
-        /// <paramref name="pieces"/> is every recording the flight draws. Pure.
+        /// <paramref name="pieces"/> is every recording the flight draws, <paramref name="ways"/> what its two
+        /// ways may do besides. Pure.
         /// </summary>
         internal static MoonTurn TryBuildAimed(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit,
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, double moonGravParameter,
-            double moonSpinSeconds, double moonReachMeters, out string reason)
+            double moonSpinSeconds, double moonReachMeters, out string reason, MoonBends.Ways ways = default)
         {
             if (!moonOrbit.Found || !(moonOrbit.Elements.eccentricity < 1.0)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
@@ -83,8 +84,8 @@ namespace Parsek
                 : new LoopPathTurn(shares, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
             turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
-                moonReachMeters, new MoonBends.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
-                turn.PlaceOnLap, out reason);
+                moonReachMeters, new MoonBend.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
+                turn.PlaceOnLap, out reason, ways: ways);
             if (turn.bends == null)
                 return null;
             turn.UsableShare = turn.ReadAimedShare();
@@ -117,39 +118,46 @@ namespace Parsek
             => Math.Abs(offsetSeconds) < 1.0 ? 1.0 : TurnRadians(offsetSeconds) / (turnRate * offsetSeconds);
 
         /// <summary>
-        /// The coasts of a flight launched <paramref name="offsetSeconds"/> after the recorded one, in the
-        /// order of <see cref="MoonBends.All"/>. False when one of them asks too much of its ship.
+        /// The coasts of <paramref name="launch"/>, in the order of <see cref="MoonBends.All"/>. False when one of
+        /// them asks too much of its ship.
         /// </summary>
-        internal bool TryAim(double offsetSeconds, out MoonBend.Aim[] aimed)
+        internal bool TryAim(in MoonLaunch launch, out MoonBend.Aim[] aimed)
         {
             aimed = null;
-            if (bends == null || !Finite(offsetSeconds))
+            if (bends == null || !Finite(launch.OffsetSeconds))
                 return false;
-            // The schedule and the drawing name one launch by times that differ in the last digits.
-            offsetSeconds = Math.Round(offsetSeconds, 3);
-            if (!aims.TryGetValue(offsetSeconds, out aimed))
+            if (!aims.TryGetValue(launch, out aimed))
             {
                 if (aims.Count >= AimsKept)
                     aims.Clear();
-                aims[offsetSeconds] = aimed = AimAll(
-                    offsetSeconds, TurnRadians(offsetSeconds) % TwoPi, moonSideRate * offsetSeconds % TwoPi);
+                aims[launch] = aimed = AimAll(launch);
             }
             return aimed != null;
         }
 
-        private MoonBend.Aim[] AimAll(double offsetSeconds, double pathTurn, double moonSideTurn)
+        private MoonBend.Aim[] AimAll(in MoonLaunch launch)
         {
-            if (!touchesMoon)
-                moonSideTurn = pathTurn;
+            if (tour != null)
+            {
+                double pathTurn = TurnRadians(launch.OffsetSeconds) % TwoPi;
+                return tour.MeetsStations && !MayMeet(launch.OffsetSeconds, pathTurn, tour.PriceAt(launch.OffsetSeconds)) ? null
+                    : tour.AimAll(bends, launch.OffsetSeconds, pathTurn);
+            }
             var result = new MoonBend.Aim[bends.All.Count];
             for (int i = 0; i < result.Length; i++)
-            {
-                moon.GetStateAtUT(bends.All[i].CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
-                if (!bends.All[i].TryAim(pathTurn, moonSideTurn, position, velocity, out result[i])
-                    || !bends.Limit.Allow(result[i]))
+                if (!TryAimOne(bends.All[i], launch.OffsetSeconds, launch.Of(bends.All[i].Leg), out result[i]))
                     return null;
-            }
             return result;
+        }
+
+        /// <summary>One coast of a flight that is at the moon <paramref name="offsetSeconds"/> later than recorded.
+        /// False when it asks too much of its ship. Pure.</summary>
+        internal bool TryAimOne(MoonBend bend, double offsetSeconds, MoonLaunch.Way way, out MoonBend.Aim aim)
+        {
+            double pathTurn = TurnRadians(offsetSeconds) % TwoPi;
+            double moonSideTurn = touchesMoon ? moonSideRate * offsetSeconds % TwoPi : pathTurn;
+            moon.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
+            return bend.TryAim(pathTurn, moonSideTurn, position, velocity, out aim, way) && bends.Limit.Allow(aim);
         }
 
         // The lap is read once with the part at the moon turned like the rest. A launch where the two differ

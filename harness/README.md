@@ -1786,7 +1786,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420, modded-minor-planets 50440; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420, modded-minor-planets 50440; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2123,8 +2123,9 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
-  PP-50 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp, operator
-  lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
+  PP-50 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
+  operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only); inside that, spec file order. A test pins that every
@@ -3353,7 +3354,7 @@ in any list is a preset by its name alone: no table here, in `hlib` or in `injec
 
 - What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
   past the flight's end; and each station the flight docks at as a live vessel, `Forged Station A` (pid 2710512000) and
-  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A save
+  `B` (2710513000), or the letters the flight gives them, with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A save
   names a station's body by its number in the running game, for the Outer Planets Mod `OuterPlanetsTable.GameNumber`; a
   lane with a station at a body of the mod needs that body's `index=` pinned in FFL-4.
 - Ids are made from the flight's own definition, so a spec names its tree outright: `tree = "<id>"`. `ForgedSaveTests`

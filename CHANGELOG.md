@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
+  trails, as your real ship does. (FIREFLY-ON-GHOSTS)
 - **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
   rewind to before that dock. (RESIDUALS-OF-ENTRIES-ARCHIVED)
 - **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
@@ -18,6 +20,8 @@ Not released yet.
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **V also puts you in the cockpit of a crewed ship you watch,** with the flight outside the
   windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
+- **Camera Tools Continued films the ship you watch** in a Mission Rewatch and when you watch a
+  far ship: chase, fly-by and path cameras. (CAMERA-TOOLS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit, and so does its map line. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **A ghost no longer stands still for up to three seconds where one recorded piece ends,** and
@@ -51,21 +55,27 @@ Not released yet.
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
   spacewalk its trip between two stations. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** its station
-  or landing place too; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
+  or landing place too, or wait in the orbit they flew there. (REAIM-LANDING-ARRIVAL-TURN)
 - **A loop that docks at a base on the ground keeps its launch time,** and a route flown straight
   to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **A looped flight to a far planet now sends a ship at every transfer window,** so several of its
+  ships can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
+- **Loops and routes between planets leave the real station they start from** and dock with the real
+  one at the other planet, without a wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
-- **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
-  launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
+- **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
+  fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
+- **Looped flights that visit several moons meet every moon,** also after a flight from another
+  planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
@@ -144,6 +154,8 @@ Not released yet.
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **A ship that undocks from a station is now recorded beside that station,** also when you stay
   with the ship. Older recordings replay that way too. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
+- **A looped or route ship beside your station now has its map icon and line there too,**
+  not where the station was when you flew. (MARKER-BESIDE-A-STATION-THAT-MOVED)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
@@ -196,12 +208,20 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **B9 Aerospace, SXT Continued and Ven's Stock Revamp replay as the real parts:** engine flames and
+  smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
+  lights, and SpaceDust's scoops and telescopes open and close. (NERTEA-PARTS-2)
+- **Engine flames that a part mod makes larger or smaller now replay at that size,** such as those
+  of Cryogenic Engines' methane engines. (EFFECT-NODE-SCALE-IGNORED)
 - **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
+- **Universal Storage's bays, instruments and decouplers and Planetside's wind turbines move,**
+  and each Universal Storage part has the height and look you picked. (STATION-PACKS)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
   a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek

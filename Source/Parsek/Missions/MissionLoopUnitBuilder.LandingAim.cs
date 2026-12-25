@@ -20,11 +20,13 @@ namespace Parsek
                 CadenceSeconds = cadenceSeconds,
                 TargetDaySeconds = hold.AlignPeriodSeconds,
                 IsMoonOrbit = atAMoon,
+                WaitsInOrbit = clock.WaitsInOrbit,
                 GroundDaySeconds = clock.Place.PeriodSeconds,
                 GroundKeepsItsDirection = clock.Place.KeepsItsDirection,
                 GroundAheadSeconds = clock.Place.AheadSeconds,
                 ClockDegreesOf = clock.DegreesOf,
                 PathDegreesOf = clock.PathDegreesOf,
+                WaitSecondsOf = clock.WaitSecondsOf,
                 FirstArrivalShiftSeconds = firstArrivalShiftSeconds,
                 WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };

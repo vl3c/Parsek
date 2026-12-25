@@ -273,7 +273,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
              "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
              "infernalroboticsnext", "irconnectionsystem", "dockingfunctions",
-             "hullcamvds", "trajectories"]
+             "hullcamvds", "trajectories", "cameratools"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -322,7 +322,7 @@ class PartPackProfileTests(unittest.TestCase):
                            "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
                            "kspcommunitypartmodules"],
-        "modded-bluedog": ["bluedogdesignbureau"],
+        "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
                               "routils", "serializationfix"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
@@ -336,7 +336,7 @@ class PartPackProfileTests(unittest.TestCase):
                            "Firespitter", "KerbalReusabilityExpansion", "KSPCommunityPartModules"},
         "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
                            "DeployableEngines", "SystemHeat", "Waterfall",
-                           "CommunityResourcePack"},
+                           "CommunityResourcePack", "Firefly", "FireflyAPI"},
         "modded-procedural": {"ROUtils", "000_SerializationFix"},
         "modded-stations": {"htRobotics", "HabTechProps", "Benjee10_sharedAssets",
                             "CommunityResourcePack"},
@@ -486,6 +486,42 @@ class ModdedPlanetsProfileTests(unittest.TestCase):
                 continue
             self.assertEqual(mc.get(key), pl.get(key),
                              "modded-planets differs from modded-compat at %r" % key)
+
+
+class ModdedNerteaProfileTests(unittest.TestCase):
+    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56) is modded-compat plus EXACTLY
+    Nertea's engine and tank packs and what they need, each folder owned by one pin."""
+
+    ADDED = [("KerbalAtomics", "kerbalatomics"), ("CryoEngines", "cryoengines"),
+             ("CryoTanks", "cryotanks"), ("FarFutureTechnologies", "farfuturetechnologies"),
+             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat")]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_nertea_is_modded_compat_plus_exactly_these_pins(self):
+        mc, ne = self._load("modded-compat.toml"), self._load("modded-nertea.toml")
+        n = len(mc["optionalMods"])
+        self.assertEqual(mc["optionalMods"], ne["optionalMods"][:n])
+        self.assertEqual(self.ADDED, [(o["name"], o["pin"]) for o in ne["optionalMods"][n:]])
+        self.assertTrue(all(o["required"] for o in ne["optionalMods"][n:]))
+        self.assertEqual("automation/modded-nertea", ne["instanceDir"])
+        for key in set(mc) | set(ne):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(mc.get(key), ne.get(key), key)
+
+    def test_every_folder_has_one_owner_and_what_the_packs_need_is_there(self):
+        ne = self._load("modded-nertea.toml")
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        folders = list(ne["devSourcedMods"])
+        for opt in ne["optionalMods"]:
+            folders += pins[opt["pin"]]["gamedataFolders"]
+        self.assertEqual(len(folders), len(set(folders)))
+        self.assertLessEqual({"CommunityResourcePack", "DeployableEngines", "DynamicBatteryStorage",
+                              "SystemHeat", "SpaceDust", "CryoTanks", "B9PartSwitch", "Waterfall"},
+                             set(folders))
 
 
 class ModdedSitesProfileTests(unittest.TestCase):

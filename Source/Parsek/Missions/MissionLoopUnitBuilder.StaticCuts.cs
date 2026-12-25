@@ -72,11 +72,12 @@ namespace Parsek
             return cuts;
         }
 
-        private static bool HasDock(RecordingTree tree)
+        private static bool HasDock(RecordingTree tree, bool orUndock = false)
         {
             for (int i = 0; tree.BranchPoints != null && i < tree.BranchPoints.Count; i++)
             {
-                if (tree.BranchPoints[i] != null && tree.BranchPoints[i].Type == BranchPointType.Dock)
+                BranchPointType? type = tree.BranchPoints[i]?.Type;
+                if (type == BranchPointType.Dock || (orUndock && type == BranchPointType.Undock))
                     return true;
             }
             return false;
