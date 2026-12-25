@@ -1649,12 +1649,12 @@
   },
   "GhostFx": {
    "levels": {
-    "VERBOSE": 6
+    "VERBOSE": 7
    },
    "modules": {
-    "Ghost": 6
+    "Ghost": 7
    },
-   "sites": 6
+   "sites": 7
   },
   "GhostFxIntegrity": {
    "levels": {
@@ -1799,15 +1799,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 263,
+    "VERBOSE": 267,
     "WARN": 24
    },
    "modules": {
-    "Ghost": 292,
+    "Ghost": 296,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 294
+   "sites": 298
   },
   "GhostWarpFx": {
    "levels": {
@@ -4153,16 +4153,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 511,
+    "INFO": 515,
     "VERBOSE": 237,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 955,
+    "InGameTests": 959,
     "TestCommands": 1
    },
-   "sites": 956
+   "sites": 960
   },
   "TestSub": {
    "levels": {
@@ -4479,7 +4479,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 243,
-  "sites": 13262,
+  "sites": 13271,
   "tags": 381
  }
 }
