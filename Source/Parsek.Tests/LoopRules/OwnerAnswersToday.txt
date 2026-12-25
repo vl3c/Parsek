@@ -57,10 +57,12 @@ planet-to-planet loop eeloo-orbit-recorded: EveryWindow=5
 planet-to-planet loop jool-orbit-recorded: EveryWindow=3
 planet-to-planet loop kerbin-dres-orbit: EveryWindow=2
 planet-to-planet loop kerbin-eeloo-orbit: EveryWindow=6
+planet-to-planet loop kerbin-ground-sarnus-station: EveryWindow=5
 planet-to-planet loop kerbin-ground-urlum-station: EveryWindow=13
 planet-to-planet loop kerbin-jool-orbit: EveryWindow=4
 planet-to-planet loop kerbin-past-duna-dres: FlightTime=23
 planet-to-planet loop kerbin-sarnus-orbit: EveryWindow=5
+planet-to-planet route kerbin-ground-sarnus-station: EveryWindow=5
 planet-to-planet route kerbin-ground-urlum-station: EveryWindow=13
 station-to-planet loop kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
 station-to-planet route kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5

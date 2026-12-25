@@ -456,7 +456,7 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | The path is aimed at the planet. Station A is not timed. The windows are rounded to whole days of the launch planet, so they drift. | Same. |
+| **Today** | The path is aimed at the planet. Station A is not timed, and a station at the other planet is not waited for either: the ship docks where it is not. The windows are rounded to whole days of the launch planet, so they drift. | Same. |
 | **Decided** | Station A is timed too: the ship leaves the real A. Same as routes, without circling (12-23 21:04). As a ghost it is not timed (12-24 11:16). Not built. | Circles beside the real A until the window opens. Leaving early and waiting at the edge is out (12-23 20:21). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
 | **Open** | The rest that is shorter than one lap of A: proposed, aim the path for that moment. It costs nothing for a low station and at most 34 m/s from Kerbin for one with a lap of a day. | |
 
