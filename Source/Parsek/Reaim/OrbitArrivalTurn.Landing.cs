@@ -115,11 +115,9 @@ namespace Parsek.Reaim
             public bool DescentTriggerEngaged;
             public bool HasStation;
             public int ConstrainedMoonCount;
-            /// <summary>The moon of the target the flight ends at, whose orbits turn with the target's; null
+            /// <summary>The moons of the target the flight ends at, whose orbits turn with the target's; null
             /// for a flight to the target itself.</summary>
-            public string ArrivalMoon;
-            /// <summary>The moon <see cref="ArrivalMoon"/> goes round, where that is one of the target's.</summary>
-            public string ArrivalOuterMoon;
+            public ICollection<string> ArrivalMoons;
             public bool DropMode;
             /// <summary>The unit's final arrival hold: applied, a plain rotation hold (not station,
             /// joint or moon configuration), its align period and where it sits.</summary>

@@ -423,6 +423,15 @@ namespace Parsek
             MissionTrip trip = TripTiming.KnowsItsStations(mission) ? TripTiming.Deciding(mission, readTrip)
                 : settings.UsesTripStations ? LoopTripOf(readTrip, CopiesOverlap(
                     mission, overlapCadence, span, UntouchedIntervalAsksForCopies), out tripRefusal) : null;
+            var drawn = new LaunchPlanRequest
+            {
+                Mission = mission, Settings = settings, Tree = tree, Committed = committed, MemberIndices = memberIndices,
+                MemberWindowByIndex = memberWindowByIndex, Bodies = bodyInfo,
+            };
+            // One that docks with no second station: its first one is timed only beside several moons.
+            if (trip == null && tripRefusal == null && settings.ReadsStationsAsFlown && settings.UsesTripStations
+                && readTrip?.StartFocus.IsSet == true && readTrip.Problem == null && MeetsStationsOnATour(drawn))
+                trip = readTrip;
 
             // 7. Owner = earliest-start member (first after the StartUT sort).
             int ownerIndex = memberIndices[0];
@@ -517,6 +526,7 @@ namespace Parsek
                 bool onlyComesBack = routeFocus.IsSet && !trip.DestinationFocus.IsSet;
                 if (routeFocus.IsSet && (settings.CountsFromItsAnchor || onlyComesBack)
                     && (onlyComesBack || !TimesByDestination(extraction, stationLock, trip))
+                    && !MeetsStationsOnATour(drawn)
                     && !MeetsBothStations(new LaunchPlanRequest
                     {
                         Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
@@ -1152,8 +1162,6 @@ namespace Parsek
             double day = bodyInfo.RotationPeriod(plan.TargetBody);
             if (double.IsNaN(day) || double.IsInfinity(day) || day == 0.0)
                 return null;
-            double moonDay = plan.ArrivalMoon != null ? bodyInfo.RotationPeriod(plan.ArrivalMoon) : double.NaN;
-            double outerDay = plan.ArrivalOuterMoon != null ? bodyInfo.RotationPeriod(plan.ArrivalOuterMoon) : double.NaN;
             return window =>
             {
                 Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision = decisionOf(window);
@@ -1164,13 +1172,9 @@ namespace Parsek
                 if (plan.ArrivalStationPid != 0)
                     return LaunchSideTurn.AtStation(
                         decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Axis);
-                LaunchSideTurn turn = LaunchSideTurn.AtArrival(
-                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
-                    turned.MoonExtraDegrees);
-                if (turned.OuterMoon != null)
-                    turn.Past(turned.OuterMoon, outerDay, turned.OuterExtraDegrees, turned.MoonExtraDegrees);
                 double further = plan.WayOnExtraDegreesAt(window, decision.OrbitArrivalTurnDeg, out double fromUT);
-                return turn.WithWayOn(fromUT, further);
+                return LaunchSideTurn.AtArrival(
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned, bodyInfo.RotationPeriod).WithWayOn(fromUT, further);
             };
         }
 
@@ -1783,6 +1787,10 @@ namespace Parsek
                                     .Append("@SO:").Append(StationLockMemo.SignatureToken(
                                         StationOriginLock.MemoKey(m.Id), stationSource));
                                 StationLockMemo.AppendDocks(sb, m.Id, stationSource);
+                                // A later one round another moon, which the mission does not name.
+                                if (double.IsNaN(m.RouteNextDockUT))
+                                    sb.Append("@SN:").Append(StationLockMemo.SignatureToken(
+                                        StationNextLock.MemoKey(m.Id), stationSource));
                             }
                             // The station docked with round a moon of the target (MoonStationLock).
                             sb.Append("@SM:").Append(StationLockMemo.SignatureToken(

@@ -272,7 +272,8 @@ namespace Parsek.Reaim
                     Station.WholeLapsOnly, Station.Lap);
             return new MoonLaunchTurns(Departure, OffBest, TurnPeriodSeconds, (k, ut) => solveAt(k, ut, false),
                 LeavesAStationAtItsMoon ? Station.StepsWithItsMoon(MoonPeriodSeconds, Shift, ut => solveAt(0, ut, true))
-                    : Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds), Shift, ut => solveAt(0, ut, true)));
+                    : Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds), Shift, ut => solveAt(0, ut, true)),
+                Ground == null ? (Func<long, double, MoonTurnAnswer>)null : (k, ut) => solveAt(k, ut, true));
         }
 
         /// <summary>The same launches with their turns; <see cref="MoonLaunchPlanner.WithTurns"/> moves the

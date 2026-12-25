@@ -231,8 +231,15 @@ function oldTurned(R) {
   return R.cr < 0 ? stationPass(P) : moonPass(R);
 }
 function moonPass(R) {
-  const P = R.P,
-    c = R.cr ? null : R.legs[0].c,
+  const P = R.P;
+  // from the ground of one moon to the ground of another one of the same planet: whenever the two stand as recorded
+  if (P.length == 2 && P.every((p) => p.g && locked(p.b)) && P[0].b != P[1].b && O[P[0].b].par == O[P[1].b].par && O[O[P[0].b].par].par) {
+    // two moons on one orbit always do: any time is a launch time
+    const T = O[P[0].b].T,
+      q = Math.abs(1 / T - 1 / O[P[1].b].T);
+    return q * T <= 1e-5 ? T / 360 : 1 / q;
+  }
+  const c = R.cr ? null : R.legs[0].c,
     m = c && c.anc == P[0].b ? c.k2 : c && c.anc == P[1].b ? c.k1 : null;
   if (!m || c.k1 == c.k2 || P.some((p) => !p.g) || new Set(P.slice(1).map((p) => p.b)).size > 1) return 0;
   // a moon that wanders off the turned path is met with a burn on the way, so it fits at every line-up. One that stays over the
@@ -668,7 +675,8 @@ const GAME = {
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
-    st: "Not built.",
+    turned: "Launches each time the two moons stand to each other as recorded. The whole flight is turned to where one of them is now, with one burn on the way where the other one goes round tilted or stretched.",
+    st: "Built. With a stop at a station the game launches when that station fits too, more often than shown here.",
   },
   "planet-to-planet": {
     old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits.",
@@ -742,7 +750,7 @@ function today(R, l, i, text) {
           ? "The ship first circles up to a lap in the station's orbit, and the way there takes up to 5% longer or shorter."
           : `The way takes up to 5% longer or shorter and is bent a little, so that the ${it} is in place too. A launch that needs too big a burn for that is left out.`);
   }
-  if (F && oldTurned(R)) return l === F ? GAME[tilt(l) ? "planet-to-tilted-moon" : "planet-to-own-moon"].turned : "Turned with the launch, so it ends at its recorded place.";
+  if (F && oldTurned(R)) return l === F ? GAME[situation(l, 0)].turned : "Turned with the launch, so it ends at its recorded place.";
   if (F) {
     if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
     if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
