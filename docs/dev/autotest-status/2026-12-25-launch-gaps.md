@@ -1,0 +1,7 @@
+# FFL-103: a loop from a Mun station down to a Mun base, one launch a lap
+
+Also 2026-12-25 (**FFL-103 AUTHORED, NEVER FLOWN: A LOOPED FLIGHT LEAVES A STATION ROUND THE MUN ON TWO PASSES RUNNING AND DOCKS AT THE BASE BELOW IT**, todo MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES). The flight is made up (`ForgedFlights` on `pad-runway-pair`); no recording has the shape. Flown dry by `ReplayLaneSpecTests`: launches 103337.66 and 105925.32, 0.72 h apart where the loop waited 418 days before, the landing at +1306.6 and the dock at the base at +1338.6, no step. `ReplayLaneSpecTests` now also writes the lines of an undock beside the player's station for a loop that meets no station after it.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| FFL-103-mun-station-to-base-loop | operator (stock-minimal, `pad-runway-pair` + preset `forged-mun-station-mun-base`; AUTHORED 2026-12-25, never flown, calibration discipline) | Seam only, from Station M. `Launch plan: ... method=station-to-ground`, `leaves its station every=2587.66s and comes down`, the base `met on the ground, no constraint`; on both launches `leaving a station: ... gap=` under 100 m and a near watch over the landing and onto the docked pair at the base (`via=branch`); on launch 1 the ship measured beside the station at its undock (`[GhostNearVessel]`), and its landing and dock at 1x with no `large-delta` step of 100 m. A base has no `dock reached` line. Expected wall 510 s. | D9 fast-forward; D11 zero-drift-schedule; D14 mun, sandbox, scene-flight, warp-rails |

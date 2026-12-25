@@ -764,8 +764,9 @@ function whyOld(R, c, tot, more) {
   const F = R.legs[R.cr],
     l0 = R.legs[0],
     pass = oldTurned(R),
+    down = oldDown(R),
     ground = oldByGround(R),
-    time = ground ? [ground, lineUp(l0, [R.P[0], R.P[1]])] : F && F.c.anc == "Sun" && F.c.turn ? [F.c.P, lineUp(F, [F.c.k1 || F.X, F.c.k2 || F.Y])] : pass ? [pass, lineUp({ kind: "same", X: R.P[0], Y: R.P[1] }, [R.P[0], R.P.find((p) => !p.g) || R.P[1]])] : null;
+    time = ground || down ? [ground || down, lineUp(l0, [R.P[0], R.P[1]])] : F && F.c.anc == "Sun" && F.c.turn ? [F.c.P, lineUp(F, [F.c.k1 || F.X, F.c.k2 || F.Y])] : pass ? [pass, lineUp({ kind: "same", X: R.P[0], Y: R.P[1] }, [R.P[0], R.P.find((p) => !p.g) || R.P[1]])] : null;
   if (time) {
     const k = c / time[0],
       start = `${time[1]} every ${dur(time[0])}.`,

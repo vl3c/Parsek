@@ -1074,6 +1074,31 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
+## ~~MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES~~: a loop or route from a station down to a base on the same body launched every 418 days [FILED and FIXED 2026-12-25 (1.0.6); found by the simulator examples played in the game's own code; mission loops and supply routes, medium; lane FFL-103 written, never flown]
+
+- What was seen: Mun station at 20 km (a lap of 0.71 h) to a base on the Mun, simulator example 20, launched every 2,509 h, as a loop and as a route. It should leave about once a lap.
+- Cause: no launch method took it. `turned-ground-launch` takes such a loop only when it leaves no docked time out, and never a route (`ground-launch-not-turned`); `ground-between-stations` wants a second station, or the same one again. `whole-periods` was left: the station and the ground both back at their recorded places.
+- **Fix:** row `station-to-ground` (`MissionLoopUnitBuilder.StationToGround.cs`), after `turned-ground-launch`. A launch stands on a pass of the station over the recorded ground (`SameStationLaunch` without the way back), and the whole flight is flown over that ground, so nothing waits. The time docked on the ground stays left out as before (`LowOrbitMeeting.LetsDockedTimeOut`): nothing timed comes after it.
+- Hours from one launch to the next, loop and route alike:
+
+| Tilt of the station | Before | Now |
+|---|---|---|
+| 0 degrees | 2,509 | 0.72 |
+| 1 | 2,509 | 3.5 |
+| 5 | 2,509 | 7.3 |
+| 10 | 2,509 | 21 |
+| 20 | 2,509 | 63 |
+
+- The ship leaves the station and lands within 0.1 m of its recorded place, without a jump (before 0.4 m). The other 116 flights of the simulator examples are the same to the last digit, with level stations and with all stations tilted by 5 degrees.
+- A tilted station passes the recorded place once a lap too, but seldom in the recorded direction: the turn that lays a flight onto a tilted orbit (TILTED-MOON-STATION-FEW-LAUNCHES) would take the landing off its place.
+- Not for a station that stands still over the ground, or nearly: exact passes would be more than 20 Kerbin years apart, so it keeps the timing it had (the open line of STATION-GROUND-STATION).
+- The simulator's "Today's game" flies it so too, and a flight back to the same station (`oldDown` in `today.js`).
+- The review found two faults of loops, both fixed here: (1) once docked time was left out, launches closer together than the recording is long turned the overlap clock on, two or three ships at once with all of their docked time (from about an hour at the base); the overlap cadence of a schedule is now never under the recorded span (`OneShipAtATime`, also for the turn to a moon). (2) A flight that meets no station after its start had no clock to tell the ship under way by, so one whose station was pushed moved by up to 26 km or was gone; it now reads the game's clock (`ILaunchClock`). The share of good passes of a station that seldom passes is counted over ten times as many (`StationOverhead.SteadyHits`), so that the timing does not come and go with where it stands.
+- Tests: `StationToGroundTests` (Mun, Minmus, Ike, Duna, Kerbin and Moho, long stays, pushed stations, two bases one after the other, tilted and stretched stations, station moved or gone), `LaunchPlannerTests.StationToGround_Refuses`, `ReloadTests`.
+- Lane: `FFL-103-mun-station-to-base-loop` on preset `forged-mun-station-mun-base` (loop, two launches running: the undock beside the real station, the landing, the dock at the base), flown dry in `ReplayLaneSpecTests`; its flight is owed.
+
+---
+
 ## TILTED-MOON-STATION-FEW-LAUNCHES: loops and routes to a station on a slightly tilted orbit round a moon launched once in days or weeks [FILED and FIXED 2026-12-25; found by the simulator examples played in the game's own code; seven lanes re-timed, six green; two shapes open]
 
 - What was seen: launch site to a Minmus station every 49 h level, 79 h at 1 degree, 154 h at 2, 299 h at 5 and more; to a Mun station 10 h level, 67 h at 5 degrees, 133 h at 10; Mun station to Minmus station 121 h level, 653 h at 5 degrees.
