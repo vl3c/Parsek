@@ -338,6 +338,8 @@ Looped missions:
 - 11-21, 11-24 a dropped stage's fall turns with the planet, plays in loops and does not lengthen the
   loop. 12-09 a burn near a body never landed on stays with its orbit.
 - 12-23 13:48 looped replays and route ships never offer to become real ships.
+- 2026-12-25 18:56: a mission whose probe falls into Jool after its pass launches only every 11 to 12 years, because few launches lead back
+  to that fall: "sounds right". A recorded fall stays a part of the loop (`route-and-loop-rules.md`, section 14, point 10).
 
 ### 5.4 Supply routes
 

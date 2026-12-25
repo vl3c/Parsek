@@ -592,7 +592,8 @@ make the best of a bad situation".
    burn stayed small: one every 11 years, now one every 3 to 4.4 like the other three. A launch that would send it into the
    planet's ground or air is passed over. A ship that comes down, burns, docks or lets another
    ship go after that moon still comes back to its recorded path: the owner's own Pol probe falls into Jool 18 hours after its pass, so his mission
-   launches about every 11 years, each launch clean.
+   launches only every 11 to 12 years, each launch clean. **Decided** (owner 2026-12-25 18:56, "sounds right"): a recorded fall into a
+   planet is a part of the flight and stays in the loop, and launches as rare as that are right.
 
 What that gives, over 500 years of launches (round and flat orbits; scripts tour.py and moons.py of the handoff, not the page).
 The corner is the largest one on the way, in the best launch of each 10 years (worked out before the limit became 20):
