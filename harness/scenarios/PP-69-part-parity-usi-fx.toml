@@ -13,7 +13,7 @@ tier = "operator"
 #
 # No Waterfall on this install: the packs' engines name stock particle effects, which is
 # what is compared. An engine with nothing to burn in orbit (Karbonite's intake jets, the
-# ducted fans) may read as a setup fault.
+# ducted fans) reads as a setup fault.
 #
 # SIZING. About 60 parts carry an engine, RCS or a light, with a few cases each at 3 to 6 s,
 # plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds` and
@@ -32,10 +32,12 @@ tier = "operator"
 # WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6)
 # `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps.
 # (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
-# install. (9) flight_efficiency.py check owed after the first green flight.
+# install. (9) flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-24, not flown yet.
-description = "AUTHORED 2026-12-24 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_1324, PASS, 1,148 s): 114 cases in three run steps
+# (394, 379 and 286 s), 87 pass, 1 warn, 26 setup faults (12 engines that burn intake air or
+# water, at two throttles each, and the RCS of two parts; todo USI-FOUNDRIES-PARTS).
+description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-69"]
 
