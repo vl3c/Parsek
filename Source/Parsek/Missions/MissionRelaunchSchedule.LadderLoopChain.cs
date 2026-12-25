@@ -66,6 +66,8 @@ namespace Parsek
             }
         }
 
+        private const int MeetingSearchesPerEra = 16;
+
         private double LoopEraStartUT(long era) => floorUT + era * LoopEraSeconds;
 
         private long LoopEraAt(double ut) => ut > floorUT ? (long)Math.Floor((ut - floorUT) / LoopEraSeconds) : 0;
@@ -153,6 +155,17 @@ namespace Parsek
                 return false;
             if (LoopTryKeep(cycle, due, afterUT, out launch))
                 CommittedLaunchesKept++;
+            else if (LadderMeeting != null)
+            {
+                // A station that is out of reach for longer than one search may come back within the era.
+                double from = due;
+                for (int search = 1; !LadderTryFindMeeting(cycle, due, from, afterUT, out launch, out long k); search++)
+                {
+                    from = ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds;
+                    if (from >= LoopEraStartUT(era + 1) || search >= MeetingSearchesPerEra)
+                        return false;
+                }
+            }
             else
             {
                 long from = LadderFirstStep(due, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
