@@ -4,9 +4,10 @@ id = "TRJ-1-trajectories-off-in-watch"
 # TRJ-1: THE MOD TRAJECTORIES IS OFF WHILE A GHOST IS WATCHED, AND BACK AFTERWARDS.
 # AUTHORED 2026-12-24 (branch `agent/project-thread-ogsm08`, todo TRAJECTORIES-OFF-IN-WATCH,
 # owner request; docs/dev/mod-compatibility-notes.md "Trajectories").
-# FIRST FLIGHT `2026-12-25_0137` (306 s): the mod did everything the lane asks; red on this spec's
-# own number, total=1 for the second batch. The runner counts over the whole boot
-# (`InGameTestRunner.RecountResults`), so the second batch line reads total=2.
+# LIVE-PROVEN on its first flight, `2026-12-25_0137` (306 s, 868f736b3). It was judged red at first
+# on this spec's own number, total=1 for the second batch: the runner counts over the whole boot
+# (`InGameTestRunner.RecountResults`). Its stored log passes with total=2 (PR #3737). The three
+# pictures were looked at: window and line without a watch, neither in the rewatch.
 #
 # THE HOST. HUL-1's: on `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km, `Kerbal X
 # Probe` pid 2614652043 16 m beside it) Kerbal X is recorded for 60 s at 1x and committed. Both
@@ -33,10 +34,10 @@ id = "TRJ-1-trajectories-off-in-watch"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "On eva2-lko-crewed with the Trajectories mod, its display is switched on (line, in-flight line, window), Kerbal X is recorded for 60 s and committed; the mod is off in a Mission Rewatch of it and in a near watch from the probe beside it, in flight and on the map, and back with the player's choices after each."
+description = "LIVE-PROVEN 2026-12-25 (todo TRAJECTORIES-OFF-IN-WATCH). On eva2-lko-crewed with the Trajectories mod, its display is switched on (line, in-flight line, window), Kerbal X is recorded for 60 s and committed; the mod is off in a Mission Rewatch of it and in a near watch from the probe beside it, in flight and on the map, and back with the player's choices after each."
 instanceProfile = "modded-parts"
 tags = ["TRJ-1", "trajectories", "modded-parts", "watch-mode", "far-watch", "rewatch",
-        "ingame-batch", "rewind-to-launch", "kerbin", "sandbox"]
+        "ingame-batch", "flown", "rewind-to-launch", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
