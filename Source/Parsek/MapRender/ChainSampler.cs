@@ -70,7 +70,8 @@ namespace Parsek.MapRender
                 case Coverage.InSegment:
                     return GhostSample.InSegment(seg, index, sampleUT);
                 case Coverage.InInteriorGap:
-                    return GhostSample.Gap(sampleUT);
+                    return GhostSample.Gap(sampleUT, chain.GapStartUT(sampleUT),
+                        GhostRenderChain.LeftOutCoastAt(chain.LeftOutCoasts, sampleUT));
                 default:
                     return GhostSample.Outside();
             }
@@ -146,11 +147,12 @@ namespace Parsek.MapRender
                     // (HoldPhase) yields nothing → fall to the gap (hold) contract.
                     if (TryProjectInSegment(phase, sampleUT, index, out GhostSample inSegment))
                         return inSegment;
-                    return GhostSample.Gap(sampleUT);
+                    return GhostSample.Gap(sampleUT, phase.StartUt);
                 case Coverage.InInteriorGap:
                     return TrySampleTracedLeadIn(chain, sampleUT, out GhostSample leadIn)
                         ? leadIn
-                        : GhostSample.Gap(sampleUT);
+                        : GhostSample.Gap(sampleUT, chain.GapStartUt(sampleUT),
+                            GhostRenderChain.LeftOutCoastAt(chain.LeftOutCoasts, sampleUT));
                 default:
                     return GhostSample.Outside();
             }
