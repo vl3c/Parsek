@@ -110,7 +110,7 @@ namespace Parsek
                     out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic);
             bool authoredGapHasShadow =
                 skipRecordedRelativeResolverForAuthoredFrameGap
-                && diagnostic.BodyFixedFramesCoverUT;
+                && diagnostic.SectionSurfaceDrawsUT;
 
             if (!authoredGapHasShadow
                 && TryResolveOrbitTailWorldPosition(

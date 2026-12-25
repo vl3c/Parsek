@@ -1650,6 +1650,9 @@ namespace Parsek
                 AppendFusionReactorLamps(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
                     persistentId, partName, ref colorChangerInfos);
             }
+            // The IndicatorLights mod adds its modules to stock parts too.
+            AppendIndicatorLamps(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
+                persistentId, partName, ref colorChangerInfos);
 
             // Material / active-state clips the live part holds at rest (the ion engine's glow,
             // ReStock's scanner screen): written after the heat, light and colour-changer infos

@@ -656,8 +656,13 @@ namespace Parsek.Tests
         [Fact]
         public void MissionEnd_HeldWhileTheFollowMoves_ReleasedWhenItStopsShort()
         {
+            // The ship is over at the separation and the booster's ghost is not there yet.
+            lines[0].Pieces.RemoveAt(1);
+            lines[0].RecordingIds.RemoveAt(1);
+            lines[0].EndUT = 1060.0;
+            refuseTransfers = true;
             Watching();
-            ut = 1000.0;
+            ut = 1061.0;
             watched = "rec-r1";
             Assert.Null(RewatchSession.RequestJump(BoosterRow()));
             Frame();
@@ -725,10 +730,63 @@ namespace Parsek.Tests
             Assert.False(Logged("End request reason=MissionEnded released"));
         }
 
+        // catches: a held end dropped with the follow while the watched recording itself still flies.
+        [Fact]
+        public void MissionEnd_WatchedRecordingStillFlies_TheStoppedFollowLeavesItToTheLostWatch()
+        {
+            Watching();
+            ut = 1000.0;
+            watched = "rec-r1";
+            Assert.Null(RewatchSession.RequestJump(BoosterRow()));
+            Frame();
+            RewatchSession.RequestEnd(RewatchLeaveReason.MissionEnded);
+            RewatchSession.RequestCancelJump("profile-stop");
+            Frame();
+            Assert.True(Logged("End request reason=MissionEnded released"));
+            Assert.True(RewatchSession.LostWatchActive);
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+        }
+
+        // catches: a watch lost during a jump on its own line, whose recording still flies, ending
+        // the visit, or being held anew (one log line) in every frame: the far watch asks each frame.
+        [Fact]
+        public void MissionEnd_OnTheRowLineWhileItsRecordingFlies_HeldOnce_TriedAfterTheJump()
+        {
+            Watching();
+            ut = 1500.0;
+            watched = "rec-r2";
+            var tried = new List<string>();
+            RewatchSession.NextShipTransferForTesting = id =>
+            {
+                tried.Add(id);
+                return true;
+            };
+            Assert.Null(RewatchSession.RequestJump(new RewatchJumpRequest
+            {
+                RowKey = "late-r", Label = "Late", RowUT = 1990.0, TargetUT = 1980.0, LeadSeconds = 10.0,
+                Source = "profile", LineId = "L-R",
+            }));
+            Frame();
+            for (int f = 0; f < 200000 && RewatchSession.LastJumpOutcome != RewatchJumpOutcome.Arrived; f++)
+            {
+                RewatchSession.RequestEnd(RewatchLeaveReason.MissionEnded);
+                Assert.Empty(tried);
+                Frame();
+            }
+            Assert.Equal(RewatchJumpOutcome.Arrived, RewatchSession.LastJumpOutcome);
+            for (int f = 0; f < 200 && RewatchSession.LostWatchActive; f++)
+                Frame();
+            Assert.Equal(new[] { "rec-r2" }, tried.ToArray());
+            Assert.Equal(1, logLines.Count(l => l.Contains("End request reason=MissionEnded held")));
+            Assert.True(Logged("Lost watch found again from=rec-r2 to=rec-r2 "));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+        }
+
         // catches: an end on the row's line with nothing further flying held for good.
         [Fact]
         public void MissionEnd_OnTheRowLineWithNoOtherPieceFlying_IsNotHeld()
         {
+            lines[0].Pieces[1] = Piece("rec-r2", 1060.0, 1490.0);
             Watching();
             ut = 1500.0;
             watched = "rec-r2";
