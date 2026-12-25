@@ -167,6 +167,21 @@ namespace Parsek.Tests
                 + "segBody.getRFrmVel(segTurn.Unapply(segBody.position, ghostWorldPos))))", p);
         }
 
+        /// <summary>The attitude measure (dRotDeg) turns its expectation with the orbit by the rule the draw
+        /// uses. Without it AP-1 read 95.5 deg on a loop launched when Kerbin had turned by that much.</summary>
+        [Fact]
+        public void AttitudeTrace_TurnsWithTheOrbitAsTheDrawDoes()
+        {
+            string p = Positioner();
+            string trace = Body(p, "private static bool TryResolveOrbitAttitudeForTrace(");
+            Assert.Contains("if (framedCheckpoint || turnBack.ConicTurn(segment) != null) GhostPlaybackLogic.TryResolveTailPlanetTurn( "
+                + "body, ResolveCheckpointOrbitTurnSeconds(turnBack, segment.bodyName), out turn);", trace);
+            Assert.Contains("expected = turn.ApplyRotation(ghostRot);", trace);
+            Assert.Contains("activeLoopTurnBack.ConicTurn(segment) != null) planetTurnSeconds = "
+                + "ResolveCheckpointOrbitTurnSeconds(activeLoopTurnBack, segment.bodyName).Seconds;",
+                Body(p, "void PositionGhostFromOrbit("));
+        }
+
         /// <summary>Review C2: the distance / zone query passes the ghost state to every orbit
         /// resolver, which turns with the same rule the placement uses.</summary>
         [Fact]
