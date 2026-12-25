@@ -398,6 +398,14 @@ the later dock is as exact as the first (`WaitsBesideItsStation`). Else it is th
 its ground up to the edge and the way home bends there. A flight that starts at the station has no `Down`: its launches are the passes of the station over the recorded ground. The docks back get their approach before the one at a
 station further on (`AddDocksBackAtTheMoon`); on a flight that started at the station as start docks, whose time error is 0.
 
+**Two stations of the planet on one way** (2026-12-25, `StationHop`). Seen from the first station the second is a station over a ground: the path between them turns as fast as the first goes round
+(`StationTurn`: its rate, and what a stretched orbit runs ahead or behind), so the times the way can be flown are the passes of a `StationOverhead` whose ground is the first station. The hop hangs on the way next to the moon
+(`PlanetTie.Hop`), whose own station is the one nearer to the moon. Out: the arrival at the moon's station gives the time at the second one as before, then the last pass that leaves time for it, and the docked wait beside the
+first takes the rest; a start on the ground adds the passes of the first over the launch site, each tried with the passes after it. Home is the same the other way round, with the wait beside the first
+station after the way home. `LoopPathTurn.Between` gives the part between the two its own turn. The wait beside the first station needs a level orbit flown after its undock. `MoonMeeting` tells how late a ship is at each of
+them (`MoonDock.FirstOnTheWayOut`, `LastOnTheWayHome`), and every later dock is read as a further station with an approach of its own (`AddFurtherStations`), the dock back at the start station too.
+Where the hop cannot be read on the way home, or on the way out from the ground, the flight is timed without the second station, so that the rest stays exact.
+
 **A coast flown longer or shorter on the map** (2026-12-25). Such a coast is one orbit read on two clocks: past the wait, or the cut, the ship is that much further along at a recorded instant. The map joins
 equal orbits before it draws them, and drew both halves on the first one's clock, so past the wait the ship stood behind by the whole change (FFL-66: 186 km at the Mun's edge). `MoonBend.TryAddSegments` gives the second
 half its own clock (`OrbitSegment.aimedClockSeconds`, as the tours do), which keeps the halves apart. `ACoastFlownLongerOrShorter_IsDrawnOnTheMapWhereTheShipIs` and the dry flight of FFL-66 hold it.
@@ -430,6 +438,8 @@ the moon plays its time there in full, and stays timed to its station.
 | `kerbin-station-mun-station` and `mun-station-kerbin-station`, loops | their own interval, both stations missed | the route's launches |
 | `kerbin-ground-station-mun-station` (made up), loop and route | missed the Mun station by 1,480 km (loop) and 440 km (route) | launches 225580.07 and 266635.1 of the route, waits 184 and 1037 s of the loop, both docks within 3 m |
 | `kerbin-ground-minmus-station-base` (made up), loop and route | 0.4 spheres off at Minmus' edge, a jump of 615 km, launches 9798061.9, 19494679.7 | launches 1162340.3, 2241798.2, 3317543.7, waits at Minmus 23299, 81 and 9804 s, all exact but a step of up to 606 m where the wait ends |
+| `kerbin-ground-two-stations-mun-station` (made up), loop | docks 124 to 1,800 km off, 7.5 to 8.2 spheres at the Mun's edge, jumps of up to 1,246 km | launches 162790.0, 208675.1, 252145.1, all three docks and the edge exact |
+| the same, route | the second dock 87 to 1,346 km off, launches 380142.5, 660285.1, then 63476859.5 | the loop's launches |
 | `minmus-base-kerbin-station-and-back` (made up), loop and route | its own interval, 1,430 to 1,490 km off at the dock and 41 spheres at Minmus' edge | launches 1146990.0, 2237062.1, 3288259.0, both docks, the landing and the edge exact, the path bent 21 to 36 degrees at the edge on the way back |
 | `kerbin-station-minmus-base` (made up), loop and route | first launch 128290491, one every 4 years or more | launches 309767.7 and every 9 to 15 days after |
 | `kerbin-station-mun-base` (made up), loop and route | every 138984 s | every 28231 s or a little more |
@@ -449,6 +459,6 @@ station passes over the recorded ground (`SameStationLaunch`, 2026-12-25). On th
 **What a launch is late for** (`MetLaunch.LeftoverSeconds`). The station the flight docks with: the one round the moon, or the one its way home ends at
 (`MoonMeeting.DocksAt`). It is 0 as launched. A ship whose station was moved after it left reads as late, and so is not drawn across to it.
 
-**Not built.** A second station round the planet on the way to the moon, or beside the one between two visits to it. From a station round the moon to its planet and back to it, and between two stations round
+**Not built.** Three stations round the planet on one way, two at the same height, or a second beside the one between two visits to the moon. Between two stations round
 one moon with a landing in between. A base on a moon whose ground turns by itself after the station (Minmus).
 The recorded dock of the Mun route was up to 1.2 km off until 2026-12-25: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.

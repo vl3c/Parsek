@@ -69,6 +69,13 @@ namespace Parsek
                 List<StationEnd> timed = stations;
                 further.RemoveAll(f => !timed.Exists(e => e.Lock.Meeting.UT == f.Meeting.UT));
             }
+            else if (!several && next.HaveMeeting)
+            {
+                // The dock back at the start station of a flight by more than one other: read with the start already.
+                foreach (StationEnd end in stations)
+                    if (!end.IsStart && end.Lock.Meeting.UT > next.Meeting.UT + StationOriginLock.UndockMatchSeconds)
+                        further.Add(end.Lock);
+            }
             // Each way is tied to the planet where the flight touches it: at a station of its own, or on its ground.
             double outUT = trip.CrossingUTs[0], homeUT = trip.HomeUT;
             // Of two stations of the planet on one way (StationHop) these are the ones next to the moon.
