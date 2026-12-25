@@ -121,7 +121,7 @@ namespace Parsek.TestCommands
                 if (k.FxOption.Family == PartParityFxRules.FamilyLight) lamp = true;
             if (lamp)
                 foreach (Light l in e.Info.partPrefab.GetComponentsInChildren<Light>(true))
-                    facts.LightTypes.Add(l.type.ToString());
+                    if (PartParityFxRules.CanLightThePlate(l.range)) facts.LightTypes.Add(l.type.ToString());
             ModuleAnimateHeat heat = e.Info.partPrefab.FindModuleImplementing<ModuleAnimateHeat>();
             if (heat != null && !string.IsNullOrEmpty(heat.animName))
             {

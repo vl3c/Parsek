@@ -13,6 +13,34 @@ namespace Parsek.Tests
     /// </summary>
     public class PartParitySweepPlanTests
     {
+        [Fact]
+        public void TheWrongSkinControl_TakesTwoSkinsOfOneShape()
+        {
+            Dictionary<string, bool> Skin(params (string name, bool shown)[] objects)
+            {
+                var d = new Dictionary<string, bool>();
+                foreach (var o in objects) d[o.name] = o.shown;
+                return d;
+            }
+            Assert.True(PartParitySweepPlan.SkinsShowTheSameObjects(Skin(), Skin()));
+            Assert.True(PartParitySweepPlan.SkinsShowTheSameObjects(Skin(("a", true)), Skin(("a", true))));
+            // Ven's tank: its own skin shows another model.
+            Assert.False(PartParitySweepPlan.SkinsShowTheSameObjects(
+                Skin(("stock", false), ("ven", true)), Skin(("stock", true), ("ven", false))));
+            Assert.False(PartParitySweepPlan.SkinsShowTheSameObjects(Skin(("a", true)), Skin()));
+        }
+
+        [Theory]
+        [InlineData("Squad", "Squad", "longAntenna")]
+        [InlineData("VenStockRevamp", "Squad", "commDish")]
+        [InlineData("VenStockRevamp", "SquadExpansion", "commDish")]
+        [InlineData("ReStock", "ReStock", "longAntenna")]
+        [InlineData(null, "ReStock", "commDish")]
+        [InlineData(null, null, null)]
+        public void TheRealVsRealSubject_IsOneWithAStockModel(string first, string second, string expected)
+            => Assert.Equal(expected, PartParitySweepPlan.ChooseStockModelSubject(
+                PartParityMotionRules.RealVsRealCandidates, n => n == "commDish" ? second : first));
+
         // ----- waves -----
 
         [Fact]

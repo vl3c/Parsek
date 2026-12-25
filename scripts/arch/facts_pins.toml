@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 400
+bound = 401
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -460,6 +460,7 @@ keys = [
     "Parsek.UnfinishedFlightClassifier::Qualifies(Parsek.Recording,Parsek.ChildSlot,Parsek.RewindPoint)",
     "Parsek.UnfinishedFlightClassifier::ResolveSlotListIndexForRecording(Parsek.RewindPoint,Parsek.Recording)",
     "Parsek.UnrecordedDepartures::ShouldRecord(uint32,string,string,bool,bool,bool,bool)",
+    "Parsek.UvLambert::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.VesselGhoster::get_GhostedCount()",
     "Parsek.VesselNameStore::TryGetDockAbsorb(uint32,Parsek.DockAbsorbRow&)",
     "Parsek.VesselNameStore::get_DockAbsorbCount()",

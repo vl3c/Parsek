@@ -51,7 +51,9 @@ namespace Parsek.Tests
             double lastLive = double.NaN;
             int checkedSteps = 0;
             var instants = new List<double>();
-            void Around(double t) => instants.AddRange(new[] { t - 1.0, t - 0.01, t - 1e-4, t, t + 1e-4, t + 0.01, t + 1.0 });
+            // Just after an edge and not on it: after a wait the orbit before it ends there (TourLaunch.PastTheHoldSeconds), and on
+            // the edge the rounding of a double says which of the two is looked up.
+            void Around(double t) => instants.AddRange(new[] { t - 1.0, t - 0.01, t - 1e-4, t + 1e-6, t + 1e-4, t + 0.01, t + 1.0 });
             // Round everything the clock or the drawing changes at.
             foreach (OrbitSegment s in launch.Segments)
             {

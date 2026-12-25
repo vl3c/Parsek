@@ -987,13 +987,14 @@ namespace Parsek.Tests
         // ---- real careers ----
 
         [Theory]
-        [InlineData("C1Career")]
-        [InlineData("C2Career")]
-        [InlineData("C2CareerPostFix")]
-        public void ACommittedCareer_IsTheSameAfterEveryRow(string fixture)
+        [InlineData("C1Career", 0, 2)]
+        [InlineData("C1Career", 1, 2)]
+        [InlineData("C2Career", 0, 1)]
+        [InlineData("C2CareerPostFix", 0, 1)]
+        public void ACommittedCareer_IsTheSameAfterEveryRow(string fixture, int half, int of)
         {
             CompareSave(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "Fixtures", fixture)), everyFrame: false);
+                "..", "..", "..", "Fixtures", fixture)), everyFrame: false, half, of);
         }
 
         /// <summary>The same over copies of other saves: PARSEK_CREW_ROW_SAVES, separated by ';'.</summary>
@@ -1012,8 +1013,8 @@ namespace Parsek.Tests
         }
 
         // Comparing is the slow part: the committed careers are compared at each assignment row,
-        // at the frame after it and at the end.
-        private void CompareSave(string save, bool everyFrame)
+        // at the frame after it and at the end, a long one in two halves that take every other of these.
+        private void CompareSave(string save, bool everyFrame, int half = 0, int of = 1)
         {
             CareerSaveFixture.Load(save);
             double[] clocks = FlightClockRun.ClocksOverTheLedger().ToArray();
@@ -1025,7 +1026,9 @@ namespace Parsek.Tests
             int assignments = Ledger.Actions.Count(a => a.Type == GameActionType.KerbalAssignment);
             var rows = new HashSet<double>(Ledger.Actions.Where(a => a.Type == GameActionType.KerbalAssignment).Select(a => a.UT));
             var compared = new HashSet<double>(clocks.Where((ut, i) => everyFrame || rows.Contains(ut)
-                || (i > 0 && rows.Contains(clocks[i - 1])) || i == clocks.Length - 1));
+                || (i > 0 && rows.Contains(clocks[i - 1])) || i == clocks.Length - 1)
+                .Where((ut, n) => n % of == half));
+            Assert.NotEmpty(compared);
             FlightClockRun run = SameCareer(() => CareerSaveFixture.Load(save), clocks, compared.Contains);
             output.WriteLine($"{Path.GetFileName(save)}: rows={Ledger.Actions.Count} assignments={assignments} " +
                 $"clocks={clocks.Length} compared={compared.Count} passed={run.Passed.Count} recalculated={run.Recalculated.Count} " +
