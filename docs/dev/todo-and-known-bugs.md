@@ -1786,7 +1786,16 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ABANDONED-STAGE-LANES-OWED: one lane for the abandoned-stage work owes its flight [FILED 2026-11-21; OPEN: ASR-10's first flight]
+## ~~STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED: a stage stock lands keeps the predicted crash when the flight that dropped it is discarded~~ FIXED 2026-12-25 (filed the same day from ASR-10's first flight; recording, low; the lane's green flight closes it)
+
+- Seen (`2026-12-25_1416_ASR-10-stock-lands-a-predicted-crash`): the booster was committed in flight as a predicted crash at UT 43.4, its chutes were opened after the commit, the rest of the flight was dropped, and stock landed it. The save still said Destroyed (predicted), and the crash check logged nothing after the commit.
+- Cause: the pass the commit wakes skips a stage of the live flight's own tree (`OwnedElsewhere`) and schedules no later look at it. Dropping the flight ends that ownership but moves no committed list, so nothing woke the next pass until a new commit or a scene change.
+- Fix: `PredictedCrashReconcilerHost` keeps the owners it last saw (the live tree, the tree in the merge dialog, a running Re-Fly) and runs a pass when one of them comes or goes (`LiveOwnerChanged`, log line `Live owner changed:`).
+- Tests: `PredictedCrashPassDueTests.AnOwnerComingOrGoing_WakesAPass` / `TheHost_ChecksTheOwnersBeforeTheRule`, `PredictedCrashReconcilerTests.EvaluatePass_AnOwnedStageSchedulesNothing_UntilTheOwnerIsGone`.
+
+---
+
+## ABANDONED-STAGE-LANES-OWED: one lane for the abandoned-stage work owes its flight [FILED 2026-11-21; OPEN: ASR-10's green flight, its first one found STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED]
 
 - Left: fly ASR-10 (stock-minimal, about 3 to 4 minutes): a stage committed as a predicted crash whose chutes open after the commit and which stock lands in physics range must end Landed. Proof: `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' ... newTerminal=Landed`.
 

@@ -19,8 +19,9 @@ namespace Parsek
     /// SOI-4's cell <c>impact</c>). A vessel stock deleted anywhere is reconciled on the
     /// next FLIGHT entry.</para>
     /// <para>Cost: one pass at the settle, then a pass only when the committed list changed,
-    /// the clock passed the earliest predicted crash still ahead, or a candidate needs a second
-    /// look (awaiting confirmation, or still falling toward stock's deletion line). A pass walks
+    /// the clock passed the earliest predicted crash still ahead, a candidate needs a second
+    /// look (awaiting confirmation, or still falling toward stock's deletion line), or the live
+    /// flight that owns committed vessels changed (dropping it moves no list). A pass walks
     /// the effective recordings once and the live vessel list at most once.</para>
     /// <para>Nothing in the type knot references this host (it is reached only by stock's addon
     /// loader), so it never joins the knot.</para>
@@ -38,6 +39,10 @@ namespace Parsek
         private bool inert;
         private float readySince = -1f;
         private bool evaluatedOnce;
+        // The owners the last tick saw: a pass skips what they own and schedules nothing for it.
+        private string lastActiveTreeId;
+        private string lastPendingTreeId;
+        private bool lastReFlyLive;
         private int lastStateVersion = int.MinValue;
         private double nextDueUT = double.PositiveInfinity;
         private float nextRecheckRealtime = float.PositiveInfinity;
@@ -111,6 +116,21 @@ namespace Parsek
                 || nowRealtime >= nextRecheckRealtime;
         }
 
+        /// <summary>
+        /// Pure: did a tree a live flight or the merge dialog holds, or a running Re-Fly, come or
+        /// go? A pass leaves the vessels they own alone and schedules no later look at them, and
+        /// dropping a flight does not move the committed list, so this must wake the next pass.
+        /// </summary>
+        internal static bool LiveOwnerChanged(
+            string activeTreeId, string lastActiveTreeId,
+            string pendingTreeId, string lastPendingTreeId,
+            bool reFlyLive, bool lastReFlyLive)
+        {
+            return reFlyLive != lastReFlyLive
+                || !string.Equals(activeTreeId, lastActiveTreeId, StringComparison.Ordinal)
+                || !string.Equals(pendingTreeId, lastPendingTreeId, StringComparison.Ordinal);
+        }
+
         /// <summary>Pure: the real time before which no pass runs after one threw at <paramref name="nowRealtime"/>.</summary>
         internal static float RetryAfterFailedPass(float nowRealtime)
         {
@@ -132,6 +152,20 @@ namespace Parsek
 
             double ut = ReadUniversalTimeCore();
             int stateVersion = RecordingStore.StateVersion;
+            ReadLiveOwners(out string activeTreeId, out string pendingTreeId, out bool reFlyLive);
+            if (LiveOwnerChanged(activeTreeId, lastActiveTreeId, pendingTreeId, lastPendingTreeId,
+                    reFlyLive, lastReFlyLive))
+            {
+                if (evaluatedOnce)
+                    ParsekLog.Verbose(Tag,
+                        $"Live owner changed: scene={SceneName} activeTree={lastActiveTreeId ?? "none"}->" +
+                        $"{activeTreeId ?? "none"} pendingTree={lastPendingTreeId ?? "none"}->" +
+                        $"{pendingTreeId ?? "none"} reFly={lastReFlyLive}->{reFlyLive} - a pass is due");
+                lastActiveTreeId = activeTreeId;
+                lastPendingTreeId = pendingTreeId;
+                lastReFlyLive = reFlyLive;
+                evaluatedOnce = false;
+            }
             bool due = IsPassDue(evaluatedOnce, stateVersion, lastStateVersion, ut, nextDueUT,
                 now, nextRecheckRealtime, retryAfterRealtime);
             if (!due)
@@ -143,14 +177,19 @@ namespace Parsek
             lastStateVersion = RecordingStore.StateVersion;
         }
 
-        private void RunPass(double ut, float now)
+        private static void ReadLiveOwners(out string activeTreeId, out string pendingTreeId, out bool reFlyLive)
         {
-            string activeTreeId = ParsekFlight.Instance != null
+            activeTreeId = ParsekFlight.Instance != null
                 ? ParsekFlight.Instance.ActiveTreeForSerialization?.Id
                 : null;
-            string pendingTreeId = PendingTreeSlot.PendingTree?.Id;
-            bool reFlyLive = ParsekScenario.Instance != null
+            pendingTreeId = PendingTreeSlot.PendingTree?.Id;
+            reFlyLive = ParsekScenario.Instance != null
                 && ParsekScenario.Instance.ActiveReFlySessionMarker != null;
+        }
+
+        private void RunPass(double ut, float now)
+        {
+            ReadLiveOwners(out string activeTreeId, out string pendingTreeId, out bool reFlyLive);
             // A vessel a ghost chain holds out of the world is Parsek's despawn, never stock's
             // verdict (todo TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT).
             Func<Recording, bool> ownedElsewhere = rec =>
