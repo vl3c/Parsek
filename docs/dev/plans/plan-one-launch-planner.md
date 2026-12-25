@@ -162,6 +162,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP`~~ | BUILT 2026-12-24: a loop's dock with a station of its own flight is made at the live one; lane LSD-13 re-pinned, not flown |
 | ~~`ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL`~~ | BUILT 2026-12-24: a route ship leaves only for room that ships on the way will not fill; a ship that stays home is not drawn; counted by run, ready for copies of one route between planets; H60 green |
 | ~~`ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES`~~ | BUILT 2026-12-24: a launch list that gets more launches owes none of those that never flew; not flown |
+| ~~`MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING`~~ | BUILT 2026-12-25: flights recorded the wrong way round come in to the real station, round a moon and at another planet too |
 | ~~`LOOP-SHIP-BLINKS-BESIDE-A-STATION`~~ | BUILT 2026-12-24: the frame or two on its own path 3 s after an undock is drawn beside the station |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |
 | ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |

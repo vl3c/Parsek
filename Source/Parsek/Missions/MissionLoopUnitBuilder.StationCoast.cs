@@ -8,7 +8,9 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>Gives <paramref name="plan"/> its coasts when the ship docks with a real station and
-        /// coasts to it on its own path. Leaves it as it is otherwise.</summary>
+        /// coasts to it on its own path. Leaves it as it is otherwise. Where every launch changes the laps of its low orbit
+        /// no coast is aimed: a ship that was beside the station for its last seconds alone is guided along the station's
+        /// orbit before them, or it would cross from its own path in those seconds.</summary>
         private static void AimCoastToStation(
             LoopStationApproachPlan plan, in StationLockResult stationLock, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
@@ -23,6 +25,11 @@ namespace Parsek
                 || !windows.TryGetValue(plan.CarrierIndex, out GhostPlaybackLogic.LoopUnit.MemberWindow window))
                 return;
             TrajectoryMath.BoundaryFrame.BodyRotation? body = source.BodyRotationOf(stationLock.Meeting.BodyName);
+            if (schedule.HasPhasingKnob && plan.IsTurnedRound)
+            {
+                GuideOntoTheStation(plan, source, double.NaN, committed[plan.CarrierIndex], window.StartUT, plan.CarrierRecordingId);
+                return;
+            }
             // The low orbit a launch is turned in stays as it was flown.
             double fromUT = Math.Max(window.StartUT, waitUT);
             string reason = "the body is not known";

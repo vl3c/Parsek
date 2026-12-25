@@ -146,6 +146,11 @@ namespace Parsek
 
         private string BodyAt(double ut) => trip.BodyAt(ut);
 
+        // The whole path goes round with the moon by then, and so does what is flown round it.
+        internal override double TurnedSecondsAtStation(Launch launch)
+            => !MeetsAtTheMoon || DocksAtHome ? double.NaN
+                : moon.TurnRadians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * moon.MoonDaySeconds;
+
         internal override double LastWaitBefore(double ut)
             => homeWay?.LowOrbit != null && homeWay.LowOrbit.LeaveUT < ut ? homeWay.LowOrbit.LeaveUT : base.LastWaitBefore(ut);
 
