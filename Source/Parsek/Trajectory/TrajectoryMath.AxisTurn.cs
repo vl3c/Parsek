@@ -58,6 +58,9 @@ namespace Parsek
                 z = w * first.z + x * first.y - y * first.x + z * first.w,
             };
 
+            /// <summary>The turn that takes this one back.</summary>
+            internal AxisTurn Inverse() => new AxisTurn { w = w, x = -x, y = -y, z = -z };
+
             internal Vector3d Rotate(Vector3d v)
             {
                 var u = new Vector3d(x, y, z);

@@ -532,7 +532,9 @@ namespace Parsek.Tests.LoopRules
                     Found = true, ReadUT = w.ClockUT,
                     Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
-                    LaunchGuid = s.Guid, VesselName = s.Name, OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
+                    LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
+                    // ReplayProbe.StationAttitude: it does not turn in space.
+                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };
