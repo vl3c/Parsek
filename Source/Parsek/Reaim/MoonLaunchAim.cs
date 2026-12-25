@@ -73,7 +73,7 @@ namespace Parsek.Reaim
                     continue;
                 if (ReferenceEquals(result, recorded))
                     result = new List<TrackSection>(recorded);
-                section.checkpoints = new List<OrbitSegment>(TurnAtMoon(section.checkpoints, null));
+                section = section.WithLaunchOrbits(new List<OrbitSegment>(TurnAtMoon(section.checkpoints, null)));
                 result[i] = section;
             }
             return result;

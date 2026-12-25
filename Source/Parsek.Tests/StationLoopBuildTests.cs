@@ -125,22 +125,46 @@ namespace Parsek.Tests
             Assert.Equal(F.StationBPid, unit.StationApproach.StationPid);
         }
 
-        // The recorded stations: only the destination is timed, and the reason is in the log once.
+        // The recorded stations line up every 1.35 years, and the loop waits for that.
         [Fact]
-        public void StationsThatLineUpLessThanOnceAYear_TimeTheDestinationAlone()
+        public void StationsThatLineUpLessThanOnceAYear_AreWaitedFor()
         {
             F.Loaded f = Flight(raised: false);
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
-            Assert.Contains("refused=[both-stations: stations-never-line-up; ", PlanLine());
-            Assert.Contains("method=whole-periods", PlanLine());
-            Assert.Single(lines, l => l.Contains(" loops by its destination alone: " + StationLadder.LoopNeverLinesUp));
-            OrbitSegment b = f.Source.Live[F.StationBPid].Elements;
-            double at = 4201.56;
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            OrbitSegment a = f.Source.Live[F.StationAPid].Elements, b = f.Source.Live[F.StationBPid].Elements;
+            double at = 4201.56 + 0.5 * BallisticExtrapolator.KerbinCalendarSecondsPerYear;
             for (int i = 0; i < 5; i++)
             {
                 at = unit.Launches.NextLaunchUT(at + 1.0);
                 double shift = at - unit.SpanStartUT;
+                Assert.InRange((At(a, at) - At(a, unit.SpanStartUT)).magnitude, 0.0, 500.0);
                 Assert.InRange((At(b, F.FirstBDockUT + shift) - At(b, F.FirstBDockUT)).magnitude, 0.0, 41000.0);
+            }
+        }
+
+        // Two stations on one orbit that are never in place together: Station A is, every time.
+        [Fact]
+        public void StationsThatNeverLineUp_LeaveTheRealStart()
+        {
+            F.Loaded f = Flight(raised: false);
+            OrbitSegment a = f.Source.Live[F.StationAPid].Elements;
+            Change(f, F.StationBPid, o =>
+            {
+                o.Elements.semiMajorAxis = a.semiMajorAxis;
+                o.Elements.meanAnomalyAtEpoch += 0.5;
+                return o;
+            });
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains(lines, l => l.Contains(" (takes the closest launch) "));
+            double at = 4201.56;
+            for (int i = 0; i < 5; i++)
+            {
+                double next = unit.Launches.NextLaunchUT(at + 1.0);
+                Assert.InRange(next - at, 0.0, 1.01 * Lap(a));
+                at = next;
+                Assert.InRange((At(a, at) - At(a, unit.SpanStartUT)).magnitude, 0.0, 500.0);
             }
         }
 
@@ -288,21 +312,25 @@ namespace Parsek.Tests
             Assert.Equal(TrioC, unit.StationApproach.Next.StationPid);
         }
 
-        // Going back to A, or calling somewhere before C, a wait would take that place off: none is flown.
+        // Back at A before or after C is a leg like the others; a stop on the ground before C is none.
         [Fact]
-        public void AThirdStationAfterTheStartStationAgain_IsNotWaitedFor()
+        public void WithAThirdStation_TheNextStopInOrbitIsWaitedFor()
         {
-            MissionTrip Trip(params uint[] stops)
+            int WayOn(params uint[] stops)
             {
                 var trip = new MissionTrip { StartStation = new MissionTripStation(1u, null), StartStationPid = 1u, StartUndockUT = 1.0 };
                 for (int i = 0; i < stops.Length; i++)
-                    trip.AddStop(stops[i], null, 100.0 * (i + 1), false);
-                return trip;
+                    trip.AddStop(stops[i], null, 100.0 * (i + 1), stops[i] == 9u);
+                Assert.Equal(trip.WayOnIndex >= 0, MissionLoopUnitBuilder.WaitsForNext(trip));
+                return trip.WayOnIndex;
             }
-            Assert.True(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u)));
-            Assert.True(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 4u)));
-            Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 1u, 3u)));
-            Assert.False(MissionLoopUnitBuilder.WaitsForNext(Trip(2u, 3u, 1u)));
+            Assert.Equal(1, WayOn(2u, 3u));
+            Assert.Equal(1, WayOn(2u, 3u, 4u));
+            Assert.Equal(1, WayOn(2u, 1u, 3u));
+            Assert.Equal(1, WayOn(2u, 3u, 1u));
+            Assert.Equal(-1, WayOn(2u, 1u));
+            Assert.Equal(-1, WayOn(2u, 9u, 3u));
+            Assert.Equal(-1, WayOn(2u));
         }
 
         // catches: a loop kept from before the third station moved.

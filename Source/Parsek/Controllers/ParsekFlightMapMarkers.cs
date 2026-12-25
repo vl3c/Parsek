@@ -289,6 +289,16 @@ namespace Parsek
                     continue;
                 }
 
+                // A ship held docked on the live station is no ship on the map: the station has its own
+                // icon there, and the marker would come and go with the zone that draws the mesh.
+                if (isMapView && state.dockedHold != null)
+                {
+                    summary.LoopHidden++;
+                    decOutcome = MapRenderTrace.MarkerOutcome.SkippedLoopHidden;
+                    EmitMarkerDecision();
+                    continue;
+                }
+
                 // ---- Slice (iii): per-instance overlap markers riding the ONE shared polyline ----
                 // For an OVERLAPPING looped mission rendered via the trajectory polyline (the
                 // maintainer's sub-2km hop with ZERO orbit), draw N markers - one per live overlap
@@ -932,7 +942,7 @@ namespace Parsek
             LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 recordingIndex, liveUT, headUT, committed, units, turnBackCache);
             return resolver.TryResolve(
-                rec, recordingIndex, headUT,
+                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT, copyCycle, headUT), recordingIndex, headUT,
                 GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units),
                 ref cachedIndex, out placement, turnBack,
                 GhostMapPresence.AimedOrbitAt(recordingIndex, rec, headUT, liveUT, units, copyCycle));
@@ -961,7 +971,7 @@ namespace Parsek
                 ? committed[recordingIndex]
                 : null;
             return resolver.TryResolve(
-                rec, recordingIndex, headUT,
+                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT, headUT: headUT), recordingIndex, headUT,
                 GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(recordingIndex, liveUT, headUT, units),
                 ref cachedIndex, out placement,
                 GhostPlaybackLogic.ResolveSampleLoopTurnBack(

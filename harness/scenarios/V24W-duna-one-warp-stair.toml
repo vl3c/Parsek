@@ -1,5 +1,19 @@
 schema = 1
 id = "V24W-duna-one-warp-stair"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
+# transfer window leaves some days before or after its even step and flies a little shorter or longer
+# than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
+# way, so it no longer waits short of the edge of Kerbin's sphere. Launch 0 is at UT
+# 5,348,236,147.01, leaves Kerbin's sphere at 5,348,317,076.08 (was 5,348,744,643.37), flies
+# 291,321 s longer, is at Duna at 5,355,463,010.48 (was 5,355,599,256.70) and waits there 40,625 s
+# (was 35,414). That wait, which the arrive stair crosses at rails, is now the only hold of the flight;
+# the depart stair flies through the edge. The mission still works each moment out as the anchor plus the
+# recorded offset without the cut; the anchor is launch 0 itself now, and the `...LaterSeconds`
+# parameters add the window's own seconds (ReplayLaneSpecTests works them out). Every stop stands at the
+# same moment of the flight as before. `parkOffsetSeconds` now names the moment the park dwell has always
+# shown, 25,940 s of the flight after the arrival: before, it named one 35,414 s later and the wait at
+# Duna, which the anchor arithmetic does not know, held the ship back by that much. UTs, run ids and readings named below are the even clock's and are history.
 # =====================================================================================
 # V24W: THE RC-WARP LANE. A loop-arrival map dwell over the free-play-validated
 # Kerbin -> Duna re-aim recording, driven through a RAILS WARP STAIR at each of its
@@ -191,7 +205,7 @@ id = "V24W-duna-one-warp-stair"
 #            `[expectations.renderComposition]` block:
 #              gating           = true
 #              dwells           = { min = 1, max = 32 }    measured 2 (+2 open) TWICE
-#              unevaluable      = { max = 500000 }         measured 334342 / 335146
+#              unevaluable      = { max = 1700 }           measured 518 TWICE (see there)
 #              warpBuckets      = ["warp100", "warp1000"]  measured 10602/2170 and
 #                                                          10626/2160 - non-zero twice
 #              requireSeamKinds = ["rigid", "flexible-soi"] measured 11/4 TWICE
@@ -373,7 +387,7 @@ id = "V24W-duna-one-warp-stair"
 #
 #   depart  11,474,541.813229546   the Kerbin departure seam
 #   arrive  18,329,155.146610025   the Duna arrival seam
-#   park    18,390,509.0           arrive + 61,354
+#   park    18,390,509.0           arrive + 61,354 (since 2026-12-24 18,355,094.841, arrive + 25,940: top)
 #
 # THEY STAY ON THE RECORDED CLOCK ON PURPOSE - see section 4a, which is the whole
 # reason flight 1 saw nothing and is the thing to read before touching these three
@@ -427,6 +441,8 @@ id = "V24W-duna-one-warp-stair"
 #   depart   11,474,541.8 -> 80,672.8      (1.2 % of the compressed span)
 #   arrive   18,329,155.1 -> 6,935,286.1   (99.06 %)
 #   park     18,390,509.0 -> 6,996,640.0   (99.94 %, 4,489 s of headroom)
+#
+# (2026-12-24: the park offset is 18,355,094.841 -> 6,961,225.8, 99.43 %, 39,904 s of headroom.)
 #
 # THE PARK WINDOW IS THE THIN ONE and is now the number to re-check first if this
 # fixture is ever re-harvested: 4,489 s of headroom against a compressed span the
@@ -536,7 +552,7 @@ id = "V24W-duna-one-warp-stair"
 # back to `operator` the same day: the dwell cut (dwellHoldSeconds 900 -> 120) took its
 # wall to ~521 s (`2026-10-14_0129`), under the 1,800 s long-haul threshold.
 tier = "operator"
-description = "THE RC-WARP LANE, ARMED 2026-08-25 off TWO MATCHING READINGS (`2026-08-25_1502` full measurement + `2026-08-25_1616` clean PASS): gating = true with dwells {1,32}, unevaluable {max 500000}, requireSeamKinds [rigid, flexible-soi] and - the FIRST IN THE SUITE - warpBuckets [warp100, warp1000]. THE THREE-RUN WORKFLOW IS COMPLETE: the armed re-flight flew TWICE (2026-08-25_1722 and 2026-08-25_1811, both PASS attempt 1, gating=True, zero mismatches - 1811 was intended as the control and never armed, so it counts as a second re-flight) and the negative control flew as 2026-08-25_1925, PARSEK-FAIL(render-composition) attempt 1 on the single mismatch RC-WARP [FAIL] warpBuckets.warpHigh with every sibling row clean, reverted in the same change. A loop-arrival map dwell over the free-play-validated Kerbin -> Duna re-aim recording, driven through a COMMANDED rails warp stair (10x/50x/100x/1000x/100x/50x/10x, up and back down, held 10 poll frames per step) at each of its three span-clock windows. It is the suite's answer to the last Phase-3 debt: RC-WARP is satisfiable only by a real rails ladder, and every other committed subject moves the clock with instantaneous TimeJumps whose histogram is 1x-only by construction (confirmed four times on V14M and V8). READING FLIGHT 1 (2026-08-25_1415, PASS/REPORT) measured an EMPTY observation and both its root causes - recorded-clock dwell windows against a compressing loop clock, and a no-op warp cancel - were fixed before the re-fly. READING FLIGHT 2 (2026-08-25_1502) MEASURED THE WHOLE COMPOSITION and red PARSEK-FAIL(anomaly) on attempt 1, which is the outcome this spec's own header pre-registered in writing rather than a lane defect: all ten driver steps green, every other verifier row green, wall 2,895 s inside the unchanged budgets. What it bought: the first histogram in the suite that is not 1x-only-by-construction (warp1x 322078 / warp100 10602 / warp1000 2170) with holdsAboveOneX 1 and seamsAboveOneX 2 - the first time any committed subject put a cataloged seam AND a hold above 1x - plus dwells 2 (+2 open), treatments StockConic 2, seams rigid 11 / flexible-soi 4, maxEndpointRatio 0.4367, four INFO RC-QUAL findings and nothing worse, and the FIRST EVER live raise of the report-only seam-endpoint-outside-soi instrument on the Sun->Duna arrival handoff. The red itself is the measurement the icon-teleport calibration pass was owed: hitCounts icon-teleport 65 / icon-off-orbit 2 / loop-seam-teleport 2, all three now tolerated BARE with that run id beside them (the ceilings 130/8/8 are argued in the header but cannot be declared while the whole-suite inert-budget invariant stands). READING FLIGHT 3 (2026-08-25_1616) then re-flew the unchanged spec with those three tolerances and came back a CLEAN PASS: the anomaly counts recurred IDENTICALLY (65 / 2 / 2), every composition facet equals flight 2's integer (dwells 2 +2 open, cycles 1, transitions 2, seams rigid 11 / flexible-soi 4, holdsAboveOneX 1, seamsAboveOneX 2, four INFO RC-QUAL and nothing worse), and the histogram matched within 0.5 % bucket for bucket (warp1x 322868 / warp100 10626 / warp1000 2160 / warpHigh 0 / warpPhys 0). The block is ARMED off that PAIR - a histogram read once is a sample - and warpBuckets is written FROM the two measured histograms, never predicted."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). THE RC-WARP LANE, ARMED 2026-08-25 off TWO MATCHING READINGS (`2026-08-25_1502` full measurement + `2026-08-25_1616` clean PASS): gating = true with dwells {1,32}, unevaluable {max 1700}, requireSeamKinds [rigid, flexible-soi] and - the FIRST IN THE SUITE - warpBuckets [warp100, warp1000]. THE THREE-RUN WORKFLOW IS COMPLETE: the armed re-flight flew TWICE (2026-08-25_1722 and 2026-08-25_1811, both PASS attempt 1, gating=True, zero mismatches - 1811 was intended as the control and never armed, so it counts as a second re-flight) and the negative control flew as 2026-08-25_1925, PARSEK-FAIL(render-composition) attempt 1 on the single mismatch RC-WARP [FAIL] warpBuckets.warpHigh with every sibling row clean, reverted in the same change. A loop-arrival map dwell over the free-play-validated Kerbin -> Duna re-aim recording, driven through a COMMANDED rails warp stair (10x/50x/100x/1000x/100x/50x/10x, up and back down, held 10 poll frames per step) at each of its three span-clock windows. It is the suite's answer to the last Phase-3 debt: RC-WARP is satisfiable only by a real rails ladder, and every other committed subject moves the clock with instantaneous TimeJumps whose histogram is 1x-only by construction (confirmed four times on V14M and V8). READING FLIGHT 1 (2026-08-25_1415, PASS/REPORT) measured an EMPTY observation and both its root causes - recorded-clock dwell windows against a compressing loop clock, and a no-op warp cancel - were fixed before the re-fly. READING FLIGHT 2 (2026-08-25_1502) MEASURED THE WHOLE COMPOSITION and red PARSEK-FAIL(anomaly) on attempt 1, which is the outcome this spec's own header pre-registered in writing rather than a lane defect: all ten driver steps green, every other verifier row green, wall 2,895 s inside the unchanged budgets. What it bought: the first histogram in the suite that is not 1x-only-by-construction (warp1x 322078 / warp100 10602 / warp1000 2170) with holdsAboveOneX 1 and seamsAboveOneX 2 - the first time any committed subject put a cataloged seam AND a hold above 1x - plus dwells 2 (+2 open), treatments StockConic 2, seams rigid 11 / flexible-soi 4, maxEndpointRatio 0.4367, four INFO RC-QUAL findings and nothing worse, and the FIRST EVER live raise of the report-only seam-endpoint-outside-soi instrument on the Sun->Duna arrival handoff. The red itself is the measurement the icon-teleport calibration pass was owed: hitCounts icon-teleport 65 / icon-off-orbit 2 / loop-seam-teleport 2, all three now tolerated BARE with that run id beside them (the ceilings 130/8/8 are argued in the header but cannot be declared while the whole-suite inert-budget invariant stands). READING FLIGHT 3 (2026-08-25_1616) then re-flew the unchanged spec with those three tolerances and came back a CLEAN PASS: the anomaly counts recurred IDENTICALLY (65 / 2 / 2), every composition facet equals flight 2's integer (dwells 2 +2 open, cycles 1, transitions 2, seams rigid 11 / flexible-soi 4, holdsAboveOneX 1, seamsAboveOneX 2, four INFO RC-QUAL and nothing worse), and the histogram matched within 0.5 % bucket for bucket (warp1x 322868 / warp100 10626 / warp1000 2160 / warpHigh 0 / warpPhys 0). The block is ARMED off that PAIR - a histogram read once is a sample - and warpBuckets is written FROM the two measured histograms, never predicted."
 instanceProfile = "stock-minimal"
 tags = ["V24", "rc-warp", "warp-stair", "render-composition", "loop-arrival",
         "map-dwell", "re-aim", "interplanetary", "kerbin", "duna",
@@ -598,8 +614,12 @@ treeId               = "1ccdb19215034ac19f3a8e31697b05ed"
 # RECORDED-UT deltas from the recording's own start; header section 4 argues each.
 departOffsetSeconds  = 11474541.813229546
 arriveOffsetSeconds  = 18329155.146610025
-# arrive + 61,354, past the Ike return - the supervisor decision in section 4.
-parkOffsetSeconds    = 18390509.0
+# arrive + 25,940, the moment of the flight this dwell has always shown (top of file, 2026-12-24).
+parkOffsetSeconds    = 18355094.841
+# Launch 0's own seconds: its longer way, and at the park dwell its wait at Duna too (header, 2026-12-24).
+departsLaterSeconds  = 0.0
+arrivesLaterSeconds  = 291321.067
+parksLaterSeconds    = 331945.729
 dwellLeadSeconds     = 300
 # 900 -> 120 per docs/dev/research/harness-dwell-and-shared-flight-audit-2026-10-14.md (A1): the above-1x buckets and seam traversals come
 # from the stair, not the 1x tail. Confirmed green 2026-10-14_0129 (521 s).
@@ -757,22 +777,16 @@ count = { min = 13, max = 14 }
 #     V14M and V8 siblings' window, so all three lanes state ONE claim about the
 #     product rather than three claims about three subjects.
 #
-#   unevaluable = { max = 500000 }
-#     MEASURED 334342 (`_1502`) and 335146 (`_1616`). A CEILING ONLY, ~1.5x the
-#     larger reading, and it is deliberately NOT the ~3.3x ratio the two sibling
-#     lanes carry, because this census is not the same population as theirs.
-#     WHAT DOMINATES IT: the SEAM_ENDPOINT decimation - `decimated-section-seam_endpoint`
-#     292546 / 293250 plus `truncated-section-seam_endpoint` 41280 / 41380 - i.e.
-#     99.8 % of the count is the per-pid cap doing its job LOUDLY (the Phase-1
-#     contract: thin and say so, never drop silently), on a rails drive shape that
-#     generates endpoint records at a rate no 1x lane approaches. All four INFO
-#     RC-QUAL findings on both runs confirm the kept 1024 records still span the
-#     session, so the trend stayed readable at the coarser rate. The ceiling is
-#     therefore the honest ANTI-VACUITY bound for THIS drive shape and nothing more;
-#     tightening it below the decimation regime would red on the instrument's own
-#     bookkeeping rather than on anything the render pipeline did. What it still
-#     catches is the collapse case - an instrument that stops measuring turns clauses
-#     into unevaluables wholesale - with ~165k of headroom over the larger reading.
+#   unevaluable = { max = 1700 }
+#     MEASURED 518 on both `_1502` and `_1616`. A CEILING ONLY, ~3.3x the reading,
+#     the ratio the two sibling lanes carry. Until 2026-12-24 the window counted
+#     every dropped record (334342 / 335146 against 500000), 99.8 % of them seam
+#     endpoints the per-pid cap thinned and then dropped, so it could not have seen
+#     the collapse case it is there for: an instrument that stops measuring turns
+#     clauses into unevaluables wholesale. Now lost seam endpoints count
+#     once per way they were lost (`rendercompose.unanswered_count`): 512
+#     `seam-endpoint-skipped`, 4 others and 2 for the thinned and capped endpoints.
+#     The dropped records stay in the ledger (`unevaluableReasons`).
 #     NO `min`: an unevaluable count is not a thing to require.
 #
 #   warpBuckets = ["warp100", "warp1000"]
@@ -877,7 +891,7 @@ count = { min = 13, max = 14 }
 # `declared: {...}`) before taking the machine lock.
 gating = true
 dwells = { min = 1, max = 32 }
-unevaluable = { max = 500000 }
+unevaluable = { max = 1700 }
 warpBuckets = ["warp100", "warp1000"]
 requireSeamKinds = ["rigid", "flexible-soi"]
 

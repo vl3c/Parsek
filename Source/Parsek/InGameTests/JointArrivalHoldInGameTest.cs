@@ -161,20 +161,13 @@ namespace Parsek.InGameTests
                 //     shift from the recorded arrival (a) an exact whole number of STATION
                 //     periods and (b) within the rotation tolerance of a whole number of
                 //     ROTATION periods.
-                double entryOffset0 = unit.PhaseAnchorUT
-                    + (GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - unit.SpanStartUT)
-                    - unit.ArrivalHoldAtUT;
                 double maxHold = (unit.ArrivalJointMaxWholeHoldPeriods + 1) * tSta;
                 foreach (long n in CheckedLoopIndices)
                 {
-                    double holdN = GhostPlaybackLogic.ComputePerLoopJointArrivalHoldSeconds(
-                        unit.ArrivalHoldSeconds, n, unit.CadenceSeconds, unit.ArrivalAlignPeriodSeconds,
-                        unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                        entryOffset0, unit.ArrivalJointMaxWholeHoldPeriods);
+                    double holdN = InGameFixtureMath.JointHoldSeconds(unit, n, out double delta);
                     InGameAssert.IsTrue(holdN >= 0.0 && holdN <= maxHold + 1e-6,
                         $"loop N={n.ToString(IC)}: hold {holdN.ToString("F3", IC)}s must respect the (budget+1)*T_station bound {maxHold.ToString("F3", IC)}s");
 
-                    double delta = entryOffset0 + n * unit.CadenceSeconds + holdN;
                     double stationErr = IndependentCircularError(delta, tSta);
                     double rotationErr = IndependentCircularError(delta, tRot);
                     InGameAssert.IsTrue(stationErr <= 1e-3,

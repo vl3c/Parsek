@@ -13,6 +13,8 @@ namespace Parsek
         /// </summary>
         internal static SpanLoopFrame ComputeUnitLoopFrame(in LoopUnit unit, double ut)
         {
+            if (unit.PathClock != null)
+                return unit.PathClock.FrameAt(ut);
             return ComputeSpanLoopFrame(
                 ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                 unit.RelaunchSchedule, unit.LoiterCuts,

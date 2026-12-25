@@ -56,6 +56,11 @@ namespace Parsek.Reaim
             // The per-window launch offsets of a flight that starts at a moon (MoonLaunchPlanner.Plan);
             // null on every other schedule, whose two clocks below stay the even step.
             public MoonLaunchTiming MoonLaunch;
+            // The path each window of a flight between planets flies (rule G7): how far from the even step it
+            // leaves, and how much longer than recorded it takes. Null where every window flies the even step.
+            public WindowPaths Paths;
+            // How much longer than recorded the one window of a trial flies (SolveMoonTurnAt); 0 on a unit's schedule.
+            public double TrialFlightTimeChangeSeconds;
 
             internal static ReaimWindowSchedule Invalid_(string reason)
             {
@@ -74,10 +79,17 @@ namespace Parsek.Reaim
             /// this is byte-identical to the old D0 + k*synodic. Pure.</summary>
             internal double DepartureUTForWindow(long k)
             {
-                return MoonLaunch == null
-                    ? FirstDepartureUT + k * CadenceSeconds
-                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
+                return MoonLaunch != null
+                    ? FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k)
+                    : Paths != null
+                    ? FirstDepartureUT + k * CadenceSeconds + Paths.DepartureOffsetSeconds(k)
+                    : FirstDepartureUT + k * CadenceSeconds;
             }
+
+            /// <summary>The time window <paramref name="k"/> flies from the launch planet's space to the
+            /// target's: the recorded one, or its path's own (<see cref="Paths"/>).</summary>
+            internal double TofForWindow(long k)
+                => TofSeconds + (Paths == null ? TrialFlightTimeChangeSeconds : Paths.FlightTimeChangeSeconds(k));
 
             /// <summary>The absolute UT at which the loop ENGINE actually relaunches the ghost for window
             /// <paramref name="k"/> (k &gt;= 0): D0 + k * cadence. This is the CADENCE-clock replay time -
@@ -90,12 +102,7 @@ namespace Parsek.Reaim
             /// Orbit.getPositionAtUT adds referenceBody.position), so a launch-body-co-orbital heliocentric
             /// PARK re-phased to THIS time sits next to the live launch body - and because the transfer is
             /// aimed at the SAME UT, it also reaches the target's live position. Pure.</summary>
-            internal double RelaunchUTForWindow(long k)
-            {
-                return MoonLaunch == null
-                    ? FirstDepartureUT + k * CadenceSeconds
-                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
-            }
+            internal double RelaunchUTForWindow(long k) => DepartureUTForWindow(k);
         }
 
         /// <summary>
@@ -449,7 +456,8 @@ namespace Parsek.Reaim
             return $"D0={s.FirstDepartureUT.ToString("R", ic)} synodic={s.SynodicPeriodSeconds.ToString("R", ic)} " +
                    $"tof={s.TofSeconds.ToString("R", ic)} anchor={s.PhaseAnchorUT.ToString("R", ic)} " +
                    $"cadence={s.CadenceSeconds.ToString("R", ic)}" +
-                   (s.MoonLaunch == null ? string.Empty : " " + s.MoonLaunch.Describe());
+                   (s.MoonLaunch == null ? string.Empty : " " + s.MoonLaunch.Describe()) +
+                   (s.Paths == null ? string.Empty : " " + s.Paths.DescribeRoom());
         }
 
         /// <summary>

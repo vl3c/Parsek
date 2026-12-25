@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.MapRender;
 using Parsek.Reaim;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -53,9 +54,12 @@ namespace Parsek.Tests
                 .Select(m => Regex.Replace(m.Groups[1].Value, @"\\(.)", "$1")).ToList();
         }
 
-        // The loop as a lane switches it on. earlierRules: the clock a loop from before 1.0.6 had.
+        // The loop as a lane switches it on. earlierRules: the clock a loop from before 1.0.6 had. bodies: none is a
+        // table of the bodies without their orbits, on which every window keeps its even step; the game's own
+        // (LoopWorld) is what a lane flies.
         internal static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer,
-            Action<Recording> edit = null, bool earlierRules = false, double timedFromUT = double.NaN)
+            Action<Recording> edit = null, bool earlierRules = false, double timedFromUT = double.NaN,
+            IBodyInfo bodies = null)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -76,7 +80,7 @@ namespace Parsek.Tests
                 mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = Math.Max(1.0, loopAnchorUT);
                 if (!double.IsNaN(timedFromUT))
                     mission.LoopTrueWindowsFromUT = timedFromUT;
-                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
+                bodies = bodies ?? new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
                 GhostPlaybackLogic.LoopUnit unit;
                 if ((earlierRules
                         ? MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
@@ -95,15 +99,22 @@ namespace Parsek.Tests
         private static bool SwitchesTheLoopOn(string spec)
             => Regex.IsMatch(spec, @"\n  \{ cmd = ""MissionConfig"", +args = \{ [^}]*loop = ""true""");
 
+        // A loop switched on while a window is still open is built twice, and the build that is dropped has
+        // written its windows too: only the lines of the loop that flies may answer for a lane's pins.
+        internal static void ForgetTheWindowsOfADroppedBuild(List<string> lines)
+        {
+            lines.RemoveAll(l => l.Contains(" window=") || l.Contains("[ReaimSeam]"));
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+        }
+
         // Builds one window and returns the engaged line the resolver wrote for it.
         private string EngagedLine(GhostPlaybackLogic.LoopUnit unit, Recording transfer, long window, out double launchUT)
         {
             Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
                 unit.ResolveReaimMemberKey(transfer.RecordingId, transfer.OrbitSegments), transfer.OrbitSegments,
                 unit.ReaimPlan.Value, unit.ReaimSchedule.Value, window, out _));
-            launchUT = unit.PhaseAnchorUT + window * unit.CadenceSeconds
-                - GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT,
-                    window, unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource);
+            Assert.NotNull(unit.PathClock); // the lanes fly each window's own path
+            launchUT = unit.LaunchUTForCycle(window);
             return Assert.Single(lines, l => l.Contains("departure turn engaged member=" + transfer.RecordingId
                 + " window=" + window.ToString(IC) + " "));
         }
@@ -127,9 +138,10 @@ namespace Parsek.Tests
             string spec = ReadSpec(specName);
             Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
             List<string> required = Patterns(spec, "required"), forbidden = Patterns(spec, "forbidden");
-            using (new StockReaimBodies())
+            using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
             {
-                GhostPlaybackLogic.LoopUnit unit = Unit(fixture, loopAnchorUT, out Recording transfer);
+                GhostPlaybackLogic.LoopUnit unit = Unit(fixture, loopAnchorUT, out Recording transfer, bodies: world.Bodies);
+                ForgetTheWindowsOfADroppedBuild(lines);
                 List<string> engaged = required.Where(p => p.StartsWith("departure turn engaged ", StringComparison.Ordinal)).ToList();
                 Assert.Equal(windows, engaged.Count);
                 // The arrival's own lines: one arc or two, and the turn the first solve printed.
@@ -186,9 +198,9 @@ namespace Parsek.Tests
             Assert.DoesNotContain(required, p => Regex.IsMatch(p, @"departure turn declined"));
         }
 
-        // What the build of the loop unit says, for the lanes that switch on a loop on the true windows
-        // (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): the spacing, the landing's room, the turned pieces.
-        // catches: a pin left at the whole-day spacing, and a lane whose loop would not ask for the true one.
+        // What the build of the loop unit says, for the lanes that switch on a loop from Kerbin's ground: the
+        // spacing, the hour of the first launch, the landing's room, the turned pieces.
+        // catches: a pin left at the whole-day launches with their wait at the edge.
         [Theory]
         [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock", 149661400.0)]
         [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded", 0.0)]
@@ -200,12 +212,14 @@ namespace Parsek.Tests
             string spec = ReadSpec(specName);
             Assert.True(SwitchesTheLoopOn(spec));
             lines.Clear();
-            Unit(fixture, loopAnchorUT, out _);
+            using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
+                Unit(fixture, loopAnchorUT, out _, bodies: world.Bodies);
             // The piece count is the game's alone: its load adds a one-point row this one does not (V3L2's header).
             List<string> pins = Patterns(spec, "required").Where(p => (p.Contains("MissionLoopUnit: ") && !p.Contains("later pieces")) || p.StartsWith("synodic=", StringComparison.Ordinal)
                 || p.StartsWith("cadence=", StringComparison.Ordinal)).ToList();
-            Assert.Contains(pins, p => p.Contains("flies the TRUE WINDOWS: every "));
-            foreach (string l in lines.Where(l => l.Contains("TRUE WINDOWS") || l.Contains("ELIGIBLE (") || l.Contains("synodic=")))
+            Assert.Contains(pins, p => p.Contains(" TIMED to its ground: "));
+            Assert.Contains(pins, p => p.Contains("ground launch turn ELIGIBLE "));
+            foreach (string l in lines.Where(l => l.Contains("TIMED to its ground") || l.Contains("ELIGIBLE (") || l.Contains("synodic=")))
                 output.WriteLine(l);
             foreach (string p in pins.Select(p => Regex.Replace(p, @"mission='[\w -]+'", "mission='[^']*'")))
                 Assert.True(lines.Any(l => Regex.IsMatch(l, p)), p);
@@ -255,9 +269,9 @@ namespace Parsek.Tests
         public void TheEveLandingLane_WatchesTheDescentAtSlowWarp()
         {
             string spec = ReadSpec("V3L-eve3-landing-loop.toml");
-            using (new StockReaimBodies())
+            using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
             {
-                GhostPlaybackLogic.LoopUnit unit = Unit("eve3-landing-stock", 149661400.0, out Recording transfer);
+                GhostPlaybackLogic.LoopUnit unit = Unit("eve3-landing-stock", 149661400.0, out Recording transfer, bodies: world.Bodies);
                 double Live(int window, double loopUT)
                 {
                     double from = unit.ReaimSchedule.Value.DepartureUTForWindow(window) + 1.0;
