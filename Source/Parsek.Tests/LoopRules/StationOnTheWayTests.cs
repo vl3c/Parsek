@@ -152,6 +152,7 @@ namespace Parsek.Tests.LoopRules
             uint pushed = world.StationPids.Single(p => world.StationBody(p) == body);
             double[] times = Enumerable.Range(0, 40).Select(k => now + 1.0 + (flight.EndUT - now - 2.0) * k / 40.0).ToArray();
             (double At, Vector3d Pos)[] was = times.Select(t => Place(f, t)).ToArray();
+            (double From, double To)[] beside = BesideAStation(f);
 
             world.PushStationsAlong(aheadSeconds, pushed);
             f.BuildAgain(now);
@@ -162,7 +163,7 @@ namespace Parsek.Tests.LoopRules
             int compared = 0;
             for (int i = 0; i < times.Length; i++)
             {
-                if (IsAtAStation(f, was[i].At))
+                if (beside.Any(b => was[i].At > b.From && was[i].At < b.To))
                     continue;
                 (double at, Vector3d pos) = Place(f, times[i]);
                 Assert.Equal(was[i].At, at, 3);
@@ -180,12 +181,21 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(row.MissMeters < 5.0, audit.Table());
         }
 
-        // Beside its station a ship is drawn by that, wherever it is, and docked only while it is there.
-        private static bool IsAtAStation(LoopFlight f, double recordedUT)
+        // Beside its station a ship is drawn by that, wherever it is, and docked only while it is there: from where the
+        // game itself begins to lead it to the station until a minute after the undock.
+        private static (double From, double To)[] BesideAStation(LoopFlight f)
         {
             List<BranchPoint> at = f.Trees.SelectMany(t => t.BranchPoints).OrderBy(b => b.UT).ToList();
-            return at.Where(b => b.Type == BranchPointType.Dock).Any(dock => recordedUT > dock.UT - 600.0
-                && recordedUT < (at.FirstOrDefault(b => b.Type == BranchPointType.Undock && b.UT > dock.UT)?.UT ?? double.MaxValue) + 60.0);
+            var led = new Dictionary<double, double>();
+            foreach (int m in f.Unit.MemberIndices)
+                for (LoopStationApproachPlan p = f.Unit.StationApproachOf(m); p != null; p = p.Next)
+                    led[p.DockUT] = p.RampStartUT;
+            return at.Where(b => b.Type == BranchPointType.Dock).Select(dock =>
+            {
+                if (!led.TryGetValue(dock.UT, out double from))
+                    from = dock.UT;
+                return (from, (at.FirstOrDefault(b => b.Type == BranchPointType.Undock && b.UT > dock.UT)?.UT ?? double.MaxValue) + 60.0);
+            }).ToArray();
         }
 
         private static (double At, Vector3d Pos) Place(LoopFlight f, double ut)

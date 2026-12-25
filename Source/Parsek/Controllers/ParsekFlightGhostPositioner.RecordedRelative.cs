@@ -190,7 +190,7 @@ namespace Parsek
             if (frames == null || frames.Count == 0)
             {
                 interpResult = InterpolationResult.Zero;
-                ghost.SetActive(false);
+                HideGhost(ghost);
                 return;
             }
 
@@ -321,7 +321,7 @@ namespace Parsek
             Quaternion interpolatedRot = Quaternion.Slerp(before.rotation, after.rotation, t);
             interpolatedRot = TrajectoryMath.SanitizeQuaternion(interpolatedRot);
 
-            if (allowActivation && !ghost.activeSelf) ghost.SetActive(true);
+            if (allowActivation) ShowGhost(ghost);
 
             if (!TryResolveRecordedRelativeAnchorPose(
                     target,
@@ -366,11 +366,10 @@ namespace Parsek
                 ghostPos = anchorPose.worldPos;
             }
 
-            ghost.transform.position = ghostPos;
-            NoteGhostPositioned(ghost);
-            ghost.transform.rotation = TrajectoryMath.ResolveRelativePlaybackRotation(
+            PlaceGhost(ghost, ghostPos);
+            WriteGhostRotation(ghost, TrajectoryMath.ResolveRelativePlaybackRotation(
                 anchorPose.worldRotation,
-                interpolatedRot);
+                interpolatedRot));
             GhostRenderTrace.EmitRelativeResolver(
                 target.RecordingId,
                 recordingIndex,
@@ -403,7 +402,7 @@ namespace Parsek
                     + " localOffset=" + GhostRenderTrace.FormatVector3d(new Vector3d(dx, dy, dz))
                     + " anchorPos=" + GhostRenderTrace.FormatVector3d(anchorPose.worldPos)
                     + " final=" + GhostRenderTrace.FormatVector3d(ghostPos)
-                    + " rot=" + GhostRenderTrace.FormatQuaternion(ghost.transform.rotation));
+                    + " rot=" + GhostRenderTrace.FormatQuaternion(ReadGhostRotation(ghost)));
             }
 
             ParsekLog.VerboseRateLimited("Flight", "recorded-relative-offset-applied",

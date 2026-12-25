@@ -330,7 +330,8 @@ namespace Parsek.Tests.LoopRules
                         double off = (Place(piece, ut) - Place(TrajectoryMath.FindOrbitSegment(joined, ut).Value, ut)).magnitude;
                         Assert.True(off < 1.0, string.Format(IC, "launch {0} '{1}' at {2:F1}: drawn {3:F0} m off", launch.Cycle, rec.VesselName, ut, off));
                     }
-                    stretched += aimed.Count(p => p.isAimedCoast) - aimed.Where(p => p.isAimedCoast).Select(p => p.semiMajorAxis).Distinct().Count();
+                    // The second piece of a stretched coast is the one the aim gave seconds to (MoonBend).
+                    stretched += aimed.Count(p => p.isAimedCoast && p.aimedClockSeconds != 0.0);
                 }
             }
             Assert.True(stretched > 0, "no coast in two pieces");

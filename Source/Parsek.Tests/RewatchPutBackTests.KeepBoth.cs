@@ -398,8 +398,10 @@ namespace Parsek.Tests
                 Assert.Equal(0, Recover());
                 for (int i = 0; i < 4; i++)
                     Assert.False(ClickLoad("two2", 10f + 60f * i));
-                Assert.True(RewatchReturnPoint.Restore(s, PointDir("two2"), "Return restore").Ok);
             }
+            // The other game lets its own lock go before it deletes the return point (RewatchReturnPoint.Discard);
+            // Windows deletes no folder with an open file in it.
+            Assert.True(RewatchReturnPoint.Restore(s, PointDir("two2"), "Return restore").Ok);
             Assert.False(Directory.Exists(PointDir("two2")));
             screen.Clear();
             RewatchPutBackGate.RealtimeForTesting = () => 600f;

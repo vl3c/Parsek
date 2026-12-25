@@ -22,6 +22,27 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOP-ARC-SEARCH-STOPS-EARLY: the search for a loop's path between planets can stop before it has arrived, and the last digits decide whether the loop then jumps [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; found on one Minor Planets flight; OPEN]
+
+- `UvLambert.TrySolveNewton` stops after 60 steps whether it has settled or not, and `TryLagrangeAtZ` takes the answer when its flight time is right to a millionth. On a 39 year flight that is up to 1,244 s, some 16,000 km at the arrival.
+- Seen on `archae-ground-kerbin-orbit` (Minor Planets Expansion), its second launch: the path in two arcs ends 5,860 km from the point it was made for (451 s of 1.24 billion), so `BuildFold` refuses it (`fold-endpoint-miss`) and one arc is flown, which jumps 145 m where the path from Archae begins. That is mono, what the game runs on. The same DLL on Windows .NET rounds the sine another way, settles, and draws no jump. About 25 of 45,000 solves of that flight end unsettled, on both.
+- Way out, tried and not built (it changes the aim, so it goes through its own PR): a search that has not settled counts as failed, and the bracketed search that is there for that finds the answer to the last digit. Both runtimes then draw the two arcs and the jump is gone.
+- Held by the row's `GapByRounding` in `MinorPlanetsMatrixTests`: the jump may be there or not, and may not grow. The fix drops it.
+
+## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
+
+- `MoonBends.Aimed` tries several places on an orbit for the corrected burn and keeps the cheapest. On a round, level orbit they all cost about 0 m/s, so the rounding picks one.
+- Seen on a made-up flight of `StationOnTheWayTests`: the first launch's piece ends at 221,101 s on Windows .NET and at 226,484 s on mono, two passes of its station apart. Both keep the rules: the ship meets its station either way.
+- Way out, not built: the place nearest the recorded burn stays unless another is cheaper by more than a small amount (0.01 m/s), and the same in `MoonWay.TryFlyStraight`. It moves burns of many flights, so the moon and station lanes would fly again.
+
+## ~~RELEASE-TESTS-RED-ON-WINDOWS~~: the release script hung, and 45 tests failed on Windows that are green in CI [FOUND by the 1.0.6 release trial and FIXED 2026-12-25; test tooling]
+
+- CI runs the tests on mono under Linux; `release.py` runs them on Windows .NET, in Debug and Release, and nobody had since 1.0.5. No test was dropped or loosened.
+- ~~Fix:~~ the script's output is UTF-8, and a pass whose output cannot be printed is read to its end and fails (`scripts/test_ci_release.py`). It had stopped reading at an arrow in a test's name, and the pass waited for good.
+- Unity calls that no test host has sit in helpers that are not inlined, in the draw code that these tests run up to a guard; the draw is unchanged. The test project copies `ToolbarControl.dll`. Spec readers take Windows line ends.
+- Tests that were wrong: two rewind tests replaced one-line wrappers that a Release build inlines, and now replace what those call; a rewatch test held a file open while its folder was deleted, which Linux allows; the moon station test counted pieces by a length that two short pieces can share; the station test took 600 s for the way in, which the planner makes longer; a Mun escape test left Kerbin too, for which stock asks the scene.
+- Two tests read a difference in the last digits of .NET and mono: LOOP-ARC-SEARCH-STOPS-EARLY and LOOP-BURN-PLACE-BY-ROUNDING.
+
 ## ~~CAMERA-TOOLS-IN-WATCH~~: Camera Tools Continued films the watched ship in a Rewatch and a far watch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-sqcpa4`; owner request and decision; CAM-1 to CAM-3 green]
 
 Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools continued"; some players which make videos for youtube probably would benefit from it"; then picked "Rewatch and distant watch". Built (`design-far-watch.md` 7.10, `mod-compatibility-notes.md` "Camera Tools Continued"): the mod runs while the camera drone is the active vessel and stays off in a near watch. Chase and path cameras are put on the watched ship; a standing camera is held by the planet, because the mod cannot see the drone's shifts of the scene's origin. `CameraToolsWatchTests` cover the rules and the reading of the mod. Green: CAM-1 (a fly-by in orbit, the chase camera, V and End, the near watch), `2026-12-25_0132`. HUL-1 stays green with the change (`2026-12-25_0228`). CAM-3's first flight (`2026-12-25_0223`) showed a standing camera straying 21.6 m by float rounding over 340 km; its place is held as a double now. The second (`2026-12-25_0258`) showed 7.3 m in the frame where the warp ended; the mod's speed limit is now read from the ship's speed, not from a distance per time. Green with both: CAM-2 (a launch), `2026-12-25_0414`, and CAM-3 (a distant watch: a camera path, the chase camera in a warp, the next copy of a loop, the hand-back), `2026-12-25_0409`.

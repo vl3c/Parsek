@@ -38,6 +38,8 @@ namespace Parsek.Tests.LoopRules
         /// was written. Empty: it meets them all.</summary>
         internal readonly Dictionary<LoopRule, string> Gaps = new Dictionary<LoopRule, string>();
         internal readonly Dictionary<LoopRule, double> Sizes = new Dictionary<LoopRule, double>();
+        /// <summary>The gaps of <see cref="GapByRounding"/>.</summary>
+        private readonly HashSet<LoopRule> byRounding = new HashSet<LoopRule>();
         /// <summary>What the product says when it makes no route of the flight; null when it makes one.</summary>
         internal string Refusal;
 
@@ -64,6 +66,14 @@ namespace Parsek.Tests.LoopRules
             return this;
         }
 
+        /// <summary>A gap that the last digits of the arithmetic decide: there on one runtime (the game's is mono), gone on
+        /// another. Its size is still held. Only for a fault with an open todo of its own that says so.</summary>
+        internal MatrixRow GapByRounding(string owner, Off off)
+        {
+            byRounding.Add(off.Rule);
+            return Gap(owner, off);
+        }
+
         /// <summary>The product makes no route of it and says so. That is right only when it delivers nothing, see
         /// <see cref="MatrixTests.Delivers"/>.</summary>
         internal MatrixRow Refused(string saying)
@@ -77,7 +87,7 @@ namespace Parsek.Tests.LoopRules
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             string Said(IEnumerable<LoopRule> rules) => string.Join(", ", rules.OrderBy(r => r));
-            if (Said(Gaps.Keys) != Said(broken.Select(b => b.Rule)))
+            if (Said(Gaps.Keys.Where(r => !byRounding.Contains(r) || broken.Any(b => b.Rule == r))) != Said(broken.Select(b => b.Rule)))
                 return "the row names [" + Said(Gaps.Keys) + "], the game breaks [" + Said(broken.Select(b => b.Rule)) + "]";
             List<string> worse = broken.Where(b => b.Size > Slack * Sizes[b.Rule])
                 .Select(b => string.Format(ic, "{0} is {1:G4}, the row has {2:G4}", b.Rule, b.Size, Sizes[b.Rule])).ToList();
@@ -203,6 +213,7 @@ namespace Parsek.Tests.LoopRules
 
         // Entries of docs/dev/todo-and-known-bugs.md.
         internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
+        internal const string ArcSearch = "LOOP-ARC-SEARCH-STOPS-EARLY";
 
         // A flight with a moon after its first station, which nothing times.
         internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";

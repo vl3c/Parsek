@@ -299,6 +299,11 @@ namespace Parsek
             return FirstSpawnOutcome.Proceed;
         }
 
+        // The transform read stays out of RenderInRangeGhost, which headless tests run.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void EmitPlaybackTraceFrame(int i, IPlaybackTrajectory traj, double currentUT, GameObject ghost)
+            => PlaybackTrace.MaybeEmitFrame(traj, i, currentUT, ghost.transform.position);
+
         /// <summary>
         /// Handles in-range ghost rendering: spawn if needed, position, apply visual events.
         /// Returns true if the ghost was processed (caller should continue to next iteration).
@@ -449,8 +454,7 @@ namespace Parsek
             // a fresh cursor.
             if (!retired)
             {
-                PlaybackTrace.MaybeEmitFrame(
-                    traj, i, ctx.currentUT, state.ghost.transform.position);
+                EmitPlaybackTraceFrame(i, traj, ctx.currentUT, state.ghost);
             }
 
             // Run early-destroyed-debris completion for its side effects (event

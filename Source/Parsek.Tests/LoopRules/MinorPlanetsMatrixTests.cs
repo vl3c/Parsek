@@ -101,7 +101,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "ervo-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-soden-orbit").Gap(S7, Rare(2790)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-soden-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToPlanet, Loop, "archae-ground-kerbin-orbit").Gap(ArrivalTurn, EdgeJump(1)).Gap(S7, Rare(136), Jump(145)),
+            Row(Situations.MoonToPlanet, Loop, "archae-ground-kerbin-orbit").Gap(ArrivalTurn, EdgeJump(1)).Gap(S7, Rare(136))
+                .GapByRounding(ArcSearch, Jump(145)),
             Row(Situations.MoonToPlanet, Route, "archae-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToPlanet, Loop, "flake-orbit-kerbin-orbit").Gap(S7, Rare(87.3)),
             Row(Situations.MoonToPlanet, Route, "flake-orbit-kerbin-orbit").Refused("MissingRouteProof"),
@@ -136,6 +137,19 @@ namespace Parsek.Tests.LoopRules
         // catches: a gap whose owner was closed or never written down.
         [Fact]
         public void EveryGap_NamesAnOpenTodoOrAStepOfThePlan() => CheckOwners(Rows);
+
+        // catches: a gap by rounding that hides another rule's break, a larger one, or the row's other gaps.
+        [Fact]
+        public void AGapByRounding_MayBeGone_AndIsHeldToItsSizeWhenItIsThere()
+        {
+            MatrixRow row = new MatrixRow { Name = "made-up" }.Gap(S7, Rare(10)).GapByRounding(ArcSearch, Jump(100));
+            var rare = new RuleBreak { Rule = LoopRule.Rare, Size = 10 };
+            Assert.Null(row.Against(new List<RuleBreak> { rare }));
+            Assert.Null(row.Against(new List<RuleBreak> { rare, new RuleBreak { Rule = LoopRule.Jump, Size = 100 } }));
+            Assert.Contains("has grown", row.Against(new List<RuleBreak> { rare, new RuleBreak { Rule = LoopRule.Jump, Size = 200 } }));
+            Assert.Contains("the row names", row.Against(new List<RuleBreak> { rare, new RuleBreak { Rule = LoopRule.Dock, Size = 1 } }));
+            Assert.Contains("the row names", row.Against(new List<RuleBreak> { new RuleBreak { Rule = LoopRule.Jump, Size = 100 } }));
+        }
 
         // catches: a section that can occur at these bodies and has no flight there.
         [Fact]
