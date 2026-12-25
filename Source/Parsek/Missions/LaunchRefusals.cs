@@ -8,6 +8,10 @@ namespace Parsek
         internal const string NoDestinationStation = "no-destination-station";
         internal const string StartsAtNoStation = "starts-at-no-station";
         internal const string StationsNotTimed = "stations-not-timed";
+        // The same for a loop.
+        internal const string TripNotRead = "trip-not-read";
+        internal const string CopiesOverlap = "copies-overlap";
+        internal const string MoreThanTwoStations = "more-than-two-stations-to-meet";
 
         // Both kinds of launch that count from a route's chain base.
         internal const string BaseDeferred = "base-deferred";
@@ -23,12 +27,22 @@ namespace Parsek
         internal const string NoPassOverTheSite = "no-pass-over-the-site";
         internal const string RarerThanWaiting = "rarer-than-waiting";
 
+        // A longer low orbit on the way to the station.
+        internal const string NoLowOrbit = "no-low-orbit-to-wait-in";
+        internal const string BackToThePlanet = "comes-back-to-the-planet";
+        internal const string OtherShipInOrbit = "another-ship-in-orbit";
+        internal const string FliesOnToAnotherStation = "flies-on-to-another-station";
+        internal const string NoSooner = "no-sooner-by-a-longer-low-orbit";
+
         // Turned to a moon.
         internal const string TimedAsBefore = "timed-as-before";
         internal const string StartsAtStation = "starts-at-a-station";
         internal const string MeetsStationInOrbit = "meets-a-station-in-orbit";
         internal const string NotAPlanetAndItsMoon = "not-a-planet-and-its-moon";
         internal const string MoonOutOfPlace = "moon-out-of-place";
+        internal const string EndsDoNotMeet = "planet-and-moon-do-not-meet";
+        internal const string FliesOnBeside = "flies-on-beside";
+        internal const string StationOutOfReach = "station-out-of-reach";
         internal const string SeveralAtOnce = "several-at-once";
 
         // Whole periods.

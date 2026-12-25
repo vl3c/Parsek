@@ -905,7 +905,7 @@ namespace Parsek.Tests
                 {
                     ConstraintExtraction x = Extract(f, windows, fo);
                     StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, fo);
-                    StationLoopCancel.Observe(mission, r, f.Committed);
+                    StationLoopCancel.ObserveRouteBacking(mission, r, f.Committed);
                     return r;
                 }
 
@@ -938,7 +938,7 @@ namespace Parsek.Tests
 
                 // A moved: the origin reading holds the route first, the destination unchanged.
                 MoveStation(f, StationAPid, 5000.0);
-                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, f.Source);
+                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, null, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);
                 Assert.Equal(StationLockState.Locked, Read(focus).State);
@@ -996,7 +996,7 @@ namespace Parsek.Tests
                 {
                     ConstraintExtraction x = Extract(f, windows, focus);
                     StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, focus);
-                    StationLoopCancel.Observe(mission, r, f.Committed);
+                    StationLoopCancel.ObserveRouteBacking(mission, r, f.Committed);
                     return r;
                 }
 
@@ -1014,7 +1014,7 @@ namespace Parsek.Tests
                 Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
 
                 MoveStation(f, StationAPid, 5000.0);
-                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, f.Source);
+                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, null, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);
                 Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string originDetail, out int originStop, out _));
@@ -1251,7 +1251,8 @@ namespace Parsek.Tests
             Assert.Equal(
                 MissionLoopUnitBuilder.BuildSignature(new List<Mission> { Plain() }, trees, f.Committed, 30.0, f.Source),
                 MissionLoopUnitBuilder.BuildSignature(new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
-            Assert.DoesNotContain("KT:", MissionLoopUnitBuilder.BuildSignature(
+            // A loop's token names no station: its trip is read from the recording, by the link rows.
+            Assert.Contains("|KT:@", MissionLoopUnitBuilder.BuildSignature(
                 new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
 
             Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(TwoStationRoute(), 1000.0);
@@ -1356,7 +1357,8 @@ namespace Parsek.Tests
                 Assert.True(sched.TryGetStationLeftoverSeconds(i, out double leftover));
                 Assert.Equal(0.0, leftover);
             }
-            Assert.Contains("2710513000=Match@", StationLockMemo.SignatureToken(q6.Id, f.Source));
+            Assert.Contains("SL:2710513000=Match@", MissionLoopUnitBuilder.BuildSignature(
+                new List<Mission> { q6 }, trees, f.Committed, 30.0, f.Source));
             // The timing is the lattice's own (same first launch, one launch per station lap at
             // this span), now as a station-locked schedule with leftover 0.
             Assert.Equal(1957.13, unit.CadenceSeconds, 2);

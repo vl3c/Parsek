@@ -28,6 +28,7 @@ namespace Parsek.Tests.LoopRules
         {
             world.Dispose();
             LoopFlight.ResetProduct();
+            Parsek.Reaim.GroundLaunch.OffForTesting = false;
             ParsekLog.ResetTestOverrides();
         }
 
@@ -40,6 +41,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("jool-pol-recorded")]
         public void HeldBeforeLeavingHome_TheReadPlaceIsTheDrawnOne(string fixture)
         {
+            Parsek.Reaim.GroundLaunch.OffForTesting = true; // a start whose launch hour cannot turn it still waits there
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
             List<AuditWait> waits = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits)
@@ -99,13 +101,15 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
 
-        // A re-aimed launch hands the engine its orbits and no samples. The launch side borrows the recorded ones
-        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections, a turned arrival its burns; every other burn at the target has nothing, so the
-        // ship stands still in the flight scene while its map marker, placed from the recording, goes on.
+        // A re-aimed launch hands the engine its orbits and no samples, so what was flown on samples is named to it: the
+        // launch side, a turned arrival (the Jool tour), and since 2026-12-24 an arrival that does not turn (Duna).
+        // catches: a ship that stands still in the flight scene through each burn at the target while its map marker,
+        // placed from the recording, goes on, and one placed beside the orbits before and after the burn.
         [Theory]
         [InlineData("jool-tour-recorded", 28907655.5, 28908277.4)]
         [InlineData("jool-tour-recorded", 28945545.6, 28946187.0)]
-        public void ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap(string fixture, double from, double to)
+        [InlineData("duna-one-recorded", 70960611.1, 70960696.4)]
+        public void ABurnAtTheTarget_IsDrawnInFlight_AsOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
@@ -122,14 +126,22 @@ namespace Parsek.Tests.LoopRules
                 }
                 return hi;
             }
-            foreach ((double ut, bool placed) in new[] { (from - 5.0, true), (from + 5.0, false), (to - 5.0, false), (to + 5.0, true) })
+            // Relative to the body, in the time between two looks: no step where an orbit meets the samples.
+            (string Body, Vector3d Place, double Live) before = default;
+            foreach (double ut in new[] { from - 1.0, from + 1.0, from + 5.0, 0.5 * (from + to), to - 5.0, to - 1.0, to + 1.0 })
             {
                 double live = At(ut);
                 ProbeGhost g = probe.Flight(live).First(x => !x.NextCopy && Math.Abs(x.ReplayUT - ut) < 1.0);
                 bool map = probe.Map(g.Member, live, out ProbeGhost m);
-                output.WriteLine(ut + ": flight " + (g.Reason ?? "placed") + ", map " + (map ? m.Reason ?? "placed" : "hidden"));
-                Assert.True(placed == g.Placed, ut + ": " + g.Reason);
+                Assert.True(g.Placed, ut + ": " + g.Reason);
                 Assert.True(map && m.Placed, ut + ": " + m.Reason);
+                Vector3d place = g.Pos - world.BodyPos(g.Body, live);
+                double step = before.Body == g.Body ? (place - before.Place).magnitude / Math.Max(0.1, live - before.Live) : 0.0;
+                output.WriteLine(FormattableString.Invariant(
+                    $"{ut}: {g.Body} r={place.magnitude:F0} flight to map {(m.Pos - g.Pos).magnitude:F0} m, {step:F0} m/s"));
+                Assert.InRange((m.Pos - g.Pos).magnitude, 0.0, 1000.0);
+                Assert.InRange(step, 0.0, 12000.0);
+                before = (g.Body, place, live);
             }
         }
 
@@ -153,6 +165,24 @@ namespace Parsek.Tests.LoopRules
             // The loop also hides the station's own piece after the undock; the route ends there.
             string Approach(string plan) => plan.Substring(0, plan.IndexOf(" hiddenAfterDock=", StringComparison.Ordinal));
             Assert.Equal(Approach(route.Unit.StationApproach.Describe()), Approach(looped));
+        }
+
+        // A flight that lands on a planet whose ground is not lined up: its samples go with the ground and its orbits do
+        // not. catches: the ship leaving its orbit at the start of every burn and coming back at the end, 44,374 km away
+        // at the capture of the third launch.
+        [Theory]
+        [InlineData(0.0, true)]    // the ground as recorded
+        [InlineData(65517.859, true)]     // one turn of Duna later
+        [InlineData(65717.859, true)]     // 1.1 degrees on
+        [InlineData(66000.0, false)]
+        [InlineData(32000.0, false)]
+        public void SamplesOverTheGround_AreDrawnOnlyWhereTheyJoinTheOrbits(double offset, bool joins)
+        {
+            var landed = new LoopTurnBackBodies(new HashSet<string> { "Duna" }, null, null);
+            Assert.Equal(joins, new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Duna", 65517.859, 0.0));
+            // The wait the clock made is the ground's too, and a body the flight only goes round has none.
+            Assert.True(new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Duna", 65517.859, offset));
+            Assert.True(new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Ike", 65517.862, 0.0));
         }
 
         // ------------------------------------------------------------------ LOOP-MOON-TOUR-DRIFTS
@@ -226,13 +256,13 @@ namespace Parsek.Tests.LoopRules
                 checkpoints = new List<OrbitSegment>(), source = TrackSectionSource.Active,
             };
 
-        // Where a cut falls between two samples SplitAtSection blends them into a new one and never asks whose they are. The
-        // blend ends in UnityEngine.Quaternion.Slerp, which no test host has, so the throw is the proof that it is reached.
-        // With the sample on each body at the edge, as the recorder writes them (PhysicsSoiSectionSplitTests), nothing is blended.
+        // A cut between a sample over Kerbin and one over the Mun makes no sample that belongs to neither: each half ends at
+        // its own. (The blend ends in UnityEngine.Quaternion.Slerp, which no test host has, so reaching it throws here.) With
+        // the sample on each body at the edge, as the recorder writes them (PhysicsSoiSectionSplitTests), nothing is blended.
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void ACutAtTheEdge_BlendsTheSamplesOfTwoBodies_UnlessEachHasOneThere(bool sampledAtTheEdge)
+        public void ACutAtTheEdge_NeverBlendsTheSamplesOfTwoBodies(bool sampledAtTheEdge)
         {
             var kerbin = new List<TrajectoryPoint> { At(100, "Kerbin", 0.0, 10.0, 11000000.0), At(140, "Kerbin", 0.0, 10.0, 11000000.0) };
             var mun = new List<TrajectoryPoint> { At(160, "Mun", 40.0, 70.0, 2200000.0), At(200, "Mun", 40.0, 70.0, 2200000.0) };
@@ -251,18 +281,36 @@ namespace Parsek.Tests.LoopRules
                     Part(ReferenceFrame.Absolute, SegmentEnvironment.ExoPropulsive, 150, 200, mun.ToArray()),
                 },
             };
-            Recording second = null;
-            Exception blend = Record.Exception(() => second = RecordingOptimizer.SplitAtSection(rec, 1));
-            if (!sampledAtTheEdge)
+            Recording second = RecordingOptimizer.SplitAtSection(rec, 1);
+            Assert.Equal(sampledAtTheEdge ? 3 : 2, second.Points.Count);
+            Assert.All(rec.Points, p => Assert.Equal(("Kerbin", 11000000.0), (p.bodyName, p.altitude)));
+            Assert.All(second.Points, p => Assert.Equal(("Mun", 2200000.0), (p.bodyName, p.altitude)));
+        }
+
+        // Two places on one body blend, and so do two offsets from one vessel; a place and an offset, or offsets from two
+        // vessels, do not.
+        [Theory]
+        [InlineData(null, null, true)]
+        [InlineData("station", "station", true)]
+        [InlineData("station", null, false)]
+        [InlineData(null, "station", false)]
+        [InlineData("station", "tug", false)]
+        public void ACut_BlendsOnlySamplesOfOneKind(string beforeAnchor, string afterAnchor, bool blends)
+        {
+            TrajectoryPoint before = At(140, "Mun", 1.0, 2.0, 3.0), after = At(160, "Mun", 4.0, 5.0, 6.0);
+            TrackSection Side(string anchor, double from, double to, TrajectoryPoint p)
             {
-                Assert.NotNull(blend);
-                Assert.Contains("Slerp", blend.ToString());
-                return;
+                TrackSection s = Part(anchor == null ? ReferenceFrame.Absolute : ReferenceFrame.Relative,
+                    SegmentEnvironment.ExoPropulsive, from, to, p);
+                s.anchorRecordingId = anchor;
+                return s;
             }
-            Assert.Null(blend);
-            Assert.All(rec.Points, p => Assert.Equal("Kerbin", p.bodyName));
-            Assert.Equal(11000000.0, rec.Points.Last().altitude);
-            Assert.Equal(2200000.0, second.Points.Last().altitude);
+            var sections = new List<TrackSection> { Side(beforeAnchor, 100, 150, before), Side(afterAnchor, 150, 200, after) };
+            Assert.Equal(blends, RecordingOptimizer.CanBlendSamplesAcrossCut(sections, before, after, out string reason));
+            Assert.Equal(blends, reason == null);
+            after.bodyName = "Kerbin";
+            Assert.False(RecordingOptimizer.CanBlendSamplesAcrossCut(sections, before, after, out reason));
+            Assert.Contains("two bodies", reason);
         }
     }
 }

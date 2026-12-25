@@ -285,6 +285,21 @@ namespace Parsek.Tests
             });
         }
 
+        // catches: a ship that passes a small moon fast drawn on a straight line between the last point before
+        // that moon's edge and the first one after it.
+        [Theory]
+        [InlineData(-0.123, 146013.0, true)]
+        [InlineData(-0.123, 5.0, false)]
+        [InlineData(0.123, 0.5, false)]
+        [InlineData(0.0, 146013.0, false)]
+        public void FastPassOfASmallMoon_IsUsableByItsLowestPoint(double sma, double ecc, bool usable)
+        {
+            Assert.Equal(usable, TrajectoryMath.HasUsableOrbitSegmentElements(new OrbitSegment
+            {
+                semiMajorAxis = sma, eccentricity = ecc, bodyName = "Hale",
+            }));
+        }
+
         [Fact]
         public void PositiveSma_AboveRadius_IsUsable()
         {
@@ -319,6 +334,20 @@ namespace Parsek.Tests
             Assert.False(IsUsableOrbitSegment(double.PositiveInfinity));
         }
 
+        [Theory]
+        [InlineData(-0.12327754486140424, 146012.99285917514, true)] // off the Outer Planets moon Hale at 2.1 km/s: 18 km periapsis
+        [InlineData(-0.12327754486140424, 1.5, false)]               // six centimetres wide
+        [InlineData(0.12327754486140424, 146012.99285917514, false)] // the signs do not belong together
+        [InlineData(0.5, 0.9, false)]
+        public void UnderAMetreOfSma_OnlyAWideOpenOrbitIsUsable(double sma, double ecc, bool usable)
+        {
+            // catches: the fast escape refused, and the ghost drawn on the straight line to the next
+            // body's samples (12,000 km off in ten seconds).
+            Assert.Equal(usable, TrajectoryMath.HasUsableOrbitSegmentElements(new OrbitSegment
+            {
+                semiMajorAxis = sma, eccentricity = ecc, epoch = 135073.2, bodyName = "Hale",
+            }));
+        }
     }
 
     #endregion

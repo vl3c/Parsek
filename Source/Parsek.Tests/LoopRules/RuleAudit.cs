@@ -148,6 +148,17 @@ namespace Parsek.Tests.LoopRules
         private const int GridPerLaunch = 240;
         private const double WaitFloorSeconds = 1.0;
 
+        /// <summary>The dock that the undock at <paramref name="undock"/> ends, or -1. Two ships that undock on the ground hop,
+        /// so a liftoff can stand between the two at the undock itself.</summary>
+        internal static int DockBefore(IReadOnlyList<LoopEvent> events, int undock)
+        {
+            int k = undock - 1;
+            while (k >= 0 && (events[k].Kind == LoopEventKind.Liftoff || events[k].Kind == LoopEventKind.Landing)
+                   && events[undock].UT - events[k].UT < WaitFloorSeconds)
+                k--;
+            return k >= 0 && events[k].Kind == LoopEventKind.Dock ? k : -1;
+        }
+
         /// <summary>Plays the first launches, or the first ones after <paramref name="afterUT"/>.</summary>
         internal static AuditResult Run(LoopFlight flight, int launches = 5, double afterUT = double.NegativeInfinity)
             => new Runner(flight).Run(launches, afterUT);
@@ -395,6 +406,9 @@ namespace Parsek.Tests.LoopRules
             internal bool Any;
             internal int Member;
             internal double ReplayUT;
+            /// <summary>Held docked on the live station: the clock runs on, so it is no wait of its own. The time docked is
+            /// read between the dock and the undock.</summary>
+            internal bool Held;
             internal double Offset => Live - ReplayUT;
         }
 
@@ -451,6 +465,7 @@ namespace Parsek.Tests.LoopRules
                 var s = new Shown { Live = live, Any = Ship(cycle, live, out ProbeGhost g, clockOnly: true) };
                 s.Member = s.Any ? g.Member : -1;
                 s.ReplayUT = g.ReplayUT;
+                s.Held = g.Held;
                 return s;
             }
 
@@ -460,7 +475,7 @@ namespace Parsek.Tests.LoopRules
                 result.Launches.Add(launch);
                 // An early next copy lifts off up to one turn of the launch body before its slot.
                 double slack = LaunchTable.SlotSlackSeconds(f.Unit), from = launchUT - slack - 1.0, to = nextUT + slack - 1e-3;
-                List<Shown> track = Track(cycle, from, to);
+                List<Shown> track = Track(cycle, from, to, launchUT);
                 if (!track.Any(s => s.Any))
                 {
                     launch.Reason = "the launch shows no ship";
@@ -477,20 +492,22 @@ namespace Parsek.Tests.LoopRules
                 Placed(launch, track);
                 List<AuditRow> own = result.Rows.Where(r => r.Launch == cycle).ToList();
                 for (int k = 1; k < own.Count; k++)
-                    if (own[k - 1].Event.Kind == LoopEventKind.Dock && own[k].Event.Kind == LoopEventKind.Undock
-                        && own[k].LiveUT - own[k - 1].LiveUT >= WaitFloorSeconds)
+                {
+                    int dock = own[k].Event.Kind == LoopEventKind.Undock ? DockBefore(own.Select(r => r.Event).ToList(), k) : -1;
+                    if (dock >= 0 && own[k].LiveUT - own[dock].LiveUT >= WaitFloorSeconds)
                         launch.Waits.Add(new AuditWait
                         {
-                            Launch = cycle, LiveUT = own[k - 1].LiveUT, Seconds = own[k].LiveUT - own[k - 1].LiveUT,
-                            ReplayUT = own[k - 1].Event.UT, Body = own[k].Event.Body, Where = WaitWhere.Docked,
+                            Launch = cycle, LiveUT = own[dock].LiveUT, Seconds = own[k].LiveUT - own[dock].LiveUT,
+                            ReplayUT = own[dock].Event.UT, Body = own[k].Event.Body, Where = WaitWhere.Docked,
                         });
-                    else if (own[k - 1].Event.Kind == LoopEventKind.Landing && own[k].Event.Kind == LoopEventKind.Liftoff
+                    if (own[k - 1].Event.Kind == LoopEventKind.Landing && own[k].Event.Kind == LoopEventKind.Liftoff
                              && own[k].LiveUT - own[k - 1].LiveUT >= WaitFloorSeconds)
                         launch.Waits.Add(new AuditWait
                         {
                             Launch = cycle, LiveUT = own[k - 1].LiveUT, Seconds = own[k].LiveUT - own[k - 1].LiveUT,
                             ReplayUT = own[k].Event.UT - 1.0, Body = own[k].Event.Body, Where = WaitWhere.Landed,
                         });
+                }
                 Laps(launch, track);
             }
 
@@ -527,11 +544,12 @@ namespace Parsek.Tests.LoopRules
 
             // Live times with what is shown at each, dense wherever the recorded time stops running evenly with the live
             // one: between two neighbours it runs evenly, stands still, or the step itself is there.
-            private List<Shown> Track(long cycle, double from, double to)
+            private List<Shown> Track(long cycle, double from, double to, double launchUT)
             {
                 var track = new List<Shown> { At(cycle, from) };
                 double flight = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
-                var grid = new SortedSet<double>();
+                // A short way up to a station the ship is hidden at can be over before the first instant of the grid.
+                var grid = new SortedSet<double> { Math.Max(from, launchUT) + 1.0 };
                 for (int n = 1; n <= GridPerLaunch; n++)
                 {
                     grid.Add(from + (to - from) * n / GridPerLaunch);
@@ -540,13 +558,16 @@ namespace Parsek.Tests.LoopRules
                         grid.Add(from + 1.5 * flight * n / GridPerLaunch);
                 }
                 Follow();
-                // A recording that starts after a hole in the flight can be shown and over between two instants of the grid.
+                // The first recording, or one that starts after a hole in the flight, can be shown and over between two
+                // instants of the grid.
                 bool more = false;
                 foreach ((int m, double start, double end) in line.Where(l => track.All(s => !s.Any || s.Member != l.Member)))
                 {
                     Shown before = track.LastOrDefault(s => s.Any && s.ReplayUT < start);
+                    if (!before.Any)
+                        before = track.FirstOrDefault(s => s.Any && s.ReplayUT > end);
                     double live = before.Live + 0.5 * (start + end) - before.ReplayUT;
-                    if (before.Any && live < to && At(cycle, live).Member == m)
+                    if (before.Any && live > from && live < to && At(cycle, live).Member == m)
                         more |= grid.Add(live);
                 }
                 if (more)
@@ -623,6 +644,7 @@ namespace Parsek.Tests.LoopRules
                 double waitFrom = double.NaN;
                 // The ship may be hidden straight after it stood still.
                 Shown stood = default;
+                double heldFrom = double.NaN;
                 for (int n = 0; n < track.Count; n++)
                 {
                     Shown s = track[n];
@@ -632,11 +654,13 @@ namespace Parsek.Tests.LoopRules
                     bool even = n > 0 && track[n - 1].Any && Math.Abs(track[n - 1].Offset - s.Offset) < 1.0;
                     if (!even && s.ReplayUT > reached + 1.0 && !Cut(launch.Cycle, reached, s.ReplayUT))
                         launch.Missing.Add((reached, s.ReplayUT));
-                    reached = Math.Max(reached, s.ReplayUT);
+                    // Docked, the ship stands on the port while the recorded stay goes by.
+                    heldFrom = !s.Held ? double.NaN : double.IsNaN(heldFrom) ? s.Live : heldFrom;
+                    reached = Math.Max(reached, s.ReplayUT + (s.Held ? s.Live - heldFrom : 0.0));
                     // Going round a parking orbit once more reads its recorded lap again; nothing else goes back.
                     if (n > 0 && track[n - 1].Any && s.ReplayUT < track[n - 1].ReplayUT - 1.0 && !OnOrbit(s))
                         launch.OutOfOrder = true;
-                    bool still = n > 0 && track[n - 1].Any && Math.Abs(s.ReplayUT - track[n - 1].ReplayUT) < 1e-6;
+                    bool still = n > 0 && track[n - 1].Any && !s.Held && Math.Abs(s.ReplayUT - track[n - 1].ReplayUT) < 1e-6;
                     if (still && double.IsNaN(waitFrom))
                         waitFrom = track[n - 1].Live;
                     if (still)
@@ -774,7 +798,16 @@ namespace Parsek.Tests.LoopRules
                 if (circles)
                     WhenShown(track, e.UT, e.Member, out first, out _);
                 row.LiveUT = circles || e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing || e.Kind == LoopEventKind.End ? first : last;
-                if (!Ship(cycle, row.LiveUT, out ProbeGhost g) || !g.Placed)
+                // The piece a liftoff starts has its first own sample a tick or two later, and the scene draws nothing until then:
+                // the liftoff is read at the next frame.
+                const double NextFrame = 0.1;
+                bool shown = Ship(cycle, row.LiveUT, out ProbeGhost g);
+                if (!shown && e.Kind == LoopEventKind.Liftoff && (shown = Ship(cycle, row.LiveUT + NextFrame, out g)))
+                    row.LiveUT += NextFrame;
+                // The optimizer cuts a recording at the touchdown, and rounding can put the instant between the two rows.
+                if (!shown && e.Kind == LoopEventKind.Landing)
+                    shown = Ship(cycle, row.LiveUT += 1e-3, out g);
+                if (!shown || !g.Placed)
                 {
                     row.Reason = g.Reason ?? "hidden";
                     return row;
@@ -887,8 +920,10 @@ namespace Parsek.Tests.LoopRules
             // Every uneven step of the track and every joint of the recording, looked at with its own speed before and after.
             private void WorstJump(List<LoopEvent> events, AuditLaunch launch, List<Shown> track)
             {
-                List<(Shown A, Shown B)> steps = Enumerable.Range(1, track.Count - 1).Select(n => (A: track[n - 1], B: track[n]))
-                    .Where(s => s.A.Any && s.B.Any && !Even(s.A, s.B)).ToList();
+                // Over a tick with no ship too: a piece is first drawn at its first own sample.
+                List<Shown> drawn = track.Where(s => s.Any).ToList();
+                List<(Shown A, Shown B)> steps = Enumerable.Range(1, Math.Max(0, drawn.Count - 1)).Select(n => (A: drawn[n - 1], B: drawn[n]))
+                    .Where(s => !Even(s.A, s.B)).ToList();
                 // Where samples over the ground meet an orbit the clock runs on evenly and the place may not.
                 foreach ((int m, double from, double to) in line)
                     foreach (double ut in Joints(f.Committed[m], from, to))
@@ -903,9 +938,9 @@ namespace Parsek.Tests.LoopRules
                     if (b.Live - a.Live > StepSeconds * 2.0 + 1e-6
                         || events.Any(e => e.Kind == LoopEventKind.Edge && e.UT >= a.ReplayUT - 1.0 && e.UT <= b.ReplayUT + 1.0))
                         continue;
-                    // A step the recording itself has there is part of the flight.
-                    double jump = Step(launch.Cycle, a.Live, b.Live) - RecordedStep(a, b);
-                    if (double.IsNaN(jump) || !(jump > launch.WorstJumpMeters))
+                    // A step the recording itself has there is part of the flight; it is read only for a step that counts.
+                    double jump = Step(launch.Cycle, a.Live, b.Live);
+                    if (!(jump > launch.WorstJumpMeters) || !((jump -= RecordedStep(a, b)) > launch.WorstJumpMeters))
                         continue;
                     launch.WorstJumpMeters = jump;
                     launch.WorstJumpUT = b.Live;
@@ -942,10 +977,16 @@ namespace Parsek.Tests.LoopRules
                 if (!Ship(cycle, from - D, out ProbeGhost g0) || !Ship(cycle, from, out ProbeGhost g1) || !Ship(cycle, to, out ProbeGhost g2)
                     || !Ship(cycle, to + D, out ProbeGhost g3) || !g0.Placed || !g1.Placed || !g2.Placed || !g3.Placed)
                     return double.NaN;
-                // Where it takes its place beside a station, or gives it up, what is known is how far it is from there.
+                // Where it takes its place beside a station, or gives it up, what is known is how far it is from there,
+                // beyond what it closes in on it at the speed before or after.
                 uint pid = g1.Beside != 0 ? g1.Beside : g2.Beside;
                 if (g1.Beside != g2.Beside)
-                    return Math.Abs((g2.Pos - f.World.StationPos(pid, to)).magnitude - (g1.Pos - f.World.StationPos(pid, from)).magnitude);
+                {
+                    double Off(in ProbeGhost g, double at) => (g.Pos - f.World.StationPos(pid, at)).magnitude;
+                    double off = Off(g2, to) - Off(g1, from), t = to - from;
+                    return Math.Min(Math.Abs(off - (Off(g1, from) - Off(g0, from - D)) / D * t),
+                        Math.Abs(off - (Off(g3, to + D) - Off(g2, to)) / D * t));
+                }
                 return Step(g0, g1, g2, g3, D, to - from);
             }
 

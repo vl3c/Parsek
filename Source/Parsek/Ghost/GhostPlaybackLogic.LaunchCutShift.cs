@@ -33,7 +33,7 @@ namespace Parsek
         internal static double ResolveLaunchCutShiftSeconds(
             in LoopUnit unit, double loopUT, long cycle, int index = -1)
         {
-            LaunchCutClock cut = unit.LaunchCutForCycle(cycle)?.ForIndex(index);
+            LaunchCutClock cut = unit.LaunchCutForCycle(cycle, index);
             return cut != null ? cut.ShiftAt(loopUT) : 0.0;
         }
 
@@ -117,12 +117,13 @@ namespace Parsek
         internal sealed class MoonTurnClocks
         {
             private readonly Parsek.Reaim.MoonLaunchTiming timing;
-            private readonly Func<double, LaunchSideTurn> turnOf;
+            private readonly Func<Parsek.Reaim.MoonWindowTurn, LaunchSideTurn> turnOf;
             private readonly LaunchCutClock cut;
             private readonly Func<LaunchCutClock> newClock;
             private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
 
-            internal MoonTurnClocks(Parsek.Reaim.MoonLaunchTiming timing, Func<double, LaunchSideTurn> turnOf,
+            internal MoonTurnClocks(Parsek.Reaim.MoonLaunchTiming timing,
+                Func<Parsek.Reaim.MoonWindowTurn, LaunchSideTurn> turnOf,
                 IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT, LaunchCutClock cut,
                 ArrivalCutShift arrivalCut = null)
             {
@@ -137,12 +138,12 @@ namespace Parsek
             {
                 if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
                     return clock;
-                double degrees = timing.WindowAt(cycle).TurnDegrees;
+                Parsek.Reaim.MoonWindowTurn turn = timing.Turns.For(cycle);
                 clock = cut;
-                if (degrees != 0.0)
+                if (turn.TurnDegrees != 0.0)
                 {
                     clock = newClock();
-                    clock.Turn = turnOf(degrees);
+                    clock.Turn = turnOf(turn);
                     // From the moon's ground its orbits are handed out turned as far as that ground has.
                     if (timing.Pad != null)
                         clock.InertialConicBody = timing.LaunchMoon;
@@ -202,8 +203,8 @@ namespace Parsek
                 return null;
             if (units.TryGetUnitForMember(index, out LoopUnit unit)
                 || (loopSyncParentIdx >= 0 && units.TryGetUnitForMember(loopSyncParentIdx, out unit)))
-                return (liveUT != null && unit.LaunchCutVariesByCycle
-                    ? unit.LaunchCutAt(liveUT()) : unit.LaunchCut)?.ForIndex(index);
+                return liveUT != null && unit.LaunchCutVariesByCycle
+                    ? unit.LaunchCutAt(liveUT(), index) : unit.LaunchCutOf(index);
             return null;
         }
 
@@ -235,7 +236,7 @@ namespace Parsek
             GhostPlaybackState state, LaunchCutClock unstampedCut, double playbackUT)
         {
             LaunchCutClock cut = state != null ? state.launchCut : unstampedCut;
-            if (cut != null)
+            if (cut != null && !cut.ShiftsNothing)
                 return cut.ShiftAt(playbackUT);
             return state != null ? state.bodyFixedShiftSeconds : 0.0;
         }

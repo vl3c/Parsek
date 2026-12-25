@@ -34,6 +34,21 @@ namespace Parsek.Reaim
             notBeforeUT = firstNotBeforeUT;
         }
 
+        /// <summary>The launches of <paramref name="before"/> that had left by <paramref name="leftByUT"/>, as they are, and
+        /// after them those of this tour: the same flight, with a station of it on another orbit now.</summary>
+        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, TourLaunches before, double leftByUT)
+            : this(tour, firstNotBeforeUT, spacingSeconds)
+        {
+            for (int i = 0; i <= before.IndexAt(leftByUT); i++)
+            {
+                found.Add(before.found[i]);
+                paths.Add(before.PathOf(i));
+                notBeforeUT = NextNotBefore(before.found[i]);
+            }
+        }
+
+        private double NextNotBefore(TourLaunch launch) => launch.LaunchUT + Math.Max(launch.Timing.EffectiveSpanSeconds, spacingSeconds);
+
         public string RootBody => plan.Root;
 
         public int Count => found.Count;
@@ -88,7 +103,7 @@ namespace Parsek.Reaim
             if (!searching)
             {
                 // The search counts from the moment the ship leaves the first planet.
-                search.Start(notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT), waitSeconds);
+                search.Start(notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT) + search.Aimer.MostInLowOrbitSeconds, waitSeconds);
                 searching = true;
             }
             if (!search.Step())
@@ -101,7 +116,7 @@ namespace Parsek.Reaim
             }
             TourLaunch launch = TourLaunch.Build(plan, search.Found, bodies);
             found.Add(launch);
-            notBeforeUT = launch.LaunchUT + Math.Max(launch.Timing.EffectiveSpanSeconds, spacingSeconds);
+            notBeforeUT = NextNotBefore(launch);
             return true;
         }
 

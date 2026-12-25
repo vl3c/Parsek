@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Parsek.TestCommands;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -207,6 +208,114 @@ namespace Parsek.Tests
             Assert.Equal(pressed ? new string[0] : new[] { "no-control" }, r.Exclusions.Select(e => e.Reason));
         }
 
+        [Theory]
+        [InlineData("EnableHarvester", "Open", "deployed/alone", null)]
+        [InlineData(null, "Open", null, "no-press")]
+        [InlineData("EnableScanner", "", null, "no-animation")]
+        [InlineData("EnableScanner", null, null, "no-animation")]
+        public void ModDeploy_IsPressedByItsRowsOwnButton(string press, string clip, string pair, string reason)
+        {
+            PartParityStateModule m = Mod(3, "SomeModule");
+            m.ModDeployRow = new ModPartModuleRow { moduleName = "SomeModule", pressEvent = press };
+            m.ModDeployClip = clip;
+            var r = Enumerate(Part("scoop", "", m));
+            Assert.Equal(pair == null ? new string[0] : new[] { pair }, r.Cases.Select(Pair));
+            Assert.Equal(reason == null ? new string[0] : new[] { reason }, r.Exclusions.Select(e => e.Reason));
+            if (pair == null) return;
+            PartParityStateOption o = r.Cases[0].StateOption;
+            Assert.Equal(PartParityStateRules.FamilyModDeploy, o.Family);
+            Assert.Equal(press, o.Action);
+            Assert.Equal(3, o.ModuleIndex);
+        }
+
+        // A KSPWheel leg: the state is the base module's, the button the folding module's.
+        [Theory]
+        [InlineData("KSPWheelDeployment", "toggleGearEvent")]
+        [InlineData("KSPWheelAdjustableGear", "deploy")]
+        [InlineData("KSPWheelTracks", null)]
+        public void ModDeploy_AFoldingWheelIsPressedOnTheModuleThatFoldsIt(string other, string press)
+        {
+            PartParityStateModule wheel = Mod(1, "KSPWheelBase");
+            Assert.True(ModPartModuleTable.TryGetRow("KSPWheelBase", ModPartStateFamily.Deploy, out wheel.ModDeployRow));
+            var r = Enumerate(Part("leg", "", Mod(0, "ModulePartVariants"), wheel, Mod(4, other)));
+            if (press == null)
+            {
+                Assert.Empty(r.Cases);
+                Assert.Equal(new[] { "no-press" }, r.Exclusions.Select(e => e.Reason));
+                return;
+            }
+            PartParityStateOption o = Assert.Single(r.Cases).StateOption;
+            Assert.Equal(press, o.Action);
+            Assert.Equal(1, o.ModuleIndex);
+            Assert.Equal(4, o.PressModuleIndex);
+        }
+
+        [Theory]
+        // The wheel says itself when it stands; its clip is not asked.
+        [InlineData("KSPWheelBase", "DEPLOYING", true, false, 0f, 1f, false)]
+        [InlineData("KSPWheelBase", "DEPLOYED", false, false, 0f, 0f, true)]
+        // A float stands still at its stowed end until the tick after the press.
+        [InlineData("FloaterModule", null, true, true, 0f, 0f, false)]
+        [InlineData("FloaterModule", null, true, true, 1f, 0.4f, false)]
+        [InlineData("FloaterModule", null, true, true, 0f, 1f, true)]
+        // Every other clip is over once it stops, wherever that is.
+        [InlineData("ModuleAirbag", null, true, true, 1f, 0.4f, false)]
+        [InlineData("ModuleAirbag", null, true, false, 1f, 0f, true)]
+        [InlineData("ModuleAirbag", null, false, false, 0f, 0f, null)]
+        public void ModDeploy_TheMotionIsOverWhenItsModuleSaysSo(string module, string state, bool hasClip, bool enabled,
+            float speed, float time, bool? done)
+        {
+            Assert.True(ModPartModuleTable.TryGetRow(module, ModPartStateFamily.Deploy, out ModPartModuleRow row));
+            Assert.Equal(done, PartParityStateRules.ModDeployDone(row, state, hasClip, enabled, speed, time));
+        }
+
+        // Each other module has a button, and every value a row stows its part with names a module and a key.
+        [Fact]
+        public void ModDeploy_TheTablesPressFieldsAreWellFormed()
+        {
+            foreach (string name in new[] { "KSPWheelBase", "ModuleAirbag", "FloaterModule", "LifeBoat", "USIAnimation" })
+            {
+                Assert.True(ModPartModuleTable.TryGetRow(name, ModPartStateFamily.Deploy, out ModPartModuleRow row), name);
+                Assert.False(string.IsNullOrEmpty(row.pressEvent), name);
+                if (row.pressModules != null)
+                    Assert.Equal(row.pressModules.Split('|').Length, row.pressEvent.Split('|').Length);
+                foreach (string value in row.pressStowedValues ?? new string[0]) Assert.Matches(@"^\w+\.\w+=\w+$", value);
+            }
+        }
+
+        [Theory]
+        [InlineData("attach")]
+        [InlineData(null)]
+        public void ModDeploy_AShapeThatWaitsForANeighbour_GetsOneOnItsNode(string node)
+        {
+            PartParityStateModule m = Mod(1, "SomeModule");
+            m.ModDeployRow = new ModPartModuleRow { moduleName = "SomeModule", pressEvent = "Open" };
+            m.ModDeployClip = "Door";
+            m.ModDeployNode = node;
+            var r = Enumerate(Part("core", "", m));
+            Assert.Equal(new[] { "deployed/alone" }, r.Cases.Select(Pair));
+            Assert.Equal(node == null ? new string[0] : new[] { node }, r.Cases[0].StateOption.NodeNames);
+        }
+
+        [Fact]
+        public void ModDeploy_AModuleWithNoRow_IsNoCaseAndNoExclusion()
+        {
+            var r = Enumerate(Part("scoop", "", Mod(0, "SomeModule")));
+            Assert.Empty(r.Cases);
+            Assert.Empty(r.Exclusions);
+        }
+
+        [Theory]
+        [InlineData(true, null, true)]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(null, true, false)]
+        public void ModDeploy_IsReachedWhenItsClipIsDone_NotAtThePress(bool? on, bool? clipDone, bool reached)
+            => Assert.Equal(reached, PartParityStateRules.StateReached(
+                new PartParityStateOption { Family = PartParityStateRules.FamilyModDeploy, State = "deployed", Action = "Enable" },
+                new PartParityStateObservation { ClassifierDeployed = on, DeployClipDone = clipDone }));
+
         [Fact]
         public void Airbrake_IsAKspAction_AndNeverAControlSurfaceCase()
         {
@@ -317,7 +426,7 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandPartParitySweep.DefaultState, PartParityStateRules.StateStowed);
             Assert.Equal(TestCommandPartParitySweep.DefaultContext, PartParityStateRules.ContextAlone);
             Assert.Equal(PartParityStateRules.KnownStates.Length, PartParityStateRules.KnownStates.Distinct().Count());
-            Assert.Equal(12, PartParityStateRules.Families.Length);
+            Assert.Equal(14, PartParityStateRules.Families.Length);
             Assert.All(PartParityStateRules.ExclusionReasons, r => Assert.Equal(r.ToLowerInvariant(), r));
         }
 
@@ -681,6 +790,22 @@ namespace Parsek.Tests
         }
 
         // ----- the ghost side -----
+
+        [Fact]
+        public void DeployablePoseShown_ATrackersLockClipNeedsNoPose()
+        {
+            // HabTech2's truss: the first deployable's clip opens a lock and moves nothing.
+            var o = Opt("deployable");
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, true, null, false));
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, false, false, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, true, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, null, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, false, false));
+            Assert.False(PartParityStateRules.DeployablePoseShown(Opt("mod-deploy"), false, false, true));
+
+            Assert.False(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.0005f, 0f, 0f)));
+            Assert.True(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.002f, 0f, 0f)));
+        }
 
         [Fact]
         public void GhostStateReached_ReadsTheGhostsOwnPlaybackState()

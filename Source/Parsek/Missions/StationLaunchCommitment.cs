@@ -20,6 +20,7 @@ namespace Parsek
         private sealed class Entry
         {
             public double MinSpacingSeconds;
+            public double RecordedStartUT;
             public List<StationCommittedLaunch> Launches;
         }
 
@@ -29,11 +30,16 @@ namespace Parsek
         /// <summary>The mission's committed launches (null when none), when they were resolved
         /// under the same relaunch spacing: a changed spacing (the player's loop period, or a
         /// changed span) re-derives the schedule, since every launch after the first was spaced
-        /// by it. The list is the last published schedule's own, read-only here.</summary>
-        internal static IReadOnlyList<StationCommittedLaunch> For(string missionId, double minSpacingSeconds)
+        /// by it. A loop's chain also names its <paramref name="recordedStartUT"/>: trimmed to another
+        /// start it is another flight, and an old launch would leave the wrong place. The list is the last
+        /// published schedule's own, read-only here.</summary>
+        internal static IReadOnlyList<StationCommittedLaunch> For(
+            string missionId, double minSpacingSeconds, double recordedStartUT = double.NaN, string chain = null)
         {
             if (string.IsNullOrEmpty(missionId)
-                || !byMission.TryGetValue(missionId, out Entry entry))
+                || !byMission.TryGetValue(KeyOf(missionId, chain), out Entry entry))
+                return null;
+            if (!entry.RecordedStartUT.Equals(recordedStartUT))
                 return null;
             if (!entry.MinSpacingSeconds.Equals(minSpacingSeconds))
             {
@@ -56,24 +62,111 @@ namespace Parsek
         /// next build replaces it. A lone station schedule's list is its build prefix: its later
         /// launches follow from the prefix's last one by the spacing alone.</summary>
         internal static void Publish(
-            string missionId, double minSpacingSeconds, List<StationCommittedLaunch> resolvedLaunches)
+            string missionId, double minSpacingSeconds, List<StationCommittedLaunch> resolvedLaunches,
+            double recordedStartUT = double.NaN, string chain = null)
         {
             if (string.IsNullOrEmpty(missionId) || resolvedLaunches == null)
                 return;
-            byMission[missionId] = new Entry
+            byMission[KeyOf(missionId, chain)] = new Entry
             {
                 MinSpacingSeconds = minSpacingSeconds,
+                RecordedStartUT = recordedStartUT,
                 Launches = resolvedLaunches,
             };
         }
 
+        /// <summary>What a loop flew at its last build (<c>MissionLoopUnitBuilder.FinishesItsRun</c>).</summary>
+        internal sealed class LoopRun
+        {
+            /// <summary>The settings and drawn recordings it was built from.</summary>
+            public string Flight;
+            public GhostPlaybackLogic.LoopUnit Unit;
+            /// <summary>The same loop on its own clock, before its stations made it finish a run: what the further
+            /// ships of the flight are counted from (<c>MissionLoopUnitBuilder.AddShips</c>).</summary>
+            public GhostPlaybackLogic.LoopUnit OwnClock;
+            /// <summary>The stations it was built on as recorded (<see cref="StationsAsFlown"/>).</summary>
+            public uint[] StationsAsRecorded;
+            /// <summary>No launch stands before this; 0 while its clock never changed.</summary>
+            public double LaunchesFromUT;
+            /// <summary>The clock it had before that, with the run it finishes on it; null while its clock never changed.</summary>
+            public GhostPlaybackLogic.EarlierLoopRun Finishing;
+
+            /// <summary>This run with its loop's first member in row <paramref name="ownerIndex"/>, where a further
+            /// ship of a flight stands once the committed list has grown.</summary>
+            internal LoopRun OnRowsOf(int ownerIndex)
+            {
+                int by = ownerIndex - Unit.OwnerIndex;
+                return by == 0 ? this : new LoopRun
+                {
+                    Flight = Flight, StationsAsRecorded = StationsAsRecorded, LaunchesFromUT = LaunchesFromUT,
+                    Unit = Unit.WithRowsMoved(by), OwnClock = OwnClock.WithRowsMoved(by),
+                    Finishing = Finishing?.WithRowsMoved(by),
+                };
+            }
+        }
+
+        private static readonly Dictionary<string, LoopRun> runs = new Dictionary<string, LoopRun>(StringComparer.Ordinal);
+
+        /// <summary>The loop's last build, null when it was another flight or there was none.</summary>
+        internal static LoopRun RunOf(string missionId, string flight)
+            => missionId != null && runs.TryGetValue(missionId, out LoopRun run) && run.Flight == flight ? run : null;
+
+        /// <summary><see cref="LoopRun.OwnClock"/> of the loop's last build, <paramref name="unit"/> where none was kept.</summary>
+        internal static GhostPlaybackLogic.LoopUnit OwnClockOf(string missionId, in GhostPlaybackLogic.LoopUnit unit)
+            => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run.OwnClock : unit;
+
+        internal static void KeepRun(string missionId, LoopRun run)
+        {
+            if (!string.IsNullOrEmpty(missionId))
+                runs[missionId] = run;
+        }
+
+        /// <summary>The unit the scenes were handed, where a hand-over made it another one than the kept run's.</summary>
+        internal static void KeepDrawnUnit(string missionId, in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (missionId != null && runs.TryGetValue(missionId, out LoopRun run))
+                run.Unit = unit;
+        }
+
+        internal static void ForgetRun(string missionId)
+        {
+            if (missionId != null)
+                runs.Remove(missionId);
+        }
+
+        /// <summary>Names a loop's chain of launches by what its flights are counted from: the start of the
+        /// recorded run, when the loop was switched on and, for the chain that takes over from an earlier clock, when
+        /// it does; not a number for the other one, which such a loop builds too on every rebuild. A loop has no saved
+        /// base, so launches kept as they left are only its own while all are the same. Never the earliest launch
+        /// itself: the earlier clock's last run ends where the station is now.</summary>
+        internal static string LoopChain(double recordedStartUT, double switchedOnUT, double takesOverAtUT)
+            => recordedStartUT.ToString("R", CultureInfo.InvariantCulture) + "|" + switchedOnUT.ToString("R", CultureInfo.InvariantCulture)
+                + "|" + takesOverAtUT.ToString("R", CultureInfo.InvariantCulture);
+
+        // A mission id holds no line break.
+        private static string KeyOf(string missionId, string chain)
+            => string.IsNullOrEmpty(chain) ? missionId : missionId + "\n" + chain;
+
         /// <summary>Drops one mission's launches (<see cref="StationLoopCancel.ForgetTrialBuild"/>).</summary>
-        internal static void Forget(string missionId) => byMission.Remove(missionId);
+        internal static void Forget(string missionId)
+        {
+            if (string.IsNullOrEmpty(missionId))
+                return;
+            var gone = new List<string>();
+            foreach (string key in byMission.Keys)
+                if (string.Equals(key, missionId, StringComparison.Ordinal)
+                    || key.StartsWith(missionId + "\n", StringComparison.Ordinal))
+                    gone.Add(key);
+            foreach (string key in gone)
+                byMission.Remove(key);
+            ForgetRun(missionId);
+        }
 
         /// <summary>Every OnLoad: a load starts another timeline, so no launch of the last one
         /// is kept.</summary>
         internal static void ResetForLoad()
         {
+            runs.Clear();
             if (byMission.Count == 0)
                 return;
             ParsekLog.Verbose("StationApproach",
@@ -87,6 +180,7 @@ namespace Parsek
 
         internal static void ResetForTesting()
         {
+            runs.Clear();
             byMission.Clear();
         }
     }

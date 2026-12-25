@@ -26,6 +26,9 @@ namespace Parsek.Reaim
 
         public OrbitSegment ParkingOrbit;     // S0 tail: last launch-body orbit before the heliocentric leg
         public OrbitSegment HeliocentricLeg;  // S2: the common-ancestor-bodied transfer coast
+        /// <summary>The recorded transfer went so fast that it would have left the Sun. Only then may a window's own
+        /// path do that; otherwise such a path is a sign of a window that does not line up.</summary>
+        internal bool MayLeaveTheSun => HeliocentricLeg.eccentricity >= 1.0;
         public OrbitSegment ArrivalLeg;       // S3: first target-body orbit after S2
 
         public double RecordedDepartureUT;     // transfer-run start: the launch-body SOI exit for a direct
@@ -53,6 +56,10 @@ namespace Parsek.Reaim
         // plan-reaim-two-arc-trips.md): the Sun orbits before that burn, flown as recorded.
         // RecordedDepartureUT is then the burn. Null on every other plan.
         public KeptFirstLeg KeptLeg;
+
+        // The laps and turns the unit's clock leaves out, stamped by MissionLoopUnitBuilder with the piece digests; only
+        // the ships left behind read them (LeftBehindShips).
+        public IReadOnlyList<KeptFirstLeg.LeftOutTurns> ClockCuts;
 
         // Set by MissionLoopUnitBuilder when the flight round the common ancestor is in more than one recording
         // (TryReadCutTransfer): the recordings that share it. Null on every other plan.
@@ -94,18 +101,71 @@ namespace Parsek.Reaim
         // false => today's look (the arrival hold alone, on the recorded spot).
         public bool LandingTurnEligible;
 
-        // The moon of the target the flight ends at (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
+        // The moon of the target the flight ends at, the last one of several (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
         // the target's, and the clock waits by the moon's own way round instead of the target's day. Set only
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
+        // The moon of the target that ArrivalMoon goes round, on a flight that ends at a moon of a moon; else null.
+        public string ArrivalOuterMoon;
 
-        // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
-        // leads to.
+        // The real station round the target the flight docks with (OrbitArrivalTurn.DecideStationArrival): the clock
+        // waits by its lap instead of the target's day. Set only with LandingTurnEligible; 0 on every other flight.
+        public uint ArrivalStationPid;
+        // That station's own orbit, set with ArrivalStationPid.
+        internal StationLap ArrivalLap;
+        /// <summary>How long after the recorded dock that station passes its place, within half a lap.</summary>
+        internal double ArrivalStationLateSeconds;
+        // The recordings of that station, and whether it was moved or lost since: the arrival then meets the recorded one.
+        internal HashSet<string> ArrivalStationRecordings;
+        internal bool ArrivalStationAsRecorded;
+
+        /// <summary>A stretch flown beside that station while the real one stands where the window needs it.</summary>
+        internal bool IsBesideTheArrivalStation(TrackSection section)
+            => ArrivalStationPid != 0 && !ArrivalStationAsRecorded && (section.anchorVesselId == ArrivalStationPid
+                || (section.anchorRecordingId != null && ArrivalStationRecordings.Contains(section.anchorRecordingId)))
+                || NextStation != null && !NextStation.AsRecorded && NextStation.IsBeside(section);
+
+        // The station round the same target the flight goes on to from that one, and that every launch waits for docked
+        // there; null for none.
+        internal StationMetNext NextStation;
+
+        // What such an arrival turns about when that orbit is tilted: its normal; null for the target's pole.
+        internal LaunchTurnAxis ArrivalAxis => ArrivalLap?.Axis;
+
+        /// <summary>The arrival is timed to a moon of the target or a station round it, not to the target's own
+        /// ground.</summary>
+        internal bool ArrivesOffTheGround => ArrivalMoon != null || ArrivalStationPid != 0;
+
+        // The ships' last coasts are aimed at that moon, or at all of several, again in every window; null for a
+        // moon a turn alone leads to.
         internal IMoonAim MoonAim;
 
-        /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
-        internal TurnedBodies ArrivalBodiesAt(double psiDeg)
-            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg));
+        /// <summary>The flight docks with that station first and goes on to the moon, or to a second station
+        /// (<see cref="NextStation"/>), from there: the clock waits a second time, with the ship docked, until that one is in
+        /// place (<c>OrbitWaitArrivalAim.TryReadDocked</c>).</summary>
+        internal bool WaitsDockedAtItsStation => MoonAim != null && ArrivalStationPid != 0;
+
+        /// <summary>That aim in loop window <paramref name="window"/>; null without one.</summary>
+        internal IMoonWindowAim MoonAimIn(long window) => MoonAim?.InWindow(LandingHold.ArrivalShiftSeconds(window));
+
+        /// <summary>The bodies whose orbits window <paramref name="window"/>, whose arrival is turned by
+        /// <paramref name="psiDeg"/>, turns.</summary>
+        internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)
+            => MoonAimIn(window)?.BodiesAt(TargetBody, psiDeg) ?? new TurnedBodies(TargetBody, ArrivalMoon) { Axis = ArrivalAxis };
+
+        /// <summary>How much further window <paramref name="window"/>, whose arrival is turned by <paramref name="psiDeg"/>,
+        /// turns the way on from an orbit it waits in, and from when (<see cref="IMoonWindowAim.WayOnExtraDegrees"/>).</summary>
+        internal double WayOnExtraDegreesAt(long window, double psiDeg, out double fromUT)
+        {
+            fromUT = double.NaN;
+            return MoonAimIn(window)?.WayOnExtraDegrees(psiDeg, out fromUT) ?? 0.0;
+        }
+
+        /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at
+        /// <paramref name="launchMoon"/> that moon, and the one it goes round itself.</summary>
+        internal TurnedBodies LaunchBodies(string launchMoon)
+            => new TurnedBodies(LaunchBody, MoonTurnEligible ? launchMoon : null,
+                outerMoon: MoonTurnEligible && MoonExitAim?.Inner != null ? MoonExitAim.MoonName : null);
 
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.
@@ -134,6 +194,9 @@ namespace Parsek.Reaim
         // launch time carries the turn, not a wait before the exit, so it is a decision of its own.
         // Exclusive with DepartureTurnEligible, which refuses a launch moon.
         public bool MoonTurnEligible;
+
+        /// <summary>Why it is not, for the build that asks (a reason token); null while it is or was never asked.</summary>
+        public string MoonTurnDecline;
 
         // Set on an eligible unit whose moon goes round a tilted orbit: its windows then turn about that
         // orbit's normal, not the planet's pole. Null everywhere else.
@@ -185,9 +248,15 @@ namespace Parsek.Reaim
         // moves none, and its own segments key its own entry (LaterPieceSet.TryGetSubstitutedPiece).
         public LaterPieceSet LaunchPieces;
 
+        /// <summary>The recordings flown before the undock on a flight that goes up from the ground to a station first
+        /// (<see cref="ClimbToStation"/>): turned as far as the ground is at that launch, whatever the transfer does. Null
+        /// on every other unit.</summary>
+        public LaterPieceSet ClimbPieces;
+
         /// <summary>True when either piece set is substituted at playback.</summary>
         internal bool SubstitutesPieces
-            => (LaterPieces != null && LaterPieces.SwitchOn) || (LaunchPieces != null && LaunchPieces.SwitchOn);
+            => (LaterPieces != null && LaterPieces.SwitchOn) || (LaunchPieces != null && LaunchPieces.SwitchOn)
+                || (ClimbPieces != null && ClimbPieces.SwitchOn);
 
         /// <summary>The switched-on set that turns <paramref name="recordingId"/> (no recording is in
         /// both: <see cref="OrbitDepartureTurn.IdentifyLaunchPieces"/>), with its cache digest and
@@ -199,6 +268,9 @@ namespace Parsek.Reaim
             if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
                 return true;
             set = LaunchPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = ClimbPieces;
             if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
                 return true;
             set = null;
@@ -232,7 +304,8 @@ namespace Parsek.Reaim
         /// heliocentric (common-ancestor) leg, a parking orbit, and a direct-child arrival; every
         /// other shape returns Supported=false with a reason (caller keeps the faithful path).
         /// With <paramref name="keepFirstLeg"/> a flight that burned for its target on the way round the Sun
-        /// is supported too, with its <see cref="ReaimMissionPlan.KeptLeg"/> set.
+        /// is supported too, with its <see cref="ReaimMissionPlan.KeptLeg"/> set, and so is one whose transfer took more
+        /// than a turn: that is kept up to the end of its whole turns, where its departure then stands.
         /// </summary>
         internal static ReaimMissionPlan Classify(
             IReadOnlyList<OrbitSegment> orbitSegments, IBodyInfo bodyInfo, bool keepFirstLeg = false)
@@ -393,13 +466,17 @@ namespace Parsek.Reaim
             OrbitSegment transferStart = segs[transferStartIdx];
             OrbitSegment lastCoast = segs[lastCoastIdx];
 
-            // Decline a run that spans more than ~1 revolution: a clean transfer is a single partial pass
+            // Decline a run that spans more than ~1 revolution and is not kept (below): a clean transfer is a single partial pass
             // (duration < period), so a longer run means a heliocentric loiter was absorbed (review M1).
             // NOTE: a heliocentric PARKING departure (handled by the exception below) sits on a DIFFERENT
             // solar orbit than the transfer, so the a-step ends the transfer run before reaching it - the
             // park is never absorbed here, and transferStart stays the trans-target burn (tof excludes it).
             double tRep = ReaimLoiterCompressor.OrbitalPeriod(firstA, bodyInfo.GravParameter(commonAncestor));
-            if (!double.IsNaN(tRep) && tRep > 0.0
+            KeptFirstLeg keptLeg = keepFirstLeg
+                ? KeptFirstLeg.From(segs, helioIdx, transferStartIdx, arrival.startUT, commonAncestor,
+                    bodyInfo.GravParameter(commonAncestor))
+                : null;
+            if (keptLeg == null && !double.IsNaN(tRep) && tRep > 0.0
                 && (lastCoast.endUT - transferStart.startUT) > 1.5 * tRep)
                 return ReaimMissionPlan.Unsupported(launchBody,
                     "transfer run spans >1 revolution (heliocentric loiter absorbed); staying faithful");
@@ -424,10 +501,6 @@ namespace Parsek.Reaim
                 && segs[transferStartIdx - 1].bodyName == commonAncestor;
             bool parkingDeparture = sunPredecessor
                 && IsHeliocentricParkingDeparture(segs, transferStartIdx, launchBody, commonAncestor, bodyInfo);
-            KeptFirstLeg keptLeg = sunPredecessor && keepFirstLeg
-                ? KeptFirstLeg.From(segs, helioIdx, transferStartIdx, arrival.startUT, commonAncestor,
-                    bodyInfo.GravParameter(commonAncestor))
-                : null;
             if (sunPredecessor && !parkingDeparture && keptLeg == null)
                 return ReaimMissionPlan.Unsupported(launchBody,
                     "transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful");
@@ -441,9 +514,10 @@ namespace Parsek.Reaim
                 ParkingOrbit = segs[parkingIdx],
                 HeliocentricLeg = transferStart,
                 ArrivalLeg = arrival,
-                RecordedDepartureUT = transferStart.startUT,            // transfer-run start (SOI exit, or the heliocentric-park burn)
+                // transfer-run start (SOI exit, or the heliocentric-park burn), or whole turns of it later
+                RecordedDepartureUT = keptLeg?.BurnUT ?? transferStart.startUT,
                 RecordedArrivalUT = arrival.startUT,                    // target SOI entry
-                RecordedTransferTofSeconds = arrival.startUT - transferStart.startUT,
+                RecordedTransferTofSeconds = arrival.startUT - (keptLeg?.BurnUT ?? transferStart.startUT),
                 RecordedSoiExitUT = segs[helioIdx].startUT,             // launch-body SOI exit -> first heliocentric segment
                 DepartedFromHeliocentricPark = parkingDeparture && keptLeg == null,
                 KeptLeg = keptLeg

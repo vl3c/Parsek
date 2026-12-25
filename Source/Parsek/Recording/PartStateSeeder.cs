@@ -90,6 +90,7 @@ namespace Parsek
                 $"engines={sets.activeEngineKeys.Count} rcs={sets.activeRcsKeys.Count} " +
                 $"converters={sets.activeConverterParts.Count} damagedWheels={sets.damagedWheelParts.Count} spinning={(sets.spinningParts != null ? sets.spinningParts.Count : 0)} " +
                 $"modClips={(sets.modClipLevels != null ? sets.modClipLevels.Count : 0)} " +
+                (sets.modPoseTargets != null && sets.modPoseTargets.Count > 0 ? $"modPoses={sets.modPoseTargets.Count} " : "") +
                 $"evaJetpack={sets.jetpackDeployedParts.Count} evaRagdoll={sets.ragdollParts.Count}");
         }
 
@@ -219,6 +220,64 @@ namespace Parsek
         /// </summary>
         internal static bool DeployableHasNoPoseAnimation(string animationName)
             => string.IsNullOrEmpty(animationName);
+
+        /// <summary>
+        /// Which deploy events of a part say whether its antenna is out: the module index they carry,
+        /// or null (every one of them) on a part without a further deployable. The antenna waits
+        /// for module <paramref name="gateModule"/> (stock <c>DeployFxModules</c>), and a second panel
+        /// folding on the same part must not switch it off.
+        /// </summary>
+        internal static int? DeployEventModule(PartModuleList modules, int gateModule)
+        {
+            bool several = false;
+            for (int m = 1; m < modules.Count && !several; m++) several = IsFurtherDeployable(modules, m);
+            if (!several || gateModule < 0 || gateModule >= modules.Count) return null;
+            if (IsFurtherDeployable(modules, gateModule)) return gateModule;
+            return modules[gateModule] is ModuleDeployablePart ? 0 : gateModule;
+        }
+
+        /// <summary>
+        /// Whether module <paramref name="index"/> is a second (or later) ModuleDeployablePart of the
+        /// part that moves something of its own: it names a clip no earlier deployable plays. The
+        /// first deployable keeps the per-part state and its events of module 0; a further one is
+        /// recorded by its module index beside the ModuleAnimateGeneric deploys (todo
+        /// SECOND-DEPLOYABLE-NOT-RECORDED). The live part and the ghost's prefab ask the same
+        /// question. A part a mod's module poses (<see cref="ModPartModulePoll.OwnsDeploy(Part)"/>)
+        /// is the caller's to leave out.
+        /// </summary>
+        internal static bool IsFurtherDeployable(PartModuleList modules, int index)
+        {
+            if (index <= 0 || !(modules[index] is ModuleDeployablePart own)
+                || DeployableHasNoPoseAnimation(own.animationName)
+                || own.moduleName == "ModuleRobotArmScanner") return false;
+            bool isFurther = false;
+            for (int i = 0; i < index; i++)
+            {
+                if (!(modules[i] is ModuleDeployablePart earlier)) continue;
+                if (earlier.animationName == own.animationName) return false;
+                isFurther = true;
+            }
+            return isFurther;
+        }
+
+        /// <summary>A deployable at the end of its motion; mid-travel and broken are neither.</summary>
+        internal static bool TryClassifyDeployable(ModuleDeployablePart deployable, out bool extended)
+        {
+            extended = deployable.deployState == ModuleDeployablePart.DeployState.EXTENDED;
+            return extended || deployable.deployState == ModuleDeployablePart.DeployState.RETRACTED;
+        }
+
+        private static void SeedFurtherDeployables(Part p, PartTrackingSets sets, string logTag)
+        {
+            for (int m = 1; m < p.Modules.Count; m++)
+            {
+                if (!IsFurtherDeployable(p.Modules, m) || ModPartModulePoll.OwnsDeploy(p)
+                    || !TryClassifyDeployable((ModuleDeployablePart)p.Modules[m], out bool extended) || !extended) continue;
+                sets.deployedAnimateGenericModules.Add(FlightRecorder.EncodeEngineKey(p.persistentId, m));
+                ParsekLog.Verbose(logTag,
+                    $"Seeded already-extended further deployable: '{p.partInfo?.name}' pid={p.persistentId} midx={m}");
+            }
+        }
 
         /// <summary>
         /// Seeds the extended/broken deployable sets for one part.
@@ -490,6 +549,7 @@ namespace Parsek
         private static void SeedAnimateGeneric(Part p, ModuleCargoBay cargo,
             PartTrackingSets sets, string logTag)
         {
+            SeedFurtherDeployables(p, sets, logTag);
             // Delegate to FlightRecorder's canonical exclusion check (avoids duplication)
             if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) return;
 
@@ -646,14 +706,18 @@ namespace Parsek
         {
             if (events == null || ReferenceEquals(vessel, null) || vessel.parts == null) return;
             for (int i = 0; i < events.Count; i++)
-            {
-                if (events[i].eventType != PartEventType.DeployableExtended) continue;
-                uint pid = events[i].partPersistentId;
-                Part part = vessel.parts.Find(p => !ReferenceEquals(p, null) && p.persistentId == pid);
-                int index = events[i].moduleIndex;
-                if (ReferenceEquals(part, null) || part.Modules == null || index < 0 || index >= part.Modules.Count) continue;
-                events[i] = PartStatePoller.WithSurfaceDeployDeflection(events[i], part.Modules[index], vessel, logTag);
-            }
+                events[i] = StampSurfaceDeflection(events[i], vessel, logTag);
+        }
+
+        private static PartEvent StampSurfaceDeflection(PartEvent evt, Vessel vessel, string logTag)
+        {
+            if (evt.eventType != PartEventType.DeployableExtended
+                || ReferenceEquals(vessel, null) || vessel.parts == null) return evt;
+            uint pid = evt.partPersistentId;
+            Part part = vessel.parts.Find(p => !ReferenceEquals(p, null) && p.persistentId == pid);
+            int index = evt.moduleIndex;
+            return ReferenceEquals(part, null) || part.Modules == null || index < 0 || index >= part.Modules.Count
+                ? evt : PartStatePoller.WithSurfaceDeployDeflection(evt, part.Modules[index], vessel, logTag);
         }
 
         /// <summary>
@@ -801,6 +865,25 @@ namespace Parsek
                     });
                     ParsekLog.Verbose(logTag, $"Seed event: ModuleClipPlayed pid={pid} slot={slot} " +
                         $"part='{NameFor(pid)}' level={level.ToString("F2", CultureInfo.InvariantCulture)}");
+                }
+            }
+
+            // modPoseTargets: the pose ordinal as moduleIndex, the target as value.
+            if (sets.modPoseTargets != null && sets.modPoseTargets.Count > 0)
+            {
+                var poseKeys = new List<ulong>(sets.modPoseTargets.Keys);
+                poseKeys.Sort();
+                for (int k = 0; k < poseKeys.Count; k++)
+                {
+                    FlightRecorder.DecodeEngineKey(poseKeys[k], out uint pid, out int ordinal);
+                    float target = sets.modPoseTargets[poseKeys[k]];
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT, partPersistentId = pid, eventType = PartEventType.ModulePoseSet,
+                        partName = NameFor(pid), value = target, moduleIndex = ordinal,
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: ModulePoseSet pid={pid} pose={ordinal} " +
+                        $"part='{NameFor(pid)}' target={target.ToString("F2", CultureInfo.InvariantCulture)}");
                 }
             }
 
@@ -1250,6 +1333,9 @@ namespace Parsek
         /// <summary>The held level of each mod clip not at rest (<see cref="PartEventType.ModuleClipPlayed"/>),
         /// keyed <see cref="FlightRecorder.EncodeEngineKey"/>(pid, clip slot).</summary>
         public Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
+        /// <summary>The target of each mod pose away from its rest (<see cref="PartEventType.ModulePoseSet"/>),
+        /// keyed <see cref="FlightRecorder.EncodeEngineKey"/>(pid, pose ordinal).</summary>
+        public Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
         public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
         public HashSet<ulong> activeEngineKeys = new HashSet<ulong>();
         public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();

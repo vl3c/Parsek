@@ -96,7 +96,7 @@ namespace Parsek
             Vector3d parentGhostWorld = Vector3d.zero;
             bool parentGhostFound = host.engine != null
                 && host.engine.TryGetGhostWorldByRecordingId(
-                    traj.ParentAnchorRecordingId, out parentGhostWorld);
+                    PlaybackRows.IdOnShipOf(traj.ParentAnchorRecordingId, traj.RecordingId), out parentGhostWorld);
             double renderedParentDist = parentGhostFound
                 ? (ghostWorld - parentGhostWorld).magnitude
                 : double.NaN;
@@ -431,7 +431,14 @@ namespace Parsek
                     GhostPlaybackLogic.TurnBackAnchorKey(section));
             }
 
-            // 3. RELATIVE sections: recorded anchor only.
+            // 3. RELATIVE sections: recorded anchor only. A stretch beside a station recorded the wrong way
+            // round is drawn as one (StationLeaveInversion).
+            if ((state == null || !state.shadowSections)
+                && TryGetStationLeaveTarget(traj, playbackUT, out RelativeSectionPlaybackTarget leaving))
+            {
+                sectionIdx = leaving.SectionIndex;
+                section = leaving.Section;
+            }
             if (hasSection && section.referenceFrame == ReferenceFrame.Relative)
                 return TryResolveRelativeAttitudeForTrace(
                     traj, sectionIdx, section, playbackUT, turnBack, out expected, out rotRef);
@@ -440,7 +447,7 @@ namespace Parsek
             if (hasSection && ParsekFlight.TryGetAbsoluteSectionPlaybackFrames(section, out List<TrajectoryPoint> sectionFrames))
             {
                 if (ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                        sections, sectionIdx, out List<TrajectoryPoint> bridged, out _))
+                        sections, sectionIdx, out List<TrajectoryPoint> bridged, out _, playbackUT))
                     sectionFrames = bridged;
                 return TryResolveSurfaceAttitudeForTrace(
                     sectionFrames, playbackUT, shiftSeconds, turnBack, "surface", out expected, out rotRef);

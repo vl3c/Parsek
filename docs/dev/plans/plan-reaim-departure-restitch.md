@@ -1,5 +1,9 @@
 # Plan: the departure restitch of looped interplanetary missions (track S, step S3)
 
+Status 2026-12-24: for a start straight from the ground the wait at the edge is replaced by the launch hour itself
+(`plan-reaim-moon-launch.md` section 19); this plan still holds for the starts that section names as keeping whole days,
+and for flights that start in orbit.
+
 Status 2026-12-22: BUILT, steps P1 to P5, and switched ON (`OrbitDepartureTurn.DepartureTurnSwitch`);
 the proving lanes of P6 are written, not flown on a build with the turn. Where the arrival turns too, the Sun leg may also bend in
 mid-course (step S8's T5, `plan-reaim-transfer-plane.md` section 5): sections 2 and 5 measure the turn
@@ -240,7 +244,7 @@ order: `no-transfer-member`, `not-heliocentric`, `solar-park`, `launch-moon`, `l
 | Launch from a moon | aimed by its own launch timing (`Reaim/MoonLaunchTiming.cs`: each window's copy leaves when the moon is back in place, one launch per window), with no launch hold and no early second copy; declined here, `launch-moon` | belongs to S5, `plan-reaim-moon-launch.md` |
 | Moon-to-moon loops | declined, `not-heliocentric` | owner ruling: no per-leg solve inside moon systems |
 | Mission whose recordings never touch the launch planet's air or ground (its selection starts in orbit) | turned where it stands since 2026-12-23 (`DepartureTurnInPlace`; declined before, `launch-orbit-only`) | its burn points are drawn where they were in space (the loop turn-back) and take the same turn, so nothing depends on the planet's day: no early launch, no wait, no coast needed before the exit. Older loops and routes keep their launch times and the wait before the exit |
-| Launch planet that does not turn, or whose day is over 100,000 s and longer than the coast out to the exit (`LongestLaunchDay`, 2026-12-24) | declined, `launch-day` | Moho's day is 1.21 million s: up to 14 days standing at the SOI edge. Kerbin, Duna and Eve pass, and Outer Planets' Plock (a day of 106,310 s, four days out) |
+| Launch planet that does not turn, or whose day is over 100,000 s and longer than the coast out to the exit (`LongestLaunchDay`, 2026-12-24) | declined, `launch-day` | Moho's day is 1.21 million s: up to 56 Kerbin days standing at the SOI edge. A loop or route from the ground there makes the launch time the turn instead (`Reaim/GroundLaunch.cs`, `plan-reaim-moon-launch.md` 19, 2026-12-24). Kerbin, Duna and Eve pass, and Outer Planets' Plock (a day of 106,310 s, four days out) |
 | Something falls on past the loop's span | declined, `fall-past-span` | trap 3 of section 3: its separate falling copies need uniform cycles |
 | Live loop anchor, Drop alignment | `loop-anchor` declines; Drop alignment turns | Drop concerns the target's rotation, not the launch |
 

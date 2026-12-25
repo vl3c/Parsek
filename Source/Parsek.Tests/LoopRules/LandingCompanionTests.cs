@@ -18,7 +18,7 @@ namespace Parsek.Tests.LoopRules
     public class LandingCompanionTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
-        private const uint MatePid = 2710599000u;
+        internal const uint MatePid = 2710599000u;
 
         private readonly ITestOutputHelper output;
         private readonly LoopWorld world;
@@ -324,7 +324,12 @@ namespace Parsek.Tests.LoopRules
         {
             ForgedFlight f = Make(name);
             double down = f.Pieces.Last().StartUT + 5.0;
-            LetGo(f, down);
+            // A recording starts on a sample, and the ghost is not shown before its first one. It stands where the ship stands.
+            Recording mate = LetGo(f, down)[0];
+            TrajectoryPoint stands = f.Committed.Where(r => r != mate).SelectMany(r => r.Points).Where(p => p.ut <= down).OrderBy(p => p.ut).Last();
+            stands.ut = down;
+            mate.Points.Insert(0, stands);
+            mate.TrackSections[0].frames.Insert(0, stands);
             LoopFlight l = Looped(f);
             Holds(l, 2, Over(down, down + 15.0, 3));
         }
@@ -408,7 +413,7 @@ namespace Parsek.Tests.LoopRules
             StayInOrbit(f, ship, park.EndUT - 60.0);
             Recording waiting = ship.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId));
             Dock(f, waiting, lander, meet);
-            CloseIn(lander.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId)), waiting, meet - 300.0, meet);
+            CloseIn(world, lander.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId)), waiting, meet - 300.0, meet);
             LoopFlight l = Looped(f);
             Assert.True(l.Unit.ReaimPlan.Value.LandingTurnEligible, l.Unit.ReaimPlan.Value.LandingTurnDecline);
 
@@ -425,10 +430,10 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The lander closes in from 300 m to 10 m.
-        private static double Ahead(double ut, double meet) => 10.0 + 290.0 * (meet - ut) / 300.0;
+        internal static double Ahead(double ut, double meet) => 10.0 + 290.0 * (meet - ut) / 300.0;
 
         // The row's last part, from "from" on, as the recorder writes it beside a ship on its orbit.
-        private void CloseIn(Recording row, Recording anchor, double from, double to)
+        internal static void CloseIn(LoopWorld world, Recording row, Recording anchor, double from, double to)
         {
             Until(row, from);
             row.ExplicitEndUT = to;

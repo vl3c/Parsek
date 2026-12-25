@@ -1,3 +1,5 @@
+using System;
+
 namespace Parsek.Reaim
 {
     internal static partial class OrbitDepartureTurn
@@ -21,7 +23,8 @@ namespace Parsek.Reaim
             one.FoldUT = double.NaN;
             one.DepartDeg = one.Turned ? OrbitArrivalTurn.LatitudeGap(one.V1 - i.LaunchVel, i.ExitVel) : double.NaN;
             one.ArriveDeg = one.Turned && one.ArrivalTurned
-                ? OrbitArrivalTurn.LatitudeGap(one.V2 - i.TargetVel, i.EntryVel)
+                ? OrbitArrivalTurn.LatitudeGap(one.V2 - i.TargetVel, i.ArrivalAxis == Vector3d.zero ? i.EntryVel
+                    : OrbitArrivalTurn.RotateAbout(i.ArrivalAxis, i.EntryVel, one.ArrivePsiDeg))
                 : double.NaN;
             if (!i.ArrivalMayTurn || one.Reason == ReasonExitState || i.Solver == null)
                 return one;
@@ -40,8 +43,8 @@ namespace Parsek.Reaim
             {
                 Mu = i.Mu, R1 = i.LaunchPos, LaunchVelocity = i.LaunchVel, DepartureUT = i.DepartureUT,
                 TofSeconds = i.TofSeconds, Prograde = i.Prograde, TargetPos = i.TargetPos, TargetVel = i.TargetVel,
-                EntryPos = i.EntryPos, EntryVel = i.EntryVel, TargetPositionAtUT = i.TargetPositionAtUT,
-                Solver = i.Solver, ExitVel = i.ExitVel, Fold = i.Fold,
+                EntryPos = i.EntryPos, EntryVel = i.EntryVel, ArrivalAxis = i.ArrivalAxis, TargetPositionAtUT = i.TargetPositionAtUT,
+                Solver = i.Solver, ExitVel = i.ExitVel, Fold = i.Fold, LatestFoldSeconds = i.LatestFoldSeconds, MayLeave = i.MayLeave,
                 TurnDeparture = true, ExitFixed = i.ExitFixed, FixedPsiDeg = i.ArriveFixedPsiDeg, ExitPos = i.ExitPos, LaunchPositionAtUT = i.LaunchPositionAtUT,
             };
             if (!OrbitArrivalTurn.TryFold(shell, default(OrbitArrivalTurn.ShellResult),
@@ -79,6 +82,17 @@ namespace Parsek.Reaim
             r.ArriveDeg = f.ArriveDeg;
             r.DepartDeg = f.DepartDeg;
             return r;
+        }
+
+        /// <summary>How much the ship of a turned window changes course where the drawn pieces meet: at the edge it
+        /// leaves by, at the fold, and at the edge it comes in by, m/s. Pure.</summary>
+        internal static double BendMetersPerSecond(in Inputs i, in Result r)
+        {
+            Vector3d leaves = r.V1 - i.LaunchVel - OrbitArrivalTurn.RotateAboutPole(i.ExitVel, r.DepartPsiDeg);
+            Vector3d comesIn = r.V2 - i.TargetVel
+                - OrbitArrivalTurn.RotateAboutPole(i.EntryVel, r.ArrivalTurned ? r.ArrivePsiDeg : 0.0);
+            double fold = r.Folded ? 2.0 * r.HingeVelOut.magnitude * Math.Sin(r.MidDeg * Math.PI / 360.0) : 0.0;
+            return leaves.magnitude + fold + comesIn.magnitude;
         }
     }
 }

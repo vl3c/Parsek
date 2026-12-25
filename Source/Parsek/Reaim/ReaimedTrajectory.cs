@@ -53,7 +53,9 @@ namespace Parsek.Reaim
     // own the same way (todo REAIM-MAP-LEG-TURN-LEFTOVERS): nothing waits there, so those samples take the
     // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). A flight aimed from its burn round
     // the Sun (KeptFirstLeg) names its own although its arrival did not turn: it never re-times the capture.
-    // No other window (declined, faithful, a re-timed capture) names any.
+    // Every other window whose arrival did not turn names those of every body but the one its path round the Sun
+    // goes round, and is placed on them where the ground stands as recorded or the flight only goes round the body
+    // (SamplesJoinRecordedOrbits). A window with a re-timed capture or a re-stitched arrival names none.
     //
     // ATTITUDE: such a window also names its recorded attitude (AttitudeWindowOf). The coast attitude plan
     // reads which end leads, and how the ship is held through the samples the window does not draw (the
@@ -77,6 +79,9 @@ namespace Parsek.Reaim
         /// <summary>The bodies of a landing-turned window whose recorded post-arrival Absolute sections the
         /// window names; none on every other window.</summary>
         internal readonly TurnedBodies LandingTurnBodies;
+        /// <summary>True for a window whose arrival did not turn: the samples it names are drawn only where they
+        /// stand on the recorded orbits (<see cref="LoopTurnBack.StandsWhereItWasInSpace"/>).</summary>
+        internal bool SamplesJoinRecordedOrbits => LandingTurnBodies.AllBut != null;
         // The recorded SOI arrival they start from.
         private readonly double landingTurnArrivalUT;
         // The recorded SOI exit when the wrapped recording has data before it (NaN otherwise), and
@@ -160,6 +165,15 @@ namespace Parsek.Reaim
             this.arrivalTurnDeg = arrivalTurnDeg;
             this.arrivalTurnBodies = arrivalTurnBodies;
             this.inner = inner;
+            if (inner != null && arrivalTurnDeg != 0.0 && arrivalTurnBodies.Axis != null
+                && arrivalTurnBodies.Covers(inner.TerminalOrbitBody))
+            {
+                terminalInclination = inner.TerminalOrbitInclination;
+                terminalLan = inner.TerminalOrbitLAN;
+                terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
+                arrivalTurnBodies.Axis.Turn(arrivalTurnBodies.DegreesOn(inner.TerminalOrbitBody, arrivalTurnDeg), inner.TerminalOrbitBody)
+                    .TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
+            }
             this.segments = assembledSegments ?? new List<OrbitSegment>();
             this.partEventsOverride = retimedPartEvents;
             if (this.segments.Count > 0)
@@ -257,7 +271,37 @@ namespace Parsek.Reaim
         /// orbit the draw and the position read also shift them (<see cref="LaunchCutClock"/>). Pure.
         /// </summary>
         internal static IPlaybackTrajectory DrawnSourceAt(IPlaybackTrajectory traj, double ut)
-            => traj is ReaimedTrajectory window && window.DrawsRecordedLaunchAt(ut) ? window.asFlown ?? window.inner : traj;
+            => traj is ReaimedTrajectory window && (window.DrawsRecordedLaunchAt(ut) || window.IsBesideAVesselAt(ut))
+                ? window.asFlown ?? window.inner : traj;
+
+        /// <summary>Two Relative sections of one approach, and the last one and its dock, may lie this far apart
+        /// (<see cref="LoopStationAnchor.RunGapToleranceSeconds"/>).</summary>
+        private const double BesideGapSeconds = LoopStationAnchor.RunGapToleranceSeconds;
+
+        /// <summary>True where a window with a turned arrival is flown beside another vessel round its target (an
+        /// approach, a dock): such a stretch is recorded relative to that vessel, so it is drawn from the
+        /// recording, with the turn the ship's other samples there take. Pure.</summary>
+        internal bool IsBesideAVesselAt(double ut)
+        {
+            if (hasSamples || LandingTurnBodies.IsNone || !(ut >= landingTurnArrivalUT) || inner?.TrackSections == null)
+                return false;
+            List<TrackSection> sections = inner.TrackSections;
+            int s = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            for (int i = sections.Count - 1; s < 0 && i >= 0; i--)
+                if (sections[i].endUT <= ut && ut - sections[i].endUT <= BesideGapSeconds)
+                    s = i;
+            if (s < 0 || !IsBesideAVessel(sections[s]))
+                return false;
+            foreach (OrbitSegment segment in segments)
+                if (ut >= segment.startUT && ut < segment.endUT)
+                    return false;
+            return true;
+        }
+
+        private bool IsBesideAVessel(TrackSection section)
+            => section.referenceFrame == ReferenceFrame.Relative && section.startUT >= landingTurnArrivalUT - 1.0
+                && section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0
+                && section.bodyFixedFrames[0].bodyName == LandingTurnBodies.Planet;
 
         /// <summary>The recorded trajectory whose samples <paramref name="traj"/> is drawn from somewhere, null when it
         /// has only its own. Pure.</summary>
@@ -347,7 +391,8 @@ namespace Parsek.Reaim
         /// The index, in <see cref="Inner"/>'s own <c>TrackSections</c>, of the section covering
         /// <paramref name="ut"/> when this is a landing-turned window and that section is one it
         /// names (<see cref="IsLandingTurnSection"/>); the section lookup is the plain recording's
-        /// (<see cref="TrajectoryMath.FindTrackSectionForUT"/>). False on every other window and
+        /// (<see cref="TrajectoryMath.FindTrackSectionForUT"/>), and a hole too short for a coast bridge belongs
+        /// to the section before it, whose samples reach on to the next. False on every other window and
         /// wherever the covering section is not named. Pure.
         /// </summary>
         internal bool TryFindLandingTurnSection(double ut, out int innerSectionIndex)
@@ -357,10 +402,21 @@ namespace Parsek.Reaim
                 return false;
             List<TrackSection> sections = inner.TrackSections;
             int idx = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            if (idx < 0)
+                idx = SectionBeforeShortHole(sections, ut);
             if (idx < 0 || !IsLandingTurnSection(sections[idx], LandingTurnBodies, landingTurnArrivalUT))
                 return false;
             innerSectionIndex = idx;
             return true;
+        }
+
+        // The window has no flat points to draw across the hole, as a plain recording does.
+        private static int SectionBeforeShortHole(List<TrackSection> sections, double ut)
+        {
+            for (int i = 0; sections != null && i + 1 < sections.Count; i++)
+                if (ut >= sections[i].endUT && ut < sections[i + 1].startUT)
+                    return sections[i + 1].startUT - sections[i].endUT < UnrecordedCoastBridge.MinHoleSeconds ? i : -1;
+            return -1;
         }
 
         /// <summary>

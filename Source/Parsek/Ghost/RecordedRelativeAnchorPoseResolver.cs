@@ -174,7 +174,7 @@ namespace Parsek
                 // live station rather than its recorded Mun position. The delegate
                 // is FLIGHT/MAP/TS-safe and guid-gated; null headless.
                 tryResolveLiveLaunchMatchedAnchorPose:
-                    ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                    ParsekFlight.LiveLaunchMatchedAnchorFor(focusRecording.RecordingId),
                 coastArcBodies: CoastArcBodies);
             return true;
         }
@@ -254,7 +254,7 @@ namespace Parsek
             // recording id for map/KSC diagnostics. ERS filtering would hide
             // NotCommitted active Re-Fly attempts, which are valid focus or
             // anchor records during the session.
-            IReadOnlyList<Recording> committedRecordings = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committedRecordings = PlaybackRows.All;
             if (committedRecordings != null)
             {
                 for (int i = 0; i < committedRecordings.Count; i++)

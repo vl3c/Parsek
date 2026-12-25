@@ -1,0 +1,9 @@
+# Loops land on Gilly and Minmus; every launch of a re-aimed loop has room
+
+FFL-21 (todo REAIM-LANDING-ARRIVAL-TURN, PR 3682) loops a made-up flight straight down to Gilly, a moon that turns by itself, for three launches: both edges and the landing place. Green on its first flight, `2026-12-24_1419`, and again on the version joined with main and PR 3677, `2026-12-24_1533` (39d41c5aa, 332 s; the largest step at an edge 0.0031 of the 0.0050 allowed).
+
+LP-10 (Gilly) and LP-5 (Bop) move their stops: launch 0 of LP-10 no longer jumps at Eve's edge and arrives 79 hours later, its edge there is read too, launch 1 comes 90 s earlier; launch 1 of LP-5 comes 633 s later at Jool and launch 2 27 s earlier. Both flew green on it: LP-10 `2026-12-24_1426`, LP-5 `2026-12-24_1433`. LP-13 (PR 3677) stays green on the joined version, `2026-12-24_1539`.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| FFL-21-kerbin-gilly-landing | operator (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-gilly-direct-landing`; LIVE-PROVEN 2026-12-24; tag `flown`) | **PINS RE-TIMED 2026-12-24, RE-FLIGHT OWED** (each window's own path, rule G7, and no wait at the edge when leaving): launch 0 is UT 26623541.0, launch 1 41225339.2, launch 2 55503629.2. Launches 1 and 2 arrive later, launch 0 waits 55 hours at Eve's edge for Gilly (its later path bends too steeply). The stop before Kerbin's edge no longer stands in the wait there; the checks are the same. **LIVE-PROVEN 2026-12-24: `2026-12-24_1419` PASS** (9185b752a, first flight, 333 s, six edges clean). A made-up flight from the pad straight down to Gilly, looped for three launches: the edges of Kerbin and Eve clean, and a far watch beside the ship onto its landing place on a moon that turns by itself. | D9 fast-forward; D11 reaim-lambert; D14 kerbin, eve, gilly, scene-flight, sandbox |

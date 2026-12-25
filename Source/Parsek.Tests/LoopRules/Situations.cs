@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -172,7 +173,10 @@ namespace Parsek.Tests.LoopRules
             for (int n = 1; n < audit.Events.Count; n++)
             {
                 LoopEvent a = audit.Events[n - 1], b = audit.Events[n];
-                if (a.Kind == LoopEventKind.Dock && b.Kind == LoopEventKind.Undock || a.Kind == LoopEventKind.Landing && b.Kind == LoopEventKind.Liftoff)
+                int dock = b.Kind == LoopEventKind.Undock ? RuleAudit.DockBefore(audit.Events, n) : -1;
+                if (dock >= 0)
+                    longest = Math.Max(longest, b.UT - audit.Events[dock].UT);
+                if (a.Kind == LoopEventKind.Landing && b.Kind == LoopEventKind.Liftoff)
                     longest = Math.Max(longest, b.UT - a.UT);
                 // The orbit the flight ends in is no wait.
                 if (b.Kind != LoopEventKind.End)
@@ -183,12 +187,20 @@ namespace Parsek.Tests.LoopRules
             return longest > 0.5 * (line[line.Count - 1].To - line[0].From);
         }
 
-        // The target's day, or the way round it of the one moon the flight goes to.
+        // The target's day, or the way round it of the moon the flight goes to, the slowest one of several.
         private static double ComesRoundIn(LoopFlight f, AuditResult audit, string body)
         {
+            double day = Math.Abs(f.World[body].rotationPeriod);
+            // "When the station and the landing place are both in place": looked for in up to 24 hours.
+            if (audit.Events.Any(e => e.Body == body && e.Kind == LoopEventKind.Dock && !e.OnGround)
+                && audit.Events.Any(e => e.Body == body && e.Kind == LoopEventKind.Landing))
+                return Math.Max(day, Reaim.LandingTurnHold.SlowTargetDaySeconds);
             List<string> moons = audit.Events.Select(e => e.Body).Where(b => b != null && f.World.ParentOf(b) == body).Distinct().ToList();
-            return moons.Count == 1 ? f.World.Bodies.OrbitPeriod(moons[0]) : Math.Abs(f.World[body].rotationPeriod);
+            return moons.Count > 0 ? moons.Max(m => f.World.Bodies.OrbitPeriod(m)) : day;
         }
+
+        /// <summary>Ends the line of a part left out that is the last of the way to a station.</summary>
+        internal const string UpToTheDock = ", up to the dock";
 
         /// <summary>Every rule the launches break, one line each with the worst launch.</summary>
         internal static List<RuleBreak> Judge(LoopFlight f, AuditResult audit)
@@ -231,7 +243,8 @@ namespace Parsek.Tests.LoopRules
                 if (l.OutOfOrder)
                     Break(LoopRule.Parts, PartSeconds, string.Format(ic, "launch {0} goes back in the recording", l.Cycle));
                 foreach (var m in l.Missing.Where(m => m.To - m.From > PartSeconds))
-                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}", l.Cycle, m.To - m.From, m.From));
+                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}{3}", l.Cycle, m.To - m.From, m.From,
+                        audit.Rows.Any(r => r.Event.Kind == LoopEventKind.Dock && Math.Abs(r.Event.UT - m.To) < 1.0) ? UpToTheDock : ""));
                 foreach (var m in l.Unplaced.Where(m => m.To - m.From > PartSeconds))
                     Break(LoopRule.Seen, 1, string.Format(ic, "launch {0} has no place for {1:F1} s from {2:F1}: {3}", l.Cycle, m.To - m.From, m.From, m.Why));
                 if (l.WorstJumpMeters > JumpMeters)
@@ -248,18 +261,33 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.Ground:
                     case WaitWhere.Docked:
-                        double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds;
+                        // On its way from one station by the ground to another it stands until that one comes.
+                        if (w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch)
+                            break;
+                        double most = Math.Max(f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds, NextPass(f, audit, w));
+                        // A ship that came from another planet stands there, or stays docked, until the way on to the next one is open.
+                        if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
+                            && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
+                            break;
+                        // "Stays docked there until the moon is in reach, at most one lap of the moon."
+                        LoopEvent undock = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Undock && e.UT > w.ReplayUT);
+                        if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked
+                            && docked.LeaveUT > w.ReplayUT && docked.LeaveUT <= undock.UT + 1.0)
+                            most = (f.Unit.ReaimPlan.Value.NextStation is Reaim.StationMetNext next
+                                ? ComesByAgainIn(f, undock, audit.Events.First(e => e.Kind == LoopEventKind.Dock && e.StationPid == next.Pid)) : ComesRoundIn(f, audit, w.Body)) + undock.UT - w.ReplayUT;
                         if (w.Seconds > most + 1.0)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.Orbit:
-                        if (w.Seconds > Lap(f, w) * 1.01)
+                        // "Goes on round that orbit until the moon is in reach, at most one lap of the moon": that one orbit only.
+                        if (w.Seconds > (WaitsForTheMoon(f, w) ? ComesRoundIn(f, audit, w.Body) : Lap(f, w) * 1.01))
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.FlyingOn:
                         // "An arrival up to one day of the target later, never earlier": the way round the Sun takes that much
-                        // longer. For a flight to one of its moons the place that has to come round is the moon.
-                        if (w.Leaving || w.Seconds > ComesRoundIn(f, audit, w.EdgeBody) + StopSeconds)
+                        // longer. For a flight to one of its moons the place that has to come round is the moon. Before that,
+                        // the window's own path takes up to a fifth longer than the recorded flight, or what its cost asks for.
+                        if (w.Leaving || w.Seconds > LongerWay(f, w) + ComesRoundIn(f, audit, w.EdgeBody) + StopSeconds)
                             Break(LoopRule.EdgeWait, w.Seconds, wait);
                         break;
                     case WaitWhere.Elsewhere:
@@ -283,13 +311,18 @@ namespace Parsek.Tests.LoopRules
             return breaks;
         }
 
+        private static bool CameFromAPlanet(LoopFlight f, AuditResult audit, AuditWait w)
+            => audit.Events.Any(e => e.Kind == LoopEventKind.Edge && e.Entering && e.UT < w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root);
+
         // "More stays only where a landing, a dock or a launch window needs it": what comes next after a wait needs at most one
-        // round of the clocks that have to come round for it. A window to another planet is what a landed ship waits for as
-        // long as it takes, and what the launch before a parking orbit was timed to already.
+        // round of the clocks that have to come round for it. A window to another planet is what a landed ship, and one that
+        // came there from another planet, waits for as long as it takes, and what the launch before a parking orbit was timed
+        // to already.
         private static double Need(LoopFlight f, AuditResult audit, AuditWait w)
         {
             LoopWorld world = f.World;
             double need = 0.0;
+            bool cameThere = CameFromAPlanet(f, audit, w);
             foreach (LoopEvent e in audit.Events.Where(e => e.UT > w.ReplayUT + 0.5))
                 switch (e.Kind)
                 {
@@ -308,23 +341,61 @@ namespace Parsek.Tests.LoopRules
                         if (world.ParentOf(e.Body) != world.Root)
                             need += Period(world, world.Row(e.Body).Sma, world.ParentOf(e.Body));
                         else
-                            return w.Where == WaitWhere.Landed ? double.PositiveInfinity : need + Math.Abs(world[w.Body].rotationPeriod);
+                            return w.Where == WaitWhere.Landed || cameThere ? double.PositiveInfinity : need + Math.Abs(world[w.Body].rotationPeriod);
                         break;
                 }
             // The orbit a flight ends in is no wait.
             return need > 0.0 ? need : double.PositiveInfinity;
         }
 
+        // "The docked wait: about one lap": a ship that came up from the ground and leaves for another planet docks when the
+        // station passes over its launch site, once a lap as the turning ground sees it, and leaves when the window is there.
+        private static double NextPass(LoopFlight f, AuditResult audit, AuditWait w)
+        {
+            LoopEvent next = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Edge ? e.UT > w.ReplayUT + 1.0 : false);
+            if (w.Where != WaitWhere.Docked || next == null || next.Kind != LoopEventKind.Edge || next.Body != w.Body
+                || f.World.ParentOf(w.Body) != f.World.Root || audit.Events[0].Kind != LoopEventKind.Liftoff || audit.Events[0].Body != w.Body)
+                return 0.0;
+            return 1.0 / Math.Abs(1.0 / Lap(f, w) - 1.0 / f.World[w.Body].rotationPeriod) + StopSeconds;
+        }
+
+        // "Waits docked until the next station is in place": once in the time one of the two gains a lap on the other. A
+        // stretched one swings ahead and back meanwhile, by less than a lap of it; and from a tilted one there is no way on
+        // about half a round from where it stood, so that the ship then waits for the next time.
+        private static double ComesByAgainIn(LoopFlight f, LoopEvent undock, LoopEvent next)
+        {
+            double Of(LoopEvent e) => f.World.TryFindStation(e.StationPid, e.StationGuid, out uint pid)
+                ? Period(f.World, f.World.StationOrbit(pid).semiMajorAxis, e.Body) : 0.0;
+            bool tilted = f.World.TryFindStation(undock.StationPid, undock.StationGuid, out uint first) && f.World.StationOrbit(first).inclination > 0.1;
+            return (tilted ? 2.0 : 1.0) / Math.Abs(1.0 / Of(undock) - 1.0 / Of(next)) + Of(next);
+        }
+
         private static double Period(LoopWorld world, double sma, string body)
             => 2.0 * Math.PI * Math.Sqrt(Math.Pow(sma, 3) / world[body].gravParameter);
+
+        private static bool WaitsForTheMoon(LoopFlight f, AuditWait w)
+            => f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim aim && Math.Abs(w.ReplayUT - aim.LeaveUT) < 5.0;
+
+        // G7: how much longer than recorded the launch may fly between two planets.
+        private static double LongerWay(LoopFlight f, AuditWait w)
+        {
+            WindowPaths paths = f.Unit.ReaimSchedule?.Paths;
+            if (paths == null || w.EdgeBody != f.Unit.ReaimPlan.Value.TargetBody)
+                return 0.0;
+            WindowPath path = paths.At(w.Launch);
+            return path.Kind == WindowPathKind.NearTheRecordedTime
+                ? 0.2 * f.Unit.ReaimSchedule.Value.TofSeconds : path.FlightTimeChangeSeconds;
+        }
 
         // One lap of the orbit the ship waits in.
         private static double Lap(LoopFlight f, AuditWait w)
         {
             foreach (Recording r in f.Unit.MemberIndices.Select(i => f.Committed[i]))
                 foreach (OrbitSegment s in r.OrbitSegments ?? new List<OrbitSegment>())
-                    if (s.bodyName == w.Body && w.ReplayUT >= s.startUT - 60.0 && w.ReplayUT <= s.endUT + 60.0 && s.eccentricity < 1.0)
-                        return Period(f.World, s.semiMajorAxis, s.bodyName);
+                    if (s.bodyName == w.Body && w.ReplayUT >= s.startUT - 60.0 && w.ReplayUT <= s.endUT + 60.0)
+                        // An open path has no lap: "the flight time stays within 20% of the flown one".
+                        return s.eccentricity < 1.0 ? Period(f.World, s.semiMajorAxis, s.bodyName)
+                            : OwnerAnswers.FlightTimeShare * r.OrbitSegments.Where(x => x.bodyName == w.Body).Sum(x => x.endUT - x.startUT);
             return StopSeconds;
         }
     }

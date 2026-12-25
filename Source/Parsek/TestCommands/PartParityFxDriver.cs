@@ -121,7 +121,7 @@ namespace Parsek.TestCommands
                 if (k.FxOption.Family == PartParityFxRules.FamilyLight) lamp = true;
             if (lamp)
                 foreach (Light l in e.Info.partPrefab.GetComponentsInChildren<Light>(true))
-                    facts.LightTypes.Add(l.type.ToString());
+                    if (PartParityFxRules.CanLightThePlate(l.range)) facts.LightTypes.Add(l.type.ToString());
             ModuleAnimateHeat heat = e.Info.partPrefab.FindModuleImplementing<ModuleAnimateHeat>();
             if (heat != null && !string.IsNullOrEmpty(heat.animName))
             {
@@ -225,14 +225,22 @@ namespace Parsek.TestCommands
                     if (primary != null)
                         mn.SetValue("runningPrimary", string.Equals(o.EngineId, primary, StringComparison.Ordinal) ? "True" : "False", true);
                 }
+                PartParityFxEngineCharge.AuthorModule(info.partConfig, modName, mn);
             });
+            bool chosen = o.Family == PartParityFxRules.FamilyPlume
+                && PartParityFxEngineCharge.AuthorEngineChoice(info.partConfig, subject, o.RecorderKeyIndex);
+            List<string> fuels = PartParityFxEngineCharge.ReactorFuels(info.partConfig);
+            foreach (string fuel in fuels)
+                PartParityStateDriver.AddResource(subject, fuel, PartParityFxEngineCharge.FuelAmount);
             PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             Orbit src = anchor.orbit;
             var placeholder = new Orbit(src.inclination, src.eccentricity, src.semiMajorAxis, src.LAN,
                 src.argumentOfPeriapsis, src.meanAnomalyAtEpoch, src.epoch, src.referenceBody);
             ParsekLog.Verbose(Tag, $"case {wc.CaseId}: authored FX vessel part={info.name} family={o.Family} state={o.State} " +
                 $"module={o.Module} midx={o.ModuleIndex.ToString(Ic)} engineId={o.EngineId ?? "-"} multiMode={(o.MultiMode ? "true" : "false")} " +
-                $"throttle%={(o.MainThrottle ? "main" : PartParityFxRules.IndependentThrottlePercentageFor(o).ToString(Ic))} primaryId={primary ?? "-"}");
+                $"throttle%={(o.MainThrottle ? "main" : PartParityFxRules.IndependentThrottlePercentageFor(o).ToString(Ic))} primaryId={primary ?? "-"} " +
+                $"prepared={(PartParityFxEngineCharge.Applies(info.partConfig) ? "true" : "false")} fuels={(fuels.Count > 0 ? string.Join(",", fuels.ToArray()) : "-")} " +
+                $"engineChoice={(chosen ? o.RecorderKeyIndex.ToString(Ic) : "-")}");
             return ProtoVessel.CreateVesselNode(PartParityCaseRules.VesselName(wc.CaseId), VesselType.Probe, placeholder, 0, new[] { subject });
         }
 

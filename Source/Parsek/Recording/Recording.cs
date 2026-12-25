@@ -330,7 +330,7 @@ namespace Parsek
         private bool IsHiddenByGhostRule()
         {
             Func<Recording, bool> rule = GhostHiddenRule;
-            return rule != null && rule(this);
+            return rule != null && rule(ShipRowOf ?? this);
         }
         public bool Hidden;                  // true = hidden from recordings list (unless Show Hidden is on)
 
@@ -615,6 +615,9 @@ namespace Parsek
         internal List<RouteConnectionWindow> RouteConnectionWindows;
         internal RouteOriginProof RouteOriginProof;
 
+        /// <summary>Root part id of the vessel the flight started docked to, 0 when it did not.</summary>
+        internal uint StartDockedOriginRootPartUId => RouteOriginProof?.StartDockedOriginRootPartUId ?? 0u;
+
         // The game's own delta-v readout at launch, burns, staging, separations and the end
         // (design-mission-profile.md section 8.1), in UT order; null = none (an old flight,
         // a background-only recording, or the stock Delta-V calculation off). Display data
@@ -630,6 +633,13 @@ namespace Parsek
         // straight into the tree recording; saved as the optional SCIENCE_DATA metadata node
         // (ScienceDataMoveCodec).
         internal List<ScienceDataMove> ScienceDataMoves;
+
+        // Who sat in which seat, one entry per change, in UT order; null = none (an old flight, or
+        // never a crew). Read by the cabin view of a watched ship alone (owner ruling 2026-12-24):
+        // playback, the idle-visit check, the trims, the spawn at the end and the ledger never read
+        // it. The crew seating tracker writes it straight into the tree recording; saved as the
+        // optional CREW_SEATS metadata node (CrewSeatingCodec).
+        internal List<CrewSeating> CrewSeatings;
 
         // Full-run transport-scoped cargo manifest (M2 / plan D3). null = no
         // data (pre-M2 recording, BG-voided leg, or optimizer-split half) -
@@ -1458,6 +1468,7 @@ namespace Parsek
                 ? new List<DeltaVSnapshot>(source.DeltaVSnapshots)
                 : null;
             ScienceDataMoves = ScienceDataMoveList.Copy(source.ScienceDataMoves);
+            CrewSeatings = CrewSeatingList.Copy(source.CrewSeatings);
             // The foreign anchors name the pids the copied track sections carry.
             // Value-type entries: a new list is an independent copy (empty -> null, as the codec reads it).
             ForeignAnchors = source.ForeignAnchors != null && source.ForeignAnchors.Count > 0
@@ -1640,6 +1651,64 @@ namespace Parsek
             view.TrackSections = trackSections ?? new List<TrackSection>();
             view.CachedStats = null;
             view.CachedStatsPointCount = 0;
+            return view;
+        }
+
+        /// <summary>The recording this one is a further ship's row of (<see cref="PlaybackRows"/>); null on
+        /// every recording. A row is drawn and nothing else: never spawned, saved or recorded into.</summary>
+        [NonSerialized] internal Recording ShipRowOf;
+
+        /// <summary>
+        /// The row ship <paramref name="ship"/> of this flight is drawn by: this recording's own data under
+        /// the ship's ids. Its anchors keep the recorded ids, because an anchor's recorded path is the same
+        /// for every ship.
+        /// </summary>
+        internal Recording CreateShipRow(int ship)
+        {
+            var row = (Recording)MemberwiseClone();
+            row.ShipRowOf = this;
+            row.RecordingId = ShipRowId.Of(RecordingId, ship);
+            row.ChainId = ShipRowId.Of(ChainId, ship);
+            row.ParentRecordingId = ShipRowId.Of(ParentRecordingId, ship);
+            row.LoopPlayback = false;
+            row.LoopSyncParentIdx = -1;
+            row.FilesDirty = false;
+            return row;
+        }
+
+        /// <summary>Takes over what changes on a recording without the committed list changing: its tick
+        /// boxes, its name and data loaded later.</summary>
+        internal void TakeLiveStateFrom(Recording recorded)
+        {
+            PlaybackEnabled = recorded.PlaybackEnabled;
+            Hidden = recorded.Hidden;
+            VesselName = recorded.VesselName;
+            Points = recorded.Points;
+            OrbitSegments = recorded.OrbitSegments;
+            TrackSections = recorded.TrackSections;
+            PartEvents = recorded.PartEvents;
+            VesselSnapshot = recorded.VesselSnapshot;
+            GhostVisualSnapshot = recorded.GhostVisualSnapshot;
+        }
+
+        /// <summary>Not 0 on a <see cref="CreateReadViewWithPath"/> view: names the path it holds, so that
+        /// whoever keeps something made from the samples can tell two views apart.</summary>
+        [NonSerialized] internal long ViewPathKey;
+
+        /// <summary>
+        /// <see cref="CreateReadViewWithTrackSections"/> with the samples and orbits of another path as well: what a
+        /// launch flies that is aimed again (<see cref="IAimedLaunch"/>). <paramref name="bridges"/> is kept
+        /// by the owner of the path, which outlives the view.
+        /// </summary>
+        internal Recording CreateReadViewWithPath(
+            List<TrajectoryPoint> points, List<OrbitSegment> segments, List<TrackSection> trackSections,
+            UnrecordedCoastBridgeCache bridges, long pathKey)
+        {
+            Recording view = CreateReadViewWithTrackSections(trackSections);
+            view.Points = points;
+            view.OrbitSegments = segments;
+            view.CoastBridgeCache = bridges;
+            view.ViewPathKey = pathKey;
             return view;
         }
 

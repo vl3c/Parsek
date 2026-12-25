@@ -235,7 +235,7 @@ line and then the seam's `[TestCommands] recv id=` receipt, or any seam response
 and kills the process tree when the log has not grown for 90 s
 (`hlib.BOOT_STALL_NO_GROWTH_SECONDS`) or MAINMENU has not appeared within 240 s
 (`hlib.BOOT_MAINMENU_DEADLINE_SECONDS`; 600 s on `modded-bluedog`, whose 2.6 GB of
-textures are not measured yet, `BOOT_MAINMENU_DEADLINE_BY_PROFILE`). Between MAINMENU and the receipt only the
+textures are not measured yet, and on `stock-nofixes`, which boots without the fast loader; `BOOT_MAINMENU_DEADLINE_BY_PROFILE`). Between MAINMENU and the receipt only the
 90 s no-growth rule applies (rule `no-seam-receipt`): VB-1 `2026-10-09_0755` went
 silent 0.5 s after MAINMENU, the seam never received LoadGame, and the run waited
 out 660 s as a non-retried KILLED. The attempt is `INVALID(boot-hang)`, an
@@ -1754,7 +1754,9 @@ copies flying. One, two and three copies all ran at full speed (no slowdown),
 three with 1.7 GB of RAM free; RAM is the limit. So: 2 copies while the owner
 uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 0.7 GB on disk (Squad and SquadExpansion
 are junctions to the dev install, and the 3.7 GB of Unity asset files in `KSP_x64_Data` are hard links
-to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files").
+to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files"). A copy with a
+junction or hard link that leads out of the umbrella is refused, by provisioning and by `run.py`
+(same doc, "No copy leads out of the umbrella").
 
 **Disk floor.** `run.py` refuses a lane `INVALID(disk-floor)` before staging or booting KSP when the disk
 that holds the instance has under 15 GB free (`hlib.DISK_FLOOR_DEFAULT_GB`; `PARSEK_HARNESS_DISK_FLOOR_GB`
@@ -1784,7 +1786,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -1860,6 +1862,13 @@ pure `lib/unityprefs.py`). The snapshot doubles as the crash marker: one left by
 a run that died is restored before the next run snapshots. Slot children never
 touch the key. A prefs failure is one Warn and never costs a run. By hand:
 `python tools/unity_prefs.py {begin|end}`.
+
+**Sound.** Every copy is silent. The profiles set `MASTER_VOLUME = 0`, but a mod can
+play past the game's own volume (steam-mirror did, 2026-12-24), so `run.py` also
+mutes each KSP it starts in Windows' volume mixer until it exits
+(`tools/audio_mute.py`, log lines `[Audio]`). Windows keeps that mute per program, so
+it holds for the copy's own `KSP_x64.exe` and never for the Steam or dev install.
+Parsek's own audio path runs as before. A failure is one Warn and never costs a run.
 
 **Window placement.** `--window desktop` hands KSP `PARSEK_AUTOMATION_DESKTOP_ID`
 (the target virtual desktop) and, when the foreground window at launch is not a
@@ -2114,7 +2123,13 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
-  PP-50 only); inside that, spec file order. A test pins that every
+  PP-50 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
+  operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
+  packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
+  Kerbal Foundries, operator lanes PP-66 to PP-69 only), then `stock-nofixes` (stock-minimal without
+  KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
+  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -3334,21 +3349,24 @@ an entry to `fixtures/saves/README.md` in the same commit.
 
 A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
 route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
-bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only. A new entry
-in either list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
+bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
+`forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only. A new entry
+in any list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
 
 - What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
   past the flight's end; and each station the flight docks at as a live vessel, `Forged Station A` (pid 2710512000) and
-  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A station
-  at a body of the planet pack is refused (`ForgedSave`).
+  `B` (2710513000), or the letters the flight gives them, with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A save
+  names a station's body by its number in the running game, for the Outer Planets Mod `OuterPlanetsTable.GameNumber`; a
+  lane with a station at a body of the mod needs that body's `index=` pinned in FFL-4.
 - Ids are made from the flight's own definition, so a spec names its tree outright: `tree = "<id>"`. `ForgedSaveTests`
   prints the right one when a changed definition moves it, and reads every injected save back.
 - The tree reads sealed: `RouteCommand action=create` needs no `SealSlot`.
 - Host: a sandbox save with a craft on the pad and no recordings (`pad-runway-pair`; `gloops-airshow` on
-  `modded-planets`). The committed lanes are FFL-1 to FFL-8, FFL-17 and FFL-18, and their steps are flown headless by `ReplayLaneSpecTests`
-  (loops) and `RouteTimelineLaneTests` (routes): add a new one to the list there.
+  `modded-planets`). The committed lanes are the `FFL-*` specs, and their steps are flown headless by `ReplayLaneSpecTests`
+  (loops, found by themselves) and `RouteTimelineLaneTests` (routes: add a new one to the list there).
 - A flight round the Outer Planets is computed from `OuterPlanetsTable`. FFL-4 holds that table to the running game;
-  a lane that flies to a body FFL-4 does not read adds the body's line (a test says which are missing).
+  a lane that flies to a body FFL-4 does not read adds the body's line (a test says which are missing). OPM-10 does the
+  same for the bodies of Minor Planets Expansion (`MinorPlanetsTable`), on its own install.
 
 ### Per-spec live endpoint state (`[[fixture.liveState]]`)
 
@@ -3719,18 +3737,18 @@ names a real directory" form stays green when a row goes missing. Pure resolutio
 
 ## The flight profile catalog (`docs/dev/flight-profiles.md`)
 
-Every lane spec, flattened to one row and summarized for gap-hunting, lives in the
-GENERATED `docs/dev/flight-profiles.md`: lanes per family, host save, body, seam
+`python harness/tools/lane_catalog.py` writes every lane spec, flattened to one row and
+summarized for gap-hunting, into the GENERATED `docs/dev/flight-profiles.md`. The file is
+gitignored: its counts conflicted between any two branches that added a lane. It holds lanes per family, host save, body, seam
 verb, timeline operation (rewind-to-launch, Re-Fly, revert, reload, save, warp,
 time jump, scene change, vessel switch, new game), mission machine and in-game
 category; a body x timeline-operation and a family x timeline-operation matrix; and
 the seam verbs, `registry.toml` dimension values and `[InGameTest]` categories no
-lane uses. Status is quoted from `docs/dev/autotest-status.md`, which stays the
-authority. Regenerate with `python harness/tools/lane_catalog.py` (pure derivations
-in `lib/lanecatalog.py`; `--check` exits 1 when stale, `--json -` prints the per-lane
-data) after changing a spec, the registry, an in-game category or a lane's status
-row: `lib/test_lanecatalog.py` regenerates it in memory and reds while the committed
-copy differs. Bodies are a name scan and timeline operations come from seam verbs
+lane uses. Status is quoted from the status rows (`lib/statusdoc.py` reads
+`docs/dev/autotest-status.md` and the files of `docs/dev/autotest-status/`), which stay
+the authority. Pure derivations in `lib/lanecatalog.py`; `--json -` prints the per-lane
+data; `lib/test_lanecatalog.py` builds the document in memory and reds when a lane is
+missing from it. Bodies are a name scan and timeline operations come from seam verbs
 only, so a mission's own kRPC warps and an unnamed Kerbin do not show.
 
 ## Spec authoring: pinning a multi-category batch
@@ -3867,7 +3885,7 @@ added here in the same commit.
 
 `test_runindex.HealthFactSourceSyncTests` reads the files that write the run index's six performance facts (`ParsekScenario.Diagnostics.cs`, `Diagnostics/DiagnosticsComputation.cs`, `FlightRecorder.PointCommit.cs`, `FlightRecorder.StopAndFinalize.cs`: each literal and its `ParsekLog` call on the `Diagnostics` tag) and `ParsekLog.cs` (the line format, the four levels, the `| suppressed=N` suffix), so a reworded line reds instead of reading 0 on every run, and `CommittedTagMapTests` reads `scripts/arch/log_tags.json` (the tag -> module map lane health credits lines through); `GitPublishTests.test_ci_metrics_append_and_the_flight_publish_share_one_branch` imports `scripts/arch/metrics_append.py` and runs it against the flight publish on one temp branch, so a change to how CI's metrics job commits reds there if it would drop the `flights/` folder; `SnapshotSourceSyncTests` reads `Source/Parsek/Controllers/ParsekHarmony.cs` (the `SessionStart runUtc=` line on the `Init` tag), `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` (the `armed (PARSEK_TEST_COMMANDS=1)` line) and `scripts/collect-logs.py` (the folder name, `Log path:`, `Commit:` and `--- status ---` layout), the keys `run_index.py import-snapshots` reads a past run's collect-logs folder by, so a reworded one skips every snapshot instead of importing it.
 
-`test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
+`test_lanecatalog.CommittedTreeTests` builds the lane catalog from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane status rows, and `test_hlib.AutotestStatusLaneRowTests` holds those rows (`docs/dev/autotest-status.md` and `docs/dev/autotest-status/`) to the committed specs: one row a lane, none for a lane that is gone.
 
 ## Running the tests
 

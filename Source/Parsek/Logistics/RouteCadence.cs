@@ -243,11 +243,17 @@ namespace Parsek.Logistics
         /// cycle index instead (per-stop cursors snapped against each stop's own
         /// dock phase), while the modulo anchor still resets to -1 at all rebase
         /// sites - the first crossing after the rebase re-anchors and delivers.
-        /// Flat / zero-drift routes keep the accepted F5 one-immediate-fire -1
-        /// reset byte-identically (their window index space genuinely changes
-        /// with <c>DispatchInterval</c>; a re-aim unit's does not - the build
-        /// discards the interval, so pre/post units index windows identically
-        /// and the pre-mutation basis probe is safe).</para>
+        /// A re-aim build discards the interval, so the units before and after
+        /// index windows identically and the pre-mutation basis probe is safe.</para>
+        ///
+        /// <para><b>A flat clock and a zero-drift list</b> count launches the interval spaces, so
+        /// they start over at the launch of the run under way (<see cref="RouteIntervalSwitch"/>):
+        /// its ship flies on and no dock is paid twice. While that cannot be done the route keeps
+        /// its interval beside the new N and the tick asks again.</para>
+        ///
+        /// <para><b>A paused route with no run to finish</b> takes the interval at once, whatever
+        /// timing it was on: Activate and Send start its clock over. So does a call with no live
+        /// time, which resets the cursors to -1 and asks for a seed.</para>
         ///
         /// <para><b>A station ladder is not rebased.</b> Its cursors count the launches of its
         /// chain, which the interval only spaces, so they and the chain base stay: a run under way
@@ -271,25 +277,31 @@ namespace Parsek.Logistics
                     $"RouteCadence.ApplyMultiplier: route {ShortId(route.Id)} N unchanged={clamped} — no-op");
                 return false;
             }
+            // A paused route's row reads the launches it was last looked at with: the next tick looks again.
+            if (route.StaySwitch != null)
+                route.StaySwitch.IdleChecked = false;
 
             // M5 (review C4): probe the window basis + loop state BEFORE mutating
             // the interval (the resolved unit is signature-cached and cheap; for
             // a ReaimWindows unit DispatchInterval is dead input, so the
             // pre-mutation unit indexes windows identically to the post-mutation
             // one). Only a resolvable ReaimWindows clock takes the windowed
-            // rebase; everything else (flat, zero-drift, unresolvable unit,
-            // pre-anchor clock, no live UT) keeps the flat -1 reset.
+            // rebase; an idle route and a call without a live UT take the -1 reset below.
             bool windowedRebase = false;
             bool handingOver = false;
-            double loopUT = 0.0;
-            long cycleIndex = 0;
+            bool idle = route.Status == RouteStatus.Paused && !RouteOrchestrator.IsRunUnderWay(route);
+            double windowedUT = 0.0;
+            // Before the first launch of a started route no window has passed, so all of them are owed from here on.
+            double owedFromUT = double.NaN;
             GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
             if (currentUT > 0.0 && route.IsLoopRoute)
             {
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
                 MissionRelaunchSchedule ladder = unitOpt?.Launches?.StationLadder;
-                if (ladder != null && unitOpt.Value.EarlierRun != null)
+                bool windows = unitOpt.HasValue
+                    && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows;
+                if (!idle && !windows && unitOpt?.EarlierRun != null)
                 {
                     // The cursors still count the clock the run under way was started on, whose interval stays
                     // as it is until RouteOrchestrator.SettleHandOver; the chain has no launch of its own yet.
@@ -300,18 +312,31 @@ namespace Parsek.Logistics
                     route.CadenceMultiplier = clamped;
                     return true;
                 }
-                if (ladder != null)
+                if (ladder != null && unitOpt.Value.EarlierRun == null)
                 {
-                    ApplyMultiplierToLadder(route, clamped, ladder, currentUT);
+                    int laddersOldN = route.CadenceMultiplier;
+                    route.CadenceMultiplier = clamped;
+                    MoveLadderInterval(route, ladder, currentUT, laddersOldN);
                     return true;
                 }
-                if (unitOpt.HasValue
-                    && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows)
+                if (!windows && !idle)
+                {
+                    ParsekLog.Info("Route",
+                        $"RouteCadence: route {ShortId(route.Id)} cadence {route.CadenceMultiplier}x->{clamped}x " +
+                        $"at ut={FormatR(currentUT)}, interval {FormatR(route.DispatchInterval)}");
+                    route.CadenceMultiplier = clamped;
+                    RouteIntervalSwitch.TryMove(route, currentUT);
+                    return true;
+                }
+                if (windows)
                 {
                     windowedUnit = RouteOrchestrator.CursorClock(unitOpt.Value, currentUT, out double clockUT);
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
-                        windowedUnit, clockUT, out loopUT, out cycleIndex, out _);
-                    handingOver = windowedRebase && unitOpt.Value.EarlierRun != null;
+                        windowedUnit, clockUT, out _, out _, out _);
+                    windowedUT = clockUT;
+                    handingOver = windowedRebase && !idle && unitOpt.Value.EarlierRun != null;
+                    if (!windowedRebase && !idle)
+                        owedFromUT = currentUT;
                 }
             }
 
@@ -329,23 +354,28 @@ namespace Parsek.Logistics
                 // M5 (D3 / review C4): re-baseline to the CURRENT dock cycle
                 // index - the already-delivered window stays consumed, the next
                 // window still fires (and re-anchors via D3 adoption).
-                long dockCycle = RouteLoopClock.ComputeDockCycleIndex(
-                    loopUT, cycleIndex, route.RecordedDockUT);
-                route.LastObservedLoopCycleIndex = dockCycle;
+                long dockCycle = RouteLoopClock.DockCycleIndexAt(windowedUnit, route.RecordedDockUT, windowedUT);
+                // Between two docks of a run that was not flown (every Nth window) all its stops are done: a
+                // later one still owed would start a run there, with nothing aboard.
+                long doneCycle = -1L;
+                if (route.Stops != null && route.Stops.Count > 1 && !RouteOrchestrator.IsLoopCycleUnderWay(route))
+                    doneCycle = RouteOrchestrator.NewestPassedCycleDockIndex(route, windowedUnit, windowedUT, out _);
+                dockCycle = System.Math.Max(dockCycle, doneCycle);
                 int stopsSnapped = 0;
-                if (route.Stops != null)
+                // The runs under way keep their numbers, and the stops they have ahead.
+                RouteOrchestrator.RunShift runs = RouteOrchestrator.RunsBeforeShift(route);
+                route.LastObservedLoopCycleIndex = dockCycle;
+                for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
                 {
-                    for (int i = 0; i < route.Stops.Count; i++)
-                    {
-                        RouteStop s = route.Stops[i];
-                        if (s == null) continue;
-                        double stopDockUT = s.RecordedDockUT >= 0.0
-                            ? s.RecordedDockUT : route.RecordedDockUT;
-                        s.LastFiredCycleIndex = RouteLoopClock.ComputeDockCycleIndex(
-                            loopUT, cycleIndex, stopDockUT);
-                        stopsSnapped++;
-                    }
+                    RouteStop s = route.Stops[i];
+                    if (s == null) continue;
+                    double stopDockUT = s.RecordedDockUT >= 0.0
+                        ? s.RecordedDockUT : route.RecordedDockUT;
+                    s.LastFiredCycleIndex = System.Math.Max(
+                        RouteLoopClock.DockCycleIndexAt(windowedUnit, stopDockUT, windowedUT), doneCycle);
+                    stopsSnapped++;
                 }
+                RouteOrchestrator.KeepRuns(route, runs);
                 long prevAnchor = route.WindowAnchorCycleIndex;
                 route.WindowAnchorCycleIndex = -1;
                 // The snapped cursors count the windowed unit's clock, never a ladder chain.
@@ -355,7 +385,7 @@ namespace Parsek.Logistics
                     RouteOrchestrator.StampCursorClock(route, windowedUnit);
                 // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
                 // kept and the cursors re-baselined, so the time before owes no backlog.
-                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed");
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed", currentUT);
 
                 ParsekLog.Info("Route",
                     $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
@@ -369,27 +399,14 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            // LST-3: rebase the loop clock when N actually changes. CadenceSeconds
-            // derives from DispatchInterval, so the same UT now resolves to a
-            // DIFFERENT span-clock cycleIndex (TryComputeSpanLoopUT). Leaving
-            // LastObservedLoopCycleIndex stale would either stall the next crossing
-            // (N raised -> smaller cycleIndex never exceeds the stale value) or snap
-            // it forward (N lowered -> larger cycleIndex jumps past several). Reset to
-            // -1 (mirrors RouteOrchestrator.TryActivate) so the clock re-anchors
-            // cleanly: the next crossing inside the span fires exactly once, no
-            // double-fire. We only reach here when N genuinely changed (the no-op
-            // same-N path returned false above), so the reset is never spurious.
+            // The cursors count launches the interval spaces, and no unit says which: they start over
+            // (Activate and Send restart an idle route's clock; the seed below serves the rest).
+            RouteOrchestrator.DropOpenRuns(route);
             route.LastObservedLoopCycleIndex = -1;
             // The reset cursors count no clock (W1 landings PR M).
             route.ClearBackingClock();
             route.ClearLadderBase();
 
-            // M4a A3 (OQ3 / C1): the per-stop fire sub-gates rebase with the
-            // route-level cursor. A multi-stop route's later windows would
-            // otherwise stall (N raised -> smaller cycleIndex never exceeds the
-            // stale per-stop LastFiredCycleIndex) or jump (N lowered) on the next
-            // crossing. Resetting all stops to -1 re-anchors the clock cleanly: each
-            // window's next in-span crossing fires exactly once, no double-fire.
             RouteOrchestrator.ResetStopFireState(route);
 
             // M5 (D3): the modulo anchor resets alongside the cursor at every
@@ -400,7 +417,7 @@ namespace Parsek.Logistics
             // kept, so a cursor of -1 would read every cycle since it as owed. The seed asks
             // for the newest crossing only (the -1 reset's first-observation result).
             if (route.IsLoopRoute)
-                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change");
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change", owedFromUT);
 
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
@@ -411,14 +428,15 @@ namespace Parsek.Logistics
         }
 
         // The chain is recorded first, so a launch since the last tick is in the base.
-        private static void ApplyMultiplierToLadder(
-            Route route, int multiplier, MissionRelaunchSchedule ladder, double currentUT)
+        internal static void MoveLadderInterval(
+            Route route, MissionRelaunchSchedule ladder, double currentUT, int oldN = 0)
         {
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             RouteOrchestrator.RecordLadderBase(route, ladder, currentUT);
-            int oldN = route.CadenceMultiplier;
+            int multiplier = route.CadenceMultiplier;
+            if (oldN <= 0)
+                oldN = multiplier;
             double oldInterval = route.DispatchInterval;
-            route.CadenceMultiplier = multiplier;
             route.DispatchInterval = DeriveDispatchInterval(multiplier, route.RunSeconds);
             string announced = RouteLadderChain.Format(
                 route.LadderNextCycle, route.LadderNextRung, route.LadderNextLaps, route.LadderNextUT);

@@ -400,6 +400,9 @@ PlaybackResolver.RunFrame(ghost):                       (= ShadowRenderDriver.Ru
   (`GhostOrbitLinePatch.cs:396`), because KSP — not Parsek — owns the icon-drive site, so the patch
   prefix is the only interception point. The cutover **renames** this read into the documented
   MANAGED-treatment contract; it does **not** remove it, and the ±2-frame freshness coupling persists.
+  Both stamps outlive their frame by that tolerance and the readers ask for the traced one first, so
+  a conic decision also removes the ghost's traced stamp (`ShadowRenderDriver.StampIntent`): in the frame a
+  burn ends, the stale one left the ghost with no line and no icon (todo GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END).
   "Full collapse" applies only to the OWNED surfaces (TracedPath, markers), which lose their
   side-channels entirely.
 
@@ -516,6 +519,10 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   at `dockUT` and the merged-child chain begins (a make-before-break *member* swap). v1 renders this via
   the span-clock member sequencing + the presence lifecycle; the unified *docked-stretch* presence
   across two trees is deferred (§17 cross-tree dock).
+- **The first instant of a piece:** a recording starts at its branch point and its first sample follows a
+  physics tick or more later. A traced first phase at most 0.5 s ahead owns that gap
+  (`ChainSampler.TrySampleTracedLeadIn`): there is no prior intent to hold, and a hidden one would leave the
+  ghost to the stock line of its end orbit for those frames (todo MAP-LINE-FLASH-AT-A-DOCK).
 - **Undock / EVA split** (one vessel → N at `splitUT`): the parent chain ends, each child begins a
   faithful member chain at `splitUT`. EVA is the same seam (a kerbal becomes its own vessel, rendered as
   a faithful `TracedPath`/`SuppressedMarker` member). Claw grab/release is the generic couple/decouple
@@ -1012,7 +1019,10 @@ or `TracedPathTreatment`.
 - The decision is a SUPERSET of the line-hide, so no marker gap; the line Postfix sets
   `drawIcons=NONE` whenever the TracedPath owns, so no double marker.
 - The marker rides the line via `GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline`
-  when a leg drew, else the trajectory head. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
+  when a leg drew, else the trajectory head. Line, icon and marker of a loop's or route's member all
+  read `GhostPlaybackLogic.DrawnRecording`, never the committed recording: it holds the launch's aimed
+  path and its stretches beside a real station (`BesideStationPaths`), so a surface that skips it
+  leaves the others. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
   disjunct is the KEPT PERMANENT no-conic / suppressed-icon fallback (see the polyline entry).
 - A flight map vessel the no-segment arm keeps past its recorded segments is parked on its
   end orbit (`ParkRetainedGhostOnTerminalOrbit`: the end spawn's orbit applied, every segment
@@ -1630,11 +1640,14 @@ This section states which surface owns it.
   is subsurface. It has no recorded samples to fall back on, so the FIX #27 leg
   compensation cannot apply to it; excluding it draws nothing at all.
 - A RECORDED hyperbola whose periapsis is under the ground but whose own span stays above it
-  (`IsRecordedHyperbolaAboveSurface`, 2026-12-23, todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN) is
+  (`IsEdgeConicAboveSurface`, 2026-12-23, todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN) is
   ORBIT-OWNED too: an approach from the edge of the sphere of influence, or a steep escape to it, has
   no sample of its own body on the edge's side, so leaving it to a leg leaves a hole the Director
   fills with the orbit before it. The stock line then shows only the recorded window
-  (`lineRule=clipped`). A recorded ellipse keeps the FIX #27 rule.
+  (`lineRule=clipped`). A recorded ellipse keeps the FIX #27 rule. A coast to or from a moon that one
+  launch of a loop AIMED (`OrbitSegment.isAimedCoast`, set by `MoonBend.TryWriteSegment`, 2026-12-24) is
+  ORBIT-OWNED on the same terms when it is an ellipse: the recorded samples follow another shape and stop at
+  the edge or the burn, so without its orbit the Director held the ship on the moon it had left.
 - A PREDICTED tail conic whose span DOES reach the body radius (the ballistic
   descent) is POLYLINE-owned and is drawn as a traced LEG, sampled from the conic
   itself through the same `ConicGapSampler` seam the interior gap fill uses. Its
@@ -1831,7 +1844,16 @@ compared with the current frame by `IsMeshPoseFresh`; the engine positions in
 `ParsekFlight.Update`, the placement pass reads in `LateUpdate` and the plain marker in `OnGUI`
 of the same frame. A stale model, which in the rotating world frame is millions of metres off
 far from the planet, is refused and the recorded pose kept; todo
-MAP-ICON-STALE-FLIGHT-MESH-POSE). The Tracking Station used to answer the lower bracket
+MAP-ICON-STALE-FLIGHT-MESH-POSE). In a loop or route whose launch is aimed again (a transfer, a moon's
+course change, a cut transfer) the recorded samples lie on the path of the recorded flight, so where
+the launch in the air has an orbit at that time the marker is on it instead (source `AimedOrbit`,
+pure `OnAimedOrbit`; the caller finds the orbit with `GhostMapPresence.AimedOrbitAt`, the list the map
+line draws, for an overlapping copy on that copy's own launch). It never replaces a refused checkpoint
+(the stock icon is on the same orbit) nor the way to a predicted tail that starts later. The orbit after the
+last sample stays an `OrbitTail` and is read from the launch's own orbit too, as the flight ghost and the line
+read it: the placed icon stands there until the line of the climb has gone, a quarter of a second at any warp
+(todo MAP-ICON-ON-THE-RECORDED-TAIL). `MarkerMatrixTests` holds the marker and the placed icon to the flight
+ghost over every situation row (todo MAP-MARKER-OFF-THE-AIMED-COAST). The Tracking Station used to answer the lower bracket
 sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
 inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
@@ -1862,7 +1884,9 @@ The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds
 knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body takes), never both.
 A Relative section takes its anchor's turn; an anchor that is a station the loop is timed to takes
 the ship's own, named by live pid or by the station's recording in the same tree
-(`FillLoopTurnBackDrawnWith`, todo LOOP-MAP-MARKER-OFF-BESIDE-A-STATION).
+(`FillLoopTurnBackDrawnWith`, todo LOOP-MAP-MARKER-OFF-BESIDE-A-STATION). Past an arrival timed for a
+moon it takes the ship's own turn whatever the anchor, as the later pieces of that launch read it over
+the ground (`WithLaunchTurn`, `OrbitArrivalTurn.ReadRelativeOverTheGround`).
 So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
 knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.

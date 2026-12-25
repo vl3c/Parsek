@@ -67,6 +67,11 @@ namespace Parsek.Tests.LoopRules
             Add("eeloo-ground-slate-landing", "moon-to-moon", Down("Eeloo"), Low("Slate", 40e3, 2), Down("Slate"));
             Add("polta-priax", "moon-to-moon", Low("Polta", 30e3, 2), Low("Priax", 20e3, 2));
             Add("tal-ground-polta-landing", "moon-to-moon", Down("Tal"), Low("Polta", 30e3, 2), Down("Polta"));
+            Add("slate-ground-tekto-landing", "moon-to-moon", Down("Slate"), Low("Tekto", 120e3, 2), Down("Tekto"));
+            Add("hale-tekto-orbits", "moon-to-moon", Low("Hale", 12e3, 2), Low("Tekto", 120e3, 2));
+            Add("sarnus-slate-eeloo-ovok-orbits", "moon-to-moon", Low("Sarnus", 700e3), Low("Slate", 40e3), Low("Eeloo", 40e3), Low("Ovok", 15e3));
+            Add("polta-ground-wal-orbit", "moon-to-moon", Down("Polta"), Low("Wal", 60e3, 2));
+            Add("thatmo-nissee-orbits", "moon-to-moon", Low("Thatmo", 60e3, 2), Low("Nissee", 15e3, 2));
 
             // 8 to 11: from one planet's space to another's.
             Add("kerbin-sarnus-orbit", "planet-to-planet", Pad, Low("Kerbin", 100e3), Low("Sarnus", 1000e3, 2));
@@ -74,12 +79,16 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-plock-direct-landing", "planet-to-planet", Pad, Down("Plock"));
             Add("plock-ground-kerbin-orbit", "planet-to-planet", Down("Plock"), Low("Kerbin", 120e3, 2));
             Add("kerbin-ground-urlum-station", "planet-to-planet", Pad, At("U", "Urlum", 1000e3));
+            Add("kerbin-ground-sarnus-station", "planet-to-planet", Pad, At("S", "Sarnus", 1500e3));
+            Add("jool-station-sarnus-station", "station-to-planet", At("J", "Jool", 1500e3), At("S", "Sarnus", 1500e3));
             Add("kerbin-station-sarnus-station", "station-to-planet", At("K", "Kerbin", 200e3), At("S", "Sarnus", 1500e3));
             Add("tekto-ground-kerbin-orbit", "moon-to-planet", Down("Tekto"), Low("Kerbin", 120e3, 2));
             Add("tal-ground-kerbin-orbit", "moon-to-planet", Down("Tal"), Low("Kerbin", 120e3, 2));
+            Add("tal-orbit-kerbin-orbit", "moon-to-planet", Low("Tal", 15e3, 2), Low("Kerbin", 120e3, 2));
             Add("kerbin-tekto-direct-landing", "planet-to-far-moon", Pad, Down("Tekto"));
             Add("kerbin-eeloo-orbit", "planet-to-far-moon", Pad, Low("Eeloo", 40e3, 2));
             Add("kerbin-ground-slate-station", "planet-to-far-moon", Pad, At("S", "Slate", 80e3));
+            Add("kerbin-slate-tekto-landing", "planet-to-far-moon moon-to-moon", Pad, Low("Slate", 40e3, 2), Low("Tekto", 120e3, 2), Down("Tekto"));
             Add("kerbin-sarnus-orbit-hale", "planet-to-far-moon", Pad, Low("Sarnus", 1000e3, 2), Low("Hale", 12e3, 2));
             Add("kerbin-tal-landing", "planet-to-far-moon", Pad, Low("Tal", 15e3, 2), Down("Tal"));
             Add("kerbin-thatmo-orbit", "planet-to-far-moon planet-to-tilted-moon", Pad, Low("Thatmo", 60e3, 2));

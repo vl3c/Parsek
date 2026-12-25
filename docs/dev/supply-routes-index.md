@@ -81,7 +81,7 @@ Design and player docs:
   routes carry no money; 10.7 time warp, as built.
   PDF: `docs/pdf/parsek-logistics-supply-routes-design.pdf` (rebuild owed, todo D4).
 - `docs/dev/design-mission-phasing-alignment.md` 5.5 to 5.9: the live station lock, the owner's
-  looped docking decisions, the live approach, the loop stop and the route hold (numbers and
+  looped docking decisions, the live approach, a loop whose station moved and the route hold (numbers and
   messages).
 - `docs/parsek-ghost-trajectory-rendering-design.md` 7.10.1: the looped station dock as drawn.
 - `docs/parsek-missions-design.md` 6.1 / 7.3: the route span floor and member clip.
@@ -104,6 +104,7 @@ Plans:
 | `docs/dev/plans/plan-one-launch-planner.md` | THE PLAN: one planner for loops and routes, every open step, its order, open bugs, owed lanes. |
 | `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` | History: what tracks R, S and L built, by row number. Its open rows are in the plan above. |
 | `docs/dev/plans/plan-routes-1-0-6.md` | History: the route tasks T1.x to T7.x and their states. Its open tasks are in the plan above. |
+| `docs/dev/plans/plan-ships-at-every-window.md` | Detail: several ships of one flight between planets (planner step 7). Loops and routes built 2026-12-24, lanes owed. |
 | `docs/dev/plans/plan-one-wait-schedule.md` | Detail: one schedule over every wait place. Commits 1 to 4 built, 5 and 6 open (planner step 5). |
 | `docs/dev/plans/plan-route-catch-up-hop.md` | Detail: circling (built), ground launches (section 9, built), planets and moons (sections 8 and 10, open, planner step 5). |
 | `docs/dev/plans/plan-reaim-two-arc-trips.md`, `plan-reaim-moon-launch.md`, `plan-reaim-departure-restitch.md`, `plan-reaim-transfer-plane.md`, `plan-reaim-fixed-vinf-transfer-search.md` | Detail: paths between planets. Open parts are planner steps P, 5 and 6. |
@@ -153,6 +154,7 @@ Project files (outside git):
 Open bugs of loops and routes, in the order to take them: `plans/plan-one-launch-planner.md` 4.2. The
 route entries besides those:
 
+- `LOOPS-SHIP-AT-EVERY-WINDOW`: a ship at every transfer window; built for loops and routes, lanes owed.
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
 - `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; ground stops built 2026-12-22, stops in orbit open (round trip core built, inert).
 - ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~: a depot origin docked to twice before leaving built no route
@@ -178,12 +180,12 @@ route entries besides those:
   it), `TEST-GAP-AUDIT-2026-10-31-RESIDUE` (route render lanes that still pin counts; fixes proven
   by xUnit only, such as `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`; the C1 remainder, per-resource
   conservation), `RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07` (`ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
-  lane owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
+  the cell runs in RVR-24 since 2026-12-24, flight owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
 - Older test-program entries, to re-read against B before work: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
   `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND` (the route half is moot since 2026-10-21; at most a
   route-cutoff check over `ROUTE_EVENT_LOG` remains), `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
-  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), `FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`
-  (only V18M owed). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
+  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), ~~`FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`~~
+  (closed 2026-12-24, LSD-19 shows it). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
   a route item.
 
 Closed recently (struck in the todo file): `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (2026-12-18,
@@ -240,10 +242,10 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-10 (Q4) a looped ship docks and disappears | 12-24 11:17, 12-23 20:44 it is drawn at the station coming and going, and flies on to its end |
 | 12-23 19:15 when two stations never line up only B is timed | 12-24 11:15 the closest launch of 20 years, with the first one in place |
 | 12-22 18:03, 12-23 20:21 when leaving, at the edge of the planet's space for at most 6 hours | 12-24 11:12, 11:15 never when leaving: the wait is worked out before the launch, the rest is a turned way out |
-| 12-23 12:09 a loop past the Mun waits beside Kerbin and jumps once | 12-24 11:13 it leaves up to 3.3 days earlier or later (not built) |
+| 12-23 12:09 a loop past the Mun waits beside Kerbin and jumps once | 12-24 11:13 it leaves up to 3.3 days earlier or later (built for loops) |
 | 12-23 23:21 30 years for Eeloo | 12-24 11:15 30 years for every pair with a window less often than every 20 |
 
-Only until the new part is built: a loop that passes the Mun first waits beside Kerbin and jumps once; a landing that passes a moon keeps today's look (12-19); a trip longer than its window
+Only until the new part is built: a landing that passes a moon keeps today's look (12-19); a trip longer than its window
 launches at every Nth one (12-20 14:56 rules every window).
 
 ### 5.3 Loops and routes: timing and shape
@@ -318,7 +320,7 @@ decisions behind it.
 - 12-23 13:50 one ship at a time per route, except a trip longer than its window (12-20). 12-24 11:03 one at a time for the
   Mun too, "it looks better on the map", so only trips from one planet to another overlap; "having one rule for everything is not good" (11:02).
 - 12-24 10:57 (card) a round, level low orbit is left at any point of a lap. 10:58 (card) a pass that turned the path by less than 5
-  degrees is left out, the one exception to the design rule. 11:04 (card) the flight time stays within 20% of the flown one, for at most 10% more.
+  degrees is left out, the one exception to the design rule. 11:04 (card) the flight time stays within 20% of the flown one, for at most 10% more (built the same day, `parsek-missions-design.md` 7.5).
 - 12-23 12:07 nothing flies until the next launch after switching on. 12:09 loops keep to the best
   windows. 21:04 (card) loops and routes that already run take new timing at once, from the next launch.
 - 12-16 (O10) all waits are solved once, up front, each in its most natural place.
@@ -365,10 +367,10 @@ Looped missions:
 
 Loops, stations and layout (2026-12-10 to 12-12):
 
-- The stop is REPLACED for loops 2026-12-24 (5.2), still what the game does: looped docking to another mission's station waits for the live station,
-  approaches it live, and stops while the station is off its recorded orbit (position within about 500 m scaled by orbit,
-  speed within 2 m/s); routes hold the same way, with one paused and one resumed screen message
-  each (wording: phasing doc 5.8 and 5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
+- Looped docking to another mission's station is timed by the live station and approaches it live while it is on
+  its recorded orbit (position within about 500 m scaled by orbit, speed within 2 m/s). The stop outside those
+  limits was replaced 2026-12-24 (5.2): the loop goes on with recorded ghosts, without a message (phasing doc 5.8).
+  Routes hold, with one paused and one resumed screen message (5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
 - 2026-12-12 18:27Z: no second Fable review of the looped-docking PRs ("I agree with the 'No'"),
   which settles the owner's 2026-12-11 request for a full review of every PR; the review of
   2026-12-12 ran and its fixes are #3168 and #3172.

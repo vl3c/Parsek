@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -39,6 +40,8 @@ namespace Parsek
 
             PartTrackingSets shown = BuildShownStates(live, facts, recordedEvents);
             List<PartEvent> diff = EmitDiffEvents(shown, live, names, seedUT, logTag, label: null, vessel: vessel);
+            AddUnrecordedSurfaceSides(diff, live, names, recordedEvents, seedUT,
+                evt => StampSurfaceDeflection(evt, vessel, logTag));
             for (int i = 0; i < diff.Count; i++)
             {
                 PartEvent evt = diff[i];
@@ -51,6 +54,41 @@ namespace Parsek
                     $"part='{evt.partName}' ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)} (promotion)");
             }
             return diff.Count;
+        }
+
+        /// <summary>
+        /// An open flap or airbrake whose deploy the recording holds no event for (a ship that split
+        /// off with it open): the snapshot its ghost spawns from says it is open but not to which
+        /// side, which stock takes from the vessel's centre of mass, so its DeployableExtended is
+        /// written with the signed deflection. Nothing where the deflection cannot be read.
+        /// </summary>
+        internal static void AddUnrecordedSurfaceSides(
+            List<PartEvent> events, PartTrackingSets live, Dictionary<uint, string> names,
+            List<PartEvent> recordedEvents, double ut, Func<PartEvent, PartEvent> stamp)
+        {
+            AddFrom(live.deployedAeroSurfaceModules);
+            AddFrom(live.deployedControlSurfaceModules);
+
+            void AddFrom(HashSet<ulong> open)
+            {
+                if (open == null) return;
+                foreach (ulong key in open)
+                {
+                    FlightRecorder.DecodeEngineKey(key, out uint pid, out int midx);
+                    if (!names.TryGetValue(pid, out string name)
+                        || HasDeploy(recordedEvents, pid, midx) || HasDeploy(events, pid, midx)) continue;
+                    PartEvent evt = stamp(new PartEvent
+                    {
+                        ut = ut, partPersistentId = pid, moduleIndex = midx, partName = name,
+                        eventType = PartEventType.DeployableExtended,
+                    });
+                    if (SurfaceDeployDeflection.IsRecordable(evt.value)) events.Add(evt);
+                }
+            }
+
+            bool HasDeploy(List<PartEvent> list, uint pid, int midx)
+                => list != null && list.Exists(e => e.eventType == PartEventType.DeployableExtended
+                    && e.partPersistentId == pid && e.moduleIndex == midx);
         }
 
         /// <summary>
@@ -110,6 +148,7 @@ namespace Parsek
                 case PartEventType.ModuleSpinStarted:
                 case PartEventType.ModuleSpinStopped:
                 case PartEventType.ModuleClipPlayed:
+                case PartEventType.ModulePoseSet:
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                 case PartEventType.LightBlinkEnabled:
@@ -181,6 +220,7 @@ namespace Parsek
                 SetOn(shown.spinningParts, pid, spawn.modSpinning.Value);
             if (fact.hasModBreak) SetOn(shown.brokenDeployables, pid, spawn.deployableBroken);
             ApplySpawnModClips(shown, fact, spawn);
+            ApplySpawnModPoses(shown, fact, spawn);
             if (fact.hasGear && spawn.gearDeployed.HasValue)
                 SetOn(shown.deployedGear, pid, spawn.gearDeployed.Value);
             if (fact.hasTrackedCargoBay && spawn.cargoBayOpen.HasValue)
@@ -225,13 +265,9 @@ namespace Parsek
                 FlightRecorder.DecodeEngineKey(heatKeys[i], out uint heatPid, out _);
                 if (heatPid == pid) shown.animateHeatLevels.Remove(heatKeys[i]);
             }
-            // A mod clip's level the snapshot does save is put back by ApplySpawnModClips.
-            var clipKeys = new List<ulong>(shown.modClipLevels.Keys);
-            for (int i = 0; i < clipKeys.Count; i++)
-            {
-                FlightRecorder.DecodeEngineKey(clipKeys[i], out uint clipPid, out _);
-                if (clipPid == pid) shown.modClipLevels.Remove(clipKeys[i]);
-            }
+            // What the snapshot does save of these two, ApplySpawnModClips and ApplySpawnModPoses put back.
+            RemovePart(shown.modClipLevels, pid);
+            RemovePart(shown.modPoseTargets, pid);
             if (fact.chuteOutsideSnapshotReader)
                 shown.parachuteStates.Remove(pid);
             if (!fact.deployableOutsideSnapshotReader) return;
@@ -243,6 +279,26 @@ namespace Parsek
                     shown.deployedRobotArmScannerModules.Remove(
                         FlightRecorder.EncodeEngineKey(pid, module.Key));
             }
+        }
+
+        private static void RemovePart(Dictionary<ulong, float> values, uint pid)
+        {
+            foreach (ulong key in new List<ulong>(values.Keys))
+            {
+                FlightRecorder.DecodeEngineKey(key, out uint keyPid, out _);
+                if (keyPid == pid) values.Remove(key);
+            }
+        }
+
+        /// <summary>The mod pose targets the start snapshot saves, of the poses the live part has.</summary>
+        private static void ApplySpawnModPoses(
+            PartTrackingSets shown, PromotionPartFacts fact, SnapshotPartBaseline spawn)
+        {
+            for (int i = 0; spawn.modPoseTargets != null && i < spawn.modPoseTargets.Count; i++)
+                if (fact.modPoses != null && fact.modPoses.Contains(spawn.modPoseTargets[i].Key))
+                    ModPartPoses.SetTarget(shown.modPoseTargets,
+                        FlightRecorder.EncodeEngineKey(fact.pid, spawn.modPoseTargets[i].Key),
+                        spawn.modPoseTargets[i].Value);
         }
 
         /// <summary>The mod clip levels the start snapshot saves, over the live part's own limits.</summary>
@@ -427,6 +483,10 @@ namespace Parsek
                         ModClipEvents.SetLevel(shown.modClipLevels,
                             FlightRecorder.EncodeEngineKey(pid, evt.moduleIndex), evt.value);
                     break;
+                case PartEventType.ModulePoseSet:
+                    ModPartPoses.SetTarget(shown.modPoseTargets,
+                        FlightRecorder.EncodeEngineKey(pid, evt.moduleIndex), evt.value);
+                    break;
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                     SetOn(shown.lightsOn, pid, evt.eventType == PartEventType.LightOn);
@@ -577,12 +637,14 @@ namespace Parsek
                 deployableOutsideSnapshotReader =
                     deployable != null && deployable.moduleName == "ModuleRobotArmScanner",
                 hasGear = p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null,
-                hasWheelDamage = p.FindModuleImplementing<ModuleWheels.ModuleWheelDamage>() != null,
+                hasWheelDamage = p.FindModuleImplementing<ModuleWheels.ModuleWheelDamage>() != null
+                    || FlightRecorder.HasKspWheel(p),
                 hasShroud = p.FindModuleImplementing<ModuleJettison>() != null
                     || ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Shroud),
                 hasModSpin = ModPartModulePoll.HasSpinModule(p),
                 hasModBreak = ModPartModulePoll.HasBreakModule(p),
                 savedModClips = ModPartModulePoll.SavedClipLimits(p),
+                modPoses = ModPartModulePoll.PoseOrdinals(p),
                 hasFairing = p.FindModuleImplementing<ModuleProceduralFairing>() != null,
                 hasSnapshotReadableLight = HasSnapshotReadableLight(p),
             };
@@ -674,7 +736,15 @@ namespace Parsek
                     case PromotionModuleFamily.ControlSurface: fact.controlSurfaceIndex = m; break;
                 }
             }
-            if (generics > 1 || bayModuleIndex >= 0) fact.animateGenericIndexes = definite;
+            bool further = false;
+            for (int m = 1; m < p.Modules.Count; m++)
+            {
+                if (!IsFurtherDeployable(p.Modules, m) || ModPartModulePoll.OwnsDeploy(p)) continue;
+                further = true;
+                fact.moduleFamilies[m] = PromotionModuleFamily.AnimateGeneric;
+                if (TryClassifyDeployable((ModuleDeployablePart)p.Modules[m], out _)) definite.Add(m);
+            }
+            if (generics > 1 || bayModuleIndex >= 0 || further) fact.animateGenericIndexes = definite;
             // The reader's one surface opinion is the aero surface's when the part has one.
             if (seen.Contains(PromotionModuleFamily.AeroSurface)) fact.controlSurfaceIndex = -1;
         }

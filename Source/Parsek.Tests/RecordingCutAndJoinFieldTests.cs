@@ -137,7 +137,7 @@ namespace Parsek.Tests
             .Add("the flown path, by time",
                 CutFate.Divided, JoinFate.Combined,
                 "Points", "OrbitSegments", "TrackSections", "PartEvents", "FlagEvents", "SegmentEvents",
-                "DeltaVSnapshots", "ScienceDataMoves", "RouteConnectionWindows")
+                "DeltaVSnapshots", "ScienceDataMoves", "CrewSeatings", "RouteConnectionWindows")
             .Add("mining runs, by time; a row that has one is not joined",
                 CutFate.Divided, JoinFate.NotJoined,
                 "RouteHarvestWindows")
@@ -242,7 +242,11 @@ namespace Parsek.Tests
                 "cachedPreReFlyAnchorRecording")
             .Add("state of this session, never saved",
                 CutFate.FirstHalf, JoinFate.Earlier,
-                "RestoredFromCommittedTreeThisFrame", "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint")
+                "RestoredFromCommittedTreeThisFrame", "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint",
+                "ShipRowOf")
+            .Add("names the path a read view holds; 0 on every stored recording",
+                CutFate.FirstHalf, JoinFate.Earlier,
+                "ViewPathKey")
             .Add("a cache that checks what it was built from",
                 CutFate.FirstHalf, JoinFate.Earlier,
                 "CoastBridgeCache", "SegmentBodyDisplayLabelCacheValid", "SegmentBodyDisplayLabelCache",
@@ -363,6 +367,7 @@ namespace Parsek.Tests
             Date(rec.FlagEvents, early, late, (e, ut) => { e.ut = ut; return e; });
             Date(rec.OrbitSegments, early, late, (e, ut) => { e.startUT = ut; e.endUT = ut + 5; e.bodyName = "Kerbin"; return e; });
             Date(rec.ScienceDataMoves, early, late, (e, ut) => { e.UT = ut; return e; });
+            Date(rec.CrewSeatings, early, late, (e, ut) => { e.UT = ut; return e; });
             Date(rec.RouteConnectionWindows, early, late, (e, ut) => { e.DockUT = ut; e.UndockUT = ut + 5; return e; });
             Date(rec.RouteHarvestWindows, early, late, (e, ut) => { e.StartUT = ut; e.EndUT = ut + 5; return e; });
             Date(rec.DeltaVSnapshots, early, late, (e, ut) => new DeltaVSnapshot(
@@ -377,6 +382,8 @@ namespace Parsek.Tests
             rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionPassRules;
             rec.SettingsHold = (int)SettingsHoldKind.Merge;
             rec.VesselDestroyed = true;
+            // Never what a row's own path answers, so a phase worked out again is told from one handed on.
+            rec.EndpointPhase = RecordingEndpointPhase.SurfacePosition;
             return rec;
         }
 
@@ -441,7 +448,7 @@ namespace Parsek.Tests
             "BodyTransitionSequenceCacheTrackSectionCount", "BodyTransitionSequenceCacheSegmentBodyName",
             "BodyTransitionSequenceCacheStartBodyName", "BodyTransitionSequenceCacheLastPointBodyName",
             "RestoredFromCommittedTreeThisFrame", "cachedPreReFlyAnchorRecordingSessionId",
-            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint",
+            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint", "ShipRowOf", "ViewPathKey",
         };
 
         private static object Value(Recording rec, string name) => Fields[name].GetValue(rec);

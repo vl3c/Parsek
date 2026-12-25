@@ -20,10 +20,12 @@ namespace Parsek.Tests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private const double SwitchOnUT = 1.0;
         private readonly ITestOutputHelper output;
-        private readonly StockReaimBodies bodies = new StockReaimBodies();
+        // The bodies with their orbits: without them no window has a path of its own.
+        private static LoopRules.LoopWorld world;
 
         public LoopTimingHandOverTests(ITestOutputHelper output)
         {
+            world = LoopRules.LoopWorld.Stock();
             this.output = output;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -34,7 +36,8 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
-            bodies.Dispose();
+            world.Dispose();
+            KeptFirstLeg.FlyWholeStayForTesting = false;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             MissionLoopUnitBuilder.SuppressLogging = false;
@@ -88,16 +91,14 @@ namespace Parsek.Tests
                 LoopAnchorUT = SwitchOnUT, LoopTrueWindowsFromUT = timedFromUT,
             };
 
-            internal bool TryEarlier(out GhostPlaybackLogic.LoopUnit unit)
+            internal bool TryEarlier(out GhostPlaybackLogic.LoopUnit unit, IBodyInfo bodies = null)
                 => MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(Loop(double.NaN), Trees, Committed, 30.0,
-                    new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true),
-                    TransitedBodyRotationMode.Loose, false, out unit) && unit.IsReaim;
+                    bodies ?? world.Bodies, TransitedBodyRotationMode.Loose, false, out unit) && unit.IsReaim;
 
             internal GhostPlaybackLogic.LoopUnit Timed(double fromUT)
             {
                 Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Loop(fromUT), Trees, Committed, 30.0,
-                    new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true),
-                    TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit), Name);
+                    world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit), Name);
                 return unit;
             }
         }
@@ -123,8 +124,9 @@ namespace Parsek.Tests
         public void TheEarlierClock_IsTheReleasedOne(string fixture)
         {
             var got = new List<string>();
+            var pinned = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
             foreach (Flight f in Flights(fixture))
-                if (f.TryEarlier(out GhostPlaybackLogic.LoopUnit u))
+                if (f.TryEarlier(out GhostPlaybackLogic.LoopUnit u, pinned))
                     got.Add(string.Join(" ", f.Name, u.CadenceSeconds.ToString("F3", IC), u.PhaseAnchorUT.ToString("F3", IC),
                         u.LaunchHoldEngaged ? "hold" : "days", u.ArrivalHoldSeconds.ToString("F1", IC),
                         u.HasDescentTrigger ? "descent" : "-"));
@@ -145,11 +147,14 @@ namespace Parsek.Tests
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
 
+        public static IEnumerable<object[]> ReleasedLaunches()
+            => ReleasedFixtures().SelectMany(f => new[] { 0, 1, 6 }.Select(k => new[] { f[0], k }));
+
         // The save is first loaded at every part of the older clock: before its first launch, just before and
         // after a launch, along the run, at its end, along the wait after it, and years later.
         [Theory]
-        [MemberData(nameof(ReleasedFixtures))]
-        public void TheRunUnderWay_IsFinishedAsStarted_ThenTheTrueWindowsFollow_NoneTwiceAndNoneLost(string fixture)
+        [MemberData(nameof(ReleasedLaunches))]
+        public void TheRunUnderWay_IsFinishedAsStarted_ThenTheTrueWindowsFollow_NoneTwiceAndNoneLost(string fixture, int k)
         {
             var bad = new List<string>();
             int handed = 0, finished = 0;
@@ -159,10 +164,11 @@ namespace Parsek.Tests
                     continue;
                 List<double> oldLaunches = Launches(old, old.SpanEndUT, 8);
                 double cadence = old.CadenceSeconds, run = old.SpanEndUT - old.SpanStartUT;
-                var loads = new List<double> { oldLaunches[0] - 5000.0, 0.5 * (old.SpanEndUT + oldLaunches[0]) };
-                foreach (int k in new[] { 0, 1, 6 })
-                    foreach (double at in new[] { -50.0, 50.0, 0.01 * run, 0.3 * run, 0.7 * run, 0.98 * run, 0.8 * cadence, cadence - 90000.0 })
-                        loads.Add(oldLaunches[k] + at);
+                var loads = new List<double>();
+                if (k == 0)
+                    loads.AddRange(new[] { oldLaunches[0] - 5000.0, 0.5 * (old.SpanEndUT + oldLaunches[0]) });
+                foreach (double at in new[] { -50.0, 50.0, 0.01 * run, 0.3 * run, 0.7 * run, 0.98 * run, 0.8 * cadence, cadence - 90000.0 })
+                    loads.Add(oldLaunches[k] + at);
                 foreach (double loadUT in loads.Where(l => l > old.SpanEndUT))
                 {
                     string at = f.Name + " load=" + loadUT.ToString("F0", IC) + " (launch+"
@@ -205,7 +211,7 @@ namespace Parsek.Tests
                     List<double> next = Launches(unit, untilUT, 4);
                     if (next[0] < untilUT)
                         bad.Add(at + " launches " + (untilUT - next[0]).ToString("F0", IC) + " s before the run ended");
-                    double synodic = unit.ReaimSchedule.Value.SynodicPeriodSeconds;
+                    double synodic = old.ReaimSchedule.Value.SynodicPeriodSeconds;
                     double gap = next[0] - (double.IsNaN(last) ? loadUT : last);
                     if (!double.IsNaN(last) && gap < 0.5 * synodic)
                         bad.Add(at + " one window flown twice, " + gap.ToString("F0", IC) + " s apart");
@@ -218,7 +224,7 @@ namespace Parsek.Tests
                         bad.Add(at + " counts down to " + named.ToString("F0", IC) + " not " + expected.ToString("F0", IC));
                 }
             }
-            output.WriteLine(fixture + " handed over " + handed.ToString(IC) + ", with a run under way " + finished.ToString(IC));
+            output.WriteLine(fixture + " launch " + k.ToString(IC) + " handed over " + handed.ToString(IC) + ", with a run under way " + finished.ToString(IC));
             Assert.True(bad.Count == 0, bad.Count.ToString(IC) + ":\n" + string.Join("\n", bad.Take(40)));
         }
 
@@ -227,6 +233,7 @@ namespace Parsek.Tests
         [Fact]
         public void ARunUnderWay_DoesNotStartOver_WhereBothClocksShareTheirWindows()
         {
+            KeptFirstLeg.FlyWholeStayForTesting = true; // without the turn left out of its wait both fly every second window
             Flight f = Flights("duna-park-recorded").Single(x => x.TryEarlier(out _));
             Assert.True(f.TryEarlier(out GhostPlaybackLogic.LoopUnit old));
             double launch = Launches(old, old.SpanEndUT, 1)[0];

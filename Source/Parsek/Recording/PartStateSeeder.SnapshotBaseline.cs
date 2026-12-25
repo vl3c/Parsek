@@ -94,6 +94,9 @@ namespace Parsek
         /// <summary>A covered mod module's saved clip levels (<see cref="ModClipRow.levelField"/>), as
         /// (slot, saved number): the number that means the clip's end is the part prefab's. Null for none.</summary>
         public List<KeyValuePair<int, float>> modClipNumbers;
+        /// <summary>The saved targets of the covered modules' poses (<see cref="ModPartModuleRow.poses"/>), as
+        /// (ordinal, target), rests included. Null for none.</summary>
+        public List<KeyValuePair<int, float>> modPoseTargets;
         /// <summary>Per-servo poses in robotic-ordinal order. Null when the part carries no readable robotic pose.</summary>
         public List<SnapshotRoboticPose> roboticPoses;
 
@@ -116,6 +119,7 @@ namespace Parsek
             || colorChangerOn.HasValue
             || modSpinning.HasValue
             || (modClipNumbers != null && modClipNumbers.Count > 0)
+            || (modPoseTargets != null && modPoseTargets.Count > 0)
             || (roboticPoses != null && roboticPoses.Count > 0);
     }
 
@@ -202,6 +206,8 @@ namespace Parsek
             List<KeyValuePair<int, bool>> surfaceStates = null;
             bool? controlSurfaceDeployed = null;
             bool hasEarlierDeployableFamily = cargoBayClosedPosition.HasValue;
+            int firstDeployable = -1;
+            List<KeyValuePair<int, bool>> furtherDeployables = null;
 
             for (int i = 0; i < modules.Length; i++)
             {
@@ -252,6 +258,10 @@ namespace Parsek
                     case "ModuleWheelDamage":
                         if (TryParseSnapshotBool(module.GetValue("isDamaged"), out bool wheelDamaged)
                             && wheelDamaged)
+                            baseline.wheelDamaged = true;
+                        continue;
+                    case KspWheelModule.BaseModuleName:
+                        if (KspWheelModule.IsBrokenState(module.GetValue(KspWheelModule.StateField)))
                             baseline.wheelDamaged = true;
                         continue;
                     case "ModuleParachute":
@@ -337,12 +347,15 @@ namespace Parsek
                 // ModuleDeployablePart is abstract: the persisted node names are the
                 // concrete subclasses (ModuleDeployableSolarPanel / Antenna / Radiator,
                 // plus any mod subclass). Match on the KEY rather than the class name so
-                // a differently-named subclass still resolves.
-                if (!baseline.deployableExtended.HasValue && !baseline.deployableBroken)
+                // a differently-named subclass still resolves. A covered mod module that saves the
+                // same key is read by its own row.
+                if (ModPartModuleTable.Covers(moduleName)) continue;
+                if (firstDeployable < 0)
                 {
                     string deployState = module.GetValue("deployState");
                     if (!string.IsNullOrEmpty(deployState))
                     {
+                        firstDeployable = i;
                         hasHandlerBesideBay = true;
                         hasEarlierDeployableFamily = true;
                         string trimmed = deployState.Trim();
@@ -366,10 +379,12 @@ namespace Parsek
                         // EXTENDING / RETRACTING remain mid-travel: no opinion, prefab stow stands.
                     }
                 }
-                else if (module.GetValue("deployState") != null)
+                else if (module.GetValue("deployState") is string furtherState)
                 {
-                    hasHandlerBesideBay = true;
-                    hasEarlierDeployableFamily = true;
+                    bool extended = string.Equals(furtherState.Trim(), "EXTENDED", StringComparison.OrdinalIgnoreCase);
+                    if (!extended && !string.Equals(furtherState.Trim(), "RETRACTED", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (furtherDeployables == null) furtherDeployables = new List<KeyValuePair<int, bool>>();
+                    furtherDeployables.Add(new KeyValuePair<int, bool>(i, extended));
                 }
             }
 
@@ -430,6 +445,13 @@ namespace Parsek
             // Several surfaces on one part: each starts where its own module was saved.
             if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
                 baseline.deployModuleStates = surfaceStates;
+            // Several deployables on one part: the first under module 0, the index its events carry.
+            if (furtherDeployables != null && baseline.deployModuleStates == null && !modPosesInStockPlace)
+            {
+                if (baseline.deployableExtended.HasValue)
+                    furtherDeployables.Insert(0, new KeyValuePair<int, bool>(0, baseline.deployableExtended.Value));
+                baseline.deployModuleStates = furtherDeployables;
+            }
 
             return baseline.HasAnyBaseline ? baseline : null;
         }
@@ -489,6 +511,7 @@ namespace Parsek
                         names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
                     {
                         ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
+                        ReadSnapshotModPoses(modules[i], row, ModPartPoses.FirstOrdinal(names, i), baseline);
                         // Modules that share the clip and disagree do not say where it stands: no
                         // opinion, and the recording's start seed, read live, decides.
                         if (row.startMarked && !row.ownClip && !SharersAgree(modules, names, i, row))
@@ -553,8 +576,7 @@ namespace Parsek
             // The first one stands for the part; with a second, each is also kept by its index.
             if (!deploys) baseline.animateGenericDeployed = state;
             deploys = true;
-            if (row.brokenField != null
-                && TryParseSnapshotBool(module.GetValue(row.brokenField), out bool broken) && broken)
+            if (row.brokenField != null && row.ReadsBroken(module.GetValue(row.brokenField)) == true)
                 baseline.deployableBroken = true;
             string spinField = row.savedSpinField ?? row.spinField;
             if (spinField != null && !baseline.modSpinning.HasValue
@@ -565,7 +587,19 @@ namespace Parsek
                 if (row.clips[c].levelField == null
                     || !TryParseSnapshotFloat(module.GetValue(row.clips[c].levelField), out float number)) continue;
                 if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
-                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number));
+                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number - row.clips[c].levelStart));
+            }
+        }
+
+        private static void ReadSnapshotModPoses(
+            ConfigNode module, ModPartModuleRow row, int firstOrdinal, SnapshotPartBaseline baseline)
+        {
+            for (int i = 0; row.poses != null && i < row.poses.Length; i++)
+            {
+                float? target = ModPartPoses.ParseTarget(module.GetValue(row.poses[i].targetField));
+                if (!target.HasValue) continue;
+                if (baseline.modPoseTargets == null) baseline.modPoseTargets = new List<KeyValuePair<int, float>>();
+                baseline.modPoseTargets.Add(new KeyValuePair<int, float>(firstOrdinal + i, target.Value));
             }
         }
 

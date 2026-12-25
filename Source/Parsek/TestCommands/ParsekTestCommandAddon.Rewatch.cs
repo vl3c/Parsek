@@ -73,7 +73,10 @@ namespace Parsek.TestCommands
                 }
                 case RewatchOp.Probe:
                 {
-                    if (!RewatchSession.IsInVisitFlight)
+                    // V works in every watch: vkey and look also probe a plain one (their bodies
+                    // refuse while nothing, or no cabin, is watched), and so do Camera Tools' keys.
+                    if (!RewatchSession.IsInVisitFlight && args.Check != RewatchProbeCheck.VKey
+                        && args.Check != RewatchProbeCheck.Look && args.Check != RewatchProbeCheck.CameraTools)
                     {
                         RejectRewatch(TestCommandRewatch.NotWatchingReason, "state=" + RewatchSession.State);
                         return;
@@ -578,7 +581,34 @@ namespace Parsek.TestCommands
                     flight.PressWatchCameraModeKeyForSeam();
                     payload.Add(new KeyValuePair<string, string>("modeBefore", modeBefore));
                     payload.Add(new KeyValuePair<string, string>("modeAfter", flight.WatchCameraModeNameForFarWatch));
+                    flight.ReadMountedCameraForSeam(out string camera, out int cameraIndex, out int cameraCount);
+                    payload.Add(new KeyValuePair<string, string>("camera", string.IsNullOrEmpty(camera) ? "none" : camera.Replace(' ', '_')));
+                    payload.Add(new KeyValuePair<string, string>("cameraIndex", cameraIndex.ToString(ic)));
+                    payload.Add(new KeyValuePair<string, string>("cameraCount", cameraCount.ToString(ic)));
                     payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
+                case RewatchProbeCheck.Look:
+                {
+                    if (!flight.TryTurnCabinHeadForSeam(args.Target, out float headPitch, out float headYaw))
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "look=" + args.Target);
+                        return;
+                    }
+                    payload.Add(new KeyValuePair<string, string>("look", args.Target));
+                    payload.Add(new KeyValuePair<string, string>("pitch", headPitch.ToString("F0", ic)));
+                    payload.Add(new KeyValuePair<string, string>("yaw", headYaw.ToString("F0", ic)));
+                    break;
+                }
+                case RewatchProbeCheck.CameraTools:
+                {
+                    if (!flight.PressCameraToolsForSeam(args.Target, out string toolsAnswer))
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "cameratools=" + args.Target);
+                        return;
+                    }
+                    payload.Add(new KeyValuePair<string, string>("cameratools", args.Target));
+                    payload.Add(new KeyValuePair<string, string>("answer", toolsAnswer));
                     break;
                 }
                 case RewatchProbeCheck.PauseExit:

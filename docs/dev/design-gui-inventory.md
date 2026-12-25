@@ -3,6 +3,32 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-24, Camera Tools Continued in a watch (owner decision, todo
+CAMERA-TOOLS-IN-WATCH, `docs/dev/design-far-watch.md` 7.10): no new text. V while the mod films posts
+the existing `Camera: Free` / `Camera: Horizon Locked` of the view it gives back. The mod's own window
+is untouched.
+
+SURFACE CHANGE 2026-12-24, the cabin view in a watch (owner request, todo IVA-VIEW-IN-WATCH,
+`docs/dev/design-far-watch.md` 7.9): wording only. The same mode label and V message as for the
+hull cameras below also name a crewed cabin's view, `[IVA, Jebediah Kerman]` and
+`Camera: IVA, Jebediah Kerman (2 of 2)`, with or without a mod. No new window, dialog, overlay or
+control; the cabin's own instruments are stock's 3D props.
+
+SURFACE CHANGE 2026-12-24, Trajectories in a watch (owner request, todo TRAJECTORIES-OFF-IN-WATCH,
+`docs/dev/mod-compatibility-notes.md` "Trajectories"): only with that mod. While a watch or a rewatch
+runs, the mod's own toolbar button takes no click (same icon) and its lines, window and navball marks
+are hidden. Nothing drawn by Parsek, no text.
+
+SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,
+`docs/dev/design-far-watch.md` 7.8): wording only, and only with the HullcamVDS Continued mod. The Watching
+box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in place of `[Free]` /
+`[Horizon]`, and a V press that picks one posts `Camera: NavCam (2 of 4)` where the two modes post
+theirs. No new window, dialog, overlay or control.
+
+SURFACE CHANGE 2026-12-24, a paused route's Every cell (todo ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH): on
+launch windows it reads as an active one does: `window` / `2nd window` in Basic, the greyed interval
+field with the window's name in Advanced, and the same hovers. No new control or text.
+
 SURFACE CHANGE 2026-12-24, the time between two runs (owner, design rule 4 of
 `docs/dev/route-and-loop-rules.md`, todo ROUTE-TIME-BETWEEN-RUNS): wording only, in texts that were
 there. The summary line of the Route Trim window (3.7c), create and trim form, ends with
@@ -263,6 +289,11 @@ notification on the press itself, so this one button posts on a no-op too (an ow
 the no-op message rule, not a precedent). A press that changed something also writes a Route
 History row (3.7, `RouteDepotConfigurationUpdated`). No new window, overlay or control (the
 confirm the press now opens is the structural change above).
+
+SURFACE CHANGE 2026-12-24, a loop never stops for its station (owner ruling, todo
+LOOPED-DOCK-LIVE-STATION, `docs/dev/design-mission-phasing-alignment.md` 5.8): the two screen
+messages `Loop stopped: ...` and `Loop resumed: ...` left (3.14), and the Missions tab's summary
+hover no longer has a standing reason for a moved station. The two supply route messages stay.
 
 SURFACE CHANGE 2026-12-12, the supply route station hold and the loop stop wording (todo
 LOOPED-DOCK-LIVE-STATION review follow-up E1, owner request V 2026-12-12,
@@ -1733,7 +1764,7 @@ Route History rows (N is the run's position in dispatch order):
 | RouteDispatched | `Run N: Sent`, or `Run N: Sent once` for a run armed by Send, plus the cargo the launch took from an origin vessel: `, cost 257.8 LiquidFuel, 315.1 Oxidizer` (`RouteHistoryBuilder.SentCostSuffix`); a Space Center launch is free and shows no cost | the origin (`KSC` / `-`) |
 | RouteCargoPickedUp | `Run N: Picked up <amounts>` (`(the source was short)` when it was) | the pickup stop's place and vessel |
 | RouteCargoDelivered | `Run N: Delivered <amounts>` (`40.0 of 150.0 LiquidFuel (110.0 did not fit)` when short); the row that finishes a run | the stop's place and vessel |
-| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
+| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: ships on the way will fill the destination's room for LiquidFuel` (since 2026-12-24; Status cell `LiquidFuel on the way`), `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
 | RoutePaused | `Paused` (a player Pause), `Paused after the run` (delivered, partly delivered, or delivered on a replayed crossing), `Paused after a held run`, `Stopped: flight missing` / `flight changed` | `-` |
 | RouteResumed | `Activated` (player), `Resumed` (automatic) | `-` |
 | RouteEndpointLost | `Stopped: destination lost` / `origin lost` | `-` |
@@ -2192,6 +2223,8 @@ One has joined (110, 2026-12-22, owner ruling): a rewind refused because another
 save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has left (109, 2026-12-23,
 todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`. One has joined (110,
 2026-12-23, S14-G1): a saved ship waits for parts that are not installed, once per ship and game start.
+Two have left (108, 2026-12-24, todo LOOPED-DOCK-LIVE-STATION): the loop pair `Loop stopped: ...` /
+`Loop resumed: ...`; a loop no longer stops for its station.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2206,7 +2239,7 @@ todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`. One
 | Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 200 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
-| Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
+| Route station hold | 2 (`Missions/StationLoopCancel.cs`: `ObserveRouteHold` 2) | `Supply route <route> paused: ...` / `resumed: ...` for a loop route held because its station left the recorded orbit, naming the cause and the fix; one per transition, at most one per route every 10 s (a transition inside it is not posted, then or later), none on the first tick after a load or a pause (2026-12-12). A looped mission posts none (2026-12-24) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |

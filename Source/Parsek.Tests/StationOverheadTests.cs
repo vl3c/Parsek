@@ -104,6 +104,38 @@ namespace Parsek.Tests
             }
         }
 
+        // A flight that waits docked for its window goes up on the last usable pass before it.
+        // catches: a pass after the undock, one left out in between, a wait longer than the planner makes room for, and a
+        // pass a tilted or stretched station does not make as recorded.
+        [Theory]
+        [InlineData(0.0, 0.0, 0.0)]
+        [InlineData(0.0, 180.0, 500.0)]
+        [InlineData(0.04, 0.0, -300.0)]
+        [InlineData(0.02, 5.0, 0.0)]
+        [InlineData(0.0, 50.0, 900.0)]
+        public void TheLastPassBeforeAnUndock_IsTheLatestUsableOne_AndTheWaitFitsItsRoom(double e, double inclination, double bias)
+        {
+            StationLiveOrbit s = Station(200000.0, e, inclination);
+            StationMeetingPoint meeting = MeetingOf(s);
+            s.Elements.epoch -= bias;
+            StationOverhead o = StationOverhead.TryBuild(meeting, s, StationMeetingPointTests.Bodies("Kerbin").Value, bias, 20.0, 600.0, out string reason);
+            Assert.True(o != null, reason);
+            double room = o.LongestGapSeconds();
+            Assert.False(double.IsInfinity(room));
+            var climb = new Parsek.Reaim.ClimbToStation("Kerbin", StationMeetingPointTests.Bodies("Kerbin").Value, MeetingUT, MeetingUT + 5000.0, MeetingUT + 5005.0,
+                4990.0, room, o.PeriodSeconds, o.BiasSeconds, o.LastPassBefore);
+            for (int i = 0; i < 60; i++)
+            {
+                double undock = 3.7e7 + i * 7321.0, launch = climb.LaunchShiftSeconds(undock);
+                Assert.InRange(climb.WaitSeconds(undock), 0.0, room);
+                Assert.True(o.TryReadPass(launch, out double late, out double miss));
+                Assert.InRange(late, -0.01, 0.01);
+                Assert.InRange(miss, 0.0, o.MissLimitMeters);
+                for (long k = (long)Math.Floor((launch + o.BiasSeconds) / o.PeriodSeconds) + 2; k * o.PeriodSeconds - o.BiasSeconds < undock + 4990.0 - 60.0; k++)
+                    Assert.False(o.ExactPass(k, out bool usable) <= undock + 4990.0 && usable, "a later pass at " + k);
+            }
+        }
+
         [Fact]
         public void AStationFlyingTheOtherWay_PassesMoreOften()
         {
@@ -270,6 +302,50 @@ namespace Parsek.Tests
             Assert.True(sched.NoLaunchScannedUntilUT > again);
         }
 
+        // A loop from the ground (docs/dev/route-and-loop-rules.md, loops): the same passes, counted from
+        // the loop's own anchor. catches: a chain another build, a warp or a rewind changes, one that
+        // ends after 65536 launches, a launch on a pass that is too far off or over the run before it.
+        [Theory]
+        [InlineData(0.0, 0.0)]
+        [InlineData(0.0, 180.0)]
+        [InlineData(0.01, 2.0)]
+        public void ALoopsLaunches_FollowFromItsAnchorAlone(double e, double inclination)
+        {
+            const double span = 7000.0, floor = 9000.0;
+            StationOverhead o = Build(Station(150000.0, e, inclination));
+            PhaseConstraint station = Orbiting("Kerbin");
+            MissionRelaunchSchedule New()
+            {
+                Assert.True(StationLadder.TryBuildOverheadSchedule(
+                    station, o, 1000.0, floor, out MissionRelaunchSchedule s, span, null, default, "t", loopChain: true));
+                return s;
+            }
+            MissionRelaunchSchedule played = New();
+            var all = new List<LadderLaunch>();
+            for (double ut = 0.0; ut < floor + 2.1 * played.LoopEraSeconds; ut = all[all.Count - 1].LaunchUT)
+            {
+                Assert.True(played.TryGetLadderLaunchAfter(ut, out LadderLaunch l));
+                Assert.True(o.TryReadPass(l.LaunchUT - 1000.0, out double leftover, out double miss));
+                Assert.InRange(leftover, -20.0, 20.0);
+                Assert.InRange(miss, 0.0, o.MissLimitMeters);
+                Assert.True(l.LaunchUT >= (all.Count == 0 ? floor : ut + span) - 1e-3);
+                Assert.True(all.Count == 0 || l.Cycle > all[all.Count - 1].Cycle);
+                all.Add(l);
+            }
+            Assert.True(all.Count > 200);
+            for (int i = 0; i < all.Count - 1; i += 1 + all.Count / 50)
+                foreach (MissionRelaunchSchedule s in new[] { New(), played })
+                {
+                    double ut = 0.5 * (all[i].LaunchUT + all[i + 1].LaunchUT);
+                    Assert.True(s.TryResolveActiveLaunch(ut, out double launchUT, out long cycle));
+                    Assert.Equal(all[i].LaunchUT, launchUT);
+                    Assert.Equal(all[i].Cycle, cycle);
+                    Assert.Equal(all[i + 1].LaunchUT, s.NextLaunchAfter(ut));
+                }
+            Assert.True(New().TryResolveActiveLaunch(1e10, out double late, out _));
+            Assert.InRange(1e10 - late, 0.0, 20.0 * span);
+        }
+
         // ---- the recorded route ----
 
         internal static MissionRelaunchSchedule Schedule(
@@ -337,7 +413,7 @@ namespace Parsek.Tests
             return orbit.GetPositionAtUT(ut);
         }
 
-        private static Vector3d TurnedBy(Vector3d v, double seconds)
+        internal static Vector3d TurnedBy(Vector3d v, double seconds)
         {
             double a = Tau * seconds / KerbinTurnSeconds;
             return new Vector3d(v.x * Math.Cos(a) - v.y * Math.Sin(a), v.x * Math.Sin(a) + v.y * Math.Cos(a), v.z);

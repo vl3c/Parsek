@@ -16,20 +16,25 @@ namespace Parsek
         }
 
         // Mirrors the span clock (GhostPlaybackLogic.ComputeSpanLoopFrame): the span less its cuts, plus
-        // that launch's arrival hold.
+        // that launch's arrival hold, and its second wait (WithSecondWait).
         internal override double EndUT(long launch)
         {
             double span = unit.SpanEndUT - unit.SpanStartUT;
             if (span <= 0.0 || launch < 0)
                 return double.NaN;
-            double cadence = GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
-            GhostPlaybackLogic.ResolveSpanLoopHoldsAndSlack(
-                span, cadence, launch, unit.PhaseAnchorUT, unit.SpanStartUT, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, out double playedSpan, out double hold,
-                unit.ArrivalTurnSource, unit.MoonLaunch);
-            return unit.PhaseAnchorForCycle(launch) + launch * cadence + playedSpan + hold;
+            return GhostPlaybackLogic.LiveUTAfterArrivalHold(unit, launch, span)
+                + (unit.ArrivalTurnSource?.SecondWait?.Seconds(launch) ?? 0.0);
+        }
+
+        /// <summary>A flight between planets that is drawn against the stations it docks with leaves and arrives
+        /// when each is in its place, so nothing is left over.</summary>
+        internal override bool TryGetActiveStationLeftover(
+            double ut, int laterDock, out long launch, out double leftoverSeconds)
+        {
+            leftoverSeconds = 0.0;
+            if (unit.StationApproach != null && unit.ReaimPlan.HasValue && TryGetActive(ut, out launch))
+                return true;
+            return base.TryGetActiveStationLeftover(ut, laterDock, out launch, out leftoverSeconds);
         }
 
         internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
@@ -122,5 +127,47 @@ namespace Parsek
         internal override double NextLaunchUT(double nowUT)
             => double.IsNaN(anchorUT) || double.IsInfinity(anchorUT)
                 ? double.NaN : moon.NextLaunchUT(anchorUT, nowUT);
+    }
+
+    /// <summary>
+    /// The launches of a flight with several ships under way, counted over all of them
+    /// (<see cref="GhostPlaybackLogic.FlightShips"/>). A number below its ship's first has no launch: NaN.
+    /// Where more ships than allowed would be under way the step is not quite even.
+    /// </summary>
+    internal sealed class ShipLaunches : LaunchTimings
+    {
+        private readonly GhostPlaybackLogic.FlightShips ships;
+        private readonly double stepSeconds;
+
+        internal ShipLaunches(GhostPlaybackLogic.FlightShips ships, double stepSeconds)
+        {
+            this.ships = ships;
+            this.stepSeconds = stepSeconds;
+        }
+
+        internal override bool TryGetActive(double ut, out long launch)
+        {
+            launch = -1L;
+            for (int s = 0; s < ships.Count; s++)
+                if (ships[s].Launches.TryGetActive(ut, out long own))
+                    launch = Math.Max(launch, ships.LaunchOf(s, own));
+            return launch >= 0L;
+        }
+
+        internal override double LaunchUT(long launch)
+            => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
+                ? ships[ship].Launches.LaunchUT(own) : double.NaN;
+
+        internal override double EndUT(long launch)
+            => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
+                ? ships[ship].Launches.EndUT(own) : double.NaN;
+
+        internal override double NextLaunchUT(double nowUT) => ships.NextLaunchUT(nowUT);
+
+        internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
+        {
+            typicalSeconds = longestSeconds = stepSeconds;
+            return stepSeconds > 0.0 && !double.IsInfinity(stepSeconds);
+        }
     }
 }

@@ -76,6 +76,18 @@ reason = "named as a test seam"
 # are carried across one LoadGame are `load-transition` (the helper clears them too).
 
 [[type]]
+name = "Parsek.PlaybackRows"
+reason = "the rows of further ships of looped flights"
+[type.fields]
+ships = "scene: the rows of further ships the flight scene plays; Clear forgets them when the flight scene loads and a cleared committed list publishes none"
+
+[[type]]
+name = "Parsek.ShipRowId"
+reason = "the ids of the rows of further ships"
+[type.fields]
+recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
+
+[[type]]
 name = "Parsek.RecordingStore"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
@@ -733,14 +745,15 @@ name = "Parsek.StationLockMemo"
 reason = "what the last loop-unit build of each mission read about its station, for the rebuild signature"
 [type.fields]
 byMission = "process: cache keyed on the mission id; it only gates the rebuild signature, so an entry from another save costs at most one extra rebuild"
+flownByMission = "process: which stations each loop's last build judged, and the source it read them from, keyed on the mission id; every build of the loop replaces it, and an entry from another save costs at most one extra rebuild"
 
 [[type]]
 name = "Parsek.StationLoopCancel"
-reason = "the looped station dock loop cancel's transition memory (step 6): which missions' loops are cancelled, for the one-shot stop / resume messages, the station reading of each route backing mission (step 7), and which routes are held for their station, for the one-shot paused / resumed messages"
+reason = "the station hold of supply routes (looped station dock step 7): the station reading of each route backing mission (step 7), and which routes are held for their station, for the one-shot paused / resumed messages"
 [type.fields]
-byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, so the first reading after a load seeds it without a message"
 byRouteBacking = "save: runtime only, never saved; the last station reading of each route backing mission (step 7), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRouteBackingOrigin = "save: runtime only, never saved; the last ORIGIN station reading of each route backing mission (a route that starts docked at an orbital station), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
+byRouteBackingFirst = "save: runtime only, never saved; the last reading of the station each route backing mission goes up to before it leaves for another planet, read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRouteBackingNext = "save: runtime only, never saved; the last reading of the station each route backing mission flies on to from its destination, read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRoute = "save: runtime only, never saved; each loop route's station hold state for the one-shot paused / resumed messages (ObserveRouteHold); every OnLoad clears it through ResetForLoad, so the first route tick after a load seeds it without a message"
 readingsEpoch = "process: change counter bumped by every clear of the readings (ResetForLoad, ResetForTesting); a route's loop-unit cache keys on it, so it never goes back"
@@ -750,13 +763,22 @@ name = "Parsek.StationLaunchCommitment"
 reason = "the looped station dock's launch commitment: the launches each mission's last station-locked schedule resolved, kept by the next build while still admissible"
 [type.fields]
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, since a load starts another timeline"
+runs = "save: runtime only, never saved; what each station loop flew at its last build, so a run under way is finished when its stations change its launches; every OnLoad clears it through ResetForLoad with byMission"
 
 [[type]]
 name = "Parsek.MissionLoopUnitBuilder"
-reason = "the builder's logging switch, and the tour launches found so far"
+reason = "the builder's logging switch, and the tour launches and their stations found so far"
 [type.fields]
 tourLaunches = "process: keyed by a digest of the flight, its start and its interval; dropped as a whole past 64"
+toursFlown = "process: the launches of each flight whatever its stations do since, keyed by a digest of the flight alone; dropped as a whole past 64"
+tourStations = "process: the last reading of each dock, keyed by mission and recorded time and replaced when the station moves; dropped as a whole past 64"
 SuppressLogging = "scoped: the Missions window and RouteOrchestrator.ResolveLoopUnit set and restore it around one build"
+
+[[type]]
+name = "Parsek.MoonsArrivalAim"
+reason = "the arrivals found so far at several moons of another planet"
+[type.fields]
+asked = "process: keyed by a digest of the moons' orbits and the aimed coasts, the step of the clock and the price; dropped as a whole past 65536"
 
 [[type]]
 name = "Parsek.MissionRelaunchSchedule"
@@ -833,6 +855,7 @@ lifecycleDestroyedThisTick = "process: per-tick diagnostic counter, zeroed by Em
 lifecycleUpdatedThisTick = "process: per-tick diagnostic counter, zeroed by EmitLifecycleSummary"
 ghostOrbitLiveClockEpoch = "scene: the epoch a loop-shifted map vessel's orbit was given with the shift in it, read only while the orbit still carries it; dropped with the ghost's epoch shift, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 loopShiftedEdgeSpentPids = "scene: the loop-shifted map vessels whose applied conic end already forced a reseed; dropped with each ghost map vessel, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+nextConicStartUTByPid = "scene: the live time at which a map vessel standing on its flown points reaches its next orbit; dropped with each ghost map vessel, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 placedCarrierGhostPids = "scene: map icons step 8, the map vessels on a Placed carrier orbit; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting"
 placedFinalPoseHoldPids = "scene: map icons step 9, the Placed map vessels held at their final pose for a pending real spawn; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting"
 flightPlacedMapVessels = "scene: map icons step 8, the flight map vessels in Placed mode by committed index; cleared with each ghost map vessel, by ClearFlightMapPresenceState and by ResetForTesting, shifted with the committed list"
@@ -1107,6 +1130,9 @@ CirclingBodyForTesting = "test-hook: a body's constants in place of the live gam
 CirclingMemberPidForTesting = "test-hook: a loop member's recorded vessel pid; only ResetForTesting writes it in production"
 splashBoxByPartName = "process: prefab drag cube box per part name for the ghost water splash, read once per name (prefab drag cubes never change after the game loads)"
 sceneStationHideLogKeys = "process: composed rate-limit keys of the scene station hide line, one per member index, built once (a log key, no state)"
+lastFrameUnit = "process: the loop clock's last question and answer, compared by every setting the clock reads before it is given again (a pure function kept, no state)"
+lastFrameUT = "process: the loop clock's last question and answer, compared by every setting the clock reads before it is given again (a pure function kept, no state)"
+lastFrame = "process: the loop clock's last question and answer, compared by every setting the clock reads before it is given again (a pure function kept, no state)"
 
 [[type]]
 name = "Parsek.GhostVisualBuilder"
@@ -1480,3 +1506,9 @@ reason = "the screen messages that wait for the next settled scene"
 pending = "process: the queue the poster coroutine empties once a scene has settled; a message that belongs to one save checks that itself when it is about to post (SettledSceneNotice.StillWanted)"
 sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers it"
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
+
+[[type]]
+name = "Parsek.Reaim.WindowPaths"
+reason = "the paths of a unit's windows, worked out from the terms they are asked with"
+[type.fields]
+kept = "process: at most 64, found again only by equal terms (orbits, times and room), so a load can never read another save's"

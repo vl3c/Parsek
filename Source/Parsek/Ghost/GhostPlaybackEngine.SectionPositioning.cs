@@ -13,13 +13,14 @@ namespace Parsek
         internal static bool TryGetRelativeSectionAtUT(
             IPlaybackTrajectory traj,
             double playbackUT,
-            out RelativeSectionPlaybackTarget target)
+            out RelativeSectionPlaybackTarget target,
+            bool shadowSections = false)
         {
             target = default;
             if (traj?.TrackSections == null || traj.TrackSections.Count == 0)
                 return false;
 
-            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
+            int sectionIdx = DrawnSectionIndex(traj, playbackUT, shadowSections);
             if (sectionIdx < 0)
                 return false;
 
@@ -52,6 +53,15 @@ namespace Parsek
             }
             return true;
         }
+
+        /// <summary>The section that draws <paramref name="playbackUT"/>
+        /// (<see cref="StationLeaveBlend.DrawnSectionAt"/>); a parent-anchored recording keeps its own coverage
+        /// contract and reads the one recorded there, and so does a ship laps away from its start station
+        /// (<see cref="LoopTurnBack.ShadowSections"/>), which is on its own path on both sides too. Pure.</summary>
+        internal static int DrawnSectionIndex(IPlaybackTrajectory traj, double playbackUT, bool shadowSections)
+            => shadowSections || traj.ParentAnchorRecordingId != null
+                ? TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT)
+                : StationLeaveBlend.DrawnSectionAt(traj.TrackSections, playbackUT);
 
         internal static bool ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
             IPlaybackTrajectory traj,
@@ -302,8 +312,9 @@ namespace Parsek
                 return true;
             }
 
-            if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target))
-                return false;
+            if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target,
+                    state != null && state.shadowSections))
+                return !parentAnchored && TryPositionBesideLeftStation(index, traj, state, playbackUT, suppressFx);
 
             if (parentAnchored
                 && !loopAnchoredDebrisChain
@@ -376,6 +387,25 @@ namespace Parsek
                 usedBodyFixedPrimary = true;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Draws a ship beside the live station it leaves where its recording holds that stretch the wrong
+        /// way round (<see cref="StationLeaveInversion"/>). False when it does not, the station is not in the
+        /// world, or the loop reads the ship's own samples (<see cref="LoopTurnBack.ShadowSections"/>): the
+        /// caller then draws the ship as recorded.
+        /// </summary>
+        private bool TryPositionBesideLeftStation(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, bool suppressFx)
+        {
+            if (state == null || state.shadowSections || !(positioner is IStationLeavePositioner leaving)
+                || !leaving.TryGetStationLeaveSection(traj, playbackUT, out int sectionIndex, out TrackSection section))
+                return false;
+            positioner.InterpolateAndPositionRelative(index, traj, state, playbackUT, suppressFx,
+                new RelativeSectionPlaybackTarget(traj.RecordingId, sectionIndex, section));
+            bool placed = !state.anchorRetiredThisFrame;
+            state.anchorRetiredThisFrame = false;
+            return placed;
         }
 
         /// <summary>
@@ -518,11 +548,14 @@ namespace Parsek
                 return false;
             }
 
-            var visited = new HashSet<string>(StringComparer.Ordinal);
+            // Runs per debris ghost per frame, so the cycle guard counts hops instead of
+            // allocating a visited set: a walk longer than the tree repeats a recording, and a
+            // repeated one answers as it did before (no loop anchor).
+            int hopsLeft = tree.Recordings.Count;
             string anchorRecordingId = traj.ParentAnchorRecordingId;
             while (!string.IsNullOrWhiteSpace(anchorRecordingId))
             {
-                if (!visited.Add(anchorRecordingId))
+                if (hopsLeft-- <= 0)
                     return false;
                 if (!tree.Recordings.TryGetValue(anchorRecordingId, out Recording anchor)
                     || anchor == null)
@@ -561,20 +594,9 @@ namespace Parsek
                         || section.anchorVesselId == 0u;
                     if (!sectionPidValid)
                     {
-                        string capturedAnchorId = anchorRecordingId;
-                        int capturedSectionIndex = sectionIndex;
-                        TrackSection capturedSection = section;
-                        Recording capturedAnchor = anchor;
-                        ParsekLog.VerboseRateLimited("LoopAnchor",
-                            "loop-anchor-pid-mismatch:" + traj.RecordingId,
-                            () => "ShouldUseLoopAnchoredDebrisChain rejecting: mid-loop section pid mismatch"
-                                + " recordingId=" + traj.RecordingId
-                                + " anchorRecordingId=" + capturedAnchorId
-                                + " declaredLoopPid=" + capturedAnchor.LoopAnchorVesselId.ToString(CultureInfo.InvariantCulture)
-                                + " sectionPid=" + capturedSection.anchorVesselId.ToString(CultureInfo.InvariantCulture)
-                                + " sectionIndex=" + capturedSectionIndex.ToString(CultureInfo.InvariantCulture)
-                                + " ut=" + playbackUT.ToString("R", CultureInfo.InvariantCulture)
-                                + "; body-fixed primary fallback");
+                        LogLoopAnchorPidMismatch(
+                            traj.RecordingId, anchorRecordingId, anchor.LoopAnchorVesselId,
+                            section.anchorVesselId, sectionIndex, playbackUT);
                     }
                     return sectionPidValid;
                 }
@@ -587,6 +609,28 @@ namespace Parsek
             return false;
         }
 
+        // Its own method: a lambda in the per-frame walk above would allocate its captures on
+        // every call, logged or not.
+        private static void LogLoopAnchorPidMismatch(
+            string recordingId,
+            string anchorRecordingId,
+            uint declaredLoopPid,
+            uint sectionPid,
+            int sectionIndex,
+            double playbackUT)
+        {
+            ParsekLog.VerboseRateLimited("LoopAnchor",
+                "loop-anchor-pid-mismatch:" + recordingId,
+                () => "ShouldUseLoopAnchoredDebrisChain rejecting: mid-loop section pid mismatch"
+                    + " recordingId=" + recordingId
+                    + " anchorRecordingId=" + anchorRecordingId
+                    + " declaredLoopPid=" + declaredLoopPid.ToString(CultureInfo.InvariantCulture)
+                    + " sectionPid=" + sectionPid.ToString(CultureInfo.InvariantCulture)
+                    + " sectionIndex=" + sectionIndex.ToString(CultureInfo.InvariantCulture)
+                    + " ut=" + playbackUT.ToString("R", CultureInfo.InvariantCulture)
+                    + "; body-fixed primary fallback");
+        }
+
         private static bool TryFindPlaybackRecordingTree(
             IPlaybackTrajectory traj,
             out RecordingTree tree,
@@ -596,9 +640,10 @@ namespace Parsek
             recording = null;
             if (traj == null || string.IsNullOrWhiteSpace(traj.RecordingId))
                 return false;
+            string recordingId = ShipRowId.Recorded(traj.RecordingId);
 
             if (PendingTreeSlot.HasPendingTree
-                && TryFindRecordingInTree(PendingTreeSlot.PendingTree, traj.RecordingId, out recording))
+                && TryFindRecordingInTree(PendingTreeSlot.PendingTree, recordingId, out recording))
             {
                 tree = PendingTreeSlot.PendingTree;
                 return true;
@@ -609,7 +654,7 @@ namespace Parsek
             {
                 for (int i = 0; i < committedTrees.Count; i++)
                 {
-                    if (TryFindRecordingInTree(committedTrees[i], traj.RecordingId, out recording))
+                    if (TryFindRecordingInTree(committedTrees[i], recordingId, out recording))
                     {
                         tree = committedTrees[i];
                         return true;

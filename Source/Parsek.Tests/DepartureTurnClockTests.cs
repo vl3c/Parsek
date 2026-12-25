@@ -34,6 +34,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             Reset();
+            GroundLaunch.OffForTesting = false;
             MissionLoopUnitBuilder.SuppressLogging = false;
             RecordingStore.SuppressLogging = false;
             ParsekLog.ResetTestOverrides();
@@ -41,6 +42,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
+            GroundLaunch.OffForTesting = true; // the wait before the edge, which a start whose hour cannot turn it keeps
             OrbitDepartureTurn.SwitchOffForTesting = false;
             MissionLoopUnitBuilder.KeepsWholeDaysForTesting = KeptFirstLeg.OffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
@@ -647,6 +649,7 @@ namespace Parsek.Tests
         {
             int units = 0, snapped = 0, held = 0, uniform = 0;
             var unturned = new List<string>();
+            var inPlace = new List<string>();
             double worstRemainder = 0.0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
@@ -681,6 +684,13 @@ namespace Parsek.Tests
                             Assert.Equal(c.ReaimPlan.Value.RecordedSoiExitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, c.RecordedSoiExitUT);
                             unturned.Add(on[i].Name.Split(' ')[0]);
                         }
+                        continue;
+                    }
+                    if (c.ReaimPlan.Value.DepartureTurnInPlace)
+                    {
+                        // It starts in orbit: its parking orbit turns where it stands, no launch moves, nothing waits.
+                        Assert.False(a.LaunchHoldEngaged || c.LaunchHoldEngaged, on[i].Name);
+                        inPlace.Add(on[i].Name.Split(' ')[0]);
                         continue;
                     }
                     Assert.True(c.LaunchHoldEngaged && c.ArrivalTurnSource != null, on[i].Name);
@@ -726,8 +736,12 @@ namespace Parsek.Tests
             // 156 since duna-station-landing-recorded (pad-snapped, turns).
             // 157 since ike-first-station (the flight to Ike with a station beside the ship).
             // 158 since sun-orbit-dres-recorded (it starts round the Sun: no planet to leave, so neither).
-            Assert.Equal("158 units, 18 pad-snapped (uniform 2), 10 held",
+            // 159 since duna-slow-trip-recorded (it starts in orbit and is not aimed: neither).
+            // 160 since ike-station-recorded (pad-snapped, turns).
+            // 161 since jool-fast-trip-recorded (it starts in orbit and turns where it stands: neither).
+            Assert.Equal("161 units, 19 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
+            Assert.Equal(InPlaceFixture, string.Join(", ", inPlace));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
             Assert.True(worstRemainder > Day - 0.01, "no unit reads as nearly a whole day; the rule is untested");
@@ -748,6 +762,9 @@ namespace Parsek.Tests
             using (solved ? new StockReaimBodies() : null)
                 CheckCommittedUnits(solved ? null : Turns[turns]);
         }
+
+        // The one committed flight that starts in orbit round the planet it leaves and is aimed.
+        private const string InPlaceFixture = "jool-fast-trip-recorded";
 
         private static readonly string[] MoonFixtures =
             { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded", "minmus-ground-duna-recorded" };
@@ -778,7 +795,7 @@ namespace Parsek.Tests
                         moonTurned++;
                         continue;
                     }
-                    if (!u.ReaimPlan.Value.DepartureTurnEligible)
+                    if (!u.ReaimPlan.Value.DepartureTurnEligible || u.ReaimPlan.Value.DepartureTurnInPlace)
                     {
                         AssertSameButTheWait(off[i], Readings(off[i]).ToArray(), on[i]);
                         continue;
@@ -826,11 +843,11 @@ namespace Parsek.Tests
                     rows.Add(on[i].Name);
                 }
             }
-            Assert.Equal(28, rows.Count);
+            Assert.Equal(29, rows.Count);
             Assert.Equal(turns == null ? MoonFixtures.Length : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
-                Assert.Equal(28 * ((int)Windows + 1), asked);
+                Assert.Equal(29 * ((int)Windows + 1), asked);
                 Assert.Equal(asked, turned); // with one arc Dres window 18 declines; its fold turns it
             }
         }
@@ -932,7 +949,7 @@ namespace Parsek.Tests
             const long last = 100;
             var rows = new List<string>();
             var aimed = new List<string>();
-            int others = 0;
+            int others = 0, inPlace = 0;
             using (new StockReaimBodies())
                 foreach (string fx in FixtureCorpus.FixturesWithTrees())
                 {
@@ -948,6 +965,15 @@ namespace Parsek.Tests
                             if (u.ReaimPlan?.KeptLeg != null)
                             {
                                 aimed.Add(now[i].Name);
+                                continue;
+                            }
+                            // It starts in orbit, so a new loop has no pad to wait for: it leaves at the window itself,
+                            // less than a day from the older loop's whole days.
+                            if (u.IsReaim && u.ReaimPlan.Value.DepartureTurnInPlace)
+                            {
+                                Assert.StartsWith(InPlaceFixture + " ", now[i].Name);
+                                Assert.InRange(Math.Abs(u.PhaseAnchorUT - a.PhaseAnchorUT), 1.0, Day);
+                                inPlace++;
                                 continue;
                             }
                             Assert.True(Readings(old[i]).SequenceEqual(Readings(now[i])), now[i].Name);
@@ -991,7 +1017,8 @@ namespace Parsek.Tests
                     }
                 }
             Assert.True(others > 100, "others " + others);
-            Assert.Equal(new[] { "duna-park-recorded ced78481", "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
+            Assert.Equal(1, inPlace);
+            Assert.Equal(new[] { "duna-park-recorded ced78481", "duna-slow-trip-recorded bdb939d1", "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
@@ -1000,7 +1027,8 @@ namespace Parsek.Tests
                 "duna-ike-recorded-career ccb5e4af 13.5", "duna-ike-recorded-replay-scope ccb5e4af 13.5", "duna-long-park-landing-recorded 5d738093 13.5",
                 "duna-one-recorded 1ccdb192 13.5", "duna-second-station 3daf0cff 13.5", "duna-station-ike-recorded 3daf0cff 13.5",
                 "duna-station-landing-recorded 3daf0cff 13.5", "duna-two-stations-recorded 3daf0cff 13.5",
-                "eve3-landing-stock 2361705a 23.7", "ike-first-station 3daf0cff 13.5", "interbody-route-recorded 54c5efe5 13.5", "interbody-route-recorded 3daf0cff 13.5",
+                "eve3-landing-stock 2361705a 23.7", "ike-first-station 3daf0cff 13.5", "ike-station-recorded 3daf0cff 13.5",
+                "interbody-route-recorded 54c5efe5 13.5", "interbody-route-recorded 3daf0cff 13.5",
                 "moho-orbit-recorded da917056 -113.2",
             }, rows);
         }
@@ -1015,7 +1043,9 @@ namespace Parsek.Tests
                 FakeWindows(w => 0.0);
                 foreach (Built b in CommittedUnits(fx, true, null, AsNew))
                     Assert.True(b.Unit.PhaseAnchorUT - GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(b.Unit) < Day - 1.0
-                        && (b.Unit.CadenceSeconds != b.Unit.ReaimSchedule.Value.SynodicPeriodSeconds
+                        && (b.Unit.ReaimPlan.Value.KeptLeg != null // launches on the exact best day: the early launch lines the pad up
+                            || !b.Unit.LaunchHoldEngaged // it starts in orbit: nothing waits, so nothing leaves early
+                            || b.Unit.CadenceSeconds != b.Unit.ReaimSchedule.Value.SynodicPeriodSeconds
                             || GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(b.Unit.PhaseAnchorUT, b.Unit.SpanStartUT, 0,
                                 b.Unit.CadenceSeconds, Day, b.Unit.ArrivalTurnSource) < 0.002), b.Name);
             }

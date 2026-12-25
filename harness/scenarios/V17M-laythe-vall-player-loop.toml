@@ -1,6 +1,10 @@
 schema = 1
 id = "V17M-laythe-vall-player-loop"
 # =====================================================================================
+# 2026-12-24: THE STOPS ARE SECONDS AFTER THE LAUNCH (`${sN.relaunchUt}`), so a new launch time does not move them; the UTs
+# in the notes below are those of the older clocks. The path is now turned to where Laythe and Vall are (`MoonTour`,
+# todo LOOP-MOON-TOUR-DRIFTS): launches 28,922,988.03 and 29,028,949.45, under two seconds from the clock before.
+#
 # 2026-11-10 RE-PIN BY PREDICTION TO THE MOON-ROOTED PHASE-LOCK CLOCK (commit bbdcf920,
 # todo MOON-TO-MOON-LOOP-NOT-RETIMED). THE NEXT FLIGHT OF THIS LANE IS THE READING RUN.
 # Rule 4a (`MissionPeriodicity.ResolveMoonRootedFrameParent`) makes this Laythe-rooted
@@ -600,13 +604,13 @@ steps = [
   # INSTANTANEOUS Planetarium clock set. CYCLE 1. Its `relaunchUt=` echo is the
   # ONE number the re-pin recipe needs, and it is emitted whichever road the unit
   # took.
-  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, label = "s0", expect = "OK", budget = 300 },
   # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the PREDICTED phase-lock
   # Jool->Vall SOI seam L0 + 75,439.623 = 28,998,428.309 at -180 / -60 / +140 s
   # (2026-11-10 header note; the H3-era text below this marker is history).
-  { cmd = "TimeJump", args = { ut = "28998248" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "28998368" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "28998568" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75260}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75380}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75580}" }, expect = "OK", budget = 300 },
   # ============================================================================
   # +140 DWELL BLOCK - added after run 2 on a rate-limit hypothesis, and KEPT
   # because run 3 used it to REFUTE that hypothesis: through a 10.3-wall-second
@@ -619,7 +623,7 @@ steps = [
   # ============================================================================
   # 1x FLIGHT time to UT 28998580: the +140 dwell, 12 s after the jump (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "28998580", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75592}", maxRate = "1" }, expect = "OK", budget = 120 },
   # CYCLE-1 PARK EPOCH (2026-11-10: L0 + 79,575.979 = 29,002,564.665, 244.5 s of tail
   # left; the H3-era text follows): anchor + 95,578.4, i.e. 70.7% into the predicted ~4,425 s
   # destination phase, leaving ~1,296 s of recorded tail - 60x the dwell block.
@@ -629,7 +633,7 @@ steps = [
   # fail-closed ROOT frame Jool) and hold it through the park dwell,
   # self-correcting by the cycle-2 -180 epoch. Deterministic across both runs.
   # Same family as MAPRENDER-ICON-OFF-ORBIT-CREATION-FRAME-AFTER-JUMP.
-  { cmd = "TimeJump", args = { ut = "29002565" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+79576}" }, expect = "OK", budget = 300 },
   # STEP 3: "Watch", auto-select over all committed recordings. PINNED REJECTED,
   # re-pointed 2026-08-28. The margin is restated against the REAL gate rather than
   # the retired ~120 km bracket: header section 5's chord arithmetic gives
@@ -660,32 +664,32 @@ steps = [
   # ============================================================================
   # 1x FLIGHT time to UT 29002577: 12 s after the jump, census pacing, two 5 s rate-limit windows of wall time (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "29002577", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+79588}", maxRate = "1" }, expect = "OK", budget = 120 },
   # STEP 4: "Warp to..." AGAIN - the desync hunt's second half. Under H1 this
   # 2026-11-10: under the phase-lock road this resolves the next scheduled window
   # L1 = L0 + P_Vall = 29,028,950.775 (predicted). H3-era text follows.
   # should land one SYNODIC past cycle 1 (29,028,948.856), which is itself a
   # reading: a re-aimed unit spaces on the moon-moon synodic, a faithful one does
   # not.
-  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, label = "s1", expect = "OK", budget = 300 },
   # CYCLE-2 ARRIVAL BRACKET, the same -180 / -60 / +140 offsets about the predicted
   # cycle-2 seam L1 + 75,439.623 = 29,104,390.398.
-  { cmd = "TimeJump", args = { ut = "29104210" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75260}" }, expect = "OK", budget = 300 },
   # That jump ends the first watch's 3 s hold: the watch follows the relaunched copy, now far away,
   # into a far watch (todo WATCH-HOLD-END-MISSES-RELAUNCHED-COPY), which refuses the next TimeJump.
   # 3 s at 1x let it take over in full, then it is ended; the watch below is a fresh request.
-  { cmd = "WarpToUT", args = { ut = "29104213", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+75263}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "29104330" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "29104530" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75380}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+75580}" }, expect = "OK", budget = 300 },
   # The same +140 dwell block for cycle 2 - the instance-21 = instance-1 + span
   # identity makes this epoch the second sample of the SAME leg, so both cycles
   # carry the same instrument.
   # 1x FLIGHT time to UT 29104542: the cycle-2 +140 dwell, 12 s after the jump (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "29104542", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+75592}", maxRate = "1" }, expect = "OK", budget = 120 },
   # CYCLE-2 PARK EPOCH: the same +79,575.979 offset off L1 (29,108,526.754).
-  { cmd = "TimeJump", args = { ut = "29108527" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+79576}" }, expect = "OK", budget = 300 },
   # STEP 5: "Watch" again, same pinned verdict, same caveat: on V16M's precedent the
   # refusal is expected at the SELECTOR level (`no-watchable-ghost`), not on the
   # chord. A DIFFERENT verdict between the two would itself be the reading.
@@ -813,6 +817,7 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Laythe and Vall round Jool: \\[every=105961\\.43s [^\\r\\n]*tour=Laythe>Vall",
   "FastForwardToEventUT: jumping to UT=",
   "fail-closed-to-faithful surface=ProtoOrbitLine .*producer=nested-soi provenance=faithful-fallback action=render-recorded-verbatim root=Jool .*bodies=Laythe/Jool/Vall",
   # 2026-11-11 RE-PINNED (runs 2026-11-11_0642 and _0650, both PARSEK-FAIL on the old

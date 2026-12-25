@@ -189,7 +189,7 @@ namespace Parsek
         }
 
         // The pieces of one vessel's line that the optimizer cut apart share a key.
-        private static string KeyOf(Recording rec)
+        internal static string KeyOf(Recording rec)
             => string.IsNullOrEmpty(rec.ChainId)
                 ? rec.RecordingId
                 : rec.ChainId + "/" + rec.ChainBranch.ToString(CultureInfo.InvariantCulture);
@@ -400,21 +400,8 @@ namespace Parsek
             if (stay.DockUT < freeFromUT)
                 return KeptOverlap;
 
-            // The ships on screen: the docked pair, then every other line of recordings.
-            var lines = new Dictionary<string, List<MissionStayCutPlan.DrawnRecording>>(StringComparer.Ordinal);
-            var pair = new List<MissionStayCutPlan.DrawnRecording>();
-            for (int i = 0; i < drawn.Count; i++)
-            {
-                string key = KeyOf(drawn[i].Recording) ?? "";
-                if (stay.Keys.Contains(key))
-                {
-                    pair.Add(drawn[i]);
-                    continue;
-                }
-                if (!lines.TryGetValue(key, out List<MissionStayCutPlan.DrawnRecording> line))
-                    lines[key] = line = new List<MissionStayCutPlan.DrawnRecording>();
-                line.Add(drawn[i]);
-            }
+            List<MissionStayCutPlan.DrawnRecording> pair =
+                drawn.FindAll(piece => stay.Keys.Contains(KeyOf(piece.Recording) ?? ""));
             string body = null;
             switch (HowItStood(pair, start, end, bodyRadius, ref body, ref missingBody))
             {
@@ -424,10 +411,43 @@ namespace Parsek
                 case Stood.Unread: return KeptUnread;
                 default: return KeptNotDrawn;
             }
+            string another = AnotherShip(drawn, stay.Keys, start, end, bodyRadius, out recordingId, ref missingBody);
+            if (another != null)
+                return another;
+            if (!OnTheGround(drawn, end, double.PositiveInfinity, body))
+            {
+                if (!OnTheGround(drawn, double.NegativeInfinity, start, body))
+                    return KeptFlightAround;
+                lead = true;
+            }
+            cut = new MissionStayCutPlan.Cut { StartUT = start, LengthSeconds = end - start };
+            return null;
+        }
+
+        /// <summary>
+        /// Why a stretch of docked time cannot be left out for the sake of a drawn ship that is not the docked
+        /// pair (<paramref name="pairKeys"/>, <see cref="KeyOf"/>): it moves, flies, comes or goes meanwhile, or
+        /// cannot be read. Null when every other ship is not there or stands still, for supply routes too.
+        /// </summary>
+        internal static string AnotherShip(
+            List<MissionStayCutPlan.DrawnRecording> drawn, ICollection<string> pairKeys, double startUT, double endUT,
+            Func<string, double> bodyRadius, out string recordingId, ref string missingBody)
+        {
+            recordingId = null;
+            var lines = new Dictionary<string, List<MissionStayCutPlan.DrawnRecording>>(StringComparer.Ordinal);
+            for (int i = 0; i < drawn.Count; i++)
+            {
+                string key = KeyOf(drawn[i].Recording) ?? "";
+                if (pairKeys.Contains(key))
+                    continue;
+                if (!lines.TryGetValue(key, out List<MissionStayCutPlan.DrawnRecording> line))
+                    lines[key] = line = new List<MissionStayCutPlan.DrawnRecording>();
+                line.Add(drawn[i]);
+            }
             foreach (KeyValuePair<string, List<MissionStayCutPlan.DrawnRecording>> line in lines)
             {
                 string otherBody = null;
-                Stood stood = HowItStood(line.Value, start, end, bodyRadius, ref otherBody, ref missingBody);
+                Stood stood = HowItStood(line.Value, startUT, endUT, bodyRadius, ref otherBody, ref missingBody);
                 if (stood == Stood.Absent || stood == Stood.Still)
                     continue;
                 recordingId = line.Value[0].Recording.RecordingId;
@@ -436,13 +456,6 @@ namespace Parsek
                     : stood == Stood.ComesOrGoes ? KeptOtherComesOrGoes
                     : KeptOtherUnread;
             }
-            if (!OnTheGround(drawn, end, double.PositiveInfinity, body))
-            {
-                if (!OnTheGround(drawn, double.NegativeInfinity, start, body))
-                    return KeptFlightAround;
-                lead = true;
-            }
-            cut = new MissionStayCutPlan.Cut { StartUT = start, LengthSeconds = end - start };
             return null;
         }
 

@@ -292,12 +292,14 @@ namespace Parsek.MapRender
         /// are read on two clocks. The orbits are compared by
         /// the rule the seed joined their recorded pieces by, never the spans or epochs: a ship that stands through a
         /// wait gets a new clock at every refresh, where a dropped seed throws its icon off for a frame.
+        /// A vessel that had no clock (<paramref name="shiftBefore"/> NaN: it was placed by its samples in between)
+        /// takes one now, which is a clock that moved.
         /// </summary>
         internal static bool DropStockConicSeedOfAnotherClock(
             uint pid, int currentFrame, OrbitSegment applied, double shiftBefore, double shiftNow)
         {
             if (!seedByPid.TryGetValue(pid, out StockConicSeed s)
-                || !(System.Math.Abs(shiftNow - shiftBefore) > SeedClockMovedSeconds)
+                || System.Math.Abs(shiftNow - shiftBefore) <= SeedClockMovedSeconds
                 || (s.Seg.aimedClockSeconds == applied.aimedClockSeconds
                     && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied)))
                 return false;
@@ -360,6 +362,41 @@ namespace Parsek.MapRender
                 faithfulFallback: false, surface: surface);
             GhostSample sample = ChainSampler.Sample(chain, currentUT, units);
             return GhostRenderDirector.Decide(sample, prior, traj?.VesselName);
+        }
+
+        /// <summary>
+        /// Stamps what the patches read of the frame's decision for one ghost. A conic leaves its seed
+        /// (<see cref="TryGetFreshStockConicSeed"/>), which the icon drive re-asserts; a traced leg
+        /// (ascent, burn, descent) leaves THE ownership stamp
+        /// (<see cref="IsTracedPathOwnedThisFrame"/>), which turns the stock icon and line off. Both stay
+        /// fresh for <see cref="SeedFreshnessFrames"/>, and the readers ask for the traced one first, so a
+        /// conic also takes the traced stamp away: in the frame a burn ends the orbit owns the ghost, where
+        /// the last frame's stamp would leave it with neither line nor icon. The other way round nothing has
+        /// to go: the traced stamp wins over an older seed. A hidden decision leaves both to run out.
+        /// </summary>
+        internal static void StampIntent(
+            uint pid, int frame, in GhostRenderIntent intent, bool inUnit, in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (!intent.Visible)
+                return;
+            if (intent.Treatment == Treatment.StockConic && intent.Payload.HasConic)
+            {
+                seedByPid[pid] = new StockConicSeed
+                {
+                    Frame = frame,
+                    Seg = intent.Payload.Conic,
+                    BodyName = intent.FrameBodyName
+                };
+                if (inUnit)
+                    seedLoopUnitByPid[pid] = unit;
+                else
+                    seedLoopUnitByPid.Remove(pid);
+                tracedPathIntentByPid.Remove(pid);
+            }
+            else if (intent.Treatment == Treatment.TracedPath)
+            {
+                tracedPathIntentByPid[pid] = frame;
+            }
         }
 
         // The frame's ghost pids, copied in the set's own order so the loop below indexes a list:
@@ -561,31 +598,9 @@ namespace Parsek.MapRender
                             name => scene.ResolveBody(name) != null);
                     }
 
-                    // Record the Director's StockConic seed this frame so the Phase-8a gated patch can
-                    // re-assert this inertial conic (one-source icon+line). Frame-stamped for same-frame
-                    // freshness at the patch site.
-                    if (intent.Visible && intent.Treatment == Treatment.StockConic && intent.Payload.HasConic)
-                    {
-                        seedByPid[pid] = new StockConicSeed
-                        {
-                            Frame = UnityFrame(),
-                            Seg = intent.Payload.Conic,
-                            BodyName = intent.FrameBodyName
-                        };
-                        if (units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit seedUnit))
-                            seedLoopUnitByPid[pid] = seedUnit;
-                        else
-                            seedLoopUnitByPid.Remove(pid);
-                    }
-                    // A visible TracedPath leg (ascent / burn / descent): stamp the single intent-sourced
-                    // signal so the icon-drive + line patches suppress the stock proto icon + line (the
-                    // polyline owns it) and the owned-draw routing engages. Mutually exclusive with the
-                    // StockConic seed above (one treatment per intent). Phase 5b: the legacy side-channel
-                    // stamp was deleted; this is THE stamp every consumer reads.
-                    else if (intent.Visible && intent.Treatment == Treatment.TracedPath)
-                    {
-                        tracedPathIntentByPid[pid] = UnityFrame();
-                    }
+                    GhostPlaybackLogic.LoopUnit seedUnit = default(GhostPlaybackLogic.LoopUnit);
+                    bool inUnit = units != null && units.TryGetUnitForMember(idx, out seedUnit);
+                    StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit);
 
                     // Phase 5b: the GhostRenderReconciler.NoteIntent write was removed here - its store
                     // lost its last production reader at the Phase-8 unwiring (the intent-vs-old-truth

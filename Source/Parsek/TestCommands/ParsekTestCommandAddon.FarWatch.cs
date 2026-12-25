@@ -1,5 +1,6 @@
-// [ERS-exempt] The FarWatch seam verb reads RecordingStore.CommittedRecordings to resolve the
-// watched ghost by COMMITTED-LIST index (the index the playback engine keys its ghost slots by
+// [ERS-exempt] The FarWatch seam verb reads PlaybackRows.All (the raw
+// RecordingStore.CommittedRecordings, then the rows of further ships of looped flights) to
+// resolve the watched ghost by ROW index (the index the playback engine keys its ghost slots by
 // and FarWatchController.TryStart takes), the EnterWatchMode rationale; see
 // scripts/ers-els-audit-allowlist.txt.
 using System;
@@ -124,6 +125,12 @@ namespace Parsek.TestCommands
             if (args.Op == FarWatchOp.Cycle)
             {
                 FarWatchCycle(flight, fw);
+                return;
+            }
+
+            if (args.Op == FarWatchOp.VKey)
+            {
+                FarWatchVKey(flight, fw);
                 return;
             }
 
@@ -255,16 +262,16 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// The committed index a start or a marker menu names: <c>index=</c> as given (checked
-        /// against the list), <c>rec=</c> by recording id, or <c>tree=</c>'s lowest in-scope
-        /// live ghost. Rejects (and returns false) when none resolves.
+        /// The row index a start or a marker menu names: <c>index=</c> as given (checked
+        /// against the list), <c>rec=</c> by recording id (<c>&lt;id&gt;#ship&lt;n&gt;</c> for a further
+        /// ship of a looped flight), or <c>tree=</c>'s lowest in-scope live ghost. Rejects (and returns false) when none resolves.
         /// </summary>
         private bool TryResolveFarWatchTargetIndex(ParsekFlight flight, TestCommandFarWatch.Args args,
             string treeId, out int index)
         {
             index = args.Index;
-            // [ERS-exempt] - committed-LIST indices, the same contract EnterWatchMode reads.
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            // [ERS-exempt] - row indices, the same contract EnterWatchMode reads.
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             int count = committed != null ? committed.Count : 0;
             if (args.Rec != null)
             {
@@ -291,8 +298,7 @@ namespace Parsek.TestCommands
                 for (int i = 0; i < count; i++)
                 {
                     Recording rec = committed[i];
-                    bool inScope = rec != null && !string.IsNullOrEmpty(rec.RecordingId)
-                        && scope.Recordings != null && scope.Recordings.ContainsKey(rec.RecordingId);
+                    bool inScope = TestCommandEnterWatchMode.RowIsOfTree(rec, scope);
                     candidates.Add(new TestCommandFarWatch.GhostCandidate
                     {
                         Index = i,
@@ -368,6 +374,13 @@ namespace Parsek.TestCommands
         /// </summary>
         private void StartFarWatchViaRowButton(ParsekFlight flight, FarWatchController fw, int index, string window)
         {
+            // The tables list recordings: a further ship has no row there to press.
+            if (PlaybackRows.IsShipRow(index))
+            {
+                RejectFarWatch(TestCommandFarWatch.IndexInvalidReason,
+                    $"index={index.ToString(CultureInfo.InvariantCulture)} via={window} ship-row");
+                return;
+            }
             // [ERS-exempt] - committed-LIST index, the row buttons' own key.
             Recording rec = RecordingStore.CommittedRecordings[index];
             if (window == "timeline")
@@ -541,6 +554,27 @@ namespace Parsek.TestCommands
             var payload = BuildFarWatchPayload(fw);
             payload.Add(new KeyValuePair<string, string>("watchedBefore", before.ToString(CultureInfo.InvariantCulture)));
             payload.Add(new KeyValuePair<string, string>("watchedAfter", after.ToString(CultureInfo.InvariantCulture)));
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>
+        /// <c>op=vkey</c>: the V key's body on the watched ghost, Free / Horizon, as
+        /// <c>Rewatch op=probe check=vkey</c> runs it in a rewatch. Single-phase.
+        /// </summary>
+        private void FarWatchVKey(ParsekFlight flight, FarWatchController fw)
+        {
+            string modeBefore = flight.WatchCameraModeNameForFarWatch;
+            if (modeBefore == "none")
+            {
+                RejectFarWatch(TestCommandFarWatch.NotWatchingReason, "state=" + fw.State);
+                return;
+            }
+            flight.PressWatchCameraModeKeyForSeam();
+            string modeAfter = flight.WatchCameraModeNameForFarWatch;
+            ParsekLog.Info(Tag, $"farwatch vkey state={fw.State} modeBefore={modeBefore} modeAfter={modeAfter}");
+            var payload = BuildFarWatchPayload(fw);
+            payload.Add(new KeyValuePair<string, string>("modeBefore", modeBefore));
+            payload.Add(new KeyValuePair<string, string>("modeAfter", modeAfter));
             SetExecResult("OK", payload, null);
         }
 
@@ -774,8 +808,8 @@ namespace Parsek.TestCommands
                 RejectFarWatch(TestCommandFarWatch.MapClosedReason, "index=" + index.ToString(CultureInfo.InvariantCulture));
                 return;
             }
-            // [ERS-exempt] - committed-LIST index, the marker pass's own key.
-            string recId = RecordingStore.CommittedRecordings[index]?.RecordingId;
+            // [ERS-exempt] - row index, the marker pass's own key.
+            string recId = PlaybackRows.All[index]?.RecordingId;
             ParsekLog.Info(Tag, $"farwatch marker menu requested index={index.ToString(CultureInfo.InvariantCulture)} "
                 + $"recId={recId ?? "(none)"} tree={treeId ?? string.Empty} "
                 + $"open={markers.GhostMarkerMenuRecordingIndex.ToString(CultureInfo.InvariantCulture)}");
@@ -935,8 +969,8 @@ namespace Parsek.TestCommands
                     + " renderer=" + (renderer != null) + " method=" + (OrbitRendererObjectNodeOnClickMethod != null));
                 return;
             }
-            // [ERS-exempt] - committed-LIST index, the icon menu's own key.
-            string recId = RecordingStore.CommittedRecordings[index]?.RecordingId;
+            // [ERS-exempt] - row index, the icon menu's own key.
+            string recId = PlaybackRows.All[index]?.RecordingId;
             ParsekLog.Info(Tag, $"farwatch icon menu requested index={indexText} recId={recId ?? "(none)"} "
                 + $"tree={treeId ?? string.Empty} pid={ghost.persistentId.ToString(CultureInfo.InvariantCulture)} "
                 + $"ghost='{ghost.vesselName ?? "(none)"}' mapObject={ghost.mapObject != null} "
@@ -1030,9 +1064,9 @@ namespace Parsek.TestCommands
             ParsekLog.Info(Tag, $"farwatch icon watch pressed index={indexText} label={label ?? "(none)"} "
                 + $"watched={watchedBefore.ToString(CultureInfo.InvariantCulture)}->{watchedAfter.ToString(CultureInfo.InvariantCulture)} "
                 + $"farState={fw.State} menuOpen={(openAfter >= 0)}");
-            // [ERS-exempt] - committed-LIST index, the icon menu's own key.
-            string recId = index < RecordingStore.CommittedRecordings.Count
-                ? RecordingStore.CommittedRecordings[index]?.RecordingId : null;
+            // [ERS-exempt] - row index, the icon menu's own key.
+            string recId = index < PlaybackRows.All.Count
+                ? PlaybackRows.All[index]?.RecordingId : null;
             List<KeyValuePair<string, string>> payload = TestCommandFarWatch.BuildMarkerMenuPayload(
                 index, recId, null, label, enabled, entryReason);
             payload.Add(new KeyValuePair<string, string>("watchedBefore", watchedBefore.ToString(CultureInfo.InvariantCulture)));

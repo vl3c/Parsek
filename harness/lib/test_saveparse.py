@@ -895,6 +895,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # time; harness/tools/build_eva2_lko_contract_done.py, the L15 host). Inherits
         # the node; a ledger sidecar is not a LEDGER node.
         "eva2-lko-contract-done": True,
+        # `eva2-lko-crewed`'s Kerbal X and its probe on a 100 x 30 km descent ellipse with
+        # engineer Bill aboard (harness/tools/build_eva2_lko_descent.py, the EVA-25 host).
+        # Inherits the node.
+        "eva2-lko-descent": True,
         "eva3-pad-3crew": True,
         # `eva3-pad-3crew` plus a crewless rover clone parked 153 m off the pad, the
         # vessel list reordered to [Kerbal X, asteroid, rover] (harness/tools/
@@ -1078,13 +1082,22 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # so they carry gs2's inert node.
         "graze-high-probe-stack": True,
         "graze-low-probe-stack": True,
+        # satellite-carrier-lko is gs2-orbital-stack with four probes on radial decouplers
+        # (harness/tools/build_satellite_carrier_lko.py), so it carries gs2's inert node.
+        "satellite-carrier-lko": True,
         # kerbin-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved
         # onto a Kerbin escape hyperbola (harness/tools/build_kerbin_escape_probe_stack.py),
         # so it carries gs2's inert node.
         "kerbin-escape-probe-stack": True,
+        # docked-pair-one-key-lko is bdock-second-dock-recorded's docked pair without its
+        # recordings (harness/tools/build_docked_pair_one_key_lko.py), with gs2's inert node.
+        "docked-pair-one-key-lko": True,
         # gs1-armed-chute-drop is gs1-two-stage-pad with the GS1 craft lifted 62 km above
         # the pad (harness/tools/build_gs1_armed_chute_drop.py), so it carries gs1's node.
         "gs1-armed-chute-drop": True,
+        # gs1-low-chute-drop: the same craft 1500 m above the pad, on its side
+        # (harness/tools/build_gs1_low_chute_drop.py).
+        "gs1-low-chute-drop": True,
         # The LABX-1 harvest (`2026-10-17_1957`, situation gate ORBITING): the LABX
         # Orbital Lab parked in LKO, SANDBOX, with the forge base's inert node (two
         # dead MILESTONE_STATE rows, the eva2 / gs2 shape) and zero recording state.
@@ -1123,12 +1136,15 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # station-trio-rcs-lko is that one with a third station 8 km behind (the STY-1 host).
         "station-trio-rcs-lko": True,
         # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-6 hosts), so they
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-7 hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
         "dkn-drift-dock-depot": True,
+        # collision-pair-lko is the same base with one ship that splits into two
+        # (harness/tools/build_collision_pair_lko.py, the COL-1 host); it carries the node.
+        "collision-pair-lko": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
@@ -2527,6 +2543,32 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # no second tree, no provisional, no orphan sixth recording, and zero
         # activeTree/ReFlySession/SwitchSegment residue. Nothing was trimmed to
         # make that true.
+        # PROVENANCE: jool-fast-trip-recorded <- TOF-2-fast-jool-trip-record, run
+        # 2026-12-24_1117 attempt 1. Kerbin orbit, an open path round the Sun, a long ellipse
+        # round Jool, in one recording. The save also holds the tree's in-flight copy.
+        "jool-fast-trip-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 3,
+            "recordingIds": ["cc584862acbe43828dc002d1dcd68a8c"],
+            "schemaGeneration": 4,
+        },
+        # PROVENANCE: duna-slow-trip-recorded <- TOF-1-slow-duna-trip-record, run
+        # 2026-12-24_1051 attempt 1. Kerbin orbit, 1.6 turns round the Sun, Duna orbit, in one
+        # recording. The save also holds the tree's in-flight copy.
+        "duna-slow-trip-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 3,
+            "recordingIds": ["4ccacd529a8b49e5b6f72299e0dec3bb"],
+            "schemaGeneration": 4,
+        },
         # PROVENANCE: sun-orbit-dres-recorded <- SUN-1-sun-orbit-dres-record, run
         # 2026-12-24_0945 attempt 1. The wait round the Sun, the burn and the coast, the orbit
         # round Dres. The save also holds the tree's in-flight copy.
@@ -4295,6 +4337,25 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "46761e7ad82148e5a47cd1288e508fd1",
                              "a74a99c908744cc9aaef3b7933cfbc2c",
                              "e20bd4f72c2743118d5508dbc2061140"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
+        # PROVENANCE: ike-station-recorded <- DSI-2-ike-station-dock-record, run 2026-12-24_1129
+        # attempt 1: the flight above goes on, docks with a station round Ike and leaves it.
+        "ike-station-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 22,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 3, "Orbiting": 7},
+            "branchPoints": {"Dock": 2, "JointBreak": 6, "Launch": 1, "Undock": 2,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 60,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "e20bd4f72c2743118d5508dbc2061140",
+                             "d2b057503c054cbdaafbff96d0d3dce2",
+                             "356bdcceba0b4fabb02298ef6f9326ba",
+                             "5122a1f90ee64228896c72b06b7e38ac",
+                             "4b0c4fb172294818b6ef79ba71887f38"],
             "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
             "schemaGeneration": 4,
         },

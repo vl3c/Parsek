@@ -372,15 +372,17 @@ namespace Parsek.Tests.Logistics
         // is that station, and every shape the wait at the destination cannot be timed for told as
         // one it can. O: another body, U: a dock with no endpoint, D: a vessel that may be the
         // stay's own, N: a station with no launch guid, Z: with no pid; the flight to it, last
-        // argument: g lands on the way, b leaves the body, - has no recorded flight. A dock after that
-        // station is not timed and the log says so; one back at a station before it would be thrown off
-        // by the wait, so the run is then flown as recorded.
+        // argument: g lands on the way, b leaves the body, - has no recorded flight. The log says when
+        // the run docks again after it. Back at the start station first is the next stop too when a third
+        // dock elsewhere follows; a run that ends with its way back has none.
         [Theory]
         [InlineData("C", 's', null)]
         [InlineData("BC", 's', null)]
         [InlineData("CC", 's', null)]
-        [InlineData("CA", 's', RouteDockedStays.NextStopThenBack)]
-        [InlineData("CB", 's', RouteDockedStays.NextStopThenBack)]
+        [InlineData("CA", 's', null)]
+        [InlineData("CB", 's', null)]
+        [InlineData("AC", 's', null)]
+        [InlineData("ABC", 's', null)]
         [InlineData("GC", 's', RouteDockedStays.NextStopOnSurface)]
         [InlineData("G", 's', RouteDockedStays.NextStopOnSurface)]
         [InlineData("O", 's', RouteDockedStays.NextStopOtherBody)]
@@ -392,9 +394,10 @@ namespace Parsek.Tests.Logistics
         [InlineData("C", 'b', RouteDockedStays.ReasonTransferWindow)]
         [InlineData("C", '-', RouteDockedStays.ReasonRestUnread)]
         [InlineData("A", 's', "none")]
-        [InlineData("AC", 's', "none")]
+        [InlineData("AB", 's', null)]
+        [InlineData("AA", 's', "none")]
         [InlineData("B", 's', "none")]
-        public void StationStay_TheNextStation_IsToldUnlessTheRunComesBack(string rest, char flight, string reason)
+        public void StationStay_TheNextStation_IsToldUnlessTheRunOnlyComesBack(string rest, char flight, string reason)
         {
             const double sma = 700000.0;
             double lap = Period(sma, KerbinMu);
@@ -440,15 +443,17 @@ namespace Parsek.Tests.Logistics
             }
             Assert.Equal(reason, stay.NextStation.Reason);
             Assert.False(stay.ReturnsToStart);
-            Assert.Contains(reason == null ? " next=1099@" : " next=cannot-tell:" + reason, line);
+            uint there = rest[0] == 'A' ? 988u : 1099u;
+            string next = " next=" + there + "@";
+            Assert.Contains(reason == null ? next : " next=cannot-tell:" + reason, line);
             if (reason != null)
                 return;
-            Assert.Equal(1099u, stay.NextStation.StationPid);
-            Assert.Equal("guid-C", stay.NextStation.StationGuid);
-            double dockThere = rest[0] == 'C' ? undock + 1000.0 : last;
+            Assert.Equal(there, stay.NextStation.StationPid);
+            Assert.Equal("guid-" + (rest[0] == 'A' ? "A" : "C"), stay.NextStation.StationGuid);
+            double dockThere = rest[0] != 'B' ? undock + 1000.0 : last;
             Assert.Equal(dockThere, stay.NextStation.DockUT);
             Assert.Equal(dockThere < last, stay.NextStation.MoreStopsAfter);
-            Assert.Equal(dockThere < last, line.Contains(RouteDockedStays.LaterStopsNotTimed));
+            Assert.Equal(dockThere < last, line.Contains(RouteDockedStays.MoreStops));
             Assert.Equal(0L, stay.WholeLaps);
             Assert.Equal((1010.0 + undock - 10.0) / 2.0, stay.OnRailsHoldUT, 6);
 
@@ -468,7 +473,7 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(on.Cuts);
             Assert.False(on.ReturnsToStart);
             Assert.Equal(RouteStayCuts.KeptPerLaunch, Assert.Single(on.Kept).Reason);
-            Assert.Contains(" next=1099@", RouteStayCuts.FormatLogLine("r", 0.0, last, on));
+            Assert.Contains(next, RouteStayCuts.FormatLogLine("r", 0.0, last, on));
             var mission = new Mission();
             RouteBackingMission.HandOverWaits(on, 100u, mission);
             Assert.False(mission.RouteGoesBack);
@@ -479,11 +484,10 @@ namespace Parsek.Tests.Logistics
             Assert.Null(RouteStayCuts.Plan(stays, 0.0, last, 500.0, true).NextStation);
         }
 
-        // A -> B -> D -> B -> C, the second visit at B with and without a coast on rails: C is waited for.
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void NextStation_AfterASecondVisitAtB(bool secondStayOnRails)
+        // catches: A -> B -> D -> B -> C timed to C from the first visit at B, past D and the second visit:
+        // the first leg is the one to D, and the known trip stands in dock order whatever the next station is.
+        [Fact]
+        public void ASecondVisitAtB_IsALegOfItsOwn()
         {
             double undock = 2000.0, last = 9000.0;
             var s = new Shape(Kerbin, false, Kerbin, false, dockA: 1000.0, undockA: undock, dockB: last, rootA: 777u, rootB: 555u);
@@ -504,8 +508,7 @@ namespace Parsek.Tests.Logistics
             s.DockB.RouteConnectionWindows.Add(W("c", last, last + 50.0, 555u, 300u, "guid-C"));
             s.DockA.OrbitSegments.Add(Segment(Kerbin, 700000.0, 1010.0, undock - 10.0));
             s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, undock, last));
-            if (secondStayOnRails)
-                s.LegB.OrbitSegments.Add(Segment(Kerbin, 700000.0, 6010.0, 6090.0));
+            s.LegB.OrbitSegments.Add(Segment(Kerbin, 700000.0, 6010.0, 6090.0));
             var route = new Route
             {
                 Id = "r", Origin = new RouteEndpoint { VesselPersistentId = 1u, LaunchGuid = "guid-A" }, RecordedOriginUndockUT = 100.0,
@@ -523,18 +526,20 @@ namespace Parsek.Tests.Logistics
                 new List<RouteDrawnStretch> { Drawn(s.LegB, undock, last) }, 0.0, last,
                 x => KerbinMu, x => MunDay, null, e => e.VesselPersistentId == 1u);
             RouteStayCutPlan plan = RouteStayCuts.Plan(stays, 0.0, last, 1000.0, true);
-            Assert.Equal(300u, plan.NextStation.StationPid);          // the plan waits for C (its last dock)
-            Assert.Equal(secondStayOnRails, plan.NextStay != null);
+            Assert.Equal(400u, plan.NextStation.StationPid);
+            Assert.Equal(1000.0, plan.NextStay.DockUT);
+            Assert.True(plan.NextStation.MoreStopsAfter);
             var mission = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "tree", "R");
             RouteBackingMission.HandOverWaits(plan, 200u, mission);
             mission.KnownTrip = RouteBackingMission.KnownTripFor(
                 route, true, RouteBackingMission.ResolveDestinationStation(route), plan.NextStation);
-            Assert.Equal(last, mission.RouteNextDockUT);
+            Assert.Equal(4000.0, mission.RouteNextDockUT);
+            Assert.Equal(new[] { 1000.0, 4000.0, 6000.0, last }, mission.KnownTrip.Stops.ConvertAll(x => x.DockUT));
             MissionTrip read = MissionTripTestSupport.Trip(1u, 100.0);
             read.AddStop(200u, "guid-B", 1000.0, false); read.AddStop(400u, "guid-D", 4000.0, false);
             read.AddStop(200u, "guid-B", 6000.0, false); read.AddStop(300u, "guid-C", last, false);
-            Assert.Null(read.DifferenceFrom(mission.KnownTrip, last)); // "route=same"
-            Assert.Equal("300 300", StationNextLock.FocusFor(mission, TripTiming.Deciding(mission, read)).StationPid
+            Assert.Null(read.DifferenceFrom(mission.KnownTrip, 4000.0)); // "route=same"
+            Assert.Equal("400 400", StationNextLock.FocusFor(mission, TripTiming.Deciding(mission, read)).StationPid
                 + " " + StationNextLock.FocusFor(mission, TripTiming.Deciding(mission, null)).StationPid);
         }
 
@@ -1147,7 +1152,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(700000.0, double.PositiveInfinity)]
         public void OrbitalPeriod_MatchesTheReaimCompressor(double sma, double mu)
         {
-            double mine = RouteDockedStays.OrbitalPeriod(sma, mu);
+            double mine = DockedOrbitReader.OrbitalPeriod(sma, mu);
             double reaim = Parsek.Reaim.ReaimLoiterCompressor.OrbitalPeriod(sma, mu);
             if (double.IsNaN(reaim))
                 Assert.True(double.IsNaN(mine));

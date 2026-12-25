@@ -136,6 +136,37 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recorded closed orbit a recording stands on at <paramref name="ut"/>: an unpredicted elliptic
+        /// segment covers it and no recorded track section other than an on-rails one does. Pure.
+        /// </summary>
+        internal static bool TryFindFlownOrbitAt(
+            List<TrackSection> sections, List<OrbitSegment> segments, double ut, out OrbitSegment orbit)
+        {
+            orbit = default(OrbitSegment);
+            if (double.IsNaN(ut))
+                return false;
+            List<OrbitSegment> checkpoints = null;
+            int sectionIdx = sections != null ? FindTrackSectionForUT(sections, ut) : -1;
+            if (sectionIdx >= 0)
+            {
+                if (sections[sectionIdx].referenceFrame != ReferenceFrame.OrbitalCheckpoint)
+                    return false;
+                checkpoints = sections[sectionIdx].checkpoints;
+            }
+            return TryFindClosedOrbit(checkpoints, ut, out orbit) || TryFindClosedOrbit(segments, ut, out orbit);
+        }
+
+        private static bool TryFindClosedOrbit(List<OrbitSegment> segments, double ut, out OrbitSegment orbit)
+        {
+            OrbitSegment? found = segments != null ? FindOrbitSegment(segments, ut) : null;
+            orbit = found.GetValueOrDefault();
+            return found.HasValue && IsClosedRecordedOrbit(orbit);
+        }
+
+        internal static bool IsClosedRecordedOrbit(in OrbitSegment segment)
+            => !segment.isPredicted && segment.eccentricity < 1.0 && segment.semiMajorAxis > 0.0;
+
+        /// <summary>
         /// Find an orbit segment that covers the given UT. Returns null if none match.
         /// Linear scan — the list is tiny (typically 0-3 segments per recording).
         /// </summary>
@@ -319,14 +350,19 @@ namespace Parsek
         /// <summary>
         /// Returns true when a stored Kepler segment has enough finite data to construct
         /// and propagate a KSP Orbit. Suborbital ellipses can have semi-major axes below
-        /// the body's radius, so validity is intentionally independent of body radius.
+        /// the body's radius, so validity is intentionally independent of body radius. A fast
+        /// escape from a very light moon has a semi-major axis under a metre (mu / v^2: 0.12 m at
+        /// 2.1 km/s from the Outer Planets moon Hale) on a path kilometres wide, so an open orbit is
+        /// measured by its periapsis distance too.
         /// </summary>
         internal static bool HasUsableOrbitSegmentElements(OrbitSegment segment)
         {
             return IsFinite(segment.inclination)
                 && IsFinite(segment.eccentricity)
                 && IsFinite(segment.semiMajorAxis)
-                && System.Math.Abs(segment.semiMajorAxis) >= MinUsableOrbitSemiMajorAxisMeters
+                && (System.Math.Abs(segment.semiMajorAxis) >= MinUsableOrbitSemiMajorAxisMeters
+                    || (segment.eccentricity > 1.0 && segment.semiMajorAxis < 0.0
+                        && segment.semiMajorAxis * (1.0 - segment.eccentricity) >= MinUsableOrbitSemiMajorAxisMeters))
                 && IsFinite(segment.longitudeOfAscendingNode)
                 && IsFinite(segment.argumentOfPeriapsis)
                 && IsFinite(segment.meanAnomalyAtEpoch)

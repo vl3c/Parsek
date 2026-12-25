@@ -17,7 +17,8 @@ namespace Parsek.Display
         internal static long ComputeContentHash(Recording rec)
         {
             if (rec == null) return 0;
-            long hash = 0;
+            // The times of a launch that is aimed again are the recorded ones, its places are not.
+            long hash = rec.ViewPathKey;
             int pointCount = rec.Points != null ? rec.Points.Count : 0;
             int segCount = rec.OrbitSegments != null ? rec.OrbitSegments.Count : 0;
             int sectionCount = rec.TrackSections != null ? rec.TrackSections.Count : 0;
@@ -315,7 +316,7 @@ namespace Parsek.Display
                 run.Add(p);
             }
             FlushPolylineRun(run, runBody, legs);
-            StampRelativeShadowMasks(legs, rec.TrackSections);
+            StampRelativeShadowMasks(legs, rec.TrackSections, ownCoverage: rec.ParentAnchorRecordingId != null);
 
             BuildInvocationCountForTesting++;
             // Per-recording rate limit: a descent rebuilds the polyline (cache
@@ -387,10 +388,14 @@ namespace Parsek.Display
         /// (inside a Relative section's span and outside every Absolute one) with that section's
         /// anchor recording id ("" for a live loop anchor), so the loop turn-back (todo
         /// LOOP-BODY-FIXED-PHASE-MISMATCH) turns them iff the anchor is drawn turned, the flight
-        /// marker's rule for its shadow placements. A leg with no such sample keeps a null mask.
-        /// Pure.
+        /// marker's rule for its shadow placements. A moment of the ship's own path between two
+        /// stretches beside a station counts as part of them
+        /// (<see cref="StationLeaveBlend.IsDrawnByItsNeighbours"/>), unless the recording keeps its own
+        /// coverage contract (<see cref="GhostPlaybackEngine.DrawnSectionIndex"/>). A leg with no
+        /// such sample keeps a null mask. Pure.
         /// </summary>
-        internal static void StampRelativeShadowMasks(List<LegPolyline> legs, List<TrackSection> sections)
+        internal static void StampRelativeShadowMasks(
+            List<LegPolyline> legs, List<TrackSection> sections, bool ownCoverage = false)
         {
             if (legs == null || sections == null || sections.Count == 0)
                 return;
@@ -414,7 +419,7 @@ namespace Parsek.Display
                 string[] mask = null;
                 for (int i = 0; i < uts.Length; i++)
                 {
-                    string anchor = RelativeShadowAnchorAtUT(uts[i], sections);
+                    string anchor = RelativeShadowAnchorAtUT(uts[i], sections, ownCoverage);
                     if (anchor == null)
                         continue;
                     if (mask == null)
@@ -427,8 +432,8 @@ namespace Parsek.Display
         }
 
         // The anchor id of the Relative section whose shadow a sample at ut came from, or null
-        // when an Absolute section holds ut or no Relative section does.
-        private static string RelativeShadowAnchorAtUT(double ut, List<TrackSection> sections)
+        // when an Absolute section holds ut and draws it, or no Relative section does.
+        private static string RelativeShadowAnchorAtUT(double ut, List<TrackSection> sections, bool ownCoverage)
         {
             string anchor = null;
             for (int s = 0; s < sections.Count; s++)
@@ -437,7 +442,8 @@ namespace Parsek.Display
                 if (ut < section.startUT || ut > section.endUT)
                     continue;
                 if (section.referenceFrame == ReferenceFrame.Absolute)
-                    return null;
+                    return ownCoverage || !StationLeaveBlend.IsDrawnByItsNeighbours(sections, s)
+                        ? null : GhostPlaybackLogic.TurnBackAnchorKey(sections[s - 1]);
                 if (section.referenceFrame == ReferenceFrame.Relative && anchor == null)
                     anchor = GhostPlaybackLogic.TurnBackAnchorKey(section);
             }
@@ -602,17 +608,18 @@ namespace Parsek.Display
         }
 
         /// <summary>
-        /// Pure: a RECORDED hyperbola aimed below the surface whose own span never gets there, an approach
-        /// from the edge of the sphere of influence or a steep escape to it. No sample of the same body
+        /// Pure: a conic that meets the edge of a sphere of influence, aimed below the surface, whose own span
+        /// never gets there: a RECORDED hyperbola (an approach or a steep escape), or a coast to or from a moon
+        /// that one launch of a loop aimed (<see cref="OrbitSegment.isAimedCoast"/>), open or closed. No sample of the same body
         /// brackets it on the edge's side, so neither the leg nor <see cref="FillFramelessGapsFromConics"/>
         /// covers it and leaving it out draws nothing (todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN). A
-        /// hyperbola that dips under the ground inside its span stays out, as does a recorded ellipse,
-        /// whose samples lie on both sides. Fails closed like the predicted tail.
+        /// conic that dips under the ground inside its span stays out, as does a recorded ellipse,
+        /// whose samples usually lie on both sides. Fails closed like the predicted tail.
         /// </summary>
-        internal static bool IsRecordedHyperbolaAboveSurface(
+        internal static bool IsEdgeConicAboveSurface(
             OrbitSegment segment, BodySurfaceProvider surface)
         {
-            if (segment.isPredicted || !(segment.eccentricity >= 1.0)) return false;
+            if (segment.isPredicted || !(segment.eccentricity >= 1.0 || segment.isAimedCoast)) return false;
             if (surface == null || string.IsNullOrEmpty(segment.bodyName)) return false;
             if (!surface(segment.bodyName, out BodySurfaceInfo info)) return false;
             return TrajectoryMath.IsConicSpanAboveSurface(
@@ -623,8 +630,8 @@ namespace Parsek.Display
         /// Pure: the ONE predicate every orbit-ownership consumer asks - is this segment kept OUT
         /// of orbit-owned rendering (cover interval, forward arc, seam-bridge target)? That is
         /// <see cref="IsOrbitSegmentBelowSurface"/> minus the predicted-tail re-admission of
-        /// <see cref="IsPredictedTailOrbitOwnedConic"/> and the recorded one of
-        /// <see cref="IsRecordedHyperbolaAboveSurface"/>. Callers must use this rather than
+        /// <see cref="IsPredictedTailOrbitOwnedConic"/> and that of
+        /// <see cref="IsEdgeConicAboveSurface"/>. Callers must use this rather than
         /// calling <c>IsOrbitSegmentBelowSurface</c> directly, so the cover, the arc selector and
         /// the bridge search cannot drift apart (a segment that is arc-drawn but absent from the
         /// cover would be double-drawn as a chord).
@@ -633,7 +640,7 @@ namespace Parsek.Display
             OrbitSegment segment, BodySurfaceProvider surface)
             => IsOrbitSegmentBelowSurface(segment, surface)
                 && !IsPredictedTailOrbitOwnedConic(segment, surface)
-                && !IsRecordedHyperbolaAboveSurface(segment, surface);
+                && !IsEdgeConicAboveSurface(segment, surface);
 
         /// <summary>
         /// Computes the union of every OrbitSegment's [startUT, endUT]

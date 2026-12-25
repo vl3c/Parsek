@@ -69,7 +69,7 @@ namespace Parsek.Tests.Logistics
         // The world: unloaded vessels with one open LiquidFuel tank each
         // ------------------------------------------------------------------
 
-        private sealed class World : IRouteRuntimeEnvironment
+        internal sealed class World : IRouteRuntimeEnvironment
         {
             private readonly Dictionary<uint, Vessel> vessels = new Dictionary<uint, Vessel>();
             private readonly Dictionary<uint, ProtoPartResourceSnapshot> tanks =
@@ -80,6 +80,8 @@ namespace Parsek.Tests.Logistics
                 get => tanks[pid].amount;
                 set => tanks[pid].amount = value;
             }
+
+            internal void Lose(uint pid) => vessels.Remove(pid);
 
             internal void Place(uint pid, double amount, double capacity)
             {
@@ -126,10 +128,21 @@ namespace Parsek.Tests.Logistics
             public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall)
             {
                 RouteRunForecast run = NewRun(route);
-                if (RouteRunCargo.OriginPays(route) && !RouteOriginCargoCheck.HasRequired(
-                        run.OriginFrom(0).Resources, name => NetStored(route, route.Origin.VesselPersistentId, name),
-                        out lackingResource, out shortfall))
+                lackingResource = string.Empty;
+                shortfall = 0.0;
+                uint pid = route.Origin.VesselPersistentId;
+                string runId = RouteOrchestrator.RunIdOfCheck(route);
+                if (RouteRunCargo.OriginPays(route) && !RoutePickupSourceGate.OriginCoversNetOfOtherRoutes(
+                        run.OriginFrom(0).With(route.PendingCirclingFuel).Resources, name => name == LF ? this[pid] : 0.0,
+                        name => RouteStore.OtherRoutesReservedFor(route.Id, pid, name, runId),
+                        out lackingResource, out shortfall, out bool reserved, out _, out _))
+                {
+                    if (reserved && RouteStore.TryGetReservingRoute(pid, lackingResource, route.Id, out string by, out _, runId))
+                        lackingResource = RoutePickupSourceGate.BuildReservedHoldToken(pid, "source", lackingResource, by);
                     return false;
+                }
+                if (route.JudgesLaunch)
+                    return true;
                 Assert.True(RoutePickupSourceGate.TryBuildSourceGroups(route, run,
                     endpoint => RoutePickupSourceGate.PickupSourceResolution.Ok(
                         endpoint.VesselPersistentId, "source",

@@ -856,8 +856,14 @@ the inner one exactly, the outer one as near as whole rounds of the inner one br
 - A launch stays within half a round of Wal of the best way home, as a launch from Wal itself does.
 - Laps round Wal between the two exits are flown out, never cut: a lap cut there moves the ship off Tal's place as it
   leaves. Laps round Tal before them are cut as from any moon.
-- No turn of the way out runs (`starts-at-a-moon-of-a-moon`): both turn about one orbit. Left: a step at Wal's edge and
-  one at Urlum's.
+- No turn follows both rounds (`starts-at-a-moon-of-a-moon`), so the ship is aimed on the way out, as in section 18,
+  twice: from Tal's edge to Wal's and from there to Urlum's (`MoonLaunchAim.Around`). For the outer aim Wal is the moon
+  and Tal's place round it is its ground: what was flown round Wal turns by where Tal stands. The launch is the one, at
+  most half a round of Wal and half a round of Tal from the best way home, where both course changes together cost
+  least. Such times come once per round of Tal and are short, so the search follows every low sample down, not only the
+  lowest. Measured: burns up to 12.4 m/s after Tal and 6.2 m/s after Wal, no step above 3 m at any of the three edges.
+- Every ship is aimed, also one that leaves Tal after the first has left Wal's space.
+- Not aimed: a flight that also touched the ground or the air of Wal (no known flight needs it).
 - A start deeper than that is refused by name; no known pack has one.
 
 ## 18. From a moon no turn carries along (2026-12-24)
@@ -935,3 +941,43 @@ Of 7,200 launches of 48 flights (Gilly, Bop, Pol and Ike to every planet and the
 four find no flight time (`tof-candidate`) and two, from Gilly's ground to Dres, no coast; they leave on a whole orbit. Gilly's cost is the
 recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
 Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-17 (Bop's ground) and FFL-18 (Gilly's orbit).
+
+## 19. From the ground of a planet (2026-12-24, todos LOOP-LAUNCH-FROM-A-SLOW-PLANET and REAIM-SOI-EDGE-DEPARTURE-JUMP)
+
+A start on the ground of Moho has the shape of a start on a moon: its climb is drawn over ground that turns with the
+clock (once in 14 Kerbin days), so the launch time says where the ship leaves. `MoonLaunchTiming.Ground` (`GroundLaunch`)
+puts the planet and its day in the place of the moon and its round; everything drawn up to the planet's edge turns by
+the ground's own angle, and nothing waits there. Built first for Moho alone; since step 5.1 of `plan-one-launch-planner.md`
+(owner 2026-12-24, no wait at the edge when leaving) for every start from the ground whose launch side can turn.
+
+Where the day is short (Kerbin, Duna, Eve, Eeloo, Plock) every direction comes round within half a day of the best hour, so
+the launch turns exactly, as from the Mun. The best hour is the one of the window's own path (`WindowPaths`, rule G7): the
+path is chosen first, on whole days, then the launch goes to the hour nearest it at which the ground points the climb
+along it, and the ship flies that path's time. `WindowPathLaunches` reads its offsets from `MoonLaunchTiming` then.
+The loop needs one day of the launch planet between two flights, as the wait did.
+
+A flight that leaves whole turns round the Sun out (todo REAIM-SUN-STAY-CUT) gets the hour too: its windows are moved by what is
+left out before the hour is looked for, and the room it needs is counted from what it plays, not from what was recorded.
+
+Starts that keep whole days and the wait are named in the log (`keeps whole days: reason=`): `launch-station` and `launch-moon`
+(a station or a moon of the launch planet on the way out), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
+when the mission ends), and `no-room`: a flight so long that the day of room would make it skip a window. That one is found out
+by working the unit out a second time on whole days, asked only when the day costs a window, and it keeps whole days when those
+give more launches. The day is counted from the planet's edge (the laps cut before it come back as room), with the wait at the
+target that this unit asks for. `RoomToWaitTests` has rows on both sides.
+
+### On a planet with a long day
+
+Different from a moon: a whole turn would put the launch up to half a day (28 Kerbin days) from the window's best hour,
+where the path round the Sun is dear or does not exist. So the exit is held where the ground points it (`ExitFixed`)
+and the rest stays as a corner of at most 90 degrees, the owner's limit. `GroundLaunch.Settle` asks 31 hours, up to
+0.3 of a day either side of the best one, and takes the one whose path changes course least: at both edges and at the
+fold together (`OrbitDepartureTurn.BendMetersPerSecond`). The first hour that solves would not do: a window near half a
+round of the Sun has hours whose path is tilted far out of the planets' plane. The cadence keeps 0.6 of a day free.
+
+Not for a flight whose big burn was made round the Sun (`KeptFirstLeg`): its path up to that burn turns with the planet's place
+round the Sun, whatever the hour, and the ground of Moho would stand 8 to 168 degrees away from it. Such a flight is not aimed
+(`loop=refused reason=launch-launch-day`), as before this step; on a short day the two agree and it gets its hour.
+
+Measured on `moho-ground-kerbin-orbit`, launches 0 to 4: no jump at either edge (before: one sphere at Moho each time),
+corners at Moho of 41, 14, 26, 33 and 63 degrees, one launch per window. `GroundLaunchTests`, lane FFL-27.

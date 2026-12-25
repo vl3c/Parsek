@@ -410,6 +410,27 @@ namespace Parsek.Tests.MapRender
             Assert.Equal(SeamCrossingTracker.VerdictClean, Assert.Single(found).Verdict);
         }
 
+        // catches: the map vessel of the flight's last recording is kept, hidden, into the next launch and reads as on it;
+        // it took the flight over, and the changes on the way were counted at the dock, unmeasured.
+        [Fact]
+        public void AHiddenMapVesselOfTheLaunchBefore_TakesNoFlightOver()
+        {
+            geometry.Next.Add("a>b");
+            List<OrbitSegment> legs = FlyBy();
+            var last = new List<OrbitSegment> { Leg(600, 700, "Dres", 5e6) };
+            See(At(650, last[0], last, pid: 2, rec: "b", cycle: "u0"));
+            See(At(110, legs[0], legs, pid: 1, rec: "a", cycle: "u1", shift: 3000));
+            Sample hidden = At(110, last[0], last, pid: 2, rec: "b", cycle: "u1", shift: 3000);
+            hidden.OnConic = false;
+            See(hidden);
+            Fly(legs, Steps(190, 590, 5), null, "u1", 3000);
+            Assert.Equal(new[] { "Kerbin>Sun", "Sun>Dres" }, found.Select(c => c.FromBody + ">" + c.ToBody));
+            Assert.All(found, c => Assert.Equal(SeamCrossingTracker.VerdictClean, c.Verdict));
+
+            See(At(610, last[0], last, pid: 2, rec: "b", cycle: "u1", shift: 3000));
+            Assert.Equal(2, tracker.Crossings);
+        }
+
         [Fact]
         public void TheSameFlightOnANewMapVessel_KeepsItsPlace()
         {
@@ -503,6 +524,7 @@ namespace Parsek.Tests.MapRender
         [InlineData("Mun", 200.0, 0.0, true)]
         [InlineData("Mun", 200.0, 0.0, true, 1.5e-8)] // a launch that arrived later: its lead is two clocks apart
         [InlineData("Mun", 200.0, 0.0, false, 5.0)]
+        [InlineData("Mun", 199.98, 0.0, true)]   // the one frame a recorder leaves out where the body changes
         [InlineData("Mun", 199.0, 0.0, false)]   // the orbits do not meet in time
         [InlineData("Mun", 200.0, 5.0, false)]   // the clock stood between the frames
         [InlineData("Sun", 200.0, 0.0, false)]   // the edge of a planet's own sphere
@@ -552,7 +574,9 @@ namespace Parsek.Tests.MapRender
         [InlineData(0.0, false, SeamCrossingTracker.VerdictClean)]
         [InlineData(0.0, true, SeamCrossingTracker.VerdictClean)]
         [InlineData(3e4, false, SeamCrossingTracker.VerdictJump)]
-        public void AReaimedChangeWithAStepInSpeed_IsReadWhereTheOrbitsMeet(double apart, bool frameBehind, string verdict)
+        [InlineData(0.0, false, SeamCrossingTracker.VerdictClean, 1.5e-8)] // a launch that arrives later, at the edge it leaves by
+        [InlineData(0.0, false, SeamCrossingTracker.VerdictJump, 5.0)]     // the clock stood
+        public void AReaimedChangeWithAStepInSpeed_IsReadWhereTheOrbitsMeet(double apart, bool frameBehind, string verdict, double lead = 0.0)
         {
             List<OrbitSegment> legs = FlyBy();
             OrbitSegment outbound = Leg(100, 200, "Kerbin", 5e6), transfer = Leg(200, 450, "Sun", 5e6 + 4e4 + apart);
@@ -562,6 +586,8 @@ namespace Parsek.Tests.MapRender
             a.Reaimed = b.Reaimed = true;
             a.Seed = outbound;
             b.Seed = transfer;
+            a.LeadSeconds = b.LeadSeconds = lead;
+            a.ArrivesLater = b.ArrivesLater = lead != 0.0;
             See(a);
             if (frameBehind)
             {

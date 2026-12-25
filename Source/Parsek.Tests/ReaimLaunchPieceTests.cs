@@ -34,6 +34,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             Reset();
+            GroundLaunch.OffForTesting = false;
             MissionLoopUnitBuilder.SuppressLogging = false;
             RecordingStore.SuppressLogging = false;
             ParsekLog.ResetTestOverrides();
@@ -41,6 +42,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
+            GroundLaunch.OffForTesting = true; // the wait before the edge, which a start whose hour cannot turn it keeps
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
             r.ResetForTesting();
@@ -127,7 +129,9 @@ namespace Parsek.Tests
         {
             double nominal = u.PhaseAnchorUT + n * u.CadenceSeconds;
             double back = nominal - u.SpanStartUT - psi / 360.0 * Day;
-            double live = nominal - (back % Day + Day) % Day + (ut - u.SpanStartUT);
+            // A flight that starts in orbit turns where it stands: no launch moves.
+            double early = u.ReaimPlan.Value.DepartureTurnInPlace ? 0.0 : (back % Day + Day) % Day;
+            double live = nominal - early + (ut - u.SpanStartUT);
             foreach (GhostPlaybackLogic.LoopCut cut in u.LoiterCuts ?? new GhostPlaybackLogic.LoopCut[0])
                 if (cut.EndUT <= ut)
                     live -= cut.EndUT - cut.StartUT;
@@ -179,7 +183,11 @@ namespace Parsek.Tests
                         List<TrajectoryPoint> samples = BodyFixedSamples(rec);
                         for (int s = 0; s < rec.OrbitSegments.Count; s++)
                         {
-                            OrbitSegment was = rec.OrbitSegments[s], turned = drawn[i].OrbitSegments[s];
+                            OrbitSegment was = rec.OrbitSegments[s];
+                            if (was.startUT > exit)
+                                continue;
+                            // An orbit flown over the turns left out round the Sun comes back in halves.
+                            OrbitSegment turned = drawn[i].OrbitSegments.First(g => g.startUT == was.startUT);
                             if (was.bodyName != "Kerbin")
                                 continue;
                             foreach (TrajectoryPoint pt in samples.Where(p => p.ut <= was.startUT + 1e-6).Reverse().Take(1)
@@ -191,6 +199,10 @@ namespace Parsek.Tests
                                 double live = LiveAt(b.Unit, n, psi, pt.ut);
                                 // Past a cut parking orbit the playback shifts the samples by the cut time.
                                 double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut, 0);
+                                // A flight that starts in orbit draws its samples at their recorded place in space,
+                                // turned like the orbits.
+                                if (b.Plan.DepartureTurnInPlace)
+                                    shift = live - pt.ut + b.Unit.LaunchCutAt(live).Turn.ShiftSecondsFor("Kerbin");
                                 // A path that ends on the ground is turned by the playback itself (R4b).
                                 double tail = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                                     drawn[i], turned, true, pt.ut, live, shift);

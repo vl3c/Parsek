@@ -209,10 +209,17 @@ namespace Parsek.Logistics
         /// unit) asks for a seed, so the time before it owes no backlog. The kind-1 reset
         /// (<see cref="RestartLoopObservation"/>: Activate, Send once, endpoint rescan) moves
         /// the anchor and clears the request instead. Logs one line when the flag changes.
+        /// <paramref name="fromUT"/> is the UT of the change, for one that owes every window after it.
         /// </summary>
-        internal static void MarkCursorSeedPending(Route route, string reason)
+        internal static void MarkCursorSeedPending(Route route, string reason, double fromUT = double.NaN)
         {
-            if (route == null || route.CursorSeedPending)
+            if (route == null)
+                return;
+            AdoptOpenRun(route);
+            // A later change that names no UT owes nothing up to the tick.
+            if (!route.CursorSeedPending || double.IsNaN(fromUT) || !double.IsNaN(route.CursorSeedFromUT))
+                route.CursorSeedFromUT = fromUT;
+            if (route.CursorSeedPending)
                 return;
             route.CursorSeedPending = true;
             ParsekLog.Info(Tag,
@@ -230,7 +237,8 @@ namespace Parsek.Logistics
         /// FIRST window (the stop with the lowest in-span dock UT) has passed, and every stop
         /// and the route cursor get it minus one: the seed never splits a cycle, so a tick
         /// between two docks of a cycle owes that cycle whole (the first window now, the later
-        /// ones as the clock reaches them).</para>
+        /// ones as the clock reaches them). A run under way keeps the stops it has ahead
+        /// (<see cref="SnapCycleCursors"/>): it was dispatched before the reset.</para>
         ///
         /// <para>A cursor is never lowered: a cursor already past the seed keeps its value, so a
         /// flag that outlives its reason cannot replay a delivered run. Returns true when the
@@ -257,24 +265,13 @@ namespace Parsek.Logistics
             }
             else
             {
-                long seed = Math.Max(-1L, newest - 1);
-                for (int i = 0; i < route.Stops.Count; i++)
-                {
-                    RouteStop s = route.Stops[i];
-                    if (s != null && s.LastFiredCycleIndex < seed)
-                    {
-                        s.LastFiredCycleIndex = seed;
-                        raised++;
-                    }
-                }
-                if (route.LastObservedLoopCycleIndex < seed)
-                {
-                    route.LastObservedLoopCycleIndex = seed;
-                    raised++;
-                }
+                raised = SnapCycleCursors(route, Math.Max(-1L, newest - 1));
             }
 
             route.CursorSeedPending = false;
+            route.CursorSeedFromUT = double.NaN;
+            // The launches of the time that owes nothing are not checked afterwards.
+            CountLaunchesAsChecked(route, unit, tickUT);
             ParsekLog.Info(Tag,
                 $"Route cursor seed: route {ShortIdForLog(route)} seeded at ut={tickUT.ToString("R", IC)} " +
                 $"newestDockCycle={newest.ToString(IC)} lastObserved {prevObserved.ToString(IC)}->" +

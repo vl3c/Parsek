@@ -67,8 +67,12 @@ namespace Parsek.Tests.SaveRoundTrip
                 "CachedStats", "CachedStatsPointCount")
             .NotPersisted("playback-only coast bridges over unrecorded holes, rebuilt from the sections "
                 + "on demand and never written (todo REWATCH-COAST-THROUGH-BODY)", "CoastBridgeCache")
+            .NotPersisted("names the path a read view of a launch aimed again holds, 0 on a stored recording",
+                "ViewPathKey")
             .NotPersisted("one-frame marker for the finalize that follows a committed-copy repair",
                 "RestoredFromCommittedTreeThisFrame")
+            .NotPersisted("names the recording a further ship's row is made from; the row is built, never stored",
+                "ShipRowOf")
             .NotPersisted("marks a transient serializer-only Recording, never a stored one",
                 "IsDetachedSyntheticSnapshot")
             .NotPersisted(SpawnRetryState,
@@ -188,9 +192,13 @@ namespace Parsek.Tests.SaveRoundTrip
         internal static FieldSpec ScienceDataMoveSpec() => new FieldSpec(typeof(ScienceDataMove))
             .Fill("Raw", () => null);
 
+        // Likewise: CrewSeatingTests pins a held LAYOUT node.
+        internal static FieldSpec CrewSeatingSpec() => new FieldSpec(typeof(CrewSeating))
+            .Fill("Raw", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
-            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(),
+            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(), CrewSeatingSpec(),
         };
     }
 
@@ -206,6 +214,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(RouteProofCodec))]
     [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
     [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
+    [SaveRoundTripCovers(typeof(CrewSeatingCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     public class RecordingSaveRoundTripTests : IDisposable

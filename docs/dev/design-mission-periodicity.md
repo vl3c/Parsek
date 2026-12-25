@@ -1214,9 +1214,13 @@ period rarely exists; the joint period is a best-fit: the smallest `P` for which
 
 A flight between a planet and one of its own moons no longer waits for both constraints: the whole
 flight is turned about the planet's axis to where the moon is now (`MoonTurn`), so it leaves whenever the launch
-site and the moon stand to each other as recorded, for the Mun every 25,504 s. The joint window below still times
-such a flight when it meets a station in orbit and wherever `TimeByMoonTurn` declines. To a tilted or oval orbit
-the ship makes one burn on the way, so it still meets the moon (`MoonBends`).
+site and the moon stand to each other as recorded, for the Mun every 25,504 s. A flight from the ground to a station
+round the moon is timed to that station, once per lap of it, and waits the rest, less than a lap, in the low orbit it
+flew first (`MoonMeeting`, `plans/plan-route-catch-up-hop.md` section 11). The joint window below still times the way back
+from such a station and every flight that `TimeByMoonMeeting` and `TimeByMoonTurn` decline. To a tilted or oval orbit
+the ship makes one burn on the way, so it still meets the moon (`MoonBends`). A flight that visits several moons of
+one planet is timed by two of them in the same way (`MoonTour`); when its stations time it, by the laps
+of its stations (`MoonTour.Stations.cs`).
 Rules: `docs/parsek-logistics-supply-routes-design.md` 8.6.
 
 ### Worked examples (same recorded Mun-landing tree, different configs)

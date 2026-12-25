@@ -12,15 +12,22 @@ namespace Parsek
         // them from the unit.
         private static LandingTurnHold.Terms LandingHoldTerms(
             in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, MoonLaunchTiming moonLaunch,
-            bool atAMoon, MoonArrivalAim aim)
+            bool atAMoon, in ClockOfTheTurn clock,
+            double firstArrivalShiftSeconds)
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
                 CadenceSeconds = cadenceSeconds,
                 TargetDaySeconds = hold.AlignPeriodSeconds,
                 IsMoonOrbit = atAMoon,
-                ClockDegreesOf = aim == null ? (Func<double, double>)null : aim.ClockDegrees,
-                PathDegreesOf = aim == null ? (Func<double, double>)null : aim.PathDegrees,
+                WaitsInOrbit = clock.WaitsInOrbit,
+                GroundDaySeconds = clock.Place.PeriodSeconds,
+                GroundKeepsItsDirection = clock.Place.KeepsItsDirection,
+                GroundAheadSeconds = clock.Place.AheadSeconds,
+                ClockDegreesOf = clock.DegreesOf,
+                PathDegreesOf = clock.PathDegreesOf,
+                WaitSecondsOf = clock.WaitSecondsOf,
+                FirstArrivalShiftSeconds = firstArrivalShiftSeconds,
                 WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };
 
@@ -35,15 +42,15 @@ namespace Parsek
                 launchHoldPeriodSeconds, cadenceSeconds);
 
         // The clock's answer for a landing turn: the turn the window was drawn with. Where every launch turns
-        // its way in nothing has room to wait, so a window whose build failed still answers the turn that
-        // needs no wait: its ghost shows a step where the way down starts, and lands on its spot.
+        // its way in, or its moon turns by itself, a window whose build failed still answers a turn that has
+        // the landing place there: its ghost shows a step where the way down starts, and lands on its spot.
         private static Func<long, double> LandingTurnAnswer(
             LandingTurnHold.Terms hold, Func<long, ReaimPlaybackResolver.WindowDecision> decisionOf)
             => window =>
             {
                 ReaimPlaybackResolver.WindowDecision d = decisionOf(window);
-                double turned = d.Reaimed || !hold.EveryWindowTurns ? d.OrbitArrivalTurnDeg : hold.GroundTurn(window);
-                return hold.ClockDegreesOf == null ? turned : hold.ClockDegreesOf(turned);
+                double turned = d.Reaimed || !hold.TurnsWithoutAPath ? d.OrbitArrivalTurnDeg : hold.TurnWithoutAPath(window);
+                return hold.ClockDegrees(window, turned);
             };
 
         /// <summary>

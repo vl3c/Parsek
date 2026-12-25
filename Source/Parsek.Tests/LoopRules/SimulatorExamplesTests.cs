@@ -25,7 +25,7 @@ namespace Parsek.Tests.LoopRules
         private static Example Flown(string name, params string[] flights) => new Example { Name = name, Flights = flights };
         private static Example NotFlown(string name, string why) => new Example { Name = name, NotFlown = why, Flights = new string[0] };
 
-        // In the order of the page: the first one is number 1. A new example goes to the end of the list there, and of this one.
+        // In the order of the page, without those of another planet system. A new example goes to the end of the list there, and of this one.
         private static readonly Example[] Table =
         {
             Flown("KSC to Kerbin station", "kerbin-ground-station"),
@@ -64,8 +64,7 @@ namespace Parsek.Tests.LoopRules
             Flown("KSC, Kerbin station, Duna station, Ike base", "kerbin-ground-station-duna-station-ike-base"),
             Flown("Mun station to Ike station", "mun-station-ike-station"),
             Flown("KSC to a station round the Sun", "kerbin-ground-sun-station"),
-            NotFlown("KSC, Mun base and back, with a mother ship round the Mun",
-                "the forge flies one ship: a lander that leaves its mother ship and comes back to it is two"),
+            Flown("KSC, Mun base and back, with a mother ship round the Mun", "kerbin-mun-lander-mother-ship-and-back"),
             Flown("KSC past Tylo to Jool station", "kerbin-past-tylo-jool-station"),
             Flown("KSC past Eve to Duna station", "kerbin-past-eve-duna-station"),
             NotFlown("KSC past Eve, Duna and Ike to Jool station",
@@ -89,6 +88,7 @@ namespace Parsek.Tests.LoopRules
             Flown("KSC to Gilly base", "kerbin-ground-gilly-base"),
             Flown("Minmus station to Mun base", "minmus-station-mun-base"),
             Flown("KSC to Mun station, by a low orbit", "kerbin-ground-orbit-mun-station"),
+            Flown("KSC, two Duna stations", "kerbin-two-duna-stations"),
         };
 
         private static string SourceFile => Path.Combine(MatrixTests.DocsDev, "..", "..", "tools", "route-simulator", "src", "examples.js");
@@ -110,11 +110,8 @@ namespace Parsek.Tests.LoopRules
             // Every line that opens an entry is an example or a heading: nothing slips through unread.
             int thunks = Regex.Matches(list, @"\(\)\s*=>").Count;
             Assert.True(thunks == found.Count, "read " + found.Count + " of " + thunks + " examples");
-            var all = found.Cast<Match>().ToList();
-            var stock = all.TakeWhile(m => m.Groups["planets"].Value != "\"opm\"").ToList();
-            Assert.All(all.Skip(stock.Count), m => Assert.True(m.Groups["planets"].Value == "\"opm\"",
-                m.Groups["name"].Value + " is a stock example behind those of another planet system: it needs a row here too"));
-            return stock.Select(m => new KeyValuePair<string, string>(m.Groups["name"].Value, m.Groups["stops"].Value)).ToList();
+            // Those of another planet system stand between them: their numbers are not counted here.
+            return found.Cast<Match>().Where(m => m.Groups["planets"].Value != "\"opm\"").Select(m => new KeyValuePair<string, string>(m.Groups["name"].Value, m.Groups["stops"].Value)).ToList();
         }
 
         // catches: an example added to the simulator, renamed or moved without a flight or a reason here.
@@ -124,7 +121,7 @@ namespace Parsek.Tests.LoopRules
             List<string> page = Stock(File.ReadAllText(SourceFile)).Select(e => e.Key).ToList();
             for (int k = 0; k < Math.Max(page.Count, Table.Length); k++)
                 Assert.True(k < page.Count && k < Table.Length && page[k] == Table[k].Name,
-                    "example " + (k + 1) + " is \"" + (k < page.Count ? page[k] : "gone") + "\" in the simulator and \""
+                    "stock example " + (k + 1) + " is \"" + (k < page.Count ? page[k] : "gone") + "\" in the simulator and \""
                     + (k < Table.Length ? Table[k].Name : "missing") + "\" in the table");
         }
 
@@ -145,9 +142,18 @@ namespace Parsek.Tests.LoopRules
             List<KeyValuePair<string, string>> page = Stock(File.ReadAllText(SourceFile));
             for (int k = 0; k < Table.Length; k++)
                 foreach (string flight in Table[k].Flights)
-                    Assert.True(StopsOf(page[k].Value) == StopsOf(ForgedFlights.Get(flight).Stops()),
-                        "example " + (k + 1) + " " + page[k].Key + " stops at " + StopsOf(page[k].Value) + ", " + flight + " at "
-                        + StopsOf(ForgedFlights.Get(flight).Stops()));
+                    Assert.True(StopsOf(page[k].Value) == StopsOf(WithTheMotherShip(ForgedFlights.Get(flight))),
+                        "stock example " + (k + 1) + " " + page[k].Key + " stops at " + StopsOf(page[k].Value) + ", " + flight + " at "
+                        + StopsOf(WithTheMotherShip(ForgedFlights.Get(flight))));
+        }
+
+        // The page writes the mother ship as a station before and after the lander's stop.
+        private static Stop[] WithTheMotherShip(ForgedFlights.Entry flight)
+        {
+            Stop[] stops = flight.Stops();
+            for (int k = flight.LanderStop - 1; flight.LanderStop > 0 && k <= flight.LanderStop + 1; k += 2)
+                stops[k] = Stop.Station("mother ship", stops[k].Body, stops[k].Altitude);
+            return stops;
         }
 
         // The short ways to write a stop at the head of the file.
@@ -173,8 +179,8 @@ namespace Parsek.Tests.LoopRules
         {
             const string page = "  EXR = [\n    [\"A heading\"],\n    [\"One\", () => [ksc(), OR(\"Ike\", 20)]],\n    [\n      \"Two, on lines\",\n"
                 + "      () => [ksc(), { ...MS(), own: 1 }],\n    ],\n    [\"Three\", () => [KS()], undefined, `A note ${ex(3)}.`],\n"
-                + "    [\"With mods\", null, \"opm\"],\n    [\"Four\", () => [KS()], \"opm\"],\n  ],\n";
-            Assert.Equal(new[] { "One", "Two, on lines", "Three" }, Stock(page).Select(e => e.Key));
+                + "    [\"With mods\", null, \"opm\"],\n    [\"Four\", () => [KS()], \"opm\"],\n    [\"Five\", () => [KS()]],\n  ],\n";
+            Assert.Equal(new[] { "One", "Two, on lines", "Three", "Five" }, Stock(page).Select(e => e.Key));
             Assert.Equal("Kerbin ground, Mun orbit", StopsOf(Stock(page)[1].Value));
             Assert.ThrowsAny<Exception>(() => Stock(page.Replace("\"Four\", () => [KS()], \"opm\"", "Four: () => [KS()]")));
         }

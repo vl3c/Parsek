@@ -74,6 +74,9 @@ namespace Parsek
         public bool ramps;
         public float rampRate;
         public bool settledShowsScalar;
+        // A Far Future Technologies ModuleColorAnimator: the setter writes no colour, and the ramp
+        // moves to the level itself instead of an end of the curve.
+        public bool rampsToLevel;
         public float initialRamp;
         public float startRamp;
 
@@ -81,6 +84,8 @@ namespace Parsek
         public NozzlePoseClip pose;
         // The clip loops instead of following the power (the Goliath's fan): the level is its speed.
         public EngineSpin spin;
+        // A B9 Aerospace clip's own target law (a throttle or mach curve); null for a stock clip.
+        public GhostB9ClipDrive drive;
         /// <summary>The clip moves transforms and writes no material.</summary>
         public bool MovesOnly => colors.Count == 0 && (pose != null || spin != null);
 
@@ -138,17 +143,19 @@ namespace Parsek
         internal static float NozzleGlowRampEnd(float targetLevel)
             => targetLevel >= NozzleGlowRampThreshold ? 1f : 0f;
 
+        internal static float NozzleGlowRampEnd(NozzleGlowInfo glow)
+            => glow.rampsToLevel ? glow.targetLevel : NozzleGlowRampEnd(glow.targetLevel);
+
         /// <summary>
         /// Pure: stock's <c>currentRateState</c> (decompiled ModuleColorChanger.FixedUpdate)
         /// <paramref name="elapsedSeconds"/> after it was <paramref name="startRamp"/>. The switch is
         /// taken at once: every FXModuleThrottleEffects ReStock ships answers in two physics steps.
         /// </summary>
         internal static float ComputeNozzleGlowRamp(
-            float startRamp, float targetLevel, float ratePerSecond, double elapsedSeconds)
+            float startRamp, float end, float ratePerSecond, double elapsedSeconds)
         {
             if (double.IsNaN(elapsedSeconds) || elapsedSeconds <= 0.0 || !(ratePerSecond > 0f))
                 return startRamp;
-            float end = NozzleGlowRampEnd(targetLevel);
             double moved = ratePerSecond * elapsedSeconds;
             return moved >= Math.Abs(end - startRamp)
                 ? end
@@ -171,6 +178,7 @@ namespace Parsek
         /// <summary>The level the glow's recorded powers ask for now.</summary>
         internal static float NozzleGlowTarget(NozzleGlowInfo glow)
         {
+            if (glow.drive != null) return glow.drive.Target(glow.modulePowers);
             if (glow.spin != null)
                 return EngineSpinTarget(glow.spin, ResolveNozzleGlowTarget(glow.modulePowers, glow.powerScale));
             if (float.IsNaN(glow.vesselThrottle))
@@ -261,6 +269,7 @@ namespace Parsek
             g.initialRamp = g.builtRamp;
             g.initialUT = g.builtUT;
             g.basePower = 0f;
+            if (g.drive != null) g.drive.litBefore = false;
             g.writtenBy = null;
         }
 
@@ -289,7 +298,7 @@ namespace Parsek
                 snapshotUT = g.initialUT;
             }
             Recording rec = ResolveNozzleGlowHistoryRecording(traj);
-            if (rec != null && !ReferenceEquals(rec, traj))
+            if (rec != null && !(traj is Recording))
                 ParsekLog.VerboseRateLimited("GhostFx", "nozzle-glow-wrapped-" + (state.recordingId ?? string.Empty),
                     $"Nozzle glow walk reads the wrapped recording: vessel='{state.vesselName ?? "unknown"}' " +
                     $"rec={rec.RecordingId ?? "(none)"} wrapper={traj.GetType().Name}", 5.0);
@@ -318,6 +327,7 @@ namespace Parsek
             for (int i = 0; i < state.nozzleGlows.Count; i++)
             {
                 NozzleGlowInfo g = state.nozzleGlows[i];
+                if (g.drive != null) g.drive.litBefore = g.drive.lit;
                 if (double.IsNaN(g.initialUT)) continue;
                 g.initialLevel = NozzleGlowScalarAt(g, startUT);
                 g.initialRamp = NozzleGlowRampAt(g, startUT);
@@ -395,7 +405,7 @@ namespace Parsek
                         // Running already when the line's first row began (an idle engine is seeded
                         // off): that row's snapshot puts the ramp at its end.
                         if (r == 0 && rowEvents[e].ut <= headUT + NozzleGlowSeedSlackSeconds)
-                            g.startRamp = NozzleGlowRampEnd(g.targetLevel);
+                            g.startRamp = NozzleGlowRampEnd(g);
                     }
                 }
             }
@@ -439,10 +449,14 @@ namespace Parsek
         /// the recording a re-aim window (<see cref="Parsek.Reaim.ReaimedTrajectory"/>) or a turned
         /// later piece (<see cref="Parsek.Reaim.ReaimedPieceTrajectory"/>) wraps. A window re-places
         /// the orbit segments only; the chain, the split parent and the engine events before the
-        /// row are the recording's own.
+        /// row are the recording's own. For a further ship's row the recording it shows, which is the
+        /// one chains, trees and branch points name.
         /// </summary>
         internal static Recording ResolveNozzleGlowHistoryRecording(IPlaybackTrajectory traj)
-            => Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj) as Recording;
+        {
+            var rec = Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj) as Recording;
+            return rec?.ShipRowOf ?? rec;
+        }
 
         private static Recording GetNozzleGlowSplitParent(Recording rec)
             => ResolveNozzleGlowSplitParent(rec, FindTreeById(RecordingStore.CommittedTrees, rec?.TreeId));
@@ -480,6 +494,11 @@ namespace Parsek
                 g.startLevel = g.initialLevel;
                 g.startRamp = g.initialRamp;
                 g.startUT = double.IsNaN(g.initialUT) ? state.nozzleGlowStartUT : g.initialUT;
+                if (g.drive != null)
+                {
+                    g.drive.lit = g.drive.litAtStart || g.drive.litBefore;
+                    g.drive.machRead = false;
+                }
                 g.targetLevel = NozzleGlowTarget(g);
                 g.writtenLevel = float.NaN;
                 if (g.spin != null) RestartEngineSpin(g.spin);
@@ -612,7 +631,7 @@ namespace Parsek
 
         internal static float NozzleGlowRampAt(NozzleGlowInfo glow, double ut)
             => glow.ramps
-                ? ComputeNozzleGlowRamp(glow.startRamp, glow.targetLevel, glow.rampRate, ut - glow.startUT)
+                ? ComputeNozzleGlowRamp(glow.startRamp, NozzleGlowRampEnd(glow), glow.rampRate, ut - glow.startUT)
                 : 0f;
 
         /// <summary>
@@ -621,7 +640,7 @@ namespace Parsek
         /// </summary>
         private static bool NozzleGlowRampWrites(NozzleGlowInfo glow, double ut)
             => glow.ramps && (!glow.settledShowsScalar
-                              || NozzleGlowRampAt(glow, ut) != NozzleGlowRampEnd(glow.targetLevel));
+                              || NozzleGlowRampAt(glow, ut) != NozzleGlowRampEnd(glow));
 
         /// <summary>
         /// The writer whose value shows, and the value. In one frame every setter writes its level
@@ -657,7 +676,7 @@ namespace Parsek
                 TakeLaterNozzleGlowWrite(
                     writer, writer.ramps && !writer.settledShowsScalar, ref shown, ref last, ref ramp);
             }
-            level = ramp ? NozzleGlowRampEnd(shown.targetLevel) : shown.targetLevel;
+            level = ramp ? NozzleGlowRampEnd(shown) : shown.targetLevel;
             return shown;
         }
 
@@ -688,7 +707,7 @@ namespace Parsek
 
         private static bool IsNozzleGlowWriterAtRest(NozzleGlowInfo glow)
             => glow.startLevel == glow.targetLevel
-               && (!glow.ramps || glow.startRamp == NozzleGlowRampEnd(glow.targetLevel));
+               && (!glow.ramps || glow.startRamp == NozzleGlowRampEnd(glow));
 
         /// <summary>Per visible frame: writes the glows whose level moved. A settled glow costs
         /// a few compares; a ghost with no glow one null check.</summary>
@@ -711,18 +730,22 @@ namespace Parsek
                     UpdateEngineSpin(g, currentUT);
                     continue;
                 }
+                if (g.drive != null && g.drive.ReadsMach && RefreshEngineAir(state) && state.engineAir.machKnown)
+                    RetargetB9Clip(state, g, state.engineAir.mach, currentUT);
                 NozzleGlowInfo resting = RestingNozzleGlow(g, out float rest);
                 if (circling == null && g.writtenLevel == rest && g.writtenBy == resting && IsNozzleGlowAtRest(g))
                     continue;
                 NozzleGlowInfo writer = ShownNozzleGlow(g, currentUT, out float level);
                 if (NozzleGlowScalarAt(g, currentUT) == g.targetLevel) g.startLevel = g.targetLevel;
-                if (g.ramps && NozzleGlowRampAt(g, currentUT) == NozzleGlowRampEnd(g.targetLevel))
-                    g.startRamp = NozzleGlowRampEnd(g.targetLevel);
+                if (g.ramps && NozzleGlowRampAt(g, currentUT) == NozzleGlowRampEnd(g))
+                    g.startRamp = NozzleGlowRampEnd(g);
                 // The clock stands while the ship circles; its engine is off and the nozzle cools.
                 if (circling != null)
                 {
                     rest = 0f;
-                    level = ComputeNozzleGlowLevel(level, 0f, writer.approachRate, circling.LeadSeconds);
+                    level = writer.rampsToLevel
+                        ? ComputeNozzleGlowRamp(level, 0f, writer.rampRate, circling.LeadSeconds)
+                        : ComputeNozzleGlowLevel(level, 0f, writer.approachRate, circling.LeadSeconds);
                 }
                 if (g.writtenBy != writer) g.writtenLevel = float.NaN;
                 if (!ShouldWriteNozzleGlow(g.writtenLevel, level, rest)) continue;
@@ -736,7 +759,7 @@ namespace Parsek
 
         // Material.SetColor is an ECall; NoInlining keeps it out of the methods xUnit calls.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void WriteNozzleGlowColors(List<NozzleGlowColor> colors, Color[] curve, float level)
+        internal static void WriteNozzleGlowColors(List<NozzleGlowColor> colors, Color[] curve, float level)
         {
             for (int c = 0; c < colors.Count; c++)
             {

@@ -185,7 +185,8 @@ namespace Parsek
         /// then 0: the member is drawn where it was recorded and carried from there.</summary>
         public LoopCircling Circling;
         /// <summary>True once the launch has begun to circle away from its start station
-        /// (GhostPlaybackLogic.HasCircledAwayFromStation): a Relative section is placed from its
+        /// (GhostPlaybackLogic.HasCircledAwayFromStation), and past an arrival timed for a moon
+        /// (<see cref="WithLaunchTurn"/>): a Relative section is placed from its
         /// body-fixed shadow, turned like an Absolute one.</summary>
         public bool ShadowSections;
         /// <summary>True when every conic of the replay turns with the planet
@@ -193,6 +194,9 @@ namespace Parsek
         public bool TurnsWithGround => PathTurn != null;
         /// <summary>How the replay's path turns at each body (<see cref="LoopTurnBackBodies.PathTurn"/>).</summary>
         public LoopPathTurn PathTurn;
+        /// <summary>The launch, when it waits on the way or its <see cref="PathTurn"/> changes there; the default
+        /// for every other one.</summary>
+        internal LoopPathTurn.Wait PathWait;
         /// <summary>True on a launch of a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>): its conics are drawn in
         /// space, turned with their part of the flight (<see cref="InSpace"/>), and never with the ground.</summary>
         public bool ConicsTurned { get => conicsTurned || (Bodies != null && Bodies.DrawnInSpace); set => conicsTurned = value; }
@@ -207,8 +211,8 @@ namespace Parsek
         /// launch's up to the planet's edge, an orbit arrival's from the target's edge on; null for every
         /// other placement.</summary>
         public LaunchSideTurn LaunchTurn { get; private set; }
-        /// <summary>The recorded instant <see cref="LaunchTurn"/> was read for: how the ground stood under
-        /// the sample being drawn, which a turn that tilts depends on.</summary>
+        /// <summary>The recorded instant being drawn: how the ground stood under the sample, which a
+        /// <see cref="LaunchTurn"/> that tilts depends on, and whether a <see cref="PathTurn"/> has begun.</summary>
         internal double DrawnUT { get; private set; }
 
         /// <summary>The live time of a placement <see cref="WithLaunchTurn"/> was asked for.</summary>
@@ -224,21 +228,58 @@ namespace Parsek
             if (turned.LaunchTurn != null && turned.LaunchTurn.PiecesTurnTheirSamples
                 && turned.LaunchTurn.IsAt(TurnedConicBodies.Planet))
                 turned.LaunchTurn = null;
+            // An arrival timed for a moon has its later pieces read over the ground
+            // (OrbitArrivalTurn.ReadRelativeOverTheGround), so their body-fixed shadows are the ship's own path.
+            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival && !turned.LaunchTurn.PiecesTurnTheirSamples)
+                turned.ShadowSections = true;
             turned.DrawnUT = drawnUT;
             return turned;
         }
 
+        /// <summary>This placement for a line of the same launch flown at <paramref name="recordedUT"/>, seen while
+        /// the ship is somewhere else: the ship is late by its waits on what follows them, and not on what came
+        /// before. The placement itself for a launch that does not wait. Pure.</summary>
+        internal LoopTurnBack For(double recordedUT)
+        {
+            if (double.IsNaN(recordedUT))
+                return this;
+            if (PathTurn == null || PathWait.Launch == null)
+            {
+                LoopTurnBack leg = this;
+                leg.LaunchTurn = LaunchTurn?.At(recordedUT);
+                return leg;
+            }
+            double flown = PathWait.Launch.LateAt(recordedUT);
+            LoopTurnBack line = this;
+            line.ReplayOffsetSeconds += flown - PathWait.FlownSeconds;
+            line.KnobShiftSeconds = PathWait.Launch.KnobSeconds(PathTurn, recordedUT, line.ReplayOffsetSeconds);
+            line.PathWait.FlownSeconds = flown;
+            line.DrawnUT = recordedUT;
+            return line;
+        }
+
+        // An orbit that begins where the launch changes is flown after the change.
+        private const double IntoOrbitSeconds = 1e-3;
+
+        /// <summary><see cref="For(double)"/> of an orbit, which is flown just after the instant it begins at: the
+        /// second piece of a coast that is flown longer turns with where it goes to. Pure.</summary>
+        internal LoopTurnBack For(in OrbitSegment segment)
+            => For(Math.Min(segment.startUT + IntoOrbitSeconds, 0.5 * (segment.startUT + segment.endUT)));
+
         /// <summary>A recorded orbit as the launch flies it at the drawn time: turned with its part of a tour, as
         /// recorded on every other placement. Pure.</summary>
         internal OrbitSegment InSpace(OrbitSegment recorded)
-            => ConicsTurned && LaunchTurn != null ? LaunchTurn.Whole.Turn(recorded) : recorded;
+            => ConicsTurned && LaunchTurn != null && !LaunchTurn.Stands ? LaunchTurn.Whole.Turn(recorded) : recorded;
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
 
-        internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
+        /// <summary><paramref name="drawnUT"/> is asked for by a flight whose turn changes on the way: left out, all
+        /// of it reads as on the part at the moon (<see cref="LoopPathTurn.Between"/>).</summary>
+        internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies, double drawnUT = double.NaN)
         {
             ReplayOffsetSeconds = replayOffsetSeconds;
+            DrawnUT = drawnUT;
             Bodies = bodies;
             PathTurn = bodies?.PathTurn;
             ConicsTurnFromUT = bodies?.ConicsTurnFromUT;
@@ -248,7 +289,21 @@ namespace Parsek
         /// that turns whole does, with the ground on a way down after changed laps, null for every other
         /// orbit. Pure.</summary>
         internal LoopPathTurn ConicTurn(in OrbitSegment segment)
-            => PathTurn ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
+            => PathTurn?.At(DrawnUT > segment.startUT && DrawnUT <= segment.endUT ? DrawnUT : segment.startUT) ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
+
+        /// <summary>
+        /// This placement for the orbits on both sides of a leg that begins at <paramref name="legStartUT"/>:
+        /// on a way down that turns with the ground the orbit before the leg (from
+        /// <paramref name="beforeStartUT"/>) turns too. The ship left that orbit where the wait ended, over
+        /// the place the leg was flown from, not where the recording left it. Pure.
+        /// </summary>
+        internal LoopTurnBack ForSeamsOf(double legStartUT, double beforeStartUT)
+        {
+            LoopTurnBack seams = this;
+            if (legStartUT >= ConicsTurnFromUT && beforeStartUT < ConicsTurnFromUT)
+                seams.ConicsTurnFromUT = beforeStartUT;
+            return seams;
+        }
 
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();
@@ -286,17 +341,17 @@ namespace Parsek
         /// </summary>
         internal static double ResolveShiftSeconds(
             string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds,
-            LoopTurnBackBodies bodies)
+            LoopTurnBackBodies bodies, double drawnUT = double.NaN)
         {
             if (bodies == null || !IsUsableOffset(loopReplayOffsetSeconds))
                 return knobShiftSeconds;
-            return ShiftAt(bodies, bodyName, knobShiftSeconds, loopReplayOffsetSeconds);
+            return ShiftAt(bodies, bodyName, knobShiftSeconds, loopReplayOffsetSeconds, drawnUT);
         }
 
         private static double ShiftAt(
-            LoopTurnBackBodies drawn, string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds)
+            LoopTurnBackBodies drawn, string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds, double drawnUT)
             => drawn.PathTurn != null
-                ? knobShiftSeconds + drawn.PathTurn.SampleShiftSeconds(bodyName, loopReplayOffsetSeconds)
+                ? knobShiftSeconds + drawn.PathTurn.At(drawnUT).SampleShiftSeconds(bodyName, loopReplayOffsetSeconds)
                 : drawn.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
 
         /// <summary>True when some body-fixed point could be turned back. Pure.</summary>
@@ -307,14 +362,15 @@ namespace Parsek
         /// <see cref="ResolveShiftSeconds"/> and the window's launch turn. Pure.
         /// </summary>
         internal BodyFixedTurn ShiftFor(string bodyName, double knobShiftSeconds)
-            => WithLaunchSideTurn(ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies),
+            => WithLaunchSideTurn(ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies, DrawnUT),
                 Bodies, bodyName);
 
         // Only a sample turned back to its recorded place in space takes the window's turn: a body the
-        // flight stood on has turned under it (LaunchSideTurn).
+        // flight stood on has turned under it (LaunchSideTurn), but for a flight that has left it for a station.
         private BodyFixedTurn WithLaunchSideTurn(double shift, LoopTurnBackBodies drawn, string bodyName)
-            => LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
-                && drawn.IsOrbitOnly(bodyName)
+            => LaunchTurn != null && LaunchTurn.Stands ? 0.0
+                : LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
+                && (drawn.IsOrbitOnly(bodyName) || LaunchTurn.LeavesTheGroundAtUT.HasValue)
                     ? new BodyFixedTurn(shift + LaunchTurn.ShiftSecondsFor(bodyName), LaunchTurn, DrawnUT, bodyName)
                     : shift;
 
@@ -332,12 +388,12 @@ namespace Parsek
         /// </summary>
         internal static double ResolveAnchoredShiftSeconds(
             string anchorRecordingId, string bodyName, double knobShiftSeconds,
-            double loopReplayOffsetSeconds, LoopTurnBackBodies bodies)
+            double loopReplayOffsetSeconds, LoopTurnBackBodies bodies, double drawnUT = double.NaN)
         {
             if (bodies == null || !IsUsableOffset(loopReplayOffsetSeconds))
                 return knobShiftSeconds;
             LoopTurnBackBodies drawn = bodies.DrawnBodiesFor(anchorRecordingId);
-            return drawn != null ? ShiftAt(drawn, bodyName, knobShiftSeconds, loopReplayOffsetSeconds) : knobShiftSeconds;
+            return drawn != null ? ShiftAt(drawn, bodyName, knobShiftSeconds, loopReplayOffsetSeconds, drawnUT) : knobShiftSeconds;
         }
 
         /// <summary>
@@ -345,13 +401,13 @@ namespace Parsek
         /// the clock stops: the ship's body-fixed samples are drawn <see cref="BodyFixedShiftFor"/> back
         /// from the ground's turn, an orbit the whole replay offset. None where the samples are drawn as
         /// they stood in space; one value for the whole wait, since shift and offset grow by the same
-        /// seconds. Pure.
+        /// seconds. None for an orbit that is where it is flown already. Pure.
         /// </summary>
-        internal BodyFixedTurn CirclingOrbitTurn(string bodyName)
+        internal BodyFixedTurn CirclingOrbitTurn(LoopCircling circling)
         {
-            if (!IsActive)
+            if (!IsActive || circling.InSpace)
                 return default(BodyFixedTurn);
-            BodyFixedTurn samples = BodyFixedShiftFor(bodyName);
+            BodyFixedTurn samples = BodyFixedShiftFor(circling.Orbit.bodyName);
             return samples.WithSeconds(samples.Seconds - ReplayOffsetSeconds);
         }
 
@@ -361,7 +417,7 @@ namespace Parsek
             if (ShadowSections)
                 return ShiftFor(bodyName, knobShiftSeconds);
             double shift = ResolveAnchoredShiftSeconds(
-                anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
+                anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies, DrawnUT);
             return LaunchTurn == null
                 ? shift : WithLaunchSideTurn(shift, Bodies?.DrawnBodiesFor(anchorRecordingId), bodyName);
         }
@@ -369,6 +425,24 @@ namespace Parsek
         /// <summary><see cref="ShiftFor(string, double)"/> with this placement's own
         /// <see cref="KnobShiftSeconds"/>. Pure.</summary>
         internal BodyFixedTurn BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
+
+        /// <summary>How far, in radians round the body, <see cref="StandsWhereItWasInSpace"/> lets a sample stand
+        /// from its recorded place: 2% of the distance from the body's centre, 6 km in a low orbit round Duna.</summary>
+        internal const double MaxOffOrbitRadians = 0.02;
+
+        /// <summary>
+        /// True when a body-fixed sample on <paramref name="bodyName"/> is drawn where the ship was in space when it
+        /// was recorded, so it joins an orbit drawn as recorded: the body is orbit-only for the replay set, or its
+        /// ground stands as it did then. Elsewhere the sample goes with the ground and the orbit does not. Pure.
+        /// </summary>
+        internal bool StandsWhereItWasInSpace(string bodyName, double rotationPeriod, double knobShiftSeconds)
+        {
+            if (!IsActive || double.IsInfinity(rotationPeriod))
+                return true;
+            double off = Math.IEEERemainder(
+                ReplayOffsetSeconds - ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies, DrawnUT), rotationPeriod);
+            return Math.Abs(off / rotationPeriod) * 2.0 * Math.PI <= MaxOffOrbitRadians;
+        }
 
         /// <summary><see cref="AnchoredShiftFor(string, string, double)"/> with this placement's
         /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>

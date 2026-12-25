@@ -211,6 +211,7 @@ namespace Parsek
                     if (ReferenceEquals(trip.Stops[i].Station, station))
                     {
                         trip.Stops[i].UndockUT = bp.UT;
+                        trip.Stops[i].UndockUTs.Add(bp.UT);
                         break;
                     }
             }
@@ -233,6 +234,8 @@ namespace Parsek
             if (last != null && ReferenceEquals(last.Station, station))
             {
                 last.Docks++;
+                if (!double.IsNaN(last.UndockUT))
+                    last.Away.Add(new KeyValuePair<double, double>(last.UndockUT, bp.UT));
                 last.UndockUT = double.NaN;
                 return;
             }

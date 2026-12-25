@@ -27,6 +27,9 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The live station it is drawn beside, 0 when on its own place: then only its distance from the station is
         /// known, not the side it is on (<see cref="ReplayProbe.StationAttitude"/>).</summary>
         internal uint Beside;
+        /// <summary>The docking ship after its dock, held on the live station while the docked recording is hidden for it
+        /// (<c>GhostPlaybackLogic.TryGetStationDockedHold</c>): <see cref="ReplayUT"/> stands at the dock.</summary>
+        internal bool Held;
         /// <summary>The early next copy a unit draws beside the running one.</summary>
         internal bool NextCopy;
 
@@ -42,7 +45,8 @@ namespace Parsek.Tests.LoopRules
     /// <c>ApplyDescentMemberRenderOverride</c>, <c>ApplyDescentHandoffHide</c> and
     /// <c>ClampTransferMemberHeadToLoiterGap</c> the landing trigger; <c>DecideUnitMemberBoundarySecondary</c> the early
     /// next copy; <c>IsStartStationPieceHiddenByCircling</c>, <c>ResolveStationApproachFrame</c> and
-    /// <c>IsAfterDockMemberHiddenByStation</c> the live station's part; <c>ParsekFlightPlaybackHost.SelectReaimCopyTrajectory</c>
+    /// <c>IsAfterDockMemberHiddenByStation</c> the live station's part, <c>TryGetStationDockedHold</c> the docked ship on it;
+    /// <c>ResolveGhostActivationStartUT</c> hides a member before its first own sample; <c>ParsekFlightPlaybackHost.SelectReaimCopyTrajectory</c>
     /// the window's own re-aimed trajectory; <c>StampLoopTurnBack</c>, <c>ComputeScheduledBodyFixedShiftSeconds</c>,
     /// <c>ResolveLaunchCutShiftSeconds</c> and <c>ResolveCarrierStartStationPhase</c> the stamps. The place is
     /// <c>ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition</c>, which the far watch, the zone distance and the
@@ -142,23 +146,28 @@ namespace Parsek.Tests.LoopRules
         private static ProbeGhost Unasked(int i, double ut, long cycle)
             => new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Reason = NoPlaceAsked };
 
+        // A member's window and its first own sample: worked out from all its sections, and the same at every instant.
+        private (double Start, double End, double FirstOwnSample) TimesOf(int i)
+        {
+            if (!memberTimes.TryGetValue(i, out (double, double, double) times))
+                memberTimes[i] = times = (unit.MemberStartUT(i, committed[i].StartUT), unit.MemberEndUT(i, committed[i].EndUT),
+                    GhostPlaybackEngine.ResolveGhostActivationStartUT(recorded[i]));
+            return times;
+        }
+
+        private readonly Dictionary<int, (double, double, double)> memberTimes = new Dictionary<int, (double, double, double)>();
+
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
         {
-            Recording rec = committed[i];
-            double start = unit.MemberStartUT(i, rec.StartUT), end = unit.MemberEndUT(i, rec.EndUT);
+            (double start, double end, double firstOwnSample) = TimesOf(i);
             if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
             {
                 Overlapping(i, live, start, end, shown);
                 return;
             }
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, start, end,
-                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, live, start, end, out double loopUT, out long cycle, out _);
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved)
                 return;
 
@@ -177,9 +186,12 @@ namespace Parsek.Tests.LoopRules
                 == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render)
                 shown.Add(NextCopy(i, live, nextUT, nextCycle));
 
-            LoopStationApproachFrame approach = BeforeHide(i, live, loopUT, ref decision);
-            if (decision == Render)
-                shown.Add(Running(i, live, loopUT, cycle, descent, approach));
+            LoopStationApproachFrame approach = BeforeHide(i, live, ref loopUT, ref decision, out bool held);
+            if (decision != Render || loopUT < firstOwnSample)
+                return;
+            ProbeGhost g = Running(i, live, loopUT, cycle, descent, approach);
+            g.Held = held;
+            shown.Add(g);
         }
 
         /// <summary>A dropped stage of the unit, on the clock of the member it fell from
@@ -190,13 +202,8 @@ namespace Parsek.Tests.LoopRules
             int parent = rec.LoopSyncParentIdx;
             if (!unit.MemberIndices.Contains(parent))
                 return;
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, rec.StartUT, rec.EndUT,
-                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, live, rec.StartUT, rec.EndUT, out double loopUT, out long cycle, out _);
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
                 return;
             shown.Add(Place(i, live, loopUT, cycle, GhostPlaybackLogic.PrimaryCopyCycle,
@@ -230,8 +237,19 @@ namespace Parsek.Tests.LoopRules
 
         // GhostPlaybackEngine.ApplyStationApproachBeforeHide, less its logs and its per-carrier runtime.
         private LoopStationApproachFrame BeforeHide(
-            int i, double live, double loopUT, ref GhostPlaybackLogic.UnitMemberRenderDecision decision)
+            int i, double live, ref double loopUT, ref GhostPlaybackLogic.UnitMemberRenderDecision decision, out bool held)
         {
+            LoopStationApproachPlan docked = null;
+            held = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow
+                && GhostPlaybackLogic.TryGetStationDockedHold(unit, i, live, loopUT,
+                    GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting, out docked);
+            if (held)
+            {
+                unit.Launches.TryGetActiveStationLeftover(live, docked.LaterDock, out _, out double leftover);
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+                loopUT = GhostPlaybackLogic.DockedHoldUT(unit, i, docked, live, loopUT);
+                return GhostPlaybackLogic.DockedHoldFrame(docked, leftover, loopUT);
+            }
             var none = new LoopStationApproachFrame { Stretch = StationApproachStretch.None, PositionUT = loopUT, SectionIndex = -1, LastSectionIndex = -1 };
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
                 return none;
@@ -276,7 +294,7 @@ namespace Parsek.Tests.LoopRules
             {
                 approach.KnobShiftSeconds = shift;
                 shift = approach.BodyFixedShiftSeconds;
-                cut = null;
+                cut = cut?.TurnsAlone;
                 at = approach.PositionUT;
             }
             ProbeGhost g = Place(i, live, at, cycle, GhostPlaybackLogic.PrimaryCopyCycle, shift, cut,
@@ -323,7 +341,7 @@ namespace Parsek.Tests.LoopRules
             bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
                 && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
                 && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
-            if (BesideLiveStation(ref g, live, startStation, state))
+            if (BesideLiveStation(ref g, drawn, live, startStation, state))
             {
                 if (rides && g.Placed)
                     CarryRound(ref g, live, circling, state);
@@ -356,17 +374,30 @@ namespace Parsek.Tests.LoopRules
         // the world (RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose), a route's start station where the
         // recording had it (ApplyStartStationLead). Both read FlightGlobals, so the bind is made here from this world;
         // the choice, the offset, the lead and the hand-over to its own path at the end of the stretch are the product's.
-        private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation, GhostPlaybackState state)
+        private bool BesideLiveStation(
+            ref ProbeGhost g, IPlaybackTrajectory drawn, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
-            int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
-            if (s < 0 || rec.TrackSections[s].referenceFrame != ReferenceFrame.Relative
-                || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
+            List<TrackSection> sections = rec.TrackSections;
+            int s = sections == null ? -1 : GhostPlaybackEngine.DrawnSectionIndex(rec, g.ReplayUT, false);
+            // Recorded the wrong way round, it is drawn from the turned sections the positioner makes.
+            positioner.LiveAnchorPoseForTesting = (r, ut) => InPlace(r) && world.TryFindStation(r.VesselPersistentId, r.RecordedVesselGuid, out _)
+                ? (Vector3d.zero, Quaternion.identity) : ((Vector3d, Quaternion)?)null;
+            if (positioner.TryGetStationLeaveTarget(rec, g.ReplayUT, out RelativeSectionPlaybackTarget leaving))
+            {
+                s = leaving.SectionIndex;
+                sections = positioner.SectionsOf(rec, ref s);
+            }
+            positioner.LiveAnchorPoseForTesting = null;
+            if (s < 0 || sections[s].referenceFrame != ReferenceFrame.Relative
+                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT)
+                || (ReferenceEquals(sections, rec.TrackSections)
+                    && ReadsItOverTheGround(ReaimedTrajectory.DrawnSourceAt(drawn, g.ReplayUT), s)))
                 return false; // laps on, it is drawn from its own body-fixed samples
-            Recording anchor = committed.FirstOrDefault(r => r.RecordingId == rec.TrackSections[s].anchorRecordingId);
-            if (anchor == null || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
+            Recording anchor = committed.FirstOrDefault(r => r.RecordingId == sections[s].anchorRecordingId);
+            if (anchor == null || positioner.IsStationOfTurnedLeave(rec.RecordingId, anchor.RecordingId) || !InPlace(anchor) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
                 return false;
-            if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(rec.TrackSections[s].frames, g.ReplayUT,
+            if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(sections[s].frames, g.ReplayUT,
                     out double dx, out double dy, out double dz))
             {
                 g.Reason = "no recorded offset from the live station";
@@ -377,18 +408,23 @@ namespace Parsek.Tests.LoopRules
             Vector3d station = (world.StationPos(pid, live + lead) - world.BodyPos(g.Body, live + lead)).xzy;
             Quaternion attitude = AttitudeOf(pid, live + lead);
             g.Beside = pid;
-            if (StationLeaveBlend.TryFindHandOver(rec.TrackSections, s, committed.ToDictionary(r => r.RecordingId),
-                    out double from, out double to))
-            {
-                double weight = StationLeaveBlend.LiveWeight(g.ReplayUT, from, to);
-                LoopTurnBack turnBack = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, g.ReplayUT);
-                if (weight < 1.0 && positioner.TryResolveOwnPathAnchor(rec.TrackSections[s], g.ReplayUT, turnBack,
-                        out Vector3d ownPlace, out Quaternion ownAttitude))
-                    StationLeaveBlend.TryApply(weight, ownPlace, ownAttitude, ref station, ref attitude, out _);
-            }
+            positioner.VisitsLiveStationForTesting = (r, from) =>
+                units.VisitsLiveStation(rec.RecordingId, r.VesselPersistentId, r.RecordedVesselGuid, from, live, committed);
+            if (!positioner.SettleBesideLiveStation(committed.GroupBy(r => r.RecordingId).ToDictionary(r => r.Key, r => r.First()),
+                rec.RecordingId, anchor, sections, s, g.ReplayUT,
+                ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, g.ReplayUT), ref station, ref attitude))
+                g.Beside = 0;
             g.Pos = (station + (Vector3d)(attitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy + origin;
             return true;
         }
+
+        // A turned piece may hand out a stretch beside a vessel as one over the ground (OrbitArrivalTurn.ReadRelativeOverTheGround).
+        private static bool ReadsItOverTheGround(IPlaybackTrajectory drawn, int section)
+            => drawn?.TrackSections != null && section < drawn.TrackSections.Count
+                && drawn.TrackSections[section].referenceFrame != ReferenceFrame.Relative;
+
+        // ParsekFlight.IsReadAsRecorded: a station the loop flies to as recorded is no live one for it.
+        private bool InPlace(Recording station) => unit.StationsAsRecorded?.Contains(station.VesselPersistentId) != true;
 
         // A base turns with its ground.
         private Quaternion AttitudeOf(uint station, double live)
@@ -398,7 +434,7 @@ namespace Parsek.Tests.LoopRules
         private void CarryRound(ref ProbeGhost g, double live, LoopCircling circling, GhostPlaybackState state)
         {
             CelestialBody body = world[circling.Orbit.bodyName];
-            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling.Orbit.bodyName),
+            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling),
                 out GhostPlaybackLogic.TailPlanetTurn turn);
             if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
             {
@@ -443,7 +479,12 @@ namespace Parsek.Tests.LoopRules
         {
             if (!world.TryFindStation(frame.StationPid, frame.StationGuid, out uint pid))
                 return;
-            List<TrackSection> sections = committed[g.Member].TrackSections;
+            // What the engine draws from: a turned piece of the ship hands out its own sections.
+            IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(Trajectory(g.Member, live), frame.PositionUT);
+            if (!frame.IsBesideNoSection
+                && !GhostPlaybackEngine.TryResolveStationApproachTarget(drawn, frame, frame.PositionUT, false, out _))
+                return;
+            List<TrackSection> sections = drawn.TrackSections;
             Vector3d offset;
             Quaternion rot;
             bool have = frame.IsReanchored
@@ -457,8 +498,16 @@ namespace Parsek.Tests.LoopRules
             }
             g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
-            LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, AttitudeOf(pid, live), offset, rot,
-                out Vector3d onStation, out _);
+            Vector3d station = world.StationPos(pid, live) - origin;
+            if (frame.FramesAlongOrbit)
+            {
+                Vector3d speed = world.StationPos(pid, live + 0.5) - world.BodyPos(g.Body, live + 0.5)
+                    - world.StationPos(pid, live - 0.5) + world.BodyPos(g.Body, live - 0.5);
+                if (!LoopStationAnchor.TryResolveAlongOrbit(
+                        frame, station, speed, AttitudeOf(pid, live), Quaternion.identity, out offset, out rot))
+                    return;
+            }
+            LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out Vector3d onStation, out _);
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }
 
@@ -492,12 +541,62 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
             int cached = -1;
-            if (ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, i, ut, live, units, mapTurnBodies,
-                    ref cached, out GhostMapPlacementResolver.GhostMapPlacement at))
-                g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
-            else
-                g.Reason = "marker " + at.Refusal;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
             return true;
+        }
+
+        /// <summary>Where the placed icon of member <paramref name="i"/> stands at recorded time <paramref name="ut"/>. The map
+        /// reads it in place of the stock icon until the line of the climb has gone, a quarter of a second at any warp.</summary>
+        internal bool PlacedIcon(int i, double ut, double live, out ProbeGhost g)
+        {
+            g = new ProbeGhost { Member = i, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
+            if (g.Body == null)
+                return false;
+            world.StandAt(live, g.Body);
+            int cached = -1;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
+            return g.Placed;
+        }
+
+        /// <summary>The path the map's line of member <paramref name="i"/> is made from.</summary>
+        internal Recording DrawnOnTheMap(int i, double live)
+        {
+            world.StandAt(live, BodyAt(committed[i], committed[i].StartUT));
+            return GhostPlaybackLogic.DrawnRecording(units, i, committed[i], live);
+        }
+
+        /// <summary>Where the map's plain marker stands for the ghost <paramref name="shown"/>, at the time it replays: the
+        /// marker of an overlapping or early next copy, on that copy's own launch.</summary>
+        internal ProbeGhost Marker(ProbeGhost shown, double live)
+        {
+            var g = new ProbeGhost
+            {
+                Member = shown.Member, Cycle = shown.Cycle, ReplayUT = shown.ReplayUT, Body = BodyAt(committed[shown.Member], shown.ReplayUT),
+            };
+            if (g.Body == null)
+            {
+                g.Reason = "no recorded body";
+                return g;
+            }
+            world.StandAt(live, g.Body);
+            int cached = -1;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, g.Member, g.ReplayUT, live, units,
+                mapTurnBodies, ref cached, out GhostMapPlacementResolver.GhostMapPlacement at, shown.Cycle), at);
+            return g;
+        }
+
+        // The world stands at the recorded body, where the marker's place is counted from.
+        private void Stand(ref ProbeGhost g, double live, bool placed, GhostMapPlacementResolver.GhostMapPlacement at)
+        {
+            if (!placed)
+            {
+                g.Reason = "marker " + at.Refusal;
+                return;
+            }
+            g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
+            g.Body = at.Body.bodyName;
         }
 
         private static bool OnRecordedSamples(Recording rec, double ut)

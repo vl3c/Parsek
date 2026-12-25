@@ -17,7 +17,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-3 | stock-minimal | `pp3` (deployed states) | yes |
 | PP-5 | stock-minimal | `pp5`, `pp5fx`, `pp5mo` (in the air over KSC) | no |
 | PP-7 | stock-minimal | `pp7` (effects) | yes |
-| PP-12 | stock-minimal | `pp12burst`, `pp12dust` (P9 bursts, launch dust) | no, never flown |
+| PP-12 | stock-minimal | `pp12burst` (P9 bursts; the dust half dropped, see the spec) | no, not green yet |
 | PP-14 | stock-minimal | `pp14` (motion) | yes |
 | PP-2 | modded-compat | `pp2` (stowed, every skin) | yes |
 | PP-4 | modded-compat | `pp4` (deployed states) | yes |
@@ -51,6 +51,29 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
 | PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`) | no |
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | no |
+| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, stowed, every skin) | no |
+| PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
+| PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
+| PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
+| PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
+| PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
+| PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
+| PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |
+| PP-55 | modded-nertea | `pp55` (the same mods, visual effects) | no |
+| PP-56 | modded-nertea | `pp56` (the same mods, motion) | no |
+| PP-58 | modded-b9aero | `pp58` (B9 Aerospace, HX, Legacy, stowed, every skin), `pp58sxt` (SXT Continued), `pp58sq` (the SXT parts built from a Squad model), `pp58ven` (Ven's Stock Revamp and the stock parts it re-models) | no |
+| PP-59 | modded-b9aero | `pp59` (PP-58's packs, deployed states), `pp59mo` (the same, live through their motion) | no |
+| PP-60 | modded-b9aero | `pp60` (PP-58's packs: plumes, RCS, glow, lamps in orbit) | no |
+| PP-61 | modded-b9aero | `pp61` (jets and propellers in air), `pp61st` (parachutes, semi and full), `pp61mo` (parachutes through their motion) | no |
+| PP-62 | modded-stations | `pp62` (HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit, Universal Storage 2, stowed, every skin) | no |
+| PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | no |
+| PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | no |
+| PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | no |
+| PP-70 | modded-planes | `pp70` (Firespitter, motion: flap, slat, air brake, tilting engines, control surfaces) | no |
+| PP-71 | modded-planes | `pp71` (Firespitter, deployed states of the same parts) | no |
+| PP-73 | modded-bluedog | screenshots only (Firefly's flames, a real ship beside its ghost) | yes, 2026-12-25 |
+| PP-74 | modded-bluedog | screenshots only (FXC-1's reentry with Firefly) | yes, 2026-12-25 |
+| PP-75 | modded-bluedog | `pp75` (Bluedog's Apollo parts with Firefly installed, stowed, base skin) | yes, 2026-12-25 |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
@@ -95,7 +118,7 @@ Why some lanes stay report-only (2026-12-11):
 Regenerating everything: `python tools/parity_regen.py run --provision`, about 767
 minutes on one copy (stock-minimal about 171, modded-compat about 71, modded-restock
 about 29, from each lane's last measured wall; modded-realchute about 80, modded-parts
-about 416 and PP-12 are estimated from their budgets, PP-12's rig measured about 22 minutes), about half with
+about 416 and PP-12 are estimated from their budgets, PP-12's rig measured about 8 minutes), about half with
 `--slots 2`. Lanes PP-30 to PP-35 add about 100 minutes (measured).
 
 ## Where outputs live
@@ -117,7 +140,7 @@ the site folder to start clean.
 
 The P9 bursts, dust, reentry and splash readings were flown with throwaway rigs, and
 their pictures live only on branch `p9-y-flights` (about 90 MB; page:
-https://claude.ai/artifact/GqmBVdnHRTodk4jAMtXUjb). PP-12 reflies the burst / dust rig,
+https://claude.ai/artifact/GqmBVdnHRTodk4jAMtXUjb). PP-12 reflies the burst half of the burst / dust rig (no lane photographs the dust),
 FXC-1 the reentry and splash marks and SPL-1 the splash, but only on today's build: the
 before / after pictures of the Y fixes cannot be made again from `main`. The sea crash
 (SCR-1), decoupler force (DCF-1), shroud (P9-shroud-wl1) and fire cap (PPS-20c-fire-cap)

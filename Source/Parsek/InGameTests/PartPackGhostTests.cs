@@ -26,7 +26,8 @@ namespace Parsek.InGameTests
 
         /// <summary>Runs the check on every loaded part with one of the modules. The check returns what is
         /// wrong with the part, or null.</summary>
-        private static void OnEveryPart(string what, string[] modules, Func<Part, string> check)
+        internal static void OnEveryPart(
+            string what, string[] modules, Func<Part, string> check, string category = Category)
         {
             var wrong = new List<string>();
             int parts = 0;
@@ -40,22 +41,25 @@ namespace Parsek.InGameTests
                 if (problem != null) wrong.Add(prefab.partInfo.name + ": " + problem);
             }
             if (parts == 0) InGameAssert.Skip("no loaded part carries " + string.Join(" / ", modules));
-            ParsekLog.Info("TestRunner", $"PartPacks {what}: parts={parts} wrong={wrong.Count}");
-            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"PartPacks {what} wrong: {line}");
+            ParsekLog.Info("TestRunner", $"{category} {what}: parts={parts} wrong={wrong.Count}");
+            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"{category} {what} wrong: {line}");
             InGameAssert.IsTrue(wrong.Count == 0,
                 $"{what}: {wrong.Count} of {parts} parts are wrong, first {(wrong.Count > 0 ? wrong[0] : "")}");
         }
 
         /// <summary>The poses of all the ghost's transforms, by object.</summary>
-        private static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GhostPlaybackState state)
+        internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GhostPlaybackState state)
+            => Poses(state.ghost);
+
+        internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GameObject root)
         {
             var poses = new Dictionary<Transform, (Vector3, Quaternion, Vector3)>();
-            foreach (Transform t in state.ghost.GetComponentsInChildren<Transform>(true))
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                 poses[t] = (t.localPosition, t.localRotation, t.localScale);
             return poses;
         }
 
-        private static int MovedSince(Dictionary<Transform, (Vector3 pos, Quaternion rot, Vector3 scale)> before)
+        internal static int MovedSince(Dictionary<Transform, (Vector3 pos, Quaternion rot, Vector3 scale)> before)
         {
             int moved = 0;
             foreach (var kvp in before)
@@ -65,7 +69,7 @@ namespace Parsek.InGameTests
             return moved;
         }
 
-        private static int DrawnBelow(Transform root)
+        internal static int DrawnBelow(Transform root)
         {
             int drawn = 0;
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(false))
@@ -76,71 +80,75 @@ namespace Parsek.InGameTests
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every Bluedog, Tundra and Firespitter animation module moves its part on its own event")]
         public void EveryClipModuleMovesItsPart()
-            => OnEveryPart("clips", ClipModules, prefab =>
+            => OnEveryPart("clips", ClipModules, ClipProblem);
+
+        /// <summary>What is wrong with a part each of whose clip modules has to move it on its own event;
+        /// null for nothing.</summary>
+        internal static string ClipProblem(Part prefab)
+        {
+            // A stock panel with a clip of its own keeps the part (bluedog.LTV, a known gap).
+            if (FlightRecorder.StockPosesDeploy(prefab)) return null;
+            double t0 = Planetarium.GetUniversalTime();
+            List<DeployClipModule> modules = GhostVisualBuilder.CollectSeveralDeployModules(prefab)
+                ?? new List<DeployClipModule> { new DeployClipModule { oneWay = PlaysOnce(prefab) } };
+            string problem = null;
+            List<string> clips = ModPartModulePoll.DeployClips(prefab, ModPartModulePoll.ModuleNames(prefab));
+            foreach (DeployClipModule module in modules)
             {
-                // A stock panel with a clip of its own keeps the part (bluedog.LTV, a known gap).
-                if (FlightRecorder.StockPosesDeploy(prefab)) return null;
-                double t0 = Planetarium.GetUniversalTime();
-                List<DeployClipModule> modules = GhostVisualBuilder.CollectSeveralDeployModules(prefab)
-                    ?? new List<DeployClipModule> { new DeployClipModule { oneWay = PlaysOnce(prefab) } };
-                string problem = null;
-                List<string> clips = ModPartModulePoll.DeployClips(prefab, ModPartModulePoll.ModuleNames(prefab));
-                foreach (DeployClipModule module in modules)
+                // A module may name a clip its model has not got (FSbiplaneGear, a fixed gear): the
+                // real part does not move either.
+                string clip = module.animationName ?? clips.Find(c => c != null);
+                // One that names none, or only a stand-in for a tracker, has nothing to move.
+                if (string.IsNullOrEmpty(clip) || FlightRecorder.IsPlaceholderClip(clip))
                 {
-                    // A module may name a clip its model has not got (FSbiplaneGear, a fixed gear): the
-                    // real part does not move either.
-                    string clip = module.animationName ?? clips.Find(c => c != null);
-                    // One that names none, or only a stand-in for a tracker, has nothing to move.
-                    if (string.IsNullOrEmpty(clip) || FlightRecorder.IsPlaceholderClip(clip))
-                    {
-                        ParsekLog.Info("TestRunner", $"PartPacks clips: {prefab.partInfo.name} names no clip that moves ('{clip}')");
-                        continue;
-                    }
-                    if (prefab.FindModelAnimators(clip).Length == 0)
-                    {
-                        ParsekLog.Info("TestRunner", $"PartPacks clips: {prefab.partInfo.name} has no clip '{clip}' on its model");
-                        continue;
-                    }
-                    // Each clip gets a ghost of its own, so one that moves cannot hide one that does not.
-                    Recording rec = Fixture(prefab, t0);
-                    if (module.oneWay)
-                        AddEvent(rec, t0 + 100.0, PartEventType.ModuleClipPlayed, ModClipEvents.PlayedOnce);
-                    else
-                        AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: module.moduleIndex);
-                    WithGhost(rec, state =>
-                    {
-                        DeployableGhostInfo info = null;
-                        state.deployableInfos?.TryGetValue(PartPid, out info);
-                        info = GhostPlaybackLogic.SelectDeployableClip(info, module.moduleIndex);
-                        if (info == null && !module.oneWay)
-                        {
-                            problem = $"no clip on the ghost for module {module.moduleIndex}";
-                            return;
-                        }
-                        Play(rec, state, t0 + 99.0);
-                        Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
-                        // Some clips end where they began, one of them within a second (Tundra's
-                        // Falcon 9 interstage, the turn of Bluedog's Viking scan platform).
-                        int moved = 0;
-                        for (double after = 100.25; moved == 0 && after < 112.0; after += 0.25)
-                        {
-                            Play(rec, state, t0 + after);
-                            moved = MovedSince(before);
-                        }
-                        if (moved == 0)
-                        {
-                            Play(rec, state, t0 + 400.0);
-                            moved = MovedSince(before);
-                        }
-                        // A clip may only colour the part (Bluedog's MiniGoo).
-                        bool coloured = (info?.colors != null && info.colors.Count > 0)
-                            || (state.synthesizedMotionInfos?.modClips?.Exists(c => c.colors.Count > 0) ?? false);
-                        if (moved == 0 && !coloured)
-                            problem = $"the event of module {module.moduleIndex} moves nothing";
-                    });
+                    ParsekLog.Info("TestRunner", $"PartPacks clips: {prefab.partInfo.name} names no clip that moves ('{clip}')");
+                    continue;
                 }
-                return problem;
-            });
+                if (prefab.FindModelAnimators(clip).Length == 0)
+                {
+                    ParsekLog.Info("TestRunner", $"PartPacks clips: {prefab.partInfo.name} has no clip '{clip}' on its model");
+                    continue;
+                }
+                // Each clip gets a ghost of its own, so one that moves cannot hide one that does not.
+                Recording rec = Fixture(prefab, t0);
+                if (module.oneWay)
+                    AddEvent(rec, t0 + 100.0, PartEventType.ModuleClipPlayed, ModClipEvents.PlayedOnce);
+                else
+                    AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: module.moduleIndex);
+                WithGhost(rec, state =>
+                {
+                    DeployableGhostInfo info = null;
+                    state.deployableInfos?.TryGetValue(PartPid, out info);
+                    info = GhostPlaybackLogic.SelectDeployableClip(info, module.moduleIndex);
+                    if (info == null && !module.oneWay)
+                    {
+                        problem = $"no clip on the ghost for module {module.moduleIndex}";
+                        return;
+                    }
+                    Play(rec, state, t0 + 99.0);
+                    Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
+                    // Some clips end where they began, one of them within a second (Tundra's
+                    // Falcon 9 interstage, the turn of Bluedog's Viking scan platform).
+                    int moved = 0;
+                    for (double after = 100.25; moved == 0 && after < 112.0; after += 0.25)
+                    {
+                        Play(rec, state, t0 + after);
+                        moved = MovedSince(before);
+                    }
+                    if (moved == 0)
+                    {
+                        Play(rec, state, t0 + 400.0);
+                        moved = MovedSince(before);
+                    }
+                    // A clip may only colour the part (Bluedog's MiniGoo).
+                    bool coloured = (info?.colors != null && info.colors.Count > 0)
+                        || (state.synthesizedMotionInfos?.modClips?.Exists(c => c.colors.Count > 0) ?? false);
+                    if (moved == 0 && !coloured)
+                        problem = $"the event of module {module.moduleIndex} moves nothing";
+                });
+            }
+            return problem;
+        }
 
         /// <summary>Whether the part's first clip module only plays its clip once, which is its slot 0.</summary>
         private static bool PlaysOnce(Part prefab)
@@ -181,6 +189,43 @@ namespace Parsek.InGameTests
                 found++;
                 InGameAssert.IsTrue(ModPartModulePoll.PosesInStockPlace(prefab),
                     part + ": its bay or tracker moves nothing, so the mod's own clip is recorded");
+            }
+            // Two stock deployables on one part: the later one has a clip and an event of its own.
+            foreach (string part in new[] { "bluedog.Skylab.powerModuleSolar.double", "bluedog.OV1.1.probeCore",
+                "bluedog.OV1.10.probeCore", "bluedog.voyagerMarsOrbiter.PSP" })
+            {
+                Part prefab = PartLoader.getPartInfoByName(part)?.partPrefab;
+                if (prefab == null) continue;
+                found++;
+                int second = -1;
+                for (int m = prefab.Modules.Count - 1; m > 0; m--)
+                    if (PartStateSeeder.IsFurtherDeployable(prefab.Modules, m)) second = m;
+                InGameAssert.IsTrue(second > 0, part + ": its second deployable is not seen");
+                double t0 = Planetarium.GetUniversalTime();
+                Recording rec = Fixture(prefab, t0);
+                AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: second);
+                int moved = 0;
+                string tracking = "none";
+                WithGhost(rec, state =>
+                {
+                    // The clip of the Voyager scan platform's second axis moves nothing: it lets that
+                    // axis turn to the planet the ship is at, which the replay sets on the state.
+                    state.lastInterpolatedBodyName = FlightGlobals.currentMainBody?.name;
+                    Play(rec, state, t0 + 99.0);
+                    Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
+                    for (double after = 101.0; moved == 0 && after < 112.0; after += 1.0)
+                    {
+                        Play(rec, state, t0 + after);
+                        moved = MovedSince(before);
+                    }
+                    SunTrackingGhostInfo tracker = state.synthesizedMotionInfos?.sunTrackers?.Find(s => s.moduleIndex == second);
+                    if (tracker != null)
+                        tracking = $"{tracker.target} {GhostPlaybackLogic.DescribeSunTrackingState(state, tracker)}";
+                });
+                ParsekLog.Info("TestRunner",
+                    $"PartPacks second deployable: {part} module={second} moved={moved} tracker={tracking}");
+                InGameAssert.IsTrue(moved > 0,
+                    $"{part}: the event of its second deployable moves nothing, tracker={tracking}");
             }
             if (found == 0) InGameAssert.Skip("neither Bluedog nor Tundra is installed");
         }
@@ -363,7 +408,7 @@ namespace Parsek.InGameTests
                 return null;
             });
 
-        private static string SwitchProblem(GhostSwitchPlan plan, GhostPlaybackState state)
+        internal static string SwitchProblem(GhostSwitchPlan plan, GhostPlaybackState state)
         {
             Transform root = state.ghost.transform;
             foreach (MeshSwitchRule rule in plan.Meshes)

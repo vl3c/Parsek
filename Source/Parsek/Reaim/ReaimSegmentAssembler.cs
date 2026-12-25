@@ -347,7 +347,7 @@ namespace Parsek.Reaim
             {
                 bool arrives = IsArrivalChain(s, target, recordedArrivalUT);
                 any |= arrives;
-                turned.Add(arrives ? RotateLanForParkRephase(s, target.DegreesOn(s.bodyName, turnDeg)) : s);
+                turned.Add(arrives ? TurnLaunchConic(s, target.DegreesOn(s.bodyName, turnDeg), target.Axis) : s);
             }
             return any ? turned : null;
         }
@@ -420,8 +420,8 @@ namespace Parsek.Reaim
             double captureRetimeShiftSeconds = 0.0, TurnedBodies targetBody = default(TurnedBodies),
             double arrivalRestitchRotationDeg = 0.0,
             bool includePredictedArrivalSegments = false,
-            string launchBody = null, double departureTurnDeg = 0.0,
-            OrbitSegment? secondArc = null, double foldUT = double.NaN, string launchMoon = null,
+            TurnedBodies launchBodies = default(TurnedBodies), double departureTurnDeg = 0.0,
+            OrbitSegment? secondArc = null, double foldUT = double.NaN,
             LaunchTurnAxis launchTurnAxis = null, IReadOnlyList<OrbitSegment> keptFirstLeg = null)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
@@ -508,8 +508,8 @@ namespace Parsek.Reaim
                     {
                         OrbitSegment adjusted = s;
                         if (arrivalRestitchRotationDeg != 0.0)
-                            adjusted = RotateLanForParkRephase(
-                                adjusted, targetBody.DegreesOn(s.bodyName, arrivalRestitchRotationDeg));
+                            adjusted = TurnLaunchConic(
+                                adjusted, targetBody.DegreesOn(s.bodyName, arrivalRestitchRotationDeg), targetBody.Axis);
                         if (captureRetimeShiftSeconds != 0.0)
                             adjusted = ShiftInTime(adjusted, captureRetimeShiftSeconds);
                         result.Add(adjusted);
@@ -524,9 +524,7 @@ namespace Parsek.Reaim
                     {
                         result.Add(RotateLanForParkRephase(s, parkDeltaLonDeg));
                     }
-                    else if (departureTurnDeg != 0.0 && !string.IsNullOrEmpty(launchBody)
-                        && (s.bodyName == launchBody
-                            || (!string.IsNullOrEmpty(launchMoon) && s.bodyName == launchMoon)))
+                    else if (departureTurnDeg != 0.0 && launchBodies.Covers(s.bodyName))
                     {
                         result.Add(TurnLaunchConic(s, departureTurnDeg, launchTurnAxis));
                     }

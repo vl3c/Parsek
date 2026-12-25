@@ -92,7 +92,8 @@ namespace Parsek
             in LoopStationApproachFrame frame, out StationApproachMeasure measure)
         {
             measure = NewStationApproachMeasure();
-            if (state == null || traj == null || !frame.IsReanchored)
+            // A ship whose model is still being built (the first frames after a load) has no place to read yet.
+            if (state == null || state.ghost == null || traj == null || !frame.IsReanchored)
                 return false;
             // The run is recorded against another vessel, so the section decision does not apply:
             // the plan's station decides, through the same identity rule.
@@ -102,8 +103,12 @@ namespace Parsek
                 measure.StationLive = false;
                 return true;
             }
-            bool haveOffset = LoopStationAnchor.TryInterpolateRelativeOffset(
-                frame.ReanchoredFrames, frame.PositionUT, out Vector3d offset, out Quaternion relativeRot);
+            Vector3d offset;
+            Quaternion relativeRot;
+            bool haveOffset = frame.FramesAlongOrbit
+                ? TryPlaceAlongStationOrbit(frame, state, out offset, out relativeRot)
+                : LoopStationAnchor.TryInterpolateRelativeOffset(
+                    frame.ReanchoredFrames, frame.PositionUT, out offset, out relativeRot);
             ApplyStationApproachBlendCore(index, traj, state, frame, haveOffset, offset, relativeRot, ref measure);
             return true;
         }
@@ -202,6 +207,38 @@ namespace Parsek
                 position = t.position;
             }
             return ParsekFlight.IsFiniteVector3d(position);
+        }
+
+        // A place along the live station's orbit as an offset from its hull. The frames say nothing of the ship's
+        // attitude, which stays as it is drawn.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TryPlaceAlongStationOrbit(
+            in LoopStationApproachFrame frame, GhostPlaybackState state, out Vector3d offset, out Quaternion relativeRot)
+        {
+            offset = Vector3d.zero;
+            relativeRot = Quaternion.identity;
+            Vessel v = LiveStationVessels.Find(StationIdentityFor(frame.StationPid, frame.StationGuid), out _, out _);
+            Orbit orbit = v != null ? v.orbit : null;
+            if (orbit == null || state.ghost == null)
+                return false;
+            double now = Planetarium.GetUniversalTime();
+            return LoopStationAnchor.TryResolveAlongOrbit(
+                frame, orbit.getRelativePositionAtUT(now), orbit.getOrbitalVelocityAtUT(now),
+                v.transform.rotation, state.ghost.transform.rotation, out offset, out relativeRot);
+        }
+
+        /// <summary>Where a held ship stands: the live station's pose applied to its recorded offset at
+        /// <paramref name="heldUT"/>, at the latest the last one before its dock.</summary>
+        private bool TryResolveDockedHoldPosition(
+            LoopStationApproachPlan plan, IPlaybackTrajectory carrier, double heldUT, out Vector3d position)
+        {
+            position = Vector3d.zero;
+            if (!GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d offset, out Quaternion offsetRot, heldUT)
+                || !TryResolveStationApproachPose(
+                    plan.StationPid, plan.StationGuid, out Vector3d stationPos, out Quaternion stationRot))
+                return false;
+            LoopStationAnchor.ResolveLiveAnchoredPose(stationPos, stationRot, offset, offsetRot, out position, out _);
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

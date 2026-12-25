@@ -4,7 +4,7 @@ Working with the tool (lanes, regenerating and viewing the pictures, what is saf
 
 Status: BUILT and in use since 2026-11-22. Phases P0 to P8 have flown; the lanes for stowed parts
 (PP-1, PP-2), states (PP-3, PP-4), stock plumes (PP-7) and motion (PP-14, PP-15) are armed. Of P9,
-reentry and splash have flown (FXC-1, SPL-1); the dust and burst lane PP-12 is not green yet and FXC-2
+reentry and splash have flown (FXC-1, SPL-1); the burst lane PP-12 is not green yet (its dust half was dropped, G.7 X7) and FXC-2
 was not made. `docs/dev/autotest-status.md` holds the state of every lane. The sections and appendices
 below keep the plan text they were built from. Rev 1 was reviewed by two clean-context reviewers
 (Opus 5.5 high, Fable 5.2 high); rev 2 folds their findings in (disposition table in Appendix A).
@@ -208,10 +208,30 @@ from `ShipConstruction.GetUniqueFlightID`, and vessel names `PartParity <caseId>
 `Part Showcase -` prefix, which switches on showcase-only ghost tweaks in `GhostVisualBuilder`).
 
 Per wave: spawn all; wait until each is `loaded && !packed` (20 s per case, else `spawn-timeout`);
-settle until no `Animation` on the real part is playing and 0.5 s has passed (cap 5 s, else
-`still-animating`, captured anyway and tagged); capture each case; destroy every ghost and its
+settle until no playing `Animation` can move the real part and 0.5 s has passed (cap 5 s, else
+`still-animating`, captured anyway and tagged; the held-animation rule is below); capture each case; destroy every ghost and its
 cloned materials; `Die()` every spawned vessel and wait until gone. Every K = 10 waves,
 `Resources.UnloadUnusedAssets()`, and one memory line in the wave log.
+
+Held animations (`PartParityAnimationHold`, 2026-12-24). `Animation.isPlaying` is true while any
+state is enabled, also one held at speed 0: stock's `ModuleAnimateGeneric`, `ModuleAnimateHeat`,
+`FXModuleAnimateThrottle` and `FXModuleAnimateRCS` keep theirs enabled at speed 0 for good and pose
+it by writing `normalizedTime`. Unity's pose is a function of the enabled states' clip, time, weight,
+layer, blend and wrap mode, so a playing animation counts as still when every enabled state has speed
+0 (or is a `ClampForever` one past the end it runs to) and all those inputs stayed identical for
+0.5 s and more than 5 frames. Speed 0 alone is not enough, because a module may still be moving the
+time. Anything else that plays keeps the 5 s cap. The state cases' settle after a press uses the same
+rule; the light, sun tracker and airbrake waits keep their own minimums. A release logs
+`settled on a held animation wait= ... states[...]` (Verbose), and the wave line counts
+`heldReleases=`.
+
+The settle probe (`settleProbe=true`, off by default, report-only) measures whether the cap could
+also end early for an animation that does move. For each case still moving it reads the part's local
+poses and material colours at 0.5 s and 0.7 s, photographs it at 0.7 s and again when the wait ends,
+and logs `settle probe <caseId>: ... sameLook= coverage=a/b maxShapeBlob=a/b ...` and per step
+`settle probe step label= cases= released= wrong= max...Delta= rendererDiffers=`. `released` counts
+the cases a "look unchanged for 0.2 s" rule would photograph at 0.7 s, `wrong` those whose look
+changed after it. It writes no file and changes no sidecar.
 
 A case vessel can die after it settled, while the cases before it in the wave capture (the
 mirrored `largepropeller` variant exploded on unpack in P3, a negative-scale collider). The capture
@@ -390,7 +410,7 @@ proof that the instrument sees what it claims to.
 | `ctl-ghost-rot90` | `mk1pod.v2` (hatch and ladder: no rotational symmetry), ghost rotated 90 deg about +Y | fails `side-a` / `side-b` on shape |
 | `ctl-ghost-flip` | `mk1pod.v2`, ghost rotated 180 deg about +X | fails every view |
 | `ctl-ghost-missing-mesh` | `fuelTankSmallFlat` with a small cube planted on the REAL part's +X face (the ghost lacks it) | fails on the local-defect measures (6) while whole-image IoU stays above 0.99, and the structure lists a rendered mesh missing on the ghost |
-| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
+| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
 
 The missing-mesh control plants a DETERMINISTIC defect. Four flights on 2026-11-21 tried to hide a
 small mesh of a stock part's ghost and showed that stock still parts carry no separable small
@@ -675,7 +695,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 `PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all|scaled]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
-[maxSeconds=<60..480>]`
+[maxSeconds=<60..480>] [settleProbe=true|false]`
 
 - Scene `RequiresFlight` with an orbiting active vessel (refusals for a landed or suborbital host).
 - In `DEFERRED_SEAM_VERBS`; the spec's step budget is at most 540 s (S8). A step answers OK
@@ -933,6 +953,11 @@ reference lane. The concrete P8 plan is Appendix E.
   were flown once each (`_2009` / `_2019`, `gate=ok`, improved 0 / 2 on noisy cases only) and kept.
   The accepted list is unchanged: the entries that matched nothing are noisy ones (sun trackers,
   wheel droop, KE-1, seam rows), which two runs cannot retire.
+- `PP-70-part-parity-firespitter-motion` and `PP-71-part-parity-firespitter-states` (green
+  2026-12-25 on their first flights; todo FIRESPITTER-WINGS) on `modded-planes`, `source=Firespitter`: the
+  `module-pose` family (D.13) in motion (`motion=all`, 18 cases) and at its end poses
+  (`states=deployed`, 8 cases). Report-only. Both also pin one flap and one air brake case line with
+  `poseEvents=` above 0, so a green run cannot have pressed none.
 
 ## 11. Code layout
 
@@ -946,8 +971,11 @@ reference lane. The concrete P8 plan is Appendix E.
 | `Source/Parsek/TestCommands/PartParityImaging.cs` | Pure: the PNG encoder (`PartParityPng`), atlas and thumbnail (`PartParityImage`). |
 | `Source/Parsek/TestCommands/PartParityJsonReader.cs` | Pure: a minimal JSON reader, so each step rebuilds the manifest from the sidecars on disk. |
 | `Source/Parsek/TestCommands/PartParitySweepPlan.cs` | Pure: wave slots and the solo-wave cut, the settle rule, the controls' required outcomes and their judge, manifest summaries, the cleanup tokens. |
+| `Source/Parsek/TestCommands/PartParityAnimationHold.cs` | Pure: whether the animations a part still plays can move it (4.1). |
+| `Source/Parsek/TestCommands/PartParitySettleProbe.cs` | The report-only settle probe of 4.1 (`settleProbe=true`): pure timing, totals and lines + the live reading. |
 | `Source/Parsek/TestCommands/PartParityCaseAuthoring.cs` | Pure rules (`PartParityCaseRules`: exclusions, model urls, source, tags) + live enumeration, part node authoring (the variant in both keys, a B9 option's subtype) and the live skin read (`LiveSkinName`). |
 | `Source/Parsek/TestCommands/PartParitySkinRules.cs` | Pure (P3): the `skins=all` enumeration over ConfigNode part configs (`EnumerateSkinOptions`, `CaseKeys`), B9 authoring into the PART node, the snapshot read-back, the skin proof's request and flags (`skin-mismatch`, `skin-not-modelled:b9`, `skin-not-applied`), the reflection read of a B9 module's subtype, the per-step counts. |
+| `Source/Parsek/TestCommands/PartParityModulePose.cs` | The `module-pose` family (D.13). Pure: the press table, the enumeration from `ModPartModuleTable`, the authored rest, the done rule, the frame rate line. Live: the press, the recorder's poll, the active vessel tick, the ghost reads. |
 | `Source/Parsek/TestCommands/PartParityCapture.cs` | Live: camera, light rig, hide / render / read / restore (`PartParityCaptureMath` is its pure camera math). |
 | `Source/Parsek/TestCommands/PartParityCaseCapture.cs` | Live: one case in the order of 4.2 (records, seeds, ghost, framing, views, files) and the manifest writer. |
 | `Source/Parsek/TestCommands/PartParityDepthMaskRepair.cs` | Pure decisions (module rule, reference states, needs-repair, the prefab-time body rule, outcome, flag, summary line) + the live reflection repair of 4.2 step 0. |
@@ -1204,11 +1232,13 @@ not poll, and a subclass lands in one family only. The xUnit cell
 `TheDedicatedHandlerMirror_IsTheRecordersList` compares the types and names
 `FlightRecorder.HasDedicatedAnimateHandler` reads with the rules' mirror of it. Family ids, in
 this order: `deployable`, `gear`, `ladder`, `animation-group`, `cargo-bay`, `animate-generic`,
-`airbrake`, `light`, `cabin-light`, `parachute`, `jettison`, `fairing`.
+`airbrake`, `light`, `cabin-light`, `parachute`, `jettison`, `fairing`, `module-pose` (a mod module
+that moves a transform by code; no row of the table below, D.13 has its own).
 
 | Family | Predicate (the poller's own) | State word | Stock action pressed | Done signal (the stock field the recorder classifies) | Recorder event (poller) | Stock / modded cases |
 | --- | --- | --- | --- | --- | --- | --- |
 | Deployable panel, antenna, radiator | `FindModuleImplementing<ModuleDeployablePart>` and `DeployableHasNoPoseAnimation` false (`PollDeployables`) | `deployed` | KSPEvent `Extend` | `deployState == EXTENDED`; sun trackers also settle (D.3) | `DeployableExtended` | 19 / 22 |
+| Each further deployable of the part (solar trusses) | every later `ModuleDeployablePart` with a clip of its own (`PartStateSeeder.IsFurtherDeployable`) | `deployed-m<index>` | KSPEvent `Extend` of that module | as above, for that module | `DeployableExtended` midx | none / the HabTech2 trusses, 5 Bluedog parts |
 | Landing gear, legs, deploying wheels | `as ModuleWheels.ModuleWheelDeployment`, first per part (`PollGear`) | `deployed` | KSPEvent `EventToggle` (when retracted) | `FlightRecorder.ClassifyGearState(stateString)` deployed | `GearDeployed` | 8 / 9 |
 | Ladder | `moduleName == "RetractableLadder"`, first per part (`PollLadders`) | `deployed` | KSPEvent `Extend` | `TryClassifyRetractableLadderState` deployed | `DeployableExtended` midx | 2 / 2 |
 | Animation group, in-orbit parts | `moduleName == "ModuleAnimationGroup"`, every module (`PollAnimationGroups`), not on a `ModuleGroundPart` part, not `autoDeploy` | `deployed` | KSPEvent `DeployModule` | `TryClassifyAnimationGroupState` deployed AND the module's own deploy clip finished (D.3) | `DeployableExtended` midx | 4 / 4 |
@@ -1220,6 +1250,16 @@ this order: `deployable`, `gear`, `ladder`, `animation-group`, `cargo-bay`, `ani
 | Parachute | `FindModuleImplementing<ModuleParachute>` (`PollParachutes`) | `semi`, `full`, context `air` | KSPEvent `Deploy` in the air, then the in-flight `deployAltitude` tweak for `full` (D.4) | `deploymentState` SEMIDEPLOYED / DEPLOYED (`ClassifyParachuteState`) and the deploy animation finished | `ParachuteSemiDeployed`, then `ParachuteDeployed` | 10 / 10 |
 | Engine shroud and other jettisons | every `as ModuleJettison` module (`PollJettisons`), one case set per part | `jettisoned`, context by node rule (D.3) | KSPEvent `Jettison` on every jettison module of the part | `isJettisoned` on every module | `ShroudJettisoned` | 37 / 60 parts, 66 / 108 cases |
 | Procedural fairing | `FindModuleImplementing<ModuleProceduralFairing>` (`PollFairings`) | FGV's states (`stowed` = intact, `deployed`, `separated`) in the four FGV fairing contexts | KSPEvent `DeployFairing`; FGV's own separation | `GetScalar >= 0.5`; the separated part off the vessel | `FairingJettisoned` | 9 / 9 (S8) |
+
+The thirteenth family, `mod-deploy` (2026-12-24, todo NERTEA-PARTS-2), covers the mods' own deploying
+modules: every Deploy row of `ModPartModuleTable` that names its button in `pressEvent`. The state is
+`deployed`, the press that KSPEvent with electric charge authored, the done signal the row's own state
+reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the events come from
+`ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. A row
+whose button sits on another module names both (`pressModules`), one that folds without a clip names
+the state text that ends its motion (`pressDoneValue`), and one that a lone part starts deployed names
+the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears. Neither
+committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
 (`StockMinimal_EnumeratesTheD1Counts`, `ModdedCompat_EnumeratesTheD1Counts`) over committed
@@ -1324,7 +1364,11 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
 - `not-polled`: a `ModuleAnimateGeneric` on a part with a dedicated animate handler that is not the
   cargo bay's own deploy module (no part of either install since todo THRUST-REVERSER-NOT-RECORDED,
   which made the two thrust reversers cases).
-- `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`.
+- `no-pose` and `no-control` of `module-pose`: D.13.
+- `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`, or a
+  `mod-deploy` module that names no clip and no `pressDoneValue`.
+- `no-press`: a mod's deploying module whose table row names no `pressEvent` yet, or whose button's module the part lacks; the in-game cells of
+  its mod check it instead.
 - `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
   the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
   the mod's SystemHeat patch is active.
@@ -1901,8 +1945,10 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   - Spin rule (`spin-phase`, todo PARTPARITY-SPIN-PHASE). A running loop is not phase-locked to
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
-    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
-    `applied` (the ghost runs the loop; `no-info` is the flag's finding), the rule applies when the route
+    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
+    `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`), on a route whose ghost outcome is
+    `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
+    exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
     (a `/` segment of its key, as the canopy's), `scaleDeltaPct <= 1.0`, and an entry that moved
     over 1 mm also turned over 0.5 deg. The turn and the move are not bounded (the spin carries a
@@ -1918,6 +1964,13 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   `light-not-shown:<route>` is added in its place (the viewer's state-flag filter lists it). The
   KV pods (the ablator char owns the window), the `NoTunnel` service modules (the variant hides
   every emissive material) and the modded `telescopicLadderBay` (no `Light`) are the cases seen.
+- Engines without exhaust (`no-exhaust:<route>`, todo B9-SXT-VEN-PARTS). A propeller has no flame
+  or smoke, so its ghost carries no exhaust info and its route reads `no-info` while its blades and
+  disc turn. A `plume` case where neither side drew anything at a reached state (the
+  `fx-no-real-effect` stand-down's rule), whose real part emitted no particle, and whose FX
+  structure lists nothing missing on the ghost is not applicable on such a route: the same two
+  flags are dropped and the report-only `no-exhaust:<route>` is added. An effect the real part
+  holds and does not show here (a plume that needs vacuum) is listed as missing, so its flag stands.
 - Press proof (a writer contradiction, design decision of S4): on a case whose setup is not a
   fault (`ok`, `still-animating`), a state case must carry a `stateProof` with a non-null
   `action`, and any proof with a non-null `action` must read `actionResult == "invoked"` and
@@ -2146,6 +2199,84 @@ None blocking. The three questions of rev 1 are ruled (R1 to R3). One choice is 
 flights, not the owner: if the chute canopy window of D.4 (3 deg, 4 s) captures most cases tagged
 `canopy-wobble`, the threshold is re-pinned from that reading run, like every other threshold.
 
+### D.13 Mod modules that move a transform by code (`module-pose`, 2026-12-24)
+
+The recorder keeps a pose family for modules with no animation clip: `ModPartStateFamily.Pose` of
+`ModPartModuleTable` (event `ModulePoseSet`, value = the target, moduleIndex = the pose's ordinal on
+the part). The sweep presses them in the state sweep (`states=`, state word `deployed`) and in the
+motion sweep (`motion=module-pose`, kind `pose`). Code: `PartParityModulePose.cs`.
+
+Cases (`PartParityPoseRules.Enumerate`) are read from that table, never from part names: one per
+pose the config names a transform for, plus one with the part on the ship's LEFT where the pose has
+a `leftFlag` and the part's `leftGate` is on. A part with one pose reads `deployed`; several read
+`deployed-m<module>p<ordinal>`, with `l` for the left one (`deployed-m0p1l`: the slat of a left
+wing). Exclusions: `no-pose` (the model lacks a named transform), `no-control` (no press for the
+pose, or the config's end target is 0). `EveryPoseTheRecorderKeeps_HasAPress` reds when the table
+gains a pose the sweep cannot press. The family is part of `states=all`, `states=deployed` and
+`motion=all`: the two installs that have Firespitter, `modded-planes` and `modded-rockets`, carry no
+armed baseline, and no lane pins a planned count. PP-31 plans seven more Firespitter cases for it;
+PP-33 names other sources and plans none.
+
+| Pose | Action pressed | Ends at | Moves in | Needs |
+| --- | --- | --- | --- | --- |
+| `FSwing` flap (`flapTarget`) | `extendFlapAction`, again until the target stands still (4 presses to 40 on the F-86 wing) | `flapMax` | `OnUpdate`, 0.3 deg a frame | the side authored |
+| `FSwing` slat (`leadingEdgeExtended`) | `toggleLeadingEdgeAction` | 1 | `OnUpdate`, 0.01 of the way a frame | the side authored, `autoDeployLeadingEdge` off |
+| `FSairBrake` (`targetAngle`) | `toggleAirBrakeAction` | `deployedAngle` (45) | `FixedUpdate`, 1 deg a tick | the active vessel |
+| `FSVTOLrotator` (`targetAngle`) | `toggleVTOLAction` | `deployedAngle` (90) | `FixedUpdate`, 1 deg a tick | the active vessel, the inversion authored |
+
+The press is always the module's own KSPAction, never a write to its target field: what is proven is
+what a player's key does.
+
+Where the part starts (`AuthoredValues`, written into its saved MODULE node): every pose of the
+module at rest; the side worked out (`positionOnVesselSet` True, `wingIsPointingLeft` True or False,
+because the mod's default is True and a lone wing has no side); the slat's speed rule off. The rule
+reads 90 m/s of surface speed or 15 degrees of angle of attack every frame and would undo the press
+on the next one. Its field is not a saved one, but stock loads every KSPField a MODULE node names
+(decompiled `BaseFieldList.Load`), so False holds. The tilting engine works its inversion out on its
+first frame from its place relative to the scene origin, which is the sweep's slot, so `invertSet`
+True and `invertRotation` False are authored.
+
+The active vessel. The air brake and the tilting engine return from `FixedUpdate` unless
+`vessel.isActiveVessel`, and a case vessel is not the active one. The sweep switches no vessel:
+`PartParityActiveVesselTick`, a component on the part, calls the module's own `FixedUpdate` once a
+physics tick with `FlightGlobals.fetch.activeVessel` set to the case vessel for that one call and put
+back in a `finally` (decompiled: `Vessel.isActiveVessel` compares `FlightGlobals.ActiveVessel`, which
+returns that field). No event fires. One Info line per case says so, and a throw stops the ticks
+with a Warn. Unity's own call of the same method goes on and moves nothing. `OnUpdate` needs none of
+this: stock's `Part.Update` runs it for every started part of a loaded vessel.
+
+The recorder. From the stowed inputs on, the case runs `ModPartModulePoll` over its vessel every
+frame, restricted to the pose rows of the case part, into the case's sink beside the shared pollers
+(D.3 step 4), so the event, its value and its UT are what a recording holds. Other mod-module rows
+are not polled by any case.
+
+Done: the moved transform left its rest and then moved less than 0.05 deg and 0.1 mm over 0.5 s of
+game time, and the module's own clock (`flapCurrent`, `leadingEdgeCurrent`, `currentAngle`) reads its
+target. The mod saves the target and not the clock, so a real part LOADED with a deployed target
+runs there from its rest while the ghost stands there at once; the sweep always photographs a part
+that has arrived, so the snapshot ghost compares with a settled one. The flap stands 0.34 deg off its
+model at rest, by the mod's own sum, on both sides.
+
+Timing. The wing steps once a rendered frame, and the replay takes 60 frames a second
+(`ModPartModuleTable.WingFramesPerSecond`): a flap to 40 is 134 frames, 2.2 s at 60, and a slat 101
+frames, 1.7 s. A sweep that renders at another rate gives the real wing another duration, and
+`durationRatio` (ghost over real) is then frames per second over 60 by nature:
+
+| Frames per game second | `durationRatio` | Verdict on the duration |
+| --- | --- | --- |
+| 48 to 75 | 0.8 to 1.25 | pass |
+| 36 to 48, 75 to 100 | 0.6 to 0.8, 1.25 to 1.67 | warn |
+| under 36, over 100 | under 0.6, over 1.67 | fail |
+
+`lagS` goes the same way (half the difference of the two durations): at 30 frames the real flap
+passes its middle 1.1 s late, at the fail line. The thresholds are NOT widened for it: the case
+fails and says why. When the real part has arrived it logs `pose FSwing.flapTarget moved for ...s at
+... frames a game second, steps=frame replay=60 expectedDurationRatio=... poseEvents=...` and carries
+the flag `pose-frame-rate:<fps>`; a measured `durationRatio` near `expectedDurationRatio` is the
+frame rate, any other is a finding. `curveShapeDev` and the same-progress row do not depend on the
+rate. The air brake (45 ticks, 0.9 s) and the tilt (90 ticks, 1.8 s) step at stock's 50 ticks a game
+second at any frame rate, log `steps=tick`, carry no flag, and must agree.
+
 ## Appendix E. P8 plan: visual effects (rev 2, 2026-11-22)
 
 Status: BUILT and flown, PP-7 armed. The text is the plan. Rev 1 was reviewed by one clean-context reviewer; rev 2 folds in its
@@ -2305,6 +2436,11 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   one Info line each way. In `ModuleEngines` the cheat sets the fuel fraction to 1 before
   `RequestPropellant` is reached, so a lone engine with no tank (and the ion engine's charge)
   burns. Global, but the host fires nothing.
+- Engines that need the player first (`PartParityFxEngineCharge`, nine of Far Future
+  Technologies): its two engine modules shut the engine down in the tick it ignites unless the
+  capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
+  first is authored charged, the second running with its fuels aboard (the cheat covers only what
+  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted.
 - Press: KSPEvent `Activate` (P6's `BaseEvent.Invoke`). Real done: the recorder's ignition
   predicate holds, `currentThrottle` is within 0.01 of the request (jets spool,
   `useEngineResponseTime`), and the event route has recorded `EngineIgnited`. After it, an engine
@@ -4628,7 +4764,15 @@ report-only, flown once on 2026-12-11 and not green yet), labels `pp12burst` (fx
 decouple, contexts = air, 2 run steps) and `pp12dust` (fx = dust, contexts = ground, 4 run
 steps), controls on, 480 s per step, `budgetSeconds = 4000`; step counts come from the throwaway
 P9-burst-dust flight of 2026-11-28 (`pb` 47 cases in one 220 s step, `pd` 117 cases over three
-steps of 250 to 320 s), each with one step of headroom. PP-13 (modded-restock) is not built. The
+steps of 250 to 320 s), each with one step of headroom. Changed 2026-12-24: `pp12dust` is gone from
+the lane and the budget is 1600 s. Its only flight read INVALID on `ctl-dust-real-vs-real`
+(`lateral`; the plateau capped with the coverage still moving 40569 to 54333 px), and that is the
+measure, not a short wait. Stock's `SurfaceFX` particles are few, faint and live about 15 s (10 s over
+water), so after one life the cloud is steady but its coverage at the 8/255 line still swings: in the
+rig's readings of 2026-11-28, 41 of 117 dust cases ended at the plateau cap. The window averages 16
+frames, 32 for that control, far less than one life, so two readings of the same dust are two
+different clouds. A repeatable reading needs about eight lives per wave, an hour for the label. The
+dust run stays in the seam for pictures (`contexts=ground fx=dust`). PP-13 (modded-restock) is not built. The
 module page, the regenerate tool and what is safe to delete: `harness/partparity/README.md`.
 
 Y1 design (2026-11-27; owner: "I would like if they looked like stock"; G.8 item 1, G.9 ruling 1).
@@ -5224,6 +5368,55 @@ As built:
 - Tests: `GhostAeroFxCapTests` (the reach section, and the source check that the frame uses it),
   `NearGhostWarpKeepTests`, `NearGhostWatchClockTests` (two ghosts side by side up to 9500 m/s at 40,
   60 and 120 fps), `GhostFireReachTimingTests`.
+
+Firefly's flames on ghosts (built 2026-12-24, todo FIREFLY-ON-GHOSTS; PP-73 to PP-76
+green 2026-12-25). Owner, 2026-12-24, on the card "Build Firefly's flames for ghosts?": "Flames, sparks and smoke",
+the full version, and in words: "lets build it and see how it behaves, i like the long smoke trails; we
+can remove effects depending on speed of warp if needed; we're limited to 100x max in atmo anyway". It
+replaces the ruling of 2026-12-02 (stock-style flames on ghosts while Firefly draws the real ship)
+wherever the installed Firefly can be used; the stock-style fire stays the fallback.
+
+The rule, as a player meets it: with Firefly installed a ghost burns as a real ship does, in its own
+direction and strength, with the bow shock, streaks, sparks, debris and the smoke that hangs for up to
+10 s behind it. The rules above still say which ghosts: the 4 nearest within about 2.3 km, the faint
+glow beyond, at every warp a ghost is drawn at.
+
+As built:
+- Nothing of Firefly is in Parsek. `FireflyBinding` (`FireflyCompat.cs`) reads the loaded assembly by
+  reflection: its settings, body configs, part colours, loaded shader material and particle prefabs.
+  One missing member refuses the whole binding with its name; there is no half effect.
+- One more partial of the renderer that draws the stock-style sheath (`GhostAeroFxRenderer.Firefly.cs`):
+  same offers, reach, cap of 4, glow and cost line. A ghost that wins a full fire gets a copy of the
+  material, an airstream depth map of its own hull and a command buffer on the flight camera at
+  `AfterForwardAlpha`, where Firefly draws a real vessel's. Every global the shader reads is set before
+  the first draw, so a real ship's buffer and a ghost's cannot leak into each other.
+- Strength (`GhostFireflyFx.TargetStrength`) is Firefly's own sum from stock's scalar BEFORE its clamp:
+  stock lets it go down to -0.2 in thin air and Firefly's dynamic pressure term cancels exactly that. A
+  clamped scalar would light every ghost above Mach 2.5 at a fifth of full strength. It is smoothed as
+  on a real vessel, two steps a frame, and carried across a seam hand-over.
+- Smoke and sparks live in a frame that travels with the ghost and never turns. Firefly itself runs
+  them in the world and adds the vessel's speed against the active one, which holds only while nothing
+  but the origin moves; a ghost also moves by warp, by jumps and by origin shifts. The picture is the
+  same and no particle is moved by hand. They run on out of sight (Firefly's prefabs pause there, which
+  suits smoke that stays where it was laid): paused under the map, the old trail would come back on a
+  ghost that has long landed. After the fire the smoke goes on following the ghost until the
+  last puff is gone; a jump in time, a loop starting over or a hidden ghost drops it at once.
+- Meshes come from the ghost as drawn, and a mesh that is hidden, shown or folded out makes the buffer
+  be recorded again (`FoldVisibility`). Parts Firefly leaves bare (parachutes, decals, radial drills,
+  a wheel's flare) stay bare; `GhostPartTag` carries the part's name for that and for per-part colours.
+- Flame shapes (`atmofx_envelope`), which Firefly hides on a real vessel: a ghost was built from the
+  part prefab with them on, a second hull on the shuttles and Bluedog's Apollo. They are hidden on
+  every ghost and only the flames use them.
+- Cost, measured by PP-76 (`2026-12-25_0245`, modded-bluedog, ghosts of 94 meshes, full trails): one burning
+  ghost 0.50 to 0.55 ms a frame, four 2.00 to 2.59 ms, no more than the stock-style fire in GFR-1.
+- Warp. Nothing is dropped with speed; the owner allows it if needed. On rails the particles live by
+  Unity's clock, which does not run ahead: PP-74 at 25x had smoke on the ghost over 7 s after its fire,
+  some 3 minutes of its flight. The smoke runs with the warp now, up to 10x, so it still shows for a
+  second (`GhostFireflyFx.ParticleSpeed`); sparks keep their pace. PP-74's third leg gates it at 25x.
+- Beyond the 2.3 km reach a ghost has the glow and no smoke, while Firefly burns every loaded ship: a
+  dropped booster 3 km ahead leaves a trail the replayed capsule does not fall through (PP-74, `m375`).
+- Tests: `GhostFireflyFxTests` (the numbers, the refusal of a changed Firefly, the picture measure), the
+  in-game categories `FireflyGhost` (4) and `FireflyGhostCost` (1).
 
 Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
 `GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new
@@ -6563,6 +6756,8 @@ presses and done signals (D.1, `PartParityStateRules`), plus the two P6 left to 
 | `parachute` (air, D.4) | `motion-semi`, `motion-full` | 10 / 10 | progress from the canopy transform's scale; a rigged canopy (ReStock: the ghost's parachute info carries animated canopy bones, the canopy root never scales) from those bones in full pose, paired by path; `realClock` stays the canopy root's mean scale; pictures report-only (canopy aim, D.4) |
 | `robotics` (NEW; P6 `p7-robotics`: `BaseServo` hinges, rotation servos, pistons) | `motion-swept` | 13 / 13 (4 rotation servos, 5 hinges, 4 pistons; the 22 `BaseServo` parts less 9 rotors) | target swept (H.2); the servo modules by the robotic poll's exact names (`FlightRecorder.IsRoboticModuleName` less the rotor); rotors excluded (`rotor-spin-not-primed`, below), any other `BaseServo` `not-polled` |
 | `control-surface` (NEW; P6 `cs-deploy-sign`) | `motion-deployed`, context `radial` | 24 / 24 | every module named exactly `ModuleControlSurface` (PollControlSurfaces); the subject on a hidden filler's radial node pins the deflection sign (D.1); its end state has no P6 case, so P7 judges its last frame too |
+| `mod-deploy` (2026-12-24, D.1) | `motion-deployed` | 0 / 0 (modded-nertea only) | T reads the module's own deploy clip, never a loop that turns beside it; a clip that moves no transform is `no-pose` |
+| `module-pose` (D.13, 2026-12-24) | `motion-deployed` | 0 / 0; 7 on `modded-planes` for Firespitter | a mod module that moves a transform by code (kind `pose`): progress from the moved transform, T from the replay's own rate, the wing's real rate follows the frame rate |
 
 Counted by M1 over the committed part lists `Source/Parsek.Tests/Fixtures/PartParity/motion-parts-
 <profile>.txt` (the state lists' parts with a case or an exclusion here): 91 orbit cases and 10 chute
@@ -6574,7 +6769,8 @@ scanner switches its screen colour only) is `no-pose` too: the live builder samp
 the prefab's model (`GhostVisualBuilder.ClipMovesTransforms`, the rest-state sample the ghost
 builder reads) into `PartParityStateModule.ClipMovesNoTransform`, which the pure enumeration reads
 (todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS; the committed part lists carry no such field, so
-their counts are unchanged). Its colour is judged by the still deployed state.
+their counts are unchanged). Its colour is judged by the still deployed state. A stock deployable whose
+clip moves nothing (the joint locks of HabTech2's ISS trusses) is `no-pose` the same way.
 
 Not in P7, each a manifest exclusion with its reason (never silently dropped). An exclusion names
 a MOTION, not a part: `synthesized-from-trajectory` and `loop-phase` also stand beside a case of the
@@ -6803,7 +6999,7 @@ subject) and the slow control on `airbrake1` (below), each judged RELATIVE to it
 
 | Control | Subject and change | Required |
 | --- | --- | --- |
-| `ctl-motion-real-vs-real` | two `longAntenna` in one wave, pressed in the same frame; copy B's live frames stand in for the ghost rows (same index; no matched row) | both copies' curves agree: `|lagS|` at most one frame interval or 0.02 T, `|durationRatio - 1| <= 0.05`, `curveShapeDev <= 0.05`; frame 0 and the last frame within the real-vs-real allowance of 4.5. This is the timing noise floor of the live capture. |
+| `ctl-motion-real-vs-real` | two of one antenna in one wave (the first of `RealVsRealCandidates` with a stock model: `longAntenna`, else `commDish`), pressed in the same frame; copy B's live frames stand in for the ghost rows (same index; no matched row) | both copies' curves agree: `|lagS|` at most one frame interval or 0.02 T, `|durationRatio - 1| <= 0.05`, `curveShapeDev <= 0.05`; frame 0 and the last frame within the real-vs-real allowance of 4.5. This is the timing noise floor of the live capture. |
 | `ctl-motion-ghost-slow` | `airbrake1`, a START-marked family: its event marks the start of stock's motion, so the ghost's transition starts at the event and runs its built clip. The normal case plus a second event route whose built deploy info has its clip length doubled (the rig's own ghost instance, after the build; no production code changes). Not `longAntenna`: an END-marked family plays its motion over [event UT - motion, event UT] with the motion time stamped from the clip at build (#2838, `GhostPlaybackLogic.DeployMotionEnd.cs`), so a doubled clip after the build changes nothing and a doubled motion time moves the start before the press | `durationRatio(slow) / durationRatio(normal)` in [1.9, 2.1], the onset unchanged within one frame interval, the slow route failing on duration while its last frame passes the P6 end-state rules: an end-state comparison cannot see it, the motion judge does |
 | `ctl-motion-ghost-late` | the normal case plus a second event route with every polled event moved 1.0 s later | `lagS(late) - lagS(normal)` in [0.98, 1.02] s (exact by construction: the ghost is posed at the real frames' UTs), `durationRatio` unchanged within 0.02; the late route failing on lag only when the 1.0 s shift is past that motion's lag fail line, `max(0.5 s, 0.25 T_real)`, i.e. for T_real under 4 s, since a longer real motion holds a 1 s lag inside its line and the relative requirement is then the whole test |
 

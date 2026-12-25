@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -21,6 +22,10 @@ namespace Parsek.Tests.LoopRules
         internal bool TidallyLocked;
 
         internal LoopWorldBody Copy() => (LoopWorldBody)MemberwiseClone();
+
+        public override string ToString() => string.Join(" ", typeof(LoopWorldBody)
+            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Select(f =>
+                f.GetValue(this) is double d ? d.ToString("R", CultureInfo.InvariantCulture) : Convert.ToString(f.GetValue(this), CultureInfo.InvariantCulture)));
     }
 
     /// <summary>
@@ -43,14 +48,18 @@ namespace Parsek.Tests.LoopRules
         private readonly Dictionary<string, LoopWorldBody> rowOf;
         private readonly int[] parentAt;
         private readonly Vector3d[] fromParent;
+        private CelestialBody[] bodyAt;
+        private (double UT, string Origin)? standsAt;
         private readonly Source source;
         private readonly double zupDeg;
-        private readonly Dictionary<string, Orbit> orbitsBySegment = new Dictionary<string, Orbit>(StringComparer.Ordinal);
+        private readonly Dictionary<(string, double, double, double, (double, double, double, double)), Orbit> orbitsBySegment =
+            new Dictionary<(string, double, double, double, (double, double, double, double)), Orbit>();
 
         private readonly Planetarium.CelestialFrame priorZup = Planetarium.Zup;
         private readonly PatchedConics.CalculatePatchDelegate priorPatch = PatchedConics.CalculatePatch;
         private readonly Func<string, CelestialBody> priorReaim = ReaimPlaybackResolver.BodyLookupForTesting;
         private readonly List<CelestialBody> priorPlayback = ParsekFlight.PlaybackBodiesForTesting;
+        private readonly Func<CelestialBody, UnityEngine.Quaternion> priorRotation = ParsekFlight.PlaybackBodyRotationForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyByNameDelegate priorByName = LiveVesselSnapshot.BodyResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyNameByIndexDelegate priorNameByIndex = LiveVesselSnapshot.BodyNameResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyIndexDelegate priorIndex = LiveVesselSnapshot.BodyIndexResolverForTesting;
@@ -58,11 +67,36 @@ namespace Parsek.Tests.LoopRules
         private readonly Func<string, CelestialBody> priorMapBody = GhostMapPresence.FindBodyByNameForTesting;
         private readonly IStationApproachLiveQuery priorLive = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
         private readonly IBodyInfo priorRoutes = RouteOrchestrator.LoopUnitBodyInfoForTesting;
+        /// <summary>The game time the next loop units are built at (<see cref="LoopFlight"/> sets it).</summary>
+        internal double BuildUT = double.NaN;
         private readonly Planetarium priorClock = Planetarium.fetch;
         private Planetarium clock;
 
+        /// <summary>Every number of its bodies: the same for two worlds in which everything stands and turns alike.</summary>
+        internal string Numbers { get; }
+
         /// <summary>All 17 stock bodies.</summary>
         internal static LoopWorld Stock(double zupAngleDeg = 0.0) => new LoopWorld(StockTable(), zupAngleDeg);
+
+        /// <summary>All 17 stock bodies with the digits the game computes with: the Sun's pull unrounded and the
+        /// orbits as the single-precision numbers its files hold, which the flown pins of V10, V12A and V13A give away. A window's times and orbits then agree
+        /// with a flight's as far as a lane pins them.</summary>
+        internal static LoopWorld StockAsTheGameReadsIt()
+        {
+            LoopWorldBody[] rows = StockTable();
+            foreach (LoopWorldBody r in rows)
+            {
+                r.MeanAnomalyAtEpoch = (float)r.MeanAnomalyAtEpoch;
+                if (r.Name == "Dres" || r.Name == "Eeloo") // these two hold the rest in full
+                    continue;
+                r.Ecc = (float)r.Ecc;
+                r.IncDeg = (float)r.IncDeg;
+            }
+            rows.Single(r => r.Name == "Sun").Mu = 1.1723327948324897e18;
+            rows.Single(r => r.Name == "Jool").Soi = 2455985185.0;
+            rows.Single(r => r.Name == "Eeloo").Soi = 119082942.0;
+            return new LoopWorld(rows, 0.0);
+        }
 
         /// <summary>A planet pack. Parents may stand after their moons; the one body without a parent is the root.</summary>
         internal static LoopWorld From(LoopWorldBody[] table, double zupAngleDeg = 0.0) => new LoopWorld(table, zupAngleDeg);
@@ -113,6 +147,7 @@ namespace Parsek.Tests.LoopRules
             rowOf = table.ToDictionary(r => r.Name, StringComparer.Ordinal);
             parentAt = table.Select(r => table.FindIndex(p => p.Name == r.Parent)).ToArray();
             fromParent = new Vector3d[table.Count];
+            Numbers = zupAngleDeg.ToString("R", CultureInfo.InvariantCulture) + "\n" + string.Join("\n", table.Select(r => r.ToString()));
             try
             {
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, zupAngleDeg, ref Planetarium.Zup);
@@ -131,10 +166,12 @@ namespace Parsek.Tests.LoopRules
                         b.rotationPeriod = row.RotationPeriod = driver.orbit.period;
                 }
                 Root = table.Single(r => r.Parent == null).Name;
+                bodyAt = table.Select(r => bodies[r.Name]).ToArray();
                 source = new Source(this);
                 List<CelestialBody> all = table.Select(r => bodies[r.Name]).ToList();
                 ReaimPlaybackResolver.BodyLookupForTesting = n => Has(n) ? bodies[n] : null;
                 ParsekFlight.PlaybackBodiesForTesting = all;
+                ParsekFlight.PlaybackBodyRotationForTesting = b => GroundAttitude(b.bodyName, clock.time);
                 LiveVesselSnapshot.BodyResolverForTesting = (string n, out CelestialBody b) => { b = Has(n) ? bodies[n] : null; return Has(n); };
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
@@ -174,6 +211,7 @@ namespace Parsek.Tests.LoopRules
         {
             ReaimPlaybackResolver.BodyLookupForTesting = priorReaim;
             ParsekFlight.PlaybackBodiesForTesting = priorPlayback;
+            ParsekFlight.PlaybackBodyRotationForTesting = priorRotation;
             LiveVesselSnapshot.BodyResolverForTesting = priorByName;
             LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
@@ -193,10 +231,14 @@ namespace Parsek.Tests.LoopRules
         /// as the floating origin keeps it near the ship.</summary>
         internal void StandAt(double liveUT, string origin)
         {
+            // Nothing else moves the bodies, and a probe asks for one instant several times over.
+            if (standsAt == (liveUT, origin))
+                return;
+            standsAt = (liveUT, origin);
             clock.time = liveUT;
             // Every body's own orbit once: a probe stands the game at a new instant for each place it reads.
             for (int i = 0; i < fromParent.Length; i++)
-                fromParent[i] = parentAt[i] < 0 ? Vector3d.zero : bodies[table[i].Name].orbit.getRelativePositionAtUT(liveUT);
+                fromParent[i] = parentAt[i] < 0 ? Vector3d.zero : bodyAt[i].orbit.getRelativePositionAtUT(liveUT);
             Vector3d FromRoot(int i)
             {
                 Vector3d p = Vector3d.zero;
@@ -207,7 +249,7 @@ namespace Parsek.Tests.LoopRules
             Vector3d at = FromRoot(table.IndexOf(Row(origin)));
             for (int i = 0; i < fromParent.Length; i++)
             {
-                CelestialBody b = bodies[table[i].Name];
+                CelestialBody b = bodyAt[i];
                 double turn = b.rotates ? 360.0 * (liveUT / b.rotationPeriod % 1.0) : 0.0;
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, b.initialRotation + turn - zupDeg, ref b.BodyFrame);
                 SetPosition(b, (FromRoot(i) - at).xzy);
@@ -294,9 +336,8 @@ namespace Parsek.Tests.LoopRules
 
         private Orbit OrbitOf(in OrbitSegment s)
         {
-            string key = string.Join("|", s.bodyName, s.inclination.ToString("R"), s.eccentricity.ToString("R"),
-                s.semiMajorAxis.ToString("R"), s.longitudeOfAscendingNode.ToString("R"), s.argumentOfPeriapsis.ToString("R"),
-                s.meanAnomalyAtEpoch.ToString("R"), s.epoch.ToString("R"));
+            var key = (s.bodyName, s.inclination, s.eccentricity, s.semiMajorAxis,
+                (s.longitudeOfAscendingNode, s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch));
             if (!orbitsBySegment.TryGetValue(key, out Orbit o))
                 orbitsBySegment[key] = o = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                     s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, this[s.bodyName]);
@@ -358,6 +399,29 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>The game's clock as a build reads it with the stations; 0 while nothing asks for one.</summary>
+        internal double ClockUT;
+
+        /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
+        internal void PushStationsAlong(double seconds, uint onlyPid = 0)
+        {
+            foreach (Station s in stations.Where(x => !x.OnSurface && (onlyPid == 0 || x.Pid == onlyPid)))
+            {
+                OrbitSegment o = s.Orbit;
+                o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * seconds;
+                s.Orbit = o;
+            }
+        }
+
+        /// <summary>The station on the same orbit, <paramref name="degrees"/> ahead of where it was.</summary>
+        internal void DriftStation(uint pid, double degrees)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.meanAnomalyAtEpoch += degrees * Math.PI / 180.0;
+            s.Orbit = o;
+        }
+
         internal void RemoveStation(uint pid)
         {
             stations.RemoveAll(x => x.Pid == pid);
@@ -366,6 +430,25 @@ namespace Parsek.Tests.LoopRules
 
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
+
+        /// <summary>Puts a station so many seconds ahead on its own orbit, as the seam's op=phase does.</summary>
+        internal void PutStationAhead(uint pid, double seconds)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.epoch -= seconds;
+            s.Orbit = o;
+        }
+
+        /// <summary>Makes a station's orbit so many times as large: it is not where any recording left it.</summary>
+        internal void PushStation(uint pid, double times)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.semiMajorAxis *= times;
+            s.Orbit = o;
+        }
+
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
         internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
         internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;
@@ -427,8 +510,9 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the product's body source
 
         // What FlightGlobalsBodyInfo reads from the live game, read from this world's objects.
-        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource
+        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource, ILaunchClock
         {
+            public double NowUT => w.BuildUT;
             private readonly LoopWorld w;
             internal readonly LiveStationIdentityCache Identities = new LiveStationIdentityCache("Test", "loop-world");
             internal Source(LoopWorld world) { w = world; }
@@ -465,15 +549,17 @@ namespace Parsek.Tests.LoopRules
             public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
             {
                 if (vesselPid == 0 || !w.TryFindStation(vesselPid, recordedGuid, out uint pid))
-                    return default(StationLiveOrbit);
+                    return new StationLiveOrbit { ReadUT = w.ClockUT };
                 Station s = w.Get(pid);
                 CelestialBody b = B(s.Orbit.bodyName);
                 return new StationLiveOrbit
                 {
-                    Found = true,
+                    Found = true, ReadUT = w.ClockUT,
                     Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
-                    LaunchGuid = s.Guid, VesselName = s.Name, OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
+                    LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
+                    // ReplayProbe.StationAttitude: it does not turn in space.
+                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };

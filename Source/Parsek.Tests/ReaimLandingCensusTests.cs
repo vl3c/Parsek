@@ -63,8 +63,10 @@ namespace Parsek.Tests
             "duna-ike-recorded-replay-scope ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
             "duna-long-park-landing-recorded 5d738093 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=moon-pass",
-            "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=39291398 reserved=False landingTurn=debris-unlinked",
+            "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=19645699 reserved=False landingTurn=debris-unlinked",
             "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
+            // 1.6 turns round the Sun: the whole one is left out, the rest is aimed.
+            "duna-slow-trip-recorded bdb939d1 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
             // The same flight on to Ike: its wait at Duna follows Ike, as duna-ike-recorded's does.
             "duna-station-ike-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
             // The same flight, landed at Duna after a lap: timed by the landing, as the flights with no station are.
@@ -77,9 +79,11 @@ namespace Parsek.Tests
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
             "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14687035 reserved=False landingTurn=debris-unlinked",
             "ike-first-station 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
+            "ike-station-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
             "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
             "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
+            "jool-fast-trip-recorded 2187e593 direct trig=False T=none fence=- cad=10090902 reserved=False landingTurn=-",
             "jool-laythe-bop-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-laythe-recorded 6ec68e87 direct trig=False T=52980.879 fence=- cad=30272707 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
             "jool-orbit-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=-",
@@ -355,7 +359,10 @@ namespace Parsek.Tests
             // 149 units since ike-first-station (duna-station-ike-recorded plus one vessel); without it the
             // other 148 read cbaad3b11f98115a unchanged.
             // 150 units since the flown sun-orbit-dres-recorded; without it the other 149 read d1cb1358fd0addba unchanged.
-            Assert.Equal("150 units digest=054bc22d844791d6", Got(0));
+            // 151 units since the flown duna-slow-trip-recorded; without it the other 150 read 054bc22d844791d6 unchanged.
+            // 152 units since the flown ike-station-recorded; without it the other 151 read 998f6863f69c6960 unchanged.
+            // 153 units since the flown jool-fast-trip-recorded; without it the other 152 read 9887ae62b282699b unchanged.
+            Assert.Equal("153 units digest=6b1c5eed9f3073e1", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

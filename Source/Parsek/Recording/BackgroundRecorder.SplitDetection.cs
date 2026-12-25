@@ -31,7 +31,7 @@ namespace Parsek
             if (pendingBackgroundSplitChecks.Count == 0) return;
 
             // Copy keys to avoid modifying dict during iteration
-            var pending = new List<KeyValuePair<uint, (double branchUT, string recordingId, TrajectoryPoint? parentBoundaryPoint, string splitCause)>>(
+            var pending = new List<KeyValuePair<uint, (double branchUT, string recordingId, TrajectoryPoint? parentBoundaryPoint, string splitCause, uint undockedPortPid)>>(
                 pendingBackgroundSplitChecks);
             pendingBackgroundSplitChecks.Clear();
 
@@ -48,7 +48,7 @@ namespace Parsek
 
                 HandleBackgroundVesselSplit(
                     parentPid, branchUT, parentRecordingId, preBreakPids, parentBoundaryPoint,
-                    pending[i].Value.splitCause);
+                    pending[i].Value.splitCause, pending[i].Value.undockedPortPid);
             }
         }
 
@@ -64,7 +64,8 @@ namespace Parsek
         internal void HandleBackgroundVesselSplit(uint parentPid, double branchUT,
             string parentRecordingId, HashSet<uint> preBreakPids,
             TrajectoryPoint? parentBoundaryPoint = null,
-            string splitCause = "DECOUPLE")
+            string splitCause = "DECOUPLE",
+            uint undockedPortPid = 0u)
         {
             if (tree == null) return;
 
@@ -157,8 +158,7 @@ namespace Parsek
             // still holds is emitted first, onto the recording it belongs to.
             EmitBackgroundSeparationWindowNow(parentPid, "undock-closes-parent");
 
-            // Determine BranchPoint type: JointBreak (structural separation)
-            var branchType = BranchPointType.JointBreak;
+            BranchPointType branchType = BackgroundUndockBranchType(undockedPortPid);
 
             // Build a BranchPoint and child recordings using our pure static method.
             // Children inherit parentRec.Generation + 1.
@@ -167,6 +167,7 @@ namespace Parsek
                 parentPid, newVesselInfos, parentRec.Generation, splitCause);
 
             var bp = result.bp;
+            bp.DecouplerPartId = undockedPortPid;
             var childRecordings = result.childRecordings;
 
             // Bug #298: snapshot parent engine/RCS state before CloseParentRecording
@@ -174,6 +175,9 @@ namespace Parsek
             BackgroundVesselState parentLoaded;
             loadedStates.TryGetValue(parentPid, out parentLoaded);
             InheritedEngineState? parentEngineState = InheritedStateFromBackgroundVessel(parentLoaded);
+
+            if (branchType == BranchPointType.Undock)
+                CloseDockOfBackgroundUndock(parentRec, parentPid, newVesselInfos, branchUT);
 
             // Close parent recording: set ChildBranchPointId, close orbit segment/trajectory
             CloseParentRecording(parentRec, parentPid, bp.Id, branchUT, parentBoundaryPoint);
@@ -199,6 +203,8 @@ namespace Parsek
             // both inputs. Read only when the parent is alive, matching the gate the
             // helper applies to the continuation itself.
             string liveParentGuid;
+            string stationChildId = ReserveStationHalfOrder(
+                bp, parentRec, parentPid, parentVessel, newVesselInfos, childRecordings);
             parentContRec = BuildBackgroundSplitParentContinuation(
                 bp, parentRec, parentPid, branchUT, parentVessel, out liveParentGuid);
 
@@ -235,7 +241,8 @@ namespace Parsek
             string anchorParentRecordingId = parentContRec != null
                 ? parentContRec.RecordingId
                 : parentRecordingId;
-            RegisterChildRecordingsFromSplit(childRecordings, newVesselInfos, branchUT, anchorParentRecordingId, parentEngineState);
+            RegisterChildRecordingsFromSplit(childRecordings, newVesselInfos, branchUT, anchorParentRecordingId, parentEngineState,
+                stationChildId);
 
             ParsekLog.Info("BgRecorder",
                 $"Background split branch complete: bp={bp.Id} type={branchType} " +
@@ -250,6 +257,107 @@ namespace Parsek
             // the active-vessel path in ParsekFlight.TryAuthorRewindPointForSplit.
             TryAuthorRewindPointForBackgroundSplit(
                 bp, parentVessel, parentContRec, newVesselInfos, childRecordings);
+        }
+
+        /// <summary>
+        /// Pure: the branch type of an undock on a ship nobody flies. A port that held two docked
+        /// vessels writes <see cref="BranchPointType.Undock"/>, the shape the flown ship's undock
+        /// writes, so every reader of a docked stay sees its end. A clicked pre-attached port has
+        /// no dock before it and stays a JointBreak in both recorders.
+        /// </summary>
+        internal static BranchPointType BackgroundUndockBranchType(uint undockedPortPid)
+        {
+            return undockedPortPid != 0u ? BranchPointType.Undock : BranchPointType.JointBreak;
+        }
+
+        /// <summary>
+        /// What the undock of a ship nobody flies ends for the supply routes, on the closing parent
+        /// recording: the connection window of its dock, then the origin of a recording that
+        /// started docked. The flown ship's undock does the same in the same order
+        /// (ParsekFlightSplitBrancher.CreateSplitBranch).
+        /// </summary>
+        private void CloseDockOfBackgroundUndock(
+            Recording parentRec, uint parentPid,
+            List<(uint pid, string name, bool hasController)> newVesselInfos, double branchUT)
+        {
+            Vessel parentVessel = FlightRecorder.FindVesselByPid(parentPid);
+            ConfigNode parentSnapshot = FlightRecorder.TryBackupSnapshot(parentVessel);
+            var snapshots = new ConfigNode[newVesselInfos.Count + 1];
+            snapshots[0] = parentSnapshot;
+            Vessel other = null;
+            for (int i = 0; i < newVesselInfos.Count; i++)
+            {
+                other = FlightRecorder.FindVesselByPid(newVesselInfos[i].pid);
+                snapshots[i + 1] = FlightRecorder.TryBackupSnapshot(other);
+            }
+
+            Recording windowRec = Logistics.RouteSplitStay.TryCompleteWindowAtUndock(
+                tree, parentRec, branchUT, RecordingStore.IsCommittedRecordingId, snapshots);
+            ParsekLog.Info("BgRecorder",
+                $"Background undock: parent={parentRec.RecordingId} parentPid={parentPid} " +
+                $"ut={branchUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"newVessels={newVesselInfos.Count} dockWindowClosedOn={windowRec?.RecordingId ?? "(none)"}");
+
+            // Two halves are needed to tell the origin from the ship that left it.
+            if (newVesselInfos.Count == 1)
+                Logistics.RouteSplitStay.TryBindStartDockedOrigin(
+                    tree, parentRec, branchUT,
+                    parentPid, AnchorDetector.TryReadLiveVesselGuid(parentVessel), parentSnapshot,
+                    newVesselInfos[0].pid, AnchorDetector.TryReadLiveVesselGuid(other), snapshots[1],
+                    "BgRecorder");
+        }
+
+        /// <summary>
+        /// A background undock whose NEW vessel is the station (<see cref="UndockStationHalf"/>):
+        /// adds that child to the tree before the parent continuation, so it has the lower tree
+        /// order and the continuation, the ship, can be recorded against it. Returns the child's
+        /// id, null when the parent vessel is the station, is gone, or the split is no undock into
+        /// one recordable vessel.
+        /// </summary>
+        private string ReserveStationHalfOrder(
+            BranchPoint bp,
+            Recording parentRec,
+            uint parentPid,
+            Vessel parentVessel,
+            List<(uint pid, string name, bool hasController)> newVesselInfos,
+            List<Recording> childRecordings)
+        {
+            if (!string.Equals(bp.SplitCause, "UNDOCK", StringComparison.Ordinal)
+                || parentVessel == null || childRecordings.Count != 1 || !newVesselInfos[0].hasController)
+                return null;
+            Vessel childVessel = FlightRecorder.FindVesselByPid(newVesselInfos[0].pid);
+            if (childVessel == null)
+                return null;
+
+            UndockStationHalf.Decision station = UndockStationHalf.Decide(
+                tree,
+                parentRec,
+                new UndockStationHalf.Half
+                {
+                    Snapshot = FlightRecorder.TryBackupSnapshot(parentVessel),
+                    MassTonnes = parentVessel.GetTotalMass()
+                },
+                new UndockStationHalf.Half
+                {
+                    Snapshot = FlightRecorder.TryBackupSnapshot(childVessel),
+                    MassTonnes = childVessel.GetTotalMass()
+                },
+                parentRec.StartDockedOriginRootPartUId);
+            ParsekLog.Info("BgRecorder",
+                $"Background undock station half: bp={bp.Id} parent={(station.SecondIsStation ? "ship" : "station")} " +
+                UndockStationHalf.FormatDecision(station, parentPid, newVesselInfos[0].pid));
+            return station.SecondIsStation ? AddStationChildFirst(tree, childRecordings[0]) : null;
+        }
+
+        /// <summary>
+        /// Adds the station child before the parent continuation exists and takes the parent-anchor
+        /// contract off it: two halves anchored to each other would close a circle.
+        /// </summary>
+        internal static string AddStationChildFirst(RecordingTree tree, Recording stationChild)
+        {
+            stationChild.ParentAnchorRecordingId = null;
+            tree.AddOrReplaceRecording(stationChild);
+            return stationChild.RecordingId;
         }
 
         /// <summary>
@@ -869,7 +977,8 @@ namespace Parsek
             List<(uint pid, string name, bool hasController)> newVesselInfos,
             double branchUT,
             string parentRecordingId,
-            InheritedEngineState? inherited = null)
+            InheritedEngineState? inherited = null,
+            string stationChildId = null)
         {
             // Capture vessel snapshots so ghosts can be built during playback
             // (without snapshots, GhostVisualBuilder returns null → no ghost appears).
@@ -885,7 +994,8 @@ namespace Parsek
                 // the same parent-anchor surface while close to the parent.
                 bool hasController = newVesselInfos[i].hasController;
                 child.IsDebris = !hasController;
-                Recording.ApplyParentAnchorContract(child, parentRecordingId);
+                if (!string.Equals(child.RecordingId, stationChildId, StringComparison.Ordinal))
+                    Recording.ApplyParentAnchorContract(child, parentRecordingId);
                 if (!string.IsNullOrEmpty(child.ParentAnchorRecordingId))
                 {
                     string population = child.IsDebris ? "debris" : "controlled-child";

@@ -92,22 +92,32 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>What a build may take for now: a route's own clock, or when the destination was read
+        /// for a launch chain that is handed none. NaN when neither is known. It decides only which
+        /// launches have left already and are kept as they flew, never a new one's time.</summary>
+        private static double BuildClockUT(in LaunchPlanRequest request)
+            => !request.Settings.CountsFromItsAnchor ? request.Mission.RouteLadderBuildUT
+                : request.StationLock.ReadUT > 0.0 ? request.StationLock.ReadUT : double.NaN;
+
         /// <summary>
-        /// Times the unit of a supply route from the ground to a station by the station's passes
+        /// Times a flight from the ground to a station by the station's passes
         /// (<see cref="ReadStationOverhead"/>), and by the station it flies on to when it names one
-        /// (<see cref="ReadGroundLegOn"/>), its chain counted from the route's base like a
-        /// station ladder's. A refusal (one rate-limited line names why) leaves the route its windows.
+        /// (<see cref="ReadGroundLegOn"/>), its chain counted from the route's base like a station
+        /// ladder's, or from a loop's own switch-on (<see cref="LaunchSettings.CountsFromItsAnchor"/>).
+        /// A refusal (one rate-limited line names why) leaves the flight its windows.
         /// </summary>
         internal static string TimeByStationOverhead(in LaunchPlanRequest request, LaunchPlan launch)
         {
             if (!request.Settings.TurnsGroundLaunch)
                 return LaunchRefusals.GroundLaunchNotTurned;
+            if (request.OriginRead)
+                return LaunchRefusals.StartsAtStation;
             Mission mission = request.Mission;
             RecordingTree tree = request.Tree;
             ConstraintExtraction extraction = request.Extraction;
-            double cadence = request.CadenceSeconds, span = request.Span;
             string refusal, reason;
-            if (mission.RouteLadderBaseDeferred)
+            bool fromAnchor = request.Settings.CountsFromItsAnchor;
+            if (!fromAnchor && mission.RouteLadderBaseDeferred)
             {
                 refusal = LaunchRefusals.BaseDeferred;
                 reason = "base deferred (no usable UT for the route's cursors yet)";
@@ -119,42 +129,60 @@ namespace Parsek
                     request.Bodies as IStationGeometrySource, out PhaseConstraint station, out refusal, out reason);
                 if (overhead != null)
                 {
-                    StationLegOn legOn = ReadGroundLegOn(request, out StationLockResult nextLock, out string legWords);
-                    IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, cadence);
-                    if (pins == null && mission.RouteLadderNextSet)
-                        pins = new[] { mission.RouteLadderNext };
-                    if (StationLadder.TryBuildOverheadSchedule(
-                            station, overhead, extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
-                            pins, mission.RouteLadderBase, mission.Id, mission.RouteLadderBuildUT, next: legOn))
-                    {
-                        if (request.Settings.AnnouncesLaunches && !double.IsNaN(mission.RouteLadderBuildUT))
-                            StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
-                        launch.PhaseLocked = true;
-                        launch.RelaunchSchedule = sched;
-                        launch.LaterDockLock = legOn != null ? nextLock : default;
-                        launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
-                        launch.CadenceSeconds = double.IsNaN(sched.MinIntervalSeconds)
-                            ? Math.Max(span, cadence)
-                            : Math.Max(span, sched.MinIntervalSeconds);
-                        launch.OverlapCadenceSeconds = launch.CadenceSeconds;
-                        if (!SuppressLogging)
-                        {
-                            var ic = CultureInfo.InvariantCulture;
-                            ParsekLog.InfoRateLimited("Mission", "station-overhead-applied|" + mission.Id + "|" + mission.RouteLadderBase,
-                                $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} turns with {extraction.LaunchBodyName}: " +
-                                $"[{overhead}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
-                                $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s" + legWords, 60.0);
-                        }
+                    StationLegOn legOn = ReadGroundLegOn(
+                        request, out StationLockResult nextLock, out FurtherStations further, out string legWords);
+                    if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true))
                         return null;
-                    }
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";
                 }
             }
-            if (!SuppressLogging)
+            // Most loops are no such flight: the launch plan's own line says so.
+            if (!SuppressLogging && !(fromAnchor && refusal == LaunchRefusals.NotGroundToOneStation))
                 ParsekLog.VerboseRateLimited("Mission", "station-overhead-skip|" + mission.Id,
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} keeps its launch windows: {reason}", 10.0);
             return refusal;
+        }
+
+        // The launches of a flight from the ground on the steps of `grid`, counted from the route's base like
+        // a station ladder's or from a loop's own switch-on. `keepsChain` false: a route that takes over from
+        // an earlier clock starts its chain at the first launch. False when the schedule does not build.
+        private static bool TimeByTurnedGrid(
+            in LaunchPlanRequest request, LaunchPlan launch, in PhaseConstraint station, ITurnedLaunchGrid grid,
+            StationLegOn legOn, in StationLockResult nextLock, FurtherStations further, string words, bool keepsChain)
+        {
+            Mission mission = request.Mission;
+            double cadence = request.CadenceSeconds, span = request.Span;
+            bool fromAnchor = request.Settings.CountsFromItsAnchor;
+            double startUT = fromAnchor ? request.Extraction.UT0 : double.NaN, buildUT = BuildClockUT(request);
+            IReadOnlyList<StationCommittedLaunch> pins = keepsChain ? StationLaunchCommitment.For(mission.Id, cadence, startUT) : null;
+            if (pins == null && keepsChain && !fromAnchor && mission.RouteLadderNextSet)
+                pins = new[] { mission.RouteLadderNext };
+            if (!StationLadder.TryBuildOverheadSchedule(
+                    station, grid, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
+                    pins, fromAnchor || !keepsChain ? default : mission.RouteLadderBase, mission.Id, buildUT, next: legOn,
+                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs, undocks: ReadUndocks(request)))
+                return false;
+            if (request.Settings.AnnouncesLaunches && !fromAnchor && !double.IsNaN(buildUT))
+                StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
+            launch.PhaseLocked = true;
+            launch.RelaunchSchedule = sched;
+            launch.LaterDockLock = legOn != null ? nextLock : default;
+            launch.FurtherDockLocks = further.Readings;
+            launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
+            launch.CadenceSeconds = double.IsNaN(sched.MinIntervalSeconds)
+                ? Math.Max(span, cadence)
+                : Math.Max(span, sched.MinIntervalSeconds);
+            launch.OverlapCadenceSeconds = launch.CadenceSeconds;
+            if (!SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.InfoRateLimited("Mission", "station-overhead-applied|" + mission.Id + "|" + mission.RouteLadderBase,
+                    $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} turns with {request.Extraction.LaunchBodyName}: " +
+                    $"[{grid}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
+                    $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s" + words, 60.0);
+            }
+            return true;
         }
     }
 }

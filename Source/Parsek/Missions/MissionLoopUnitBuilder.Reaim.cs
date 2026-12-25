@@ -57,12 +57,8 @@ namespace Parsek
             double trueSpacing = sched.SynodicPeriodSeconds, needs = double.NaN;
             if (keep == null)
             {
-                DestinationConstraintExtractor.DestinationConstraintSet dest =
-                    DestinationConstraintExtractor.ExtractDestinationConstraints(
-                        request.Extraction.Constraints, plan.TargetBody, request.Bodies);
-                bool waitsThere = (roomToWaitAtTarget && dest.HasLandingRotation) || dest.HasStation || dest.ConstrainedMoonCount > 0;
-                needs = SpanWithDestinationLoiterWhole(request.Span, launchSideCuts, launch.LoiterCuts) + Math.Abs(launchRotationPeriod)
-                    + (waitsThere ? Math.Abs(request.Bodies.RotationPeriod(plan.TargetBody)) : 0.0);
+                double wait = WaitToKeepRoomFor(request, plan, launchSideCuts, launch, trueSpacing, roomToWaitAtTarget, out double flown);
+                needs = flown + Math.Abs(launchRotationPeriod) + Math.Abs(wait);
                 if (!(needs <= trueSpacing))
                     keep = "no-room";
             }
@@ -82,6 +78,22 @@ namespace Parsek
             pad = ReaimWindowPlanner.KeepTrueWindows(pad, trueSpacing);
             launch.PhaseAnchorUT = pad.PhaseAnchorUT;
             sched.FirstDepartureUT = pad.FirstDepartureUT;
+        }
+
+        // How long a launch may wait at the target beside the flownSeconds it plays, one launch every cadenceSeconds, when they
+        // are to keep room for that; a day of the target where the wait is not known yet.
+        private static double WaitToKeepRoomFor(
+            in LaunchPlanRequest request, ReaimMissionPlan plan, List<GhostPlaybackLogic.LoopCut> launchSideCuts,
+            LaunchPlan launch, double cadenceSeconds, bool roomToWaitAtTarget, out double flownSeconds)
+        {
+            DestinationConstraintExtractor.DestinationConstraintSet dest =
+                DestinationConstraintExtractor.ExtractDestinationConstraints(
+                    request.Extraction.Constraints, plan.TargetBody, request.Bodies);
+            flownSeconds = SpanWithDestinationLoiterWhole(request.Span, launchSideCuts, launch.LoiterCuts);
+            if (!(roomToWaitAtTarget && dest.HasLandingRotation) && !dest.HasStation && !(dest.ConstrainedMoonCount > 0))
+                return 0.0;
+            double wait = LongestArrivalWait(request, plan, dest, launchSideCuts, launch, cadenceSeconds, flownSeconds);
+            return Math.Abs(double.IsNaN(wait) ? request.Bodies.RotationPeriod(plan.TargetBody) : wait);
         }
 
         // The span with the destination loiter whole: only the launch-side cuts, and only when the
@@ -118,18 +130,22 @@ namespace Parsek
             DestinationConstraintExtractor.DestinationConstraintSet destSet =
                 DestinationConstraintExtractor.ExtractDestinationConstraints(
                     request.Extraction.Constraints, plan.TargetBody, bodyInfo);
-            double targetDay = LongestArrivalWait(destSet, plan.TargetBody, request.RotationMode, bodyInfo);
+            bool forOneMoon = destSet.ConstrainedMoonCount == 1
+                && ArrivalHoldPlanner.UsesMoonConfigurationHold(destSet, request.RotationMode);
+            if (!forOneMoon && !ArrivalHoldPlanner.TakesLandingRotationHold(destSet, request.RotationMode))
+                return;
+            double baseCadence = pad.Applied ? pad.CadenceSeconds : launch.CadenceSeconds;
+            double baseAnchor = pad.Applied ? pad.PhaseAnchorUT : launch.PhaseAnchorUT;
+            double compressedWhole = SpanWithDestinationLoiterWhole(span, launchSideCuts, launch.LoiterCuts);
+            double targetDay = LongestArrivalWait(request, plan, destSet, launchSideCuts, launch, baseCadence, compressedWhole);
             if (!(targetDay > 0.0))
                 return;
 
-            double compressedWhole = SpanWithDestinationLoiterWhole(span, launchSideCuts, launch.LoiterCuts);
             bool soiExitValid = !double.IsNaN(plan.RecordedSoiExitUT)
                 && !double.IsInfinity(plan.RecordedSoiExitUT)
                 && plan.RecordedSoiExitUT > spanStartUT
                 && plan.RecordedSoiExitUT < plan.RecordedArrivalUT;
             bool launchHoldPossible = plan.Supported && soiExitValid && !TurnsInPlace(plan);
-            double baseCadence = pad.Applied ? pad.CadenceSeconds : launch.CadenceSeconds;
-            double baseAnchor = pad.Applied ? pad.PhaseAnchorUT : launch.PhaseAnchorUT;
 
             ReaimWindowPlanner.CadenceReserve reserve = ReaimWindowPlanner.ReserveLandingHoldRoom(
                 baseCadence, sched.SynodicPeriodSeconds, !pad.Applied && launchHoldPossible,
@@ -154,7 +170,7 @@ namespace Parsek
             launch.Unreserved.CadenceSeconds = baseCadence;
             launch.Unreserved.PhaseAnchorUT = baseAnchor;
             sched.CadenceSeconds = reserve.CadenceSeconds;
-            launch.CadenceSeconds = Math.Max(span, reserve.CadenceSeconds);
+            launch.CadenceSeconds = plan.KeptLeg != null ? reserve.CadenceSeconds : Math.Max(span, reserve.CadenceSeconds);
             launch.OverlapCadenceSeconds = launch.CadenceSeconds;
             pad = TurnsInPlace(plan) ? default(ReaimWindowPlanner.PadAlignResult) : ReaimWindowPlanner.PadAlignLaunch(
                 launch.PhaseAnchorUT, launch.CadenceSeconds,
@@ -174,20 +190,37 @@ namespace Parsek
                     $"padAlign={(pad.Applied ? "applied" : "declined")}");
         }
 
-        // The longest the arrival may have to wait: a day of the target, or a lap of the one moon the flight
-        // meets there. 0 for an arrival the reserve does not cover.
+        // The longest a launch may wait at the target when the launches lie cadenceSeconds apart: a day of the target for
+        // a landing on it, one lap of a lone station there, and for moons the time the hold itself waits for (a lap of
+        // the one moon, more where its ground comes back later; for several, until they all stand as recorded).
+        // flownSeconds has the loiter at the target whole, as a moon hold flies it. NaN where the wait is not known
+        // before the unit is worked out: too little room for any hold, or each launch picks its own number of laps (a
+        // landing beside a station, two moons that never stand as recorded together).
         private static double LongestArrivalWait(
-            in DestinationConstraintExtractor.DestinationConstraintSet destSet, string target,
-            TransitedBodyRotationMode mode, IBodyInfo bodies)
+            in LaunchPlanRequest request, ReaimMissionPlan plan,
+            in DestinationConstraintExtractor.DestinationConstraintSet dest,
+            List<GhostPlaybackLogic.LoopCut> launchSideCuts, LaunchPlan launch, double cadenceSeconds, double flownSeconds)
         {
-            if (ArrivalHoldPlanner.TakesLandingRotationHold(destSet, mode))
-                return bodies.RotationPeriod(target);
-            if (destSet.ConstrainedMoonCount != 1 || !ArrivalHoldPlanner.UsesMoonConfigurationHold(destSet, mode))
-                return 0.0;
-            foreach (PhaseConstraint c in destSet.Constraints)
-                if (!string.Equals(c.BodyName, target, StringComparison.Ordinal))
-                    return bodies.OrbitPeriod(c.BodyName);
-            return 0.0;
+            IBodyInfo bodies = request.Bodies;
+            if (ArrivalHoldPlanner.TakesLandingRotationHold(dest, request.RotationMode))
+                return bodies.RotationPeriod(plan.TargetBody);
+            if (dest.Supported && dest.HasStation && !dest.IsJointLandingStation)
+                return dest.StationPeriodSeconds;
+            if (!ArrivalHoldPlanner.UsesMoonConfigurationHold(dest, request.RotationMode))
+                return double.NaN;
+            double lap = double.NaN;
+            if (dest.ConstrainedMoonCount == 1)
+                foreach (PhaseConstraint c in dest.Constraints)
+                    if (!string.Equals(c.BodyName, plan.TargetBody, StringComparison.Ordinal))
+                        lap = bodies.OrbitPeriod(c.BodyName);
+            ArrivalHoldPlanner.ArrivalHoldResult hold;
+            using (ParsekLog.SuppressScope())
+                hold = HoldForTheMoonAlone(
+                    ArrivalHoldPlanner.ComputeArrivalHold(
+                        request.Extraction.Constraints, plan.TargetBody, plan.RecordedArrivalUT, request.RotationMode,
+                        ArrivalAnchorUT(launch), request.SpanStartUT, launchSideCuts, bodies, cadenceSeconds,
+                        plan.LaunchBody, cadenceSeconds - flownSeconds), dest, 0.0, bodies);
+            return !hold.Applied || hold.IsJointHold || hold.AlignPeriodSeconds < lap ? lap : hold.AlignPeriodSeconds;
         }
 
         /// <summary>
@@ -421,6 +454,10 @@ namespace Parsek
                 ? null
                 : ResolveMoonLaunch(
                     request, moonRefusal, roomToWaitAtTarget, ref plan, ref transferSegments, ref supportedMemberIndex, out moonCuts);
+            // One that leaves a real station is timed to it the same way.
+            if (!moonSchedule.HasValue && !request.ForceFaithful && !request.Settings.FollowsEarlierRules)
+                moonSchedule = ResolveStationLaunch(
+                    request, plan, transferSegments, supportedMemberIndex, roomToWaitAtTarget, out moonCuts);
 
             // Diagnostic: dump the transfer member's segments + the classifier's transfer
             // measurement so a save reload reveals the recorded structure (which segment is the
@@ -445,14 +482,16 @@ namespace Parsek
                 double pOrigin = bodyInfo.OrbitPeriod(plan.LaunchBody);
                 double pTarget = bodyInfo.OrbitPeriod(plan.TargetBody);
 
+                List<ReaimLoiterCompressor.LoiterRun> freeLaps =
+                    LapsEveryShipLetsChange(request, supportedMemberIndex, transferSegments);
                 List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
                     ? moonCuts
-                    : OutsideTheStay(
-                        ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter), plan.KeptLeg);
+                    : WithTheStaysOwn(KeepOneLapEach(freeLaps), plan.KeptLeg);
+                double stayCut = plan.KeptLeg?.LeftOutSeconds ?? 0.0, playedSpan = SpanWithoutTheStay(request, plan, cuts);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                     spanStartUT, spanEndUT,
-                    FirstDepartureNotBeforeUT(request, plan, cuts));
+                    FirstDepartureNotBeforeUT(request, plan, cuts), stayCut, playedSpan);
 
                 // A launch that turns where it stands has nothing to line up with the planet's spin: no day
                 // of room before its first launch, no pad snap, no early launch.
@@ -465,7 +504,13 @@ namespace Parsek
                         sched = ReaimWindowPlanner.Plan(
                             pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                             spanStartUT, spanEndUT,
-                            FirstDepartureNotBeforeUT(request, plan, cuts));
+                            FirstDepartureNotBeforeUT(request, plan, cuts), stayCut, playedSpan);
+                    // A planet that turns too slowly to wait for: the launch time is the turn, as at a moon.
+                    else
+                        moonSchedule = ResolveGroundLaunch(
+                            request, plan, supportedMemberIndex, sched, cuts,
+                            WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg),
+                            keepFirstLeg, moonRefusal, roomToWaitAtTarget, launch, playedSpan);
                 }
 
                 if (sched.Valid)
@@ -476,7 +521,7 @@ namespace Parsek
                     // the mission is single-instance per window (overlap cadence >= span => never
                     // overlaps). The faithful zero-drift schedule does not apply to re-aim.
                     launch.PhaseAnchorUT = sched.PhaseAnchorUT;
-                    launch.CadenceSeconds = Math.Max(span, sched.CadenceSeconds);
+                    launch.CadenceSeconds = Math.Max(playedSpan > 0.0 ? playedSpan : span, sched.CadenceSeconds);
                     launch.OverlapCadenceSeconds = launch.CadenceSeconds;
                     launch.RelaunchSchedule = null;
 
@@ -502,10 +547,14 @@ namespace Parsek
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
                         ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter);
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
-                        OutsideTheStay(BuildLaunchSideKeepOneCuts(loiterRuns, plan.RecordedArrivalUT), plan.KeptLeg);
+                        WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
                     // A launch from a moon's ground keeps its parking there whole.
                     if (moonSchedule.HasValue)
+                    {
                         launchSideCuts.RemoveAll(c => !cuts.Exists(kept => kept.StartUT == c.StartUT));
+                        ClimbToStation climb = moonSchedule.Value.MoonLaunch.Climb;
+                        launchSideCuts.InsertRange(0, cuts.FindAll(c => climb != null && c.EndUT <= climb.HoldUT));
+                    }
                     // Apply only when the cuts leave a POSITIVE compressed span. keepRevs >= 1
                     // already guarantees each cutLength < its run duration (so totalCut < span),
                     // but gate on it explicitly to match TryComputeSpanLoopUT's effectiveSpan
@@ -791,13 +840,17 @@ namespace Parsek
                     // M-MIS-2 P4: a Supported landing whose destination parking loiter would
                     // otherwise trip the ArrivalHoldPlanner refusal takes the joint trim+hold
                     // path - re-time the destination loiter (keepRevs) so the deorbit aligns,
-                    // and assemble the final cuts = launch-side cuts + the re-timed destination
-                    // cut. EVERY other shape (no destination loiter, station, orbit-only, Drop,
+                    // and assemble the final cuts = launch-side cuts, one lap of every other part
+                    // of that loiter (PartToRetime) + the re-timed destination cut. EVERY other shape (no destination loiter, station, orbit-only, Drop,
                     // unsupported, degenerate) returns None and falls through to the shipped
                     // ComputeArrivalHold with `loiterCuts == cuts`, byte-identical to today.
+                    List<ReaimLoiterCompressor.LoiterRun> partToRetime = PartToRetime(
+                        loiterRuns, freeLaps, launchSideCuts, committed, memberWindowByIndex, plan.TargetBody,
+                        plan.RecordedArrivalUT, FirstGroundUT(extraction, plan.TargetBody, spanStartUT),
+                        out List<GhostPlaybackLogic.LoopCut> cutsBeside);
                     DestinationLoiterTrim.DestinationLoiterTrimResult destTrim =
                         TrySolveDestinationLoiterTrim(
-                            extraction, plan, loiterRuns, launchSideCuts, ArrivalAnchorUT(launch),
+                            extraction, plan, partToRetime, cutsBeside, ArrivalAnchorUT(launch),
                             spanStartUT, span, transitedBodyRotationMode, bodyInfo);
                     // The re-timer lines the planet up from its cut on. A flight that goes through the air and
                     // back to space is drawn over the ground on both sides of any cut
@@ -819,7 +872,7 @@ namespace Parsek
                     {
                         destTrim = ServeTheLanding(
                             mission.Name, destTrim, committed, memberIndices, memberWindowByIndex, extraction, plan,
-                            loiterRuns, launchSideCuts, ArrivalAnchorUT(launch), spanStartUT, span, transitedBodyRotationMode,
+                            partToRetime, cutsBeside, ArrivalAnchorUT(launch), spanStartUT, span, transitedBodyRotationMode,
                             bodyInfo, ArrivalCadenceSeconds(launch), launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
                             parkingTriggerTimesArrival, roomToWaitAtTarget);
                         launch.RetimedForUT = destTrim.ServedUT;
@@ -829,9 +882,10 @@ namespace Parsek
                         // dest cut, the re-timed dest cut) starts at/after the SOI entry, hence
                         // after the departure, so it contributes 0 to CompressSpanUT(departureUT)
                         // and the shift is identical either way.
-                        var p4Cuts = new List<GhostPlaybackLogic.LoopCut>(launchSideCuts);
+                        var p4Cuts = new List<GhostPlaybackLogic.LoopCut>(cutsBeside);
                         if (destTrim.HasDestinationCut)
                             p4Cuts.Add(destTrim.DestinationCut);
+                        p4Cuts.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
                         launch.LoiterCuts = p4Cuts;
                         // None-based construction so the joint-hold fields keep their documented
                         // NaN/0 "not joint" sentinels (a bare object initializer would zero them).
@@ -1300,38 +1354,78 @@ namespace Parsek
                         // says why here, once per build.
                         if (!plan.OrbitArrivalTurnEligible)
                         {
-                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs =
-                                LandingTurnInputs(
-                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, launch.ArrivalHold, launch.LoiterCuts,
+                            // The inputs name the hold they are asked with: a flight to several moons is
+                            // asked with one of its own first.
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs InputsWith(ArrivalHoldPlanner.ArrivalHoldResult hold)
+                                => LandingTurnInputs(
+                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, hold, launch.LoiterCuts,
                                     spanStartUT, spanEndUT, ArrivalCadenceSeconds(launch),
                                     launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
                                     descentEngage || plan.ArrivalRestitchEligible,
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
-                            landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
-                            AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, launch.ArrivalHold,
-                                descentEngage, bodyInfo, launch.RetimedForUT);
+                            double arrivalShift = FirstArrivalShiftSeconds(launch, plan.RecordedArrivalUT, spanStartUT);
+                            ArrivalHoldPlanner.ArrivalHoldResult turnHold =
+                                HoldForTheStationAlone(request,
+                                    HoldToTurnWith(launch, InputsWith(launch.ArrivalHold), turnDestSet, arrivalShift, bodyInfo));
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs AskedWith(ArrivalHoldPlanner.ArrivalHoldResult hold)
+                            {
+                                Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs inputs = InputsWith(hold);
+                                inputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
+                                AskForCompanions(ref inputs, committed, plan, launch.LoiterCuts, hold,
+                                    descentEngage, bodyInfo, launch.RetimedForUT);
+                                return inputs;
+                            }
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs = AskedWith(turnHold);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
-                            string arrivalMoon = null;
-                            MoonArrivalAim moonAim = null;
+                            ClockOfTheTurn turnClock = default(ClockOfTheTurn);
+                            bool meetsSeveralMoons = false;
+                            if (!request.Settings.FollowsEarlierRules && launch.ReaimSchedule?.MoonLaunch?.LaunchMoon == null
+                                && TryHoldForSeveralMoons(landingInputs, bodyInfo, out ArrivalHoldPlanner.ArrivalHoldResult moonsHold))
+                            {
+                                Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs moonsInputs = AskedWith(moonsHold);
+                                var moonsOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
+                                meetsSeveralMoons = DecideMoonsArrival(moonsInputs, launch.ArrivalHold, arrivalShift, launch.CadenceSeconds,
+                                    memberIndices, committed, bodyInfo, memberWindowByIndex, moonsOutcome, ref plan, out turnClock) == null;
+                                if (meetsSeveralMoons)
+                                {
+                                    turnHold = moonsHold;
+                                    landingInputs = moonsInputs;
+                                    landingInputs.TargetRotationPeriodSeconds = moonsHold.AlignPeriodSeconds;
+                                    riderOutcome = moonsOutcome;
+                                }
+                            }
+                            string arrivalAmber = null;
                             string landingDecline = request.Settings.FollowsEarlierRules
                                 ? DeclineEarlierRun
-                                : IsHeldForOneMoon(launch.ArrivalHold)
+                                : meetsSeveralMoons
+                                ? null
+                                : IsHeldForOneMoon(turnHold)
                                 ? DecideMoonArrival(
-                                    landingInputs, launch.ArrivalHold, memberIndices, committed, bodyInfo, memberWindowByIndex,
-                                    riderOutcome, out arrivalMoon, out moonAim)
+                                    landingInputs, turnHold, request, turnDestSet, riderOutcome,
+                                    ref plan, out turnClock, out arrivalAmber)
+                                : IsHeldForTheStation(request, turnHold)
+                                ? DecideStationArrival(request, landingInputs, arrivalShift, riderOutcome, ref plan, ref turnHold, out turnClock)
                                 : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
                             if (landingDecline == null)
+                            {
+                                launch.ArrivalHold = turnHold;
+                                if (plan.ArrivalMoon != null || plan.ArrivalStationPid != 0)
+                                    launch.ArrivalHold.AmberReason = null;
+                                if (plan.MoonAim is OrbitWaitArrivalAim inOrbit && !inOrbit.IsDocked)
+                                    launch.ArrivalHold.HoldAtUT = inOrbit.LeaveUT;
                                 plan.LaterPieces = AddCompanions(
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
                                     launch.ArrivalHold.AlignPeriodSeconds);
+                            }
+                            if (arrivalAmber != null)
+                                launch.ArrivalHold.AmberReason = arrivalAmber;
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
-                            plan.ArrivalMoon = arrivalMoon;
-                            plan.MoonAim = moonAim;
                             plan.LandingHold = landingDecline == null
-                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null, moonAim)
+                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch,
+                                    plan.ArrivesOffTheGround, turnClock, arrivalShift)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()
@@ -1352,7 +1446,10 @@ namespace Parsek
                                           (riderOutcome.TurnedRiderIds.Count > 0
                                               ? $" [{string.Join(",", riderOutcome.TurnedRiderIds)}]"
                                               : "") +
-                                          (arrivalMoon != null ? $" moon={arrivalMoon}" : "") +
+                                          (plan.ArrivalStationPid != 0 ? $" station={plan.ArrivalStationPid} {plan.ArrivalLap}" : "") +
+                                          (plan.NextStation != null ? $" then station={plan.NextStation.Pid}" : "") +
+                                          (plan.ArrivalMoon != null ? $" moon={plan.ArrivalMoon}" : "") +
+                                          (plan.ArrivalOuterMoon != null ? $" round={plan.ArrivalOuterMoon}" : "") +
                                           AirPassClause(turnInputs.TransferMember, turnMembers, plan) + ")"
                                         : $"not eligible reason={landingDecline}" +
                                           (riderOutcome.DeclinedRiderId != null

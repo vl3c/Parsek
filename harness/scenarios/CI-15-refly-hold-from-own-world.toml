@@ -1,0 +1,120 @@
+# =============================================================================
+# CI-15: AFTER A REWIND, A RE-FLY DRAWS A HELD SHIP FROM ITS OWN WORLD, NOT THE REWIND'S.
+#
+# WHAT IT PROVES (todo PROJECT-REVIEW-2026-12-22, finding SCN-1 / GHOST, fixed there). A Rewind
+# to Launch keeps a copy of every ship a committed flight uses later, and the ghost that stands
+# in for such a ship is drawn from that copy. A Re-Fly loads another world, whose own held ships
+# are the right shape and orbit.
+#   BEFORE: nothing dropped the copies at a Re-Fly start, so the Re-Fly's stand-in ghost was
+#           drawn from the earlier rewind's copy: the RED LINE is
+#           `Claimed vessel hold ghost shown: pid=2710524000 ... from=rewind-save` after
+#           `StartInvoke` (forbidden), with no `Rewind-save copies dropped` line (required).
+#   FIXED:  RewindInvoker.ConsumePostLoad drops them (`reason=refly-start`), and the ghost reads
+#           `from=despawn`.
+#
+# HOST: `dkn-drift-dock-lko` (DKN-2's, save UT 355.83). `DKN Tug` (2710524000) drifts onto
+# `DKN Station` (2710523000) at about UT 405 with nobody flying; the tug is absorbed.
+# PRESET `hold-copy-refly` (Generators/DriftDockPresets.cs): a crewless flight that split at UT
+# 330.83, both halves destroyed before the save, with an open rewind point `rp_hcr_root` whose
+# quicksave holds the host's own three ships unchanged beside the two halves (14 km away).
+#
+# THE FLIGHT, one KSP session and no input:
+#   1. record the station: the tug docks at UT ~405; stop at UT 415, commit;
+#   2. Rewind to Launch of that flight (UT ~343): the copy of the tug is kept;
+#   3. into flight on the watcher ship: the tug's stand-in ghost, `from=rewind-save`. This is the
+#      control: the copies are there and in use;
+#   4. Re-Fly rp_hcr_root slot 1: the copies are dropped and the tug's ghost reads `from=despawn`.
+# The load of step 3 is an in-session one, which keeps the copies (AST-1, flown); a cold load
+# drops them with `reason=cold-load`, which the lane forbids before the Re-Fly.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) CI-14's first flight, but CI-14 has no rewind
+# point and must watch the tug to its dock, this one leaves at once; (2) explicit-UT waits; (3) no
+# dwell but the drift, about 50 s; (4)(5) no burn, no coast; (6) no retry, deterministic; (7) three
+# injected recordings, the flight's two and the Re-Fly's own; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "CI-15-refly-hold-from-own-world"
+tier = "operator"
+description = "CI-15 (todo PROJECT-REVIEW-2026-12-22, SCN-1): a Rewind to Launch keeps a copy of a ship a committed flight docks with later; a Re-Fly in the same session must drop it and draw the ship's stand-in ghost from the Re-Fly's own world."
+instanceProfile = "stock-minimal"
+tags = ["CI-15", "rewind", "refly", "claimed-hold", "dock", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "hold-copy-refly"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- 1: the docking flight, the station ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ci15-committed" },                           expect = "OK" },
+  # ---- 2, 3: the rewind keeps the copy, flight on the watcher uses it ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SaveGame",       args = { name = "ci15-rewound" },                              expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "ci15-rewound", focusPid = "2710522000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",       args = { ut = "358", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ci15-refly" },                               expect = "OK" },
+  # ---- 4: the Re-Fly ----
+  { cmd = "InvokeRewind",   args = { rp = "rp_hcr_root", slot = "1" },                     expect = "OK", budget = 300 },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ci15-reflown" },                             expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["cross-tree-foreign-dock"]
+D9  = ["rewind-to-launch", "rewind-to-separation"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+D18 = ["committed-interaction-claiming"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "Dock-merge superseded [0-9]+ committed terminal spawn\\(s\\): absorbedPid=2710524000 routeTargetPid=[0-9]+ mergedPid=2710523000 ",
+  "committree committed=true[\\s\\S]*?MISSIONMARK label=ci15-committed ",
+  # 2: the rewind keeps its copy of the tug.
+  "MISSIONMARK label=ci15-committed [\\s\\S]*?Captured [1-9][0-9]* rewind-save copy\\(ies\\) of [1-9][0-9]* vessel\\(s\\) a committed future claims",
+  # 3: THE CONTROL, the copy is what the tug's ghost is drawn from.
+  "invokerewindtolaunch complete [\\s\\S]*?Claimed vessel hold ghost shown: pid=2710524000 name='DKN Tug' [^\\r\\n]*from=rewind-save[\\s\\S]*?MISSIONMARK label=ci15-refly ",
+  # 4: THE FIX, in this order.
+  "MISSIONMARK label=ci15-refly [\\s\\S]*?Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_hcr_root slot=1\\.[\\s\\S]*?Rewind-save copies dropped: count=[1-9][0-9]* reason=refly-start[\\s\\S]*?Claimed vessel hold ghost shown: pid=2710524000 name='DKN Tug' [^\\r\\n]*from=despawn",
+  "Resurrected vessel hold: survivors=[0-9]+ held=[0-9]+ ",
+  "Invocation complete: sess=\\S+ rp=rp_hcr_root ",
+  "recordingstate recording=true [^\\r\\n]*awaitRecorderLive=refly",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Red before the fix.
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: [\\s\\S]*Claimed vessel hold ghost shown: pid=2710524000 [^\\r\\n]*from=rewind-save",
+  # The copies must reach the Re-Fly: any other drop makes step 4 say nothing.
+  "Rewind-save copies dropped: count=[1-9][0-9]* reason=(?!refly-start)",
+  "Claimed vessel hold ghost not drawn: pid=2710524000 ",
+  "invokerewind refused",
+]
+
+[runtime]
+# Two loads 300 each, the rewind 300, the Re-Fly 300, the start 180, the waits and the commit.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

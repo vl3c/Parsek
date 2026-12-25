@@ -5,7 +5,7 @@ Status: RESUMED 2026-12-21. Ranks 1 (Outer Planets Mod) and 2 (calendar mods) we
 SAVED FOR LATER ANALYSIS (owner, 2026-12-16) with nothing built: on the scope question the owner chose "Nothing now" (2026-12-16 13:38Z), then asked for this ranked list to be kept in the
 repo for later analysis (14:18Z). The ranking is Claude's proposal; the owner has not reordered
 it yet. Gaps are read from Parsek's code and notes plus the mods' public pages and source; of the
-planet packs only Outer Planets Mod has been flown.
+planet packs only Outer Planets Mod and, since 2026-12-25, Minor Planets Expansion have been flown (section 3).
 Working copies of the same material:
 
 - ranked list: https://claude.ai/artifact/XvZ9jsV7BswTHTXroYrRz3
@@ -61,7 +61,7 @@ Downloads are CKAN lifetime totals (section 5).
 
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
-| 1 | Packs that add planets to the stock system: Outer Planets Mod, Promised Worlds, Cosmic Serenity, Minor Planets Expansion | 0.57M / 0.33M / 0.23M / 0.10M | Outer Planets Mod: replays around its planets flown green 2026-12-22; the other packs never flown. With Outer Planets Mod, Eeloo becomes a moon of Sarnus, so Eeloo replays made before the install follow the old Eeloo | Small, measure only |
+| 1 | Packs that add planets to the stock system: Outer Planets Mod, Promised Worlds, Cosmic Serenity, Minor Planets Expansion | 0.57M / 0.33M / 0.23M / 0.10M | Outer Planets Mod: replays around its planets flown green 2026-12-22; Minor Planets Expansion: pinned 2026-12-24, 46 made-up flights at its bodies computed as loops and as routes, lanes OPM-10 to OPM-13 (three loops, one supply route) flown green 2026-12-25; the other packs never flown. With Outer Planets Mod, Eeloo becomes a moon of Sarnus, so Eeloo replays made before the install follow the old Eeloo | Small, measure only |
 | 2 | Calendar mods: Kronometer (used by GPP and JNSQ), RSS DateTimeFormatter | 0.08M / 0.44M | DONE, flown with Kronometer 2026-12-22: Parsek's dates, durations, route intervals and Warp to time follow the game's formatter | Done |
 | - | ResearchBodies: planets hidden until found (owner go 2026-12-22, ahead of the ranks below) | 0.11M | DONE, lane RBD-1: replays find nothing, its money is counted once, and finds and research come back at their own date after a rewind | Done |
 | 3 | Real Solar System on its own, with KSC Switcher | 1.33M / 0.56M | Earth as home already works; to measure: 10x distances, the moved launch site | Medium, measure first |
@@ -78,7 +78,7 @@ Downloads are CKAN lifetime totals (section 5).
    (`harness/provision/pins.toml`). Fly a few existing daily lanes there to show Kerbin flights
    are unchanged, and add one lane that injects synthetic recordings around Sarnus and Urlum and
    checks flight, map, Tracking Station and Rewatch drawing. (Done for Outer Planets Mod
-   2026-12-22, lane OPM-1; the other packs are left.) The user guide says that adding or
+   2026-12-22, lane OPM-1; Minor Planets Expansion below; the other packs are left.) The user guide says that adding or
    removing a planet pack mid-save is not supported, as in stock KSP.
 2. Calendar mods. BUILT 2026-12-21: `ParsekTimeFormat.Calendar` reads the minute, hour, day and
    year from `KSPUtil.dateTimeFormatter`, stock values when it is stock or unusable; every Parsek
@@ -122,6 +122,30 @@ Downloads are CKAN lifetime totals (section 5).
    [repository](https://github.com/sswelm/KSP-Interstellar-Extended)); it needs a test flight
    before any plan. Both need a design doc.
 
+### Minor Planets Expansion (owner request 2026-12-24, read from release 1.1.1)
+
+- It belongs with Outer Planets Mod: CKAN makes that a requirement, and the mod moves five of its bodies (Crokslev, Ervo,
+  Havous, Mracksis, Soden) to orbits between and past the outer planets when it finds the folder `OPM`. The two change
+  none of the same bodies, except that the optional part (`MPE/Bonus`) gives Eeloo new ground, so a recorded landing on
+  Eeloo from before the install may stand above or in it.
+- Configs and textures only, no plugin: 15 bodies, 10 planets of the Sun and 5 moons, 0.55 to 192 km in
+  radius. What is unlike any planet before: paths past the lightest (Lint Mikey, Edas, Geito, Kal, Flake) whose semi-major axis is
+  under a metre (todo GHOST-FAST-ESCAPE-FROM-A-TINY-MOON), Geito going round backwards (102 degrees;
+  162 when the player sets the pack's own `GeitoNerf`) on an orbit
+  stretched by 0.967, and Soden, whose year is 12,000 Kerbin years.
+- Faults of the mod itself, not Parsek's: Vant lists seven warp limits where stock reads eight, so stock's fastest
+  warp fails there; Crokslev's place on its orbit does not follow the patch for Outer Planets Mod (it edits a key the body does not
+  write); KiKi's sphere of influence is written under a name Kopernicus does not read, so the game works it out.
+  Release 1.1.1 names the rock textures of Flake, Havous and Kal without the ` [Diffuse]` at the end, so Kopernicus
+  (release 242 and later) shows its "Missing Textures" window at the main menu. Up to Kopernicus 257 it stays open in every
+  later scene and locks the controls while the pointer is over it; its Close button ends it. The authors have the
+  right names since April 2026, not released yet; Kopernicus closes the window on a scene change since 2026-12-08, not
+  released either. The test install carries the right names (`harness/provision/gamedata/ParsekTestMinorPlanetsTextures`).
+- The mod's own page says stock's maneuver tool does not work with it.
+- What still breaks in a loop or a route at its bodies has the same causes as elsewhere, each named with its owner in
+  `MinorPlanetsMatrixTests`: stations at another planet, waits at a sphere's edge, rare launches, and planets on very
+  oval or tilted orbits (todo LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT).
+
 ## 4. Left out or only noted
 
 | Mod | CKAN downloads | Decision |
@@ -132,7 +156,7 @@ Downloads are CKAN lifetime totals (section 5).
 | Kerbal Konstructs | 0.68M | Launch sites and bases anywhere: a separate thread (owner, 2026-12-16) together with the roadmap's launch-site mods. |
 | Kopernicus | 1.41M | Works already with the stock system (README). |
 | Scatterer, EVE, Parallax, Distant Object | 2.71M / 4.47M / 2.09M / 0.89M | Works already: README and the `steam-mirror` install. |
-| PlanetShine | 0.72M | Expected to work: lighting only, nothing Parsek records. |
+| PlanetShine | 0.72M | Works: tested in game by the owner (2026-12-24, README). |
 | Kopernicus Expansion | 0.39M | Expected to work for its looks; its wormholes are frozen on CKAN, and Kcalbeloh's wormhole is covered by rank 6. |
 | Rational Resources | 0.09M | Nothing to build expected: supply routes move resources by name. |
 | Small total conversions (Beyond Home, Kerbol Origins, Strange New Worlds, New Horizons, Other Worlds) | under 0.06M each | Covered by the kind they belong to (ranks 1, 4 and 6). |

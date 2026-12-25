@@ -36,9 +36,6 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Preset, host save, and whether the lane runs it as a route.</summary>
         public static IEnumerable<object[]> Lanes()
         {
-            // No lane yet: a base on the ground, as a loop and as a route.
-            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", false };
-            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", true };
             string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios");
             foreach (string file in Directory.GetFiles(folder, "*.toml").OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -62,8 +59,8 @@ namespace Parsek.Tests.LoopRules
             {
                 ForgedFlight f = ForgedSave.Flight((string)lane[0], world);
                 Assert.NotEmpty(f.Stations);
-                string staged = ForgedSave.SetStage(both, f, f.StartUT);
-                Assert.Equal(ForgedSave.SetStage(host, f, f.StartUT), staged);
+                string staged = ForgedSave.SetStage((string)lane[0], both, f, f.StartUT);
+                Assert.Equal(ForgedSave.SetStage((string)lane[0], host, f, f.StartUT), staged);
                 Assert.Contains("name = Forged ", staged);
                 Assert.DoesNotContain("\r", staged);
             }
@@ -153,6 +150,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("forged-kerbin-two-stations", "pad-runway-pair")]
         [InlineData("forged-kerbin-mun-landing", "pad-runway-pair")]
         [InlineData("forged-opm-polta-priax", "gloops-airshow")]
+        [InlineData("forged-mpe-zore-two-stations", "gloops-airshow")]
         public void TwoInjections_WriteTheSameSave(string preset, string host)
         {
             string from = Path.Combine(FixtureCorpus.HarnessSavesRoot(), host), a = ForgedSave.InjectIntoCopy(preset, from), b = ForgedSave.InjectIntoCopy(preset, from);

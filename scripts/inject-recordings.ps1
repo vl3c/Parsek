@@ -37,6 +37,7 @@ $injectFilterByPreset = @{
     "standalone-loop-map"   = "InjectStandaloneLoopMap"
     "standalone-loop-ends"  = "InjectStandaloneLoopEnds"
     "low-capture-orbit"     = "InjectLowCaptureOrbit"
+    "low-capture-landing"   = "InjectLowCaptureLanding"
     "moho-direct-landing"   = "InjectMohoDirectLanding"
     "rewind-readback"       = "InjectRewindReadback"
     "vessel-budget"         = "InjectVesselBudget"
@@ -46,10 +47,15 @@ $injectFilterByPreset = @{
     "launch-site-claim"     = "InjectLaunchSiteClaim"
     "rescan-substitute"     = "InjectRescanSubstitute"
     "old-ground-route"      = "InjectOldGroundRoute"
+    "long-last-stay"        = "InjectLongLastStay"
     "leaves-departure"      = "InjectLeavesDeparture"
     "spawn-room"            = "InjectSpawnRoom"
     "spawn-stack"           = "InjectSpawnStack"
     "spawn-missing-part"    = "InjectSpawnMissingPart"
+    "spawn-below-zero"      = "InjectSpawnBelowZero"
+    "resumed-spawn-dock"    = "InjectResumedSpawnDock"
+    "hold-copy-refly"       = "InjectHoldCopyReFly"
+    "ksc-missing-part-loop" = "InjectKscMissingPartLoop"
     "future-recording-map"  = "InjectFutureRecordingMap"
     "passed-segments-map"   = "InjectPassedSegmentsMap"
     "profile-sections-map"  = "InjectProfileSectionsMap"
@@ -87,6 +93,7 @@ $defaultSaveByPreset = @{
     "standalone-loop-map"   = "standalone-loop-map-fixture"
     "standalone-loop-ends"  = "standalone-loop-ends-fixture"
     "low-capture-orbit"     = "low-capture-orbit-fixture"
+    "low-capture-landing"   = "low-capture-landing-fixture"
     "moho-direct-landing"   = "moho-direct-landing-fixture"
     "rewind-readback"       = "rewind-readback-fixture"
     "vessel-budget"         = "vessel-budget-fixture"
@@ -96,10 +103,15 @@ $defaultSaveByPreset = @{
     "launch-site-claim"     = "launch-site-claim-fixture"
     "rescan-substitute"     = "rescan-substitute-fixture"
     "old-ground-route"      = "old-ground-route-fixture"
+    "long-last-stay"        = "long-last-stay-fixture"
     "leaves-departure"      = "leaves-departure-fixture"
     "spawn-room"            = "spawn-room-fixture"
     "spawn-stack"           = "spawn-stack-fixture"
     "spawn-missing-part"    = "spawn-missing-part-fixture"
+    "spawn-below-zero"      = "spawn-below-zero-fixture"
+    "resumed-spawn-dock"    = "resumed-spawn-dock-fixture"
+    "hold-copy-refly"       = "hold-copy-refly-fixture"
+    "ksc-missing-part-loop" = "ksc-missing-part-loop-fixture"
     "future-recording-map"  = "future-recording-map-fixture"
     "passed-segments-map"   = "passed-segments-map-fixture"
     "profile-sections-map"  = "profile-sections-map-fixture"
@@ -160,8 +172,8 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     }
 }
 
-# The one preset family: forged-<flight> and forged-opm-<flight> name a made-up flight of the test
-# project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs).
+# The one preset family: forged-<flight>, forged-opm-<flight> and forged-mpe-<flight> name a made-up flight of the test
+# project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs, LoopRules/MinorPlanetsFlights.cs).
 $isForged = $Preset -cmatch '^forged-[a-z0-9-]+$'
 if ($isForged) {
     $injectFilter = "InjectForgedFlight"

@@ -110,9 +110,13 @@ namespace Parsek.Tests.LoopRules
 
         internal const int Launches = 5;
 
-        internal void Check(MatrixRow row)
+        internal void Check(MatrixRow row) => Check(row, row.Load, Launches);
+
+        /// <summary>Holds the flight to its row: every ship that is looked at, or the recorded ship alone, or the further ones
+        /// alone.</summary>
+        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches, bool recordedShip = true, bool furtherShips = true)
         {
-            LoopFlight f = row.Load(world);
+            LoopFlight f = load(world);
             if (row.Refusal != null)
             {
                 output.WriteLine(f.Refusal ?? "a route");
@@ -120,15 +124,39 @@ namespace Parsek.Tests.LoopRules
                 return;
             }
             Assert.True(f.Refusal == null, row.Key + ": " + f.Refusal);
-            AuditResult audit = RuleAudit.Run(f, Launches);
-            Assert.Equal(Launches, audit.Launches.Count);
-            List<RuleBreak> broken = Situations.Judge(f, audit);
-            output.WriteLine(row.Key + " is " + Situations.Of(f, audit));
+            // Of a flight that leaves at every window the second ship and the last are held to the row as well.
+            var ships = new List<LoopFlight>();
+            if (recordedShip)
+                ships.Add(f);
+            for (int ship = 1; furtherShips && ship < f.Ships; ship += Math.Max(1, f.Ships - 2))
+                ships.Add(f.FurtherShip(ship));
+            Assert.NotEmpty(ships);
+            var worst = new SortedDictionary<LoopRule, RuleBreak>();
+            var answers = new SortedDictionary<OwnerAnswer, double>();
+            List<AuditLaunch> everyLaunch = null;
+            var tables = new System.Text.StringBuilder();
+            foreach (LoopFlight of in ships)
+            {
+                AuditResult audit = RuleAudit.Run(of, launches);
+                Assert.Equal(launches, audit.Launches.Count);
+                Assert.Equal(row.Situation, Situations.Of(of, audit));
+                if (f.Ships > 1 && everyLaunch == null)
+                    everyLaunch = f.LaunchesOfAllShips(audit.Launches.Max(l => l.EndUT - l.LaunchUT));
+                foreach (RuleBreak b in Situations.Judge(of, audit))
+                    if (!worst.TryGetValue(b.Rule, out RuleBreak had) || !(b.Size <= had.Size))
+                        worst[b.Rule] = b;
+                foreach (KeyValuePair<OwnerAnswer, double> b in OwnerAnswers.Judge(of, audit, everyLaunch))
+                    answers[b.Key] = answers.TryGetValue(b.Key, out double had) ? Math.Max(had, b.Value) : b.Value;
+                tables.Append(of.Name + "\n" + audit.Table() + "\n");
+            }
+            List<RuleBreak> broken = worst.Values.ToList();
+            output.WriteLine(row.Key + " with " + f.Ships + " ships");
             foreach (RuleBreak b in broken)
                 output.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0:G4} {1}", b.Size, b));
-            Assert.Equal(row.Situation, Situations.Of(f, audit));
             string against = row.Against(broken);
-            Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + audit.Table());
+            Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + tables);
+            string unanswered = OwnerAnswersToday.Against(row.Key, answers);
+            Assert.True(unanswered == null, row.Key + ": " + unanswered + "\n" + tables);
         }
 
         /// <summary>Whether the rules want a supply route of the flight: it takes cargo on at the space center, a station or a base,
@@ -170,32 +198,25 @@ namespace Parsek.Tests.LoopRules
     internal static class Owner
     {
         // Steps of docs/dev/plans/plan-one-launch-planner.md; 5.x is line x of its section 4.3.
-        internal const string S2 = "step 2", S5Waits = "step 5.1", S5Real = "step 5.2", S5Moon = "step 5.3", S5Laps = "step 5.4",
+        internal const string S5Waits = "step 5.1", S5Real = "step 5.2", S5Moon = "step 5.3", S5Laps = "step 5.4",
             S5FromMoon = "step 5.5", S5Stay = "step 5.6", S5Ground = "step 5.7", S5MoonToMoon = "step 5.9", S5Landing = "step 5.12", S6 = "step 6", S7 = "step 7";
 
         // Entries of docs/dev/todo-and-known-bugs.md.
         internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
 
-        // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
-        internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
+        // A flight with a moon after its first station, which nothing times.
+        internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
+        // The ship leaves a station whose orbit is not quite the recorded one, and nothing was recorded beside it.
+        internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";
+        // A last orbit tilted a hair is left at another place than recorded: up to 2.4 km beside it where the way down begins.
+        internal const string LandingStep = "LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP";
         // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
         // looped or route ship is hidden there. No bridge spans two recordings.
         internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";
-        // A next station is timed round one body alone; one round another body, or a later one, is flown to as recorded.
-        internal const string SecondStation = "ROUTE-LATER-STATIONS-NOT-TIMED";
-        // The launch moves by whole days of the pad's planet, and Moho's day is 14 Kerbin days: the start is up to half a day
-        // from the best one, and the departure is not turned either (launch-day).
-        internal const string SlowPlanet = "LOOP-LAUNCH-FROM-A-SLOW-PLANET";
+        // A next station is timed round one body alone; one round another body is flown to as recorded.
+        internal const string SecondStation = "ROUTE-NEXT-STATION-ROUND-ANOTHER-BODY";
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
-
-        // A docked base is a vessel to meet, and a vessel without an orbit is no station to time a launch by
-        // (MissionPeriodicity.ClassifyVesselOrbitalConstraint): the flight is refused whole (UnsupportedRendezvous), and the
-        // launch waits for neither the pad nor the moon, though both were found. The same flight without the dock is timed.
-        internal const string BaseNotTimed = "LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT";
-        // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
-        // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
-        internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
     }
 }

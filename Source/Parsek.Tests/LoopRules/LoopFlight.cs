@@ -29,6 +29,8 @@ namespace Parsek.Tests.LoopRules
         internal string Refusal;
         /// <summary>The live clock the loop is switched on at: the recording's own end.</summary>
         internal double NowUT;
+        /// <summary>How the ground of a body it lands on is timed: as the game builds every loop and route.</summary>
+        internal TransitedBodyRotationMode Mode = ParsekSettings.LandingBodyAlignmentMode;
 
         internal static void ResetProduct()
         {
@@ -58,6 +60,12 @@ namespace Parsek.Tests.LoopRules
             string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             Assert.True(Directory.Exists(dir), "fixture missing: " + fixture);
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
+            // Which half of an undock is the station is read from the parts (StationLeaveInversion).
+            foreach (RecordingTree tree in RecordingStore.CommittedTrees)
+            {
+                if (tree.BranchPoints.Exists(b => b.Type == BranchPointType.Undock))
+                    UndockStationHalfTests.LoadSnapshots(dir, tree);
+            }
             VesselNameStore.Load(FixtureCorpus.ScenarioNode(dir));
             world.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")));
             return FromStore(world, fixture, treePrefix);
@@ -122,7 +130,18 @@ namespace Parsek.Tests.LoopRules
             Route.LoopAnchorUT = NowUT;
             Route.Status = RouteStatus.Active;
             Mission = RouteBackingMission.BuildMission(Route, NowUT);
-            return Build();
+            Build();
+            // The first tick says from when the further ships of a flight between planets count.
+            bool ships;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = World.Bodies;
+            try { ships = Refusal == null && RouteOrchestrator.CountFurtherShips(Route, Unit, NowUT); }
+            finally { RouteOrchestrator.LoopUnitBodyInfoForTesting = prior; }
+            if (ships)
+            {
+                Mission = RouteBackingMission.BuildMission(Route, NowUT);
+                Build();
+            }
+            return this;
         }
 
         /// <summary>The same loop or route after the player saved at <paramref name="ut"/>, quit and loaded again: the mission or
@@ -133,7 +152,11 @@ namespace Parsek.Tests.LoopRules
             var again = new LoopFlight { World = World, Name = Name, Tree = Tree, Trees = Trees, Committed = Committed, NowUT = ut };
             if (Route != null)
             {
-                foreach (LaunchTable.Launch over in LaunchTable.First(Unit, 1000).TakeWhile(l => l.UT + Unit.SpanEndUT - Unit.SpanStartUT < ut))
+                double lasts = Unit.SpanEndUT - Unit.SpanStartUT;
+                List<LaunchTable.Launch> flown = LaunchTable.First(Unit, 4);
+                for (int n = 8; n < 1000 && flown.Count == n / 2 && flown[flown.Count - 1].UT + lasts < ut; n *= 2)
+                    flown = LaunchTable.First(Unit, n);
+                foreach (LaunchTable.Launch over in flown.TakeWhile(l => l.UT + lasts < ut))
                 {
                     Route.LastObservedLoopCycleIndex = over.Cycle;
                     foreach (RouteStop stop in Route.Stops)
@@ -154,28 +177,94 @@ namespace Parsek.Tests.LoopRules
                 again.Mission = Mission.Load(node);
             }
             ForgetBuilds();
+            MissionLoopUnitBuilder.ForgetToursForTesting();
             World.TellStationsAnewAt(ut);
             if (again.Route != null)
                 again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
             return again.Build();
         }
 
-        private static void ForgetBuilds()
+        internal static void ForgetBuilds()
         {
             ReaimPlaybackResolver.Shared.ResetForTesting();
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
-            MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
-        private LoopFlight Build()
+        // What the launches found for a tour do not say: the bodies they were found among. A search is seconds of work and
+        // finds the same launches again, so the tests of one flight share it, as the scenes of one game do.
+        private static string toursFoundIn;
+
+        private static void KeepToursOf(LoopWorld world)
         {
-            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
-            Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
+            if (toursFoundIn != world.Numbers)
+                MissionLoopUnitBuilder.ForgetToursForTesting();
+            toursFoundIn = world.Numbers;
+        }
+
+        /// <summary>The same loop or route after a change to its recordings.</summary>
+        internal LoopFlight Rebuild()
+        {
+            ForgetBuilds();
+            return Build();
+        }
+
+        /// <summary>The same loop built again at <paramref name="ut"/> in the same game, as when its station's orbit reads
+        /// differently.</summary>
+        internal LoopFlight BuildAgain(double ut)
+        {
+            NowUT = ut;
+            return Build();
+        }
+
+        /// <summary>Builds the unit again, with all the product keeps in a session.</summary>
+        internal LoopFlight Build()
+        {
+            World.BuildUT = NowUT;
+            KeepToursOf(World);
+            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
+            PlaybackRows.Publish(all.Ships?.Rows);
+            ships = null;
+            besideStations = all.BesideStations;
+            List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
+            Refusal = recorded.Count != 1 ? "the builder made " + recorded.Count + " loop units" : null;
             if (Refusal == null)
-                Unit = Units.UnitsByOwner.Values.Single();
+            {
+                SetUnit(recorded[0]);
+                all.Ships?.TryGet(Unit.OwnerIndex, out ships);
+            }
             return this;
+        }
+
+        private GhostPlaybackLogic.FlightShips ships;
+        private BesideStationPaths besideStations;
+
+        /// <summary>How many ships of the flight are under way at once, the recorded one's own among them.</summary>
+        internal int Ships => ships?.Count ?? 1;
+
+        internal GhostPlaybackLogic.FlightShips EveryShip => ships;
+
+        /// <summary>The first launches of all ships of the flight together, in the order they leave, each ending
+        /// <paramref name="takes"/> after it leaves.</summary>
+        internal List<AuditLaunch> LaunchesOfAllShips(double takes)
+            => Enumerable.Range(0, Ships + MatrixTests.Launches - 1)
+                .Select(n => ships.TryGetShip(n, out int ship, out long cycle) ? ships[ship].Launches.LaunchUT(cycle) : double.NaN)
+                .Where(ut => !double.IsNaN(ut)).Select(ut => new AuditLaunch { LaunchUT = ut, EndUT = ut + takes }).ToList();
+
+        /// <summary>Ship <paramref name="ship"/> of the flight (from 1) as a flight of its own, on the rows the scenes play it on
+        /// (<see cref="PlaybackRows"/>).</summary>
+        internal LoopFlight FurtherShip(int ship)
+        {
+            List<Recording> rows = PlaybackRows.All.ToList();
+            RecordingTree tree = Tree.ForShip(ship, r => rows.SingleOrDefault(x => x.RecordingId == ShipRowId.Of(r.RecordingId, ship)) ?? r.CreateShipRow(ship));
+            var of = new LoopFlight
+            {
+                World = World, Name = Name + " ship " + ship, Tree = tree, Committed = rows, NowUT = NowUT, Mission = Mission,
+                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations,
+            };
+            of.SetUnit(ships[ship]);
+            return of;
         }
 
         /// <summary>Plays another unit than the product's, to see what a wrong one looks like.</summary>
@@ -184,7 +273,7 @@ namespace Parsek.Tests.LoopRules
             Unit = unit;
             Units = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
-                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex)).WithBesideStations(besideStations);
         }
 
         internal MissionTrip Trip()

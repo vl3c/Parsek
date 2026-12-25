@@ -284,7 +284,8 @@ namespace Parsek
                 resolvedSectionIndex: -1,
                 resolvedRecordingId: recording.RecordingId,
                 isLiveVessel: true);
-            RecordLiveBoundAnchor(recording.RecordingId);
+            // Only the ghost of the ship that docks doubles the live vessel.
+            RecordLiveBoundAnchor(PlaybackRows.IdOnShipOf(recording.RecordingId, context.FocusRecordingId));
             LogLiveAnchorBindDecision(context, recording, ut, bound: true);
             return true;
         }
@@ -352,6 +353,20 @@ namespace Parsek
             }
 
             liveBoundAnchorRecIds.Add(recordingId);
+        }
+
+        /// <summary>True when a ghost bound <paramref name="recordingId"/> to its live vessel in this frame.</summary>
+        internal static bool IsLiveBoundThisFrame(string recordingId)
+            => !string.IsNullOrEmpty(recordingId) && liveBoundAnchorRecIds.Contains(recordingId)
+                && liveBoundAnchorFrame == ResolveLiveBindFrame();
+
+        /// <summary>Takes this frame's bind of <paramref name="recordingId"/> back: the ghost that asked is not drawn
+        /// beside the live vessel after all, so the recorded one is no double of it. Only for a caller that saw
+        /// <see cref="IsLiveBoundThisFrame"/> false before it asked, or another ghost's bind is lost.</summary>
+        internal static void TakeBackLiveBind(string recordingId)
+        {
+            if (IsLiveBoundThisFrame(recordingId))
+                liveBoundAnchorRecIds.Remove(recordingId);
         }
 
         /// <summary>
@@ -441,23 +456,24 @@ namespace Parsek
             focus = null;
             if (string.IsNullOrWhiteSpace(context.FocusRecordingId))
                 return false;
+            string focusId = ShipRowId.Recorded(context.FocusRecordingId);
 
             if (context.ProvisionalRecordings != null
-                && context.ProvisionalRecordings.TryGetValue(context.FocusRecordingId, out focus)
+                && context.ProvisionalRecordings.TryGetValue(focusId, out focus)
                 && focus != null)
             {
                 return true;
             }
 
             if (context.FocusTree?.Recordings != null
-                && context.FocusTree.Recordings.TryGetValue(context.FocusRecordingId, out focus)
+                && context.FocusTree.Recordings.TryGetValue(focusId, out focus)
                 && focus != null)
             {
                 return true;
             }
 
             if (context.PendingTree?.Recordings != null
-                && context.PendingTree.Recordings.TryGetValue(context.FocusRecordingId, out focus)
+                && context.PendingTree.Recordings.TryGetValue(focusId, out focus)
                 && focus != null)
             {
                 return true;
@@ -1947,11 +1963,11 @@ namespace Parsek
 
             Vector3d worldPos = Vector3d.Lerp(beforeWorld, afterWorld, t);
             // The curve the anchor's own ghost is drawn on for the same pair.
-            if (coastScope.IsCoast && context.CoastArcBodies != null
+            if (coastScope.HasCurve && context.CoastArcBodies != null
                 && context.CoastArcBodies(before.bodyName, out CoastArcBody coastBody)
-                && CoastArc.IsCoastPair(coastScope, cachedIndex, before, after, beforeWorld, afterWorld,
-                    coastBody, context.AbsoluteWorldPositionResolver, out _)
-                && CoastArc.TryEvaluate(beforeWorld, afterWorld, after.ut - before.ut, t, coastBody,
+                && CoastArc.IsCurvedPair(coastScope, cachedIndex, before, after, beforeWorld, afterWorld,
+                    coastBody, context.AbsoluteWorldPositionResolver, out CoastArcKick kick, out _)
+                && CoastArc.TryEvaluate(beforeWorld, afterWorld, after.ut - before.ut, t, coastBody, kick,
                     out Vector3d arcPosition))
                 worldPos = arcPosition;
 

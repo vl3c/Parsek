@@ -12,8 +12,8 @@ namespace Parsek.InGameTests
     /// <para>The cell re-derives the intensity the engine aims at from the ghost's own
     /// interpolated body, altitude and surface velocity through the same stock atmosphere calls
     /// and <see cref="GhostVisualBuilder.ComputeReentryIntensity"/> the engine uses. A sample is
-    /// HOT when that raw intensity is at least <see cref="HotRawIntensity"/> and FX are not
-    /// warp-suppressed; a hot sample is LIT when the ghost's reentry FX exist and their smoothed
+    /// HOT when that raw intensity is at least <see cref="HotRawIntensity"/> and its FX are not
+    /// suppressed (by warp, or by distance on a ghost nobody watches); a hot sample is LIT when the ghost's reentry FX exist and their smoothed
     /// intensity is above zero. The engine smooths at
     /// <see cref="GhostVisualBuilder.ReentrySmoothingRate"/> per second, so a ghost that has
     /// just turned hot is not yet lit: a defect is a ghost hot and unlit for
@@ -38,8 +38,8 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>A hot sample: the engine should be drawing reentry FX for it.</summary>
-        internal static bool IsHot(float rawIntensity, bool fxSuppressedByWarp)
-            => !fxSuppressedByWarp && !float.IsNaN(rawIntensity) && rawIntensity >= HotRawIntensity;
+        internal static bool IsHot(float rawIntensity, bool fxSuppressed)
+            => !fxSuppressed && !float.IsNaN(rawIntensity) && rawIntensity >= HotRawIntensity;
 
         /// <summary>A lit sample: the FX exist and the engine drove them above zero.</summary>
         internal static bool IsLit(bool fxBuilt, float lastIntensity)

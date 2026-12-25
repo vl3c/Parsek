@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Logistics;
+using Parsek.MapRender;
 using Parsek.Tests.LoopRules;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
@@ -22,6 +23,8 @@ namespace Parsek.Tests
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly List<string> lines = new List<string>();
+        private readonly Dictionary<string, Action<RouteLaneDryFlight>> moments = new Dictionary<string, Action<RouteLaneDryFlight>>();
+        private string stops = "";
 
         public RouteTimelineLaneTests()
         {
@@ -142,19 +145,28 @@ namespace Parsek.Tests
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
                 LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
-                drawn.NowUT = m.SwitchOnUT;
+                drawn.Mode = ParsekSettings.LandingBodyAlignmentMode;
+                double boot = late ? 180.0 : 60.0;
+                drawn.NowUT = m.SwitchOnUT - 5.0 + boot; // when the steps make the route: a launch before it is not the route's
                 drawn = drawn.AsRoute();
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
                 List<string> plans = lines.ToList();
-                AuditResult seen = RuleAudit.Run(drawn, 3);
+                AuditResult seen = RuleAudit.Run(drawn, 2); // no lane stays for a third launch
                 var probe = new ReplayProbe(drawn);
                 lines.Clear();
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
+                Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForTesting(); // a window the audit solved says its lines no more
 
-                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = late ? 180.0 : 60.0, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, Moments = moments, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
+                if (drawn.Ships > 1)
+                    dry.Drawn = new RouteShipsLaneScene(m, lines);
+                if (drawn.Ships > 1 || moments.Count > 0)
+                    dry.Env.Vessels = new Logistics.RouteFillUntilFullTests.World();
+                Assert.All(Regex.Matches(spec, @"\[\[fixture\.liveState\]\]\npid = (\d+)\n").Cast<Match>(),
+                    p => Assert.Contains(m.FlightState.GetNodes("VESSEL"), v => v.GetValue("persistentId") == p.Groups[1].Value));
                 foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
                 {
                     uint pid = uint.Parse(v.GetValue("persistentId"), IC);
@@ -172,13 +184,27 @@ namespace Parsek.Tests
                 List<AuditRow> docks = seen.Of(LoopEventKind.Dock).ToList();
                 List<double> events = seen.Rows.Select(r => r.LiveUT).Where(ut => !double.IsNaN(ut)).ToList();
                 dry.Near = ut => events.Any(e => Math.Abs(e - ut) < 60.0) ? ShipsNear(m.World, probe, m.Committed, dry.Loaded, ut) : Enumerable.Empty<string>();
+                dry.Census = ut =>
+                {
+                    List<FlightGhostCensusRow> rows = ReplayLaneModel.RowsAt(drawn.Unit, m.Committed, ut);
+                    return FlightGhostCensus.FormatLine(ut, 1f, rows, FlightGhostCensus.FormatRows(rows), false);
+                };
                 dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
                     && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
-                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => "dock reached: member=#" + d.Event.Member.ToString(IC) + " \"ship\" cycle="
-                        + d.Launch.ToString(IC) + " mode=" + drawn.Unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT=" + d.Event.UT.ToString("F2", IC)
-                        + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
+                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit));
+                GhostPlaybackLogic.LoopUnitSet live = null;
+                dry.Frame = ut =>
+                {
+                    if (dry.Drawn == null && RouteStore.CommittedRoutes.Count > 0 && RouteStatusPolicy.GhostDriving(RouteStore.CommittedRoutes[0].Status))
+                        live = MissionLoopUnitBuilder.ResolveLiveUnits("Flight", drawn.Units, live, ut);
+                };
+                m.Show(drawn.Unit);
+                SeamCrossingTracker census = m.NewCensus();
+                dry.Crossed = ut => m.ObserveAt(census, ut).Select(c => SeamCrossingTracker.FormatCrossing(c));
                 dry.Env.Install();
+                if (drawn.Route.Stops.Count > 1) dry.Env.InstallEveryStop();
                 dry.Fly(steps);
+                stops = dry.Drawn?.Where(RouteStore.CommittedRoutes[0], 4) ?? "";
                 return string.Join("\n", lines) + "\n";
             }
         }
@@ -201,7 +227,7 @@ namespace Parsek.Tests
 
         private string FlyBetweenPlanets(List<ReplayLaneSpecTests.Step> steps, bool late)
         {
-            using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002"))
+            using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002", gameSun: true))
             {
                 ConfigNode held = FixtureCorpus.ScenarioNode(System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "interbody-route-recorded"));
                 StationLockMemo.ResetForTesting();
@@ -217,44 +243,54 @@ namespace Parsek.Tests
                 dry.Env.Install();
                 lines.Clear(); // what reading the fixture wrote
                 dry.Fly(steps);
-                // The window planner's own diagnostics are half the log, and no route pattern reads them.
-                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission)"))) + "\n";
+                // The window planner's own diagnostics and the chain bases of a Mun route's 320 runs are half the log,
+                // and no route pattern reads them.
+                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission|Route\] (?:Route ladder base|PartnerGate):)"))) + "\n";
             }
         }
 
-        // The route's ships within the trace's reach of the live station at an instant: each drawn on its orbit or, where it was
-        // recorded over the ground, turned back with it as the flight scene turns it (LoopTurnBackBodies.IsOrbitOnly).
+        // The Duna route's ships within the trace's reach of its live station at an instant.
         private static IEnumerable<string> ShipsNearTheStation(ReplayLaneModel m, double ut)
         {
             Route route = RouteStore.CommittedRoutes.Single(x => x.Stops[0].Endpoint.VesselPersistentId == DunaStation);
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(RouteBackingMission.BuildMission(route, ut), RecordingStore.CommittedTrees.ToList(),
                 m.Committed, 30.0, m.World.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
-            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double head, out _))
-                yield break;
-            LoopTurnBackBodies bodies = GhostPlaybackLogic.BuildLoopTurnBackBodies(unit.MemberIndices, m.Committed);
-            TrajectoryMath.BoundaryFrame.BodyRotation duna = ((IStationGeometrySource)m.World.Bodies).BodyRotationOf("Duna").Value;
-            StationLiveOrbit live = ((IStationGeometrySource)m.World.Bodies).ReadStationOrbit(DunaStation, null);
-            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, live.BodyGravParameter,
-                out BallisticExtrapolator.TwoBodyOrbit orbit));
-            Vector3d station = orbit.GetPositionAtUT(ut);
-            foreach (Recording rec in unit.MemberIndices.Select(i => m.Committed[i]))
+            var set = new GhostPlaybackLogic.LoopUnitSet(new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+            return ShipsNear(m.World, new ReplayProbe(m.World, set, m.Committed), m.Committed, DunaStation, ut).ToList();
+        }
+
+        // A lane makes its route only of a flight nobody can fly again (IR-17's first flight, 2026-12-24_1042): when the save's
+        // flight has an open rewind point, a SealSlot step comes first.
+        [Fact]
+        public void EveryLaneThatMakesARouteOfASavedFlight_MakesItOfASealedOne()
+        {
+            var open = new List<string>();
+            int read = 0;
+            foreach (string file in System.IO.Directory.GetFiles(System.IO.Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml"))
             {
-                TrackSection section = rec.TrackSections.FirstOrDefault(x => x.startUT <= head && head < x.endUT);
-                if (section.referenceFrame != ReferenceFrame.Absolute || section.frames == null)
-                    continue;
-                int at = section.frames.FindLastIndex(x => x.ut <= head);
-                if (at < 0 || at + 1 >= section.frames.Count || section.frames[at].bodyName != "Duna")
-                    continue;
-                TrajectoryPoint a = section.frames[at], b = section.frames[at + 1];
-                double w = (head - a.ut) / (b.ut - a.ut), lat = (a.latitude + w * (b.latitude - a.latitude)) * Math.PI / 180.0,
-                    lon = (a.longitude + w * (b.longitude - a.longitude)
-                        + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(duna, bodies.IsOrbitOnly("Duna") ? head : ut)) * Math.PI / 180.0,
-                    radius = duna.Radius + a.altitude + w * (b.altitude - a.altitude);
-                Vector3d gap = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat)) * radius - station;
-                if (gap.magnitude <= GhostNearVesselTrace.MaxDistanceMeters
-                    && GhostNearVesselTrace.TrySplit(gap, station, orbit.GetPositionAtUT(ut + 0.5) - orbit.GetPositionAtUT(ut - 0.5), out double radial, out double along, out double cross))
-                    yield return GhostNearVesselTrace.FormatLine(rec.RecordingId, DunaStation, false, ut, 1, radial, along, cross);
+                string spec = SourceTextCache.ReadAllText(file).Replace("\r\n", "\n");
+                List<ReplayLaneSpecTests.Step> steps = ReplayLaneSpecTests.Steps(spec);
+                string save = System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(),
+                    Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value);
+                for (int i = 0; i < steps.Count; i++)
+                {
+                    if (steps[i].Cmd != "RouteCommand" || !steps[i].Args.TryGetValue("action", out string action) || action != "create"
+                        || !steps[i].Args.TryGetValue("tree", out string id))
+                        continue;
+                    ConfigNode scenario = FixtureCorpus.ScenarioNode(save);
+                    ConfigNode node = scenario?.GetNodes("RECORDING_TREE").FirstOrDefault(t => t.GetValue("id") == id && t.GetValue("isActive") != "True");
+                    if (node == null) continue; // the lane flies it, or its preset writes it
+                    read++;
+                    List<RecordingSupersedeRelation> supersedes = scenario.GetNodes("RECORDING_SUPERSEDES").SelectMany(l => l.GetNodes("ENTRY"))
+                        .Select(RecordingSupersedeRelation.LoadFrom).ToList();
+                    if (!RouteCandidateFinder.IsTreeFullySealed(RecordingTree.Load(node), supersedes)
+                        && !steps.Take(i).Any(s => s.Cmd == "SealSlot" && (s.Args.ContainsKey("rp") || s.Args["tree"] == id)))
+                        open.Add(System.IO.Path.GetFileName(file));
+                }
             }
+            Assert.True(read >= 40, "read " + read.ToString(IC));
+            Assert.True(open.Count == 0, "no SealSlot before the route is made: " + string.Join(", ", open));
         }
 
         // Late: the scene loads and the walk to the pad take far longer than on the flights measured so far.
@@ -275,6 +311,40 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("OPM-13-zore-stations-supply-route.toml", false)]
+        [InlineData("OPM-13-zore-stations-supply-route.toml", true)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", false)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", true)]
+        [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
+        [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
+        [InlineData("FFL-24-forged-duna-base-route.toml", false)]
+        [InlineData("FFL-24-forged-duna-base-route.toml", true)]
+        [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
+        [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
+        [InlineData("FFL-38-ground-station-duna-station-route.toml", false)]
+        [InlineData("FFL-38-ground-station-duna-station-route.toml", true)]
+        [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", false)]
+        [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", true)]
+        [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", false)]
+        [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
+        [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]
+        [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", true)]
+        [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", false)]
+        [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", true)]
+        [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
+        [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
+        [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
+        [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
+        [InlineData("FFL-50-jool-route-two-ships-under-way.toml", false)]
+        [InlineData("FFL-50-jool-route-two-ships-under-way.toml", true)]
+        [InlineData("FFL-51-jool-route-third-ship-stays-home.toml", false)]
+        [InlineData("FFL-51-jool-route-third-ship-stays-home.toml", true)]
+        [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", false)]
+        [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", true)]
+        [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", false)]
+        [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", true)]
+        [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", false)]
+        [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -298,7 +368,9 @@ namespace Parsek.Tests
                 }
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
-                string many = new[] { "GhostNearVessel", "BLOCKED kind=WaitingForPartner" }.FirstOrDefault(p.Contains); // written over and over
+                // Written over and over; the plan of a flight with several ships by the route's clock and by the scene.
+                string many = new[] { "GhostNearVessel", "GhostCensus", "BLOCKED kind=WaitingForPartner", " flies ships=" }
+                    .Concat(all.Contains(" flies ships=") ? new[] { "MissionLoopUnit: mission=", "ground launch " } : new string[0]).FirstOrDefault(p.Contains);
                 string rest = many != null ? Regex.Replace(all, "[^\n]*" + many + "[^\n]*\n", "") : all.Remove(from, to - from);
                 if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }
@@ -306,26 +378,123 @@ namespace Parsek.Tests
             // Every delivery on the timeline that holds, made twice, must red the lane.
             int back = !steps.Any(s => s.Cmd.StartsWith("InvokeRewind", StringComparison.Ordinal)) ? 0 : all.LastIndexOf("name='" + RouteStore.CommittedRoutes[0].Name + "' status=Active completed=1 skipped=0", StringComparison.Ordinal);
             Assert.True(back >= 0);
-            foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* FIRED full cycle [^\n]*\n"))
+            foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* (?:FIRED full cycle|last dock reached) [^\n]*\n"))
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
-            Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
-                "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
+            Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + stops + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
+                "MISSIONMARK|FIRED|last dock reached|dispatch fired|listhandles|expect res|ladder base|go-back|rewind|Delivery write|LaunchCheck|LoopRoute[(]multi|Loop units live| tour=|launch worked out|\\[StationApproach\\]|station approach plan|not timed past"))));
         }
 
-        // todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN, pinned as it is: each press of "every N loops" on the running Mun route
-        // delivers one run more within a tick, with no ship at the station. The Duna route does not. The fix turns this round:
-        // `extra` is 0 on every row.
-        [Theory]
-        [InlineData("Mun", new[] { 2 }, 1)]
-        [InlineData("Mun", new[] { 8 }, 1)]
-        [InlineData("Mun", new[] { 2, 1 }, 2)]
-        [InlineData("Duna", new[] { 2 }, 0)]
-        [InlineData("Duna", new[] { 2, 1, 2, 1 }, 0)]
-        public void ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress(string where, int[] presses, int extra)
+        private const uint StartStation = 2710512000u, FarStation = 2710513000u;
+
+        // A route made of a flight between two stations nobody recorded, and the steps after it is on: a UT to jump to,
+        // one with a plus to wait for, or one of the moments.
+        private void FlyBetweenStations(string flight, double atTheFarStation, params string[] steps)
         {
-            // Hours after the first dock, with days to go to the next one.
+            string preset = "forged-" + flight, tree;
+            int recordings;
+            double onUT;
+            using (var m = new ReplayLaneModel("pad-runway-pair", null, double.NaN, preset))
+            {
+                tree = m.Tree.Id;
+                recordings = m.Committed.Count;
+                onUT = m.SwitchOnUT;
+            }
+            string n = recordings.ToString(IC);
+            string Line(string cmd, string args) => "  { cmd = \"" + cmd + "\", args = { " + args + " }, expect = \"OK\" },\n";
+            Fly("injectedRecordings = \"" + preset + "\"\nsaveTemplate = \"fixtures/saves/pad-runway-pair\"\n[[fixture.liveState]]\npid = " + FarStation.ToString(IC)
+                + "\nresources = { LiquidFuel = 700 }\ncount = { min = " + n + ", max = " + n + " }\n[driver]\nkind = \"seam\"\nsteps = [\n"
+                + Line("LoadGame", "save = \"x\", name = \"persistent\"")
+                + Line("ReadVesselResources", "pid = \"" + FarStation.ToString(IC) + "\", resources = \"LiquidFuel\", expect = \"LiquidFuel:" + atTheFarStation.ToString("R", IC) + "\", tolerance = \"0.01\"")
+                + Line("RouteCommand", "action = \"create\", tree = \"" + tree + "\", name = \"Test Run\"")
+                + Line("RouteCommand", "action = \"activate\", route = \"Test Run\"") + Line("WarpToUT", "ut = \"" + (onUT + 100.0).ToString("R", IC) + "\", maxRate = \"1\"")
+                + string.Concat(steps.Select(s => s[0] == '+' ? Line("WarpToUT", "ut = \"" + s.Substring(1) + "\", maxRate = \"1\"")
+                    : char.IsDigit(s[0]) ? Line("TimeJump", "ut = \"" + s + "\"") : Line("Do", "name = \"" + s + "\""))) + "]\n", false, false);
+        }
+
+        private string Story() => stops + string.Join("\n", lines.Where(l => Regex.IsMatch(l, "FIRED|LaunchCheck|HELD|BLOCKED|keeps the clock")));
+
+        // The numbers of the runs that brought their cargo.
+        private int[] Brought(double firstUT, double stepUT) =>
+            Docks().Select(d => (int)Math.Round((double.Parse(d, IC) - firstUT) / stepUT)).ToArray();
+
+        // catches: a ship that stayed home drawn on its way, and bringing its cargo, because its start station is elsewhere on its
+        // orbit than when the launch was held and the launches are minutes away from where they were (they were matched by a minute).
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(90.0)]
+        [InlineData(-90.0)]
+        public void AShipThatStayedHome_IsNotDrawnAndBringsNothing_WhereverItsStartStationIsByThen(double degrees)
+        {
+            var drawn = new List<double>();
+            int looks = 0;
+            moments["drift"] = d => d.World.DriftStation(StartStation, degrees);
+            moments["room"] = d => d.Env.Hold(FarStation, 600.0);
+            moments["look"] = d =>
+            {
+                d.Drawn.Look(d.Now, "Flight");
+                drawn.AddRange(d.Drawn.LaunchesDrawn(d.Now));
+                looks++;
+            };
+            FlyBetweenStations("kerbin-station-jool-station", 700.0, "64934717", "+64934729", "look", "drift", "+64934829", "look", "room",
+                "70000000", "look", "77960000", "look", "88060000", "look", "98154000", "look", "108250000");
+            Assert.True(lines.Any(l => l.Contains("LaunchCheck") && l.Contains("loopCycle=2 HELD kind=DestinationFull")), Story());
+            Assert.Equal(6, looks);
+            Assert.True(!drawn.Any(ut => Math.Abs(ut - 64901909.7) < 1.0e6), string.Join(" ", drawn.Select(ut => ut.ToString("F0", IC))) + "\n" + Story());
+            Assert.Contains(drawn, ut => Math.Abs(ut - 74993217.1) < 5000.0);
+            Assert.True(Brought(77866791.2, 10093742.0).SequenceEqual(new[] { 0, 1, 3 }), Story());
+        }
+
+        // As above for a route that has one ship: its flight is over before the next window.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(90.0)]
+        [InlineData(-90.0)]
+        public void TheOnlyShipOfARoute_ThatStayedHome_BringsNothing_WhereverItsStartStationIsByThen(double degrees)
+        {
+            moments["drift"] = d => d.World.DriftStation(StartStation, degrees);
+            moments["room"] = d => d.Env.Hold(FarStation, 600.0);
+            FlyBetweenStations("kerbin-station-duna-station", 720.0, "24780000", "drift", "+24780100", "room", "30400000", "50100000");
+            Assert.True(lines.Any(l => l.Contains("LaunchCheck") && l.Contains("loopCycle=0 HELD kind=DestinationFull")), Story());
+            Assert.True(Brought(30341900.0, 19642957.0).SequenceEqual(new[] { 1 }), Story());
+        }
+
+        // catches: a dock ahead read as passed, and its run as lost, while the start station is off its orbit: the loop is
+        // timed without that station then, and its docks are weeks earlier.
+        [Theory]
+        [InlineData(false, "nothing", new[] { 0, 1 })]
+        [InlineData(true, "nothing", new[] { 0, 1 })]
+        [InlineData(true, "another flight is committed", new[] { 0, 1 })]
+        [InlineData(false, "every second window", new[] { 0 })]
+        [InlineData(true, "every second window", new[] { 0 })]
+        public void ADockAhead_IsNotLost_WhileTheStartStationIsOffItsOrbitForAMoment(bool pushed, string meanwhile, int[] brought)
+        {
+            moments["push"] = d => { if (pushed) d.World.PushStation(StartStation, 1.05); };
+            moments["meanwhile"] = d =>
+            {
+                if (meanwhile == "another flight is committed")
+                    RecordingStore.AddCommittedInternal(new Recording { RecordingId = "another", VesselName = "Another" });
+                else if (meanwhile == "every second window")
+                    RouteCadence.ApplyMultiplier(RouteStore.CommittedRoutes[0], 2, d.Now);
+            };
+            moments["back"] = d => { if (pushed) d.World.PushStation(StartStation, 1.0 / 1.05); };
+            FlyBetweenStations("kerbin-station-jool-station", 500.0, "76500000", "push", "+76500010", "meanwhile", "+76500020", "back", "+76500030", "78000000", "88060000");
+            Assert.Equal(pushed, lines.Any(l => l.Contains("keeps the clock it had: origin-endpoint-station-off-orbit")));
+            Assert.True(Brought(77866791.2, 10093742.0).SequenceEqual(brought), Story());
+        }
+
+        // catches: a press of "every N loops" on a running route paying its last run again, with no ship at the station
+        // (todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN).
+        [Theory]
+        [InlineData("Mun", new[] { 2 })]
+        [InlineData("Mun", new[] { 8 })]
+        [InlineData("Mun", new[] { 2, 1 })]
+        [InlineData("Duna", new[] { 2 })]
+        [InlineData("Duna", new[] { 2, 1, 2, 1 })]
+        public void ChangingEveryNLoopsOnARunningRoute_DeliversNothing(string where, int[] presses)
+        {
+            // Hours after the first dock, with a day and more to go to the next one.
             uint pid = where == "Mun" ? MunStation : DunaStation;
-            double at = where == "Mun" ? 96480000.0 : 111660000.0;
+            double at = where == "Mun" ? 87780000.0 : 111660000.0;
             string id = where == "Mun" ? "8f644e71b1164df3bb735330127d2ee7" : "71a983a16dc04d78bc2a2b90f1d184b0";
             ReplayLaneSpecTests.Step Do(string cmd, params string[] args)
             {
@@ -346,9 +515,64 @@ namespace Parsek.Tests
             }
             FlyBetweenPlanets(steps, false);
             string[] docks = Docks();
-            Assert.Equal(1 + extra, docks.Length);
-            Assert.All(docks, d => Assert.Equal(double.Parse(docks[0], IC), double.Parse(d, IC), 1));
-            Assert.Equal(1 + extra, lines.Count(l => l.Contains("Delivery write: ") && l.Contains("resource=LiquidFuel")));
+            Assert.Single(docks);
+            Assert.Equal(1, lines.Count(l => l.Contains("Delivery write: ") && l.Contains("resource=LiquidFuel")));
+        }
+
+        // catches: a press moving the ship that is on its way to the Mun, losing or repeating its cargo, or a next
+        // launch closer than N runs. The runs from launch to dock are those of an undisturbed route.
+        [Theory]
+        [InlineData(new[] { 8 })]
+        [InlineData(new[] { 2 })]
+        [InlineData(new[] { 5, 1 })]
+        [InlineData(new[] { 2, 3, 4 })]
+        public void ChangingEveryNLoopsWithAShipOnItsWayToTheMun_ItDocksWhenItWasDue(int[] presses)
+        {
+            const string id = "8f644e71b1164df3bb735330127d2ee7";
+            foreach (double beforeDock in new[] { 80000.0, 20000.0, -60.0 })
+                using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002"))
+                {
+                    lines.Clear();
+                    RouteStore.ResetForTesting();
+                    RouteEventLog.ResetForTesting();
+                    RouteOrchestrator.FreezeCatchUpClockForTesting();
+                    m.RouteUnit(id, m.SwitchOnUT, out Route route);
+                    var env = new RouteLaneCargo { Resource = "LiquidFuel" };
+                    env.Stage(MunStation, 0.0, 1.0e6);
+                    env.Install();
+                    route.Status = RouteStatus.Paused;
+                    if (RouteStore.CommittedRoutes.Count == 0) RouteStore.AddRoute(route);
+                    double onUT = m.SwitchOnUT;
+                    Assert.True(RouteOrchestrator.TryActivate(route, onUT));
+                    GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, onUT).Value;
+                    Assert.True(unit.Launches.IsListed);
+                    Assert.True(RouteLoopClock.TryGetDockInstant(unit, route.RecordedDockUT, 1, onUT, onUT + 1.0e8,
+                        out double dockUT, out _, out _));
+                    double launchUT = unit.Launches.LaunchUT(1), pressUT = dockUT - beforeDock;
+                    Assert.True(launchUT < pressUT);
+                    RouteOrchestrator.Tick(pressUT, env);
+                    Assert.True(RouteLoopClock.TryGetRouteLoopState(unit, pressUT, out double drawn, out _, out _));
+                    foreach (int n in presses)
+                    {
+                        Assert.True(RouteCadence.ApplyMultiplier(route, n, pressUT));
+                        Assert.Equal(n * route.RunSeconds, route.DispatchInterval, 2);
+                        GhostPlaybackLogic.LoopUnit moved = RouteOrchestrator.ResolveLoopUnit(route, pressUT).Value;
+                        Assert.True(RouteLoopClock.TryGetRouteLoopState(moved, pressUT, out double still, out _, out _));
+                        Assert.Equal(drawn, still, 1);
+                    }
+                    RouteOrchestrator.Tick(pressUT + 1.0, env);
+                    RouteOrchestrator.Tick(dockUT + 5.0, env);
+                    string[] docks = Docks();
+                    Assert.True(docks.Length == 2, string.Join(" ", docks));
+                    Assert.Equal(dockUT, double.Parse(docks[1], IC), 0);
+                    double undisturbedUT = unit.Launches.LaunchUT(2);
+                    double nextUT = RouteOrchestrator.ResolveLoopUnit(route, pressUT).Value.Launches.NextLaunchUT(launchUT + 10.0);
+                    Assert.True(nextUT - launchUT >= presses.Last() * route.RunSeconds - 1.0
+                        && nextUT - launchUT < presses.Last() * route.RunSeconds + 700000.0, (nextUT - launchUT).ToString("R", IC));
+                    Assert.True(presses.Last() != 1 || Math.Abs(nextUT - undisturbedUT) < 1.0);
+                    RouteOrchestrator.Tick(nextUT + (dockUT - launchUT) + 80000.0, env);
+                    Assert.Equal(3, Docks().Length);
+                }
         }
 
         [Theory]

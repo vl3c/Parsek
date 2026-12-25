@@ -33,6 +33,10 @@ namespace Parsek
             /// <see cref="UntilUT"/>, and far enough from the last earlier launch that one window never
             /// flies twice.</summary>
             internal double LaunchesFromUT { get; }
+
+            /// <summary><see cref="LoopUnit.WithRowsMoved"/>.</summary>
+            internal EarlierLoopRun WithRowsMoved(int by)
+                => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT);
         }
 
         /// <summary>
@@ -66,7 +70,7 @@ namespace Parsek
             {
                 EarlierLoopRun earlier = kv.Value.EarlierRun;
                 if (earlier != null && previous.UnitsByOwner.TryGetValue(kv.Key, out LoopUnit was)
-                    && was.EarlierRun == null
+                    && (was.EarlierRun == null || was.EarlierRun.UntilUT < earlier.UntilUT)
                     && was.PhaseAnchorUT == earlier.Unit.PhaseAnchorUT && was.CadenceSeconds == earlier.Unit.CadenceSeconds)
                     handedOver.AddRange(kv.Value.MemberIndices);
             }

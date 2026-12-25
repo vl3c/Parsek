@@ -4,6 +4,11 @@
 # which the `tests (xUnit)` CI job runs after the suite: a test over the budget
 # that is not listed here fails the job.
 #
+# Owner, 2026-12-24: the limit stays 10 s in the full run; a test over it that is
+# run again on its own may take up to 15 s on a slow machine; a test that cannot
+# be split may take up to 20 s, and that is what a pin here is for. A pin over
+# 20 s fails test_ci_test_timings.py.
+#
 # One test per line: its full display name as the xUnit results give it (a
 # Theory case carries its arguments, so each case is listed on its own), a TAB,
 # and the seconds it measured when it was pinned. The seconds are
@@ -27,5 +32,11 @@
 # a GitHub hosted runner) went the same day: the encounter test and the snapshot copies
 # got cheaper (todo SPLIT-RULE-V4-ENCOUNTER-COST).
 # 2026-12-24: a flight past Eve to Moho is searched over 20 years of launches for each of its rows.
-Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-kerbin-past-eve-moho", host: "pad-runway-pair", route: False)	19.5
-Parsek.Tests.LoopRules.ForgedMatrixTests.AFlight_BreaksOnlyTheRulesItsRowNames(key: "fits-no-rule loop kerbin-past-eve-moho")	13.2
+# 2026-12-24: flights that stay at Eve and Duna on the way: each row finds four or five launches, about 2.5 s a launch.
+Parsek.Tests.LoopRules.ForgedMatrixTests.AFlight_BreaksOnlyTheRulesItsRowNames(key: "fits-no-rule loop kerbin-eve-orbit-duna-ground-and"...)	19.1
+Parsek.Tests.LoopRules.TourReplayTests.EveryLaunch_KeepsTheRules(name: "kerbin-eve-orbit-duna-orbit-and-back")	16.3
+# 2026-12-24: the tests of one flight share its launches (LoopFlight.KeepToursOf), so in a run only the first of them
+# searches; which one that is depends on the shard, and on its own each of them does.
+Parsek.Tests.LoopRules.TourReplayTests.EveryLaunch_KeepsTheRules(name: "kerbin-past-eve-moho")	12.17
+Parsek.Tests.ReplayLaneSpecTests.ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-30-moho-eeloo-nineteen-ships.toml")	13.23
+Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-moho-eeloo-landing", host: "pad-runway-pair", route: False)	11.08

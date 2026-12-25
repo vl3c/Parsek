@@ -3,10 +3,10 @@
 Status: IN WORK. Paused by the owner 2026-12-16, resumed 2026-12-21. Built, with part parity lanes
 flown green on 2026-12-22 on the install `modded-parts`: rank 1 (TweakScale Rescaled), DMagic of
 rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 2026-12-20: its part
-lanes flew 2026-12-21, a recorded flight is owed. Owner's go of 2026-12-22: the rest of the list
+lanes flew 2026-12-21, a recorded flight flew 2026-12-25 (RCH-1). Owner's go of 2026-12-22: the rest of the list
 except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
 Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Owner's go of 2026-12-23 for rank 12, all three mods, built the same day
-(todo PROCEDURAL-PART-SUPPORT). Left: Textures Unlimited of rank 11. The ranking below is the owner's order of 2026-12-16 (13:46Z to
+(todo PROCEDURAL-PART-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, with Far Future Technologies: built 2026-12-24 (todo NERTEA-PARTS-2). Left: Textures Unlimited of rank 11. The ranking below is the owner's order of 2026-12-16 (13:46Z to
 13:56Z); the per-mod gaps of the rows not yet built are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
@@ -48,10 +48,13 @@ Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech 
 Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
 Science, Kerbal Planetary Base Systems, Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV,
 Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
-Firespitter, Interstellar Fuel Switch (the packs from TweakScale on part by part, not in a
-whole flight). Handled in
-code but not flown: RealChute landings of abandoned stages and the recording of RealChute
-canopies (rank 3, built 2026-12-20), the classic TweakScale, StageRecovery, Firefly.
+Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
+Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
+Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies
+and Universal Storage 2 (the packs from TweakScale on part by part, not in a whole flight). Also
+flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
+to PP-76). Handled in code but not flown: RealChute landings of abandoned stages (lane ASR-11), the
+classic TweakScale, StageRecovery.
 
 ## 3. The ranked list
 
@@ -61,9 +64,9 @@ Downloads are CKAN lifetime totals (section 6).
 | --- | --- | --- | --- | --- |
 | 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | DONE for Rescaled, flown 2026-12-22 (size on replays, plumes per version); the classic version is built the same way and not flown | Small |
 | 2 | KAS | 0.61M | DONE, checked in game 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves are not drawn on replays | Done; drawing the pipes and routes over a docked pipe are open ideas |
-| 3 | RealChute | 0.99M | DONE, flown 2026-12-21, lanes PP-16 and PP-17 (canopies replay per canopy, case size, VAB looks); an open canopy sits a little off its lines (todo REALCHUTE-OPEN-CANOPY-PARITY) | Small |
+| 3 | RealChute | 0.99M | DONE, flown 2026-12-21, lanes PP-16 and PP-17 (canopies replay per canopy, case size, VAB looks); an open canopy of RealChute's own parts can be up to 10% longer or shorter than the real one, which RealChute itself varies per flight | Small |
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic DONE, flown 2026-12-22; Station Science checked 2026-12-23, nothing to fix: its parts have no deploy to replay and its science reaches the timeline | Small to medium |
-| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | DONE, flown 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); gaps in the compatibility notes | Medium |
+| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | DONE for Near Future, Station Parts Expansion Redux and SystemHeat, flown 2026-12-22; Kerbal Atomics (0.94M), Cryo Engines (0.84M) and Cryo Tanks (0.72M) on the install `modded-nertea` since 2026-12-24, lanes PP-53 to PP-56 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); gaps in the compatibility notes | Medium |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | DONE, flown 2026-12-23, lanes PP-30 to PP-35 (adjustable fairings, shrouds and scuppers, nozzle extensions, propellers, legs and doors with their own modules); gaps in the compatibility notes | Medium: most packs also bring modules of their own |
 | 7 | Kerbal Planetary Base Systems | 0.95M | DONE, flown 2026-12-22, lanes PP-28 and PP-29 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
@@ -97,7 +100,7 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    `ModuleAnimateGeneric`), so replays never unfold them. Science paid through KSP's normal
    path should already reach the timeline; a unit test per mod confirms it. DMagic built
    2026-12-22 (todo DMAGIC-SCIENCE-REPLAY): its modules are rows of `ModPartModuleTable`; its
-   asteroid science correction is booked but owned by no flight (todo
+   asteroid science correction goes with the science it corrects since 2026-12-24 (todo
    DMAGIC-ASTEROID-CORRECTION-UNTAGGED). Station Science checked 2026-12-23: its labs and
    experiments have no deploy animation, its lights are stock modules, and its science takes
    KSP's normal path (unit test `StationScienceResults_CreditWhatStockAdded`). Nothing to build.
@@ -181,3 +184,46 @@ https://github.com/KSP-CKAN/CKAN-meta/blob/master/download_counts.json . They ar
 totals, so older mods rank higher than their current use. A library installed as a dependency
 (Firespitter, Interstellar Fuel Switch, Community Resource Pack) counts every mod that needs
 it, and manual installs from SpaceDock or CurseForge are not counted.
+
+## 8. Popular mods on none of the three lists (2026-12-24)
+
+Found while checking the README against CKAN's download totals of 2026-12-24. No test install has them
+and none was tried; the last column is a guess from what each mod does, not a reading of its code. Not
+ranked. Far Future Technologies has its own section below.
+
+Owner, 2026-12-24: start work on the two rows of part packs and parts with modules of their own, and on
+Far Future Technologies, Kerbal Atomics, Cryo Engines and Cryo Tanks. Trajectories, Chatterer, PlanetShine
+and Lonapse are supported: the owner plays with them and tested them in game (README). Everything else on
+the three lists waits for a later version, except Minor Planets Expansion (planet plan, rank 1), which was
+started the same day and is done (2026-12-25). Trajectories is off while a replay is watched (TRJ-1).
+Firespitter's own flaps, slats, air brake and tilting engines move on replays (todo FIRESPITTER-WINGS).
+
+| Mods | CKAN downloads | Guess |
+| --- | --- | --- |
+| Kerbal Engineer Redux, Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays, sound and cabins: probably nothing to build, one check together |
+| B9 Aerospace, SXT Continued, Ven's Stock Revamp | 0.53M to 1.19M | BUILT 2026-12-24 (todo B9-SXT-VEN-PARTS, install `modded-b9aero`, lanes PP-58 to PP-61; what replays and the gaps: compatibility notes, "B9 Aerospace, SXT Continued and Ven's Stock Revamp") |
+| HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
+| USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
+| Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
+| RealPlume | 1.10M | SmokeScreen plumes on replays: to measure |
+| RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
+
+Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
+that reading, except that its "Switch to Target" button skips Parsek's switch rules (todo
+KER-SWITCH-TO-TARGET-SKIPS-GATES). It was not tried in game.
+
+### Far Future Technologies (Nertea)
+
+Added 2026-12-24 after the owner asked about Nertea's mods; built the same day with Kerbal Atomics, Cryo
+Engines and Cryo Tanks (todo NERTEA-PARTS-2, install `modded-nertea`, lanes PP-53 to PP-56). 0.36M CKAN
+downloads (its companion SpaceDust 0.38M).
+
+- **What it is.** Engines for travel between planets: exotic fission, thermal and pulsed fusion,
+  antimatter-catalysed and torch drives, with their tanks and reactors.
+- **What replays.** Its own modules, SpaceDust's, and the known gaps are in the compatibility notes, "Far
+  Future Technologies and SpaceDust". The other three packs bring no module Parsek did not cover.
+- **Beyond looks, not read.** Long burns: thrust during time warp is not recorded while a ship is on rails
+  (planet plan, rank 9), if the mod or a companion adds it. Antimatter tanks that leak or explode.
+
+Not approved by the owner: one whole recorded and replayed mission with a Near Future ship, which no lane
+has flown.

@@ -279,7 +279,7 @@ namespace Parsek
             }
 
             // Also with nothing to pose (an info that holds a panel's break subtree alone, its clip
-            // moving nothing): tracking starts by it, IsDeployablePoseFullyDeployedForPart.
+            // moving nothing): tracking starts by it, IsDeployablePoseFullyDeployedForTracker.
             info.deployFraction = fraction;
             if (applied)
             {
@@ -680,7 +680,7 @@ namespace Parsek
             float startFraction = info.transitionActive
                 ? ComputeDeployableTransitionFraction(
                     evt.ut, info.transitionStartUT, info.transitionStartFraction,
-                    info.transitionTargetFraction, info.clipLengthSeconds, out _)
+                    info.transitionTargetFraction, MotionClipSeconds(info), out _)
                 : info.deployFraction;
 
             info.transitionActive = true;
@@ -1212,7 +1212,7 @@ namespace Parsek
         /// playback, with the shader property its owner drives: light lens
         /// (<c>_EmissiveColor</c>) and flare (<c>_TintColor</c>), colour-changer materials
         /// (their <c>shaderProperty</c>), a nozzle glow's when it is a colour curve on materials
-        /// of its own, and the colours a deployable's clip drives. The reentry glow reuses these instead of re-cloning
+        /// of its own, the colours a deployable's clip drives and those a pulse engine drives. The reentry glow reuses these instead of re-cloning
         /// them (<see cref="GhostVisualBuilder.DecideReentryGlowMaterial"/>). Other HeatGhostInfo
         /// materials are not listed: the glow skips heat-managed parts outright.
         /// </summary>
@@ -1280,7 +1280,24 @@ namespace Parsek
                     if (m != null && !owned.ContainsKey(m))
                         owned[m] = modClips[c].colors[i].property;
                 }
+            List<GhostPulseEngine> pulses = state.waterfallPlumes?.pulses;
+            for (int p = 0; pulses != null && p < pulses.Count; p++)
+            {
+                AddOwned(owned, pulses[p].emissive);
+                for (int e = 0; e < pulses[p].effects.Count; e++)
+                    for (int c = 0; c < pulses[p].effects[e].colors.Count; c++)
+                        AddOwned(owned, pulses[p].effects[e].colors[c]);
+            }
             return owned;
+        }
+
+        private static void AddOwned(Dictionary<Material, string> owned, GhostAnimatedColor animated)
+        {
+            for (int i = 0; animated != null && i < animated.colors.Count; i++)
+            {
+                Material m = animated.colors[i].material;
+                if (m != null && !owned.ContainsKey(m)) owned[m] = animated.colors[i].property;
+            }
         }
 
         private static void AddOwned(Dictionary<Material, string> owned, List<Material> materials, string property)

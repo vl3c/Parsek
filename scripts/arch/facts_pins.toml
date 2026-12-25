@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-24
+# Pinned from Parsek.dll 2026-12-25
 
 [crossTypeStaticWrites]
 bound = 56
@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 398
+bound = 397
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -292,7 +292,6 @@ keys = [
     "Parsek.MilestoneStore::SaveMilestoneFile()",
     "Parsek.MissionGroupLink::IsMissionRootGroup(string)",
     "Parsek.MissionPeriodicity::NextJointNearCoincidenceUT(float64,float64,float64,System.Collections.Generic.IReadOnlyList`1<float64>,System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64&,bool&)",
-    "Parsek.MissionRelaunchSchedule::get_HasPhasingKnob()",
     "Parsek.MissionRelaunchSchedule::get_LadderProbeCount()",
     "Parsek.MissionRelaunchSchedule::get_LadderResolvedCount()",
     "Parsek.MissionStructureListBuilder::SubjectSituationText(string)",
@@ -349,7 +348,6 @@ keys = [
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Reaim.TourLaunches::get_Item(int32)",
     "Parsek.Reaim.TourPath::TryGetTurnAt(float64,Parsek.TrajectoryMath/AxisTurn&)",
-    "Parsek.Reaim.TourSearch::get_Aimer()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
     "Parsek.Recording::CapturePreReFlyAnchorTrajectory(string)",
     "Parsek.RecordingEndpointResolver::GetPreferredEndpointBodyName(Parsek.Recording)",
@@ -458,6 +456,7 @@ keys = [
     "Parsek.UnfinishedFlightClassifier::Qualifies(Parsek.Recording,Parsek.ChildSlot,Parsek.RewindPoint)",
     "Parsek.UnfinishedFlightClassifier::ResolveSlotListIndexForRecording(Parsek.RewindPoint,Parsek.Recording)",
     "Parsek.UnrecordedDepartures::ShouldRecord(uint32,string,string,bool,bool,bool,bool)",
+    "Parsek.UvLambert::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.VesselGhoster::get_GhostedCount()",
     "Parsek.VesselNameStore::TryGetDockAbsorb(uint32,Parsek.DockAbsorbRow&)",
     "Parsek.VesselNameStore::get_DockAbsorbCount()",
@@ -489,6 +488,7 @@ keys = [
     "Parsek.GameAction::SerializeInto",
     "Parsek.GameActionDisplay::GetDescriptionCore",
     "Parsek.GameStateEventDisplay::GetDisplayDescription",
+    "Parsek.GhostAeroFxRenderer::DriveFrame",
     "Parsek.GhostPlaybackEngine::LogUnitTransitionIfChanged",
     "Parsek.GhostPlaybackEngine::TryUpdateLoopSyncedDebris",
     "Parsek.GhostPlaybackEngine::UpdatePlaybackEntry",
@@ -498,6 +498,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
     "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
+    "Parsek.GhostVisualBuilder::TryBuildDeployableInfo",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",
     "Parsek.IncompleteBallisticSceneExitFinalizer::TryCompleteFinalizationFromPatchedSnapshot",
@@ -509,6 +510,7 @@ keys = [
     "Parsek.Logistics.RouteBuilder::BuildRoute",
     "Parsek.Logistics.RouteCodec::DeserializeFrom",
     "Parsek.Logistics.RouteCodec::SerializeInto",
+    "Parsek.Logistics.RouteLoadReconcile::RestoreLoopPositionFromSave",
     "Parsek.Logistics.RouteTrimRefusals::AnalysisSentence",
     "Parsek.MapRender.RenderCompositionManifest::WriteObserved",
     "Parsek.MapRenderProbe::Sample",
@@ -517,26 +519,29 @@ keys = [
     "Parsek.MissionLoopUnitBuilder::TimeByBothStations",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit",
     "Parsek.MissionPeriodicity::ExtractConstraints",
-    "Parsek.MoonBends::Aimed",
     "Parsek.ParsekFlight::ApplyCapturedLogisticsMetadataToRecording",
     "Parsek.ParsekFlight::FinalizeIndividualRecording",
     "Parsek.ParsekFlight::OnVesselSwitchComplete",
     "Parsek.ParsekFlightGhostPositioner::InterpolateAndPosition",
     "Parsek.ParsekFlightGhostPositioner::TryResolvePlaybackWorldPosition",
     "Parsek.ParsekFlightMapMarkers::DrawMapMarkers",
+    "Parsek.ParsekFlightSpawnHost::SpawnVesselOrChainTip",
     "Parsek.ParsekFlightSplitBrancher::OnPartCouple",
     "Parsek.ParsekFlightSplitBrancher::ProcessBreakupEvent",
     "Parsek.ParsekKSC::SpawnAtKscEnd",
     "Parsek.ParsekPlaybackPolicy::FlushDeferredSpawns",
     "Parsek.ParsekPlaybackPolicy::HandlePlaybackCompleted",
+    "Parsek.ParsekPlaybackPolicy::RetryHeldGhostSpawns",
     "Parsek.ParsekPlaybackPolicy::RunSpawnDeathChecks",
     "Parsek.ParsekScenario::EnsureRecordingFilesCurrentForSaveCore",
     "Parsek.ParsekScenario::OnLoadFlowInSession",
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
     "Parsek.ReFlyInvokeHold::Classify",
-    "Parsek.Reaim.OrbitArrivalTurn::DecideMoonArrival",
+    "Parsek.Reaim.OrbitDepartureTurn::DecideEligibility",
+    "Parsek.Reaim.ReaimClassifier::Classify",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments",
+    "Parsek.Reaim.TourPlan::Read",
     "Parsek.Reaim.TourSearch::MakeExact",
     "Parsek.RecordThresholdBook::Credit",
     "Parsek.RecordingOptimizer::BuildTransientStateSeeds",

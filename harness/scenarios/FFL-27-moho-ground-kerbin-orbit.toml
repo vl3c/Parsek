@@ -1,0 +1,144 @@
+schema = 1
+id = "FFL-27-moho-ground-kerbin-orbit"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN `2026-12-25_0053` (docs/dev/route-and-loop-rules.md, G7). The launches are
+# 4,495,245.4, 7,179,578.8 and 10,267,325.1 (8,107 s earlier on launch 0, 120 s on the others). Launches 0 and 1 fly
+# 20,678 s longer round the Sun, so their stops at Kerbin move by that much. Every other stop stays.
+# =====================================================================================
+# A LOOPED FLIGHT FROM THE GROUND OF MOHO TO KERBIN: MOHO TURNS ONCE IN 14 DAYS, SO THE LAUNCH TIME ITSELF IS THE TURN.
+# BOTH EDGES ON THREE LAUNCHES RUNNING.
+# LIVE-PROVEN 2026-12-24 (`2026-12-24_1446` PASS, first flight, 191 s; every edge clean to 66 m).
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 8 and "Where a wait goes"): never a wait at the edge when leaving. What
+# the launch time cannot solve turns the way out, with a corner of at most 90 degrees. The recorded climb is drawn over
+# Moho's ground, so the launch hour says where the ship leaves; of the hours up to 0.3 of a Moho day from the best one the
+# ship takes the one whose path bends least (`Reaim/GroundLaunch.cs`). Until 2026-12-24 it left on whole days of Moho, up
+# to seven from the best one, and jumped by one sphere at Moho's edge (todo LOOP-LAUNCH-FROM-A-SLOW-PLANET).
+#
+# THE FLIGHT IS MADE UP. `moho-ground-kerbin-orbit` of `ForgedFlights`: the ground of Moho, straight up and away, an orbit
+# of Kerbin, 5 rows. The preset `forged-moho-ground-kerbin-orbit` (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair` through the product's own writers.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2:
+#   1. Moho's edge has no step: the climb leaves from its own ground, and the transfer starts where the climb ends.
+#   2. Kerbin is there when the ship reaches it, on launches 0 and 1 later than recorded.
+# The way out turns a corner of 41, 14 and 26 degrees at Moho's edge, so the edge is flown at 1x: read later the `gap` grows
+# by up to 2.8 km a second, and on a launch that arrives later the census cannot go back to the edge itself.
+# A RED MEANS: at Moho, the drawn turn is not the one of the launch time; on `departure turn declined`, a window found no
+# hour to leave at; at Kerbin, the aim round the Sun.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the same flight,
+# flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines the
+# code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording starts on the ground of a slow planet; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 20 s at 1x over each edge, as FFL-17.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; wall 191 s.
+# =====================================================================================
+tier = "operator"
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-25 (see the top of this file). A made-up flight (preset forged-moho-ground-kerbin-orbit) from the ground of Moho, which turns once in 56 Kerbin days, straight to Kerbin, looped for three launches running: each leaves at the hour its ground points it the right way, with no step at the edge of Moho or of Kerbin (todo LOOP-LAUNCH-FROM-A-SLOW-PLANET)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-27", "forged-flight", "player-loop", "loop-playback", "re-aim", "ground-launch", "seam-census", "moho", "kerbin", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-moho-ground-kerbin-orbit"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "db055f8fe8666daff5716b33997ff2ef", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "db055f8fe8666daff5716b33997ff2ef" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: over the edge Moho to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3699}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3719}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the edge Sun to Kerbin at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2092126}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2092146}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "db055f8fe8666daff5716b33997ff2ef" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: over the edge Moho to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+3699}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+3719}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the edge Sun to Kerbin at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+2092126}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2092146}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "db055f8fe8666daff5716b33997ff2ef" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: over the edge Moho to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+3699}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+3719}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: over the edge Sun to Kerbin at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+2071449}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+2071469}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["moho", "kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=db055f8fe8666daff5716b33997ff2ef loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Moho->Kerbin via Sun; ",
+  "ground launch Moho->Kerbin TIMED to its ground: ground launch: planet=Moho day=1210000\\.0s ",
+  "ground launch turn ELIGIBLE \\(Moho\\): window 0 turn=",
+  "departure turn engaged member=[0-9a-f]{32} window=0 psiD=[-0-9.]+ left=[0-9.]+ ground=Moho offBest=",
+  "departure turn engaged member=[0-9a-f]{32} window=1 psiD=[-0-9.]+ left=[0-9.]+ ground=Moho offBest=",
+  "departure turn engaged member=[0-9a-f]{32} window=2 psiD=[-0-9.]+ left=[0-9.]+ ground=Moho offBest=",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Moho to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Moho to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Moho to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Kerbin verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "ground launch turn not eligible reason=",
+  "keeps whole days: reason=",
+  "departure turn declined: member=",
+  "from=Moho to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Kerbin verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
