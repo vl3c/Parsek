@@ -260,6 +260,48 @@ namespace Parsek.Tests.LoopRules
             Assert.True(lines > 2, lines + " lines");
         }
 
+        /// <summary>The map's own check compares the drawn orbit with the recorded leg turned like the piece the launch
+        /// flies. FFL-64's first flight: the rest of a coast that is flown longer was measured against the whole coast,
+        /// which begins on the moon's part of the path, and read as 231 to 397 km off all the way.</summary>
+        [Theory]
+        [InlineData("kerbin-station-mun-station", 0)]
+        [InlineData("mun-station-kerbin-station", 100)]
+        [InlineData("minmus-base-kerbin-station", 0)]
+        public void TheMapsCheck_TurnsTheRecordedLegLikeTheLineItMeasures(string name, int leastOnARest)
+        {
+            LoopFlight l = Play(name, true);
+            Meeting(l);
+            GhostMapPresence.NoteMapLoopUnits(l.Units);
+            int checkedAt = 0, onARest = 0;
+            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 3))
+                foreach (int m in l.Unit.MemberIndices)
+                    for (int k = 1; k < 300; k++)
+                    {
+                        double live = launch.UT + Math.Min(launch.EndUT - launch.UT, 1.1 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT)) * k / 300.0;
+                        Recording rec = l.Committed[m];
+                        double ut = GhostPlaybackLogic.ResolveTrackingStationSampleUT(m, rec.StartUT, rec.EndUT, live, l.Units, out bool hidden);
+                        OrbitSegment? covering = hidden ? null : TrajectoryMath.FindOrbitSegment(MapRenderProbe.DrawnLegs(rec), ut);
+                        OrbitSegment? drawn = hidden ? null : TrajectoryMath.FindOrbitSegment(TrajectoryMath.CoalesceSameOrbitFragments(
+                            GhostMapPresence.ResolveEffectiveMapOrbitSegments(m, rec.RecordingId, rec.OrbitSegments, live, l.Units)), ut);
+                        // Another orbit than the recorded one is not this check's to measure.
+                        if (!covering.HasValue || !drawn.HasValue || !MapRenderProbe.AreSameConicElements(drawn.Value, covering.Value))
+                            continue;
+                        world.StandAt(live, covering.Value.bodyName);
+                        CelestialBody body = world[covering.Value.bodyName];
+                        OrbitSegment line = GhostPlaybackLogic.TurnMapTailSegment(rec, drawn.Value, live - ut, body, "test",
+                            GhostMapPresence.ResolveMapConicTurnBack(m, drawn.Value, live - ut));
+                        OrbitSegment reference = MapRenderProbe.CoveringAsDrawn(rec, m, covering.Value, ut, live - ut, body);
+                        double off = Math.Abs(line.longitudeOfAscendingNode - reference.longitudeOfAscendingNode) % 360.0;
+                        Assert.True(Math.Min(off, 360.0 - off) < 1e-4, string.Format(IC, "'{0}' at {1:F1}: the line stands at {2:F4}, the check at {3:F4}",
+                            rec.VesselName, ut, line.longitudeOfAscendingNode, reference.longitudeOfAscendingNode));
+                        checkedAt++;
+                        if (drawn.Value.startUT > covering.Value.startUT + 1.0)
+                            onARest++;
+                    }
+            output.WriteLine(checkedAt + " places, " + onARest + " on the rest of a coast");
+            Assert.True(checkedAt > 100 && onARest >= leastOnARest, checkedAt + " places, " + onARest + " on the rest of a coast");
+        }
+
         // ------------------------------------------------------------------ what is left behind
 
         // A second ship let go in the low orbit, which stays on it.

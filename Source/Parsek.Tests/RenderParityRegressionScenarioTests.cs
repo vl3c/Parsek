@@ -712,6 +712,28 @@ namespace Parsek.Tests
                     isRawConvention: false, renderedEpoch: 51_100.0, lastBakedEpoch: 40_000.0));
         }
 
+        /// <summary>FFL-64's first flight: an aimed coast ends and the recorded rest of it begins, on one epoch, and the frame
+        /// before the drive takes the new seed read as 440 km off. An orbit that stays wrong is still seen one step later.</summary>
+        [Fact]
+        public void SeedNotDrivenYet_UntilThePhysicsStepAfterTheConicChanged()
+        {
+            var seen = new Dictionary<uint, Parsek.MapRenderProbe.SeenSeed>();
+            OrbitSegment Coast(double sma, double startUT) => new OrbitSegment
+            {
+                bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = 0.87, epoch = 500.0, startUT = startUT, endUT = startUT + 100.0,
+            };
+            bool Waits(OrbitSegment seed, float fixedTime) => Parsek.MapRenderProbe.IsSeedNotDrivenYet(seen, 7u, seed, fixedTime);
+            Assert.True(Waits(Coast(6407767.0, 500.0), 1.00f));
+            Assert.False(Waits(Coast(6407767.0, 500.0), 1.02f));
+            // Two frames within one physics step, then the drive has run.
+            Assert.True(Waits(Coast(6382988.0, 600.0), 1.02f));
+            Assert.True(Waits(Coast(6382988.0, 600.0), 1.02f));
+            Assert.False(Waits(Coast(6382988.0, 600.0), 1.04f));
+            // A piece of the same conic is no new one.
+            Assert.False(Waits(Coast(6382988.0, 700.0), 1.06f));
+            Assert.True(Parsek.MapRenderProbe.IsSeedNotDrivenYet(seen, 8u, Coast(6382988.0, 700.0), 1.06f));
+        }
+
         [Fact]
         public void SynthEpochSkip_Describe_LabelsAreGrepStableAndDistinct()
         {

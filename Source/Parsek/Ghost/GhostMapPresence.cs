@@ -1418,6 +1418,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recorded leg <paramref name="leg"/> of committed recording <paramref name="index"/> with the bounds of
+        /// the piece of it that the launch in the air flies at <paramref name="recordedUT"/>: a launch aimed again on the
+        /// way leaves only the rest of a coast as recorded. The leg itself for every other launch, and where the launch
+        /// flies another orbit.
+        /// </summary>
+        internal static OrbitSegment PieceOfLegFlownAt(int index, Recording rec, OrbitSegment leg, double recordedUT)
+        {
+            OrbitSegment? flown = AimedOrbitAt(index, rec, recordedUT, CurrentUTNow(), mapLoopUnits);
+            if (flown.HasValue && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(flown.Value, leg))
+            {
+                leg.startUT = flown.Value.startUT;
+                leg.endUT = flown.Value.endUT;
+            }
+            return leg;
+        }
+
+        /// <summary>
         /// The loop turn-back of the ghost map vessel's recording sampled at
         /// <paramref name="sampleUT"/> (<see cref="GhostPlaybackLogic.ResolveSampleLoopTurnBack"/>
         /// over the committed list, the index space this class keys on). Default (nothing turned)
