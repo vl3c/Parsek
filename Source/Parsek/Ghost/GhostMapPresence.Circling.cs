@@ -171,6 +171,8 @@ namespace Parsek
             {
                 OrbitSegment s = effective[i];
                 hash = Mix(Mix(Mix(Mix(hash, s.startUT), s.endUT), s.semiMajorAxis), s.longitudeOfAscendingNode);
+                hash = Mix(Mix(Mix(Mix(Mix(hash, s.inclination), s.eccentricity), s.argumentOfPeriapsis),
+                    s.meanAnomalyAtEpoch), s.epoch);
             }
             return hash | 1UL;
         }
