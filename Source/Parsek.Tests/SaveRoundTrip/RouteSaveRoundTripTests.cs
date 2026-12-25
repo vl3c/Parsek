@@ -54,6 +54,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "StaySwitch")
                     .NotPersisted("what a rewind's reset leaves for the restore of the cursors that follows it",
                         "ForgotLaunchChain")
+                    .NotPersisted("the run whose window is being flown: set and cleared inside one tick",
+                        "FlyingRunId")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
                     .NotPersisted("the loaded clock: a load must count the hand-over from its own",
