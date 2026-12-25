@@ -45,6 +45,26 @@ namespace Parsek.Tests
             Assert.Equal(expected, GhostEngineFxCurves.ForNode(nodeType, new ConfigNode(nodeType)) != null);
         }
 
+        // A plain ModuleRCS (SXT's MEM) puffs an FXGroup: no node, so no curves, and one rule per
+        // lit nozzle.
+        [Theory]
+        [InlineData(-1, 4)]
+        [InlineData(5, 2)]
+        public void PlainRcsPuffs_NeedNoCurves_AndFollowTheLitNozzles(int mask, int written)
+        {
+            var info = new RcsGhostInfo
+            {
+                currentPower = 0.5f, recordedNozzles = 4, activeNozzles = 4,
+                nozzleMask = mask, maskUsable = true, mappedNozzleMask = 15,
+            };
+            for (int n = 0; n < 4; n++)
+            {
+                info.fxRules.Add(new GhostEngineFxRule { kind = GhostEngineFxRuleKind.LegacyPower });
+                info.fxRuleNozzles.Add(n);
+            }
+            Assert.Equal(written, GhostPlaybackLogic.ApplyRcsFxRules(info));
+        }
+
         // One nozzle: the recorded power is its own, floored as ModuleRCS.FixedUpdate floors it.
         [Theory]
         [InlineData(0.5f, 1, 1, 0.5f)]

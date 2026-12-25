@@ -938,9 +938,9 @@ namespace Parsek.Tests.LoopRules
                     if (b.Live - a.Live > StepSeconds * 2.0 + 1e-6
                         || events.Any(e => e.Kind == LoopEventKind.Edge && e.UT >= a.ReplayUT - 1.0 && e.UT <= b.ReplayUT + 1.0))
                         continue;
-                    // A step the recording itself has there is part of the flight.
-                    double jump = Step(launch.Cycle, a.Live, b.Live) - RecordedStep(a, b);
-                    if (double.IsNaN(jump) || !(jump > launch.WorstJumpMeters))
+                    // A step the recording itself has there is part of the flight; it is read only for a step that counts.
+                    double jump = Step(launch.Cycle, a.Live, b.Live);
+                    if (!(jump > launch.WorstJumpMeters) || !((jump -= RecordedStep(a, b)) > launch.WorstJumpMeters))
                         continue;
                     launch.WorstJumpMeters = jump;
                     launch.WorstJumpUT = b.Live;

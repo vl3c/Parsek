@@ -307,9 +307,11 @@ namespace Parsek.Tests
             string driver = Source("PartParityStateDriver.cs");
             string air = Source("PartParityAirContext.cs");
             int step = driver.IndexOf("internal static void Step(WaveCase wc)", StringComparison.Ordinal);
-            int hook = driver.IndexOf("if (run.Air && run.Pressed) PartParityAirContext.StepFull(wc, run, part, now, animating);", StringComparison.Ordinal);
+            int hook = driver.IndexOf("if (run.Air && run.Pressed) PartParityAirContext.StepFull(wc, run, part, now, moving);", StringComparison.Ordinal);
             int reached = driver.IndexOf("if (!run.Reached)", step, StringComparison.Ordinal);
             Assert.True(step >= 0 && hook > step && reached > hook, $"step={step} hook={hook} reached={reached}");
+            // A clip held at speed 0 beside the canopy's plays for good: both waits read what moves.
+            Assert.Contains("o.AnimationPlaying = moving;", driver.Substring(reached, driver.IndexOf("StateReached(run.Option, o)", reached, StringComparison.Ordinal) - reached));
             Assert.Contains("GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, alt, PartParityStateRules.AirSpawnDescentMps,", air);
             Assert.DoesNotContain("SpawnCoOrbital", air);
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));

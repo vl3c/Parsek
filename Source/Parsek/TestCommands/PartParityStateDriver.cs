@@ -920,10 +920,12 @@ namespace Parsek.TestCommands
             run.FramesSincePress++;
             bool animating = PartParitySweepRunner.AnyAnimationPlaying(part);
             bool moving = PartParitySweepRunner.AnimationMoves(wc, part, animating);
-            if (run.Air && run.Pressed) PartParityAirContext.StepFull(wc, run, part, now, animating);
+            if (run.Air && run.Pressed) PartParityAirContext.StepFull(wc, run, part, now, moving);
             if (!run.Reached)
             {
                 PartParityStateObservation o = Observe(part, run.Option, out string field, out string value, run);
+                // A clip held at speed 0 beside the canopy's (a docking port's bumper) plays for good.
+                o.AnimationPlaying = moving;
                 if (PartParityStateRules.StateReached(run.Option, o))
                 {
                     KillSeparatedVessel(wc, run, "reached");
