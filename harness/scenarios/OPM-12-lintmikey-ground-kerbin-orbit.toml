@@ -54,13 +54,13 @@ steps = [
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+314034}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+314064}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+313885}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+313915}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Sun to Kerbin, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19721368}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19721380}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19721608}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19721620}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29054537}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29054549}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29054777}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29054789}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
