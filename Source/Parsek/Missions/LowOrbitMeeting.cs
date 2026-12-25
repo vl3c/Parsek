@@ -100,6 +100,10 @@ namespace Parsek
         /// <summary>The station the flight starts at, as the launches were timed to it; null with none.</summary>
         internal PhaseConstraint? StartStation { get; set; }
 
+        /// <summary>The path turns with <see cref="StartStation"/>, so the ship is drawn beside it as it stands and never where
+        /// the recording had it (<see cref="StartStationPhase"/>).</summary>
+        internal bool StartStationAsItStands { get; set; }
+
         /// <summary>What the flight is, for the log.</summary>
         internal virtual string Name => "longer low orbit";
 
@@ -130,6 +134,10 @@ namespace Parsek
         /// infinity for none. Pure.</summary>
         internal virtual double LastWaitBefore(double ut)
             => LowOrbit != null && LowOrbit.LeaveUT < ut ? LowOrbit.LeaveUT : double.NegativeInfinity;
+
+        /// <summary>True when what the launch waits between the two recorded instants, both at its station, it waits in that
+        /// station's own orbit: it is as late there at the second one as at the first. Pure.</summary>
+        internal virtual bool WaitsBesideItsStation(double fromUT, double toUT) => false;
 
         public abstract bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters);
 

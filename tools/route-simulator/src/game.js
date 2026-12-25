@@ -17,9 +17,9 @@ const FAULTS = [
     "Known fault of the game: it takes the base for a station and launches after whole days of Moho, not in the launch window. So the ship arrives at a wrong time and leaves with a corner in its path.",
   ],
   [
-    ["KSC to Mun station", "KSC to Minmus station", "Kerbin station to Mun station", "Kerbin station to Minmus station", "Mun station to Minmus station", "KSC, Minmus station, Minmus base"],
+    ["Kerbin station to Mun station", "Kerbin station to Minmus station"],
     "",
-    "The station lies level here. In the game a tilted one gets fewer launches: a Minmus station tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days.",
+    "The Kerbin station lies level here. In the game one tilted by more than about 2 degrees gets fewer launches.",
   ],
   [
     ["KSC to Duna base and back"],
@@ -31,6 +31,7 @@ const FAULTS = [
     "loop",
     "Known fault of the game: a loop that docks at a depot when it is home again waits until the station is back at its recorded place over it. Without that dock, and as a supply route, it leaves much more often.",
   ],
+  [["KSC, Minmus station, Minmus base"], "", "The station lies level here. In the game a tilted one gets fewer launches: tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days."],
   [["KSC straight down to Moho base"], "", "Known fault of the game: the path does not lead into Moho's space the way the ship came down in your flight, so there it jumps and turns sharply."],
 ];
 // What is wrong with the way of a trip in the game, worked out from the launches: [[what, how much], ...], what as in the test that has a list

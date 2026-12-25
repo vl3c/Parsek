@@ -88,9 +88,11 @@ namespace Parsek
             return round;
         }
 
-        // The orbit round a body in which the ship that stands on its ground in that time waits for that ground; null for none.
+        // The orbit round a body in which the ship that stands on its ground in that time waits for that ground; null for none. `lander` is that
+        // ship where it is known, and the time ends as it lands.
         private static LowOrbitWait OrbitOfTheLander(
-            List<MoonTrip.Piece> pieces, TrajectoryMath.BoundaryFrame.BodyRotation body, in LaunchPlanRequest request, double fromUT, double untilUT)
+            List<MoonTrip.Piece> pieces, TrajectoryMath.BoundaryFrame.BodyRotation body, in LaunchPlanRequest request, double fromUT, double untilUT,
+            uint? lander = null)
         {
             BodyOrbitLimits? limits = OrbitLimitsOf(request.Bodies, body.BodyName);
             if (!limits.HasValue)
@@ -99,7 +101,7 @@ namespace Parsek
             {
                 // A ship is another vessel after it undocks: the one that stands there is looked for, not the one that flew over.
                 uint ship = piece.Recording.VesselPersistentId;
-                LowOrbitWait orbit = !StandsOnGround(new[] { piece }, ship, body.BodyName, fromUT, untilUT) ? null
+                LowOrbitWait orbit = (lander.HasValue ? ship != lander.Value : !StandsOnGround(new[] { piece }, ship, body.BodyName, fromUT, untilUT)) ? null
                     : LowOrbitWait.TryFindOverGround(pieces, ship, body, fromUT, untilUT, at =>
                         StationLadderCoast.JudgeWholeOrbit(limits.Value, at.semiMajorAxis, at.eccentricity) == DirectCoastRefusal.None, out _);
                 if (orbit != null)

@@ -200,15 +200,18 @@ namespace Parsek.Tests
         private List<Edge> MostEdges(out List<int> flownBy)
         {
             List<Edge> best = MostEdges(Unit.MemberIndices, out flownBy);
-            // A ship that docked on the way goes on as a recording of its own after the undock.
+            // A ship that docked on the way goes on as a recording of its own after the undock, also past docks round one body.
+            var flown = new List<int>(flownBy);
             for (int again = 0; again < 8; again++)
             {
-                List<int> before = flownBy;
-                List<Edge> onward = MostEdges(Unit.MemberIndices.Where(i => LeftAStationOf(before, Committed[i])), out List<int> rows);
-                if (onward.Count == 0 || onward[0].UT <= best.LastOrDefault().UT)
+                List<Edge> onward = MostEdges(Unit.MemberIndices.Where(i => LeftAStationOf(flown, Committed[i])), out List<int> rows);
+                if (rows.Count == 0 || (onward.Count > 0 && onward[0].UT <= best.LastOrDefault().UT))
                     break;
+                flown.AddRange(rows.Except(flown).ToList());
+                if (onward.Count == 0)
+                    continue;
                 best.AddRange(onward);
-                flownBy.AddRange(rows.Except(before).ToList());
+                flownBy = new List<int>(flown);
             }
             // A ship that others part from may have been let go itself: until then it is the one that carried it.
             if (Unit.Parted.Count > 0 && flownBy.Count > 0)
