@@ -315,7 +315,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Play(name, false);
             MoonTurn moon = ((LowOrbitMeeting)l.Unit.RelaunchSchedule.LadderGrid).Moon;
             int stretched = 0;
-            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 8))
+            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 16))
             {
                 Assert.True(l.Unit.Launches.TryGetAimedLaunch(launch.Cycle, out _, out MoonLaunch flown));
                 foreach (int m in l.Unit.MemberIndices)

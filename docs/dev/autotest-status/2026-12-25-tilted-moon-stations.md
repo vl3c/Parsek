@@ -2,7 +2,9 @@
 
 2026-12-25, todo TILTED-MOON-STATION-FEW-LAUNCHES: such a station is met on nearly every lap now, so the flights of seven lanes leave at other
 times. Their steps and patterns come from flying them with no game (`RouteTimelineLaneTests`, `ReplayLaneSpecTests`,
-`DockedHoldTests.Lane_Lsd24_SeesTheHoldAndTheLeave`, `MarkerMatrixTests.Lane_Lsd25_SeesThePathBesideTheStation`). **All seven owe a flight at the new times**;
+`DockedHoldTests.Lane_Lsd24_SeesTheHoldAndTheLeave`, `MarkerMatrixTests.Lane_Lsd25_SeesThePathBesideTheStation`). **Six flew green on 2026-12-25 at b82edf92a**
+(IR-17 `_1653`, FFL-65 `_1656`, FFL-57 `_1659`, FFL-66 `_1710`, LSD-25 `_1720`, LP-13 `_1725`). LSD-24 (`_1704`) was red with a real fault: at the undock the
+ship jumped to 98 m from the station (`TiltedSamples`, fixed); it owes its flight on the fix;
 their rows in `../autotest-status.md`, `2026-12-24-moon-tours.md`, `2026-12-24-ships-beside-stations.md`, `2026-12-24-map-beside-stations.md` and
 `2026-12-25-kerbin-station-then-mun-station.md` tell of the times before.
 
