@@ -423,12 +423,14 @@ namespace Parsek.TestCommands
                 ParsekLog.Verbose(Tag, $"authored stowed pose {info.name}: {d}");
         }
 
-        internal static void AddCharge(ConfigNode part)
+        internal static void AddCharge(ConfigNode part) => AddResource(part, "ElectricCharge", LightChargeAmount);
+
+        internal static void AddResource(ConfigNode part, string name, double amount)
         {
             ConfigNode r = part.AddNode("RESOURCE");
-            r.AddValue("name", "ElectricCharge");
-            r.AddValue("amount", LightChargeAmount.ToString("R", Ic));
-            r.AddValue("maxAmount", LightChargeAmount.ToString("R", Ic));
+            r.AddValue("name", name);
+            r.AddValue("amount", amount.ToString("R", Ic));
+            r.AddValue("maxAmount", amount.ToString("R", Ic));
             r.AddValue("flowState", "True");
             r.AddValue("isTweakable", "True");
             r.AddValue("hideFlow", "False");
