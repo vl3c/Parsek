@@ -738,7 +738,8 @@ Done:
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,
   Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. The
-  parts were compared with their ghosts; no whole flight with these packs is recorded yet.
+  parts were compared with their ghosts, except the flames of 12 USI and Karbonite engines that need
+  air or water; no whole flight with these packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
   KSC Switcher.
