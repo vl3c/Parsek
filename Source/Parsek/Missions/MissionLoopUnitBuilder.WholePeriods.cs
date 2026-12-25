@@ -8,6 +8,13 @@ namespace Parsek
     // and one schedule when one period does not fit them all.
     internal static partial class MissionLoopUnitBuilder
     {
+        private static bool LeavesAMoonForAStationOfItsPlanet(in LaunchPlanRequest request)
+        {
+            string launchBody = request.Extraction.LaunchBodyName;
+            return TryFindStation(request.Extraction, request.StationLock, out PhaseConstraint station)
+                && station.BodyName != launchBody && station.BodyName == request.Bodies?.ReferenceBodyName(launchBody);
+        }
+
         /// <summary>
         /// Times the launches by the periods after which everything the flight needs is back in place
         /// (<see cref="LaunchPlanRequest.Periods"/>): whole multiples of the one period that fits, or a
@@ -20,6 +27,11 @@ namespace Parsek
                 return request.Periods.Support == Support.UnsupportedCrossParent ? LaunchRefusals.ToAnotherPlanet
                     : request.Periods.Support == Support.UnsupportedRendezvous ? LaunchRefusals.StationNotUsable
                     : LaunchRefusals.NoCommonPeriod;
+            // Nobody waits the years until a moon the flight left, that moon's ground and a station of the planet all
+            // stand as recorded; before such a flight was timed at all (MoonMeeting) it launched at its interval, and
+            // the clock a save hands over is still that one.
+            if (LeavesAMoonForAStationOfItsPlanet(request))
+                return LaunchRefusals.StationNotUsable;
             // A drive between bases waits for nothing: it keeps the player's own interval, to the second.
             if (request.Extraction.BasesLeftOut > 0 && request.Extraction.Constraints.Count == 0)
                 return LaunchRefusals.NoCommonPeriod;

@@ -3107,8 +3107,7 @@ namespace Parsek
             // Orbital constraint (never transited, or transited with degenerate orbit data, e.g.
             // a Sun-orbiting depot - OrbitPeriod(Sun) is degenerate) has no alignment basis:
             // fail closed.
-            if (orbitBodyName != launchBody
-                && !HasOrbitalConstraintForBody(bodyConstraints, orbitBodyName))
+            if (!FliesRoundBody(bodyConstraints, launchBody, orbitBodyName, bodyInfo))
             {
                 rejectReason =
                     $"rendezvous anchor pid={pid.ToString(CultureInfo.InvariantCulture)} orbits " +
@@ -3226,6 +3225,18 @@ namespace Parsek
             }
 
             return AnchorCandidateOutcome.Resolved;
+        }
+
+        /// <summary>Whether the mission flies round the body: the one it launches from, one it enters, or the planet
+        /// of a moon it left (the moon's own constraint stands for that planet, which gets none). Pure.</summary>
+        internal static bool FliesRoundBody(
+            IReadOnlyList<PhaseConstraint> constraints, string launchBody, string bodyName, IBodyInfo bodyInfo)
+        {
+            if (string.IsNullOrEmpty(bodyName))
+                return false;
+            return bodyName == launchBody || HasOrbitalConstraintForBody(constraints, bodyName)
+                || (bodyInfo != null && HasOrbitalConstraintForBody(constraints, launchBody)
+                    && bodyInfo.ReferenceBodyName(launchBody) == bodyName && bodyInfo.OrbitPeriod(bodyName) > 0.0);
         }
 
         /// <summary>True when the constraint list carries an Orbital constraint for

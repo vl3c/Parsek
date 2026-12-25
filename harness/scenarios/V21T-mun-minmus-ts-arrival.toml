@@ -1,6 +1,11 @@
 schema = 1
 id = "V21T-mun-minmus-ts-arrival"
 # =====================================================================================
+# 2026-12-25 RE-PIN BY PREDICTION (todo LOOP-MATRIX-READS-ANOTHER-LANDING-MODE): the launch is
+# 726.410 s earlier, L0 = 4,330,262.774 (V21M's note of this date), so the jump is 4597633 and
+# the dwell ends at 4597645. THE NEXT FLIGHT IS THE READING RUN. The numbers below are history.
+# =====================================================================================
+# =====================================================================================
 # 2026-11-10 RE-PIN BY PREDICTION TO THE MOON-ROOTED PHASE-LOCK CLOCK (commit bbdcf920,
 # todo MOON-TO-MOON-LOOP-NOT-RETIMED). THE NEXT FLIGHT OF THIS LANE IS THE READING RUN.
 # The tree now takes `PhaseLock APPLIED` (Orbital(Minmus) + Orbital(Mun), joint-best-fit
@@ -510,7 +515,7 @@ steps = [
   # 2026-11-10 (predicted, header note): this jump is now L0 + 267,230.864 + 140 = 4,598,360.048 under the predicted phase-lock clock (L0 = 4,330,989.184).
   # The step text above is the H3-era derivation and its overlap-instance spawn
   # sizing below no longer applies (one non-overlapping instance).
-  { cmd = "TimeJump", args = { ut = "4598360" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "4597633" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's
@@ -529,9 +534,9 @@ steps = [
   # at run.py's 0.25 s POLL_INTERVAL_SECONDS floor, V16M's proven sizing) give the
   # fill-in loop ~4x the headroom it needs.
   # ============================================================================
-  # 1x Tracking Station time to UT 4598372: 12 s after the save at the jump UT 4598360, spawn-throttle headroom for the oldest cycle (40 inert steps before 2026-10-07: since PR #2017 one costs a
+  # 1x Tracking Station time to UT 4597645: 12 s after the save at the jump UT 4597633, spawn-throttle headroom for the oldest cycle (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "4598372", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "4597645", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
