@@ -8,8 +8,8 @@ namespace Parsek
     /// <summary>
     /// One coast of a ship between a planet and its moon, aimed again on every launch by one burn on the
     /// way (owner ruling 2026-12-23): the path is flown as recorded up to <see cref="JointUT"/>, from there
-    /// to the edge of the moon's space on a new coast that takes as long as the recorded one, and past the
-    /// edge as recorded again. On the way back the other way round. Everything is worked out as if the path
+    /// to the edge of the moon's space on a new coast that takes as long as the recorded one, or a little
+    /// longer or shorter (<see cref="MoonLaunch.Way"/>), and past the edge as recorded again. On the way back the other way round. Everything is worked out as if the path
     /// stood still and the moon had moved: the caller turns the result with the rest of the path. Pure.
     /// </summary>
     internal sealed class MoonBend
@@ -32,6 +32,13 @@ namespace Parsek
         /// <summary>The moon it is aimed at, and what a launch may ask of the ship there.</summary>
         public string Moon;
         public Limits Limit;
+
+        /// <summary>Which part of the flight it is.</summary>
+        public MoonLeg Leg;
+
+        /// <summary>The recorded instant on the coast the clock changes at when it is flown longer or shorter than
+        /// recorded; not a number for one that is not.</summary>
+        public double HoldUT = double.NaN;
 
         /// <summary>The largest burn over one lap of the moon (m/s), for the log.</summary>
         public double DearestBurn;
@@ -59,6 +66,8 @@ namespace Parsek
             /// <summary>How far the ship's velocity against the moon steps at the edge, as a share of it:
             /// the path there stays the recorded one.</summary>
             public double EdgeStep;
+            /// <summary>How much longer than recorded the coast takes.</summary>
+            public double ExtraSeconds;
         }
 
         /// <summary>What a launch may cost a ship: its burn on the way (m/s), and its step at the moon's edge as
@@ -79,6 +88,10 @@ namespace Parsek
                 => aim.BurnMetersPerSecond <= BurnMetersPerSecond && aim.EdgeStep <= EdgeStep;
         }
 
+        // The orbit after the changed clock begins this much past it, so that a ship that stands there while the
+        // clock waits is still on the one before.
+        private const double PastTheHoldSeconds = 1e-5;
+
         internal MoonBend(
             uint ship, bool arrives, double crossingUT, double jointUT, double gravParameter,
             Vector3d jointPosition, Vector3d jointVelocity, Vector3d edgePosition, Vector3d edgeVelocity)
@@ -98,22 +111,28 @@ namespace Parsek
         /// The coast that meets the moon standing at <paramref name="moonPosition"/> when the ship passes its
         /// edge, on a path turned by <paramref name="pathTurnRadians"/> whose part at the moon is turned by
         /// <paramref name="moonSideTurnRadians"/>. False when there is none, or when it would dip lower over
-        /// the planet than the recorded one, within <see cref="ClearRadius"/> of it.
+        /// the planet than the recorded one, within <see cref="ClearRadius"/> of it. <paramref name="way"/> is how
+        /// the coast itself and the planet's side of it differ from that.
         /// </summary>
         internal bool TryAim(
             double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
-            out Aim aim)
+            out Aim aim, MoonLaunch.Way way = default)
         {
             aim = default;
+            Vector3d jointPosition = Turn(this.jointPosition, way.PlanetSideTurn), jointVelocity = Turn(this.jointVelocity, way.PlanetSideTurn);
+            aim.ExtraSeconds = way.ExtraSeconds;
             double sideTurn = moonSideTurnRadians - pathTurnRadians;
             Vector3d edge = Turn(moonPosition, -pathTurnRadians) + Turn(edgePosition, sideTurn);
             Vector3d wanted = Turn(moonVelocity, -pathTurnRadians) + Turn(edgeVelocity, sideTurn);
             Vector3d from = Arrives ? jointPosition : edge, to = Arrives ? edge : jointPosition;
-            if (!UvLambert.Solve(gravParameter, from, to, EndUT - StartUT, true,
+            if (!UvLambert.Solve(gravParameter, from, to, EndUT - StartUT + way.ExtraSeconds, true,
                     Vector3d.Cross(jointPosition, jointVelocity), out Vector3d leaving, out Vector3d arriving))
                 return false;
             if (Vector3d.Dot(from, leaving) < 0.0 && Vector3d.Dot(to, arriving) > 0.0
                 && LowPoint(from, leaving) < Math.Min(ClearRadius, 0.9 * LowPoint(jointPosition, jointVelocity)))
+                return false;
+            // A ship that waits with the clock goes round only on a closed orbit.
+            if (way.ExtraSeconds != 0.0 && !(0.5 * leaving.sqrMagnitude < gravParameter / from.magnitude))
                 return false;
             aim.Position = from;
             aim.Velocity = leaving;
@@ -126,16 +145,45 @@ namespace Parsek
         /// of the coast, which no neighbour has: the rest of the recorded coast keeps the epoch of the edge, and the
         /// map check tells which of two orbits is drawn by the epoch (<c>MapRenderProbe</c>, its prior-seed frame).</summary>
         internal bool TryWriteSegment(in Aim aim, string planetName, out OrbitSegment segment)
+            => TryWriteSegment(aim, planetName, 0.0, StartUT, EndUT, out segment);
+
+        // `aheadSeconds`: how much further along the coast the ship is than at a recorded instant.
+        private bool TryWriteSegment(
+            in Aim aim, string planetName, double aheadSeconds, double startUT, double endUT, out OrbitSegment segment)
         {
             segment = default;
-            if (!TwoBodyOrbit.TryCreate(aim.Position, aim.Velocity, gravParameter, StartUT, out TwoBodyOrbit orbit))
+            if (!(endUT > startUT) || !TwoBodyOrbit.TryCreate(
+                    aim.Position, aim.Velocity, gravParameter, StartUT - aheadSeconds, out TwoBodyOrbit orbit))
                 return false;
-            double middleUT = 0.5 * (StartUT + EndUT);
+            double middleUT = 0.5 * (startUT + endUT);
             orbit.GetStateAtUT(middleUT, out Vector3d position, out Vector3d velocity);
             if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, middleUT, out orbit))
                 return false;
-            segment = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, planetName, StartUT, EndUT);
+            segment = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, planetName, startUT, endUT);
             segment.isAimedCoast = true;
+            return true;
+        }
+
+        /// <summary>Where the second of the two orbits of a coast flown <paramref name="extraSeconds"/> longer begins.
+        /// Pure.</summary>
+        internal double ChangesAtUT(double extraSeconds) => extraSeconds > 0.0 ? HoldUT + PastTheHoldSeconds : HoldUT;
+
+        /// <summary>Adds the coast to <paramref name="into"/>. One that takes longer or shorter than recorded comes
+        /// in two: the clock changes between them, and past that the ship is that much further along at a recorded
+        /// instant. False when it cannot be written.</summary>
+        internal bool TryAddSegments(in Aim aim, string planetName, List<OrbitSegment> into)
+        {
+            double changesAt = ChangesAtUT(aim.ExtraSeconds);
+            bool one = aim.ExtraSeconds == 0.0;
+            if (!TryWriteSegment(aim, planetName, 0.0, StartUT, one ? EndUT : changesAt, out OrbitSegment segment))
+                return false;
+            into.Add(segment);
+            if (one)
+                return true;
+            if (!TryWriteSegment(
+                    aim, planetName, aim.ExtraSeconds, changesAt, EndUT, out segment))
+                return false;
+            into.Add(segment);
             return true;
         }
 

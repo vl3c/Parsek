@@ -33,6 +33,30 @@ namespace Parsek
         /// after it, when no turn has to fit the moon any more.</summary>
         public double LastCrossingUT => CrossingUTs[CrossingUTs.Length - 1];
 
+        /// <summary>When the first ship is on its way home, after the last one came to the moon; not a number when
+        /// none comes back.</summary>
+        public double HomeUT
+        {
+            get
+            {
+                double home = double.NaN;
+                for (int i = ShipCrossings.Length - 1; i >= 0 && ShipCrossings[i].To == PlanetName; i--)
+                    home = ShipCrossings[i].UT;
+                return home;
+            }
+        }
+
+        /// <summary>The body the flight is at, by its first ship there and its first ship back. Pure.</summary>
+        internal string BodyAt(double ut)
+        {
+            if (!VisitsSeveralMoons)
+                return ut < CrossingUTs[0] ? (ShipCrossings[0].To == MoonName ? PlanetName : MoonName) : ut >= HomeUT ? PlanetName : MoonName;
+            string at = ShipCrossings[0].To == PlanetName ? MoonName : PlanetName;
+            for (int i = 0; i < ShipCrossings.Length && ShipCrossings[i].UT <= ut; i++)
+                at = ShipCrossings[i].To;
+            return at;
+        }
+
         /// <summary>A ship passes the edge of the moon's space.</summary>
         internal struct Crossing
         {
@@ -40,6 +64,7 @@ namespace Parsek
             public double UT;
             /// <summary>The body it comes from; null when the recording does not say.</summary>
             public string From;
+            /// <summary>The body whose space it comes into.</summary>
             public string To;
 
             /// <summary>The moon whose edge it is; null for a ship first seen at the planet, whose moon only a

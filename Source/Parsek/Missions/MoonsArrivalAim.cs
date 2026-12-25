@@ -41,10 +41,13 @@ namespace Parsek
         private readonly double[][] reach = new double[MoonTour.Prices][];
         private readonly Dictionary<double, Window> windows = new Dictionary<double, Window>();
 
-        // The moments found for a window, by everything they are worked out from: a search takes about a tenth of a second,
-        // and every new build of the loop asks for the same windows.
-        private static readonly Dictionary<ulong, List<Meeting>> searched = new Dictionary<ulong, List<Meeting>>();
-        private const int SearchesKept = 256;
+        // Where the moon of each coast stood when the recorded ship passed its edge.
+        private readonly Vector3d[] recordedAt;
+        // The moments asked so far, by everything their answers are worked out from: a window has thousands of them, a
+        // tenth of a second in all, and each try of its launch hour and every new build of the loop asks for the same.
+        private static readonly Dictionary<(ulong Digest, int Price, long Step), Moment> asked =
+            new Dictionary<(ulong Digest, int Price, long Step), Moment>();
+        private const int MomentsKept = 65536;
         private readonly ulong digest;
 
         private MoonsArrivalAim(
@@ -66,7 +69,10 @@ namespace Parsek
             }
             stepSeconds = quickest / MomentsPerLap;
             stretchSeconds = quickest * StretchLaps;
-            digest = ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, withinSeconds);
+            recordedAt = new Vector3d[bends.All.Count];
+            for (int b = 0; b < recordedAt.Length; b++)
+                tour.Find(bends.All[b].Moon).Orbit.GetStateAtUT(bends.All[b].CrossingUT, out recordedAt[b], out _);
+            digest = ReaimWindowDigest.OffsetBasis;
             foreach (MoonTour.VisitedMoon moon in tour.Moons)
                 digest = Mix(digest, moon.Name, moon.Numbers());
             foreach (MoonBend bend in bends.All)
@@ -144,17 +150,56 @@ namespace Parsek
             internal MoonBend.Aim[] Aims;
         }
 
-        // By turn, for the lowest price that has any. A moment is asked only where the moons stand near enough to one
-        // turn of the recorded path for every coast (MoonTour.ReachOf).
+        /// <summary>One moment, and the turns tried at it: those that every moon stands near enough to
+        /// (<see cref="MoonTour.ReachOf"/>), none where there is no such turn.</summary>
+        private sealed class Moment
+        {
+            private static readonly double[] None = new double[0];
+            internal double[] Turns = None;
+            private bool[] tried;
+            private MoonBend.Aim[][] aims;
+
+            internal MoonBend.Aim[] AimsAt(int k, MoonsArrivalAim owner, double offsetSeconds, int price)
+            {
+                tried = tried ?? new bool[Turns.Length];
+                aims = aims ?? new MoonBend.Aim[Turns.Length][];
+                if (!tried[k])
+                {
+                    tried[k] = true;
+                    aims[k] = owner.tour.AimAll(owner.bends, offsetSeconds, Turns[k] * Degree, price);
+                }
+                return aims[k];
+            }
+        }
+
+        // The moments stand on one clock, that of the recorded flight, for every window: a launch some seconds later finds
+        // the same ones, so what it aims at does not move along with it.
+        private Moment MomentAt(long step, int price)
+        {
+            var key = (digest, price, step);
+            if (asked.TryGetValue(key, out Moment known))
+                return known;
+            if (asked.Count >= MomentsKept)
+                asked.Clear();
+            var moment = new Moment();
+            double[] near = reach[price] ?? (reach[price] = tour.ReachOf(bends, price));
+            if (TryTurnsNearAll(step * stepSeconds, near, out double from, out double to))
+            {
+                moment.Turns = new double[TurnsAcross + 1];
+                for (int k = 0; k <= TurnsAcross; k++)
+                {
+                    double degrees = OrbitArrivalTurn.Wrap180((from + (to - from) * k / TurnsAcross) / Degree);
+                    moment.Turns[k] = Math.Abs(degrees) < LeastTurnDeg ? LeastTurnDeg : degrees;
+                }
+            }
+            return asked[key] = moment;
+        }
+
+        // By turn, for the lowest price that has any.
         private List<Meeting> MeetingsIn(double arrives)
         {
-            ulong key = ReaimWindowDigest.Mix(digest, arrives);
-            if (searched.TryGetValue(key, out List<Meeting> known))
-                return known;
-            if (searched.Count >= SearchesKept)
-                searched.Clear();
             List<Meeting> soon = MeetingsIn(arrives, 0.0, Math.Min(lapSeconds, withinSeconds));
-            return searched[key] = soon.Count > 0 ? soon : MeetingsIn(arrives, lapSeconds, withinSeconds);
+            return soon.Count > 0 ? soon : MeetingsIn(arrives, lapSeconds, withinSeconds);
         }
 
         private static ulong Mix(ulong digest, string moon, double[] numbers)
@@ -165,31 +210,28 @@ namespace Parsek
             return digest;
         }
 
-        internal static void ForgetSearchesForTesting() => searched.Clear();
+        internal static void ForgetMomentsForTesting() => asked.Clear();
 
-        internal static int SearchesKeptForTesting => searched.Count;
+        internal static int MomentsKeptForTesting => asked.Count;
 
         private List<Meeting> MeetingsIn(double arrives, double fromSeconds, double toSeconds)
         {
             var found = new SortedDictionary<int, Meeting>();
             for (int price = 0; price < MoonTour.Prices && found.Count == 0; price++)
-            {
-                double[] near = reach[price] ?? (reach[price] = tour.ReachOf(bends, price));
-                for (int i = (int)(fromSeconds / stepSeconds); i * stepSeconds < toSeconds - stepSeconds; i++)
+                for (long step = (long)Math.Ceiling((arrives + fromSeconds) / stepSeconds); ; step++)
                 {
-                    double wait = i * stepSeconds;
-                    if (!TryTurnsNearAll(arrives + wait, near, out double from, out double to))
-                        continue;
-                    for (int k = 0; k <= TurnsAcross; k++)
+                    double wait = step * stepSeconds - arrives;
+                    if (!(wait < toSeconds - stepSeconds))
+                        break;
+                    Moment moment = MomentAt(step, price);
+                    for (int k = 0; k < moment.Turns.Length; k++)
                     {
-                        double degrees = OrbitArrivalTurn.Wrap180((from + (to - from) * k / TurnsAcross) / Degree);
-                        if (Math.Abs(degrees) < LeastTurnDeg)
-                            degrees = LeastTurnDeg;
+                        double degrees = moment.Turns[k];
                         int bucket = (int)Math.Floor(degrees / TurnBucketDeg);
                         bool known = found.TryGetValue(bucket, out Meeting best);
                         if (known && wait > best.FirstSeconds + stretchSeconds)
                             continue;
-                        MoonBend.Aim[] aims = tour.AimAll(bends, arrives + wait, degrees * Degree, price);
+                        MoonBend.Aim[] aims = moment.AimsAt(k, this, step * stepSeconds, price);
                         if (aims == null)
                             continue;
                         double dearest = 0.0;
@@ -204,7 +246,6 @@ namespace Parsek
                         };
                     }
                 }
-            }
             var meetings = new List<Meeting>(found.Values);
             meetings.Sort((a, b) => a.WaitSeconds != b.WaitSeconds
                 ? a.WaitSeconds.CompareTo(b.WaitSeconds) : a.PathDeg.CompareTo(b.PathDeg));
@@ -218,9 +259,7 @@ namespace Parsek
             for (int b = 0; b < bends.All.Count; b++)
             {
                 MoonTour.VisitedMoon moon = tour.Find(bends.All[b].Moon);
-                double recordedUT = bends.All[b].CrossingUT;
-                moon.Orbit.GetStateAtUT(recordedUT, out Vector3d recorded, out _);
-                double round = moon.RoundSince(recordedUT, recorded, offsetSeconds, out _, out _);
+                double round = moon.RoundSince(bends.All[b].CrossingUT, recordedAt[b], offsetSeconds, out _, out _);
                 if (b == 0)
                     first = round;
                 double at = first + MoonTour.Near(round - first);

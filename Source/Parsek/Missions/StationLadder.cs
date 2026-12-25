@@ -292,10 +292,11 @@ namespace Parsek
         /// <summary>The circling of rung 3, null on the others: the run docks and ends
         /// <see cref="LadderCircling.Seconds"/> later.</summary>
         public LadderCircling Circling;
-        /// <summary>The wait in the last orbit before a landing after a longer low orbit
-        /// (<see cref="LowOrbitLaunch.LandingSeconds"/>); 0 for none. Never saved: it follows from the
-        /// circling.</summary>
-        public double LandingSeconds;
+        /// <summary>What a flight timed by what it meets changes on its way (<see cref="LowOrbitMeeting"/>),
+        /// <see cref="Circling"/> with it; null on every other ladder.</summary>
+        public LowOrbitMeeting.Launch Meeting;
+        /// <summary>The wait before a landing after the station it meets; 0 for none.</summary>
+        public double LandingSeconds => Meeting?.LandingSeconds ?? 0.0;
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;

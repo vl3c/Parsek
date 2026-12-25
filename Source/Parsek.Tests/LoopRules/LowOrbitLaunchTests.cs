@@ -297,7 +297,7 @@ namespace Parsek.Tests.LoopRules
             Assert.Same(turn, turn.At(leave + 1.0));
             Assert.Same(turn, turn.At(hold));
             // A ship that stays up keeps the angle.
-            Assert.Same(low.PathTurnInOrbit, low.PathTurnInOrbit.At(hold + 5000.0));
+            Assert.Same(turn.WithoutAfter, turn.WithoutAfter.At(hold + 5000.0));
             double angle = low.TurnedSeconds(x, l.Circling.Seconds);
             foreach (double late in new[] { l.Circling.Seconds, l.Circling.Seconds + 0.5 * l.LandingSeconds, l.Circling.Seconds + l.LandingSeconds })
                 Assert.Equal(angle, (x + late) * turn.ShareAt("Kerbin", x + late), 3);
@@ -312,14 +312,14 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void ALineOfTheLaunch_TakesTheWaitsBeforeItAlone()
         {
-            var turn = new LoopPathTurn(new Dictionary<string, double> { { "Kerbin", 0.5 } }).From(100.0).Until(200.0);
+            var turn = new LoopPathTurn(new Dictionary<string, double> { { "Kerbin", 0.5 } })
+                .Between(100.0, LoopPathTurn.WithGround, 200.0, LoopPathTurn.WithGround);
             var bodies = new LoopTurnBackBodies(null, null, null) { PathTurn = turn };
+            var launch = new LoopPathLaunch(1000.0, 150.0,
+                new[] { new PathChange { AtUT = 100.0, Seconds = 40.0 }, new PathChange { AtUT = 199.0, Seconds = 7.0 } }, _ => "Kerbin");
             LoopTurnBack At(double drawn, double late, double flown, double landing) => new LoopTurnBack(1000.0 + late, bodies, drawn)
             {
-                PathWait = new LoopPathTurn.Wait
-                {
-                    Seconds = 40.0, FlownSeconds = flown, IsOver = turn.IsPastWait(drawn), LandingSeconds = 7.0, LandingFlownSeconds = landing,
-                },
+                PathWait = new LoopPathTurn.Wait { Launch = launch, FlownSeconds = flown + landing },
             };
             foreach (LoopTurnBack head in new[] { At(50.0, 0.0, 0.0, 0.0), At(150.0, 40.0, 40.0, 0.0), At(199.0, 43.0, 40.0, 3.0), At(250.0, 47.0, 40.0, 7.0) })
             {
@@ -348,7 +348,7 @@ namespace Parsek.Tests.LoopRules
         {
             var rec = new Recording { RecordingId = "ship", VesselPersistentId = 7, OrbitSegments = line.ToList() };
             var pieces = new List<MoonTrip.Piece> { new MoonTrip.Piece { Recording = rec, FromUT = 0.0, ToUT = 1e6 } };
-            return LowOrbitWait.TryFind(pieces, 7, ((IStationGeometrySource)world.Bodies).BodyRotationOf("Kerbin").Value, beforeUT, out _, first);
+            return LowOrbitWait.TryFind(pieces, 7, ((IStationGeometrySource)world.Bodies).BodyRotationOf("Kerbin").Value, beforeUT, out _, first: first);
         }
 
         private static OrbitSegment Piece(double sma, double from, double to, double eccentricity = 0.0, double inclination = 0.0)

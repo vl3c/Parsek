@@ -184,8 +184,8 @@ namespace Parsek.Tests.LoopRules
             foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, 3))
                 foreach (Recording rec in f.Committed)
                 {
-                    if (!f.Unit.Launches.TryGetAimedLaunch(launch.Cycle, out MoonTurn moon, out double offset)
-                        || !moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offset, out List<OrbitSegment> drawn, out _))
+                    if (!f.Unit.Launches.TryGetAimedLaunch(launch.Cycle, out MoonTurn moon, out MoonLaunch aim)
+                        || !moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, aim, out List<OrbitSegment> drawn, out _))
                         continue;
                     aimed += drawn.Count(s => s.isAimedCoast);
                     for (int i = 1; i < drawn.Count; i++)

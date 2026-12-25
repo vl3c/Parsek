@@ -763,7 +763,7 @@ SuppressLogging = "scoped: the Missions window and RouteOrchestrator.ResolveLoop
 name = "Parsek.MoonsArrivalAim"
 reason = "the arrivals found so far at several moons of another planet"
 [type.fields]
-searched = "process: keyed by a digest of the moons' orbits, the aimed coasts and the time of arrival; dropped as a whole past 256"
+asked = "process: keyed by a digest of the moons' orbits and the aimed coasts, the step of the clock and the price; dropped as a whole past 65536"
 
 [[type]]
 name = "Parsek.MissionRelaunchSchedule"

@@ -88,7 +88,7 @@ namespace Parsek.Tests.LoopRules
             var aim = Assert.IsType<MoonsArrivalAim>(plan.MoonAim);
             for (long window = 0; window < 4; window++)
                 Assert.NotNull(plan.MoonAimIn(window));
-            MoonsArrivalAim.ForgetSearchesForTesting();
+            MoonsArrivalAim.ForgetMomentsForTesting();
             LoopFlight again = LoopFlight.Fixture(world, fixture).Loop();
             ReaimMissionPlan otherPlan = again.Unit.ReaimPlan.Value;
             IMoonAim other = otherPlan.MoonAim;
@@ -104,20 +104,20 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        // A build after a build finds the arrivals it has searched already, and only those.
+        // A build after a build finds the moments it has asked already, and asks no other.
         [Fact]
-        public void TheNextBuild_SearchesNoWindowAgain()
+        public void TheNextBuild_AsksNoMomentAgain()
         {
-            MoonsArrivalAim.ForgetSearchesForTesting();
+            MoonsArrivalAim.ForgetMomentsForTesting();
             for (int build = 0, first = 0; build < 2; build++)
             {
                 ReaimMissionPlan plan = LoopFlight.Fixture(world, "jool-tour-recorded").Loop().Unit.ReaimPlan.Value;
                 for (long window = 0; window < 3; window++)
                     Assert.NotEmpty(plan.MoonAimIn(window).OnlyTurns);
-                Assert.True(MoonsArrivalAim.SearchesKeptForTesting >= 3);
+                Assert.True(MoonsArrivalAim.MomentsKeptForTesting >= 3);
                 if (build == 0)
-                    first = MoonsArrivalAim.SearchesKeptForTesting;
-                Assert.Equal(first, MoonsArrivalAim.SearchesKeptForTesting);
+                    first = MoonsArrivalAim.MomentsKeptForTesting;
+                Assert.Equal(first, MoonsArrivalAim.MomentsKeptForTesting);
             }
         }
 
