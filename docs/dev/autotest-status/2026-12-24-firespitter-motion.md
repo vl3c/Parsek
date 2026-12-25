@@ -1,8 +1,15 @@
 # Firespitter's flaps, slats, air brake and tilting engines: lanes PP-70 and PP-71
 
-PP-70 and PP-71 were authored 2026-12-24 and are green on their first flights, 2026-12-25 (PR 3708, todo FIRESPITTER-WINGS). The parity sweep gained a thirteenth family, `module-pose` (`design-part-ghost-parity.md` D.13), read from the recorder's own table: it presses each pose through the mod's own action. PP-70 photographs the motion, PP-71 the end poses, on `modded-planes`, source-filtered, report-only. The family is in `states=all` and `motion=all`: PP-31 plans seven more Firespitter cases on its next flight, no count pin and no armed baseline moves. PP-30 and PP-31 fly again later on this build. A wing's duration follows the frame rate, so a duration difference there is read beside its `pose-frame-rate:` flag.
+PP-70 and PP-71 were authored 2026-12-24 and are green on their first flights, 2026-12-25 (PR 3708, todo FIRESPITTER-WINGS). The parity sweep gained a thirteenth family, `module-pose` (`design-part-ghost-parity.md` D.13), read from the recorder's own table: it presses each pose through the mod's own action. PP-70 photographs the motion, PP-71 the end poses, on `modded-planes`, source-filtered, report-only. The family is in `states=all` and `motion=all`: PP-31 plans seven more Firespitter cases, no count pin and no armed baseline moves. PP-30 and PP-31 flew again as a regression check (below). A wing's duration follows the frame rate, so a duration difference there is read beside its `pose-frame-rate:` flag.
 
 2026-12-25: PP-70, 18 cases: 17 pass, no warn, no fail; five frames of each film looked at for all seven poses and three control surfaces, real part and ghost match. The wing ran at 55 to 57 frames a second and the ghost took 0.93 to 0.95 of its time, as the flag predicts (0.92 to 0.95); air brake and engines agree to the tick. The one setup error is `fsbomberwingextender`: a `ModuleControlSurface` on a model without a surface, so the real part does not move either. PP-71: 8 of 8 pass, all pictures looked at.
+
+2026-12-25, the regression check, each case that is not a pass judged by the same rules on the flight of 2026-12-23 too:
+
+- PP-30 (run `2026-12-25_1355` at `bf8734a180`, with PR 3708 in, 623 s): 1026 cases, 1008 pass, 5 warn, 5 fail, 8 setup faults. The F-86 wing's slat, a fail on 2026-12-23, passes: the replay sets it now. The other fails and the setup faults are the old ones (three gears' suspension, a collider and a second engine mode of OPT). One warn is new, `fscopterrotortail`, 120 pixels on its hub.
+- PP-31 (run `2026-12-25_0548` at `43bccd45`, the branch before its merge, 596 s): 242 cases, 216 pass, 14 warn, 12 fail; the seven new Firespitter cases pass, `PartPacks` 4 of 8 with 4 skipped as pinned. One fail is new, `m2x.mattockv2` stowed: 275 pixels of specks on the real engine's shroud, the ghost is clean.
+
+Both new differences look like two faces in one place that flicker, as on the two linear aerospikes, whose numbers change from flight to flight; neither part has a module of this family. Read from the pictures, not proven.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
