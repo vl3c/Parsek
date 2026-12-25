@@ -23,6 +23,8 @@ namespace Parsek
         /// <summary>The most the circle's speed may be off the ship's own at either end, as a share of it.</summary>
         internal const double MaxSpeedStep = 0.05;
 
+        // Two pieces of one orbit are of one size, but for this share of it.
+        private const double SameOrbitShare = 0.005;
         // An orbit cut off by a change of warp goes on in the next piece this soon.
         private const double SameInstantSeconds = 1e-3;
         private const double SettledRadians = 1e-13;
@@ -60,14 +62,17 @@ namespace Parsek
 
         /// <summary>
         /// The last low orbit <paramref name="ship"/> flew round <paramref name="planet"/> before
-        /// <paramref name="beforeUT"/>, over what <paramref name="pieces"/> draw of it. Null with
-        /// <paramref name="reason"/> when it flew none, or its last orbit there is not round and level. Pure.
+        /// <paramref name="beforeUT"/>, or the <paramref name="first"/> one (a ship may go round again near a
+        /// high station, where a lap takes hours), over what <paramref name="pieces"/> draw of it: the wait is at
+        /// its recorded end. Null with <paramref name="reason"/> when it flew none that is round and level. Pure.
         /// </summary>
         internal static LowOrbitWait TryFind(
             IReadOnlyList<MoonTrip.Piece> pieces, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
-            double beforeUT, out string reason)
+            double beforeUT, out string reason, bool first = false)
         {
             reason = "no low orbit was flown before the burn";
+            if (first)
+                beforeUT = Math.Min(beforeUT, FirstOrbitEndsBefore(pieces, ship, planet.BodyName));
             OrbitSegment last = default;
             bool found = false;
             for (int i = 0; pieces != null && i < pieces.Count; i++)
@@ -104,6 +109,25 @@ namespace Parsek
             return new LowOrbitWait(ship, orbit.bodyName, orbit.endUT, gravParameter, position, speed);
         }
 
+        // The start of the first orbit that is another one than the ship's first round, level one: a change of warp
+        // cuts one orbit into pieces.
+        private static double FirstOrbitEndsBefore(IReadOnlyList<MoonTrip.Piece> pieces, uint ship, string planet)
+        {
+            var flown = new List<OrbitSegment>();
+            for (int i = 0; i < (pieces?.Count ?? 0); i++)
+                if (pieces[i].Recording?.OrbitSegments != null && pieces[i].Recording.VesselPersistentId == ship)
+                    foreach (OrbitSegment at in pieces[i].Recording.OrbitSegments)
+                        if (!at.isPredicted && at.endUT > pieces[i].FromUT && at.startUT < pieces[i].ToUT)
+                            flown.Add(at);
+            flown.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            int first = flown.FindIndex(s => IsRound(s) && IsLevel(s) && string.Equals(s.bodyName, planet, StringComparison.Ordinal));
+            for (int i = first + 1; first >= 0 && i < flown.Count; i++)
+                if (flown[i].bodyName != planet || !IsRound(flown[i]) || !IsLevel(flown[i])
+                    || Math.Abs(flown[i].semiMajorAxis - flown[first].semiMajorAxis) > SameOrbitShare * flown[first].semiMajorAxis)
+                    return flown[i].startUT + SameInstantSeconds;
+            return double.PositiveInfinity;
+        }
+
         /// <summary>Round enough that every point of the lap is any other one, turned. Pure.</summary>
         internal static bool IsRound(in OrbitSegment orbit)
             => orbit.semiMajorAxis > 0.0 && orbit.eccentricity <= RoundEccentricity;
@@ -137,6 +161,22 @@ namespace Parsek
                     break;
             }
             return Math.Max(0.0, seconds);
+        }
+
+        /// <summary>How far round the ship leaves the orbit after a wait of <paramref name="seconds"/>, seen from
+        /// its recorded place there (radians about the planet's axis): the other way round of
+        /// <see cref="SecondsFor"/>. Pure.</summary>
+        internal double TurnAfter(double seconds)
+        {
+            double turn = Rate * seconds;
+            for (int i = 0; i < Steps; i++)
+            {
+                double off = ArcRadians(turn, seconds) - Math.Abs(Rate) * seconds;
+                turn -= off * Math.Sign(Rate);
+                if (Math.Abs(off) <= SettledRadians)
+                    break;
+            }
+            return turn;
         }
 
         // How far along the circle the ship flies in the wait to its place turned by `turn`, whole laps with

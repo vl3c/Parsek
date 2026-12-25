@@ -182,7 +182,7 @@ namespace Parsek.Tests
                 };
                 dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
                     && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
-                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => DockReached(d, drawn.Unit));
+                    && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => RouteLaneDryFlight.DockLine(d, drawn.Unit));
                 GhostPlaybackLogic.LoopUnitSet live = null;
                 dry.Frame = ut =>
                 {
@@ -194,11 +194,6 @@ namespace Parsek.Tests
                 return string.Join("\n", lines) + "\n";
             }
         }
-
-        internal static string DockReached(AuditRow d, GhostPlaybackLogic.LoopUnit unit) => "dock reached: member=#" + d.Event.Member.ToString(IC)
-            + " \"ship\" cycle=" + d.Launch.ToString(IC) + " mode=" + unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT="
-            + d.Event.UT.ToString("F2", IC) + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC)
-            + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ";
 
         private static IEnumerable<string> ShipsNear(LoopWorld world, ReplayProbe probe, List<Recording> committed, uint vessel, double ut)
         {

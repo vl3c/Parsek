@@ -233,6 +233,7 @@ namespace Parsek.Tests
         // mission ends drawn beside a planet that no longer waits for it.
         [Theory]
         [InlineData("moho2-landing-stock", OrbitDepartureTurn.ReasonFallPastSpan)]
+        [InlineData("eve-gilly-recorded", OrbitDepartureTurn.ReasonLaunchMoon)]
         public void AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy(string fixture, string reason)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
