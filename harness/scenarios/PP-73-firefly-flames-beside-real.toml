@@ -28,7 +28,7 @@ tier = "operator"
 #
 # REACHABILITY OF THE SKIPS. Every cell skips without Firefly, the Apollo cells without Bluedog
 # Design Bureau; this install has both, and the host is in orbit round Kerbin (an atmosphere),
-# where the pod can be spawned beside it. 4 / 0 predicted.
+# where the pod can be spawned beside it: 4 / 0 measured.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 PP-34's host and steps.
 # 2 the one wait is an explicit-UT WarpToUT on rails (FGV-1's sunlit window). 3 the dwells are
@@ -36,11 +36,12 @@ tier = "operator"
 # step expects OK. 7 one batch, zero recordings. 8 tier operator: its product is pictures a
 # person looks at. 9 flight_efficiency.py after the first green flight.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# FLOWN GREEN 2026-12-25 (`2026-12-25_0226`, PASS, 201 s). Its Kerbal X ghost had its engine lit
+# (6 units of light more than the real ship); the cell switches the engine off since.
 # =====================================================================================
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): the mod Firefly's flames, sparks and smoke on a ghost beside a real ship burning at the same strength, the Kerbal X and Bluedog's Apollo pod in one frame each, the smoke's life on a moving ghost, and no flame shape drawn as hull."
+description = "LIVE-PROVEN 2026-12-25 (todo FIREFLY-ON-GHOSTS): the mod Firefly's flames, sparks and smoke on a ghost beside a real ship burning at the same strength, the Kerbal X and Bluedog's Apollo pod in one frame each, the smoke's life on a moving ghost, and no flame shape drawn as hull."
 instanceProfile = "modded-bluedog"
-tags = ["ingame-batch", "ghost-fx", "reentry-fx", "screenshots", "modded-bluedog", "pending-flight"]
+tags = ["ingame-batch", "ghost-fx", "reentry-fx", "screenshots", "modded-bluedog", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
@@ -73,8 +74,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  # INTERIM: total= exact, the split regexed until the first flight (4 / 0 predicted).
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FireflyGhost scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=FireflyGhost scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[ReentryFx\\] Ghosts draw Firefly's own flames \\(.*\\): particleSystems=[1-9][0-9]* ",
   "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=mach ",
   "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=entry ",

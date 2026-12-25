@@ -5255,8 +5255,8 @@ As built:
   `NearGhostWarpKeepTests`, `NearGhostWatchClockTests` (two ghosts side by side up to 9500 m/s at 40,
   60 and 120 fps), `GhostFireReachTimingTests`.
 
-Firefly's flames on ghosts (built 2026-12-24, todo FIREFLY-ON-GHOSTS; not flown yet, lanes PP-73 to
-PP-76). Owner, 2026-12-24, on the card "Build Firefly's flames for ghosts?": "Flames, sparks and smoke",
+Firefly's flames on ghosts (built 2026-12-24, todo FIREFLY-ON-GHOSTS; PP-73 green 2026-12-25,
+lanes PP-74 to PP-76 owed). Owner, 2026-12-24, on the card "Build Firefly's flames for ghosts?": "Flames, sparks and smoke",
 the full version, and in words: "lets build it and see how it behaves, i like the long smoke trails; we
 can remove effects depending on speed of warp if needed; we're limited to 100x max in atmo anyway". It
 replaces the ruling of 2026-12-02 (stock-style flames on ghosts while Firefly draws the real ship)

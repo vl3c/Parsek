@@ -19,6 +19,13 @@ tier = "operator"
 # - The isolation frames B and C switch STOCK's fire off, which does nothing to a real ship under
 #   Firefly: the real leg's layer split and both aero controls carry no meaning here.
 # - ReStock and Waterfall are installed, so the engine flame is Waterfall's.
+# - The fall takes about 11.5 s longer with these mods: splash at 393.5 and the recording's end at
+#   397.5 (`2026-12-25_0231`, whose rewind at 395 was refused `recording-active`), so both long
+#   waits end at 410, not 395.
+# - The REAL ship's smoke lies ahead of it as well as behind in `tA` (`2026-12-25_0231`): Firefly
+#   leaves its smoke in the scene's frame, which stock moves under a fast ship without carrying
+#   it (the likely cause, read from FloatingOrigin, not measured). A ghost's smoke travels with
+#   the ghost and stays behind it, so the two trails differ there on purpose.
 #
 # REPORT-ONLY pictures, as FXC-1. Gated: the rig finishes both legs, the ghosts use Firefly, their
 # sparks and smoke start, and nothing falls back to the stock-style flames.
@@ -27,9 +34,9 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md): FXC-1's answers hold. Budget 1800 s for the modded boot.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, NOT YET GREEN (one flight, INVALID, the wait above).
 # =====================================================================================
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): FXC-1's steep Kerbin entry on an install with Firefly, the real probe against its replay at 8 marks with a picture of the smoke trail from 900 m, then the same entry watched at 100x (pictures report-only)."
+description = "AUTHORED 2026-12-24, NOT YET GREEN (todo FIREFLY-ON-GHOSTS): FXC-1's steep Kerbin entry on an install with Firefly, the real probe against its replay at 8 marks with a picture of the smoke trail from 900 m, then the same entry watched at 100x (pictures report-only)."
 instanceProfile = "modded-bluedog"
 tags = ["screenshots", "ghost-visual", "reentry", "part-parity", "modded-bluedog", "pending-flight"]
 
@@ -55,7 +62,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "fxc1-real" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "410", maxRate = "1" }, expect = "OK", budget = 300 },
   # The replay: rewind to the launch, reload (PPS-20c's order), the pad host active.
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "fxc1-rw1" }, expect = "OK", budget = 120 },
@@ -70,7 +77,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "fxc1-ghost" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "410", maxRate = "1" }, expect = "OK", budget = 300 },
   # ---- the third leg: the same near watch at 100x (FXC-1's NEAR GHOSTS AT WARP) ----
   { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },

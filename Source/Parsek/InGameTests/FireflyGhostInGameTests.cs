@@ -225,6 +225,9 @@ namespace Parsek.InGameTests
             {
                 GhostCoOrbitalRig.NeutralisePhysics(root, out _, out _);
                 root.SetActive(true);
+                // A recording without engine events replays as a burning booster; the real ship's
+                // engine is off.
+                GhostPlaybackLogic.StopAllEngineFx(ghost.State);
                 ReentryFxInfo info = GhostVisualBuilder.TryBuildReentryFx(root,
                     ghost.State.heatInfos ?? new Dictionary<uint, HeatGhostInfo>(), GhostIndex, subject);
                 InGameAssert.IsNotNull(info, "TryBuildReentryFx should return the ghost's fire");

@@ -11532,8 +11532,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-33-part-parity-rockets-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-rockets (todo PART-PACK-SUPPORT): the parts of Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY, Tundra Exploration and Kerbal Reusability Expansion in every orbit state case beside their Parsek ghosts in LKO over five resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0401)",
         "PP-34-part-parity-bluedog-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-bluedog with PP-18's one-filter labels (todo PART-PACK-SUPPORT): the parts of Bluedog Design Bureau with special modules by name and every twentieth case of the whole mod, stowed beside their Parsek ghosts in LKO over nine PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0602)",
         "PP-35-part-parity-bluedog-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-bluedog (todo PART-PACK-SUPPORT): every sixth orbit state case of Bluedog Design Bureau beside its Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0817)",
-        "PP-73-firefly-flames-beside-real.toml": "tier=operator by PURPOSE, NOT debt: the FireflyGhost cells on modded-bluedog, the one install with Firefly (todo FIREFLY-ON-GHOSTS): a real ship and its ghost burning side by side; its product is pictures a person looks at. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
-        "PP-74-firefly-reentry-replay.toml": "tier=operator by PURPOSE, NOT debt: FXC-1's flight and rig on the install with Firefly (todo FIREFLY-ON-GHOSTS), pictures report-only. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
+        "PP-73-firefly-flames-beside-real.toml": "tier=operator by PURPOSE, NOT debt: the FireflyGhost cells on modded-bluedog, the one install with Firefly (todo FIREFLY-ON-GHOSTS): a real ship and its ghost burning side by side; its product is pictures a person looks at. LIVE-PROVEN 2026-12-25 (run 2026-12-25_0226)",
+        "PP-74-firefly-reentry-replay.toml": "tier=operator by PURPOSE, NOT debt: FXC-1's flight and rig on the install with Firefly (todo FIREFLY-ON-GHOSTS), pictures report-only. AUTHORED 2026-12-24, NOT YET GREEN; owed: its first green flight (tag `pending-flight`)",
         "PP-75-part-parity-bluedog-apollo-firefly.toml": "tier=operator by PURPOSE, NOT debt: PP-34's shape over Bluedog's Apollo parts with Firefly installed (todo FIREFLY-ON-GHOSTS); its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
         "PP-76-firefly-ghost-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (Firefly's flames and smoke on 1 and 4 ghosts, todo FIREFLY-ON-GHOSTS); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight (tag `pending-flight`)",
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
@@ -22693,8 +22693,11 @@ class FireflyLanesShapeTests(unittest.TestCase):
 
     def test_the_replay_lane_flies_the_steps_of_the_stock_one(self):
         stock, firefly = (load_spec(n) for n in ("FXC-1-reentry-splash-stock.toml", self.LANES[1]))
-        for key in ("fixture", "driver"):
-            self.assertEqual(stock[key], firefly[key])
+        self.assertEqual(stock["fixture"], firefly["fixture"])
+        # The fall takes longer with the mods, so the two waits for the splash end later.
+        steps = [dict(s, args=dict(s["args"], ut="410")) if s.get("args", {}).get("ut") == "395" else s
+                 for s in stock["driver"]["steps"]]
+        self.assertEqual(dict(stock["driver"], steps=steps), firefly["driver"])
         for kind in ("required", "forbidden"):
             missing = (set(stock["expectations"]["logContracts"][kind])
                        - set(firefly["expectations"]["logContracts"][kind]))
