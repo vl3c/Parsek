@@ -81,6 +81,8 @@ namespace Parsek.Tests
                 * new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat));
         }
 
+        private static bool AtABurn(MoonTurn moon, double ut) => moon.Bends.All.Any(b => LoopPathTurn.IsAt(b.JointUT, ut));
+
         // Every launch: what is drawn between the bends is the recorded flight turned; at a burn the path goes
         // on where it was, and turns by no more than the burn; at the moon's edge the ship is where the
         // recording had it against the moon; the samples lie on the orbits; every ground touched is under the
@@ -155,12 +157,14 @@ namespace Parsek.Tests
                     for (int i = 0; i < rec.Points.Count; i++)
                     {
                         TrajectoryPoint p = drawn.Points[i];
-                        // The samples in the hole at a coast's end are on it too.
-                        int near = coasts.FindIndex(c => p.ut >= c.startUT - TrajectoryMath.EdgeHoleSeconds
-                            && p.ut <= c.endUT + TrajectoryMath.EdgeHoleSeconds && p.bodyName == c.bodyName);
+                        // The samples in the hole at the moon's end of a coast are on it too. At its other end, the burn, a
+                        // sample stays where it was recorded: the path goes through there (the burn above).
+                        int near = coasts.FindIndex(c => p.bodyName == c.bodyName
+                            && (AtABurn(moon, c.startUT) ? p.ut > c.startUT + LoopPathTurn.JustBeforeSeconds : p.ut >= c.startUT - TrajectoryMath.EdgeHoleSeconds)
+                            && (AtABurn(moon, c.endUT) ? p.ut < c.endUT - LoopPathTurn.JustBeforeSeconds : p.ut <= c.endUT + TrajectoryMath.EdgeHoleSeconds));
                         bool onCoast = near >= 0;
                         if (!onCoast)
-                            Assert.Equal(rec.Points[i].latitude, p.latitude);
+                            Assert.True(rec.Points[i].latitude == p.latitude && rec.Points[i].longitude == p.longitude && rec.Points[i].altitude == p.altitude);
                         else
                         {
                             OrbitSegment coast = turned[onMap.FindIndex(o => o.bodyName == p.bodyName

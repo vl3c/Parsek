@@ -50,8 +50,9 @@ Science, Kerbal Planetary Base Systems, Mk2 and Mk3 Expansion, OPT, Airplane Plu
 Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
 Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
 Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
-Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies
-and Universal Storage 2 (the packs from TweakScale on part by part, not in a whole flight). Also
+Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies,
+Universal Storage 2, USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal
+Foundries (the packs from TweakScale on part by part, not in a whole flight). Also
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76). Handled in code but not flown: RealChute landings of abandoned stages (lane ASR-11), the
 classic TweakScale, StageRecovery.
@@ -203,7 +204,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Kerbal Engineer Redux, Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays, sound and cabins: probably nothing to build, one check together |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp | 0.53M to 1.19M | BUILT 2026-12-24 (todo B9-SXT-VEN-PARTS, install `modded-b9aero`, lanes PP-58 to PP-61; what replays and the gaps: compatibility notes, "B9 Aerospace, SXT Continued and Ven's Stock Revamp") |
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
-| USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Parts with modules of their own: measure, then likely rows of `ModPartModuleTable` |
+| USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
 | RealPlume | 1.10M | SmokeScreen plumes on replays: to measure |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |

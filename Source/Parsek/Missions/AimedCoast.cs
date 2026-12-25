@@ -76,7 +76,8 @@ namespace Parsek
 
         /// <summary>The sections with the coasts in them; null when no section reaches one.</summary>
         internal static List<TrackSection> Replace(
-            IReadOnlyList<TrackSection> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet)
+            IReadOnlyList<TrackSection> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet,
+            IReadOnlyList<double> jointUTs = null)
         {
             List<TrackSection> result = null;
             for (int i = 0; recorded != null && i < recorded.Count; i++)
@@ -90,7 +91,7 @@ namespace Parsek
                     continue;
                 if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
                     section = section.WithLaunchOrbits(Replace(section.checkpoints, coasts, section.startUT, section.endUT));
-                section.frames = Replace(section.frames, coasts, planet) ?? section.frames;
+                section.frames = Replace(section.frames, coasts, planet, jointUTs) ?? section.frames;
                 result = result ?? new List<TrackSection>(recorded);
                 result[i] = section;
             }
@@ -100,9 +101,11 @@ namespace Parsek
         /// <summary>The samples with those on a coast put onto it, over the ground the planet turns below it
         /// at their own time; null when there is none. A sample in the hole at an end of the coast
         /// (<see cref="TrajectoryMath.EdgeHoleSeconds"/>) is on it too: at the moon's edge the recorded place is
-        /// where the ship no longer passes.</summary>
+        /// where the ship no longer passes. Not one at the other end, <paramref name="jointUTs"/>: it belongs to what is
+        /// flown there, which turns by itself.</summary>
         internal static List<TrajectoryPoint> Replace(
-            IReadOnlyList<TrajectoryPoint> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet)
+            IReadOnlyList<TrajectoryPoint> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet,
+            IReadOnlyList<double> jointUTs = null)
         {
             List<TrajectoryPoint> result = null;
             for (int c = 0; recorded != null && c < coasts.Count; c++)
@@ -120,6 +123,13 @@ namespace Parsek
                 }
                 double from = coast.startUT - (wentBefore ? 0.0 : TrajectoryMath.EdgeHoleSeconds);
                 double to = coast.endUT + (goesOn ? 0.0 : TrajectoryMath.EdgeHoleSeconds);
+                for (int j = 0; j < (jointUTs?.Count ?? 0); j++)
+                {
+                    if (LoopPathTurn.IsAt(jointUTs[j], coast.startUT))
+                        from = coast.startUT + LoopPathTurn.JustBeforeSeconds;
+                    if (LoopPathTurn.IsAt(jointUTs[j], coast.endUT))
+                        to = coast.endUT - LoopPathTurn.JustBeforeSeconds;
+                }
                 for (int i = 0; i < recorded.Count; i++)
                 {
                     TrajectoryPoint p = recorded[i];

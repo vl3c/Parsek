@@ -46,10 +46,22 @@ namespace Parsek
             }
         }
 
+        /// <summary>True for a flight that leaves the moon for its planet, every ship of it, and comes back to the
+        /// moon.</summary>
+        public bool ComesBackToTheMoon
+        {
+            get
+            {
+                string planet = PlanetName;
+                int back = Array.FindIndex(ShipCrossings, c => c.To != planet);
+                return !VisitsSeveralMoons && back > 0 && Array.FindLastIndex(ShipCrossings, c => c.To == planet) < back;
+            }
+        }
+
         /// <summary>The body the flight is at, by its first ship there and its first ship back. Pure.</summary>
         internal string BodyAt(double ut)
         {
-            if (!VisitsSeveralMoons)
+            if (!VisitsSeveralMoons && !ComesBackToTheMoon)
                 return ut < CrossingUTs[0] ? (ShipCrossings[0].To == MoonName ? PlanetName : MoonName) : ut >= HomeUT ? PlanetName : MoonName;
             string at = ShipCrossings[0].To == PlanetName ? MoonName : PlanetName;
             for (int i = 0; i < ShipCrossings.Length && ShipCrossings[i].UT <= ut; i++)

@@ -390,14 +390,14 @@ namespace Parsek.Tests.LoopRules
         [InlineData("as slow as the moon", "goes round too slowly")]
         [InlineData("a moon that turns by itself", "")]
         [InlineData("two moons", "several moons")]
-        [InlineData("a moon passed on the way in", "at that moon before it left the station")]
+        [InlineData("the moon passed on the way in too", "at that moon before it left the station")]
         public void WhereThatDoesNotFit_TheFlightKeepsItsTiming_AndSaysWhy(string which, string why)
         {
             Stop[] stops =
                 which == "tilted" ? new[] { Pad, Stop.Orbit("Duna", 60e3), Stop.Station("D", "Duna", 60e3, 15.0), Stop.Orbit("Ike", 50e3, 2) }
                 : which == "stretched" ? new[] { Pad, Stop.Orbit("Jool", 1000e3), Stop.Station("D", "Jool", 1500e3, 0.0, 0.022), Stop.Orbit("Laythe", 80e3, 2) }
                 : which == "as slow as the moon" ? new[] { Pad, Stop.Station("D", "Duna", 1800e3), Stop.Orbit("Ike", 50e3, 2) }
-                : which == "a moon passed on the way in" ? new[] { Pad, Stop.FlyBy("Tylo", 50e3), Stop.Station("D", "Jool", 3000e3) }
+                : which == "the moon passed on the way in too" ? new[] { Pad, Stop.FlyBy("Tylo", 50e3), Stop.Station("D", "Jool", 3000e3), Stop.Orbit("Tylo", 50e3, 2) }
                 : which == "two moons" ? new[] { Pad, Stop.Orbit("Jool", 1000e3), Stop.Station("D", "Jool", 1500e3, 0.0), Stop.Orbit("Laythe", 80e3), Stop.Orbit("Tylo", 50e3) }
                 : new[] { Pad, Stop.Orbit("Eve", 150e3), Stop.Station("D", "Eve", 200e3, 0.0), Stop.Ground("Gilly") };
             LoopFlight l = Played(false, stops);

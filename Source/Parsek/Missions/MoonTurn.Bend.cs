@@ -30,6 +30,10 @@ namespace Parsek
         private readonly Dictionary<MoonLaunch, MoonBend.Aim[]> aims = new Dictionary<MoonLaunch, MoonBend.Aim[]>();
         private const int AimsKept = 256;
 
+        /// <summary><see cref="PathTurn"/> with the part at the moon turned with the moon's ground. Of an aimed flight
+        /// alone.</summary>
+        internal LoopPathTurn PathTurnOverTheGround { get; private set; }
+
         /// <summary>The coasts that are aimed for each launch; null when the whole flight is only turned.</summary>
         internal MoonBends Bends => bends;
 
@@ -83,6 +87,9 @@ namespace Parsek
             string moonName = trip.MoonName;
             turn.PathTurn = shares.Count == 0 ? LoopPathTurn.WithGround
                 : new LoopPathTurn(shares, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
+            var overTheGround = new Dictionary<string, double>(shares, StringComparer.Ordinal);
+            overTheGround.Remove(moonName);
+            turn.PathTurnOverTheGround = new LoopPathTurn(overTheGround, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
             turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
                 moonReachMeters, new MoonBend.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
@@ -146,7 +153,7 @@ namespace Parsek
             }
             var result = new MoonBend.Aim[bends.All.Count];
             for (int i = 0; i < result.Length; i++)
-                if (!TryAimOne(bends.All[i], launch.OffsetSeconds, launch.Of(bends.All[i].Leg), out result[i]))
+                if (!TryAimOne(bends.All[i], launch.OffsetOf(bends.All[i].Leg), launch.Of(bends.All[i].Leg), out result[i]))
                     return null;
             return result;
         }
@@ -156,7 +163,7 @@ namespace Parsek
         internal bool TryAimOne(MoonBend bend, double offsetSeconds, MoonLaunch.Way way, out MoonBend.Aim aim)
         {
             double pathTurn = TurnRadians(offsetSeconds) % TwoPi;
-            double moonSideTurn = touchesMoon ? moonSideRate * offsetSeconds % TwoPi : pathTurn;
+            double moonSideTurn = touchesMoon || bend.EndsWithGround ? TwoPi / MoonDaySeconds * offsetSeconds % TwoPi : pathTurn;
             moon.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
             return bend.TryAim(pathTurn, moonSideTurn, position, velocity, out aim, way) && bends.Limit.Allow(aim);
         }

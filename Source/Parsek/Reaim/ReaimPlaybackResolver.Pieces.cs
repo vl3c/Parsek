@@ -187,8 +187,11 @@ namespace Parsek.Reaim
                         surface.Sections = flown;
                 }
                 if (set.Use == LaterPieceUse.Landing)
+                {
+                    bool missesTheNext = plan.MoonAimIn(window)?.MissesTheStation(psi) == true;
                     OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points,
-                        plan.IsBesideTheArrivalStation);
+                        section => plan.IsBesideTheArrivalStation(section, missesTheNext));
+                }
             }
             catch (Exception ex)
             {

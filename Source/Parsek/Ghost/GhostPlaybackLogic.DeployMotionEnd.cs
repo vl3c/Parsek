@@ -282,8 +282,13 @@ namespace Parsek
                     info.transitionTargetFraction, info.transitionDurationSeconds, out complete);
             return ComputeDeployableTransitionFraction(
                 ut, info.transitionStartUT, info.transitionStartFraction,
-                info.transitionTargetFraction, info.clipLengthSeconds, out complete);
+                info.transitionTargetFraction, MotionClipSeconds(info), out complete);
         }
+
+        /// <summary>The clip length of an info's in-flight start-marked transition, by its direction.</summary>
+        internal static float MotionClipSeconds(DeployableGhostInfo info)
+            => info.transitionTargetFraction < 0.5f && !float.IsNaN(info.retractClipSeconds)
+                ? info.retractClipSeconds : info.clipLengthSeconds;
 
         /// <summary>
         /// The fraction an end-marked event's motion starts from: where the info is, or where its

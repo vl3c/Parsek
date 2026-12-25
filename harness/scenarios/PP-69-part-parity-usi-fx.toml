@@ -1,0 +1,105 @@
+schema = 1
+id = "PP-69-part-parity-usi-fx"
+tier = "operator"
+# PART GHOST PARITY OF THE USI PACKS AND KERBAL FOUNDRIES, EFFECTS (todo USI-FOUNDRIES-
+# PARTS). USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal
+# Foundries: every working part's plumes, smoke, RCS puffs, heat glow and lamp light beside
+# its Parsek ghosts on a held test stand in LKO on the modded-usi install
+# (harness/provision/profiles/modded-usi.toml). PP-8's shape.
+#
+# The sweep's `source=` filter is the first path segment of a part's model url. The Freight
+# Transport install brings the USI core parts (Kontainers, ReactorPack), so they are swept
+# too.
+#
+# No Waterfall on this install: the packs' engines name stock particle effects, which is
+# what is compared. An engine with nothing to burn in orbit (Karbonite's intake jets, the
+# ducted fans) reads as a setup fault.
+#
+# SIZING. About 60 parts carry an engine, RCS or a light, with a few cases each at 3 to 6 s,
+# plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds` and
+# the next one resumes where it stopped; a step after the sweep is done answers at once. If
+# the last step answers `done=false` the run reads INVALID(parity-incomplete): add run
+# steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute, the press gate)
+# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`):
+# there is no baseline, and a difference is a finding to file in docs/dev/todo-and-known-
+# bugs.md. The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's
+# OK line, the `fx cases:` line, and no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: one lane per kind of sweep
+# and install, and one label for all four mods. (2) The one game-time wait is an explicit-UT
+# WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6)
+# `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps.
+# (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
+# install. (9) flight_efficiency.py check owed.
+#
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_1324, PASS, 1,148 s): 114 cases in three run steps
+# (394, 379 and 286 s), 87 pass, 1 warn, 26 setup faults (12 engines that burn intake air or
+# water, at two throttles each, and the RCS of two parts; todo USI-FOUNDRIES-PARTS).
+description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-usi"
+tags = ["part-parity", "ghost-visual", "modded-usi", "PP-69"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp69", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp69", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp69", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp69", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line (every control ok, no case crashed), then the
+  # seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp69 op=run ok=true label=pp69 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp69 elapsed=[0-9.]+s label=pp69 done=(true|false) ",
+  # Proof that the step planned a run of this kind.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=none install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, the reset 120, 3 run steps) come to 2160 s;
+# the rest is the slower boot of the modded install.
+budgetSeconds = 2340
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
