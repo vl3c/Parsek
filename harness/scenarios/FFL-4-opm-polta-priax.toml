@@ -127,7 +127,7 @@ required = [
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Thatmo index=[0-9]+ parent=Neidon radius=286000 atmosphereDepth=35000 soi=5709379\\.0[0-9]* mu=1860975[0-9]{5}(?:\\.[0-9]+)? rotationPeriod=306442\\.6[0-9]* sma=32300895\\b",
   # Tekto's number too: OPM-2's save stands two stations there, and a save names a body by its number.
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Tekto index=21 parent=Sarnus radius=280000 atmosphereDepth=95000 soi=8637005\\.1[0-9]* mu=1924409[0-9]{5}(?:\\.[0-9]+)? rotationPeriod=666154\\.4[0-9]* sma=97355304\\b",
-  # Sarnus the same, for OPM-3's station. Added after the last flight of this lane: not read in the game yet.
+  # Sarnus the same, for OPM-3's station.
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Sarnus index=17 parent=Sun radius=5300000 atmosphereDepth=580000 soi=2740126[0-9]{3}(?:\\.[0-9]+)? mu=8208970[0-9]{7}(?:\\.[0-9]+)? rotationPeriod=28500 sma=125798522368\\b",
   "OuterPlanetsReplay \\(FLIGHT\\) bodies PASS: bodies=[0-9]+ checked=3",
   # Its second cell looks for another preset's recordings and skips.

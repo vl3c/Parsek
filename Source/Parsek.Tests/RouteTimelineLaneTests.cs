@@ -142,6 +142,7 @@ namespace Parsek.Tests
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
                 LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
+                drawn.Mode = ParsekSettings.LandingBodyAlignmentMode;
                 double boot = late ? 180.0 : 60.0;
                 drawn.NowUT = m.SwitchOnUT - 5.0 + boot; // when the steps make the route: a launch before it is not the route's
                 drawn = drawn.AsRoute();
@@ -321,6 +322,10 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
+        [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
+        [InlineData("FFL-24-forged-duna-base-route.toml", false)]
+        [InlineData("FFL-24-forged-duna-base-route.toml", true)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]

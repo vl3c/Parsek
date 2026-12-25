@@ -1,0 +1,138 @@
+schema = 1
+id = "FFL-19-kerbin-ground-minmus-base"
+# =====================================================================================
+# A LOOPED FLIGHT FROM THE PAD TO A BASE ON THE GROUND OF MINMUS, WHICH IT DOCKS WITH AND LEAVES AGAIN: MINMUS IS THERE
+# ON THREE LAUNCHES OF FOUR RUNNING, AND THE OTHER IS WATCHED AT THE BASE.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1404` PASS on its first flight (690a1af4b, 198 s),
+# and `2026-12-24_2229` PASS (747bb0dbe2, 175 s) on the build whose loops fly on after a station.
+#
+# RULES (docs/dev/route-and-loop-rules.md): a base on the ground turns with its moon and needs no timing of its own; the
+# flight waits for the turn of Kerbin's ground and for Minmus, as it would with no base there. A loop meets the base as
+# recorded, stays ten seconds of the recorded ten minutes, and goes on past the undock. Until 2026-12-24 a dock at a base
+# took the timing away from the whole loop, which then missed Minmus by 23.7 of its spheres (todo
+# LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT).
+#
+# THE FLIGHT IS MADE UP. `kerbin-ground-minmus-base` of `ForgedFlights`: pad, climb, straight to Minmus, landed at the
+# base, docked for 600 s, undocked, 8 rows. The preset `forged-kerbin-ground-minmus-base` (`LoopRules/ForgedSave.cs`)
+# writes it into `pad-runway-pair` through the product's own writers and stands the base on Minmus, pid 2710512000.
+# No recording of ours docks with a base on a moon. The player stays on the pad: the base is never loaded.
+#
+# WHAT IT PROVES, on launches 175,914 and 285,861 s apart, no even gap:
+#   1. The game takes the dock as one at a base (`met on the ground`) and still times the loop to Minmus.
+#   2. Minmus's edge has no step on launch 0, 2 and 3. Launch 1 leaves on an orbit that dips below Kerbin's ground: the map
+#      draws the path flown and no orbit, so there is no edge to measure.
+#   3. The loop flies on past the dock and the undock, with the stay cut to ten seconds: launch 1 is drawn through both.
+# A RED MEANS: on `met on the ground`, the base reads as a station; on `turns to Minmus`, the loop lost its timing; at
+# the edge, Minmus is not where the path needs it.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the same flight,
+# flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines the
+# code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, four launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart; 45 s at the base.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 300 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a base on the ground of Minmus, docked there for ten minutes and undocked again, looped for four launches running: the dock at a base leaves the loop timed, Minmus's edge has no step on three of them, and the fourth is drawn through its dock and undock."
+instanceProfile = "stock-minimal"
+tags = ["FFL-19", "forged-flight", "player-loop", "loop-playback", "ground-launch", "surface-base", "docking", "seam-census", "kerbin", "minmus", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-minmus-base"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "07a560e7eff6639b2f12a9c9ae4e47f1", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "07a560e7eff6639b2f12a9c9ae4e47f1" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Minmus, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+162289}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+162301}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+162529}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+162541}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "07a560e7eff6639b2f12a9c9ae4e47f1" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: the last seconds of the way down, the stay of ten seconds at the base, the undock and the ship off it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+171830}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+171875}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "07a560e7eff6639b2f12a9c9ae4e47f1" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Minmus, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+162289}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+162301}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+162529}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+162541}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "07a560e7eff6639b2f12a9c9ae4e47f1" }, label = "s3", expect = "OK", budget = 300 },
+  # Launch 3: 60 s before the edge Kerbin to Minmus, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s3.relaunchUt+162289}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s3.relaunchUt+162301}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s3.relaunchUt+162529}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s3.relaunchUt+162541}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D14 = ["kerbin", "minmus", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 8, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ExtractConstraints: tree=07a560e7eff6639b2f12a9c9ae4e47f1 met on the ground, no constraint: pid=2710512000",
+  "Docked stays of the loop: mission='[^']*' [^\\r\\n]*cuts=1 cut=590 ",
+  "MissionLoopUnit: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 turns to Minmus round Kerbin: ",
+  "PhaseLock APPLIED: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 [^\\r\\n]*zeroDrift=yes [^\\r\\n]*scheduleWithinTol=yes ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Minmus verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Minmus verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]3 from=Kerbin to=Minmus verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "UnsupportedRendezvous",
+  "PhaseLock SKIPPED: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1",
+  "from=Kerbin to=Minmus verdict=(jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

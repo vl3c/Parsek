@@ -3,7 +3,8 @@ id = "OPM-3-kerbin-ground-sarnus-station-supply-route"
 tier = "operator"
 # =====================================================================================
 # OUTER PLANETS: A SUPPLY ROUTE FROM KERBIN'S LAUNCH PAD TO A STATION ROUND SARNUS DELIVERS TWICE.
-# AUTHORED 2026-12-24, NEVER FLOWN. OPM-2 proved a route round one moon of the mod; this one crosses the Sun.
+# AUTHORED 2026-12-24, FLOWN 2026-12-25: `2026-12-25_0040` (fcb143487, 345 s), launch, docks and tanks as computed. It read
+# red on one pattern of this file alone (`mode=Tight`, a word the game never writes for a looped flight); with `mode=Loose` the logged line fits. OPM-2 proved a route round one moon of the mod; this one crosses the Sun.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "from one planet to another"): a new path for every launch window; the
 # ship leaves at the hour that Kerbin's ground points it the right way, waits at the edge of Sarnus's space until the station
@@ -13,7 +14,7 @@ tier = "operator"
 # 10 LiquidFuel moved. The preset `forged-opm-kerbin-ground-sarnus-station` (`LoopRules/ForgedSave.cs`) writes it
 # into `gloops-airshow` and stands the station in the save, pid 2710512000, 660 of 720 LiquidFuel. The player's
 # ship is the host's own capsule on the pad, pid 2871960053. Sarnus is body 17 in a save: FFL-4
-# reads that and its other numbers from the game, so fly FFL-4 first.
+# reads that and its other numbers from the game (green 2026-12-25).
 #
 # THE DRIVE: make and start the route; from the pad, a jump to 30 s before the first launch and the launch at 1x; a
 # jump to 10 min before the dock; a save, the same save loaded at the station, and the dock with the player
@@ -48,12 +49,12 @@ tier = "operator"
 #   3 dwells: 40 s at 1x at the launch, 97 s to each dock.
 #   4 99 million game s by three jumps, 1,000 by warp. 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 540 s (OPM-2's 450 and two more loads).
-#   9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; measured wall 345 s.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-opm-kerbin-ground-sarnus-station) from Kerbin's launch pad to a station round Sarnus, a planet of the Outer Planets Mod, run as a supply route: it leaves the pad at the computed second and docks at the live station on two launches running, 10 LiquidFuel each time, the years between by time jumps."
 instanceProfile = "modded-planets"
-tags = ["OPM-3", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "logistics", "route", "station", "docking", "inter-body", "re-aim", "time-jump", "pending-flight"]
+tags = ["OPM-3", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "logistics", "route", "station", "docking", "inter-body", "re-aim", "time-jump", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -129,7 +130,7 @@ required = [
   "routecommand complete action=activate route=[^ \\r\\n]+ name='OPM3 Sarnus Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   # A new path for the window, and the wait at Sarnus is for the live station.
   "MissionLoopUnit: mission='[^']*' ENGAGED re-aim Kerbin->Sarnus via Sun; [^\\r\\n]* phaseAnchor=49386811\\.[0-9]+ cadence=47713742\\.[0-9]+ ",
-  "MissionLoopUnit: mission='[^']*' ARRIVAL HOLD dest=Sarnus kind=station pid=2710512000 Talign=12296\\.99[0-9]*s hold=190[123]\\.[0-9]+s [^\\r\\n]*mode=Tight\\)",
+  "MissionLoopUnit: mission='[^']*' ARRIVAL HOLD dest=Sarnus kind=station pid=2710512000 Talign=12296\\.99[0-9]*s hold=190[123]\\.[0-9]+s [^\\r\\n]*mode=Loose\\)",
   # No wait at Kerbin's edge: the hour of the launch turns the way out.
   "ground launch Kerbin->Sarnus TIMED to its ground: ground launch: planet=Kerbin day=21549\\.[0-9]+s ",
   "ground launch turn ELIGIBLE \\(Kerbin\\): window 0 turn=62\\.2[0-9]+deg [^\\r\\n]*phaseAnchor=49325890\\.[0-9]+ ",
