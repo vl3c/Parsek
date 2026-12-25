@@ -125,7 +125,7 @@ namespace Parsek
             if (!IsUnityObjectAvailable(cam))
                 return WatchCameraRescueTarget.NotNeeded;
             Transform doomedRoot = doomed.transform;
-            bool under = cam.transform.IsChildOf(doomedRoot);
+            bool under = IsCameraUnder(cam, doomedRoot);
             bool droneExists = CameraDroneIdentity.Exists;
             Vessel active = GetActiveVesselSafe();
             bool activeUsable = active != null && active.gameObject != null && active.gameObject.activeInHierarchy;
@@ -146,7 +146,7 @@ namespace Parsek
                     cam.SetTargetTransform(null);
                     break;
             }
-            bool stillUnder = cam.transform.IsChildOf(doomedRoot);
+            bool stillUnder = IsCameraUnder(cam, doomedRoot);
             string line = FormatCameraRescueLine(kind, doomed.name, target, watchedRecordingIndex,
                 droneExists, context, stillUnder);
             // An anchor the watch itself placed is an expected rescue (the hold ended with no copy to
@@ -158,6 +158,15 @@ namespace Parsek
             else
                 ParsekLog.Info("CameraFollow", line);
             return target;
+        }
+
+        // Stock's pivot counts by itself: while a mod holds the camera elsewhere (Camera Tools), the
+        // pivot still follows the watch target, and stock's camera is as lost without it.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsCameraUnder(FlightCamera cam, Transform root)
+        {
+            Transform pivot = cam.GetPivot();
+            return cam.transform.IsChildOf(root) || (pivot != null && pivot.IsChildOf(root));
         }
 
         /// <summary>
