@@ -281,6 +281,7 @@ namespace Parsek
             // Also with nothing to pose (an info that holds a panel's break subtree alone, its clip
             // moving nothing): tracking starts by it, IsDeployablePoseFullyDeployedForTracker.
             info.deployFraction = fraction;
+            info.atStartPose = false;
             if (applied)
             {
                 if (shared != null)
@@ -312,6 +313,7 @@ namespace Parsek
         {
             if (info?.startPoses == null || info.currentDeployed) return false;
             WriteDeployStartTransforms(info);
+            info.atStartPose = true;
             return true;
         }
 

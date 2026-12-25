@@ -413,6 +413,9 @@ namespace Parsek
         /// until the clip first plays. Null for every other clip.
         /// </summary>
         public DeployStartPose[] startPoses;
+        /// <summary>True while the clip stands in <see cref="startPoses"/>: its fraction is 0 there, but
+        /// it is not in its stowed pose until something writes one.</summary>
+        public bool atStartPose;
         // S2 (deployable interpolation). The prefab animation clip's own length, read at build time
         // by GhostVisualBuilder.SampleAnimationStates and clamped by
         // GhostPlaybackLogic.ClampDeployableClipSeconds. Unreadable clip -> the 3 s default, which

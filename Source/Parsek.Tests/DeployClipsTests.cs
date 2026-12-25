@@ -480,6 +480,25 @@ namespace Parsek.Tests
             Assert.Equal(0, GhostPlaybackLogic.ShowDeployStartPoses(null));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheFirstDeployEvent_TakesAStoppedClipOffItsStartPose(bool opens)
+        {
+            // A retract is the seed a split writes after the player closed the doors: 0 to 0, no motion.
+            DeployableGhostInfo door = Clip(1, 2f);
+            door.startPoses = new DeployStartPose[0];
+            Assert.Equal(1, GhostPlaybackLogic.ShowDeployStartPoses(door));
+            Assert.True(door.atStartPose);
+            var state = new GhostPlaybackState
+            {
+                deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { Pid, door } },
+            };
+            GhostPlaybackLogic.ApplyEndMarkedDeployEvent(
+                state, door, new PartEvent { ut = 100.0, partPersistentId = Pid, moduleIndex = 1 }, opens);
+            Assert.False(door.atStartPose);
+        }
+
         [Fact]
         public void TheSnapshotBaseline_PosesAStoppedClip()
         {
