@@ -233,6 +233,8 @@ namespace Parsek
             if (last != null && ReferenceEquals(last.Station, station))
             {
                 last.Docks++;
+                if (!double.IsNaN(last.UndockUT))
+                    last.Away.Add(new KeyValuePair<double, double>(last.UndockUT, bp.UT));
                 last.UndockUT = double.NaN;
                 return;
             }

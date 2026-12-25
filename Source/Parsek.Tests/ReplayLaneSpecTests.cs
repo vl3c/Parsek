@@ -100,6 +100,7 @@ namespace Parsek.Tests
             private readonly LoopCirclingLog flightWaits = new LoopCirclingLog("flight"), mapWaits = new LoopCirclingLog("map");
             private readonly List<AuditRow> docks = new List<AuditRow>();
             private bool looping;
+            private bool besideItsStation;
             private double nearLines; // [GhostNearVessel] lines of this flight scene so far: one a frame at 60 frames a second
 
             private void CountNearLines(double seconds, int ghosts)
@@ -126,11 +127,13 @@ namespace Parsek.Tests
             private void SitOn(uint station)
             {
                 docks.Clear();
-                if (!Approaches().Any(p => p.StationPid == station)) return;
+                besideItsStation = Approaches().Any(p => p.StationPid == station);
+                if (!besideItsStation) return;
                 int said = log.Count;
                 AuditResult seen = RuleAudit.Run(drawn, 3);
-                // The coasts it draws are the ones the player sees; the audit's other lines are not the lane's.
-                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station")).ToList();
+                // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
+                // other lines are not the lane's.
+                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ")).ToList();
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
@@ -239,6 +242,8 @@ namespace Parsek.Tests
                             MoveTo(TimeJumpManager.ApplyJumpLead(launch, now), "the warp to " + s.Label);
                             break;
                         case "TimeJump":
+                            // TimeJumpManager.ExecuteJump: a loaded ship in orbit keeps its place and its orbit is told anew.
+                            Assert.False(besideItsStation, "a jump beside a station the loop meets moves it on its orbit: " + s.Args["ut"]);
                             MoveTo(At(s.Args["ut"]), "a jump");
                             break;
                         case "WarpToUT":
@@ -437,7 +442,7 @@ namespace Parsek.Tests
                         missing.Add("nothing forbids " + verdict + " for " + l);
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
-                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
+                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains(" tour=") || l.Contains("[StationApproach]") || l.Contains("station approach plan") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
         }
 
         /// <summary>The made-up flight a lane injects, or null.</summary>
@@ -573,8 +578,8 @@ namespace Parsek.Tests
                     }
                     return hi;
                 }
-                Assert.True(Math.Abs(first - 87672398.27) < 0.01 && Math.Abs(Dock(first) - 87758271.39) < 0.5
-                    && Math.Abs(second - 87814080.54) < 0.01 && Math.Abs(Dock(second) - 87900943.08) < 0.5,
+                Assert.True(Math.Abs(first - 87628487.31) < 0.01 && Math.Abs(Dock(first) - 87715966.41) < 0.5
+                    && Math.Abs(second - 87719621.55) < 0.01 && Math.Abs(Dock(second) - 87805824.82) < 0.5,
                     "launches " + first.ToString("F2", IC) + " " + second.ToString("F2", IC) + ", docks " + Dock(first).ToString("F2", IC)
                     + " " + Dock(second).ToString("F2", IC));
             }

@@ -113,8 +113,8 @@ namespace Parsek
         internal virtual long StepOf(double leavesAfterSeconds, double arrivesAfterSeconds)
             => (long)Math.Round((arrivesAfterSeconds + BiasSeconds) / PeriodSeconds);
 
-        /// <summary>How far the path of such a launch is turned at its station, as the seconds the planet takes to
-        /// turn that far; not a number where the path follows a moon. Pure.</summary>
+        /// <summary>How far the path of such a launch is turned at its station, as the seconds the body the
+        /// station goes round takes to turn that far; not a number where that is not known. Pure.</summary>
         internal virtual double TurnedSecondsAtStation(Launch launch) => double.NaN;
 
         /// <summary>The recorded instant of the last wait in a low orbit before <paramref name="ut"/>; negative

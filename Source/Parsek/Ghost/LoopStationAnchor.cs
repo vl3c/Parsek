@@ -127,10 +127,21 @@ namespace Parsek
         internal List<TrajectoryPoint> ReanchoredFrames;
         /// <summary>What the run was recorded against, for the log (re-anchored plans only).</summary>
         internal string ReanchoredFrom;
+        /// <summary>The run was recorded the wrong way round, the station relative to the ship
+        /// (<see cref="StationApproachInversion"/>): its sections are the ship's own Absolute ones, it may begin
+        /// inside the first (<see cref="SectionStartUT"/>), and <see cref="ReanchoredFrames"/> are the station's
+        /// samples turned round. The hand-over blends the ship's own path onto the live station.</summary>
+        internal bool IsTurnedRound;
+
         /// <summary>The frames are along the station's own orbit (<see cref="OrbitAxes"/>), not its hull, for a
         /// recording that has no station beside the ship: <see cref="StationApproachGuide"/>.
         /// They carry a place and no attitude.</summary>
         internal bool FramesAlongOrbit;
+
+        /// <summary>For such a plan whose recording does have the station beside the ship at the very end: those last
+        /// samples, in the station's own frame up to the dock. They take over from the frames along the orbit
+        /// (<see cref="LoopStationAnchor.TryResolveAlongOrbit"/>). Null without them.</summary>
+        internal List<TrajectoryPoint> BesideFrames;
 
         /// <summary>Which dock after the timed station's this is: 1 for the one the ship's leg on from there
         /// ends at (the next station, or back at the start station), 2 and up for those after it, 0 for the
@@ -275,10 +286,12 @@ namespace Parsek
                 ?? DifferInstant("sectionEnd", SectionEndUT, other.SectionEndUT)
                 ?? Differ("reanchored", IsReanchored == other.IsReanchored, IsReanchored, other.IsReanchored)
                 ?? Differ("framesAlongOrbit", FramesAlongOrbit == other.FramesAlongOrbit, FramesAlongOrbit, other.FramesAlongOrbit)
+                ?? Differ("besideFrames", BesideFrames?.Count == other.BesideFrames?.Count, BesideFrames?.Count, other.BesideFrames?.Count)
                 ?? (!IsReanchored ? null
                     : Differ("reanchoredFrames", ReanchoredFrames.Count == other.ReanchoredFrames.Count,
                         ReanchoredFrames.Count.ToString(ic), other.ReanchoredFrames.Count.ToString(ic))
-                    ?? DifferText("reanchoredFrom", ReanchoredFrom, other.ReanchoredFrom))
+                    ?? DifferText("reanchoredFrom", ReanchoredFrom, other.ReanchoredFrom)
+                    ?? Differ("turnedRound", IsTurnedRound == other.IsTurnedRound, IsTurnedRound, other.IsTurnedRound))
                 ?? DifferInstant("dockedHoldEnd", DockedHoldEndUT, other.DockedHoldEndUT)
                 ?? Differ("dockedHoldNext", DockedHoldNextIndex >= 0 == other.DockedHoldNextIndex >= 0,
                     DockedHoldNextIndex, other.DockedHoldNextIndex);
@@ -399,13 +412,21 @@ namespace Parsek
         /// <summary>The plan's <see cref="LoopStationApproachPlan.ReanchoredFrames"/> (null on a
         /// plan whose run is anchored to the station itself).</summary>
         internal List<TrajectoryPoint> ReanchoredFrames;
+        /// <summary><see cref="LoopStationApproachPlan.IsTurnedRound"/>.</summary>
+        internal bool IsTurnedRound;
         /// <summary>The plan's <see cref="LoopStationApproachPlan.FramesAlongOrbit"/>.</summary>
         internal bool FramesAlongOrbit;
+        /// <summary>The plan's <see cref="LoopStationApproachPlan.BesideFrames"/>.</summary>
+        internal List<TrajectoryPoint> BesideFrames;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
 
         /// <summary>True when the frame carries re-anchored frames.</summary>
         internal bool IsReanchored => ReanchoredFrames != null && ReanchoredFrames.Count > 0;
+
+        /// <summary>True when no section of the recording is the station's: a ship guided along its orbit, and that
+        /// ship standing docked. It is drawn on its own path first and taken to the station from there.</summary>
+        internal bool IsBesideNoSection => IsReanchored && SectionIndex < 0;
 
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
@@ -668,6 +689,54 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Where a frame along the station's orbit (<see cref="LoopStationApproachFrame.FramesAlongOrbit"/>) puts the ship,
+        /// in the live station's own frame. The ship keeps the attitude it is drawn with. With the station's samples for the
+        /// last seconds (<see cref="LoopStationApproachPlan.BesideFrames"/>) the way in leads to the first of them, however the
+        /// station is turned now, and from there on they place the ship and turn it. Pure.
+        /// </summary>
+        /// <param name="position">The live station from its planet, and <paramref name="velocity"/>, both in an orbit's own
+        /// right-handed frame; <paramref name="hull"/> and <paramref name="shipFacing"/> are attitudes in the scene's.</param>
+        internal static bool TryResolveAlongOrbit(
+            in LoopStationApproachFrame frame, Vector3d position, Vector3d velocity, Quaternion hull, Quaternion shipFacing,
+            out Vector3d offset, out Quaternion rotation)
+        {
+            rotation = TrajectoryMath.ComputeRelativeLocalRotation(shipFacing, hull);
+            if (!TryPlaceAlongOrbit(frame, frame.PositionUT, position, velocity, hull, out offset))
+                return false;
+            List<TrajectoryPoint> beside = frame.BesideFrames;
+            if (beside == null || beside.Count < 2)
+                return true;
+            double ut = frame.PositionUT, from = beside[0].ut;
+            if (!TryInterpolateRelativeOffset(beside, Math.Max(ut, from), out Vector3d at, out Quaternion facing))
+                return true;
+            if (ut >= from)
+            {
+                double half = 0.5 * (beside[beside.Count - 1].ut - from);
+                double turned = half > 0.0 ? Smoothstep((ut - from) / half) : 1.0;
+                offset = at;
+                rotation = turned >= 1.0 ? facing : TrajectoryMath.PureSlerp(rotation, facing, (float)turned);
+                return true;
+            }
+            double first = frame.ReanchoredFrames[0].ut;
+            if (from > first && TryPlaceAlongOrbit(frame, from, position, velocity, hull, out Vector3d ledTo))
+                offset += (at - ledTo) * Smoothstep((ut - first) / (from - first));
+            return true;
+        }
+
+        private static bool TryPlaceAlongOrbit(
+            in LoopStationApproachFrame frame, double ut, Vector3d position, Vector3d velocity, Quaternion hull, out Vector3d offset)
+        {
+            if (!TryInterpolateRelativeOffset(frame.ReanchoredFrames, ut, out Vector3d along, out _)
+                || !OrbitAxes.TryOutOf(position, velocity, along, out offset))
+            {
+                offset = Vector3d.zero;
+                return false;
+            }
+            offset = TrajectoryMath.ComputeRelativeLocalOffset(offset.xzy, Vector3d.zero, hull);
+            return true;
+        }
+
+        /// <summary>
         /// The frame at loop time <paramref name="loopUT"/> for a launch whose stored leftover is
         /// <paramref name="leftoverSeconds"/> (positive = the ghost is late: it is drawn ahead).
         /// <see cref="StationApproachStretch.None"/> (skew 0, PositionUT = loopUT) when there is no
@@ -716,7 +785,9 @@ namespace Parsek
             frame.LastSectionIndex = plan.RunLastSectionIndex;
             frame.DockUT = plan.DockUT;
             frame.ReanchoredFrames = plan.ReanchoredFrames;
+            frame.IsTurnedRound = plan.IsTurnedRound;
             frame.FramesAlongOrbit = plan.FramesAlongOrbit;
+            frame.BesideFrames = plan.BesideFrames;
 
             double lead = e - a;
             double l = 0.0;

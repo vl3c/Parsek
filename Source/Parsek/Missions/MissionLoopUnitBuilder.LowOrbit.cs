@@ -142,6 +142,9 @@ namespace Parsek
             return low;
         }
 
+        // Longer than any wait in a low orbit, which is about one lap of it.
+        private const double LongestBesideSeconds = 86400.0;
+
         // What else is up when the ship waits. False with the reason when some of it cannot be drawn then: a
         // ship that comes down on the planet afterwards would come down beside its place, unless `landing` (null
         // where nothing brings a place back) waits for it, and one that does more than go round its orbit has
@@ -182,7 +185,7 @@ namespace Parsek
             {
                 if (!IsUpAcross(rows, wait.LeaveUT, request))
                     continue;
-                if (!GoesOnAlone(rows, wait.LeaveUT, wait.MaxGapMeters, request.Tree, committed, request.Bodies))
+                if (!GoesOnAlone(rows, wait.LeaveUT, LongestBesideSeconds, wait.MaxGapMeters, request.Tree, committed, request.Bodies))
                 {
                     reason = $"'{committed[rows[0]].VesselName}' flies on beside the ship in the low orbit [{wait}]";
                     return false;

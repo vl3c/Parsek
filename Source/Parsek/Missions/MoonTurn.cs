@@ -82,6 +82,9 @@ namespace Parsek
         /// steps are read from may have got ahead since (<see cref="MoonTour.StationClock"/>).</summary>
         public double BiasSeconds { get; private set; }
 
+        /// <summary>The moon's own day.</summary>
+        internal double MoonDaySeconds { get; private set; }
+
         /// <summary>How far from its place on the turned path the moon may be.</summary>
         public double MissLimitMeters { get; private set; }
 
@@ -170,6 +173,7 @@ namespace Parsek
                 AnyTime = anyTime,
                 PathTurn = shares.Count > 0 ? new LoopPathTurn(shares) : LoopPathTurn.WithGround,
                 PeriodSeconds = anyTime ? moon.Period / AnyTimeSteps : TwoPi / Math.Abs(rate),
+                MoonDaySeconds = moonSpinSeconds,
                 MissLimitMeters = missLimit,
             };
             turn.UsableShare = turn.ReadUsableShare();
