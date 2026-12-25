@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 396
+bound = 401
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -153,6 +153,9 @@ keys = [
     "Parsek.GhostPlaybackEngine::ShouldCompleteParentAnchoredDebrisEndpointCoverageMiss(Parsek.IPlaybackTrajectory)",
     "Parsek.GhostPlaybackEngine::ShouldHoldInitialRelativeActivationHiddenThisFrame(Parsek.IPlaybackTrajectory,Parsek.GhostPlaybackState,float64)",
     "Parsek.GhostPlaybackLogic/ArrivalTurnSource::get_TurnedRiderCount()",
+    "Parsek.GhostPlaybackLogic/FlightShips::LaunchOf(int32,int64)",
+    "Parsek.GhostPlaybackLogic/FlightShips::TryGetShip(int64,int32&,int64&)",
+    "Parsek.GhostPlaybackLogic/FlightShips::get_Item(int32)",
     "Parsek.GhostPlaybackLogic/LoopUnitSet::CountBeforeFirstInstance(float64)",
     "Parsek.GhostPlaybackLogic::AppendIfNotNull(System.Collections.Generic.List`1<Parsek.AudioGhostInfo>,Parsek.AudioGhostInfo)",
     "Parsek.GhostPlaybackLogic::BuildEngineFxEmissionDiagnostic(string,uint32,int32,float32,string,string,UnityEngine.Vector3,UnityEngine.Quaternion,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32,float32,bool)",
@@ -292,6 +295,7 @@ keys = [
     "Parsek.MilestoneStore::SaveMilestoneFile()",
     "Parsek.MissionGroupLink::IsMissionRootGroup(string)",
     "Parsek.MissionPeriodicity::NextJointNearCoincidenceUT(float64,float64,float64,System.Collections.Generic.IReadOnlyList`1<float64>,System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64&,bool&)",
+    "Parsek.MissionRelaunchSchedule::get_HasPhasingKnob()",
     "Parsek.MissionRelaunchSchedule::get_LadderProbeCount()",
     "Parsek.MissionRelaunchSchedule::get_LadderResolvedCount()",
     "Parsek.MissionStructureListBuilder::SubjectSituationText(string)",
@@ -456,6 +460,7 @@ keys = [
     "Parsek.UnfinishedFlightClassifier::Qualifies(Parsek.Recording,Parsek.ChildSlot,Parsek.RewindPoint)",
     "Parsek.UnfinishedFlightClassifier::ResolveSlotListIndexForRecording(Parsek.RewindPoint,Parsek.Recording)",
     "Parsek.UnrecordedDepartures::ShouldRecord(uint32,string,string,bool,bool,bool,bool)",
+    "Parsek.UvLambert::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.VesselGhoster::get_GhostedCount()",
     "Parsek.VesselNameStore::TryGetDockAbsorb(uint32,Parsek.DockAbsorbRow&)",
     "Parsek.VesselNameStore::get_DockAbsorbCount()",
@@ -509,7 +514,6 @@ keys = [
     "Parsek.Logistics.RouteBuilder::BuildRoute",
     "Parsek.Logistics.RouteCodec::DeserializeFrom",
     "Parsek.Logistics.RouteCodec::SerializeInto",
-    "Parsek.Logistics.RouteLoadReconcile::RestoreLoopPositionFromSave",
     "Parsek.Logistics.RouteTrimRefusals::AnalysisSentence",
     "Parsek.MapRender.RenderCompositionManifest::WriteObserved",
     "Parsek.MapRenderProbe::Sample",

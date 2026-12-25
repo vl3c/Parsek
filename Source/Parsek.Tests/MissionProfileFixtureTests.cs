@@ -676,13 +676,15 @@ namespace Parsek.Tests
 
         // catches: a crash, a broken tiling, or a line set that drifted from the Missions tab's
         // vessel rows, on any committed fixture (section 11.2 sweep; counts report-only).
-        [Fact]
-        public void EveryCommittedFixture_BuildsWithoutThrow_TilesAndMatchesTheTabRows()
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void EveryCommittedFixture_BuildsWithoutThrow_TilesAndMatchesTheTabRows(int half)
         {
             int fixtures = 0, missions = 0, unclassified = 0, inferred = 0, burns = 0, estimated = 0;
             int quietParts = 0, lonePhases = 0;
             var problems = new List<string>();
-            foreach (string fixture in FixturesWithTrees())
+            foreach (string fixture in FixturesWithTrees().Where((_, n) => n % 2 == half))
             {
                 // A save can hold the same tree twice (committed and the active copy): one each.
                 List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees(fixture, -1)
@@ -800,7 +802,7 @@ namespace Parsek.Tests
             foreach (string p in problems) output.WriteLine(p);
             // quietParts is 0 today: no committed fixture has a quiet placed part, so that rule is
             // proven by MissionProfileBuilderTests.PlacedGroundPart_QuietPart_IsOneEventRow only.
-            Assert.True(fixtures >= 50 && missions >= fixtures && burns > 0 && lonePhases > 0,
+            Assert.True(fixtures >= 25 && missions >= fixtures && burns > 0 && lonePhases > 0,
                 "the sweep must reach the committed fixtures and every rule it checks");
             Assert.Empty(problems);
         }

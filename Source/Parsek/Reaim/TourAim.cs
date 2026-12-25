@@ -118,7 +118,7 @@ namespace Parsek.Reaim
         private bool SolveUnrolled(int arc, Vector3d r1, Vector3d r2, double seconds, out Vector3d v1, out Vector3d v2)
         {
             Solves++;
-            if (!UvLambert.Solve(Plan.RootMu, r1, unroll[arc].Rotate(r2), seconds, Plan.Arcs[arc].Prograde, normal[arc], out v1, out v2))
+            if (!UvLambert.SolveFast(Plan.RootMu, r1, unroll[arc].Rotate(r2), seconds, Plan.Arcs[arc].Prograde, normal[arc], out v1, out v2))
                 return false;
             v2 = rollBack[arc].Rotate(v2);
             return true;
@@ -130,8 +130,8 @@ namespace Parsek.Reaim
             Solves++;
             legs = default;
             if (hinge == Vector3d.zero)
-                return UvLambert.Solve(Plan.RootMu, r1, r2, seconds, Plan.Arcs[arc].Prograde, out v1, out v2);
-            bool solved = BrokenPlaneTransfer.TrySolve(UvLambertTransferSolver.Default, Plan.RootMu, r1, r2, seconds, Sweep(arc), hinge, out legs);
+                return UvLambert.SolveFast(Plan.RootMu, r1, r2, seconds, Plan.Arcs[arc].Prograde, Vector3d.zero, out v1, out v2);
+            bool solved = BrokenPlaneTransfer.TrySolve(FastTransferSolver.Default, Plan.RootMu, r1, r2, seconds, Sweep(arc), hinge, out legs);
             v1 = legs.V1;
             v2 = legs.V2;
             return solved;
