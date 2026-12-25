@@ -88,7 +88,7 @@ namespace Parsek.Reaim
             if (!searching)
             {
                 // The search counts from the moment the ship leaves the first planet.
-                search.Start(notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT), waitSeconds);
+                search.Start(notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT) + search.Aimer.MostInLowOrbitSeconds, waitSeconds);
                 searching = true;
             }
             if (!search.Step())

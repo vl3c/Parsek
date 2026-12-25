@@ -347,6 +347,10 @@ namespace Parsek
             /// launch of a tour.</summary>
             internal bool FliesAimedOrbits => IsReaim || DrawsEachLaunch;
 
+            /// <summary>True when the way differs from launch to launch, in length too: a window's own path, or
+            /// a tour's. The clock may then stand for a time that the plan does not give as a number.</summary>
+            internal bool FliesOwnPaths => PathClock != null || DrawsEachLaunch;
+
             /// <summary>The body those orbits go round, null on a unit with none.</summary>
             internal string AimedRootBody => DrawsEachLaunch ? RelaunchSchedule.AimedRootBody
                 : ReaimPlan.HasValue ? ReaimPlan.Value.CommonAncestor : null;
@@ -2000,7 +2004,7 @@ namespace Parsek
             MissionRelaunchSchedule schedule, int memberIndex, long launchCycle,
             double currentUT, double launchUT, double loopUT, double spanStartUT)
         {
-            if (schedule.Landing != null && schedule.Landing.Stands(memberIndex))
+            if ((schedule.Landing != null && schedule.Landing.Stands(memberIndex)) || schedule.PathTurn?.StandsAt(loopUT) == true)
                 return 0.0;
             return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
                 + schedule.StayCutSecondsBefore(loopUT)

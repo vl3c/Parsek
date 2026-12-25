@@ -256,6 +256,9 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.Ground:
                     case WaitWhere.Docked:
+                        // On its way from one station by the ground to another it stands until that one comes.
+                        if (w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch)
+                            break;
                         double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds;
                         // A ship that came from another planet stands there until the way on to the next one is open.
                         if (w.Where == WaitWhere.Ground && CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
@@ -356,8 +359,10 @@ namespace Parsek.Tests.LoopRules
         {
             foreach (Recording r in f.Unit.MemberIndices.Select(i => f.Committed[i]))
                 foreach (OrbitSegment s in r.OrbitSegments ?? new List<OrbitSegment>())
-                    if (s.bodyName == w.Body && w.ReplayUT >= s.startUT - 60.0 && w.ReplayUT <= s.endUT + 60.0 && s.eccentricity < 1.0)
-                        return Period(f.World, s.semiMajorAxis, s.bodyName);
+                    if (s.bodyName == w.Body && w.ReplayUT >= s.startUT - 60.0 && w.ReplayUT <= s.endUT + 60.0)
+                        // An open path has no lap: "the flight time stays within 20% of the flown one".
+                        return s.eccentricity < 1.0 ? Period(f.World, s.semiMajorAxis, s.bodyName)
+                            : OwnerAnswers.FlightTimeShare * r.OrbitSegments.Where(x => x.bodyName == w.Body).Sum(x => x.endUT - x.startUT);
             return StopSeconds;
         }
     }

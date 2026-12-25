@@ -118,7 +118,7 @@ namespace Parsek.Reaim
             for (int i = 1; i < arcs; i++)
             {
                 TourStay before = plan.Arcs[i - 1].Stay;
-                alone = before != null && (before.OnTheGround || alone);
+                alone = before != null && (!plan.TurnAsOne(i - 1) || alone);
                 if (!alone && (plan.Arcs[i].Stay == null || plan.TurnAsOne(i)))
                     Turned(i);
             }

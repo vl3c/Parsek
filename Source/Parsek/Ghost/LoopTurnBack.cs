@@ -243,7 +243,7 @@ namespace Parsek
         {
             if (double.IsNaN(recordedUT))
                 return this;
-            if (PathTurn == null || !(PathWait.Seconds > 0.0))
+            if (PathTurn == null || !(PathWait.Seconds + PathWait.LandingSeconds > 0.0))
             {
                 LoopTurnBack leg = this;
                 leg.LaunchTurn = LaunchTurn?.At(recordedUT);
@@ -251,12 +251,14 @@ namespace Parsek
             }
             bool over = PathTurn.IsPastWait(recordedUT);
             double flown = over ? PathWait.Seconds : 0.0;
+            double landing = PathTurn.IsPastLandingWait(recordedUT) ? PathWait.LandingSeconds : 0.0;
             LoopTurnBack line = this;
-            line.ReplayOffsetSeconds += flown - PathWait.FlownSeconds;
+            line.ReplayOffsetSeconds += flown - PathWait.FlownSeconds + landing - PathWait.LandingFlownSeconds;
             // The wait is the knob's while it lasts, and for good on a ship that goes on alone beside it.
-            line.KnobShiftSeconds -= PathWait.IsOver && PathTurn.ChangesAtAWait ? 0.0 : PathWait.FlownSeconds;
+            line.KnobShiftSeconds -= PathTurn.WaitsOnTheGround || (PathWait.IsOver && PathTurn.ChangesAtAWait) ? 0.0 : PathWait.FlownSeconds + PathWait.LandingFlownSeconds;
             line.PathWait.FlownSeconds = flown;
             line.PathWait.IsOver = over;
+            line.PathWait.LandingFlownSeconds = landing;
             line.DrawnUT = recordedUT;
             return line;
         }
@@ -396,13 +398,13 @@ namespace Parsek
         /// the clock stops: the ship's body-fixed samples are drawn <see cref="BodyFixedShiftFor"/> back
         /// from the ground's turn, an orbit the whole replay offset. None where the samples are drawn as
         /// they stood in space; one value for the whole wait, since shift and offset grow by the same
-        /// seconds. Pure.
+        /// seconds. None for an orbit that is where it is flown already. Pure.
         /// </summary>
-        internal BodyFixedTurn CirclingOrbitTurn(string bodyName)
+        internal BodyFixedTurn CirclingOrbitTurn(LoopCircling circling)
         {
-            if (!IsActive)
+            if (!IsActive || circling.InSpace)
                 return default(BodyFixedTurn);
-            BodyFixedTurn samples = BodyFixedShiftFor(bodyName);
+            BodyFixedTurn samples = BodyFixedShiftFor(circling.Orbit.bodyName);
             return samples.WithSeconds(samples.Seconds - ReplayOffsetSeconds);
         }
 
@@ -420,6 +422,24 @@ namespace Parsek
         /// <summary><see cref="ShiftFor(string, double)"/> with this placement's own
         /// <see cref="KnobShiftSeconds"/>. Pure.</summary>
         internal BodyFixedTurn BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
+
+        /// <summary>How far, in radians round the body, <see cref="StandsWhereItWasInSpace"/> lets a sample stand
+        /// from its recorded place: 2% of the distance from the body's centre, 6 km in a low orbit round Duna.</summary>
+        internal const double MaxOffOrbitRadians = 0.02;
+
+        /// <summary>
+        /// True when a body-fixed sample on <paramref name="bodyName"/> is drawn where the ship was in space when it
+        /// was recorded, so it joins an orbit drawn as recorded: the body is orbit-only for the replay set, or its
+        /// ground stands as it did then. Elsewhere the sample goes with the ground and the orbit does not. Pure.
+        /// </summary>
+        internal bool StandsWhereItWasInSpace(string bodyName, double rotationPeriod, double knobShiftSeconds)
+        {
+            if (!IsActive || double.IsInfinity(rotationPeriod))
+                return true;
+            double off = Math.IEEERemainder(
+                ReplayOffsetSeconds - ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies, DrawnUT), rotationPeriod);
+            return Math.Abs(off / rotationPeriod) * 2.0 * Math.PI <= MaxOffOrbitRadians;
+        }
 
         /// <summary><see cref="AnchoredShiftFor(string, string, double)"/> with this placement's
         /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>
