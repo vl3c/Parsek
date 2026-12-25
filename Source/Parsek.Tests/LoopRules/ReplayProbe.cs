@@ -284,7 +284,7 @@ namespace Parsek.Tests.LoopRules
             {
                 approach.KnobShiftSeconds = shift;
                 shift = approach.BodyFixedShiftSeconds;
-                cut = null;
+                cut = cut?.TurnsAlone;
                 at = approach.PositionUT;
             }
             ProbeGhost g = Place(i, live, at, cycle, GhostPlaybackLogic.PrimaryCopyCycle, shift, cut,
@@ -379,7 +379,7 @@ namespace Parsek.Tests.LoopRules
             }
             positioner.LiveAnchorPoseForTesting = null;
             if (s < 0 || sections[s].referenceFrame != ReferenceFrame.Relative
-                || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
+                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == sections[s].anchorRecordingId);
             if (anchor == null || positioner.IsStationOfTurnedLeave(rec.RecordingId, anchor.RecordingId) || !InPlace(anchor) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
@@ -475,8 +475,18 @@ namespace Parsek.Tests.LoopRules
             }
             g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
-            LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, AttitudeOf(pid, live), offset, rot,
-                out Vector3d onStation, out _);
+            Vector3d station = world.StationPos(pid, live) - origin;
+            Vector3d onStation;
+            if (frame.FramesAlongOrbit)
+            {
+                Vector3d speed = world.StationPos(pid, live + 0.5) - world.BodyPos(g.Body, live + 0.5)
+                    - world.StationPos(pid, live - 0.5) + world.BodyPos(g.Body, live - 0.5);
+                if (!OrbitAxes.TryOutOf(station, speed, offset, out Vector3d inPlace))
+                    return;
+                onStation = (station + inPlace).xzy;
+            }
+            else
+                LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out onStation, out _);
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }
 

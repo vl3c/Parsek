@@ -392,6 +392,9 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>The game's clock as a build reads it with the stations; 0 while nothing asks for one.</summary>
+        internal double ClockUT;
+
         /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
         internal void PushStationsAlong(double seconds, uint onlyPid = 0)
         {
@@ -401,6 +404,15 @@ namespace Parsek.Tests.LoopRules
                 o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * seconds;
                 s.Orbit = o;
             }
+        }
+
+        /// <summary>The station on the same orbit, <paramref name="degrees"/> ahead of where it was.</summary>
+        internal void DriftStation(uint pid, double degrees)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.meanAnomalyAtEpoch += degrees * Math.PI / 180.0;
+            s.Orbit = o;
         }
 
         internal void RemoveStation(uint pid)
@@ -521,12 +533,12 @@ namespace Parsek.Tests.LoopRules
             public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
             {
                 if (vesselPid == 0 || !w.TryFindStation(vesselPid, recordedGuid, out uint pid))
-                    return default(StationLiveOrbit);
+                    return new StationLiveOrbit { ReadUT = w.ClockUT };
                 Station s = w.Get(pid);
                 CelestialBody b = B(s.Orbit.bodyName);
                 return new StationLiveOrbit
                 {
-                    Found = true,
+                    Found = true, ReadUT = w.ClockUT,
                     Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
                     LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,

@@ -1,17 +1,10 @@
 schema = 1
 id = "V21M-mun-minmus-player-loop"
 # =====================================================================================
-# 2026-12-25 RE-PIN BY PREDICTION (todo LOOP-MATRIX-READS-ANOTHER-LANDING-MODE). THE NEXT
-# FLIGHT IS THE READING RUN. The schedule counts Mun months now (31 of them), not Minmus
-# months (4): the constraint with the least room in seconds is pinned
-# (`MissionPeriodicity.SelectLaunchAnchorIndex`), so every launch comes 726.410 s a cycle
-# earlier and the Mun, not Minmus, is exact (Minmus is 0.089 of its sphere off, then 0.177).
-# From a build of this fixture's loop (`SituationMatrixTests`, launches 0 and 1):
-#   L0 4,330,262.774  arrival seam 4,597,493.638 -> 4597313 / 4597433 / 4597633, park 4,613,937.361 -> 4613937
-#   L1 8,638,778.448  arrival seam 8,906,009.312 -> 8905829 / 8905949 / 8906149, park 8,922,453.035 -> 8922453
-# The offsets inside a cycle, the dwells and every token are unchanged; the numbers below are history.
-# =====================================================================================
-# =====================================================================================
+# 2026-12-24: THE STOPS ARE SECONDS AFTER THE LAUNCH (`${sN.relaunchUt}`), so a new launch time does not move them; the UTs
+# in the notes below are those of the older clocks. The path is now turned to where the Mun is and aimed at Minmus on the
+# way (`MoonTour`, todo LOOP-MOON-TOUR-DRIFTS): launches 340,888.44 and 660,029.78 (were 4,330,989.18 and 8,640,231.27).
+#
 # 2026-11-10 RE-PIN BY PREDICTION TO THE MOON-ROOTED PHASE-LOCK CLOCK (commit bbdcf920,
 # todo MOON-TO-MOON-LOOP-NOT-RETIMED). THE NEXT FLIGHT OF THIS LANE IS THE READING RUN.
 # Rule 4a (`MissionPeriodicity.ResolveMoonRootedFrameParent`) makes this Mun-rooted
@@ -957,16 +950,16 @@ steps = [
   # INSTANTANEOUS Planetarium clock set. CYCLE 1. Its `relaunchUt=` echo is the ONE
   # number the re-pin recipe (header 3.6) hangs off, and it is emitted whichever
   # road the unit took.
-  { cmd = "StartLoopPlayback", args = { tree = "029afab30803454894b02be12567af81" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "029afab30803454894b02be12567af81" }, label = "s0", expect = "OK", budget = 300 },
   # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the SEEDED Kerbin->Minmus
   # SOI seam **587,083.42**, re-derived off run 1's LOGGED cycle-1 relaunchUt
   # (319,852.55836552259) plus the byte-fact seam offset - header 3.9. The seeded
   # table had these 3 s late, because `A` was seeded 2.814 s high; `A` stays a seed
   # (it is run-dependent at the ~0.3 s level). See 3.5 for why a mis-seeded FORWARD
   # jump greens the steps and is caught only by the section-5 render pin.
-  { cmd = "TimeJump", args = { ut = "4597313" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "4597433" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "4597633" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+267051}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+267171}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+267371}" }, expect = "OK", budget = 300 },
   # ============================================================================
   # +140 DWELL BLOCK, V17M's verbatim. Its run 3 established what it is for: the
   # on-change proto-line lens printing NOTHING through a 10.3-wall-second dwell is
@@ -976,7 +969,7 @@ steps = [
   # ============================================================================
   # 1x FLIGHT time to UT 4598372: the +140 dwell, 12 s after the jump (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "4597645", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+267383}", maxRate = "1" }, expect = "OK", budget = 120 },
   # CYCLE-1 PARK EPOCH: relaunch + 283,674.587 = 603,527, i.e. 70.7% into the
   # MEASURED 794.74 s
   # parked tail. **THE SECOND-THINNEST MARGIN ANY LANE CARRYING THE CENSUS BLOCK HAS
@@ -987,7 +980,7 @@ steps = [
   # is a SEED - if the re-pin measures a shorter one, move THIS EPOCH earlier rather
   # than shrinking the block, and see header 3.3 for the shorter-than-~424 s case,
   # which does not crowd the pin but makes it unsatisfiable.
-  { cmd = "TimeJump", args = { ut = "4613937" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+283674}" }, expect = "OK", budget = 300 },
   # ============================================================================
   # THE CENSUS-PACING DWELL BLOCK - 40 x RecordingState, V16M's verbatim and PROVEN
   # machinery: its reading run emitted the census MEASURING line at BOTH arrivals,
@@ -1000,32 +993,32 @@ steps = [
   # ============================================================================
   # 1x FLIGHT time to UT 4614675: 12 s after the jump, census pacing, two 5 s rate-limit windows of wall time (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "4613949", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+283686}", maxRate = "1" }, expect = "OK", budget = 120 },
   # STEP 3: "Warp to..." AGAIN. Under the predicted H3 clock this resolves the
   # INSTANCE-21 relaunch at **603,760.004134646** (LOGGED, run 1) - exactly one span
   # after instance 1, an identity run 1 reproduced to the last digit,
   # which is what makes cycle 2 both a full-cycle-later observation and a real
   # relaunch epoch (header 3.1). The two `relaunchUt=` echoes differing by exactly
   # spanDur is the single cheapest confirmation that the clock shape replicated.
-  { cmd = "StartLoopPlayback", args = { tree = "029afab30803454894b02be12567af81" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "029afab30803454894b02be12567af81" }, label = "s1", expect = "OK", budget = 300 },
   # CYCLE-2 ARRIVAL BRACKET, the same -180 / -60 / +140 offsets about the seeded
   # cycle-2 seam **870,990.87**. The full-precision overlapCadence 14,195.372288456 is
   # carried through all 21 steps - header 3.4's truncation lesson (0.02 s/step floored
   # four cycle-2 UTs one second early last time) applies to this cut unchanged.
-  { cmd = "TimeJump", args = { ut = "8905829" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "8905949" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "8906149" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+267051}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+267171}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+267371}" }, expect = "OK", budget = 300 },
   # The same +140 dwell block for cycle 2 - the instance-21 = instance-1 + span
   # identity makes this epoch the second sample of the SAME leg, so both cycles
   # carry the same instrument.
   # 1x FLIGHT time to UT 8907614: the cycle-2 +140 dwell, 12 s after the jump (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "8906161", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+267383}", maxRate = "1" }, expect = "OK", budget = 120 },
   # CYCLE-2 PARK EPOCH: the same +283,674.587 offset off the LOGGED cycle-2
   # relaunch = 887,434. It is
   # the counterpart sample of the cycle-1 park and is READ from the collected log
   # rather than asserted - nothing below pins anything at this epoch.
-  { cmd = "TimeJump", args = { ut = "8922453" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+283674}" }, expect = "OK", budget = 300 },
   # ============================================================================
   # TWELVE DWELL TICKS - **THE THING THAT MAKES THE CYCLE-2 PARK AN EPOCH RATHER THAN
   # A CLOCK SET.** V17M and V19M both held this epoch open with an `EnterWatchMode`
@@ -1222,6 +1215,7 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Mun and Minmus round Kerbin: \\[every=159570\\.67s [^\\r\\n]*tour=Mun>Minmus ",
   "FastForwardToEventUT: jumping to UT=",
   "shadow .*coverage=InSegment segIdx=\\d+ treatment=StockConic visible=True .*body=Minmus",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",

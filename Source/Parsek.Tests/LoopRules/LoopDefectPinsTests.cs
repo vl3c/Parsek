@@ -102,12 +102,12 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
 
         // A re-aimed launch hands the engine its orbits and no samples. The launch side borrows the recorded ones
-        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections, a turned arrival its burns; every other burn at the target has nothing, so the
-        // ship stands still in the flight scene while its map marker, placed from the recording, goes on.
+        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections, a turned arrival its burns; every other burn at the target has nothing, and
+        // there the ship stands still in the flight scene while its map marker goes on. A tour whose moons it is aimed at is turned.
         [Theory]
         [InlineData("jool-tour-recorded", 28907655.5, 28908277.4)]
         [InlineData("jool-tour-recorded", 28945545.6, 28946187.0)]
-        public void ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap(string fixture, double from, double to)
+        public void ABurnBetweenTheMoonsOfATour_HasItsPlaceInFlightAndOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
@@ -124,7 +124,7 @@ namespace Parsek.Tests.LoopRules
                 }
                 return hi;
             }
-            foreach ((double ut, bool placed) in new[] { (from - 5.0, true), (from + 5.0, false), (to - 5.0, false), (to + 5.0, true) })
+            foreach ((double ut, bool placed) in new[] { (from - 5.0, true), (from + 5.0, true), (to - 5.0, true), (to + 5.0, true) })
             {
                 double live = At(ut);
                 ProbeGhost g = probe.Flight(live).First(x => !x.NextCopy && Math.Abs(x.ReplayUT - ut) < 1.0);

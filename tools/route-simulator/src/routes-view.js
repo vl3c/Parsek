@@ -732,6 +732,9 @@ function whyOften(R, Q, old) {
 // the same for today's game. c: the time between deliveries, tot: of one flight, more: the sentence about ships under way at once
 function whyOld(R, c, tot, more) {
   if (oldLowOrbit(R)) return `The ship takes off at once and circles in the low orbit of your flight until the station is in place, so launches fit often. One flight takes ${dur(tot)}.`;
+  if (oldMeeting(R))
+    return `The whole flight is turned to where the moon is now. One flight takes ${dur(tot)}. ` +
+      (c > 1.5 * tot ? "The next one leaves when a small burn on the way is enough to meet everything." : "The next one leaves soon after it.");
   const F = R.legs[R.cr],
     l0 = R.legs[0],
     pass = oldTurned(R),

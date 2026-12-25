@@ -5,9 +5,9 @@ id = "FFL-4-opm-polta-priax"
 # AUTHORED 2026-12-24, LIVE-PROVEN
 # the same day: `2026-12-24_0723` PASS (PR #3649 at 9fbd7a2d4d).
 #
-# RULES (docs/dev/route-and-loop-rules.md): moon to moon round one planet: the launch waits until both moons are
-# back at their recorded places. Polta and Priax share one orbit, 60 degrees apart, so they are always in
-# step and every turn of theirs is a launch. FLY IT FIRST of the Outer Planets lanes: it reads the numbers.
+# RULES (docs/dev/route-and-loop-rules.md): moon to moon round one planet: the path is turned to where the
+# two moons are. Polta and Priax share one orbit, 60 degrees apart, so they always stand to each other as recorded and
+# any time is a launch time (until 2026-12-24 it waited for a whole turn of theirs, 146,034 s). FLY IT FIRST of the Outer Planets lanes: it reads the numbers.
 #
 # THE FLIGHT IS MADE UP. `polta-priax` of `OuterPlanetsFlights`: from an orbit of Polta to one of Priax, 3 rows (it leaves too low and too fast for an orbit, which is a row of its own).
 # The preset `forged-opm-polta-priax` (`LoopRules/ForgedSave.cs`) writes it into `gloops-airshow` through the product's own
@@ -23,13 +23,11 @@ id = "FFL-4-opm-polta-priax"
 #   1. The bodies of the install have the radius, gravity, sphere, orbit and spin the made-up flights were
 #      computed with (Urlum, Polta, Priax; Wal and Tal for FFL-6; Neidon and Thatmo for FFL-5;
 #      Tekto for OPM-2, Sarnus for OPM-3).
-#   2. The launch is locked to the moons (`tidal-collapse`: two locked moons on one orbit are one period).
-#   3. The edges of both moons have no step on launches 0, 1 and 2 (146,034.2 s apart).
+#   2. The path is turned to the moons at any time: a loop leaves as soon as the last ship has arrived.
+#   3. The edges of both moons have no step on launches 0, 1 and 2.
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
-# crossings must stay clean.
 # A RED MEANS: on a `body:` line, the table is wrong, not the replay; with those green, a crossing that jumps
-# is a moon off its place, and a missing `PhaseLock APPLIED` a launch that waits for nothing.
+# is a moon off its place, and a missing `turns to` a path that is not turned.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: OPM-1 replays three orbiters and crosses no edge.
@@ -136,7 +134,7 @@ required = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "PhaseLock APPLIED: mission='[^']*' tree=e454509a6d6238cb835df7eab8b2acb8 [^\\r\\n]* method=tidal-collapse [^\\r\\n]* zeroDrift=no",
+  "turns to Polta and Priax round Urlum: \\[every=",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Polta to=Urlum verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Urlum to=Priax verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Polta to=Urlum verdict=clean ",

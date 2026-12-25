@@ -439,6 +439,13 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Where <paramref name="ship"/> itself was at <paramref name="ut"/>, read as its dock is
+        /// (<see cref="TryFromDockBranchPoint(Recording, double, Func{string, BodyRotation?}, out StationMeetingPoint)"/>).
+        /// Pure.</summary>
+        internal static bool TryShipAt(
+            Recording ship, double ut, Func<string, BodyRotation?> bodies, out StationMeetingPoint at)
+            => TryDockPosition(ship, ut, bodies, out at);
+
         private static bool TryDockPosition(
             Recording chaser, double dockUT,
             Func<string, BodyRotation?> bodies, out StationMeetingPoint meeting)

@@ -97,6 +97,7 @@ FlightGlobalsBodyInfo                   core
 FlightGlobalsProvider                   core
 FlightGlobalsVesselSet                  core
 FlightRecorder                          core
+FlightShips                             cut 1
 Flown                                   core
 ForeignInventoryTransfer                core
 FrameContext                            core
@@ -169,6 +170,7 @@ LaunchPlanner                           core
 LaunchSettings                          core
 LaunchSiteExclusionZones                core
 LaunchSiteOnlyGhost                     core
+LaunchStation                           with LaunchStation
 LaunchTimingEntry                       cut 1
 LaunchTimings                           cut 1
 Ledger                                  core
@@ -301,6 +303,7 @@ PhasingKnobInput                        cut 1
 PhysicsFramePatch                       core
 PickerWindowLayout                      core
 PlacementPlan                           core
+PlaybackRows                            core
 PlaybackScopeTracker                    cut 3
 PostLoadStripper                        core
 PostWalkActionReconciler                core
@@ -483,6 +486,8 @@ SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipInTheAir                            cut 4
+ShipPlan                                core
+ShipUnits                               cut 1
 SidecarVersionResolution                core
 SlotInteractionSeal                     core
 SmoothingPipeline                       core
@@ -501,6 +506,7 @@ StationDockedHoldBuilder                core
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
+StationLap                              with LaunchStation
 StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
 StationLeaveInversion                   core

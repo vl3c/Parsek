@@ -308,24 +308,34 @@ namespace Parsek.Tests
         }
 
         // The joint wait the in-game cells check by their own arithmetic is the one the clock keeps, on a loop whose
-        // windows fly their own paths.
+        // windows fly their own paths. A landing after a station whose orbit is tilted is the flight that keeps that
+        // wait: no turn of its way in suits the two (MissionLoopUnitBuilder.LeavesNoTurnToTheGround).
         // catches: a shift worked out for the even step.
         [Fact]
         public void JointHoldSeconds_IsTheWaitTheClockKeeps_OnWindowsWithPathsOfTheirOwn()
         {
+            LoopFlight.ResetProduct();
             try
             {
-                using (var m = new ReplayLaneModel("duna-station-landing-recorded", "3daf0cff159d413794c626137cd81002", gameSun: true))
+                using (LoopWorld world = LoopWorld.Stock())
                 {
-                    Assert.True(m.Unit.PathClock != null && m.Unit.ArrivalJointSecondaryPeriodSeconds > 0.0);
+                    // A lap of a sixteenth of Duna's day, so that a wait of a few laps suits the ground as well.
+                    double lap = world.Bodies.RotationPeriod("Duna") / 16.0 / (2.0 * System.Math.PI);
+                    double altitude = System.Math.Pow(world.Bodies.GravParameter("Duna") * lap * lap, 1.0 / 3.0) - world.Bodies.Radius("Duna");
+                    GhostPlaybackLogic.LoopUnit unit = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT,
+                        Stop.Ground("Kerbin", 0.0, -74.6), Stop.Station("D", "Duna", altitude, 20.0), Stop.Ground("Duna", 0.0, 30.0)),
+                        false).Unit;
+                    Assert.True(unit.PathClock != null && unit.ArrivalJointSecondaryPeriodSeconds > 0.0);
+                    double furthest = 0.0;
                     for (long n = 0; n < 3; n++)
                     {
-                        Assert.True(System.Math.Abs(InGameFixtureMath.ArrivesOffEvenStepSeconds(m.Unit, n)) > 3600.0);
-                        InGameFixtureMath.JointHoldSeconds(m.Unit, n, out double shift);
-                        double after = m.Unit.ArrivalHoldAtUT + 5.0;
-                        Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(m.Unit, m.Unit.LaunchUTForCycle(n) + 1.0, after, out double live));
+                        furthest = System.Math.Max(furthest, System.Math.Abs(InGameFixtureMath.ArrivesOffEvenStepSeconds(unit, n)));
+                        InGameFixtureMath.JointHoldSeconds(unit, n, out double shift);
+                        double after = unit.ArrivalHoldAtUT + 5.0;
+                        Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, unit.LaunchUTForCycle(n) + 1.0, after, out double live));
                         Assert.InRange(live - after - shift, -0.01, 0.01);
                     }
+                    Assert.True(furthest > 3600.0, "every window flies the even step: " + furthest);
                 }
             }
             finally

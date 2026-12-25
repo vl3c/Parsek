@@ -1315,7 +1315,7 @@ namespace Parsek
                     resolution.AnchorPid,
                     traj,
                     ut,
-                    traj.RecordingId,
+                    ShipRowId.Recorded(traj.RecordingId),
                     RecordingStore.CommittedRecordings,
                     searchTrees,
                     out string activeReFlySuppressReason))
@@ -1673,7 +1673,7 @@ namespace Parsek
                     SessionSuppressionState.ActiveMarker,
                     resolution.Branch,
                     resolution.AnchorPid,
-                    traj?.RecordingId,
+                    ShipRowId.Recorded(traj?.RecordingId),
                     RecordingStore.CommittedRecordings,
                     searchTrees,
                     out string activeReFlySuppressReason))

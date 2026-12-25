@@ -43,9 +43,8 @@ namespace Parsek.Reaim
                 return null;
             if (r.LoopAnchorVesselId != 0)
                 return CompanionLoopAnchor;
-            string arrivalMoon = i.ArrivalMoon, outerMoon = i.ArrivalOuterMoon;
-            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf) && !string.Equals(b, arrivalMoon, StringComparison.Ordinal)
-                    && !string.Equals(b, outerMoon, StringComparison.Ordinal)))
+            ICollection<string> arrivalMoons = i.ArrivalMoons;
+            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf) && (arrivalMoons == null || !arrivalMoons.Contains(b))))
                 return CompanionMoon;
             if (StartsBeforeDestinationCutEnds(FirstDataUT(r), arr, i.LoiterCutEndUTs)
                 && HasSamplesBefore(r, LastCutEndAfter(i.LoiterCutEndUTs, arr))
@@ -58,7 +57,7 @@ namespace Parsek.Reaim
                 return CompanionReleasedBeforeArrival;
             if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf)))
                 return CompanionLeavesTarget;
-            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders))
+            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders, i.IsBesideItsStation))
                 return CompanionRelativeAnchor;
             if (HasUnrecordedCoastAfter(r, target, arr, refOf))
                 return CompanionCoastHole;

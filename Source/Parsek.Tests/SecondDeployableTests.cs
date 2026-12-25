@@ -212,6 +212,28 @@ namespace Parsek.Tests
             Assert.Equal(module == 3, GhostPlaybackLogic.IsDeployableTransitionRunningForTracker(state, tracker));
         }
 
+        // bluedog.voyagerMarsOrbiter.PSP: the clip of the second axis moves nothing and only lets it turn.
+        [Fact]
+        public void AClipThatMovesNothing_LetsItsTrackerTurnFromItsOwnEvent()
+        {
+            GhostPlaybackState state = Wings(false, false);
+            DeployableGhostInfo second = state.deployableInfos[100000u].clips[1];
+            GhostPlaybackLogic.StampEndMarkedMotion(second, 1f, 1f, 1f);
+            var tracker = new SunTrackingGhostInfo { partPersistentId = 100000u, moduleIndex = 3 };
+            GhostPlaybackLogic.UpdateActiveDeployables(state, 99.0);
+            Assert.False(GhostPlaybackLogic.IsDeployablePoseFullyDeployedForTracker(state, tracker));
+            var evt = new PartEvent
+            {
+                ut = 100.0, partPersistentId = 100000u, eventType = PartEventType.DeployableExtended, moduleIndex = 3,
+            };
+            Assert.Equal(GhostPartEventOutcome.NoResolvedVisual,
+                GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, evt, deployed: true, immediate: false));
+            GhostPlaybackLogic.UpdateActiveDeployables(state, 101.0);
+            Assert.True(GhostPlaybackLogic.IsDeployablePoseFullyDeployedForTracker(state, tracker));
+            Assert.False(GhostPlaybackLogic.IsDeployablePoseFullyDeployedForTracker(
+                state, new SunTrackingGhostInfo { partPersistentId = 100000u, moduleIndex = 0 }));
+        }
+
         [Fact]
         public void AnAntennaReadsOnlyTheEventsOfTheDeployableItWaitsFor()
         {

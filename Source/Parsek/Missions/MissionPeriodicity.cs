@@ -917,7 +917,7 @@ namespace Parsek
         // === Zero-drift per-window reschedule (docs/dev/plans/zero-drift-reschedule.md) ===
 
         // How many whole multiples of the ANCHOR period (the tightest constraint, e.g. the launch
-        // pad - see SelectLaunchAnchorIndex) to scan forward from a relaunch when searching for
+        // pad - see SelectAnchorConstraintIndex) to scan forward from a relaunch when searching for
         // the next faithful window (the next k where every OTHER constraint is within its tolerance).
         // k counts ANCHOR-PERIOD steps, NOT the longest period. It must span at least one
         // within-tolerance recurrence for the supported configs: a simple launch + orbit-to-Mun (pad
@@ -1298,7 +1298,7 @@ namespace Parsek
         /// look-ahead window, else the BOUNDED-BEST (min worst-other-residual) launch in the window -
         /// never accumulating, since the residual at launch k is the ABSOLUTE worst other-body error
         /// (the phase offsets cancel, plan section 2.1). NaN on a degenerate anchor period. The anchor
-        /// is chosen by <see cref="SelectLaunchAnchorIndex"/> (what the ship touches,
+        /// is chosen by <see cref="SelectAnchorConstraintIndex"/> (the tightest-tolerance constraint,
         /// e.g. the launch pad) which maximizes the faithful-window frequency. Pure.
         /// <paramref name="residualSeconds"/> = the worst other-constraint phase error at the chosen
         /// launch; <paramref name="withinTolerance"/> = whether it was within tolerance (vs the
@@ -1610,46 +1610,6 @@ namespace Parsek
             return best;
         }
 
-        /// <summary>
-        /// The constraint every launch of the zero-drift schedule meets exactly: the origin station of a supply
-        /// route; else, of the ground the flight starts from and the stations it meets, the one whose tolerance is the
-        /// smallest share of its period, since the ship touches those; else, of the bodies it comes to and their
-        /// ground, the one with the smallest tolerance in SECONDS. Good launches come once in
-        /// <c>tolerance(anchor) / product(all duties)</c>, a duty being tolerance over period, whichever is pinned: with
-        /// a slow moon or its ground pinned instead (hours of tolerance; <see cref="SelectAnchorConstraintIndex"/>,
-        /// which the launches of before went by, takes the smallest share of all) a station stands right once in centuries. Ties broken by shorter
-        /// period, then index. Pure. Degenerate-period constraints are skipped.
-        /// </summary>
-        internal static int SelectLaunchAnchorIndex(
-            IReadOnlyList<PhaseConstraint> constraints, IBodyInfo bodyInfo, string launchBodyName, TransitedBodyRotationMode mode)
-        {
-            int origin = FindOriginStationIndex(constraints);
-            if (origin >= 0)
-                return origin;
-            int best = 0;
-            bool bestIsTouched = false;
-            double bestSize = double.PositiveInfinity, bestPeriod = double.PositiveInfinity;
-            for (int i = 0; i < constraints.Count; i++)
-            {
-                PhaseConstraint c = constraints[i];
-                double p = c.PeriodSeconds;
-                if (double.IsNaN(p) || double.IsInfinity(p) || p <= 0.0)
-                    continue;
-                bool isTouched = c.Kind == ConstraintKind.VesselOrbital
-                    || (c.Kind == ConstraintKind.Rotation && !IsTransitedBodyRotation(c, launchBodyName));
-                double size = ScheduleToleranceSecondsFor(c, bodyInfo, launchBodyName, mode) / (isTouched ? p : 1.0);
-                bool better = isTouched != bestIsTouched ? isTouched
-                    : size < bestSize - 1e-12 || (size <= bestSize + 1e-12 && p < bestPeriod);
-                if (!better)
-                    continue;
-                best = i;
-                bestIsTouched = isTouched;
-                bestSize = size;
-                bestPeriod = p;
-            }
-            return best;
-        }
-
         /// <summary>The index of the first origin-role station (<see cref="StationRole.Origin"/>)
         /// with a finite positive period, or -1. Pure.</summary>
         internal static int FindOriginStationIndex(IReadOnlyList<PhaseConstraint> constraints)
@@ -1713,7 +1673,7 @@ namespace Parsek
         /// incommensurate) config, or returns false (no schedule -&gt; the caller keeps the existing
         /// fixed cadence) for unsupported / single-constraint / tidal-collapse / unconstrained
         /// configs. The ANCHOR constraint (the tightest-tolerance one, via
-        /// <see cref="SelectLaunchAnchorIndex"/> - the launch pad for a Mun mission) is locked
+        /// <see cref="SelectAnchorConstraintIndex"/> - the launch pad for a Mun mission) is locked
         /// EXACTLY; the remaining (other) constraints with a DISTINCT period must fall within their
         /// own physics tolerance at each launch. Anchoring on the tightest constraint MAXIMIZES the
         /// faithful-window frequency (the densest attainable cadence); <paramref name="minSpacingSeconds"/>
@@ -1750,7 +1710,7 @@ namespace Parsek
             StationLadderCoast ladderCoastBack = null,
             MissionRelaunchSchedule.StayCuts stayCuts = null,
             CirclingDeparture ladderCircling = null, CirclingDeparture ladderCirclingBack = null,
-            IReadOnlyList<StationLegOn> ladderFurther = null, bool followsEarlierRules = false)
+            IReadOnlyList<StationLegOn> ladderFurther = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1798,13 +1758,11 @@ namespace Parsek
             if (effective.Count < 2)
                 return false; // dropping left too few constraints to drift
 
-            // Anchor on what the ship touches (the pad, a station), not on a moon: pinning that exactly and letting
-            // the looser ones float within tolerance is what maximizes the faithful-window frequency (plan
-            // section 2.2). The tolerance (hence the anchor choice) respects the mode (a Loose transited-body
-            // rotation is wider-band).
-            int anchorBefore = SelectAnchorConstraintIndex(effective, bodyInfo, launchBodyName, mode);
-            int anchorIdx = followsEarlierRules ? anchorBefore
-                : SelectLaunchAnchorIndex(effective, bodyInfo, launchBodyName, mode);
+            // Anchor on the TIGHTEST-tolerance constraint (the pad), not the longest period (the Mun):
+            // pinning the tightest exactly and letting the looser ones float within tolerance is what
+            // maximizes the faithful-window frequency (plan section 2.2). The duty cycle (hence the
+            // anchor choice) respects the mode (a Loose transited-body rotation is wider-band).
+            int anchorIdx = SelectAnchorConstraintIndex(effective, bodyInfo, launchBodyName, mode);
             double anchorPeriod = effective[anchorIdx].PeriodSeconds;
             if (double.IsNaN(anchorPeriod) || double.IsInfinity(anchorPeriod) || anchorPeriod <= 0.0)
                 return false;
@@ -1890,7 +1848,6 @@ namespace Parsek
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
                 return false; // could not resolve a first launch (degenerate)
             candidate.LastTimedEventUT = MissionRelaunchSchedule.StayCuts.LastTimedEventUT(constraints, ut0);
-            candidate.PinsAnotherThanBefore = anchorIdx != anchorBefore;
 
             schedule = candidate;
             return true;

@@ -91,16 +91,10 @@ namespace Parsek
                 request.Committed, memberIndices, memberIndices[0], extraction, spanStartUT, spanEndUT,
                 bodyInfo, mission.Name, orbits => LapsEveryShipLetsChange(knobRequest, memberIndices[0], orbits));
             bool changesLaps = knobInput != null;
-            Dictionary<int, double> waysIn = null;
             if (!request.Settings.FollowsEarlierRules)
-            {
                 knobInput = KeepLandingInPlace(
                     knobInput, mission, tree, extraction, stationLock, request.MemberWindowByIndex,
                     request.Committed, bodyInfo);
-                waysIn = ReadWaysInToTheGround(
-                    extraction, request.MemberWindowByIndex, request.Committed, bodyInfo.ReferenceBodyName);
-                AddWaysIn(knobInput?.Landing, waysIn);
-            }
             // A station-locked schedule keeps the launches the last build resolved while
             // they are still admissible under this build's reading (StationLaunchCommitment).
             if (MissionPeriodicity.TryBuildRelaunchSchedule(
@@ -108,10 +102,8 @@ namespace Parsek
                     bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                     extraction.LaunchBodyName, request.RotationMode, knobInput,
                     StationLaunchCommitment.For(LaunchesKeyOf(mission, request.Settings.FollowsEarlierRules), minSpacing), loneStation,
-                    stayCuts: stayCuts, followsEarlierRules: request.Settings.FollowsEarlierRules))
+                    stayCuts: stayCuts))
             {
-                if (waysIn != null)
-                    AddWaysIn(sched.WayIn = new LandingAfterLaps(), waysIn);
                 sched.KeepsLapsForItsLanding = changesLaps && knobInput == null;
                 if (sched.IsStationLocked && request.Settings.AnnouncesLaunches)
                     StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);

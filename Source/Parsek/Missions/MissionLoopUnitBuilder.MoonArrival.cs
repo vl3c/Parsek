@@ -4,8 +4,8 @@ using Parsek.Reaim;
 
 namespace Parsek
 {
-    // A flight round the Sun that ends at a moon of its target (OrbitArrivalTurn.MoonArrival.cs): what the rule
-    // reads of the unit.
+    // A flight round the Sun that ends at a moon of its target, or visits several (OrbitArrivalTurn.MoonArrival.cs):
+    // what the rule reads of the unit.
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>True for the hold that waits at the target's edge for one moon to stand as recorded.</summary>
@@ -200,6 +200,7 @@ namespace Parsek
         {
             public Func<double, double, double> DegreesOf;
             public Func<double, double> PathDegreesOf;
+            public Func<double, double, double> WaitSecondsOf;
             /// <summary>What has to be in place at the moon as well.</summary>
             public LandingTurnHold.PlaceAtMoon Place;
             /// <summary><see cref="LandingTurnHold.Terms.WaitsInOrbit"/>.</summary>
@@ -219,7 +220,7 @@ namespace Parsek
                 reason = "the moons' orbits are not known";
                 return null;
             }
-            List<MoonTrip.Piece> pieces = PiecesFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
+            List<MoonTrip.Piece> pieces = DrawnFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
             return MoonArrivalAim.TryRead(
                 MoonTrip.ReadNear(pieces, planet, moon, moonOfTheMoon: moonOfTheMoon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
                 bodies.GravParameter(moon), bodies.SoiRadius(moon), part, out reason);
@@ -238,13 +239,13 @@ namespace Parsek
             TrajectoryMath.BoundaryFrame.BodyRotation? planetBody = (bodies as IStationGeometrySource)?.BodyRotationOf(planet);
             if (aim == null || !planetBody.HasValue)
                 return null;
-            List<MoonTrip.Piece> pieces = PiecesFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
+            List<MoonTrip.Piece> pieces = DrawnFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
             return OrbitWaitArrivalAim.TryRead(
                 aim, pieces, ship, planetBody.Value, MoonTrip.ReadNear(pieces, planet, moon).CrossingUTs[0], out reason);
         }
 
-        private static List<MoonTrip.Piece> PiecesFrom(
-            double arrivalUT, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+        private static List<MoonTrip.Piece> DrawnFrom(
+            double fromUT, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices)
         {
             var pieces = new List<MoonTrip.Piece>();
@@ -257,23 +258,112 @@ namespace Parsek
 
             void Add(MoonTrip.Piece piece)
             {
-                piece.FromUT = Math.Max(piece.FromUT, arrivalUT);
+                piece.FromUT = Math.Max(piece.FromUT, fromUT);
                 if (piece.Recording != null && Math.Min(piece.ToUT, piece.Recording.EndUT) > piece.FromUT)
                     pieces.Add(piece);
             }
         }
 
+        // The orbit round the Sun ends in the very instant of the arrival: read from a second later it is no part of
+        // the way round the moons.
+        private const double PastArrivalSeconds = 1.0;
+
+        /// <summary>
+        /// The hold of a flight to several moons of its target: its windows arrive at most this much later, up to
+        /// <see cref="MoonsArrivalAim.LongestWaitLaps"/> laps of the slowest one as far as the time between two
+        /// launches allows. False when the flight is none, or when not even one lap fits. <paramref name="unit"/> is
+        /// read for its rooms and recordings alone. Pure.
+        /// </summary>
+        private static bool TryHoldForSeveralMoons(
+            in OrbitArrivalTurn.LandingEligibilityInputs unit, IBodyInfo bodies, out ArrivalHoldPlanner.ArrivalHoldResult hold)
+        {
+            hold = ArrivalHoldPlanner.ArrivalHoldResult.None;
+            List<string> moons = OrbitArrivalTurn.MoonsAfterArrival(unit);
+            if (moons.Count < 2 || OrbitArrivalTurn.TryFindMoon(unit, out _, out _))
+                return false;
+            double slowest = 0.0;
+            foreach (string moon in moons)
+                slowest = Math.Max(slowest, bodies.OrbitPeriod(moon));
+            double room = unit.CadenceSeconds - unit.CompressedSpanSeconds
+                - (unit.LaunchHoldPeriodSeconds > 0.0 ? unit.LaunchHoldPeriodSeconds : 0.0) - LandingTurnHold.HoldSnapSeconds;
+            double within = Math.Min(MoonsArrivalAim.LongestWaitLaps * slowest, room);
+            if (!(slowest > 0.0) || !(within >= slowest) || double.IsInfinity(within))
+                return false;
+            hold.Applied = true;
+            hold.HoldSeconds = within;
+            hold.HoldAtUT = unit.RecordedArrivalUT;
+            hold.AlignPeriodSeconds = within;
+            hold.IsConfigHold = true;
+            hold.ConfigMoonCount = moons.Count;
+            return true;
+        }
+
+        /// <summary>The same decision for a flight to several moons, on the hold of
+        /// <see cref="TryHoldForSeveralMoons"/>. Window N arrives <paramref name="firstOffsetSeconds"/> + N *
+        /// <paramref name="cadenceSeconds"/> after the recorded flight did when nothing waits; one that cannot be aimed
+        /// waits as the unit did before, by <paramref name="before"/>.</summary>
+        private static string DecideMoonsArrival(
+            in OrbitArrivalTurn.LandingEligibilityInputs unit, ArrivalHoldPlanner.ArrivalHoldResult before,
+            double firstOffsetSeconds, double cadenceSeconds, IReadOnlyCollection<int> memberIndices,
+            IReadOnlyList<Recording> committed, IBodyInfo bodies,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
+        {
+            MoonsArrivalAim aimed = null;
+            OrbitArrivalTurn.LandingEligibilityInputs at = unit;
+            HashSet<string> touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, memberIndices, committed);
+            string decline = OrbitArrivalTurn.DecideMoonArrival(new OrbitArrivalTurn.MoonArrivalInputs
+            {
+                Unit = unit,
+                OrbitPeriodOf = bodies.OrbitPeriod,
+                RotationPeriodOf = bodies.RotationPeriod,
+                Touched = touched,
+                AimAtAll = moons =>
+                {
+                    List<MoonTrip.Piece> pieces = DrawnFrom(
+                        at.RecordedArrivalUT + PastArrivalSeconds, memberWindows, committed, at.LoopRiders, memberIndices);
+                    // Without the ground the flight started from.
+                    var touchedMoons = new HashSet<string>(touched, StringComparer.Ordinal);
+                    touchedMoons.IntersectWith(moons);
+                    if (!MoonTrip.TryRead(pieces, touchedMoons, bodies, out MoonTrip trip, out string why))
+                        return why;
+                    aimed = MoonsArrivalAim.TryRead(trip, pieces, bodies as IMoonOrbitSource, bodies as IStationGeometrySource,
+                        bodies, firstOffsetSeconds, cadenceSeconds, at.HoldAlignPeriodSeconds,
+                        shift => before.Applied
+                            ? LandingTurnHold.HoldArrivingLater(
+                                before.HoldSeconds, shift - firstOffsetSeconds, before.AlignPeriodSeconds) % before.AlignPeriodSeconds
+                            : 0.0,
+                        out why);
+                    return aimed == null ? why : null;
+                },
+            }, outcome, out string lastMoon, out _);
+            clock = default(ClockOfTheTurn);
+            if (decline != null)
+                outcome.TurnedCompanions.Clear();
+            else
+            {
+                plan.ArrivalMoon = lastMoon;
+                plan.MoonAim = aimed;
+                clock.WaitSecondsOf = aimed.WaitSeconds;
+            }
+            if (!SuppressLogging)
+                ParsekLog.Info("Reaim", "MissionLoopUnit: " + (decline == null
+                    ? $"launches arrive when all moons of {unit.TargetBody} can be flown to: {aimed}"
+                    : $"the moons of {unit.TargetBody} are not aimed at reason={decline}"));
+            return decline;
+        }
+
         // The set the playback's loop turn-back reads (GhostPlaybackLogic.CollectLoopReplayedSet).
         private static HashSet<string> SurfaceCoupledBodiesOf(
             IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed, string turnsInTheAirOf = null)
         {
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in members)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed, turnsInTheAirOf: turnsInTheAirOf);
             foreach (Recording r in riders)
                 if (OrbitArrivalTurn.RidesUnitClock(r, memberIndices))
-                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
+                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed, turnsInTheAirOf: turnsInTheAirOf);
             return coupled;
         }
     }

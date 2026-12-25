@@ -194,9 +194,8 @@ namespace Parsek
     {
         public double FromUT;
         public double ToUT;
-        /// <summary>True for the way down after the wait, and for the way in to a body the flight lands on and stays
-        /// at: its orbits turn with the ground too. False for any other stay at a moon, which stands where the
-        /// recording had it.</summary>
+        /// <summary>True for the way down after the wait: its orbits turn with the ground too. False for a
+        /// stay at a moon, which stands where the recording had it.</summary>
         public bool TurnsConics;
     }
 
@@ -260,22 +259,6 @@ namespace Parsek
             if (!stretches.TryGetValue(member, out List<GroundStretch> list))
                 stretches[member] = list = new List<GroundStretch>();
             list.Add(stretch);
-        }
-
-        /// <summary>The way in of <paramref name="member"/> to the body it stays at, from <paramref name="fromUT"/> to its
-        /// end: all of it lies over that ground, its orbits too.</summary>
-        internal void AddWayIn(int member, double fromUT)
-        {
-            if (stretches.TryGetValue(member, out List<GroundStretch> list))
-                for (int i = 0; i < list.Count; i++)
-                {
-                    GroundStretch stay = list[i];
-                    if (!(stay.ToUT > fromUT))
-                        continue;
-                    stay.ToUT = fromUT;
-                    list[i] = stay;
-                }
-            Add(member, new GroundStretch { FromUT = fromUT, ToUT = double.PositiveInfinity, TurnsConics = true });
         }
 
         /// <summary>Works out the wait of every number of changed laps a launch may fly. False when the
@@ -361,15 +344,7 @@ namespace Parsek
     {
         /// <summary>What the flight after this schedule's changed laps, or its longer low orbit, does with the ground, null when it
         /// does nothing there.</summary>
-        internal LandingAfterLaps Landing => knob?.Landing ?? LadderMeeting?.Landing ?? WayIn;
-
-        /// <summary>The way in to the ground a flight without changed laps lands on
-        /// (<see cref="LandingAfterLaps.AddWayIn"/>); null for none.</summary>
-        internal LandingAfterLaps WayIn;
-
-        /// <summary>The launches are pinned to another event than the rules of before pinned them to
-        /// (<see cref="MissionPeriodicity.SelectLaunchAnchorIndex"/>), so they are others.</summary>
-        internal bool PinsAnotherThanBefore;
+        internal LandingAfterLaps Landing => knob?.Landing ?? LadderMeeting?.Landing;
 
         /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
         /// launch flies the recorded ones.</summary>

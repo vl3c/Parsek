@@ -246,7 +246,7 @@ namespace Parsek.Reaim
                 path.GetStateAtUT(crossingUT + share * lapSeconds, out position, out velocity);
             }
             MoonBends bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
-                _ => moonGravParameter, moonReachMeters, new MoonBends.Limits(MaxBurnShare * exitVelocity.magnitude, MaxEdgeStep), PlaceOnLap, out reason,
+                _ => moonGravParameter, moonReachMeters, new MoonBend.Limits(MaxBurnShare * exitVelocity.magnitude, MaxEdgeStep), PlaceOnLap, out reason,
                 ClearRadii * planet.Radius);
             return bends == null ? null
                 : new MoonLaunchAim(moon, planet, moonName, lapSeconds, groundDaySeconds, moonExitUT, bends);
