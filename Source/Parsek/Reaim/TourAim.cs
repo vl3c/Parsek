@@ -93,7 +93,7 @@ namespace Parsek.Reaim
                 Planets[i] = bodies.Find(p.Planet);
                 entrySpeed[i] = p.EntryVel.magnitude;
                 exitSpeed[i] = p.ExitVel.magnitude;
-                bend[i] = p.ComesIn && p.GoesOut ? KeptFirstLeg.BendDegrees(p.EntryVel, p.ExitVel) : 0.0;
+                bend[i] = p.Station == null && p.ComesIn && p.GoesOut ? KeptFirstLeg.BendDegrees(p.EntryVel, p.ExitVel) : 0.0;
                 Planets[i].StateAt(0.0, out Vector3d position, out Vector3d velocity);
                 normal[i] = Vector3d.Cross(position, velocity).normalized;
                 // A planet that goes round the other way: only the plane counts here, and TourArc.Prograde is said
@@ -360,9 +360,10 @@ namespace Parsek.Reaim
                     aim.EndPos[a] = to[a + 1];
                     if (pass > 0)
                     {
-                        aim.StartPos[a] += EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
-                        aim.EndPos[a] += EdgePoint(
-                            Plan.Pieces[a + 1].EntryPos, aim.Turn[a + 1], arriving[a].Value, -1.0, out aim.JumpsIn[a + 1]);
+                        aim.StartPos[a] += Plan.Pieces[a].Station != null ? OffTheStation(a, anchors, true)
+                            : EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
+                        aim.EndPos[a] += Plan.Pieces[a + 1].Station != null ? OffTheStation(a + 1, anchors, false)
+                            : EdgePoint(Plan.Pieces[a + 1].EntryPos, aim.Turn[a + 1], arriving[a].Value, -1.0, out aim.JumpsIn[a + 1]);
                     }
                     settled &= !edgeToEdge || ((aim.StartPos[a] - startWas).magnitude < EdgeSettledMetres
                         && (aim.EndPos[a] - endWas).magnitude < EdgeSettledMetres);
@@ -389,10 +390,18 @@ namespace Parsek.Reaim
                     continue;
                 aim.SpeedMisfit += (aim.Bend[a].HingeVelOut - aim.Bend[a].HingeVelIn).magnitude;
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aim.Bend[a].BendDeg);
-                Misfit(leaving[a].Value, Plan.Pieces[a].ExitVel, aim.Turn[a], aim);
-                Misfit(arriving[a].Value, Plan.Pieces[a + 1].EntryVel, aim.Turn[a + 1], aim);
+                Misfit(leaving[a].Value, Plan.Pieces[a], Plan.Pieces[a].ExitVel, aim.Turn[a], aim);
+                Misfit(arriving[a].Value, Plan.Pieces[a + 1], Plan.Pieces[a + 1].EntryVel, aim.Turn[a + 1], aim);
             }
             return aim;
+        }
+
+        /// <summary>Where the ship is beside the station of a piece as it leaves it, or comes.</summary>
+        internal Vector3d OffTheStation(int piece, double[] anchors, bool leaves)
+        {
+            TourPiece p = Plan.Pieces[piece];
+            return leaves ? p.Station.AsThen(p.ExitPos, p.ExitUT, ExitUT(anchors, piece))
+                : p.Station.AsThen(p.EntryPos, p.EntryUT, anchors[piece]);
         }
 
         // The turned recorded point on the edge; where the ship would come out of the planet there (going in) or
@@ -408,6 +417,11 @@ namespace Parsek.Reaim
         internal AxisTurn Turn(int piece, Vector3d? arriving, Vector3d? leaving, out double aboutPoleDeg)
         {
             TourPiece p = Plan.Pieces[piece];
+            if (p.Station != null)
+            {
+                aboutPoleDeg = double.NaN;
+                return AxisTurn.About(Pole, 0.0);
+            }
             aboutPoleDeg = TurnDeg(p, arriving, leaving);
             AxisTurn aboutPole = p.TurnBy(aboutPoleDeg);
             if (!p.TurnsFreely || p.AtARoundOrbit)
@@ -506,8 +520,13 @@ namespace Parsek.Reaim
             return !arriving.HasValue ? Wrap180(turnOut) : Wrap180(turnIn + 0.5 * Wrap180(turnOut - turnIn));
         }
 
-        private static void Misfit(Vector3d solved, Vector3d recorded, in AxisTurn turn, TourAim aim)
+        private static void Misfit(Vector3d solved, TourPiece piece, Vector3d recorded, in AxisTurn turn, TourAim aim)
         {
+            if (piece.Station != null)
+            {
+                aim.SpeedMisfit += Math.Abs(solved.magnitude - recorded.magnitude);
+                return;
+            }
             Vector3d turned = turn.Rotate(recorded);
             aim.SpeedMisfit += (solved - turned).magnitude;
             aim.CornerDeg = Math.Max(aim.CornerDeg, KeptFirstLeg.BendDegrees(turned, solved));
@@ -531,6 +550,10 @@ namespace Parsek.Reaim
         /// <summary>The same for a piece that could be tipped as well as turned: only its bend and the speeds count.</summary>
         internal double SizeAndBendMisfit(int piece, Vector3d? arriving, Vector3d? leaving)
         {
+            // It burns at the station whichever way it comes and goes.
+            if (Plan.Pieces[piece].Station != null)
+                return (arriving.HasValue ? Math.Abs(arriving.Value.magnitude - entrySpeed[piece]) : 0.0)
+                    + (leaving.HasValue ? Math.Abs(leaving.Value.magnitude - exitSpeed[piece]) : 0.0);
             if (!leaving.HasValue)
                 return arriving.HasValue ? Math.Abs(arriving.Value.magnitude - entrySpeed[piece]) : 0.0;
             if (!arriving.HasValue)
