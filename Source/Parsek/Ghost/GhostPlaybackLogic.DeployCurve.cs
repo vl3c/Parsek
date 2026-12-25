@@ -177,6 +177,12 @@ namespace Parsek
             return lo;
         }
 
+        /// <summary>Pure: where an animation of <paramref name="seconds"/> runs in a motion that lasts
+        /// as long as the part's longest one: from its start, out and back, then it waits.</summary>
+        internal static DeployClipSpan SpanInMotion(float seconds, float motionSeconds)
+            => seconds > 0f && seconds < motionSeconds
+                ? new DeployClipSpan { share = seconds / motionSeconds, backAtOnce = true } : default;
+
         /// <summary>
         /// Pure: the spans of two clips one deploy plays together, and the motion's length. Both
         /// start with the deploy. On the way back a shorter SECOND clip waits and ends with the
