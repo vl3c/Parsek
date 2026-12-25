@@ -629,9 +629,16 @@ namespace Parsek
                     OriginLock = originLock,
                     OriginRead = originRead,
                 };
+                LaunchPlanRequest asExtracted = request;
                 TimeToTheStationAtTheTarget(ref request);
                 // Which way the launches are timed: LaunchMethods, one row per way.
-                launch = LaunchPlanner.Choose(LaunchMethods, request, launch, !SuppressLogging);
+                LaunchPlan asRecorded = launch;
+                launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
+                if (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch))
+                {
+                    request = asExtracted;
+                    launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
+                }
             }
 
             // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the
@@ -1092,6 +1099,7 @@ namespace Parsek
             ReaimMissionPlan plan = reaimPlan.Value;
             string memberId = committed[transferMemberIndex].RecordingId;
             IReadOnlyList<OrbitSegment> segments = committed[transferMemberIndex].OrbitSegments;
+            OrbitWaitArrivalAim docked = landing && plan.WaitsDockedForItsMoon ? plan.MoonAim as OrbitWaitArrivalAim : null;
             return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
                 landing ? LandingTurnAnswer(plan.LandingHold, Decision) : null,
                 targetBody: landing ? plan.TargetBody : null,
@@ -1101,7 +1109,11 @@ namespace Parsek
                 unturnedLaunchIsAligned: unturnedLaunchIsAligned,
                 arrivesLaterSecondsForWindow: landing
                     ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null,
-                heldShipId: (plan.MoonAim as OrbitWaitArrivalAim)?.ShipRecordingId);
+                heldShipId: docked == null ? (plan.MoonAim as OrbitWaitArrivalAim)?.ShipRecordingId : null,
+                secondWait: docked == null ? null : new GhostPlaybackLogic.SecondWaitAtTarget(
+                    docked.LeaveUT, docked.ShipRecordingId, docked.StayOrbit,
+                    window => docked.WaitSeconds(
+                        plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg)));
         }
 
         /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;
@@ -1164,7 +1176,7 @@ namespace Parsek
                     plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 if (turned.IsNone)
                     return null;
-                if (plan.ArrivalStationPid != 0)
+                if (plan.ArrivalStationPid != 0 && turned.Moon == null)
                     return LaunchSideTurn.AtStation(
                         decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Axis);
                 LaunchSideTurn turn = LaunchSideTurn.AtArrival(

@@ -269,6 +269,11 @@ namespace Parsek.Tests.LoopRules
                         if (w.Where == WaitWhere.Ground && CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
                             && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
                             break;
+                        // "Stays docked there until the moon is in reach, at most one lap of the moon."
+                        LoopEvent undock = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Undock && e.UT > w.ReplayUT);
+                        if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked
+                            && docked.LeaveUT > w.ReplayUT && docked.LeaveUT <= undock.UT + 1.0)
+                            most = ComesRoundIn(f, audit, w.Body) + undock.UT - w.ReplayUT;
                         if (w.Seconds > most + 1.0)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;

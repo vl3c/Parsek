@@ -135,6 +135,10 @@ namespace Parsek.Reaim
         // leads to.
         internal IMoonAim MoonAim;
 
+        /// <summary>The flight docks with that station first and goes on to the moon from there: the clock waits a second
+        /// time, with the ship docked, until the moon is in place (<c>OrbitWaitArrivalAim.TryReadDocked</c>).</summary>
+        internal bool WaitsDockedForItsMoon => MoonAim != null && ArrivalStationPid != 0;
+
         /// <summary>The bodies whose orbits window <paramref name="window"/>, whose arrival is turned by
         /// <paramref name="psiDeg"/>, turns.</summary>
         internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)

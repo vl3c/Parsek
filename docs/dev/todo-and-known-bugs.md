@@ -144,10 +144,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+## ~~LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station~~ [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; BUILT 2026-12-24, lane FFL-39 not flown yet]
 
-- Such a flight (`duna-station-ike-recorded`, the made-up `kerbin-duna-station-ike-base-duna-station`) keeps its earlier timing (`MissionLoopUnitBuilder.GoesToAMoonOf`): turned to the station, it would leave for a moon that stands elsewhere.
-- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (as `Reaim/ClimbToStation.cs` waits for the window).
+- Fix: it meets the station as every other flight does, then stays docked until the moon stands where the turned way to it leads (`OrbitWaitArrivalAim.TryReadDocked`, `GhostPlaybackLogic.SecondWait.cs`; `docs/parsek-missions-design.md` 7.5 "From the station on to a moon there"). Measured on ten made-up flights, 12 launches each (`StationThenItsMoonTests`): the dock, the way into the moon's space and the landing fit within 3 m.
+- Left with the earlier timing, with one log line: a station tilted by more than 2 degrees or stretched by more than 2%, one that goes round too slowly, two moons, a moon passed before the dock, the ground of a moon that turns by itself (Gilly), a flight that also goes through the planet's air or lands there.
+- A second dock at the station on the way back from the moon comes within 7 km by itself, because the two stand to each other as recorded from the undock on; the last stretch is ROUTE-LATER-STATIONS-NOT-TIMED.
 
 ---
 

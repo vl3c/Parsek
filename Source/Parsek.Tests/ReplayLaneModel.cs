@@ -178,23 +178,39 @@ namespace Parsek.Tests
         /// <summary>The changes of body of the vessel that flies on through the most of them, in order.</summary>
         internal List<Edge> Edges() => MostEdges(out _);
 
+        // A ship that docks on its way flies on as another vessel after the undock: its edges follow the first one's.
         private List<Edge> MostEdges(out List<int> flownBy)
+        {
+            List<Edge> all = MostEdges(double.NegativeInfinity, null, out flownBy);
+            while (all.Count > 0)
+            {
+                Edge last = all[all.Count - 1];
+                List<Edge> next = MostEdges(last.After.EndUT, last.To, out List<int> rows);
+                if (next.Count == 0)
+                    break;
+                all.AddRange(next);
+                flownBy.AddRange(rows.Except(flownBy));
+            }
+            return all;
+        }
+
+        private List<Edge> MostEdges(double fromUT, string fromBody, out List<int> flownBy)
         {
             var best = new List<Edge>();
             flownBy = new List<int>();
-            foreach (int start in Unit.MemberIndices)
+            foreach (int start in Unit.MemberIndices.Where(i => Committed[i].StartUT > fromUT - 1.0))
             {
                 var edges = new List<Edge>();
                 var rows = new List<int>();
                 Recording rec = Committed[start], lastRec = null;
-                string body = null;
+                string body = fromBody;
                 for (int hop = 0; hop < 64 && rec != null; hop++)
                 {
                     rows.Add(Committed.IndexOf(rec));
                     foreach (OrbitSegment s in rec.OrbitSegments ?? new List<OrbitSegment>())
                     {
                         if (body != null && s.bodyName != body)
-                            edges.Add(new Edge { Before = lastRec, After = rec, UT = s.startUT, From = body, To = s.bodyName });
+                            edges.Add(new Edge { Before = lastRec ?? rec, After = rec, UT = s.startUT, From = body, To = s.bodyName });
                         body = s.bodyName;
                         lastRec = rec;
                     }

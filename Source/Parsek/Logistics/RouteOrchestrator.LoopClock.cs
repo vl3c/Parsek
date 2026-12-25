@@ -330,8 +330,9 @@ namespace Parsek.Logistics
                     out long window, out double launchUT, out double earlySeconds))
             {
                 // One that starts at a station or a moon, or goes up to a station first, leaves waits out and adds
-                // others: its clock says when the run ends.
-                double endUT = unit.Value.MoonLaunch != null && unit.Value.MoonLaunch.Ground == null ? unit.Value.Launches.EndUT(window) : double.NaN;
+                // others, and so does one that waits docked for a moon at the target: its clock says when the run ends.
+                double endUT = (unit.Value.MoonLaunch != null && unit.Value.MoonLaunch.Ground == null)
+                    || unit.Value.ArrivalTurnSource?.SecondWait != null ? unit.Value.Launches.EndUT(window) : double.NaN;
                 if (endUT > launchUT)
                     return endUT - launchUT;
                 return route.RunSeconds + earlySeconds

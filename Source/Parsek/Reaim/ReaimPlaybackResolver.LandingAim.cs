@@ -193,7 +193,7 @@ namespace Parsek.Reaim
         private static List<OrbitSegment> TurnOnlyTheWayIn(string memberId, IReadOnlyList<OrbitSegment> memberSegments,
             in ReaimMissionPlan plan, long window, ref double arrivalTurnDeg)
         {
-            bool waitsInOrbit = plan.LandingHold.WaitsInOrbit;
+            bool waitsInOrbit = plan.LandingHold.WaitsInOrbit || plan.WaitsDockedForItsMoon;
             if (!(plan.LandingHold.TurnsWithoutAPath || waitsInOrbit) || !ShouldSolveLandingTurn(plan) || memberSegments == null)
                 return null;
             double psi = waitsInOrbit ? NextToNoTurnDeg : plan.LandingHold.TurnWithoutAPath(window);

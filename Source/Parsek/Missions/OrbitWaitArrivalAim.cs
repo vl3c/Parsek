@@ -31,9 +31,15 @@ namespace Parsek
         private readonly Dictionary<KeyValuePair<double, double>, Answer> answers =
             new Dictionary<KeyValuePair<double, double>, Answer>(new PairComparer());
 
-        private OrbitWaitArrivalAim(MoonArrivalAim moon, LowOrbitWait orbit, in BodyRotation planet, string shipRecordingId)
+        // How long the clock waits at the planet's edge before, for (arrivalShift, turn); null for no wait there.
+        private readonly Func<double, double, double> waitAtTheEdge;
+
+        private OrbitWaitArrivalAim(MoonArrivalAim moon, LowOrbitWait orbit, in BodyRotation planet, string shipRecordingId,
+            OrbitSegment? stayOrbit = null, Func<double, double, double> waitAtTheEdge = null)
         {
             ShipRecordingId = shipRecordingId;
+            StayOrbit = stayOrbit;
+            this.waitAtTheEdge = waitAtTheEdge;
             this.moon = moon;
             this.orbit = orbit;
             this.planet = planet;
@@ -56,16 +62,100 @@ namespace Parsek
                 reason = "the ship goes round too slowly there to come by the moon's path once in every lap of the moon";
                 return null;
             }
-            double standUT = orbit.LeaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
+            Recording there = OnlyOneThere(pieces, ship, false, orbit.LeaveUT, out reason);
+            if (reason != null)
+                return null;
+            if (there == null || !GhostPlaybackLogic.MemberFliesOrbitAt(there, StandAt(orbit.LeaveUT))
+                || !Circles(there.OrbitSegments, planet.BodyName, StandAt(orbit.LeaveUT), orbit.LeaveUT - TrajectoryMath.EdgeHoleSeconds))
+            {
+                reason = "the ship is not on that orbit just before it leaves it";
+                return null;
+            }
+            reason = null;
+            return new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId);
+        }
+
+        /// <summary>
+        /// The same for a flight that docks with a station round <paramref name="planet"/> and flies on to the moon from
+        /// there (rules file section 9): the clock waits at the edge until the station is in place
+        /// (<paramref name="waitAtTheEdge"/>), and a second time at the end of the stay, with the ship docked, until the
+        /// moon is. A stay with no orbit of its own is flown on the station's, <paramref name="stationOrbit"/> at the
+        /// recorded times. Null with <paramref name="reason"/> for a station that is not round and level, or when another
+        /// part of the flight is drawn there. Pure.
+        /// </summary>
+        internal static OrbitWaitArrivalAim TryReadDocked(MoonArrivalAim moon, IReadOnlyList<MoonTrip.Piece> pieces,
+            double dockUT, double undockUT, in OrbitSegment stationOrbit, in BodyRotation planet,
+            Func<double, double, double> waitAtTheEdge, out string reason)
+        {
+            if (!LowOrbitWait.IsRound(stationOrbit) || !LowOrbitWait.IsLevel(stationOrbit))
+            {
+                reason = "the station's orbit is stretched or tilted";
+                return null;
+            }
+            double leaveUT = double.NaN;
+            uint ship = 0;
+            OrbitSegment last = default;
+            foreach (MoonTrip.Piece piece in pieces)
+                foreach (OrbitSegment o in piece.Recording?.OrbitSegments ?? new List<OrbitSegment>())
+                {
+                    double endUT = Math.Min(Math.Min(o.endUT, piece.ToUT), undockUT);
+                    if (piece.Recording.IsDebris || o.isPredicted || !string.Equals(o.bodyName, planet.BodyName, StringComparison.Ordinal)
+                        || !(endUT - Math.Max(Math.Max(o.startUT, piece.FromUT), dockUT) > ShortestStaySeconds) || endUT <= leaveUT)
+                        continue;
+                    leaveUT = endUT;
+                    ship = piece.Recording.VesselPersistentId;
+                    last = o;
+                }
+            OrbitSegment? stay = null;
+            if (double.IsNaN(leaveUT))
+            {
+                leaveUT = undockUT;
+                last = stationOrbit;
+                Recording pair = null;
+                foreach (MoonTrip.Piece piece in pieces)
+                    if (piece.Recording is Recording r && !r.IsDebris && Math.Max(piece.FromUT, r.StartUT) < StandAt(leaveUT)
+                        && Math.Min(piece.ToUT, r.EndUT) > StandAt(leaveUT))
+                        pair = pair ?? r;
+                ship = pair?.VesselPersistentId ?? 0u;
+                if (pair != null && undockUT - Math.Max(dockUT, pair.StartUT) > ShortestStaySeconds)
+                {
+                    last.startUT = Math.Max(dockUT, pair.StartUT);
+                    last.endUT = undockUT;
+                    stay = last;
+                }
+            }
+            last.endUT = leaveUT;
+            Recording there = OnlyOneThere(pieces, ship, true, leaveUT, out reason);
+            if (reason == null && (there == null || (stay == null && !GhostPlaybackLogic.MemberFliesOrbitAt(there, StandAt(leaveUT)))))
+                reason = "the docked ship is not on an orbit before it leaves the station";
+            LowOrbitWait orbit = reason != null ? null : LowOrbitWait.AtTheEndOf(last, ship, planet.GravParameter);
+            if (reason == null && orbit == null)
+                reason = "the orbit of the station does not propagate";
+            if (orbit != null && !GainsALapOn(moon, orbit.Rate))
+                reason = "the station goes round too slowly to come by the moon's path once in every lap of the moon";
+            return reason != null ? null : new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId, stay, waitAtTheEdge);
+        }
+
+        // Longer than the clock stands before the end of the stay, with the station's last approach behind it.
+        private const double ShortestStaySeconds = 5.0;
+
+        private static double StandAt(double leaveUT) => leaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
+
+        // The recording of `ship` that is drawn from the instant the clock stands up to where the ship leaves, null for
+        // none. A reason when something else is drawn then: it would have to go on with a wait of its own behind it.
+        private static Recording OnlyOneThere(IReadOnlyList<MoonTrip.Piece> pieces, uint ship, bool undocks, double leaveUT, out string reason)
+        {
+            reason = null;
+            double standUT = StandAt(leaveUT);
             Recording there = null;
             foreach (MoonTrip.Piece piece in pieces)
             {
                 Recording rec = piece.Recording;
-                if (rec == null || !(Math.Max(piece.FromUT, rec.StartUT) <= orbit.LeaveUT)
+                if (rec == null || !(Math.Max(piece.FromUT, rec.StartUT) <= leaveUT)
                     || !(Math.Min(piece.ToUT, rec.EndUT) > standUT) || ReferenceEquals(rec, there))
                     continue;
-                // The next recording of the ship itself starts where it leaves.
-                if (rec.VesselPersistentId == ship && Math.Max(piece.FromUT, rec.StartUT) > standUT)
+                // The next recording of the ship itself starts where it leaves; of a docked pair, that of both.
+                if ((undocks || rec.VesselPersistentId == ship) && Math.Max(piece.FromUT, rec.StartUT) > standUT)
                     continue;
                 if (there != null || rec.VesselPersistentId != ship || !(Math.Max(piece.FromUT, rec.StartUT) < standUT))
                 {
@@ -74,14 +164,7 @@ namespace Parsek
                 }
                 there = rec;
             }
-            if (there == null || !GhostPlaybackLogic.MemberFliesOrbitAt(there, standUT)
-                || !Circles(there.OrbitSegments, planet.BodyName, standUT, orbit.LeaveUT - TrajectoryMath.EdgeHoleSeconds))
-            {
-                reason = "the ship is not on that orbit just before it leaves it";
-                return null;
-            }
-            reason = null;
-            return new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId);
+            return there;
         }
 
         // Seen from the moon the ship must go a whole lap round in each lap of the moon, or some launches find no
@@ -91,6 +174,19 @@ namespace Parsek
 
         /// <summary>The recording of the ship while it waits.</summary>
         internal string ShipRecordingId { get; }
+
+        /// <summary>The ship waits docked at the station the arrival is timed to
+        /// (<see cref="TryReadDocked"/>), not alone in an orbit.</summary>
+        internal bool IsDocked => waitAtTheEdge != null;
+
+        /// <summary>The orbit of a stay docked at a station that was recorded in samples alone; null for every other
+        /// wait.</summary>
+        internal OrbitSegment? StayOrbit { get; }
+
+        /// <summary>How long the clock waits in the orbit in a window that comes in turned by
+        /// <paramref name="pathDeg"/>; 0 for one that is not turned.</summary>
+        internal double WaitSeconds(double arrivalShiftSeconds, double pathDeg)
+            => pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).WaitSeconds;
 
         /// <summary>The recorded instant the ship leaves the orbit at, and the clock waits at.</summary>
         internal double LeaveUT => orbit.LeaveUT;
@@ -130,6 +226,8 @@ namespace Parsek
             if (answers.Count >= AnswersKept)
                 answers.Clear();
             var found = new Answer();
+            // The moon goes on through the wait at the edge too.
+            arrivalShiftSeconds += waitAtTheEdge?.Invoke(arrivalShiftSeconds, pathDeg) ?? 0.0;
             double lap = 2.0 * Math.PI / Math.Abs(orbit.Rate);
             for (long laps = 0; laps * lap < moon.LapSeconds && !found.InReach; laps++)
             {
@@ -246,9 +344,12 @@ namespace Parsek
             if (!ReferenceEquals(surface.Recorded, recorded))
             {
                 IPlaybackTrajectory far = moon.TrajectoryOf(recorded, arrivalShiftSeconds, pathDeg + a.FurtherDeg);
-                List<OrbitSegment> orbits = far.OrbitSegments;
+                IReadOnlyList<OrbitSegment> own = far.OrbitSegments;
                 List<TrackSection> sections = far.TrackSections;
                 List<TrajectoryPoint> points = far.Points;
+                if (StayOrbit.HasValue && recorded.RecordingId == ShipRecordingId)
+                    ClimbStayOrbit.Put(StayOrbit.Value, planet, recorded, ref own, ref sections, ref points);
+                List<OrbitSegment> orbits = own as List<OrbitSegment> ?? new List<OrbitSegment>(own ?? new OrbitSegment[0]);
                 if (Circles(orbits))
                 {
                     orbits = AimedCoast.Replace(orbits, a.Circle, double.NegativeInfinity, double.PositiveInfinity);
@@ -265,7 +366,7 @@ namespace Parsek
             return surface.Aimed;
         }
 
-        public IEnumerable<double> TellsApart => moon.TellsApart.Concat(new[] { LeaveUT, orbit.Rate });
+        public IEnumerable<double> TellsApart => moon.TellsApart.Concat(new[] { LeaveUT, orbit.Rate, waitAtTheEdge == null ? 0.0 : 1.0, StayOrbit.HasValue ? 1.0 : 0.0 });
 
         public string Describe(double arrivalShiftSeconds, double pathDeg)
         {

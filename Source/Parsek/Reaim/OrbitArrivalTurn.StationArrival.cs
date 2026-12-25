@@ -35,13 +35,18 @@ namespace Parsek.Reaim
             public bool MeetsTheGroundToo;
             /// <summary>Where the flown part ends: a stage dropped later belongs to a part nothing draws.</summary>
             public double FlownUntilUT;
+            /// <summary>The moon of the target the flight goes on to after its stay at the station; null for none.</summary>
+            public string MoonPastTheStation;
+            public double MoonLapSeconds, MoonDaySeconds;
+            /// <summary>Aims the ships at that moon from the station: null when that works, else why it does not.</summary>
+            public Func<string> AimAtTheMoon;
         }
 
         /// <summary>
         /// Null when every window of the unit may turn its arrival at a station round its target, else the first
         /// failing reason: the landing rule's own conditions
         /// (<see cref="DecideLandingEligibility(in LandingEligibilityInputs)"/>) with the station's lap in the place of
-        /// the target's day, no moon, nothing in the target's air or on its ground, a station a turn carries. The other
+        /// the target's day, no moon but one it goes on to after its stay there, nothing in the target's air or on its ground, a station a turn carries. The other
         /// recordings with orbits there turn along (<see cref="ClassifyLandingCompanion"/>, into
         /// <paramref name="outcome"/>). Pure.
         /// </summary>
@@ -77,7 +82,14 @@ namespace Parsek.Reaim
                 return ReasonStationOffTheTurn;
 
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
-            if (i.ConstrainedMoonCount > 0 || LineHasDataOnMoon(tm, pieces, target, arr, i.ReferenceBodyOf))
+            if (s.MoonPastTheStation != null)
+            {
+                string why = DeclineOfTheMoonPastTheStation(s, i);
+                if (why != null)
+                    return why;
+                i.ArrivalMoon = s.MoonPastTheStation;
+            }
+            else if (i.ConstrainedMoonCount > 0 || LineHasDataOnMoon(tm, pieces, target, arr, i.ReferenceBodyOf))
                 return ReasonMoonPass;
             if (LineLeavesDestination(tm, pieces, target, arr, i.ReferenceBodyOf))
                 return ReasonLeavesTarget;
@@ -91,7 +103,27 @@ namespace Parsek.Reaim
                 if (i.Members[k] != null && !ReferenceEquals(i.Members[k], tm)
                     && !TakeCompanion(i.Members[k], i, outcome, out string why))
                     return ReasonMemberAtTarget + (why == null ? string.Empty : ":" + why);
-            return DeclineOfTheRiders(i, outcome, s.FlownUntilUT);
+            string riders = DeclineOfTheRiders(i, outcome, s.FlownUntilUT);
+            if (riders != null || s.MoonPastTheStation == null)
+                return riders;
+            string notAimed = s.AimAtTheMoon();
+            return notAimed == null ? null : ReasonMoonOffTheTurn + ":" + notAimed;
+        }
+
+        // The clock waits docked for up to a lap of the moon on top of the wait for the station, and the ground of the
+        // moon comes along only where it keeps its side: a third thing to be in place has no wait of its own.
+        private static string DeclineOfTheMoonPastTheStation(in StationArrivalInputs s, in LandingEligibilityInputs i)
+        {
+            if (!TryFindMoon(i, out string moon, out string outerMoon) || outerMoon != null
+                || !string.Equals(moon, s.MoonPastTheStation, StringComparison.Ordinal))
+                return ReasonSeveralMoons;
+            if (s.Touched.Contains(i.TargetBody))
+                return ReasonTouchesTarget;
+            if (!Turns(s.MoonDaySeconds))
+                return ReasonBodyStandsStill;
+            if (s.Touched.Contains(moon) && !KeepsItsSide(s.MoonLapSeconds, s.MoonDaySeconds))
+                return ReasonMoonSpins;
+            return RoomToWaitSeconds(i) >= s.LapSeconds + s.MoonLapSeconds ? null : ReasonNoRoom;
         }
 
         // A dropped stage with orbits there turns like any other ship, off the clock of the ship it fell from. Null

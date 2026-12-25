@@ -158,6 +158,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "eeloo-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-airbrake-station").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-airbrake-station").Meets(),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-duna-station-ike-landing").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-duna-station-ike-landing").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-airbrake-station-landing").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-airbrake-station-landing").Meets(),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-duna-station").Meets(),

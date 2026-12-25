@@ -123,10 +123,19 @@ const oldComesLater = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.
 // come round
 const oldMeetsMoon = ({ c, Y }, R) =>
   c.anc == "Sun" && !c.m1 && c.m2 == Y.b && Y.g && locked(Y.b) && R.P.every((p) => p.g);
-// a dock with a station round another planet: the same, until that station has come round, for a flight that does not go
-// to a moon there
+// a flight that goes on from a station round another planet to one moon there, and touches no ground of the planet: the ship
+// stays docked until the moon stands to the station as in the flight (`wait`: how often it does). The ground of a moon that
+// turns by itself is not timed so, nor a station that gains less than a lap on the moon in each lap of the moon
+const oldMoonPast = ({ c, Y }, R) => {
+  const l = R.legs[R.cr + 1],
+    m = l && l.Y.b;
+  if (c.anc != "Sun" || c.m2 || Y.g || Y.b != c.k2 || !m || O[m].par != c.k2 || (l.Y.g && !locked(m)) || 2 * Y.o.T > O[m].T) return null;
+  return R.P.every((p) => p.b == m || (p.b == c.k2 ? !p.g : !up(p.b).includes(c.k2))) ? { l, m, wait: 1 / (1 / Y.o.T - 1 / O[m].T) } : null;
+};
+// a dock with a station round another planet: the same, until that station has come round, for a flight that goes to no moon
+// there, or waits docked for it
 const oldMeetsStation = ({ c, Y }, R) =>
-  c.anc == "Sun" && !c.m2 && !Y.g && Y.b == c.k2 && R.P.every((p) => p.b == c.k2 || !up(p.b).includes(c.k2));
+  c.anc == "Sun" && !c.m2 && !Y.g && Y.b == c.k2 && (oldMoonPast({ c, Y }, R) || R.P.every((p) => p.b == c.k2 || !up(p.b).includes(c.k2)));
 // ... and that also lands on that planet: the station and the landing place are in place together, about once per lap
 const oldLandsToo = (F, R) => oldMeetsStation(F, R) && R.P.some((p) => p.g && p.b == F.c.k2);
 // a start at a station round the planet it leaves: it undocks less than a lap from the window, when the station stands to the
@@ -161,6 +170,7 @@ function planetTrip(R) {
     { k1, k2, syn } = F.c,
     first = R.end0 - l0.s0,
     A = oldLeavesStation(R) || oldClimbs(R),
+    past = oldMoonPast(F, R),
     day = k1 && !A ? rot(k1) : 0;
   return {
     syn,
@@ -172,7 +182,7 @@ function planetTrip(R) {
     turn: A || (F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5),
     slow: F === l0 && l0.X.g && l0.X.b == k1 && day > 1e5,
     // no wait there, no room for one
-    target: oldMeetsStation(F, R) && !oldLandsToo(F, R) ? F.Y.o.T : k2 && !oldTurnsIn(F) ? rot(k2) : 0,
+    target: oldMeetsStation(F, R) && !oldLandsToo(F, R) ? F.Y.o.T + (past ? O[past.m].T : 0) : k2 && !oldTurnsIn(F) ? rot(k2) : 0,
     lands: !!k2 && !oldTurnsIn(F) && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
   };
 }
@@ -576,8 +586,10 @@ function runsOld(R, N = 12) {
         sh += x;
       }
     };
+    const past = F && oldMoonPast(F, R);
     const q = R.legs.map((l) => {
       const r = { l, x: 0, n: 0, nb: 0, due: 0 };
+      if (past && l === past.l) sh += mod(-sh, past.wait);
       if (l === F && undock != null) sh = undock;
       r.L = l.s0 + sh;
       r.G = r.L + (l.kind == "hop" ? 0 : l.X.up);
@@ -610,7 +622,10 @@ function runsOld(R, N = 12) {
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
       const aim = l === F && (hold > 1 || oldTurnsIn(F)) && !(l.c.m2 && !l.Y.g);
-      r.miss = lost(l, F, l === F ? sh - hold : sh)
+      // from the undock on the moon and that station stand to each other as in the flight
+      r.miss = past && R.legs.indexOf(l) > R.cr && (l.Y.o == F.Y.o || (l.Y.g && l.Y.b == past.m))
+        ? 0
+        : lost(l, F, l === F ? sh - hold : sh)
         ? 1e9
         : l.kind == "hop" || aim || down || (l === l0 && undock != null) || (l !== F && F && l.Y.b == F.c.k2 && oldLandsToo(F, R))
           ? 0
@@ -697,8 +712,8 @@ const GAME = {
     st: "Built.",
   },
   "planet-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet, the cheapest one within 20% of the recorded flight time. Arrives when the moon is in place, and one burn on the way meets a moon on a tilted or stretched orbit. A flight that first circled round the planet over its equator waits for the moon in that orbit. Down to Gilly the landing place is in place too. A station round that moon is in place at the dock too, unless the flight also lands on that moon. A few launches, and a flight with a stop at a station of the planet itself, wait far out until the moon is in place.",
-    st: "Built. The wait in an orbit round the planet on the way is built for the moon alone, not with a station there or down to Gilly.",
+    old: "A new path for every launch window, aimed at the planet, the cheapest one within 20% of the recorded flight time. Arrives when the moon is in place, and one burn on the way meets a moon on a tilted or stretched orbit. A flight that first circled round the planet over its equator waits for the moon in that orbit. Down to Gilly the landing place is in place too. A station round that moon is in place at the dock too, unless the flight also lands on that moon. A flight that docks with a station of the planet on the way waits docked there until the moon is in reach. A few launches wait far out until the moon is in place.",
+    st: "Built. The wait in an orbit round the planet on the way is built, docked at a station of the planet too, but not with a station round the moon after it or down to Gilly.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
@@ -762,6 +777,7 @@ function today(R, l, i, text) {
     if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
     if (l === F && oldMeetsMoon(l, R)) text = text.replace(/ Waits far out .*$/, l.c.C2[1] ? ` Arrives up to one lap of ${the(l.c.C2[1].m)} later, when both moons are in place, with no wait.` : " Arrives up to one lap of the moon later, when the moon is in place, with no wait.");
     if (l === F && oldMeetsStation(l, R)) text = text.replace(/ Waits far out .*$/, oldLandsToo(l, R) ? " Arrives up to 24 hours later, when the real station and the landing place are both in place, with no wait." : " Arrives up to one lap of the station later, when the real one is in place, with no wait.");
+    if (oldMoonPast(F, R)?.l === l) return "Stays docked until the moon is in reach of the flown way there, at most one lap of the moon.";
     if (l === l0 && oldClimbs(R)) return "Lifts off on the last pass of the station over the launch site before the window, and waits docked there.";
     if (l === F && (oldLeavesStation(R) || oldClimbs(R))) return text + " Leaves the station less than one of its laps from the window.";
     if (l === F && oldMeetsMoonStation(l, R)) text = text.replace(/ Waits far out .*$/, " Arrives up to one lap of the moon later, when the moon and the station are in place, with no wait.");

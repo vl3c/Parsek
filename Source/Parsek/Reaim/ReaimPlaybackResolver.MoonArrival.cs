@@ -100,12 +100,12 @@ namespace Parsek.Reaim
         // The window's own answer leaves the moon out of reach, or turns the way in to where its path does not
         // lead: that would jump at the edge, where another turn can have both. Where the ground turns by itself the
         // window's own turn has the landing place under it only by chance. To a moon of a moon it may also leave a wait:
-        // no one turn has both moons in place at any instant. One that waits in an orbit takes what turn it has: the
-        // wait makes up for it.
+        // no one turn has both moons in place at any instant. One that waits in an orbit, or docked at a station, takes
+        // what turn it has: the wait makes up for it.
         private static bool NeedsAnotherWayToTheMoon(
             in ReaimMissionPlan plan, long window, in LandingAim.Window landing, bool aimed, double turnDeg)
             => plan.LandingHold.GroundTurnsByItself
-                || plan.MoonAim != null && !plan.LandingHold.WaitsInOrbit && (!MeetsItsMoon(plan, window, turnDeg)
+                || plan.MoonAim != null && !plan.LandingHold.WaitsInOrbit && !plan.WaitsDockedForItsMoon && (!MeetsItsMoon(plan, window, turnDeg)
                     || (landing.TurnsTheWayIn && (!aimed || plan.LandingHold.HoldSeconds(window, turnDeg) > 0.0)));
 
         /// <summary>
