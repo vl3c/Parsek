@@ -660,7 +660,7 @@ Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), 
 
 **Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`.
 
-**Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, flight owed.
+**Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

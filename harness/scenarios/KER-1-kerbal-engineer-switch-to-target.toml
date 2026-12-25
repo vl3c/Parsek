@@ -3,7 +3,8 @@ id = "KER-1-kerbal-engineer-switch-to-target"
 # =====================================================================================
 # KER-1: KERBAL ENGINEER'S "SWITCH TO TARGET" BUTTON TAKES PARSEK'S SWITCH RULES.
 # AUTHORED 2026-12-25 (branch `agent/project-thread-nicrzm`, todo KER-SWITCH-TO-TARGET-SKIPS-GATES;
-# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux"). NEVER FLOWN.
+# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux").
+# LIVE-PROVEN on its first flight, `2026-12-25_1452` (123 s, 2974c056a).
 #
 # THE HOST. TRJ-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km, `Kerbal X Probe`
 # pid 2614652043 16 m beside it), two real ships in physics range. The install is `modded-parts`,
@@ -30,9 +31,9 @@ id = "KER-1-kerbal-engineer-switch-to-target"
 # 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-25, NEVER FLOWN (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). On eva2-lko-crewed with Kerbal Engineer Redux, the mod's Switch to Target request between Kerbal X and the probe beside it is refused in a Re-Fly, switches with a new segment while recording, and back after the segment left behind is decided; the ship left becomes the target each time."
+description = "LIVE-PROVEN 2026-12-25 (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). On eva2-lko-crewed with Kerbal Engineer Redux, the mod's Switch to Target request between Kerbal X and the probe beside it is refused in a Re-Fly, switches with a new segment while recording, and back after the segment left behind is decided; the ship left becomes the target each time."
 instanceProfile = "modded-parts"
-tags = ["KER-1", "kerbal-engineer", "modded-parts", "vessel-switch", "ingame-batch", "kerbin", "sandbox"]
+tags = ["KER-1", "kerbal-engineer", "modded-parts", "vessel-switch", "ingame-batch", "flown", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

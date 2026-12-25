@@ -211,7 +211,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
 that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
-(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, flight owed).
+(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green).
 
 ### Far Future Technologies (Nertea)
 
