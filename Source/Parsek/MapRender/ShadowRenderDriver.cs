@@ -399,6 +399,7 @@ namespace Parsek.MapRender
                 return;
             if (intent.Treatment == Treatment.StockConic && intent.Payload.HasConic)
             {
+                MoveClockToTheOtherHalf(pid, frame, intent.Payload.Conic);
                 seedByPid[pid] = new StockConicSeed
                 {
                     Frame = frame,
@@ -415,6 +416,18 @@ namespace Parsek.MapRender
             {
                 tracedPathIntentByPid[pid] = frame;
             }
+        }
+
+        // An aimed coast flown longer or shorter than recorded is one orbit in two halves, each read on its own clock.
+        // The drive reads the seed on the shift stored for the vessel, and the map pass renews that shift only every
+        // half second at 1x: without this the icon stands off by the difference of the clocks until then.
+        private static void MoveClockToTheOtherHalf(uint pid, int frame, in OrbitSegment now)
+        {
+            if (!TryGetFreshStockConicSeed(pid, frame, out OrbitSegment last, out _)
+                || last.aimedClockSeconds == now.aimedClockSeconds
+                || !TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(last, now))
+                return;
+            GhostMapPresence.MoveGhostOrbitClock(pid, now.aimedClockSeconds);
         }
 
         // The frame's ghost pids, copied in the set's own order so the loop below indexes a list:
