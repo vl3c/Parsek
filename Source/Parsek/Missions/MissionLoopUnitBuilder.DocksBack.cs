@@ -10,10 +10,10 @@ namespace Parsek
     {
         /// <summary>The unit's approaches with those at each dock after <paramref name="firstDockUT"/> with the station of
         /// <paramref name="first"/>. They carry the time error of the timed station
-        /// (<see cref="LoopStationApproachPlan.LaterDock"/> 0).</summary>
+        /// (<see cref="LoopStationApproachPlan.LaterDock"/> <paramref name="timedDock"/>).</summary>
         private static LoopStationApproachPlan AddDocksBack(
             LoopStationApproachPlan approaches, in StationLockResult first, double firstDockUT, in LaunchPlanRequest request,
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts)
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int timedDock = 0)
         {
             if (!(request.Bodies is IStationGeometrySource source))
                 return approaches;
@@ -27,7 +27,7 @@ namespace Parsek
                 StationLockResult read = StationOriginLock.ReadDock(
                     dock, "the dock back at the station did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed, source);
                 LoopStationApproachPlan back = LaterApproach(
-                    read, 0, last, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                    read, timedDock, last, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                 if (back == null)
                     continue;
                 GuideOntoTheStation(back, read, request);
@@ -40,23 +40,26 @@ namespace Parsek
             return approaches;
         }
 
-        // The same for a flight round one planet. Where its launches time a later dock by itself that one has its approach
-        // already, and one that waits, or is turned otherwise, between the two docks comes back as that says.
+        // The same for a flight round one planet. Where its launches time a later dock by itself, on the way to a second
+        // station, that one has its approach already, and those looked for are the ones back at that station. One that waits,
+        // or is turned otherwise, between the two docks comes back as that says.
         private static LoopStationApproachPlan AddDocksBackHere(
             LoopStationApproachPlan approaches, in StationLockResult first, in LaunchPlanRequest request, LaunchPlan launch)
         {
-            if (approaches == null || launch.LaterDockLock.HaveCandidate)
+            bool second = launch.LaterDockLock.HaveCandidate;
+            if (approaches == null || (second && (!launch.LaterDockLock.HaveMeeting || launch.FurtherDockLocks?.Count > 0)))
                 return approaches;
             MissionRelaunchSchedule schedule = launch.RelaunchSchedule;
-            double firstDockUT = approaches.DockUT;
-            List<StationLockFocus> docks = DocksBackAt(request.Trip ?? request.ReadTrip, first, firstDockUT);
+            StationLockResult timed = second ? launch.LaterDockLock : first;
+            double firstDockUT = second ? timed.Meeting.UT : approaches.DockUT;
+            List<StationLockFocus> docks = DocksBackAt(request.Trip ?? request.ReadTrip, timed, firstDockUT);
             if (docks.Count == 0)
                 return approaches;
             double lastUT = docks[docks.Count - 1].DockUT;
             if (((schedule.LadderGrid as LowOrbitMeeting)?.LastWaitBefore(lastUT) ?? double.NegativeInfinity) > firstDockUT
                 || !ReferenceEquals(schedule.PathTurn?.At(firstDockUT), schedule.PathTurn?.At(lastUT)))
                 return approaches;
-            return AddDocksBack(approaches, first, firstDockUT, request, launch.LoiterCuts);
+            return AddDocksBack(approaches, timed, firstDockUT, request, launch.LoiterCuts, second ? 1 : 0);
         }
 
         /// <summary>Laps left out between two recorded instants: they take a station off its recorded place at the

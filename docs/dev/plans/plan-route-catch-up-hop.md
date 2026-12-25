@@ -383,6 +383,11 @@ The path has up to five parts that turn by different amounts: the ground of the 
 On a moon whose ground turns against its planet `OrbitOfTheLander` looks for a low orbit on either side; where there is none, `PathTurnOverTheGround` turns the part at the moon with its ground right up to the edge
 (`MoonBend.EndsWithGround`), and the bend is allowed while the step in speed there is below `MaxEdgeStep`. Dropped stages that come down on either body in between are left out.
 
+**Back at the moon's station on one visit** (2026-12-25). From a station round the moon down to its ground and back up to it, with a way out before or a way home after: each dock used to be a station of its own, and
+a third one refuses the flight. `LeaveOutDocksBackAt` takes the docks out that come after the timed one with no change of body in between: the moon's turn carries the station's orbit and the ground alike, so the second dock is exact when the first
+one is. `AddDocksBackHere` gives each its approach to the live station, also when the timed dock is itself the second one (after a station round the planet: `LaterDockLock`, `timedDock` 1). Refused, with the old timing kept, where the moon's ground turns under the station (the wait for that ground lies between the two docks), and
+where the flight touches the planet's ground between two visits.
+
 **A coast flown longer or shorter on the map** (2026-12-25). Such a coast is one orbit read on two clocks: past the wait, or the cut, the ship is that much further along at a recorded instant. The map joins
 equal orbits before it draws them, and drew both halves on the first one's clock, so past the wait the ship stood behind by the whole change (FFL-66: 186 km at the Mun's edge). `MoonBend.TryAddSegments` gives the second
 half its own clock (`OrbitSegment.aimedClockSeconds`, as the tours do), which keeps the halves apart. `ACoastFlownLongerOrShorter_IsDrawnOnTheMapWhereTheShipIs` and the dry flight of FFL-66 hold it.
