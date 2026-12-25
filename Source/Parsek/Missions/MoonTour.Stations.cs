@@ -20,6 +20,8 @@ namespace Parsek
             public StationMeetingPoint Meeting;
             public StationLiveOrbit Live;
             public double ToleranceSeconds;
+            /// <summary>How long before the meeting the ship moves across to the station: it sets how far off it may pass.</summary>
+            public double LeadSeconds;
             /// <summary>When the ship leaves the station in the recording, and how far from its recorded place (metres) the
             /// station may be then; 0 metres for no limit.</summary>
             public double LeaveUT, LeaveGapMeters;
@@ -41,6 +43,8 @@ namespace Parsek
             private readonly double side;
             private readonly List<ITurnedLaunchGrid> passes = new List<ITurnedLaunchGrid>();
             private readonly List<double> tolerances = new List<double>();
+            // What the passes were read from.
+            private readonly List<double> asked = new List<double>();
             private readonly List<(double UT, Vector3d Recorded, double GapMeters)> leaves = new List<(double, Vector3d, double)>();
 
             /// <summary>How fast the station goes round (radians a second, signed).</summary>
@@ -81,6 +85,8 @@ namespace Parsek
                     return false;
                 passes.Add(pass);
                 tolerances.Add(stop.ToleranceSeconds);
+                asked.AddRange(new[] { stop.Meeting.UT, stop.Meeting.Inertial.x, stop.Meeting.Inertial.y, stop.Meeting.Inertial.z,
+                    stop.BiasSeconds, stop.ToleranceSeconds, stop.LeadSeconds });
                 if (stop.LeaveGapMeters > 0.0)
                 {
                     orbit.GetStateAtUT(stop.LeaveUT - stop.BiasSeconds, out Vector3d recorded, out _);
@@ -113,8 +119,8 @@ namespace Parsek
                              meeting.x, meeting.y, meeting.z, meetingUT, groundRate,
                          })
                     yield return number;
-                foreach (double tolerance in tolerances)
-                    yield return tolerance;
+                foreach (double number in asked)
+                    yield return number;
                 foreach ((double UT, Vector3d Recorded, double GapMeters) leave in leaves)
                 {
                     yield return leave.UT;

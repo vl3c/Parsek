@@ -48,7 +48,7 @@ namespace Parsek
 
         // So many windows are looked at for the time between two launches that leaves some of them out: each may have to be
         // worked out first.
-        private const int WindowsCounted = 12, MostWindowsCounted = 36;
+        private const int WindowsCounted = 12, MostWindowsCounted = 24;
 
         /// <summary>From one step to the next; NaN for launches with no even step.</summary>
         internal virtual double StepSeconds => double.NaN;
@@ -66,10 +66,9 @@ namespace Parsek
                 since++;
                 if ((first >= 0 && (launch - first) % every != 0) || LeavesOut(launch))
                     continue;
+                longest = Math.Max(longest, since);
                 if (first < 0)
                     first = launch;
-                else
-                    longest = Math.Max(longest, since);
                 sent++;
                 since = 0;
             }
