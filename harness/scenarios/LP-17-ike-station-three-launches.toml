@@ -4,7 +4,8 @@ id = "LP-17-ike-station-three-launches"
 # A LOOPED FLIGHT FROM KERBIN TO A STATION ROUND IKE DOCKS WITH THE REAL STATION ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24. First flight 2026-12-24_2218: stopped at the first dock, INVALID (a step below that the far
 # watch refuses, now moved). Second flight 2026-12-24_2245: every edge clean, red on the ship's whole orbit shown for 3 to
-# 4 frames at two docks (todo MAP-LINE-FLASH-AT-A-DOCK, fixed). Green 2026-12-24_2326 at 0d3cf4532. The stops below are those of the dates since #3712.
+# 4 frames at two docks (todo MAP-LINE-FLASH-AT-A-DOCK, fixed). Green 2026-12-24_2326 at 0d3cf4532, and
+# 2026-12-24_2348 at 8b125948d on the stops below, those of the dates since #3712.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11): the ship arrives when the moon and its station are both where
 # they stood. Each launch takes a turn of its path that has them there, up to one lap of Ike later than its window; the

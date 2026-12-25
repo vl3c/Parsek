@@ -347,7 +347,8 @@ namespace Parsek.Reaim
         /// The index, in <see cref="Inner"/>'s own <c>TrackSections</c>, of the section covering
         /// <paramref name="ut"/> when this is a landing-turned window and that section is one it
         /// names (<see cref="IsLandingTurnSection"/>); the section lookup is the plain recording's
-        /// (<see cref="TrajectoryMath.FindTrackSectionForUT"/>). False on every other window and
+        /// (<see cref="TrajectoryMath.FindTrackSectionForUT"/>), and a hole too short for a coast bridge belongs
+        /// to the section before it, whose samples reach on to the next. False on every other window and
         /// wherever the covering section is not named. Pure.
         /// </summary>
         internal bool TryFindLandingTurnSection(double ut, out int innerSectionIndex)
@@ -357,10 +358,21 @@ namespace Parsek.Reaim
                 return false;
             List<TrackSection> sections = inner.TrackSections;
             int idx = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            if (idx < 0)
+                idx = SectionBeforeShortHole(sections, ut);
             if (idx < 0 || !IsLandingTurnSection(sections[idx], LandingTurnBodies, landingTurnArrivalUT))
                 return false;
             innerSectionIndex = idx;
             return true;
+        }
+
+        // The window has no flat points to draw across the hole, as a plain recording does.
+        private static int SectionBeforeShortHole(List<TrackSection> sections, double ut)
+        {
+            for (int i = 0; sections != null && i + 1 < sections.Count; i++)
+                if (ut >= sections[i].endUT && ut < sections[i + 1].startUT)
+                    return sections[i + 1].startUT - sections[i].endUT < UnrecordedCoastBridge.MinHoleSeconds ? i : -1;
+            return -1;
         }
 
         /// <summary>

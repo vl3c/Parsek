@@ -592,7 +592,7 @@ namespace Parsek.Reaim
                         for (int c = 0; c < sec.checkpoints.Count; c++)
                             cps.Add(sec.checkpoints[c].startUT < fromUT ? sec.checkpoints[c]
                                 : TurnIfTarget(sec.checkpoints[c], bodies, psiDeg, launchTurnAxis));
-                        sec.checkpoints = cps;
+                        sec = sec.WithLaunchOrbits(cps);
                     }
                     if (shift && sec.referenceFrame == ReferenceFrame.Absolute)
                         sec.frames = ShiftPointsOnBody(sec.frames, bodies, bodyFixedTurnDeg);

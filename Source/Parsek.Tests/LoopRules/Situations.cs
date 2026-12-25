@@ -173,7 +173,10 @@ namespace Parsek.Tests.LoopRules
             for (int n = 1; n < audit.Events.Count; n++)
             {
                 LoopEvent a = audit.Events[n - 1], b = audit.Events[n];
-                if (a.Kind == LoopEventKind.Dock && b.Kind == LoopEventKind.Undock || a.Kind == LoopEventKind.Landing && b.Kind == LoopEventKind.Liftoff)
+                int dock = b.Kind == LoopEventKind.Undock ? RuleAudit.DockBefore(audit.Events, n) : -1;
+                if (dock >= 0)
+                    longest = Math.Max(longest, b.UT - audit.Events[dock].UT);
+                if (a.Kind == LoopEventKind.Landing && b.Kind == LoopEventKind.Liftoff)
                     longest = Math.Max(longest, b.UT - a.UT);
                 // The orbit the flight ends in is no wait.
                 if (b.Kind != LoopEventKind.End)

@@ -210,10 +210,6 @@ namespace Parsek.Tests
             orbit.Surface.TerminalStateValue = TerminalState.Orbiting;
             Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, Decide(Inputs(orbit)));
 
-            Line docked = EligibleLine();
-            docked.Surface.TerminalStateValue = TerminalState.Docked;
-            Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, Decide(Inputs(docked)));
-
             // Landed on a moon (Ike) is not a landing on the target.
             Line moon = EligibleLine();
             foreach (TrackSection s in moon.Surface.TrackSections)
@@ -231,6 +227,34 @@ namespace Parsek.Tests
             other.Surface.RecordedVesselGuid = "g2";
             other.Descent.RecordedVesselGuid = "g2";
             Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, Decide(Inputs(other)));
+        }
+
+        // How the last piece meets the vessel it docks with, the body it ends over and whether that is a landing.
+        // A dock with a base is one: landed beside it, or straight down onto its port. A station is met in an
+        // orbit, whether that orbit is written as a section or as a coast alone.
+        [Theory]
+        [InlineData((int)SegmentEnvironment.SurfaceStationary, "Duna", false, true)]
+        [InlineData((int)SegmentEnvironment.SurfaceMobile, "Duna", false, true)]
+        [InlineData((int)SegmentEnvironment.Atmospheric, "Duna", false, true)]
+        [InlineData((int)SegmentEnvironment.Approach, "Duna", false, true)]
+        [InlineData((int)SegmentEnvironment.ExoBallistic, "Duna", false, false)]
+        [InlineData((int)SegmentEnvironment.ExoPropulsive, "Duna", false, false)]
+        [InlineData((int)SegmentEnvironment.Atmospheric, "Duna", true, false)]
+        [InlineData((int)SegmentEnvironment.SurfaceStationary, "Ike", false, false)]
+        public void Eligibility_ADockWithABase_IsALanding(int environment, string body, bool coastsAfter, bool landing)
+        {
+            Line docked = EligibleLine();
+            docked.Surface.TerminalStateValue = TerminalState.Docked;
+            docked.Surface.TrackSections[0] = Env((SegmentEnvironment)environment, body, 2000.0, 2010.0);
+            if (coastsAfter)
+                docked.Surface.OrbitSegments.Add(Seg(body, 2010.0, 2500.0));
+            Assert.Equal(landing ? null : OrbitArrivalTurn.ReasonNotLanding, Decide(Inputs(docked)));
+            // The latest section decides, wherever it stands in the list.
+            docked.Surface.TrackSections.Insert(0, Env(SegmentEnvironment.Atmospheric, "Duna", 1990.0, 2000.0));
+            Assert.Equal(landing ? null : OrbitArrivalTurn.ReasonNotLanding, Decide(Inputs(docked)));
+            // Nothing recorded that says where it docked.
+            docked.Surface.TrackSections.Clear();
+            Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, Decide(Inputs(docked)));
         }
 
         private delegate void Mutate(ref OrbitArrivalTurn.LandingEligibilityInputs x);
