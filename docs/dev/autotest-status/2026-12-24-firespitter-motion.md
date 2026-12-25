@@ -11,15 +11,13 @@ PP-70 and PP-71 were authored 2026-12-24 and are green on their first flights, 2
 
 The red parts of PP-30, none of them a fault of the replay (todo PP-30-RED-PARTS):
 
-| Part | Seen | Cause |
-| --- | --- | --- |
-| `fsbomberlandinggear`, `fsfighterlandinggear`, `fslancasterenginegear` (fail) | the real wheel hangs 3.8, 2.9 and 6.3 cm lower | free-fall suspension droop, not modelled by the owner's ruling of 2026-11-22. The distance is the collider's suspension distance times the part's size, to the millimetre. The sweep did not know Firespitter's own wheel module, `FSwheel`; it does now, so they read `warn` as every other gear |
-| `fs.biplanewheel`, `biplanegear`, `blackhawkgear`, `miggear` (warn) | the same, 0.8 to 2 cm | the same droop, KSP's own wheel modules |
-| `fscopterrotortail` (warn) | 120 pixels on the hub | two faces in one place, as below |
-| `a.8m.cockpit` (fail) | `Ladder` missing on the ghost | the model has a renderer there and no mesh: nothing to draw on either side, 0 pixels differ. The sweep now marks such a renderer `no-mesh` |
-| `opt.vtol.hc1` (fail) | a plume on the real part, 46.7 % of the picture | the real part shows the plume of its unlit second engine mode at rest, a fault of the pack; the replay shows none |
-| `m2x.chinelong`, `m2x.chineshort` (5 setup faults) | skin not applied | Mk2 Expansion ships two parts under each name, so the real part never takes the skin |
-| `opt.vtol.egg`, `opt.vtol.heli1`, `opt.vtol.rudder1` (3 setup faults) | `depth-mask-unrepaired` | the pack names a depth mask its model does not have |
+- `fsbomberlandinggear`, `fsfighterlandinggear`, `fslancasterenginegear` (fail): the real wheel hangs 3.8, 2.9 and 6.3 cm lower. Free-fall suspension droop, not modelled by the owner's ruling of 2026-11-22. The distance is the collider's suspension distance times the part's size, to the millimetre. The sweep did not know Firespitter's own wheel module, `FSwheel`; it does now, so they read `warn` as every other gear.
+- `fs.biplanewheel`, `biplanegear`, `blackhawkgear`, `miggear` (warn): the same, 0.8 to 2 cm. The same droop, KSP's own wheel modules.
+- `fscopterrotortail` (warn): 120 pixels on the hub. Two faces in one place, as below.
+- `a.8m.cockpit` (fail): `Ladder` missing on the ghost. The model has a renderer there and no mesh: nothing to draw on either side, 0 pixels differ. The sweep now marks such a renderer `no-mesh`.
+- `opt.vtol.hc1` (fail): a plume on the real part, 46.7 % of the picture. The real part shows the plume of its unlit second engine mode at rest, a fault of the pack; the replay shows none.
+- `m2x.chinelong`, `m2x.chineshort` (5 setup faults): skin not applied. Mk2 Expansion ships two parts under each name, so the real part never takes the skin.
+- `opt.vtol.egg`, `opt.vtol.heli1`, `opt.vtol.rudder1` (3 setup faults): `depth-mask-unrepaired`. The pack names a depth mask its model does not have.
 
 The two changes to the sweep need a flight of PP-30 to show: expected then are 1 fail (`opt.vtol.hc1`), 8 warns and the same 8 setup faults.
 
