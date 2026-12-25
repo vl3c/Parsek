@@ -33,7 +33,7 @@ modules = [
     { name = "LogIO", headless = false, methods = 298, reachMethods = 19, directMethods = 10, instructions = 10703, reachInstructions = 1323, directInstructions = 782 },
     { name = "Trajectory", headless = true, methods = 419, reachMethods = 63, directMethods = 50, instructions = 28897, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9701, reachInstructions = 2472, directInstructions = 0, leaks = 5 },
-    { name = "Missions", headless = true, methods = 2990, reachMethods = 364, directMethods = 70, instructions = 239286, reachInstructions = 61608, directInstructions = 5278, leaks = 203 },
+    { name = "Missions", headless = true, methods = 2997, reachMethods = 366, directMethods = 70, instructions = 239846, reachInstructions = 61775, directInstructions = 5278, leaks = 203 },
     { name = "GameActions", headless = false, methods = 2959, reachMethods = 579, directMethods = 268, instructions = 207785, reachInstructions = 63559, directInstructions = 32818 },
     { name = "SwitchIntent", headless = false, methods = 96, reachMethods = 24, directMethods = 5, instructions = 9346, reachInstructions = 2963, directInstructions = 115 },
     { name = "Reaim", headless = true, methods = 1135, reachMethods = 121, directMethods = 46, instructions = 76461, reachInstructions = 24681, directInstructions = 9091, leaks = 97 },

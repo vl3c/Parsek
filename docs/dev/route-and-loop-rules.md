@@ -438,7 +438,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. To a station round the moon, and home from one: each time that station fits, once per lap of it; the ship waits the rest, less than a lap, in the low orbit it flew, or without one flies its coast up to 5% longer or shorter (below). A base on the ground is no station: it is timed as the ground it stands on (2026-12-24). Stations round the planet are timed too, at the start and at the end. | Same, one ship at a time. |
+| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. To a station round the moon, and home from one: each time that station fits, once per lap of it; the ship waits the rest, less than a lap, in the low orbit it flew, or without one flies its coast up to 5% longer or shorter (below). A base on the ground is no station: it is timed as the ground it stands on (2026-12-24). Stations round the planet are timed too, at the start, at the end and, coming up from the ground or going down to it, on the way (12-25). | Same, one ship at a time. |
 | **Decided** | Same as routes, without circling (12-23 21:04). Built, stations included. | Turn the whole path to where the moon is now (12-23 17:08). A low, round orbit may be left at any point of the lap (12-24 10:57). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Without a low orbit the coast takes up to 5% longer or shorter (12-24 10:57). Built, stations at both ends included. |
 
 For Minmus see `planet-to-tilted-moon`.
@@ -459,7 +459,12 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   path up to 20 degrees to its launch site, or brings it to its station some minutes sooner or later. A launch that neither fits is left out, so from a Mun station to a
   Kerbin station a ship leaves every 6 Kerbin days in the example flown here, not at every lap.
   A station round the planet on a tilted orbit fits less often still: at 30 degrees and with no low orbit flown, gaps of up to 109 days.
-- A loop or route from a moon's ground that docks round the planet and then flies on is not timed yet: it keeps the interval the player set.
+- A flight that comes up to its station round the planet from the ground, or goes down from it (12-25: the launch site, a Kerbin station, a Mun station):
+  the station has to stand over the recorded ground, which it does once per pass (every 40 minutes at 200 km over Kerbin). The arrival at the moon
+  is fixed first, as always. Then the launch takes the last pass that leaves time for it, or up to 8 passes before that. The ship circles after the dock in the low orbit it flew
+  until it stands at the point the turned path starts from, and the coast takes the rest, up to 5%. No fuel but a small burn on the way. Home is the same the other way round.
+  A second station round the planet before the moon is not timed yet.
+- A loop or route from a moon's ground that docks round the planet and then flies back to the moon is not timed yet: it keeps the interval the player set.
 - The low orbit has to be flown, round and level: no launch gets an orbit that was not flown.
 - A dropped stage still in orbit goes round with the ship during the wait. One that comes down on the planet after the wait would miss its
   place, so it is not drawn on a launch that waits. A ship that was left in orbit goes on alone, without a wait.

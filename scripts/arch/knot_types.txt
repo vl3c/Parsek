@@ -304,6 +304,7 @@ PhasingKnobInput                        cut 1
 PhysicsFramePatch                       core
 PickerWindowLayout                      core
 PlacementPlan                           core
+PlanetTie                               cut 1
 PlaybackRows                            core
 PlaybackScopeTracker                    cut 3
 PostLoadStripper                        core
@@ -506,6 +507,7 @@ StationApproachGuide                    cut 1
 StationApproachInversion                core
 StationApproachPlanBuilder              core
 StationDockedHoldBuilder                core
+StationEnd                              cut 1
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
