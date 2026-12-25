@@ -233,9 +233,17 @@ namespace Parsek
                         "Map orbit reseed forced by a head crossing its applied conic: {0:F2} -> {1:F2} (warp={2:F1})",
                         previousLifecycleUT, currentUT, TimeWarp.CurrentRate),
                     5.0);
+            bool mapReseedNextConic = !mapReseedTimerElapsed && !mapReseedClockJumped && !mapReseedHeadCrossedEdge
+                && GhostMapPresence.AnyGhostHeadReachedItsNextConic(previousLifecycleUT, currentUT);
+            if (mapReseedNextConic && ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited("Policy", "map-reseed-next-conic",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Map orbit reseed forced by a head at the start of its next conic: {0:F2} -> {1:F2} (warp={2:F1})",
+                        previousLifecycleUT, currentUT, TimeWarp.CurrentRate),
+                    5.0);
             if (!ParsekPlaybackPolicy.ShouldRunMapOrbitReseed(
                     mapReseedTimerElapsed, TimeWarp.CurrentRate, mapReseedHeadLeftSegment,
-                    mapReseedClockJumped, mapReseedHeadCrossedEdge))
+                    mapReseedClockJumped, mapReseedHeadCrossedEdge || mapReseedNextConic))
                 return;
             nextMapOrbitUpdateTime = UnityEngine.Time.time + mapReseedIntervalSec;
 

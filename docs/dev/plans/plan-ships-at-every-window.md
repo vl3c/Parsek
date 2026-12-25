@@ -4,7 +4,7 @@ Step 7 of `plan-one-launch-planner.md` (section 4.4). Rules: `docs/dev/route-and
 a route sends a ship" and G6 (owner, 2026-12-24): only trips from one planet to another overlap, one ship per
 window, at most 20 of one flight at once; everything round one planet stays one ship at a time.
 
-State: loops BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW), lanes FFL-28 and FFL-30 green, FFL-29 to fly again. Routes
+State: loops BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW), lanes FFL-28 and FFL-30 green, all three to fly again on new stops. Routes
 keep one ship at a time until the second part below is built.
 
 ## What the game did without it

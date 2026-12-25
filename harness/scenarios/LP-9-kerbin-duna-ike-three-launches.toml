@@ -1,11 +1,13 @@
 schema = 1
 id = "LP-9-kerbin-duna-ike-three-launches"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN 2026-12-24_2251
-# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
-# after its even step and flies a little shorter or longer than recorded. The launches are
-# 25,043,226.6, 44,871,418.1 and 64,462,017.1. Modelled steps at Duna 0.0017 to 0.0023. Every stop
-# stands at the same moment of the flight as before, taken off `ReplayLaneSpecTests`, which is
-# green on these stops.
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLOWN GREEN `2026-12-25_0048`
+# (docs/dev/route-and-loop-rules.md, G7 and "Where a wait goes"): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded, and the ship leaves at the hour at which the
+# ground has turned to point it the right way (`Reaim/GroundLaunch.cs`). The stop 60 s before Kerbin's edge stood at the
+# end of the old wait there; the ship flies through both stops now. The launches are
+# 25,064,768.7, 44,871,433.7 and 64,483,563.5; launch 1 reaches Ike one lap of Ike earlier than on the
+# waiting start. Modelled steps at Duna 0.0017 to 0.0023. Every stop stands at the same moment of
+# the flight as before, taken off `ReplayLaneSpecTests`, which is green on these stops.
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN THROUGH DUNA TO IKE FINDS IKE IN PLACE ON THREE LAUNCHES RUNNING, THE THIRD
 # SEEN IN THE TRACKING STATION. AUTHORED 2026-12-24, LIVE-PROVEN
@@ -41,7 +43,7 @@ id = "LP-9-kerbin-duna-ike-three-launches"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-24_2251 (see the top of this file). Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at the edges of Kerbin, Duna and Ike, the last one in the Tracking Station: none shows a step."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLOWN GREEN 2026-12-25 (see the top of this file). Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at the edges of Kerbin, Duna and Ike, the last one in the Tracking Station: none shows a step."
 instanceProfile = "stock-minimal"
 tags = ["LP-9", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "tracking-station", "kerbin", "duna", "ike", "map-render", "flown"]
 
@@ -66,57 +68,57 @@ steps = [
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+106972}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+106984}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+107212}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+107224}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+89389}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+89401}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+89629}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+89641}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Sun to Duna, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5387105}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5387117}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5387333}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5387345}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5365567}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5365579}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5365795}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5365807}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Duna to Ike, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5436485}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5436497}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5436725}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5436737}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5414947}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5414959}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+5415187}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5415199}", maxRate = "1" }, expect = "OK", budget = 180 },
   # The next launch, one Duna window later.
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+96873}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+96885}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+97113}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+97125}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+89389}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+89401}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+89629}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+89641}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Sun to Duna, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5423523}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5423535}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5423751}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5423763}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5358142}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5358154}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5358370}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5358382}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Duna to Ike, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5472902}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5472914}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5473142}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5473154}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5407521}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5407533}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5407761}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5407773}", maxRate = "1" }, expect = "OK", budget = 180 },
   # And the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+108873}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+108885}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+109113}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+109125}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+89389}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+89401}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+89629}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+89641}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Sun to Duna, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5432386}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5432398}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5432614}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5432626}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5410838}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5410850}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5411066}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5411078}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2, 60 s before the edge Duna to Ike, and over it in the Tracking Station.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5481766}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+5460218}" }, expect = "OK", budget = 300 },
   # The loads are refused while a recorder runs.
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK" },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5482006}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+5460458}", maxRate = "5" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

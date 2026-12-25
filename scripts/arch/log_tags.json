@@ -2514,16 +2514,16 @@
   "Mission": {
    "levels": {
     "INFO": 52,
-    "VERBOSE": 67,
+    "VERBOSE": 69,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 2,
-    "Missions": 85,
+    "Missions": 87,
     "UI": 44
    },
-   "sites": 134
+   "sites": 136
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2856,14 +2856,14 @@
    "helperSites": 1,
    "levels": {
     "INFO": 77,
-    "VERBOSE": 57,
+    "VERBOSE": 58,
     "WARN": 13
    },
    "modules": {
     "Controllers": 115,
-    "Ghost": 32
+    "Ghost": 33
    },
-   "sites": 147
+   "sites": 148
   },
   "PostFlightDialog": {
    "levels": {
@@ -4455,7 +4455,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13199,
+  "sites": 13202,
   "tags": 379
  }
 }

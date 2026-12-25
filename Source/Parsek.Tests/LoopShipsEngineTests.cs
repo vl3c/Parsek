@@ -303,7 +303,7 @@ namespace Parsek.Tests
 
                 Assert.True(GhostMapPresence.TryGetOwnLegOfTheLaunch(row, rec, liveUT, RecordedUT, out OrbitSegment? own));
                 Assert.Equal(recorded.semiMajorAxis, own.Value.semiMajorAxis, 0);
-                Assert.Equal(152.6, own.Value.longitudeOfAscendingNode - recorded.longitudeOfAscendingNode, 1);
+                Assert.Equal(152.9, own.Value.longitudeOfAscendingNode - recorded.longitudeOfAscendingNode, 1);
 
                 // Outside a loop the map draws the recorded one, and a wrong draw still shows.
                 GhostMapPresence.NoteMapLoopUnits(null);

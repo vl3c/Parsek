@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-28-kerbin-eeloo-five-ships"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN TO EELOO LEAVES AT EVERY WINDOW: FIVE SHIPS UNDER WAY AT ONCE, EACH FLIES CLEAN.
-# AUTHORED 2026-12-24, green on its first flight (2026-12-25_0102).
+# AUTHORED 2026-12-24, green on its first flight (2026-12-25_0102); new stops since for launches timed to the ground, flies again.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a trip from one planet to another sends one ship at every transfer window, also
 # while earlier ships are still under way, at most 20 of one flight at once. Design: docs/dev/plans/plan-ships-at-every-window.md.
@@ -56,19 +56,19 @@ steps = [
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "d4ce5c45adae4f3e89c4ac6bbec6b167" }, label = "s0", expect = "OK", budget = 300 },
   # The recorded ship, Kerbin to Sun: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+58756}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+58768}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+58996}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+59008}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+37665}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+37677}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+37905}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+37917}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Ship 1, a window later, Kerbin to Sun: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9835452}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9835464}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9835692}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9835704}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9822333}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9822345}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9822573}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9822585}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Beside ship 1: its flying row is row 1 of the recording, after the six recorded rows.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", index = "7", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9835727}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9822608}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -79,30 +79,30 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # Ship 2, Kerbin to Sun: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19612149}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19612161}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19612389}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19612401}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19585244}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19585256}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19585484}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19585496}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Ship 3, Kerbin to Sun: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29388845}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29388857}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29389085}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29389097}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29370329}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29370341}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29370569}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29370581}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Ship 4, Kerbin to Sun, five ships under way: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39165541}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39165553}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39165781}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39165793}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39133505}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39133517}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39133745}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39133757}", maxRate = "1" }, expect = "OK", budget = 180 },
   # The recorded ship, Sun to Eeloo: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+43681109}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+43681121}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+43681349}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+43681361}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+43660018}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+43660030}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+43660258}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+43660270}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Ship 1, Sun to Eeloo: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+48959577}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+48959589}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+48959817}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+48959829}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+48946458}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+48946470}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+48946698}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+48946710}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

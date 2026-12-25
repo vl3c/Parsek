@@ -1569,6 +1569,7 @@ namespace Parsek
             }
 
             ClearStaleSegmentDriveForStateVectorReseed(vessel, recordingIndex, loopEpochShiftSeconds);
+            NoteNextConicStart(vessel.persistentId, traj?.OrbitSegments, ut, loopEpochShiftSeconds);
 
             if (!inertialPathFired)
                 ReseedStateVectorOrbitBodyFixed(

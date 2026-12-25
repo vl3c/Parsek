@@ -1,11 +1,12 @@
 schema = 1
 id = "FFL-30-moho-eeloo-nineteen-ships"
 # =====================================================================================
-# A LOOPED FLIGHT FROM MOHO TO EELOO LEAVES AT EVERY WINDOW: NINETEEN SHIPS UNDER WAY AT ONCE, IN EVERY SCENE.
-# AUTHORED 2026-12-24, green on its first flight (2026-12-25_0106).
+# A LOOPED FLIGHT FROM MOHO TO EELOO LEAVES AT EVERY WINDOW: NINETEEN SHIPS, SIXTEEN UNDER WAY AT ONCE, IN EVERY SCENE.
+# AUTHORED 2026-12-24, green on its first flight (2026-12-25_0106); new stops since for launches timed to the ground, flies again.
 #
 # RULES (docs/dev/route-and-loop-rules.md): one ship at every transfer window, at most 20 of one flight at once. Eeloo comes
-# into place for Moho every 2.2 million s and the flight takes about 40 million. Design:
+# into place for Moho every 2.2 million s and the flight takes about 40 million, some
+# windows less (rule G7), so at most sixteen of the nineteen are under way at once. Design:
 # docs/dev/plans/plan-ships-at-every-window.md.
 #
 # THE FLIGHT IS MADE UP. `moho-eeloo-landing` of `ForgedFlights`: the ground of Moho, straight to the ground of Eeloo, a stay, 7 rows.
@@ -19,7 +20,7 @@ id = "FFL-30-moho-eeloo-nineteen-ships"
 #
 # WHAT IT PROVES:
 #   1. The builder sends 19 ships and every scene takes their rows.
-#   2. The first and the last further ship cross Moho's edge without a step (`#ship1` in flight, `#ship18` in the
+#   2. The first further ship and the last to leave cross Moho's edge without a step (`#ship1` in flight, `#ship16` in the
 #      Tracking Station).
 #   3. No frame of ghost playback takes a second or more. READ, not gated: the `Playback frame budget exceeded` lines (over
 #      8 ms) of the four dwells of 30 s; bound them after the first flight.
@@ -34,7 +35,7 @@ id = "FFL-30-moho-eeloo-nineteen-ships"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops a made-up flight (preset forged-moho-eeloo-landing) from the ground of Moho to Eeloo, which leaves at every window: 19 ships are under way at once in the flight map, the flight view, the Space Center and the Tracking Station, and the first and last further ship cross the edge of Moho without a step."
+description = "Loops a made-up flight (preset forged-moho-eeloo-landing) from the ground of Moho to Eeloo, which leaves at every window: 19 ships fly, 16 of them under way at once, in the flight map, the flight view, the Space Center and the Tracking Station, and the first and the last of those to leave cross the edge of Moho without a step."
 instanceProfile = "stock-minimal"
 tags = ["FFL-30", "forged-flight", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "ground-launch", "performance", "seam-census", "ksc-scene", "tracking-station", "moho", "eeloo", "map-render", "flown"]
 
@@ -63,23 +64,23 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2348019}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2348247}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2348259}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Ship 18 has left Moho's ground and the recorded ship is not at Eeloo yet: 19 under way. The map, then the vessel's own view.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40236900}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40236930}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Ship 16 has left Moho's ground and ship 1 is not down on Eeloo yet: 16 under way. The map, then the vessel's own view.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+36540551}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36540581}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40236960}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # The same 19 from the Space Center and the Tracking Station. The loads are refused while a recorder runs.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36540611}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The same 16 from the Space Center and the Tracking Station. The loads are refused while a recorder runs.
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40236990}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36540641}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40237020}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # In the Tracking Station: ship 18 over Moho's edge.
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40240476}", maxRate = "1000" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40240716}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36540671}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # In the Tracking Station: ship 16 over Moho's edge.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36544127}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36544367}", maxRate = "5" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -109,7 +110,7 @@ required = [
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",
-  "loadgame complete scene=TRACKSTATION [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f]+#ship18 cycle=[uo]0 from=Moho to=Sun verdict=clean ",
+  "loadgame complete scene=TRACKSTATION [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f]+#ship16 cycle=[uo]0 from=Moho to=Sun verdict=clean ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -119,7 +120,7 @@ forbidden = [
   "keeps ONE ship",
   "ground launch turn not eligible reason=",
   "departure turn declined: member=",
-  "recId=[0-9a-f]+#ship(1|18) cycle=[uo]\\d+ from=Moho to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+#ship(1|16) cycle=[uo]\\d+ from=Moho to=Sun verdict=(jump|unmeasured)",
   "Playback frame budget exceeded: [0-9]{4,}\\.",
 ]
 

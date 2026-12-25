@@ -22,7 +22,14 @@ namespace Parsek
     {
         private readonly WindowPaths paths;
 
-        internal WindowPathLaunches(WindowPaths paths) { this.paths = paths; }
+        // Set where the ship leaves at the hour its ground points it the right way: that hour is part of the offset.
+        private readonly MoonLaunchTiming hours;
+
+        internal WindowPathLaunches(WindowPaths paths, MoonLaunchTiming hours = null)
+        {
+            this.paths = paths;
+            this.hours = hours;
+        }
 
         // One launch: when it leaves, how much of that is early, how much later than the loop time's own arrival
         // the ship is at the target (negative: earlier), and what it waits there.
@@ -32,16 +39,17 @@ namespace Parsek
         }
 
         /// <summary>How far from the even step launch <paramref name="launch"/> leaves the planet.</summary>
-        internal double OffsetSeconds(long launch) => paths.DepartureOffsetSeconds(launch);
+        internal double OffsetSeconds(long launch)
+            => hours != null ? hours.LaunchOffsetSeconds(launch) : paths.DepartureOffsetSeconds(launch);
 
         private double EvenUT(long launch)
-            => unit.PhaseAnchorUT + launch * unit.CadenceSeconds + paths.DepartureOffsetSeconds(launch);
+            => unit.PhaseAnchorUT + launch * unit.CadenceSeconds + OffsetSeconds(launch);
 
         private double EarlySeconds(long launch)
         {
             if (!unit.LaunchHoldEngaged)
                 return 0.0;
-            double anchorUT = unit.PhaseAnchorUT + paths.DepartureOffsetSeconds(launch);
+            double anchorUT = unit.PhaseAnchorUT + OffsetSeconds(launch);
             double early = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(
                 anchorUT, unit.SpanStartUT, launch, unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds,
                 unit.ArrivalTurnSource);
@@ -60,9 +68,13 @@ namespace Parsek
             if (double.IsNaN(ut) || double.IsInfinity(ut) || double.IsNaN(unit.PhaseAnchorUT) || !(unit.CadenceSeconds > 0.0))
                 return false;
             double day = unit.LaunchHoldEngaged ? Math.Abs(unit.LaunchBodyRotationPeriodSeconds) : 0.0;
+            double mostEarlier = day + (hours?.MostEarlierSeconds ?? paths.Terms.MaxShiftSeconds);
             // A launch is less than one step from its even one, on either side.
             for (long k = (long)Math.Floor((ut - unit.PhaseAnchorUT) / unit.CadenceSeconds) + 1; k >= 0; k--)
             {
+                // Working out a window that cannot have left yet can take a third of a second (GroundLaunch).
+                if (ut < unit.PhaseAnchorUT + k * unit.CadenceSeconds - mostEarlier)
+                    continue;
                 double evenUT = EvenUT(k);
                 // The turn of a window is worked out only where it decides.
                 if (ut < evenUT && !(day > 0.0 && ut >= evenUT - day && ut >= evenUT - EarlySeconds(k)))
@@ -97,7 +109,7 @@ namespace Parsek
 
         private Run RunOf(long launch, out double playedSpan)
         {
-            double arrivesLater = paths.ArrivalOffsetSeconds(launch);
+            double arrivesLater = OffsetSeconds(launch) + paths.FlightTimeChangeSeconds(launch);
             // What is lined up at the target has moved on by as much as this window arrives off its even step.
             GhostPlaybackLogic.ResolveSpanLoopHoldsAndSlack(
                 unit.SpanEndUT - unit.SpanStartUT, unit.CadenceSeconds, launch, unit.PhaseAnchorUT + arrivesLater,

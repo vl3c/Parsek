@@ -133,8 +133,9 @@ namespace Parsek.Tests
         /// read off the unit's own clock.</summary>
         internal double LiveAt(long cycle, double recordedUT)
         {
-            bool Reached(double ut) => GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, ut, out double head, out long c)
-                && (c > cycle || (c == cycle && head >= recordedUT));
+            // No clock after the launch: that run is over and the next one waits.
+            bool Reached(double ut) => !GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, ut, out double head, out long c)
+                || c > cycle || (c == cycle && head >= recordedUT);
             double lo = LaunchUT(cycle), step = Math.Max(1.0, recordedUT - Unit.SpanStartUT), hi = lo + step;
             for (int i = 0; i < 60 && !Reached(hi); i++)
                 hi = lo + (step *= 1.5);

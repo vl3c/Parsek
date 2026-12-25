@@ -59,6 +59,8 @@ namespace Parsek.Reaim
             // The path each window of a flight between planets flies (rule G7): how far from the even step it
             // leaves, and how much longer than recorded it takes. Null where every window flies the even step.
             public WindowPaths Paths;
+            // How much longer than recorded the one window of a trial flies (SolveMoonTurnAt); 0 on a unit's schedule.
+            public double TrialFlightTimeChangeSeconds;
 
             internal static ReaimWindowSchedule Invalid_(string reason)
             {
@@ -87,7 +89,7 @@ namespace Parsek.Reaim
             /// <summary>The time window <paramref name="k"/> flies from the launch planet's space to the
             /// target's: the recorded one, or its path's own (<see cref="Paths"/>).</summary>
             internal double TofForWindow(long k)
-                => Paths == null ? TofSeconds : TofSeconds + Paths.FlightTimeChangeSeconds(k);
+                => TofSeconds + (Paths == null ? TrialFlightTimeChangeSeconds : Paths.FlightTimeChangeSeconds(k));
 
             /// <summary>The absolute UT at which the loop ENGINE actually relaunches the ghost for window
             /// <paramref name="k"/> (k &gt;= 0): D0 + k * cadence. This is the CADENCE-clock replay time -

@@ -30,10 +30,15 @@ namespace Parsek.Tests
             Reset();
         }
 
-        public void Dispose() => Reset();
+        public void Dispose()
+        {
+            Reset();
+            GroundLaunch.OffForTesting = false;
+        }
 
         private static void Reset()
         {
+            GroundLaunch.OffForTesting = true; // the wait before the edge, which a start whose hour cannot turn it keeps
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.FoldPolicyForTesting = null;
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -131,6 +136,7 @@ namespace Parsek.Tests
         private Loop Load(StockReaimBodies stock, string fixture, double anchor, bool turn)
         {
             Reset();
+            GroundLaunch.OffForTesting = true; // the wait before the edge
             ParsekLog.SuppressLogging = true;
             OrbitDepartureTurn.SwitchOffForTesting = !turn;
             return new Loop { Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t), Transfer = t, Stock = n => stock[n] };
@@ -141,6 +147,7 @@ namespace Parsek.Tests
         {
             Reset();
             ParsekLog.SuppressLogging = true;
+            GroundLaunch.OffForTesting = !turn;
             OrbitDepartureTurn.SwitchOffForTesting = !turn;
             return new Loop { Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t, bodies: world.Bodies), Transfer = t, Stock = n => world[n] };
         }
@@ -313,16 +320,22 @@ namespace Parsek.Tests
             {
                 Loop loop = LoadLane(world, fixture, anchor, turn: true);
                 Assert.NotNull(loop.Unit.PathClock);
-                output.WriteLine("eligible=" + loop.Plan.DepartureTurnEligible + " " + loop.Plan.DepartureTurnDecline);
-                Assert.Equal(turned, loop.Plan.DepartureTurnEligible);
+                output.WriteLine("eligible=" + loop.Plan.MoonTurnEligible + " " + loop.Plan.DepartureTurnDecline);
+                Assert.Equal(turned, loop.Plan.MoonTurnEligible);
                 var launches = new List<double>();
                 for (long w = 0; w < 3; w++)
                 {
                     double launch = loop.Unit.LaunchUTForCycle(w);
                     launches.Add(launch);
-                    output.WriteLine("w" + w + " psiD=" + (loop.Unit.ArrivalTurnSource?.LaunchTurnDegrees(w) ?? 0.0).ToString("F3", IC)
-                        + " advance=" + loop.Advance(w).ToString("F3", IC) + " launch=" + launch.ToString("F3", IC));
-                    Assert.Equal(turned, (loop.Unit.ArrivalTurnSource?.LaunchTurnDegrees(w) ?? 0.0) != 0.0);
+                    // The launch time is the turn: the clock then runs from the pad to the edge with no wait.
+                    double psi = loop.Unit.ReaimSchedule.Value.MoonLaunch?.Turns.For(w).TurnDegrees ?? 0.0;
+                    double exit = loop.Plan.RecordedSoiExitUT;
+                    double waits = LiveOf(loop, exit, launch + 1.0) - launch
+                        - (GhostPlaybackLogic.CompressSpanUT(exit, loop.Unit.LoiterCuts) - loop.Unit.SpanStartUT);
+                    output.WriteLine("w" + w + " psiD=" + psi.ToString("F3", IC) + " waits=" + waits.ToString("F3", IC)
+                        + " launch=" + launch.ToString("F3", IC));
+                    Assert.Equal(turned, psi != 0.0);
+                    Assert.InRange(waits, -0.05, 0.05);
                 }
                 // The header's own list, to the millisecond (LH-1 lists the two launches it flies).
                 foreach (double l in turned ? launches : launches.Take(2))

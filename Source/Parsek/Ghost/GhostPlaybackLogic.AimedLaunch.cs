@@ -36,12 +36,8 @@ namespace Parsek
             in LoopUnit unit, IStationCoast toStation, long cycle, out double offsetSeconds)
         {
             offsetSeconds = double.NaN;
-            LoopPathTurn turn = unit.Launches.PathTurn;
-            if ((turn != null && !ReferenceEquals(turn, LoopPathTurn.WithGround))
-                || !unit.Launches.TryGetStationLeftover(cycle, out double leftover))
-                return null;
-            offsetSeconds = unit.Launches.LaunchUT(cycle) - unit.SpanStartUT;
-            return toStation.ForLaunch(offsetSeconds, turn != null, leftover);
+            return unit.Launches.TryGetStationTurn(cycle, out offsetSeconds, out double turnedSeconds, out double leftover)
+                ? toStation.ForLaunch(offsetSeconds, turnedSeconds, leftover) : null;
         }
 
         /// <summary>Whether the aimed coasts of launch <paramref name="cycle"/> bring the ship to

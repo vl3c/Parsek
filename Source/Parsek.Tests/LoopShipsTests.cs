@@ -231,6 +231,31 @@ namespace Parsek.Tests
             }
         }
 
+        // A window's best day and its hour move a launch by weeks from the even step.
+        // catches: a launch that is taken for one that cannot have left yet, and so starts late, in the middle of its flight.
+        [Theory]
+        [InlineData("moho-eeloo-landing", 4)]
+        [InlineData("kerbin-eeloo-orbit", 16)]
+        [InlineData("kerbin-jool-orbit", 16)]
+        [InlineData("kerbin-dres-orbit", 16)]
+        public void ALaunchHasLeftFromItsOwnTimeOn(string flight, int launches)
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                GhostPlaybackLogic.LoopUnit unit = ForgedFlights.Play(world, flight, false).Unit;
+                double earliest = 0.0;
+                for (long k = 1; k < launches; k++)
+                {
+                    double ut = unit.Launches.LaunchUT(k);
+                    earliest = Math.Min(earliest, ut - unit.PhaseAnchorUT - k * unit.CadenceSeconds);
+                    Assert.True(unit.Launches.TryGetActive(ut + 1.0, out long after) && after == k, "launch " + k + " has not left: " + after);
+                    Assert.True(unit.Launches.TryGetActive(ut - 1.0, out long before) && before == k - 1, "launch " + k + " left early: " + before);
+                }
+                output.WriteLine(flight + " earliest " + earliest.ToString("F0", IC));
+                Assert.InRange(earliest, double.NegativeInfinity, -21600.0);
+            }
+        }
+
         private void Check(string row, World world, RecordingTree tree, GhostPlaybackLogic.LoopUnitSet set,
             GhostPlaybackLogic.FlightShips ships, int windows, List<string> bad)
         {
@@ -266,6 +291,10 @@ namespace Parsek.Tests
 
                 GhostPlaybackLogic.LoopUnit alone = Alone(
                     world, Loop(tree, unit.PhaseAnchorUT - 0.3 * window, unit.PhaseAnchorUT - 0.3 * window));
+                // A launch works its turn out when it is first asked: both have been asked the same ones here.
+                for (long cycle = 0; cycle < 6; cycle++)
+                    if (Math.Abs(unit.Launches.LaunchUT(cycle) - alone.Launches.LaunchUT(cycle)) > 1e-3)
+                        bad.Add(row + " ship " + ship + " launch " + cycle + " leaves at another time than alone");
                 string[] of1 = new UnitText(all, world.Committed.Count).Lines(unit), of0 = new UnitText(all, world.Committed.Count).Lines(alone);
                 output.WriteLine(row + " ship " + ship + " values=" + of1.Length.ToString(IC));
                 Assert.True(of1.Length > 200, row + " values=" + of1.Length.ToString(IC));
@@ -522,7 +551,12 @@ namespace Parsek.Tests
                 for (Type t = type; t != null && t != typeof(object); t = t.BaseType)
                     foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public
                         | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    {
+                        // When the loop was switched on, which is not the same day for the two.
+                        if (value is Parsek.Reaim.MoonLaunchTiming && field.Name.Contains("NotBeforeUT"))
+                            continue;
                         Write(name + "." + field.Name.Replace("k__BackingField", ""), field.GetValue(value), depth + 1);
+                    }
             }
 
             private static string Clean(string s)

@@ -35,6 +35,11 @@ namespace Parsek.Tests
             "Load classified:", "TryActivate:", "LoopRoute:", "Delivery write:",
             "\\[FarWatch\\] ghost deviation",
         };
+        // Lines only the running game writes and no flown lane pins yet: the game's own source must hold the words.
+        private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
+        {
+            { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
+        };
         private static readonly string[] FlownLanes =
         {
             "V20M-jool-kerbin-player-loop.toml", "V20T-jool-kerbin-ts-arrival.toml", "V3S-duna-sun-burn-landing-loop.toml",
@@ -87,8 +92,13 @@ namespace Parsek.Tests
             private ReplayLaneModel watchedShip;
             private bool atSpaceCenter;
             private readonly HashSet<int> shownThere = new HashSet<int>();
-            private readonly LoopCirclingLog circling = new LoopCirclingLog("map");
+            private string followBody;
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
+            // A ship that waits in its low orbit, as the flight scene and the map draw it, and the station the player sits on.
+            private readonly LoopFlight drawn;
+            private readonly LoopCirclingLog flightWaits = new LoopCirclingLog("flight"), mapWaits = new LoopCirclingLog("map");
+            private readonly List<AuditRow> docks = new List<AuditRow>();
+            private bool looping;
             private double nearLines; // [GhostNearVessel] lines so far: one a frame at 60 frames a second
 
             private void CountNearLines(double seconds, int ghosts)
@@ -107,6 +117,41 @@ namespace Parsek.Tests
                 now = model.SwitchOnUT;
                 census = model.NewCensus();
                 shipCensus = model.FurtherShips.Select(s => s.NewCensus()).ToList();
+                drawn = LoopFlight.FromStore(model.World, "lane", model.Tree.Id);
+                drawn.SetUnit(model.Unit);
+            }
+
+            // The player sits on this station from the load on: what is drawn of the first launches up to its dock.
+            private void SitOn(uint station)
+            {
+                docks.Clear();
+                if (!Approaches().Any(p => p.StationPid == station)) return;
+                AuditResult seen = RuleAudit.Run(drawn, 3);
+                Assert.True(seen.WorstJump < 5.0, seen.Table());
+                docks.AddRange(seen.Of(LoopEventKind.Dock).Where(d => d.Event.StationPid == station && m.Unit.StationApproachOf(d.Event.Member) != null));
+            }
+
+            // The stations the loop follows; one it starts at comes first.
+            private IEnumerable<LoopStationApproachPlan> Approaches()
+            {
+                for (LoopStationApproachPlan p = m.Unit.StationApproach; p != null; p = p.Next)
+                    yield return p;
+            }
+
+            private void NoteWaits(double ut)
+            {
+                if (!looping) return;
+                foreach (ReplayLaneModel ship in new[] { m }.Concat(m.FurtherShips))
+                {
+                    if (!GhostPlaybackLogic.TryComputeUnitLoopUT(ship.Unit, ut, out double head, out _)) continue;
+                    foreach (int i in ship.Unit.MemberIndices)
+                    {
+                        Recording r = ship.Committed[i];
+                        if (r.StartUT <= head && head < r.EndUT)
+                            flightWaits.Note(r.RecordingId, GhostPlaybackLogic.TryGetCirclingOrbit(i, r, ut, head, m.Units, out LoopCircling flown, CoastLeadClock.Flight) ? flown : null);
+                        mapWaits.Note(r.RecordingId, GhostMapPresence.TryResolveCirclingSegments(i, ut, m.Units, out _, out LoopCircling onMap, out _) ? onMap : null);
+                    }
+                }
             }
 
             private double At(string ut)
@@ -122,6 +167,7 @@ namespace Parsek.Tests
             {
                 Assert.True(ut > now, why + " goes back: " + ut.ToString("R", IC) + " from " + now.ToString("R", IC));
                 now = ut;
+                NoteWaits(now);
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
                 for (int i = 0; i < shipCensus.Count; i++)
@@ -134,11 +180,6 @@ namespace Parsek.Tests
                     GhostPlaybackLogic.TryComputeUnitLoopUT(ship.Unit, now, out _, out long cycle);
                     log.Add("[Parsek][VERBOSE][KSCGhost] " + ParsekKSC.FormatEnteredRange(row, ship.Committed[row], head, cycle));
                 }
-                foreach (ReplayLaneModel ship in new[] { m }.Concat(m.FurtherShips))
-                    if (GhostPlaybackLogic.TryComputeUnitLoopUT(ship.Unit, now, out double loopUT, out _))
-                        foreach (int i in ship.ShipRows())
-                            circling.Note(ship.Committed[i].RecordingId, loopUT >= ship.Committed[i].StartUT && loopUT <= ship.Committed[i].EndUT
-                                && GhostPlaybackLogic.TryGetCirclingOrbit(ship.Unit, ship.Committed[i], now, loopUT, out LoopCircling round) ? round : null);
                 if (!flightCensus) return;
                 List<FlightGhostCensusRow> rows = m.RowsAt(now).Concat(m.FurtherShips.SelectMany(s => s.RowsAt(now))).ToList();
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] "
@@ -150,9 +191,16 @@ namespace Parsek.Tests
                 int at = watchedShip.WatchedRowAt(now, out string body, out double head);
                 if (at == watched || at < 0) return;
                 if (watched >= 0)
+                {
                     log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + watchedShip.Unit.OwnerIndex.ToString(IC) + " member #"
                         + watched.ToString(IC) + "->#" + at.ToString(IC) + " at loopUT=" + head.ToString("F2", IC) + " via=same-vessel");
+                    log.Add("[Parsek][INFO][FarWatch] follow re-keyed to the watched recording from=#" + watched.ToString(IC)
+                        + " id=" + watchedShip.Committed[watched].RecordingId + " to=#" + at.ToString(IC) + " id=" + watchedShip.Committed[at].RecordingId);
+                }
                 watched = at;
+                // The game names the body once a watch and again when it changes, not at every row.
+                if (body == followBody) return;
+                followBody = body;
                 log.Add("[Parsek][INFO][FarWatch] follow body=" + body + " recordingBody=" + body + " match=True rec=#" + at.ToString(IC) + " ");
             }
 
@@ -166,7 +214,9 @@ namespace Parsek.Tests
                     switch (s.Cmd)
                     {
                         case "MissionConfig":
-                            if (s.Args["tree"] == m.Tree.Id) labels[s.Label] = m.Unit.PhaseAnchorUT;
+                            if (s.Args["tree"] != m.Tree.Id) break;
+                            labels[s.Label] = m.Unit.PhaseAnchorUT;
+                            looping = true;
                             break;
                         case "SetSetting":
                             if (s.Args["name"] == "ghostRenderTracing") flightCensus = s.Args["value"] == "true";
@@ -186,13 +236,16 @@ namespace Parsek.Tests
                             break;
                         case "WarpToUT":
                             double to = At(s.Args["ut"]);
-                            for (int i = 1; watching && i < 200; i++) // every row the watched ship flies on the way
+                            if (!looping && to == now) break; // the wait the loop is switched on after
+                            for (int i = 1; i < 200; i++) // every row the watched ship flies on the way, and its waits
                             {
                                 double from = now;
                                 now = from + (to - from) * i / 200.0;
-                                Follow();
+                                NoteWaits(now);
+                                if (watching) Follow();
                                 now = from;
                             }
+                            log.AddRange(docks.Where(d => d.LiveUT > now && d.LiveUT <= to).Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
                             if (flightCensus)
                             {
                                 var probe = new ReplayProbe(m.World, m.Units, m.Committed);
@@ -222,6 +275,7 @@ namespace Parsek.Tests
                                 watched = -1;
                                 watchedShip = s.Args.TryGetValue("index", out string row)
                                     ? new[] { m }.Concat(m.FurtherShips).Single(x => x.Unit.MemberIndices.Contains(int.Parse(row, IC))) : m;
+                                followBody = null;
                             }
                             if (watching) Follow();
                             if (flightCensus && s.Args["op"] == "start") // up to 20 s until the drone flies
@@ -231,6 +285,7 @@ namespace Parsek.Tests
                             saves[s.Args["name"]] = now;
                             break;
                         case "LoadGame":
+                            if (s.Args.TryGetValue("focusPid", out string focus)) SitOn(uint.Parse(focus, IC));
                             log.Add("[Parsek][INFO][TestCommands] loadgame complete scene="
                                 + (s.Args.TryGetValue("scene", out string scene) ? scene.ToUpperInvariant() : "FLIGHT") + " ");
                             atSpaceCenter = scene == "spacecenter";
@@ -257,6 +312,17 @@ namespace Parsek.Tests
                                 .Append((at - m.Unit.PhaseAnchorUT).ToString("F1", IC)).Append(" = ").Append(at.ToString("F1", IC))
                                 .Append(' ').Append(m.Cross(e, c).Verdict).Append(' ').Append(m.Cross(e, c).Ratio.ToString("F4", IC));
                         }
+                for (long c = 0; m.Unit.RelaunchSchedule?.LadderGrid is LowOrbitMeeting low && low.LowOrbit != null && c < 3
+                    && m.Unit.RelaunchSchedule.TryGetLadderLaunch(c, out LadderLaunch l); c++)
+                {
+                    double hold = l.LaunchUT + low.LowOrbit.LeaveUT - m.Unit.SpanStartUT, wait = l.Circling?.Seconds ?? 0.0;
+                    o.Append("\n  u").Append(c).Append(" launch ").Append(l.LaunchUT.ToString("F2", IC)).Append(", in its low orbit from +").Append((hold - l.LaunchUT).ToString("F1", IC))
+                        .Append(" to +").Append((hold + wait - l.LaunchUT).ToString("F1", IC));
+                    LoopStationApproachPlan plan = Approaches().FirstOrDefault(p => !p.IsStartDock);
+                    if (plan != null)
+                        o.Append(", at the station from +").Append((m.LiveAt(c, plan.MeetingUT) - l.LaunchUT).ToString("F1", IC)).Append(", dock +")
+                            .Append((m.LiveAt(c, plan.DockUT) - l.LaunchUT).ToString("F1", IC));
+                }
                 foreach ((string label, double at, long cycle) in Launches)
                 {
                     foreach (ReplayLaneModel.Edge e in m.Edges())
@@ -320,7 +386,7 @@ namespace Parsek.Tests
             var missing = new List<string>();
             var labels = new Dictionary<string, double>();
             foreach (Step loop in steps.Where(s => s.Cmd == "MissionConfig").GroupBy(s => s.Args["tree"]).Select(g => g.First()))
-                using (var m = new ReplayLaneModel(fixture, loop.Args["tree"], double.NaN, Forged(spec), Interval(loop)))
+                using (var m = new ReplayLaneModel(fixture, loop.Args["tree"], SwitchedOnUT(steps), Forged(spec), Interval(loop)))
                 {
                     Assert.True(m.Built, "no loop unit for " + loop.Args["tree"]);
                     // A load at the space center commits the open copy of the flight a save made in flight holds, and
@@ -340,7 +406,12 @@ namespace Parsek.Tests
             string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec).Select(AnyTree));
             string all = string.Join("\n", lines);
             foreach (string p in want)
-                if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))
+                if (NewFlightLines.TryGetValue(p, out string source))
+                {
+                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p))
+                        missing.Add("the game does not write " + p);
+                }
+                else if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))
                 {
                     string raw = AnyTree(p.Replace("\\", "\\\\"));
                     if (!proven.Contains("\"" + raw + "\"")) missing.Add("no flown lane pins " + p);
@@ -365,6 +436,13 @@ namespace Parsek.Tests
         {
             Match m = Regex.Match(spec, @"(?m)^injectedRecordings\s*=\s*""(forged-[^""]+)""");
             return m.Success ? m.Groups[1].Value : null;
+        }
+
+        // When the lane switches its first loop on: at the instant it warps to just before, or soon after the load (NaN).
+        private static double SwitchedOnUT(List<Step> steps)
+        {
+            Step warp = steps.TakeWhile(s => s.Cmd != "MissionConfig").LastOrDefault(s => s.Cmd == "WarpToUT");
+            return warp == null ? double.NaN : double.Parse(warp.Args["ut"], IC);
         }
 
         private static double Interval(Step config)
@@ -435,8 +513,7 @@ namespace Parsek.Tests
         // The lanes whose mission holds three moments of launch 0 (the edge it leaves, the edge it arrives at, the end)
         // work each out as the unit's anchor, the recorded offset without the cut laps, and the window's own seconds.
         // The two edges are held as far from the edge as the recorded moment is, also where the clock stands at one.
-        // The third knows nothing of the wait at the target, so the lane has always held that much earlier in the
-        // flight there.
+        // The third is after the wait at the target, whose seconds are in its number too.
         // catches: seconds of another window, or of a loop on its even step.
         [Theory]
         [InlineData("V2-loop-arrival-dwell.toml")]
@@ -458,7 +535,7 @@ namespace Parsek.Tests
                 {
                     double recorded = m.Unit.SpanStartUT + Param(key + "OffsetSeconds");
                     double even = m.Unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(recorded, m.Unit.LoiterCuts) - m.Unit.SpanStartUT;
-                    double shown = double.IsNaN(at) ? m.LiveAt(0, recorded - m.Unit.ArrivalHoldSeconds) : m.LiveAt(0, at) - (at - recorded);
+                    double shown = double.IsNaN(at) ? m.LiveAt(0, recorded) : m.LiveAt(0, at) - (at - recorded);
                     double off = shown - even - Param(key + "sLaterSeconds");
                     if (Math.Abs(off) > 0.01)
                         wrong.Append("\n" + key + "sLaterSeconds is " + (shown - even).ToString("F3", IC));
