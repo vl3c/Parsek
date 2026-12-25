@@ -70,6 +70,8 @@ namespace Parsek
         public List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg) => turned;
         public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg) => recorded;
 
+        public bool MissesTheStation(double pathDeg) => false;
+
         public string Describe(double pathDeg)
             => "station=" + station.Pid.ToString(CultureInfo.InvariantCulture) + " psi=" + pathDeg.ToString("F3", CultureInfo.InvariantCulture);
 

@@ -16,11 +16,12 @@ namespace Parsek
         /// <summary>None, for a flight that waits nowhere.</summary>
         internal static readonly LowOrbitCompanions None = new LowOrbitCompanions();
 
-        /// <summary>From when a ship goes on alone, and on which of the two ways of the others.</summary>
+        /// <summary>From when a ship goes on alone, and the recorded instant the path of the others turns another way
+        /// at there: it never flies that part.</summary>
         internal struct Left
         {
             public double FromUT;
-            public bool OnTheWayHome;
+            public double TurnsAtUT;
         }
 
         private readonly Dictionary<string, Left> goOn = new Dictionary<string, Left>(StringComparer.Ordinal);

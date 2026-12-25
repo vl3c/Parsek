@@ -23,10 +23,20 @@ namespace Parsek.MapRender
         internal string FrameBodyName { get; }
         /// <summary>Assembled-chain UT to drive the icon/conic at for this sample.</summary>
         internal double DriveUT { get; }
+        /// <summary>Where the gap begins: the end of the segment before it, or the window's start when there is
+        /// none. NaN when not InInteriorGap.</summary>
+        internal double GapStartUT { get; }
+        /// <summary>In a gap, the coast under way that the chain leaves out
+        /// (<see cref="GhostRenderChain.LeftOutCoasts"/>); a default segment when there is none.</summary>
+        internal RenderSegment LeftOutCoast { get; }
+
+        /// <summary>Is the orbit or path this sample stands for the one the ship is on, and not one held over a gap?</summary>
+        internal bool HasOwnGeometry => Coverage == Coverage.InSegment || LeftOutCoast.Payload.HasConic;
 
         private GhostSample(
             Coverage coverage, RenderSegment segment, int segmentIndex,
-            Treatment treatment, string frameBodyName, double driveUT)
+            Treatment treatment, string frameBodyName, double driveUT, double gapStartUT = double.NaN,
+            RenderSegment leftOutCoast = default(RenderSegment))
         {
             Coverage = coverage;
             Segment = segment;
@@ -34,14 +44,20 @@ namespace Parsek.MapRender
             Treatment = treatment;
             FrameBodyName = frameBodyName;
             DriveUT = driveUT;
+            GapStartUT = gapStartUT;
+            LeftOutCoast = leftOutCoast;
         }
 
         internal static GhostSample InSegment(RenderSegment segment, int index, double driveUT)
             => new GhostSample(Coverage.InSegment, segment, index, segment.Treatment, segment.FrameBodyName, driveUT);
 
-        /// <summary>Mid-chain gap (e.g. a flexible SOI seam the clock landed inside). The director holds the last intent.</summary>
-        internal static GhostSample Gap(double driveUT)
-            => new GhostSample(Coverage.InInteriorGap, default(RenderSegment), -1, Treatment.None, null, driveUT);
+        /// <summary>Mid-chain gap (e.g. a flexible SOI seam the clock landed inside). The director holds the
+        /// last intent, a conic only when it runs up to <paramref name="gapStartUT"/>, and drives
+        /// <paramref name="leftOutCoast"/> where the ship is on one.</summary>
+        internal static GhostSample Gap(
+            double driveUT, double gapStartUT, RenderSegment leftOutCoast = default(RenderSegment))
+            => new GhostSample(
+                Coverage.InInteriorGap, default(RenderSegment), -1, Treatment.None, null, driveUT, gapStartUT, leftOutCoast);
 
         /// <summary>Before launch / past end / inter-cycle tail. The director renders nothing.</summary>
         internal static GhostSample Outside()

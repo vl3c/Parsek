@@ -244,7 +244,7 @@ namespace Parsek
         /// </summary>
         internal static bool DrawsFromOwnSamples(
             in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT)
-            => HasCircledAwayFromStation(unit, currentUT, loopUT) || IsBesideAnUntimedStation(unit, traj, loopUT)
+            => HasCircledAwayFromStation(unit, currentUT, loopUT) || IsBesideAnUntimedStation(unit, traj, currentUT, loopUT)
                 || IsBesideAShipOfItsTour(unit, traj, loopUT);
 
         /// <summary><see cref="DrawsFromOwnSamples(in LoopUnit, IPlaybackTrajectory, double, double)"/> for a member or
@@ -254,7 +254,8 @@ namespace Parsek
             => TryGetUnitOrParentUnit(committedIndex, traj, units, out LoopUnit unit)
                 && DrawsFromOwnSamples(unit, traj, currentUT, loopUT);
 
-        private static bool IsBesideAnUntimedStation(in LoopUnit unit, IPlaybackTrajectory traj, double loopUT)
+        private static bool IsBesideAnUntimedStation(
+            in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT)
         {
             if (!unit.ReaimPlan.HasValue)
                 return false;
@@ -265,7 +266,9 @@ namespace Parsek
             List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
             int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
-                && !(arrived && unit.ReaimPlan.Value.IsBesideTheArrivalStation(sections[s]));
+                && !(arrived && unit.ReaimPlan.Value.IsBesideTheArrivalStation(sections[s],
+                    unit.Launches.TryGetActive(currentUT, out long launch)
+                        && unit.ArrivalTurnSource?.SecondWait?.MissesTheNextStation(launch) == true));
         }
 
         // A launch of a tour turns every part of the flight by a turn of its own. The pose of another ship of it, such as the

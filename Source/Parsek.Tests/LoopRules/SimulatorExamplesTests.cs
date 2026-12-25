@@ -89,6 +89,7 @@ namespace Parsek.Tests.LoopRules
             Flown("Minmus station to Mun base", "minmus-station-mun-base"),
             Flown("KSC to Mun station, by a low orbit", "kerbin-ground-orbit-mun-station"),
             Flown("KSC, two Duna stations", "kerbin-two-duna-stations"),
+            Flown("KSC, Duna station, Ike station", "kerbin-duna-station-ike-station"),
         };
 
         private static string SourceFile => Path.Combine(MatrixTests.DocsDev, "..", "..", "tools", "route-simulator", "src", "examples.js");

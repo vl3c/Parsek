@@ -621,6 +621,30 @@ namespace Parsek
             => ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift) ? shift : double.NaN;
 
         /// <summary>
+        /// Per-pid: <see cref="OrbitSegment.aimedClockSeconds"/> of the conic <see cref="ghostOrbitEpochShift"/> was stored
+        /// for. Written with it and read only beside it.
+        /// </summary>
+        internal static readonly Dictionary<uint, double> ghostOrbitAimedClock =
+            new Dictionary<uint, double>();
+
+        /// <summary>Puts a vessel whose ship went on to the other half of an aimed coast on that half's clock,
+        /// <paramref name="aimedClockSeconds"/>, ahead of the next map pass. Its bounds are live times and stay. Nothing
+        /// for a vessel without a clock, or one a map pass has put on that clock already.</summary>
+        internal static void MoveGhostOrbitClock(uint vesselPid, double aimedClockSeconds)
+        {
+            if (!ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift)
+                || !ghostOrbitAimedClock.TryGetValue(vesselPid, out double stored)
+                || stored == aimedClockSeconds)
+                return;
+            double moved = shift + (aimedClockSeconds - stored);
+            ghostOrbitEpochShift[vesselPid] = moved;
+            ghostOrbitAimedClock[vesselPid] = aimedClockSeconds;
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Map clock moved to the other half of the aimed coast: pid={0} shift={1:F1}->{2:F1}",
+                vesselPid, shift, moved));
+        }
+
+        /// <summary>
         /// Per-pid: the epoch a loop-shifted ghost's orbit was given with the shift already in it
         /// (recorded epoch + shift). Such an orbit is read at the live clock; a drive that read it at
         /// loop time would take the shift off twice. An entry holds only while the orbit still carries
@@ -1749,6 +1773,7 @@ namespace Parsek
             loopShiftedEdgeSpentPids.Clear();
             nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitAimedClock.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
@@ -2064,6 +2089,7 @@ namespace Parsek
             loopShiftedEdgeSpentPids.Clear();
             nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitAimedClock.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
