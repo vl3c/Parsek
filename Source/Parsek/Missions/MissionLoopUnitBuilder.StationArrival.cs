@@ -230,10 +230,11 @@ namespace Parsek
                     request.TargetStation, 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                 GuideOntoTheStation(approaches, request);
             }
-            MissionTrip trip = TripFromItsStation(request, launch.ReaimSchedule?.MoonLaunch);
+            MoonLaunchTiming timing = launch.ReaimSchedule?.MoonLaunch;
+            MissionTrip trip = TripFromItsStation(request, timing);
             return trip == null ? approaches
                 : AddStartStation(
-                    approaches, trip, launch.ReaimSchedule.MoonLaunch.Station.AsRecorded, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                    approaches, trip, timing.Station.AsRecorded, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
         }
 
         private static void GuideOntoTheStation(LoopStationApproachPlan approach, in LaunchPlanRequest request)

@@ -95,7 +95,10 @@ namespace Parsek.Reaim
             if (plan.ArrivalMoon != null)
                 h = Mix(h, plan.ArrivalMoon);
             if (plan.ArrivalStationPid != 0)
+            {
                 h = Mix(h, plan.ArrivalStationPid);
+                h = Mix(h, plan.ArrivalStationAsRecorded);
+            }
             if (plan.ArrivalAxis != null)
             {
                 h = Mix(h, plan.ArrivalAxis.Normal.x);

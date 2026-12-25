@@ -262,6 +262,10 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(there, Launches(again));
             Assert.Equal(start, again.Unit.MoonLaunch.Station.AsRecorded);
             Assert.Equal(!start, again.Unit.ReaimPlan.Value.ArrivalStationAsRecorded);
+            for (LoopStationApproachPlan plan = again.Unit.StationApproach; plan != null; plan = plan.Next)
+                Assert.True(plan.AsRecorded == (plan.StationPid == pid), "drawn beside the wrong one: " + plan.Describe());
+            Assert.Contains(again.Unit.MemberIndices, i => again.Committed[i].VesselPersistentId == pid);
+            Assert.DoesNotContain(again.Unit.MemberIndices, i => again.Committed[i].VesselPersistentId == pid && again.Unit.StationApproach.IsHiddenAfterDock(i));
             AuditResult audit = Audit(again, 3);
             Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, "jumps at an edge");
             Assert.True(audit.WorstJump < Situations.JumpMeters, "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
