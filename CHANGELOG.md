@@ -36,6 +36,8 @@ Not released yet.
   and leave Moho without a jump at the hour that suits them best. (LOOP-CUT-TRANSFER-NEVER-AIMED)
 - **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
   what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
+- **Minor Planets Expansion works with replays, loops and supply routes,** at all 15 of its planets
+  and moons. (PLANET-MOD-SUPPORT-PRIORITY)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped or route ship no longer blinks away for a frame** a few seconds after it undocks from

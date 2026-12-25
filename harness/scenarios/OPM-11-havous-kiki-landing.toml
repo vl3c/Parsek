@@ -1,0 +1,119 @@
+schema = 1
+id = "OPM-11-havous-kiki-landing"
+# =====================================================================================
+# MINOR PLANETS: A LOOPED FLIGHT FROM AN ORBIT OF HAVOUS TO ITS SMALL TILTED MOON KIKI, DOWN ON IT, MEETS IT ON THREE LAUNCHES.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0128` PASS (2e8d35846, 159 s), the moon's edge clean on three launches.
+#
+# RULES (docs/dev/route-and-loop-rules.md): planet to its own moon: the launch waits until the moon is back at its recorded
+# place. KiKi is 10.6 km across, on an orbit tilted 11 degrees and stretched by 0.11.
+#
+# THE FLIGHT IS MADE UP. `havous-kiki-landing` of `MinorPlanetsFlights`: an orbit of Havous, two laps of KiKi, down, 3 rows.
+# The preset `forged-mpe-havous-kiki-landing` (`LoopRules/ForgedSave.cs`) writes it into `gloops-airshow` through the product's own
+# writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the
+# same flight, flies these steps dry over the unit the real builder makes of it, puts the drawn orbits past
+# the real crossing census, runs every log pattern below over the lines the code writes, and prints the new
+# stops when they move.
+#
+# WHAT IT PROVES: the launch is locked to the moon, and the moon's edge has no step on launches 0, 1 and 2.
+# A RED MEANS: OPM-10's `body:` lines for Havous and KiKi come first; with those green, a crossing that jumps is a moon off
+# its place, and a missing `PhaseLock APPLIED` a launch that waits for nothing.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane flies round a planet of this mod.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 30 s over an edge flown through.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 300 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-mpe-havous-kiki-landing) from an orbit of Havous to a landing on its small, tilted moon KiKi, two bodies of Minor Planets Expansion, looped for three launches running: no step at the moon's edge."
+instanceProfile = "modded-minor-planets"
+tags = ["OPM-11", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "player-loop", "loop-playback", "planet-to-moon", "seam-census", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "forged-mpe-havous-kiki-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "912e298a7e4415ef45828bb2923ceb04", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "912e298a7e4415ef45828bb2923ceb04" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Havous to KiKi, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+76798}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+76810}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+77038}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+77050}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "912e298a7e4415ef45828bb2923ceb04" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Havous to KiKi, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+76798}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+76810}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+77038}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+77050}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": and the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "912e298a7e4415ef45828bb2923ceb04" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Havous to KiKi, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+76798}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+76810}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+77038}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+77050}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["phase-lock"]
+D14 = ["scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=912e298a7e4415ef45828bb2923ceb04 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "PhaseLock APPLIED: mission='[^']*' tree=912e298a7e4415ef45828bb2923ceb04 ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Havous to=KiKi verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Havous to=KiKi verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Havous to=KiKi verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Havous to=KiKi verdict=(jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
