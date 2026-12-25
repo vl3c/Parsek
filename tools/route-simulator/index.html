@@ -4180,16 +4180,23 @@ const oldMoonPast = ({ c, Y }, R) => {
 };
 // ... and docks with a station round that moon, which keeps its direction there: each pass of the moon's path is one chance. The
 // ship leaves so much sooner or later than the pass as has that station in place too, as far as a burn on the coast makes up for it, and
-// the path is turned by less than a quarter round, as for that station alone (oldStation). At most so many laps of the moon
+// the path is turned by less than a quarter round, as for that station alone (oldStation). At most so many laps of the moon; where no
+// pass in that time will do, the one that asks the least over the limits
 const MOSTFORBOTH = 20;
 const oldPastWait = ({ l, m, wait, most }, sh) => {
   const w0 = mod(-sh, wait),
     { X, Y } = l;
+  let best = { w: w0 },
+    least = Infinity;
   for (let w = w0; m && !Y.g && w < most; w += wait) {
     const x = -near(sh + w, Y.o.T);
-    if (w + x > 0 && Math.abs(near(sh + w + x, O[m].T)) <= O[m].T / 4 && oldAim(l, 0, x * (X.o.w - TAU / O[m].T)) != null) return { w: w + x, both: true };
+    if (w + x <= 0) continue;
+    const off = Math.abs(near(sh + w + x, O[m].T)) / (O[m].T / 4),
+      over = Math.max(off, oldOver(l, 0, x * (X.o.w - TAU / O[m].T)));
+    if (over < least) [best, least] = [{ w: w + x, both: true }, over];
+    if (over <= 1) break;
   }
-  return { w: w0 };
+  return best;
 };
 // a flight that goes on from a station round another planet to a second one there, and to no ground or moon of that planet: the
 // ship stays docked until the second one stands to the first as in the flight. Not two on one orbit, which never come nearer,
@@ -4417,7 +4424,10 @@ const asFlown = (l, sh) => ({
 const OLDCOAST = 0.05,
   BEND = 0.35;
 // The burn for a coast that is x seconds longer and bent by `bent`, at its end near the planet (MoonBends.cs); null when it is more than the game allows.
-function oldAim(l, x, bent) {
+const oldAim = (l, x, bent) => oldAimed(l, x, bent).dv;
+// How many times its limit such a coast is at most, in length, bend or burn
+const oldOver = (l, x, bent) => oldAimed(l, x, bent).over;
+function oldAimed(l, x, bent) {
   const { c } = l,
     k = c.k1 ? 1 : 0,
     m = O[c.k1 || c.k2],
@@ -4428,8 +4438,10 @@ function oldAim(l, x, bent) {
     },
     p = end(Math.PI, c.tau),
     q = end(Math.PI + (k ? bent : -bent), c.tau + x),
-    dv = Math.hypot(q[0] - p[0], q[1] - p[1]);
-  return Math.abs(x) <= OLDCOAST * c.tau && Math.abs(bent) <= BEND && dv <= 100 + 1.5 * Math.sin(m.plane.inc) * ((TAU * m.a) / m.T) ? dv : null;
+    dv = Math.hypot(q[0] - p[0], q[1] - p[1]),
+    most = 100 + 1.5 * Math.sin(m.plane.inc) * ((TAU * m.a) / m.T),
+    over = Math.max(Math.abs(x) / (OLDCOAST * c.tau), Math.abs(bent) / BEND, dv / most);
+  return { dv: over <= 1 ? dv : null, over };
 }
 // The way out from a station: its ship first goes on round in the station's orbit, by as much as the moon has gone round, and what the station is behind
 // then is made up on the coast. {w, x}: those two times; null when the coast cannot.

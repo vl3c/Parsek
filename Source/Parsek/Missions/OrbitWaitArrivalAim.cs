@@ -551,7 +551,7 @@ namespace Parsek
             Answer a = For(arrivalShiftSeconds, pathDeg);
             return !a.Found ? "no wait in the orbit leads to the moon, " + AtTheMoon(a, arrivalShiftSeconds).Describe(pathDeg)
                 : "waits=" + a.WaitSeconds.ToString("F1", ic) + "s in the orbit left at " + LeaveUT.ToString("F1", ic)
-                    + " further=" + a.FurtherDeg.ToString("F3", ic) + " "
+                    + " further=" + a.FurtherDeg.ToString("F3", ic) + (ReferenceEquals(a.Moon, moon) ? " " : " for the moon alone ")
                     + AtTheMoon(a, arrivalShiftSeconds).Describe(pathDeg + a.FurtherDeg);
         }
 

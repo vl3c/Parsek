@@ -94,5 +94,27 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(r.MissMeters < (flight == "and back" && ReferenceEquals(r.Event, audit.Events.Last(e => e.Kind == LoopEventKind.Dock)) ? 15e3 : 5.0), r.Event.Name + " of launch " + r.Launch + " misses by " + r.MissMeters.ToString("F1", IC) + " m " + r.Reason);
             Assert.All(audit.Launches, a => Assert.DoesNotContain(a.Waits, w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 1.0));
         }
+
+        // catches: a launch for which every pass is closed, by the tilt of the first station or by the corner at the moon's edge,
+        // and that leaves at once then: it jumped 2,177 km into Ike's space, 1 launch in 7 of the first of these flights.
+        [Theory]
+        [InlineData(14700000.0, 211025.19984870459, 1.3682699280643229, 2656.97160535351, 76038.975017629084, 5094.790243047657, 1287238.5045919747)]
+        [InlineData(10800000.0, 950852.46038197191, 1.2673502952639712, 2901.7911070779855, 25055.34406614273, 2479.9595116264932, 775538.55128378537)]
+        public void EveryLaunchWaits_ThoughNoPassIsWithinTheLimits(
+            double fromUT, double height, double tilt, double stay, double moonHeight, double moonStay, double after)
+        {
+            ForgedFlight f = FlightForge.Forge(world, fromUT, Pad, Stop.Station("A", "Duna", height, tilt, 0.0, stay),
+                Stop.Station("B", "Ike", moonHeight, double.NaN, 0.0, moonStay), Stop.Orbit("Duna", after, 2));
+            f.Name = "closed passes";
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.NotNull(l.Unit.ReaimPlan?.NextStation);
+            const int launches = 45;
+            for (int i = 0; i < launches; i++)
+                Assert.True(l.Unit.ArrivalTurnSource.SecondWait.Seconds(i) > 0.0, "launch " + i + " does not wait docked");
+            AuditResult audit = RuleAudit.Run(l, launches);
+            foreach (AuditRow r in audit.Of(LoopEventKind.Edge).Where(r => r.Event.Name.EndsWith("Ike")))
+                Assert.True(r.SphereFraction < 0.001, r.Event.Name + " of launch " + r.Launch + " by " + r.SphereFraction.ToString("F4", IC));
+        }
     }
 }
