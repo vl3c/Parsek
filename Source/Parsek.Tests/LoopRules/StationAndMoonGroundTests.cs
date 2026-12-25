@@ -95,6 +95,24 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.LongestSpacing < longestDays * 21600.0, audit.Table());
         }
 
+        // catches: a dock back at the station of the moon taken for in place where it is not: after a wait for a ground that
+        // turns under it (it docked up to 219 km off), and on a second visit with the planet's ground in between (a landing
+        // 1,164 km off).
+        [Theory]
+        [InlineData("N", true)]
+        [InlineData("N", false)]
+        [InlineData("M", false)]
+        public void ADockBackAtTheStation_IsLeftToOtherTimings_WhereItIsNotInPlaceByItself(string station, bool route)
+        {
+            Stop k = Stop.Station("K", "Kerbin", 150e3), n = Stop.Station("N", "Minmus", 50e3), m = Stop.Station("M", "Mun", 50e3);
+            Stop[] stops = station == "N"
+                ? new[] { k, n, Stop.AtBase("B", "Minmus"), Stop.Again("N") }
+                : new[] { m, Stop.AtBase("B", "Mun"), Stop.Again("M"), Stop.Ground("Kerbin"), Stop.Again("M") };
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, stops), route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is MoonMeeting, "timed to its station: " + f.Unit.RelaunchSchedule?.LadderGrid);
+        }
+
         // catches: a ship that waits round Minmus and is put somewhere else because its station was pushed meanwhile.
         [Theory]
         [InlineData("down", 0.5)]
