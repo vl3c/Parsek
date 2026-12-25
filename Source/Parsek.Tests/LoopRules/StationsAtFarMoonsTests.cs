@@ -47,6 +47,8 @@ namespace Parsek.Tests.LoopRules
             ["three"] = new[] { Pad, At("L", "Laythe", 70e3), At("V", "Vall", 20e3), At("T", "Tylo", 50e3) },
             ["three level ones"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 0.0), Stop.Station("V", "Vall", 20e3, 0.0), Stop.Station("T", "Tylo", 50e3, 0.0) },
             ["three, one tilted"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 0.0), Stop.Station("V", "Vall", 20e3, 0.0), Stop.Station("T", "Tylo", 50e3, 5.0) },
+            ["three slow ones"] = new[] { Pad, Stop.Station("T", "Tylo", 60e3, 0.0), Stop.Station("B", "Bop", 30e3, 0.0), Stop.Station("P", "Pol", 20e3, 0.0) },
+            ["four"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 0.0), Stop.Station("V", "Vall", 20e3, 0.0), Stop.Station("T", "Tylo", 50e3, 0.0), Stop.Station("B", "Bop", 30e3, 0.0) },
             ["two"] = new[] { Pad, At("L", "Laythe", 70e3), At("V", "Vall", 20e3) },
             ["orbit, then a station"] = new[] { Pad, Stop.Orbit("Laythe", 80e3, 2), At("V", "Vall", 20e3) },
             ["station, then an orbit"] = new[] { Pad, At("L", "Laythe", 70e3), Stop.Orbit("Vall", 50e3, 2) },
@@ -223,11 +225,14 @@ namespace Parsek.Tests.LoopRules
             Assert.DoesNotContain(l.Route.HeldLaunches, h => Math.Abs(h.LaunchUT - u.Launches.LaunchUT(skipped - 1)) < 1.0);
         }
 
-        // catches: one ship of a route timed to stations that are never in place together and the others not, so its cargo is
-        // handed over in passing; and such a route that is no longer timed to its moons either.
+        // catches: one ship of a route timed to stations that are never in place together (or too seldom, or only found in
+        // seconds) and the others not, so its cargo is handed over in passing; and such a route that is no longer timed to its
+        // moons either.
         [Theory]
         [InlineData("steepest")]
         [InlineData("two round one moon")]
+        [InlineData("three slow ones")]
+        [InlineData("four")]
         public void StationsNeverInPlaceTogether_LeaveTheRouteTimedToItsMoons(string flight)
         {
             LoopFlight l = Played(true, Flights[flight]);

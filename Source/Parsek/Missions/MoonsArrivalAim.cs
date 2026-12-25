@@ -269,9 +269,14 @@ namespace Parsek
         }
 
         // Fewer than so many windows with every station in place are none to fly by. Of three stations or more, a third of
-        // the windows: when all of them are steeply tilted a route would send a ship about once in ten windows.
-        private const int FewestWindows = 2, PairOfStations = 2;
+        // the windows: when all of them are steeply tilted a route would send a ship about once in ten windows. Four drift
+        // apart: after good windows for 20 years none may come for 26.
+        private const int FewestWindows = 2, PairOfStations = 2, MostStationsOfARoute = 3;
         private const double ShareWithMoreStations = 1.0 / 3.0;
+        // A count that needs more turns than these (three stations, Tylo, Bop and Pol) would halt the game for seconds, here and
+        // again at the first look at the launches. Counted, not clocked: the answer is the same on every computer.
+        private const long MostTurnsAsked = 50000;
+        private long turnsAsked;
 
         /// <summary>Whether enough windows within <paramref name="seconds"/> after the recorded flight, one every
         /// <paramref name="windowSeconds"/>, find every station in place. It asks the geometry alone and not the launches of
@@ -279,15 +284,18 @@ namespace Parsek
         internal bool FindsAllStationsWithin(double seconds, double windowSeconds)
         {
             // Two stations round one moon can each be met, but by no one turn.
-            if (StationsNotMet.Count > 0 || ways[0].Stations.Count < StationsMet.Count || !(windowSeconds > 0.0))
+            if (StationsNotMet.Count > 0 || ways[0].Stations.Count < StationsMet.Count
+                || ways[0].Stations.Count > MostStationsOfARoute || !(windowSeconds > 0.0))
                 return false;
             if (everMet.TryGetValue((digestOfAll, windowSeconds), out bool known))
                 return known;
+            turnsAsked = 0;
+            bool isPair = ways[0].Stations.Count <= PairOfStations;
             int left = (int)(seconds / windowSeconds), found = 0;
-            int needed = ways[0].Stations.Count <= PairOfStations ? FewestWindows
+            int needed = isPair ? FewestWindows
                 : Math.Max(FewestWindows, (int)Math.Ceiling(left * ShareWithMoreStations));
-            for (double shift = windowSeconds; found < needed && found + left >= needed; shift += windowSeconds, left--)
-                found += MeetingsIn(ways[0], shift).Count > 0 ? 1 : 0;
+            for (double shift = windowSeconds; found < needed && found + left >= needed && (isPair || turnsAsked < MostTurnsAsked); shift += windowSeconds, left--)
+                found += HasAMeeting(ways[0], shift) ? 1 : 0;
             if (everMet.Count >= AnswersKeptOfAll)
                 everMet.Clear();
             return everMet[(digestOfAll, windowSeconds)] = found >= needed;
@@ -384,6 +392,34 @@ namespace Parsek
             return found.Count > 0 ? found : MeetingsIn(way, arrives, lapSeconds, withinSeconds);
         }
 
+        // Whether that finds any, without looking for the best.
+        private bool HasAMeeting(Way way, double arrives)
+            => HasAMeeting(way, arrives, 0.0, Math.Min(lapSeconds, withinSeconds)) || HasAMeeting(way, arrives, lapSeconds, withinSeconds);
+
+        private bool HasAMeeting(Way way, double arrives, double fromSeconds, double toSeconds)
+        {
+            foreach ((double _, Beat beat, long step) in MomentsIn(way, arrives, fromSeconds, toSeconds))
+            {
+                if (!MayMeet(way, beat, step))
+                    continue;
+                for (int price = 0; price < MoonTour.Prices; price++)
+                {
+                    Moment moment = MomentAt(way, beat, step, price);
+                    turnsAsked += moment.Turns.Length;
+                    for (int k = 0; k < moment.Turns.Length; k++)
+                        if (AimsAt(moment, k, way, beat.Offset(step), price) != null)
+                            return true;
+                }
+            }
+            return false;
+        }
+
+        // Where the stations stand has nothing to do with the turn or the price, and rules out nearly every moment. The
+        // dearest price reaches farthest.
+        private bool MayMeet(Way way, Beat beat, long step)
+            => !way.Tour.MeetsStations || (MomentAt(way, beat, step, MoonTour.Prices - 1).Turns.Length > 0
+                && way.Tour.StationsAreInPlace(beat.Offset(step)));
+
         private static ulong Mix(ulong digest, string moon, double[] numbers)
         {
             digest = ReaimWindowDigest.Mix(digest, moon);
@@ -401,7 +437,7 @@ namespace Parsek
 
         internal static int MomentsKeptForTesting => asked.Count;
 
-        private List<Meeting> MeetingsIn(Way way, double arrives, double fromSeconds, double toSeconds)
+        private List<(double Wait, Beat Beat, long Step)> MomentsIn(Way way, double arrives, double fromSeconds, double toSeconds)
         {
             var moments = new List<(double Wait, Beat Beat, long Step)>();
             foreach (Beat beat in way.Beats)
@@ -413,11 +449,13 @@ namespace Parsek
                     moments.Add((wait, beat, step));
                 }
             moments.Sort((a, b) => a.Wait.CompareTo(b.Wait));
-            // Where the stations stand has nothing to do with the turn or the price, and rules out nearly every moment. The
-            // dearest price reaches farthest.
-            if (way.Tour.MeetsStations)
-                moments.RemoveAll(m => MomentAt(way, m.Beat, m.Step, MoonTour.Prices - 1).Turns.Length == 0
-                    || !way.Tour.StationsAreInPlace(m.Beat.Offset(m.Step)));
+            return moments;
+        }
+
+        private List<Meeting> MeetingsIn(Way way, double arrives, double fromSeconds, double toSeconds)
+        {
+            List<(double Wait, Beat Beat, long Step)> moments = MomentsIn(way, arrives, fromSeconds, toSeconds);
+            moments.RemoveAll(m => !MayMeet(way, m.Beat, m.Step));
             var found = new SortedDictionary<int, Meeting>();
             for (int price = 0; price < MoonTour.Prices && found.Count == 0; price++)
                 foreach ((double wait, Beat beat, long step) in moments)
