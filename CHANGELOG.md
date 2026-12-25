@@ -82,6 +82,8 @@ Not released yet.
 
 ### Other mods
 
+- **Kerbal Engineer's "Switch to Target" button works like a switch on the map:** it keeps your
+  recording and is blocked in a Re-Fly and a Rewatch. (KER-SWITCH-TO-TARGET-SKIPS-GATES)
 - **With Waterfall, replayed engines and thrusters show their Waterfall plume,** the same one the
   real engine shows. (GHOST-WATERFALL-PLUMES)
 - **With Firefly, replayed ships burn with Firefly's own flames,** sparks and long smoke trails, as
@@ -228,7 +230,7 @@ Not released yet.
 ### Map view and Tracking Station
 
 - **Map icons and lines stay with their ship:** no more jumps, flicker or gaps at a planet's edge,
-  beside a station, after a burn or under time warp. (MAP-MARKER-OFF-THE-AIMED-COAST)
+  beside a station, after a burn or time jump or under time warp. (MAP-MARKER-OFF-THE-AIMED-COAST)
 - **The map line ahead of a replayed ship runs smoothly into its next orbit or landing,** and no
   longer stops at an EVA, a staging or an undock. (MAP-LINE-ENDS-AT-EVA)
 - **A replayed ship no longer vanishes from the map or the Tracking Station** while its kerbal is
