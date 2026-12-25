@@ -1959,6 +1959,12 @@ namespace Parsek.Tests
                     Pid = pid, Frame = 13, Mode = GhostIconMode.Conic, LineRule = GhostStockLineRule.Clipped,
                 });
                 Assert.False(DrawKeyFromRecord(pid, 13));
+                // A short orbit piece holds the stock line on a Conic frame: Parsek's line draws it.
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 14, Mode = GhostIconMode.Conic, LineRule = GhostStockLineRule.HeldShortPiece,
+                });
+                Assert.True(DrawKeyFromRecord(pid, 14));
             }
             finally
             {
@@ -1970,7 +1976,7 @@ namespace Parsek.Tests
         {
             bool has = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement p);
             return GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(pid, null,
-                GhostIconPlacement.IsStockLineShownByPlacement(has, p.Mode));
+                GhostIconPlacement.IsStockLineShownByPlacement(has, p.Mode, p.LineRule));
         }
 
         [Theory]
@@ -2005,7 +2011,7 @@ namespace Parsek.Tests
             Assert.Contains("uint pendingPid = DecidePendingCurrentArcPid(", src);
             Assert.Contains("currentArcPid = pendingPid,", src);
             Assert.Contains("if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,", src);
-            Assert.Contains("GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)", src);
+            Assert.Matches(@"GhostIconPlacement\.IsStockLineShownByPlacement\(\s*hasPlacement, placement\.Mode, placement\.LineRule\)", src);
         }
 
         /// <summary>

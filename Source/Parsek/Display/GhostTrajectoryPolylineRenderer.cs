@@ -2953,7 +2953,8 @@ namespace Parsek.Display
                         bool hasPlacement = GhostIconPlacement.TryGetThisFrame(
                             fp.currentArcPid, frame, out GhostIconPlacement placement);
                         if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,
-                                GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)))
+                                GhostIconPlacement.IsStockLineShownByPlacement(
+                                    hasPlacement, placement.Mode, placement.LineRule)))
                         {
                             currentArcsLeftToStock++;
                             continue;

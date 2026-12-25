@@ -1148,6 +1148,15 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
+## ~~MAP-LINE-FLASH-ON-A-SHORT-ORBIT-PIECE~~: in time warp the orbit line flashed on for one to three frames on a short orbit piece between two flown legs [FOUND 2026-12-25 with lane GS-13, `2026-12-25_1627` and `2026-12-25_1911`, one `line-blink` each; FIXED 2026-12-25 (1.0.6, never released); map, visual, low]
+
+- Shape: a 5.9 s orbit piece between two flown legs, replayed at 180x, is on screen for three frames. The stock line came on, went off and the flown leg took over.
+- Cause: PR 3675 (GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END). Before it, the stamp of the last burn frame hid line and icon for the first frames of every orbit, so a piece this short never lit its line. That was the bug PR 3675 fixed, and it stays fixed: the icon is on the orbit from the first frame.
+- Fix: the line rule `held-short-piece`. A stock line that was off is not lit for a conic that ends within 8 frames at the clock's step (the trace's own blink window), and Parsek's own line draws the arc in its place. The answer follows the warp, so the same piece lights its line at 1x.
+- Tests: `GhostIconPlacementTests.IsConicTooShortToLight_*` and `HoldShortPiece_*`, `GhostTrajectoryPolylineBuildTests` (the arc Parsek draws instead).
+
+---
+
 ## ~~REWATCH-SPAWN-CHECK-ONE-SECOND-STALL~~: one frame of a rewatch took a second in the check whether a recording's ship should be spawned [FILED 2026-12-23 from lane MRW-15 `2026-12-23_1628`; seen once; CLOSED 2026-12-24: nothing in the check can take a second except writing its own log line, and such a write is now reported from 0.1 s]
 
 Between that recording's leaf check line and the next one's there is no file read, node parse, reflection or contended lock, only in-memory lookups; the snapshot read comes before the line. Stock writes KSP.log on the same thread and flushes it every 20 lines, so a busy disk holds the game inside the leaf line's own write. The stall (985.5 ms) sat just under the 1 s limit of the `Log write stalled` line; the limit is now 0.1 s, so a repeat says so.

@@ -85,6 +85,12 @@ namespace Parsek
         /// frame. Held like <see cref="HeldUnderground"/> (the icon takes a pose and fades with the
         /// planet); the ghost is still on this conic, which the seam-crossing measure reads.</summary>
         HeldFadedOut = 5,
+
+        /// <summary>The conic would come on for a few frames only (a short orbit piece between two
+        /// flown legs, or any orbit piece at a high enough warp): the stock line stays off and
+        /// Parsek's own line draws the arc, while the frame stays Conic, so the icon is on the orbit
+        /// from its first frame (<see cref="GhostIconPlacement.IsConicTooShortToLight"/>).</summary>
+        HeldShortPiece = 6,
     }
 
     /// <summary>
@@ -396,13 +402,46 @@ namespace Parsek
 
         /// <summary>
         /// PURE: is the stock line of a ghost with a map vessel shown this frame, as its
-        /// placement record says? Exactly on a Conic frame. Without a record this frame (the pass
-        /// did not see the ghost) the line Postfix decides from the branch, and the answer stays
-        /// "shown", today's reading.
+        /// placement record says? On a Conic frame whose line rule does not hold it for a short
+        /// piece (<see cref="GhostStockLineRule.HeldShortPiece"/>). Without a record this frame (the
+        /// pass did not see the ghost) the line Postfix decides from the branch, and the answer
+        /// stays "shown", today's reading.
         /// </summary>
-        internal static bool IsStockLineShownByPlacement(bool hasPlacementThisFrame, GhostIconMode mode)
+        internal static bool IsStockLineShownByPlacement(
+            bool hasPlacementThisFrame, GhostIconMode mode,
+            GhostStockLineRule lineRule = GhostStockLineRule.NotAsked)
         {
-            return !hasPlacementThisFrame || mode == GhostIconMode.Conic;
+            return !hasPlacementThisFrame
+                || (mode == GhostIconMode.Conic && lineRule != GhostStockLineRule.HeldShortPiece);
+        }
+
+        /// <summary>The fewest frames a stock line that was off has to stay on to be lit: the
+        /// frame window in which the render trace calls an off and on pair a blink.</summary>
+        internal const int MinLitLineFrames = 8;
+
+        /// <summary>
+        /// PURE: does the conic the head is on end within <see cref="MinLitLineFrames"/> frames, so
+        /// its stock line would only flash? Asked for a line that was off on the ghost's previous
+        /// record: a line already lit is never taken off here. The frames left are the time to the
+        /// conic's end over the clock's step since that record, so the answer follows the warp.
+        /// A line already held is let on only with twice the frames left (the clock steps by whole
+        /// physics ticks, so one frame's step can be double the next one's) and stays held on a
+        /// frame the clock stood still. A previous record with no usable step (the clock went back,
+        /// a non-finite bound) never holds.
+        /// </summary>
+        internal static bool IsConicTooShortToLight(
+            bool previousLineShown, bool previousHeld, int previousFrame, double previousUT,
+            int frame, double ut, double conicEndUT)
+        {
+            int frames = frame - previousFrame;
+            double step = ut - previousUT;
+            double left = conicEndUT - ut;
+            if (previousLineShown || frames <= 0 || double.IsNaN(step) || double.IsInfinity(step) || step < 0.0
+                || double.IsNaN(left) || double.IsInfinity(left))
+                return false;
+            if (step == 0.0)
+                return previousHeld;
+            return left <= step / frames * MinLitLineFrames * (previousHeld ? 2 : 1);
         }
 
         /// <summary>
@@ -426,6 +465,7 @@ namespace Parsek
                 case GhostStockLineRule.HeldUnderground: return "held-underground";
                 case GhostStockLineRule.Carrier: return "carrier";
                 case GhostStockLineRule.HeldFadedOut: return "held-faded-out";
+                case GhostStockLineRule.HeldShortPiece: return "held-short-piece";
                 default: return "-";
             }
         }

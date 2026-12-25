@@ -913,6 +913,98 @@ namespace Parsek.Tests
             Assert.Equal(GhostStockLineRule.NotAsked, offConic.LineRule);
         }
 
+        /// <summary>
+        /// GS-13 (`2026-12-25_1911`): the orbit piece [27401.5, 27407.5] between two flown legs at
+        /// 180x lasted three frames, and the stock line went on and off with it. A line that was off
+        /// is lit only when the conic lasts more than eight frames at the clock's step.
+        /// </summary>
+        [Theory]
+        // previous line shown, previous held, previous frame / UT, frame / UT, end, held
+        [InlineData(false, false, 16305, 27397.8, 16306, 27401.6, 27407.5, true)]
+        // The next frames of the same piece stay held.
+        [InlineData(false, true, 16306, 27401.6, 16307, 27404.0, 27407.5, true)]
+        // The long orbit after the next leg lights on its first frame.
+        [InlineData(false, false, 16319, 27466.2, 16320, 27471.0, 30395.5, false)]
+        // At 1x the same six seconds light at once.
+        [InlineData(false, false, 100, 27401.48, 101, 27401.5, 27407.5, false)]
+        // A line already lit is never taken off before its end.
+        [InlineData(true, false, 100, 27400.0, 101, 27405.0, 27407.5, false)]
+        // Held, then the warp drops: twice the frames left lets it on.
+        [InlineData(false, true, 100, 27402.0, 101, 27402.2, 27407.5, false)]
+        // Held, and a step half the last one: 12 frames left, still held.
+        [InlineData(false, true, 100, 27402.0, 101, 27402.4, 27407.2, true)]
+        // Not held yet with 12 frames left: lit.
+        [InlineData(false, false, 100, 27402.0, 101, 27402.4, 27407.2, false)]
+        // A frame the clock stood still keeps the last answer.
+        [InlineData(false, true, 100, 27402.0, 101, 27402.0, 27407.5, true)]
+        [InlineData(false, false, 100, 27402.0, 101, 27402.0, 27407.5, false)]
+        // The step is per frame: ten frames of 4 s each with 60 s left light it.
+        [InlineData(false, false, 100, 1000.0, 110, 1040.0, 1100.0, false)]
+        // No usable step or bound.
+        [InlineData(false, false, 100, 1000.0, 101, 900.0, 901.0, false)]
+        [InlineData(false, false, 101, 1000.0, 101, 1001.0, 1002.0, false)]
+        [InlineData(false, false, 100, 1000.0, 101, 1001.0, double.PositiveInfinity, false)]
+        [InlineData(false, false, 100, double.NaN, 101, 1001.0, 1002.0, false)]
+        public void IsConicTooShortToLight_HoldsALineThatWouldOnlyFlash(
+            bool shown, bool held, int previousFrame, double previousUT, int frame, double ut, double endUT,
+            bool expected)
+        {
+            Assert.Equal(expected, GhostIconPlacement.IsConicTooShortToLight(
+                shown, held, previousFrame, previousUT, frame, ut, endUT));
+        }
+
+        /// <summary>
+        /// A held short piece stays on its conic: the icon is on the orbit from its first frame
+        /// (todo GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END), only the stock line is off.
+        /// </summary>
+        [Fact]
+        public void HoldShortPiece_KeepsTheIconOnTheConicAndTheLineOff()
+        {
+            var burn = new GhostIconPlacement
+            {
+                Pid = Pid, Frame = 16305, UT = 27397.8, Mode = GhostIconMode.Placed,
+            };
+            GhostStockLineRule Hold(GhostStockLineRule rule, bool bounded, bool had, double end)
+                => GhostIconPlacementPass.HoldShortPiece(rule, bounded, end, had, burn, 16306, 27401.6);
+
+            Assert.Equal(GhostStockLineRule.HeldShortPiece, Hold(GhostStockLineRule.AboveSurface, true, true, 27407.5));
+            Assert.Equal(GhostStockLineRule.HeldShortPiece, Hold(GhostStockLineRule.Clipped, true, true, 27407.5));
+            Assert.Equal(GhostStockLineRule.AboveSurface, Hold(GhostStockLineRule.AboveSurface, true, true, 30395.5));
+            Assert.Equal(GhostStockLineRule.AboveSurface, Hold(GhostStockLineRule.AboveSurface, false, true, 27407.5));
+            Assert.Equal(GhostStockLineRule.AboveSurface, Hold(GhostStockLineRule.AboveSurface, true, false, 27407.5));
+            foreach (GhostStockLineRule off in new[]
+            {
+                GhostStockLineRule.NotAsked, GhostStockLineRule.HeldUnderground,
+                GhostStockLineRule.HeldFadedOut, GhostStockLineRule.Carrier,
+            })
+                Assert.Equal(off, Hold(off, true, true, 27407.5));
+
+            Assert.True(GhostIconPlacement.IsConicAfterLineRule(true, GhostStockLineRule.HeldShortPiece));
+            GhostIconPlacement record = GhostIconPlacementPass.BuildRecord(
+                Pid, 16306, 27401.6, "director-stockconic-visible", true, true, false,
+                default(GhostIconPlacementPass.PoseResolution), writerAccepted: false,
+                lineRule: GhostStockLineRule.HeldShortPiece);
+            Assert.Equal(GhostIconMode.Conic, record.Mode);
+            Assert.True(record.Shown);
+            GhostOrbitLinePatch.ResolveRendererState(true, false, record.Mode, true,
+                OrbitRendererBase.DrawIcons.OBJ, out bool line, out OrbitRendererBase.DrawIcons icons, record.LineRule);
+            Assert.False(line);
+            Assert.Equal(OrbitRendererBase.DrawIcons.OBJ, icons);
+            Assert.False(GhostIconPlacement.IsStockLineShownByPlacement(true, record.Mode, record.LineRule));
+            Assert.Equal("held-short-piece", GhostIconPlacement.LineRuleToken(record.LineRule));
+
+            // The orbit after the held piece lights when it lasts, since the line was off till then.
+            Assert.Equal(GhostStockLineRule.AboveSurface, GhostIconPlacementPass.HoldShortPiece(
+                GhostStockLineRule.AboveSurface, true, 30395.5, true, record, 16307, 27405.4));
+        }
+
+        /// <summary>The held window is the one the render trace calls a blink.</summary>
+        [Fact]
+        public void MinLitLineFrames_IsTheBlinkWindow()
+        {
+            Assert.Equal(MapRenderTrace.LineBlinkFrameWindow, GhostIconPlacement.MinLitLineFrames);
+        }
+
         [Fact]
         public void IsLoggedChange_SeesALineRuleChange()
         {
