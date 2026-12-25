@@ -147,6 +147,7 @@ namespace Parsek.TestCommands
             {
                 case PartParityMotionRules.KindClip:
                 case PartParityMotionRules.KindSurface:
+                case PartParityMotionRules.KindPose:
                     return double.IsNaN(ghostClipS) ? 0.0 : ghostClipS;
                 case PartParityMotionRules.KindServo:
                     return PartParityMotionRules.ServoStopHoldSeconds;
@@ -186,13 +187,15 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>The predicted motion time from what the first frames after the press read
-        /// (H.2), and where it came from: a playing clip, a servo's or a surface's formula,
-        /// else the part's longest clip (provisional), else the cap.</summary>
+        /// (H.2), and where it came from: a playing clip, a servo's, a surface's or a module pose's
+        /// formula (the last two in <paramref name="surfaceS"/>), else the part's longest clip
+        /// (provisional), else the cap.</summary>
         internal static double ChoosePredicted(string kind, double playingClipS, double servoS, double surfaceS,
             double longestClipS, out string source)
         {
             if (kind == PartParityMotionRules.KindServo && IsTime(servoS)) { source = "servo"; return PartParityMotionRules.ClampPredictedSeconds(servoS); }
             if (kind == PartParityMotionRules.KindSurface && IsTime(surfaceS)) { source = "surface"; return PartParityMotionRules.ClampPredictedSeconds(surfaceS); }
+            if (kind == PartParityMotionRules.KindPose && IsTime(surfaceS)) { source = "pose"; return PartParityMotionRules.ClampPredictedSeconds(surfaceS); }
             if (IsTime(playingClipS)) { source = "playing-clip"; return PartParityMotionRules.ClampPredictedSeconds(playingClipS); }
             if (IsTime(longestClipS)) { source = "longest-clip"; return PartParityMotionRules.ClampPredictedSeconds(longestClipS); }
             source = "cap";
@@ -1154,6 +1157,10 @@ namespace Parsek.TestCommands
                             if (ts.t != null && !pivots.Contains(ts.t) && !list.Contains(ts.t)) list.Add(ts.t);
                     }
                     break;
+                case PartParityMotionRules.KindPose:
+                    Transform moved = PartParityPoseDriver.GhostPose(state, pid, o.StateOption.Pose)?.transform;
+                    if (moved != null) list.Add(moved);
+                    break;
                 case PartParityMotionRules.KindServo:
                     if (state.roboticInfos != null
                         && state.roboticInfos.TryGetValue(FlightRecorder.EncodeEngineKey(pid, servoIndex), out RoboticGhostInfo r)
@@ -1231,9 +1238,10 @@ namespace Parsek.TestCommands
             // A surface the ghost built no deploy info for still moves on the real part: its
             // progress is the module's own transform, paired by path with whatever the ghost
             // holds there (nothing turns it, so the ghost reads motion-not-modelled, H.1).
-            if (ghostTracks.Count == 0 && m.Option.Kind == PartParityMotionRules.KindSurface)
+            bool pose = m.Option.Kind == PartParityMotionRules.KindPose;
+            if (ghostTracks.Count == 0 && (pose || m.Option.Kind == PartParityMotionRules.KindSurface))
             {
-                Transform rt = RealSurfaceTransform(m.Module, part);
+                Transform rt = pose ? wc.State.Pose?.Moved : RealSurfaceTransform(m.Module, part);
                 if (rt != null)
                 {
                     string path = PartParityStructure.NormalizePath(PartParityCaseCapture.RelativePath(part.transform, rt));
@@ -1340,6 +1348,7 @@ namespace Parsek.TestCommands
 
         private static double GhostClip(GhostPlaybackState state, uint pid, PartParityMotionOption o)
         {
+            if (o.Kind == PartParityMotionRules.KindPose) return PartParityPoseDriver.GhostRunSeconds(state, pid, o.StateOption.Pose);
             if (o.Kind != PartParityMotionRules.KindClip && o.Kind != PartParityMotionRules.KindSurface) return double.NaN;
             return PartParityStateDriver.ClampedClip(state, pid, o.ModuleIndex);
         }
@@ -1361,6 +1370,9 @@ namespace Parsek.TestCommands
                             ts.t.localRotation = ts.deployedRot;
                             ts.t.localScale = ts.deployedScale;
                         }
+                    break;
+                case PartParityMotionRules.KindPose:
+                    PartParityPoseDriver.PoseGhostAtTarget(state, pid, m.Option.StateOption.Pose);
                     break;
                 case PartParityMotionRules.KindServo:
                     if (!double.IsNaN(m.Target))
@@ -1657,6 +1669,9 @@ namespace Parsek.TestCommands
             double surface = double.NaN;
             if (m.Option.Kind == PartParityMotionRules.KindSurface && m.Module is ModuleControlSurface cs)
                 surface = PartParityMotionRules.SurfacePredictedSeconds(SurfaceDeployAngleDeg(cs), cs.actuatorSpeed, cs.displaceVelocity);
+            if (m.Option.Kind == PartParityMotionRules.KindPose && m.Module != null)
+                surface = PartParityPoseRules.RunSeconds(m.Option.StateOption.Pose.Target,
+                    GhostVisualBuilder.ResolveModPoseRate(m.Option.StateOption.Pose.Row, m.Module));
             double t = PartParityMotionPlan.ChoosePredicted(m.Option.Kind, playing, servo, surface, LongestClipSeconds(part), out string source);
             bool final = source != "longest-clip" && source != "cap";
             if (double.IsNaN(m.PredictedS) || final || m.TargetsS.Count <= 1)
@@ -1721,7 +1736,7 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Stock's own clock (H.2): the clip's normalized time, a servo's position, a
-        /// surface's deflection, a canopy's scale.</summary>
+        /// surface's deflection, a canopy's scale; a module pose's own angle or share of its way.</summary>
         private static double ReadRealClock(WaveCase wc, PartParityMotionRun m, out string stateValue)
         {
             Part part = wc.Real.rootPart;
@@ -1750,6 +1765,8 @@ namespace Parsek.TestCommands
                         return deflection;
                     }
                     return double.NaN;
+                case PartParityMotionRules.KindPose:
+                    return PartParityPoseDriver.Current(m.Module, m.Option.StateOption.Pose);
                 case PartParityMotionRules.KindCanopy:
                     Transform clock = m.CanopyClock ?? (m.RealTransforms.Count > 0 ? m.RealTransforms[0] : null);
                     if (clock != null)
@@ -1881,7 +1898,12 @@ namespace Parsek.TestCommands
                     for (int i = 0; i < poses.Count; i++) r.Tracks[i].Poses.Add(poses[i]);
                     r.Clock.Add(servo != null ? servo.currentValue : double.NaN);
                 }
-                if (GhostPlaybackLogic.FindDeployableClip(g.State, pid, m.Option.ModuleIndex) is DeployableGhostInfo d)
+                if (m.Option.Kind == PartParityMotionRules.KindPose)
+                {
+                    ModPoseGhostInfo p = PartParityPoseDriver.GhostPose(g.State, pid, m.Option.StateOption.Pose);
+                    if (p != null && p.segmentStartUT > 0.0) r.StartDelayS = p.segmentStartUT - m.PressUT;
+                }
+                else if (GhostPlaybackLogic.FindDeployableClip(g.State, pid, m.Option.ModuleIndex) is DeployableGhostInfo d)
                 {
                     double start = !double.IsNaN(d.transitionDurationSeconds) && !double.IsNaN(d.transitionEventUT)
                         ? d.transitionEventUT - d.transitionDurationSeconds : d.transitionStartUT;

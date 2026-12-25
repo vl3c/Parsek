@@ -11552,6 +11552,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-63-part-parity-stations-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-stations (todo STATION-PACKS): PP-62's packs in every orbit state case beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-64-part-parity-stations-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-15's shape on modded-stations (todo STATION-PACKS): PP-62's packs pressed for real and photographed through their motion beside their Parsek ghosts in LKO over two resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-65-part-parity-stations-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-stations (todo STATION-PACKS): the plumes, thruster puffs, heat glow and lamp light of PP-62's packs beside their Parsek ghosts on a test stand in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
+        "PP-70-part-parity-firespitter-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-15's shape on modded-planes (todo FIRESPITTER-WINGS): Firespitter's flap, slat, air brake, tilting engines and control surfaces pressed for real and photographed through their motion beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25 (195 s)",
+        "PP-71-part-parity-firespitter-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-planes (todo FIRESPITTER-WINGS): the end poses of Firespitter's flap, slat, air brake and tilting engines beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25 (135 s)",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
@@ -22772,6 +22774,67 @@ class PartParityStationMovingLanesShapeTests(unittest.TestCase):
                 line = "[Parsek][INFO][PartParity] %s: %s=all contexts=none install=41 (" % (
                     counts, axis)
                 self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
+
+
+class PartParityFirespitterPoseLanesShapeTests(unittest.TestCase):
+    """PP-70 and PP-71 (todo FIRESPITTER-WINGS): the parts Firespitter moves by code, in motion and
+    at their end poses, report-only. Both also require one flap and one air brake case that reached
+    its pose and wrote its event, so a green run cannot have pressed none of them."""
+
+    LANES = {"PP-70-part-parity-firespitter-motion.toml": ("pp70", "motion", "all", "motion-deployed"),
+             "PP-71-part-parity-firespitter-states.toml": ("pp71", "states", "deployed", "deployed")}
+
+    def test_each_lane_sweeps_firespitter_in_one_step(self):
+        for name, (label, axis, word, _state) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-planes", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/eva2-lko-crewed", spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual([
+                    {"label": label, "op": "reset"},
+                    {"label": label, "op": "run", "source": "Firespitter", axis: word,
+                     "controls": "true", "maxSeconds": "480"}], [s["args"] for s in sweeps])
+                self.assertEqual(540, sweeps[1]["budget"])
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+                self.assertIn("flown", spec["tags"])
+                self.assertIn("LIVE-PROVEN 2026-12-25", spec["description"])
+
+    def test_every_pin_matches_its_own_line_only(self):
+        for name, (label, axis, word, state) in self.LANES.items():
+            info = "[Parsek][INFO][PartParity] "
+            flap = (info + "case fsfighterjetwing--default--%s-m0p0--1a2b3c4d: pose FSwing.flapTarget moved "
+                    "for 2.283s at 58.4 frames a game second, steps=frame replay=60 "
+                    "expectedDurationRatio=0.973 poseEvents=1" % state)
+            brake = (info + "case fsairbrake--default--%s--1a2b3c4d: pose FSairBrake.targetAngle moved for "
+                     "0.92s at 58 frames a game second, steps=tick poseEvents=1 activeVesselTicks=74" % state)
+            lines = [
+                info + "PartParity step label=%s op=run ok=true label=%s done=true next=18 cases=18 "
+                "complete=18 crashed=0 setupFaults=0 controls=ok wall=101.4" % (label, label),
+                "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=101.6s "
+                "label=%s done=true next=18" % (label, label),
+                info + "%s cases: %s=%s contexts=none install=18 (" % (
+                    "motion" if axis == "motion" else "state", axis, word),
+                flap, brake]
+            if axis == "motion":
+                lines.append("[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=3 passed=3 failed=0 "
+                             "skipped=0 category=ModPartPoses scene=FLIGHT")
+            with self.subTest(lane=name):
+                required = load_spec(name)["expectations"]["logContracts"]["required"]
+                self.assertEqual(len(lines), len(required))
+                for pin, line in zip(required, lines):
+                    self.assertEqual([line], [x for x in lines if re.search(pin, x)])
+                for line in (flap, brake):
+                    self.assertFalse(any(re.search(p, line.replace("poseEvents=1", "poseEvents=0"))
+                                         for p in required))
 
 
 class PartParityProceduralLanesShapeTests(unittest.TestCase):

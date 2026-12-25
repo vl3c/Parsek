@@ -148,6 +148,7 @@ namespace Parsek
                 case PartEventType.ModuleSpinStarted:
                 case PartEventType.ModuleSpinStopped:
                 case PartEventType.ModuleClipPlayed:
+                case PartEventType.ModulePoseSet:
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                 case PartEventType.LightBlinkEnabled:
@@ -219,6 +220,7 @@ namespace Parsek
                 SetOn(shown.spinningParts, pid, spawn.modSpinning.Value);
             if (fact.hasModBreak) SetOn(shown.brokenDeployables, pid, spawn.deployableBroken);
             ApplySpawnModClips(shown, fact, spawn);
+            ApplySpawnModPoses(shown, fact, spawn);
             if (fact.hasGear && spawn.gearDeployed.HasValue)
                 SetOn(shown.deployedGear, pid, spawn.gearDeployed.Value);
             if (fact.hasTrackedCargoBay && spawn.cargoBayOpen.HasValue)
@@ -263,13 +265,9 @@ namespace Parsek
                 FlightRecorder.DecodeEngineKey(heatKeys[i], out uint heatPid, out _);
                 if (heatPid == pid) shown.animateHeatLevels.Remove(heatKeys[i]);
             }
-            // A mod clip's level the snapshot does save is put back by ApplySpawnModClips.
-            var clipKeys = new List<ulong>(shown.modClipLevels.Keys);
-            for (int i = 0; i < clipKeys.Count; i++)
-            {
-                FlightRecorder.DecodeEngineKey(clipKeys[i], out uint clipPid, out _);
-                if (clipPid == pid) shown.modClipLevels.Remove(clipKeys[i]);
-            }
+            // What the snapshot does save of these two, ApplySpawnModClips and ApplySpawnModPoses put back.
+            RemovePart(shown.modClipLevels, pid);
+            RemovePart(shown.modPoseTargets, pid);
             if (fact.chuteOutsideSnapshotReader)
                 shown.parachuteStates.Remove(pid);
             if (!fact.deployableOutsideSnapshotReader) return;
@@ -281,6 +279,26 @@ namespace Parsek
                     shown.deployedRobotArmScannerModules.Remove(
                         FlightRecorder.EncodeEngineKey(pid, module.Key));
             }
+        }
+
+        private static void RemovePart(Dictionary<ulong, float> values, uint pid)
+        {
+            foreach (ulong key in new List<ulong>(values.Keys))
+            {
+                FlightRecorder.DecodeEngineKey(key, out uint keyPid, out _);
+                if (keyPid == pid) values.Remove(key);
+            }
+        }
+
+        /// <summary>The mod pose targets the start snapshot saves, of the poses the live part has.</summary>
+        private static void ApplySpawnModPoses(
+            PartTrackingSets shown, PromotionPartFacts fact, SnapshotPartBaseline spawn)
+        {
+            for (int i = 0; spawn.modPoseTargets != null && i < spawn.modPoseTargets.Count; i++)
+                if (fact.modPoses != null && fact.modPoses.Contains(spawn.modPoseTargets[i].Key))
+                    ModPartPoses.SetTarget(shown.modPoseTargets,
+                        FlightRecorder.EncodeEngineKey(fact.pid, spawn.modPoseTargets[i].Key),
+                        spawn.modPoseTargets[i].Value);
         }
 
         /// <summary>The mod clip levels the start snapshot saves, over the live part's own limits.</summary>
@@ -465,6 +483,10 @@ namespace Parsek
                         ModClipEvents.SetLevel(shown.modClipLevels,
                             FlightRecorder.EncodeEngineKey(pid, evt.moduleIndex), evt.value);
                     break;
+                case PartEventType.ModulePoseSet:
+                    ModPartPoses.SetTarget(shown.modPoseTargets,
+                        FlightRecorder.EncodeEngineKey(pid, evt.moduleIndex), evt.value);
+                    break;
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                     SetOn(shown.lightsOn, pid, evt.eventType == PartEventType.LightOn);
@@ -621,6 +643,7 @@ namespace Parsek
                 hasModSpin = ModPartModulePoll.HasSpinModule(p),
                 hasModBreak = ModPartModulePoll.HasBreakModule(p),
                 savedModClips = ModPartModulePoll.SavedClipLimits(p),
+                modPoses = ModPartModulePoll.PoseOrdinals(p),
                 hasFairing = p.FindModuleImplementing<ModuleProceduralFairing>() != null,
                 hasSnapshotReadableLight = HasSnapshotReadableLight(p),
             };

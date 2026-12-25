@@ -261,6 +261,7 @@ MissionVesselNaming                     core
 MissionVesselRowBuilder                 core
 MissionsWindowUI                        core
 ModPartModulePoll                       core
+ModPartPoses                            core
 ModProgressKeeper                       cut 3
 MoonMeeting                             cut 1
 MoonStationLock                         core

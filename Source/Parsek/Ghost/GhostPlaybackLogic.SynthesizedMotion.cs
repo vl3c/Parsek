@@ -309,6 +309,7 @@ namespace Parsek
 
             restored += RestoreModSpins(synth);
             restored += RestoreModClips(synth);
+            restored += RestoreModPoses(synth);
 
             if (restored > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", "loop-synth-restore",
@@ -339,6 +340,7 @@ namespace Parsek
             // The same shape: a pure function of the UT.
             DriveModSpins(state, synth, currentUT);
             DriveModClips(state, synth, currentUT);
+            DriveModPoses(state, synth, currentUT);
 
             // The APPLIED world rotation — post-positioning, post-frame-resolution, correct on
             // Absolute and RELATIVE sections alike because it is the transform, not stored data.
