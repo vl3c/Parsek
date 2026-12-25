@@ -48,8 +48,8 @@ Not released yet.
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
   spacewalk its trip between two stations. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
-- **Loops and routes to moons of other planets arrive when the moon is in place,** also down to the
-  ground of Gilly or Minmus; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** its station
+  or landing place too; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **A loop that docks at a base on the ground keeps its launch time,** and a route flown straight
   to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
@@ -98,8 +98,8 @@ Not released yet.
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
-- **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
-  (LOOP-MAP-LINE-DARK-AT-JOIN)
+- **A looped ship's map line no longer goes out for a moment** where two parts of its path meet,
+  nor flashes its whole orbit as it docks. (MAP-LINE-FLASH-AT-A-DOCK)
 - **A ghost ship no longer blinks out for a moment** near a ship whose own recording has ended,
   in flight, on the map and at the Space Center. (GHOST-TAIL-LEFTOVERS)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
