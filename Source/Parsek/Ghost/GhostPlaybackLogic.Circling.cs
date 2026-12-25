@@ -40,7 +40,7 @@ namespace Parsek
                 return false;
             if (!TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
                 lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
-            return TryCircle(insert, lead, out circling);
+            return TryCircle(unit, insert, currentUT, lead, out circling);
         }
 
         /// <summary>The same for a member drawn on the unit's plain clock, or with the lead
@@ -52,13 +52,17 @@ namespace Parsek
             circling = null;
             return TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert insert)
                 && RidesCirclingOrbit(unit, traj, insert)
-                && TryCircle(insert, double.IsNaN(approachLeadSeconds)
+                && TryCircle(unit, insert, currentUT, double.IsNaN(approachLeadSeconds)
                     ? ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT) : approachLeadSeconds, out circling);
         }
 
-        private static bool TryCircle(in LoopInsert insert, double leadSeconds, out LoopCircling circling)
+        private static bool TryCircle(
+            in LoopUnit unit, in LoopInsert insert, double currentUT, double leadSeconds, out LoopCircling circling)
         {
-            circling = leadSeconds != 0.0 ? new LoopCircling(insert, leadSeconds) : null;
+            circling = leadSeconds != 0.0
+                ? new LoopCircling(insert, leadSeconds,
+                    unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null)
+                : null;
             return circling != null;
         }
 
@@ -81,6 +85,10 @@ namespace Parsek
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
                 && !UnitMemberOverlaps(unit)
                 && TryFindCirclingWait(unit, currentUT, double.NegativeInfinity, double.PositiveInfinity, out _);
+
+        /// <summary>True while the unit's clock stands at <paramref name="loopUT"/> and its ship circles.</summary>
+        internal static bool CirclesNow(in LoopUnit unit, double currentUT, double loopUT)
+            => TryFindCirclingWait(unit, currentUT, loopUT, out _);
 
         private static bool TryFindCirclingWait(
             in LoopUnit unit, double currentUT, double loopUT, out LoopInsert insert)
@@ -106,10 +114,12 @@ namespace Parsek
         }
 
         // Debris on the ship's clock left the ship before P and is carried round with it: it has no
-        // orbit of its own in the wait. A ship that goes on alone there keeps its own orbit, however near.
+        // orbit of its own in the wait. A ship that goes on alone there keeps its own orbit, however near; one
+        // that does so at another wait of the launch (before a landing) rides this one.
         private static bool RidesCirclingOrbit(in LoopUnit unit, IPlaybackTrajectory traj, in LoopInsert insert)
             => traj != null && (traj.LoopSyncParentIdx >= 0
-                || (!unit.Launches.PlaysOnAfterWait(traj.RecordingId, out _) && IsCirclingShip(traj, insert)));
+                || (!(unit.Launches.PlaysOnAfterWait(traj.RecordingId, out double waitUT) && waitUT == insert.AtUT)
+                    && IsCirclingShip(traj, insert)));
 
         /// <summary>
         /// Tells the ship from the other members of its unit that are recorded at P (the start
@@ -127,7 +137,7 @@ namespace Parsek
                 || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                     insert.Orbit, body.Value.Rotation.GravParameter,
                     out BallisticExtrapolator.TwoBodyOrbit orbit)
-                || !TryRecordedPlaceAt(traj, insert.AtUT, bodyName, body.Value.Rotation,
+                || !TryRecordedPlaceAt(LoopTurnBackBodies.Unwrap(traj), insert.AtUT, bodyName, body.Value.Rotation,
                     out Vector3d place, out double gapSeconds))
                 return false;
             double gravity = body.Value.Rotation.GravParameter / place.sqrMagnitude;
@@ -225,11 +235,52 @@ namespace Parsek
                     || (frame.LoopUT >= insert.AtUT - CoastLeadAgreeSeconds && frame.CoastLeadSeconds != 0.0));
         }
 
-        /// <summary><see cref="HasCircledAwayFromStation(in LoopUnit, double, double)"/> for a member or the debris on its clock.</summary>
-        internal static bool HasCircledAwayFromStation(
+        /// <summary>
+        /// True where a stretch recorded relative to a station is drawn from the ship's own body-fixed samples, turned
+        /// like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>): the ship circled away from that
+        /// station (<see cref="HasCircledAwayFromStation"/>), came to it on an arrival timed to another one, or flies to or
+        /// from one that was moved or lost, so the real one stands somewhere else; or it is beside another ship of a tour.
+        /// Pure over the unit.
+        /// </summary>
+        internal static bool DrawsFromOwnSamples(
+            in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT)
+            => HasCircledAwayFromStation(unit, currentUT, loopUT) || IsBesideAnUntimedStation(unit, traj, loopUT)
+                || IsBesideAShipOfItsTour(unit, traj, loopUT);
+
+        /// <summary><see cref="DrawsFromOwnSamples(in LoopUnit, IPlaybackTrajectory, double, double)"/> for a member or
+        /// the debris on its clock.</summary>
+        internal static bool DrawsFromOwnSamples(
             int committedIndex, IPlaybackTrajectory traj, double currentUT, double loopUT, LoopUnitSet units)
             => TryGetUnitOrParentUnit(committedIndex, traj, units, out LoopUnit unit)
-                && HasCircledAwayFromStation(unit, currentUT, loopUT);
+                && DrawsFromOwnSamples(unit, traj, currentUT, loopUT);
+
+        private static bool IsBesideAnUntimedStation(in LoopUnit unit, IPlaybackTrajectory traj, double loopUT)
+        {
+            if (!unit.ReaimPlan.HasValue)
+                return false;
+            bool arrived = loopUT >= unit.ReaimPlan.Value.RecordedArrivalUT;
+            if (arrived ? unit.ReaimPlan.Value.ArrivalStationPid == 0
+                : unit.MoonLaunch?.Station?.AsRecorded != true || !(loopUT < unit.ReaimPlan.Value.RecordedDepartureUT))
+                return false;
+            List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
+            int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
+            return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
+                && !(arrived && unit.ReaimPlan.Value.IsBesideTheArrivalStation(sections[s]));
+        }
+
+        // A launch of a tour turns every part of the flight by a turn of its own. The pose of another ship of it, such as the
+        // mother ship a lander comes back to, is its recorded one where that ship was recorded as an orbit, which no launch
+        // flies; the ship's own samples take the turn. A real station stands where it is.
+        private static bool IsBesideAShipOfItsTour(in LoopUnit unit, IPlaybackTrajectory traj, double loopUT)
+        {
+            if (!unit.DrawsEachLaunch)
+                return false;
+            List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
+            int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
+            return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
+                && !string.IsNullOrEmpty(sections[s].anchorRecordingId)
+                && !unit.MeetsTheStationOf(sections[s].anchorRecordingId);
+        }
 
         /// <summary>
         /// True when member <paramref name="memberIndex"/> is the start station's own recorded piece
@@ -280,9 +331,9 @@ namespace Parsek
 
         private static uint CommittedVesselPid(int index)
         {
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
-            return committed != null && index >= 0 && index < committed.Count && committed[index] != null
-                ? committed[index].VesselPersistentId : 0u;
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            return rows != null && index >= 0 && index < rows.Count && rows[index] != null
+                ? rows[index].VesselPersistentId : 0u;
         }
     }
 }

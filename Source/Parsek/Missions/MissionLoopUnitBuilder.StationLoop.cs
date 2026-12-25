@@ -26,7 +26,8 @@ namespace Parsek
 
         /// <summary>
         /// The stations a loop's launches wait for: <paramref name="read"/> when the flight leaves a
-        /// station in orbit or a base, or the ground, and docks with two of them one after the other, else null with
+        /// station in orbit or a base, or the ground, and docks with two of them one after the other, or leaves
+        /// a station in orbit and comes back to it, else null with
         /// <paramref name="refusal"/> (null for a flight that is no such trip; one from the ground to a
         /// single station needs no trip to be timed). A flight that begins in space and docks with Station A
         /// first, as one does whose rows the player left alone, starts there
@@ -38,7 +39,7 @@ namespace Parsek
         {
             refusal = null;
             read = read?.FromFirstStation();
-            if (read == null || !read.DestinationFocus.IsSet
+            if (read == null || !read.DestinationFocus.IsSet && !read.ReturnFocus.IsSet
                 || !read.StartFocus.IsSet && !read.StartOnGround && !WaitsForNext(read))
                 return null;
             refusal = read.Problem != null ? LaunchRefusals.TripNotRead
@@ -67,9 +68,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a flight that starts at a station, or docks with two, can be timed by every station it docks with,
+        /// though more than they have to be in place: between a planet's station and one round its moon, or from the first
+        /// to the moon and back to it (<see cref="ReadMoonMeeting"/>), and from a start station by the ground of one body
+        /// between two of its stations, as a loop, or back to the first (<see cref="ReadGroundBetweenStations"/>).
+        /// <paramref name="read"/> has everything but the start station.
+        /// </summary>
+        private static bool MeetsBothStations(
+            LaunchPlanRequest read, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows)
+        {
+            bool startsAtStation = read.Trip.StartFocus.IsSet;
+            if (read.Settings.FollowsEarlierRules || (!startsAtStation && !FocusAfterTheFirst(read).IsSet))
+                return false;
+            if (startsAtStation)
+                read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
+            read.OriginRead = startsAtStation;
+            return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _) != null)
+                || (startsAtStation && (read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip))
+                    && ReadGroundBetweenStations(read, out _, out _) != null);
+        }
+
+        /// <summary>
         /// The launches of a loop between two orbiting stations: it leaves the real start station,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
-        /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>).
+        /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>), and
+        /// where it flies on in space it leaves a station when that one is where it left it (<see cref="StationUndock"/>).
         /// Counted from the loop's own switch-on. When the two never line up or too rarely, it flies the
         /// closest launch of 20 years. Every refusal is logged with its reason: the destination alone then times it.
         /// </summary>
@@ -84,15 +107,18 @@ namespace Parsek
             {
                 double cadence = request.CadenceSeconds, buildUT = BuildClockUT(request);
                 string wayOn = ReadWayOn(
-                    request, ref stations, out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn);
+                    request, ref stations, out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn,
+                    out FurtherStations further);
                 MissionRelaunchSchedule sched = StationLadder.TryBuildLoopSchedule(
                     stations.Constraints, stations.UT0, request.ReferenceUT, cadence, mission.Id, out reason,
-                    stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0), buildUT: buildUT);
+                    stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0), buildUT: buildUT,
+                    further: further.Legs, undocks: ReadUndocks(request));
                 if (sched != null)
                 {
                     launch.PhaseLocked = true;
                     launch.RelaunchSchedule = sched;
                     launch.LaterDockLock = nextLock;
+                    launch.FurtherDockLocks = further.Readings;
                     launch.PhaseAnchorUT = sched.FirstLaunchUT;
                     launch.CadenceSeconds = Math.Max(cadence, sched.MinIntervalSeconds);
                     launch.OverlapCadenceSeconds = launch.CadenceSeconds;
@@ -118,25 +144,31 @@ namespace Parsek
         /// <summary>
         /// The leg of a loop on from its destination to a third station: that station, as the flight knows it
         /// (<see cref="StationsAsFlown"/>), put into the ladder set, and where the ship can wait for it (docked
-        /// at the destination, and on the coast after). One with no orbit to read is met by no wait, and new
-        /// launches fly on as recorded. Everything is left unset when its dock cannot be told, when the ship calls anywhere on its way there, and when it goes back
-        /// to the start station: a wait would then take that one off its place. The answer is the log's
-        /// words, null for a flight that ends at its destination.
+        /// at the destination, and on the coast after), and every leg after it
+        /// (<see cref="ReadFurtherLegs"/>). One with no orbit to read is met by no wait, and new
+        /// launches fly on as recorded. Everything is left unset when its dock cannot be told, when the ship calls at the ground on its way
+        /// there, and when a wait would take a station it comes back to off its place. The answer is the log's
+        /// words, null for a flight that flies on to no third station.
         /// </summary>
         private static string ReadWayOn(
             in LaunchPlanRequest request, ref ConstraintExtraction stations,
-            out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn)
+            out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn,
+            out FurtherStations further)
         {
+            further = FurtherStations.None;
             nextLock = default;
             stay = default;
             coastOn = null;
             MissionTrip trip = request.Trip;
             StationLockFocus next = StationNextLock.FocusFor(request.Mission, trip);
+            // Only back to the start station, straight from the destination.
+            bool back = !next.IsSet && trip.ReturnFocus.IsSet && trip.DestinationIndex + 1 < trip.Stops.Count
+                && trip.Stops[trip.DestinationIndex + 1].DockUT == trip.ReturnDockUT;
+            if (back)
+                next = trip.ReturnFocus;
             if (!next.IsSet)
                 return null;
             string words = next.StationPid.ToString(CultureInfo.InvariantCulture) + " ";
-            if (!WaitsForNext(trip))
-                return words + "as recorded: another stop on the way or a way back";
             StationLockResult reading = StationNextLock.Read(
                 next, request.Tree, MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
                 request.Committed, request.Bodies as IStationGeometrySource);
@@ -145,18 +177,37 @@ namespace Parsek
             // Its dock cannot be told from the recording: no later reading can change that.
             if (!reading.HaveCandidate || !request.StationLock.HaveMeeting)
                 return words + " as recorded";
-            // With no orbit to read no wait brings it, so new launches fly on as recorded; the places to
-            // wait stay, because a run under way keeps the waits it left with.
-            StationLadder.AppendNextConstraint(ref stations, reading, next);
-            nextLock = reading;
             LapsBesideOtherShips beside = ShipsBeside(
                 request, FindMemberIndex(request.Committed, request.MemberIndices, reading.Candidate.Carrier));
             string noStay = ReadWaitAtDestination(request, beside, out stay);
             coastOn = ReadCoastBack(
                 request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
                 request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast, beside);
+            if (back)
+            {
+                nextLock = StationLadder.TryAppendReturnConstraint(ref stations, reading) ? reading : default;
+                if (!nextLock.HaveCandidate)
+                {
+                    stay = default;
+                    coastOn = null;
+                }
+                return words + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
+                    $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
+            }
+            FurtherStations after = ReadFurtherLegs(request, next, reading, fromGround: false, HasLaps(stay) || coastOn != null);
+            if (!after.MayWait)
+            {
+                stay = default;
+                coastOn = null;
+                return words + " as recorded" + after.Words;
+            }
+            // With no orbit to read no wait brings it, so new launches fly on as recorded; the places to
+            // wait stay, because a run under way keeps the waits it left with.
+            StationLadder.AppendNextConstraint(ref stations, reading, next);
+            nextLock = reading;
+            further = after;
             return words + (inPlace ? "" : " as recorded") + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
-                $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
+                $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]" + further.Words;
         }
 
         // The approaches of a loop whose launches stand on its start station's laps, that station's own first
@@ -177,36 +228,12 @@ namespace Parsek
             return start;
         }
 
-        /// <summary>Whether a wait on the way to the third station of <paramref name="trip"/> moves no
-        /// other place the run is timed for: it flies there straight from the destination and never goes
-        /// back to the start station. Pure.</summary>
-        internal static bool WaitsForNext(MissionTrip trip)
-            => trip.NextStationIndex == trip.DestinationIndex + 1 && double.IsNaN(trip.ReturnDockUT);
+        /// <summary>Whether <paramref name="trip"/> flies on from its destination to a third station, past no
+        /// stop on the ground. Pure.</summary>
+        internal static bool WaitsForNext(MissionTrip trip) => trip.WayOnIndex >= 0;
 
-        // Where the docked pair flew on rails between the ship's dock at its destination and its undock.
-        // A ship that undocked and docked there again waited in two pieces: none is told.
         private static string ReadWaitAtDestination(
             in LaunchPlanRequest request, LapsBesideOtherShips beside, out StationLadderStay stay)
-        {
-            stay = default;
-            MissionTripStop stop = request.Trip.Stops[request.Trip.DestinationIndex];
-            Recording docked = request.StationLock.HaveDock ? request.StationLock.Dock.DockedStack : null;
-            if (docked == null || stop.Docks > 1)
-                return docked == null ? "no docked recording" : "docked more than once";
-            string reason = DockedOrbitReader.Read(
-                DockedOrbitReader.PiecesOf(request.Tree.Recordings, docked), stop.DockUT, stop.UndockUT,
-                request.StationLock.Meeting.BodyName, request.Bodies.GravParameter, out DockedOrbit orbit);
-            if (reason != null || double.IsNaN(orbit.LapSeconds))
-                return reason ?? DockedOrbitReader.NoOrbitData;
-            stay = new StationLadderStay
-            {
-                StationPid = request.StationLock.Candidate.StationPid,
-                StartUT = orbit.StartUT, EndUT = orbit.EndUT, LapSeconds = orbit.LapSeconds, SpanSeconds = request.Span,
-            };
-            if (stay.RecordedLaps == 0)
-                stay.HoldUT = orbit.HoldUT;
-            stay = StayBeside(stay, beside);
-            return stay.IsSet ? null : "another ship moves meanwhile";
-        }
+            => ReadWaitAt(request, request.Trip.Stops[request.Trip.DestinationIndex], request.StationLock, beside, out stay);
     }
 }

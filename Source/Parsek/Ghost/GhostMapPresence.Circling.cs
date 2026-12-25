@@ -104,7 +104,7 @@ namespace Parsek
             sampleUT = liveUT;
             if (!GhostPlaybackLogic.MayCircleNow(committedIndex, liveUT, units))
                 return false;
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             Recording rec = committed != null && committedIndex >= 0 && committedIndex < committed.Count
                 ? committed[committedIndex] : null;
             if (rec == null)
@@ -117,12 +117,18 @@ namespace Parsek
             LoopTurnBack turnBack = ResolveCommittedSampleLoopTurnBack(
                 committedIndex, liveUT, sampleUT, units, circlingMap.Bodies);
             // A path that turns as a whole has every conic of its list turned by the reader, this one too.
-            double turnSeconds = turnBack.TurnsWithGround ? 0.0 : turnBack.CirclingOrbitTurn(circling.Orbit.bodyName).Seconds;
+            double turnSeconds = turnBack.TurnsWithGround ? 0.0 : turnBack.CirclingOrbitTurn(circling).Seconds;
             segments = GetCirclingSegments(
-                rec.RecordingId, rec.OrbitSegments, CirclingMapSegment(circling, turnSeconds,
+                rec.RecordingId, FlownOrbits(committedIndex, rec, liveUT, units), CirclingMapSegment(circling, turnSeconds,
                     turnSeconds != 0.0 ? FindBodyByName(circling.Orbit.bodyName) : null));
             return true;
         }
+
+        // What the ship flew before the wait, on a launch of a tour turned with its part of the flight.
+        private static List<OrbitSegment> FlownOrbits(int index, Recording rec, double liveUT, GhostPlaybackLogic.LoopUnitSet units)
+            => units.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit) && unit.DrawsEachLaunch
+                ? unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, liveUT))?.OrbitsOf(index, rec.OrbitSegments) ?? rec.OrbitSegments
+                : rec.OrbitSegments;
 
         private static List<OrbitSegment> GetCirclingSegments(
             string recordingId, List<OrbitSegment> recorded, in OrbitSegment segment)
@@ -236,7 +242,7 @@ namespace Parsek
                 return;
             }
 
-            IPlaybackTrajectory traj = RecordingStore.CommittedRecordings[index];
+            IPlaybackTrajectory traj = PlaybackRows.All[index];
             DropFromOtherMapPasses(index);
             uint pid = vessel.persistentId;
             double shift = ResolveMapLoopEpochShift(

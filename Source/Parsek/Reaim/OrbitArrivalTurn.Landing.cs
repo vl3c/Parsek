@@ -115,11 +115,9 @@ namespace Parsek.Reaim
             public bool DescentTriggerEngaged;
             public bool HasStation;
             public int ConstrainedMoonCount;
-            /// <summary>The moon of the target the flight ends at, whose orbits turn with the target's; null
+            /// <summary>The moons of the target the flight ends at, whose orbits turn with the target's; null
             /// for a flight to the target itself.</summary>
-            public string ArrivalMoon;
-            /// <summary>The moon <see cref="ArrivalMoon"/> goes round, where that is one of the target's.</summary>
-            public string ArrivalOuterMoon;
+            public ICollection<string> ArrivalMoons;
             public bool DropMode;
             /// <summary>The unit's final arrival hold: applied, a plain rotation hold (not station,
             /// joint or moon configuration), its align period and where it sits.</summary>
@@ -160,6 +158,9 @@ namespace Parsek.Reaim
             /// <summary>True for a recording whose samples before the end of a cut parking orbit at the
             /// target the clock shifts back onto their orbit. Null: for none.</summary>
             public Func<Recording, bool> CutIsTakenBackFor;
+            /// <summary>True for a section recorded against the real station the flight docks with, which is
+            /// drawn against that station and not against a recorded orbit. Null: for none.</summary>
+            public Func<TrackSection, bool> IsBesideItsStation;
         }
 
         /// <summary>
@@ -427,14 +428,15 @@ namespace Parsek.Reaim
         // holds only body-fixed data over the section, so the anchor-local fallback is placed on a
         // pose the planet carries.
         private static bool RelativeSectionsAreBodyFixed(Recording rider, double arr,
-            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
+            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, Func<TrackSection, bool> placedOtherwise = null)
         {
             if (rider.TrackSections == null)
                 return true;
             for (int t = 0; t < rider.TrackSections.Count; t++)
             {
                 TrackSection sec = rider.TrackSections[t];
-                if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative)
+                if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative
+                    || placedOtherwise?.Invoke(sec) == true)
                     continue;
                 if (!RelativeSectionIsBodyFixed(sec, rider, members, riders))
                     return false;
@@ -462,19 +464,23 @@ namespace Parsek.Reaim
                 && bff[bff.Count - 1].ut >= sec.endUT - RiderBodyFixedCoverSlackSeconds;
         }
 
+        /// <summary>The member or rider that flies the recording <paramref name="id"/>. A section names its
+        /// anchor by the recorded id, also when the flight planned is a further ship's (ShipRowId). Pure.</summary>
         internal static Recording FindRecordingById(
             string id, IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
         {
             if (string.IsNullOrWhiteSpace(id))
                 return null;
-            string key = id.Trim();
+            string key = ShipRowId.Recorded(id.Trim());
             if (members != null)
                 for (int m = 0; m < members.Count; m++)
-                    if (members[m] != null && string.Equals(members[m].RecordingId, key, StringComparison.Ordinal))
+                    if (members[m] != null
+                        && string.Equals(ShipRowId.Recorded(members[m].RecordingId), key, StringComparison.Ordinal))
                         return members[m];
             if (riders != null)
                 for (int r = 0; r < riders.Count; r++)
-                    if (riders[r] != null && string.Equals(riders[r].RecordingId, key, StringComparison.Ordinal))
+                    if (riders[r] != null
+                        && string.Equals(ShipRowId.Recorded(riders[r].RecordingId), key, StringComparison.Ordinal))
                         return riders[r];
             return null;
         }
@@ -680,13 +686,24 @@ namespace Parsek.Reaim
         /// descent trigger uses, so the span clock never clamps a turned hold. Pure.</summary>
         private static bool HasRoomForATargetDay(in LandingEligibilityInputs i)
         {
-            double tLaunch = double.IsNaN(i.LaunchHoldPeriodSeconds) || double.IsInfinity(i.LaunchHoldPeriodSeconds)
+            double launchWait = LaunchWaitSeconds(i);
+            return !double.IsNaN(RoomToWaitSeconds(i))
+                && i.CompressedSpanSeconds + i.TargetRotationPeriodSeconds + launchWait <= i.CadenceSeconds;
+        }
+
+        private static double LaunchWaitSeconds(in LandingEligibilityInputs i)
+            => double.IsNaN(i.LaunchHoldPeriodSeconds) || double.IsInfinity(i.LaunchHoldPeriodSeconds)
                 || i.LaunchHoldPeriodSeconds <= 0.0
                 ? 0.0 : i.LaunchHoldPeriodSeconds;
+
+        /// <summary>How long a launch may wait at the target before the next one needs the ghost; NaN when that cannot be
+        /// read. Pure.</summary>
+        internal static double RoomToWaitSeconds(in LandingEligibilityInputs i)
+        {
             if (double.IsNaN(i.CompressedSpanSeconds) || double.IsNaN(i.CadenceSeconds)
                 || double.IsInfinity(i.CadenceSeconds) || i.CadenceSeconds <= 0.0)
-                return false;
-            return i.CompressedSpanSeconds + i.TargetRotationPeriodSeconds + tLaunch <= i.CadenceSeconds;
+                return double.NaN;
+            return i.CadenceSeconds - i.CompressedSpanSeconds - LaunchWaitSeconds(i);
         }
 
         internal static bool IsMoonOf(string body, string target, Func<string, string> referenceBodyOf)

@@ -9,7 +9,7 @@ namespace Parsek
     {
         /// <summary>
         /// Resolves a recording by id without driving the active scene's
-        /// playback context. Walks <see cref="RecordingStore.CommittedRecordings"/>
+        /// playback context. Walks <see cref="PlaybackRows.All"/>
         /// directly so the preview-source tail-lift resolver can locate a
         /// recording outside the active playback scope.
         /// </summary>
@@ -18,7 +18,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(recordingId)) return null;
             try
             {
-                IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+                IReadOnlyList<Recording> committed = PlaybackRows.All;
                 if (committed != null)
                 {
                     for (int i = 0; i < committed.Count; i++)

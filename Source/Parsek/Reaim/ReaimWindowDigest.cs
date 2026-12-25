@@ -94,6 +94,20 @@ namespace Parsek.Reaim
             // Only a flight that ends at a moon of its target carries it, so every other digest is unchanged.
             if (plan.ArrivalMoon != null)
                 h = Mix(h, plan.ArrivalMoon);
+            if (plan.ArrivalStationPid != 0)
+            {
+                h = Mix(h, plan.ArrivalStationPid);
+                h = Mix(h, plan.ArrivalStationAsRecorded);
+            }
+            if (plan.ArrivalAxis != null)
+            {
+                h = Mix(h, plan.ArrivalAxis.Normal.x);
+                h = Mix(h, plan.ArrivalAxis.Normal.y);
+                h = Mix(h, plan.ArrivalAxis.Normal.z);
+            }
+            if (plan.ArrivalLap != null)
+                foreach (double number in plan.ArrivalLap.TellsApart)
+                    h = Mix(h, number);
             if (plan.ArrivalOuterMoon != null)
                 h = Mix(h, plan.ArrivalOuterMoon);
             if (plan.MoonAim != null)
@@ -120,7 +134,22 @@ namespace Parsek.Reaim
                 h = Mix(h, schedule.MoonLaunch.LaunchMoon);
                 h = Mix(h, schedule.MoonLaunch.TurnPeriodSeconds);
                 if (schedule.MoonLaunch.Ground != null)
-                    h = Mix(h, schedule.MoonLaunch.Ground.Planet);
+                    h = Mix(Mix(h, schedule.MoonLaunch.Ground.Planet), schedule.MoonLaunch.Ground.LongDay);
+                LaunchStation station = schedule.MoonLaunch.Station;
+                if (station != null)
+                {
+                    h = Mix(h, (double)station.Pid);
+                    h = Mix(h, station.LateSeconds);
+                    h = Mix(h, station.UndockUT);
+                    h = Mix(h, station.WholeLapsOnly);
+                    foreach (double number in station.Lap.TellsApart)
+                        h = Mix(h, number);
+                    h = Mix(h, schedule.MoonLaunch.FirstExitShiftSeconds);
+                    ClimbToStation climb = schedule.MoonLaunch.Climb;
+                    if (climb != null)
+                        foreach (double number in new[] { climb.DaySeconds, climb.DockUT, climb.HoldUT, climb.StayCutSeconds, climb.PassEverySeconds, climb.PassLateSeconds })
+                            h = Mix(h, number);
+                }
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)
                     h = Mix(Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds), schedule.MoonLaunch.FirstExitShiftSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);

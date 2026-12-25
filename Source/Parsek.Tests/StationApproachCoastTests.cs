@@ -129,7 +129,7 @@ namespace Parsek.Tests
         {
             StationApproachCoast coasts = Build(station, out string reason);
             Assert.True(coasts != null, reason);
-            Assert.Null(coasts.ForLaunch(0.0, turns: false, leftoverSeconds: 0.0));
+            Assert.Null(coasts.ForLaunch(0.0, 0.0, leftoverSeconds: 0.0));
         }
 
         [Theory]
@@ -142,7 +142,7 @@ namespace Parsek.Tests
             TwoBodyOrbit now = Circular(At(Meeting) + new Vector3d(0, 0, tiltDeg * 5000.0), tiltDeg);
             StationApproachCoast coasts = Build(now, out string reason);
             Assert.True(coasts != null, reason);
-            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, turns: false, leftoverSeconds: leftover);
+            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, leftoverSeconds: leftover);
             Assert.NotNull(launch);
             Assert.True(launch.OnTime);
             Assert.InRange(LoggedCost(), 0.0, StationApproachCoast.MaxCostMetersPerSecond);
@@ -187,7 +187,7 @@ namespace Parsek.Tests
             Assert.True(TwoBodyOrbit.TryCreate(p, v + push * v.normalized, Kerbin.GravParameter, Dock + 100.0, out TwoBodyOrbit now));
             StationApproachCoast coasts = Build(now, out string reason);
             Assert.True(coasts != null, reason);
-            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, turns: false, leftoverSeconds: 0.0);
+            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, leftoverSeconds: 0.0);
             Assert.True(launch != null && launch.OnTime);
 
             Assert.True(StationOrbitMatch.TryNearestPoint(now, At(Meeting), out double at, out _, out _));
@@ -203,7 +203,7 @@ namespace Parsek.Tests
         {
             Recording ship = Ship(), same = Ship();
             StationApproachCoast coasts = Build(Circular(At(Meeting), 0.3), out _, ship: ship);
-            Assert.NotSame(ship, coasts.ForLaunch(50000.0, false, 3.0).AimedTrajectory(ship, 50000.0));
+            Assert.NotSame(ship, coasts.ForLaunch(50000.0, 0.0, 3.0).AimedTrajectory(ship, 50000.0));
             Assert.Equal(same.Points.Select(p => p.longitude), ship.Points.Select(p => p.longitude));
             Assert.Equal(same.OrbitSegments.Select(s => s.semiMajorAxis), ship.OrbitSegments.Select(s => s.semiMajorAxis));
             Assert.Equal(same.TrackSections[2].bodyFixedFrames.Select(p => p.altitude), ship.TrackSections[2].bodyFixedFrames.Select(p => p.altitude));
@@ -217,7 +217,7 @@ namespace Parsek.Tests
         {
             Recording ship = Ship();
             StationApproachCoast coasts = Build(Circular(At(Meeting), 0.3), out _, ship: ship);
-            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, false, 3.0);
+            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, 3.0);
             IPlaybackTrajectory flown = launch.AimedTrajectory(ship, 50000.0);
             Recording drawn = launch.DrawnRecording(ship, 50000.0);
             Assert.NotSame(ship, drawn);
@@ -233,7 +233,7 @@ namespace Parsek.Tests
             Assert.NotEqual(recorded, first);
             Assert.Equal(first, Parsek.Display.GhostTrajectoryPolylineRenderer.ComputeContentHash(launch.DrawnRecording(ship, 50000.0)));
             Assert.NotEqual(first, Parsek.Display.GhostTrajectoryPolylineRenderer.ComputeContentHash(
-                coasts.ForLaunch(90000.0, false, 3.0).DrawnRecording(ship, 90000.0)));
+                coasts.ForLaunch(90000.0, 0.0, 3.0).DrawnRecording(ship, 90000.0)));
         }
 
         [Fact]
@@ -253,7 +253,7 @@ namespace Parsek.Tests
             // The planet and the flight have turned by a quarter; the station's orbit has not.
             double offset = Kerbin.RotationPeriod * 7.25;
             TwoBodyOrbit now = Circular(At(Meeting), 0.0);
-            StationApproachCoast.AimedApproach launch = Build(now, out _).ForLaunch(offset, turns: true, leftoverSeconds: 5.0);
+            StationApproachCoast.AimedApproach launch = Build(now, out _).ForLaunch(offset, turnedSeconds: offset, leftoverSeconds: 5.0);
             Assert.NotNull(launch);
             Vector3d end = PlaceAt(launch.AimedTrajectory(Ship(), offset).OrbitSegments, CoastEnd);
             // Turned back, the station of a circular orbit stands where it was recorded, five seconds on.
@@ -266,7 +266,7 @@ namespace Parsek.Tests
         {
             StationApproachCoast coasts = Build(station, out _);
             // 80 s are 170 km along the orbit: no coast of 100 m/s reaches that.
-            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, false, 80.0);
+            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, 80.0);
             Assert.True(launch == null || (!launch.OnTime && LoggedCost() <= StationApproachCoast.MaxCostMetersPerSecond));
         }
 
@@ -274,11 +274,11 @@ namespace Parsek.Tests
         public void TheSameLaunchIsWorkedOutOnce()
         {
             StationApproachCoast coasts = Build(station, out _);
-            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, false, 6.0);
-            Assert.Same(launch, coasts.ForLaunch(50000.0, false, 6.0));
+            StationApproachCoast.AimedApproach launch = coasts.ForLaunch(50000.0, 0.0, 6.0);
+            Assert.Same(launch, coasts.ForLaunch(50000.0, 0.0, 6.0));
             Recording ship = Ship();
             Assert.Same(launch.AimedTrajectory(ship, 50000.0), launch.AimedTrajectory(ship, 50000.0));
-            Assert.NotSame(launch, coasts.ForLaunch(90000.0, false, 6.0));
+            Assert.NotSame(launch, coasts.ForLaunch(90000.0, 0.0, 6.0));
         }
 
         [Fact]
@@ -287,7 +287,7 @@ namespace Parsek.Tests
             var tree = new RecordingTree { Id = "t" };
             tree.BranchPoints.Add(new BranchPoint { Id = "bp", UT = 1500.0, ParentRecordingIds = new List<string> { "ship" } });
             tree.BranchPoints.Add(new BranchPoint { Id = "other", UT = 1700.0, ParentRecordingIds = new List<string> { "another" } });
-            StationApproachCoast.AimedApproach launch = Build(station, out _, tree: tree).ForLaunch(50000.0, false, 3.0);
+            StationApproachCoast.AimedApproach launch = Build(station, out _, tree: tree).ForLaunch(50000.0, 0.0, 3.0);
             Recording ship = Ship();
             IPlaybackTrajectory aimed = launch.AimedTrajectory(ship, 50000.0);
             for (double ut = 200.0; ut < 1500.0; ut += 100.0)
@@ -311,10 +311,56 @@ namespace Parsek.Tests
             Assert.Contains("no coast", reason);
         }
 
+        // A ship aimed at a moon first, then at the station round it.
+        private sealed class Moon : IAimedLaunch
+        {
+            internal readonly List<OrbitSegment> Coast = new List<OrbitSegment>();
+
+            public bool TryGetAimedSegments(string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
+                out List<OrbitSegment> segments, out List<OrbitSegment> coasts)
+            {
+                segments = new List<OrbitSegment>(recorded);
+                coasts = Coast;
+                return true;
+            }
+
+            public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds) => recorded;
+            public Recording DrawnRecording(Recording recorded, double offsetSeconds) => recorded;
+        }
+
+        // catches: either of the two aims lost, and a new path, so a new map line, on every frame.
+        [Fact]
+        public void AfterAMoon_BothAimsAreFlown()
+        {
+            StationApproachCoast coasts = Build(station, out _);
+            IStationCoastLaunch launch = coasts.ForLaunch(1000.0, 1000.0, 6.0);
+            Assert.NotNull(launch);
+            Assert.Same(launch, launch.After(null));
+            Recording ship = Ship();
+            var moon = new Moon();
+            moon.Coast.Add(ship.OrbitSegments[0]);
+            IAimedLaunch both = launch.After(moon);
+            Assert.Same(both, launch.After(moon));
+            Assert.NotSame(both, launch.After(new Moon()));
+
+            Assert.True(launch.TryGetAimedSegments("ship", ship.OrbitSegments, 1000.0, out List<OrbitSegment> alone, out List<OrbitSegment> own));
+            both = launch.After(moon);
+            Assert.True(both.TryGetAimedSegments("ship", ship.OrbitSegments, 1000.0, out List<OrbitSegment> segments, out List<OrbitSegment> flown));
+            Assert.Equal(alone, segments);
+            Assert.Equal(moon.Coast.Concat(own), flown);
+            Assert.True(both.TryGetAimedSegments("ship", ship.OrbitSegments, 1000.0, out List<OrbitSegment> again, out _));
+            Assert.Same(segments, again);
+            // A recording that does not dock is the moon's alone.
+            Assert.True(both.TryGetAimedSegments("other", ship.OrbitSegments, 1000.0, out _, out flown));
+            Assert.Same(moon.Coast, flown);
+            Assert.Equal(launch.AimedTrajectory(ship, 1000.0).OrbitSegments, both.AimedTrajectory(ship, 1000.0).OrbitSegments);
+            Assert.Equal(launch.DrawnRecording(ship, 1000.0).OrbitSegments, both.DrawnRecording(ship, 1000.0).OrbitSegments);
+        }
+
         [Fact]
         public void AnotherRecordingIsLeftAlone()
         {
-            StationApproachCoast.AimedApproach launch = Build(station, out _).ForLaunch(50000.0, false, 6.0);
+            StationApproachCoast.AimedApproach launch = Build(station, out _).ForLaunch(50000.0, 0.0, 6.0);
             var other = Ship();
             other.RecordingId = "station";
             Assert.Same(other, launch.AimedTrajectory(other, 50000.0));

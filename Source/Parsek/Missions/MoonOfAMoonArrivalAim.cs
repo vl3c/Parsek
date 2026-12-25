@@ -19,7 +19,10 @@ namespace Parsek
         // A wait this much under 0 is rounding.
         private const double RoundingSeconds = 1e-4;
 
+        private const int WindowsKept = 64;
+
         private readonly MoonArrivalAim outer, inner;
+        private readonly Dictionary<double, Window> windows = new Dictionary<double, Window>();
 
         internal MoonOfAMoonArrivalAim(MoonArrivalAim outer, MoonArrivalAim inner)
         {
@@ -58,29 +61,61 @@ namespace Parsek
         /// degrees. Pure.</summary>
         internal double PathDegrees(double clockDeg) => outer.PathDegrees(clockDeg);
 
-        /// <summary>What was flown round the outer moon turns with the path.</summary>
-        public double MoonExtraDegrees(double pathDeg) => inner.MoonExtraDegrees(pathDeg);
-
-        public bool Meets(double arrivalShiftSeconds, double pathDeg)
-            => outer.Meets(arrivalShiftSeconds, pathDeg) && inner.Meets(arrivalShiftSeconds, pathDeg);
-
-        public bool Reaches(double arrivalShiftSeconds, double pathDeg)
-            => outer.Reaches(arrivalShiftSeconds, pathDeg) && inner.Reaches(arrivalShiftSeconds, pathDeg);
-
-        public List<OrbitSegment> PutInto(
-            List<OrbitSegment> turned, string recordingId, double arrivalShiftSeconds, double pathDeg)
-            => inner.PutInto(outer.PutInto(turned, recordingId, arrivalShiftSeconds, pathDeg),
-                recordingId, arrivalShiftSeconds, pathDeg);
-
-        public IPlaybackTrajectory TrajectoryOf(
-            IPlaybackTrajectory recorded, double arrivalShiftSeconds, double pathDeg)
-            => inner.TrajectoryOf(outer.TrajectoryOf(recorded, arrivalShiftSeconds, pathDeg), arrivalShiftSeconds, pathDeg);
+        public IMoonWindowAim InWindow(double arrivalShiftSeconds)
+        {
+            if (windows.TryGetValue(arrivalShiftSeconds, out Window known))
+                return known;
+            if (windows.Count >= WindowsKept)
+                windows.Clear();
+            return windows[arrivalShiftSeconds] = new Window(
+                outer.MoonName, outer.InWindow(arrivalShiftSeconds), inner.InWindow(arrivalShiftSeconds));
+        }
 
         public IEnumerable<double> TellsApart => outer.TellsApart.Concat(inner.TellsApart);
 
-        public string Describe(double arrivalShiftSeconds, double pathDeg)
-            => outer.Describe(arrivalShiftSeconds, pathDeg) + ", " + inner.Describe(arrivalShiftSeconds, pathDeg);
-
         public override string ToString() => outer + ", " + inner;
+
+        /// <summary>The coasts at both moons in one window.</summary>
+        private sealed class Window : IMoonWindowAim
+        {
+            private readonly string outerMoon;
+            private readonly IMoonWindowAim outer, inner;
+
+            internal Window(string outerMoon, IMoonWindowAim outer, IMoonWindowAim inner)
+            {
+                this.outerMoon = outerMoon;
+                this.outer = outer;
+                this.inner = inner;
+            }
+
+            public IReadOnlyList<double> OnlyTurns => null;
+
+            public bool Meets(double pathDeg) => outer.Meets(pathDeg) && inner.Meets(pathDeg);
+
+            public bool Reaches(double pathDeg) => outer.Reaches(pathDeg) && inner.Reaches(pathDeg);
+
+            // What was flown round the outer moon turns with the path.
+            public TurnedBodies BodiesAt(string planet, double pathDeg)
+            {
+                TurnedBodies turned = inner.BodiesAt(planet, pathDeg);
+                turned.OuterMoon = outerMoon;
+                return turned;
+            }
+
+            // Nothing waits on the way: the path turns by one angle up to the moon.
+            public double WayOnExtraDegrees(double pathDeg, out double fromUT)
+            {
+                fromUT = double.NaN;
+                return 0.0;
+            }
+
+            public List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg)
+                => inner.PutInto(outer.PutInto(turned, recordingId, pathDeg), recordingId, pathDeg);
+
+            public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
+                => inner.TrajectoryOf(outer.TrajectoryOf(recorded, pathDeg), pathDeg);
+
+            public string Describe(double pathDeg) => outer.Describe(pathDeg) + ", " + inner.Describe(pathDeg);
+        }
     }
 }

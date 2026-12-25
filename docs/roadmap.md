@@ -720,12 +720,12 @@ Done:
 
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
   replayed engines draw the Waterfall plume itself), ReStock and
-  ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+  ReStock+, Firefly reentry flames (from 1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing.
-- **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
-  chutes (unit tests only so far, one in-game check owed).
+- **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
+  chutes counts as landed (both unit tests only so far).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
   CommNet off, ghost CommNet stands down.
 - **Part packs and part looks** (1.0.6) - TweakScale sizes, RealChute canopies, Station Parts
@@ -733,10 +733,16 @@ Done:
   Base Systems, the aircraft packs (Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV), the rocket
   packs (Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability
   Expansion), the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch, and the
-  shapes made with Procedural Parts, Procedural Fairings and B9 Procedural Wings. Each part was
-  compared with its ghost; no whole flight with them is recorded yet.
-- **Planets and launch sites** (1.0.6) - Outer Planets Mod, Kronometer's calendar, Kerbal Konstructs
-  launch sites, KSC Switcher.
+  shapes made with Procedural Parts, Procedural Fairings and B9 Procedural Wings. Since 2026-12-25
+  also Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT
+  Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
+  Technologies, Universal Storage 2, and Firespitter's own flaps, slats, air brake and tilting
+  engines. The parts were compared with their ghosts; no whole flight with these packs is recorded yet.
+- **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
+  missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
+  KSC Switcher.
+- **Watching** (1.0.6) - V steps through HullcamVDS Continued's hull cameras, Camera Tools Continued
+  films the watched ship in a Mission Rewatch and a far watch, and Trajectories is off in a watch.
 - **Career** - rewards a mod pays are kept once across a rewind.
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
   date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
@@ -744,11 +750,10 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-b9aero`, `modded-stations`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
-Later, no date: Kerbal Atomics, Cryo Engines, Cryo Tanks and Far Future Technologies (to measure),
-Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,
+Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,
 Textures Unlimited, interstellar engines.
 
 Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars.

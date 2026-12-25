@@ -132,10 +132,10 @@ namespace Parsek.Tests
             Assert.Equal(1, traced);
             Assert.Equal(listed + traced, Count(p, ".getPositionAtUT("));
             Assert.Equal(0, Count(p, ".getTruePositionAtUT("));
-            // The live station reads (StationApproach, and the start-station lead in
-            // RelativeAnchor.ApplyStartStationLead, two evaluations) are a live vessel's own
-            // orbit, not a ghost's.
-            Assert.Equal(3, Count(p, ".getRelativePositionAtUT("));
+            // The live station reads (StationApproach, its pose and the axes of its orbit, and the
+            // start-station lead in RelativeAnchor.ApplyStartStationLead, two evaluations) are a
+            // live vessel's own orbit, not a ghost's.
+            Assert.Equal(4, Count(p, ".getRelativePositionAtUT("));
         }
 
         /// <summary>Review C1, after the framed checkpoint moved onto its conic (PR 3337): the
@@ -202,7 +202,7 @@ namespace Parsek.Tests
             int scope = debris.IndexOf("SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);", StringComparison.Ordinal);
             Assert.True(resolve >= 0 && scope > resolve, "the rider body is resolved, then the scope opens");
             int render = debris.IndexOf("RenderInRangeGhost(", scope, StringComparison.Ordinal);
-            int clear = debris.IndexOf("finally { landingRiderScopeBody = null; }", scope, StringComparison.Ordinal);
+            int clear = debris.IndexOf("finally { landingRiderScopeBody = null; ClearDrawnShiftScope(); }", scope, StringComparison.Ordinal);
             Assert.True(render > scope && clear > render, "the scope wraps the render and is cleared in a finally");
             Assert.Equal(1, Count(debris, "SetLandingRiderScope("));
 

@@ -24,6 +24,9 @@ namespace Parsek.Tests.LoopRules
     {
         internal const uint ShipPid = 2710511000u, BasePid = 2710519000u;
         private const double BurnHalfSeconds = 10.0, BesideSeconds = 10.0, EdgeSeconds = 0.02;
+        /// <summary>In how many recordings a docked stay is recorded in samples all through, as one flown at normal speed
+        /// is; the second begins where a kerbal went outside. 0: on an orbit after the first seconds.</summary>
+        internal static int SampledStays;
         // Two ships that undock on the ground push each other up, and until they stand again they count as flying.
         private const double HopSeconds = 1.0;
         // How far off the ship is when a base that it undocked from is no longer recorded.
@@ -96,6 +99,19 @@ namespace Parsek.Tests.LoopRules
                     stack.TransferTargetVesselPid = st.Pid;
                     stack.TransferKind = RouteConnectionKind.DockingPort;
                     if (st.OnGround) Samples(stack, p.Body, p.StartUT, p.EndUT, st.At, false, surface: true, of: st);
+                    else if (SampledStays > 1)
+                    {
+                        double outside = p.StartUT + 400.0;
+                        Station(stack, st, p.StartUT, outside);
+                        stack.EndpointPhase = RecordingEndpointPhase.TrajectoryPoint;
+                        stack.EndpointBodyName = p.Body;
+                        BranchPoint eva = Branch(BranchPointType.EVA, outside);
+                        eva.SplitCause = "EVA";
+                        Recording on = Row(st.Name, st.Pid, st.LaunchGuid, p);
+                        Join(eva, stack, on);
+                        Station(on, st, outside, p.EndUT);
+                        stack = on;
+                    }
                     else Station(stack, st, p.StartUT, p.EndUT);
                     stack.EndpointPhase = RecordingEndpointPhase.TrajectoryPoint;
                     stack.EndpointBodyName = p.Body;
@@ -344,7 +360,8 @@ namespace Parsek.Tests.LoopRules
         {
             double samples = Math.Min(from + BesideSeconds, to);
             Samples(stack, st.Body, from, samples, st.At, false, of: st);
-            if (to - samples > 2.0) Coast(stack, new Piece { Body = st.Body, Conic = st.Conic }, samples, to);
+            if (to - samples > 2.0 && SampledStays > 0) Samples(stack, st.Body, samples, to, st.At, false, of: st);
+            else if (to - samples > 2.0) Coast(stack, new Piece { Body = st.Body, Conic = st.Conic }, samples, to);
         }
 
         // Body-fixed samples, cut where the recorder's own reading of the surroundings changes.

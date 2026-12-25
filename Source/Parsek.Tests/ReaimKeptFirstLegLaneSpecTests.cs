@@ -192,9 +192,9 @@ namespace Parsek.Tests
                 Check(spec, 14,
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Jool to=Sun verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=",
-                    "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Jool to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=",
+                    "seam-join pid=1 recId=0a cycle=u0 body=Sun verdict=gap gap=5000m",
                     "drone follow target jumped kind=SameBody");
             }
         }
@@ -215,8 +215,8 @@ namespace Parsek.Tests
                 lines.Add("[Parsek][INFO][GhostMap] " + GhostMapPresence.FormatVesselIdRefill(1));
                 Check(spec, 5,
                     "kept first leg: member=x window=0 verdict=refused reason=burn-turn psi=1.000",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=");
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Kerbin verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=");
             }
         }
 
@@ -284,13 +284,13 @@ namespace Parsek.Tests
                 string nose = lines.First(l => l.Contains("source=as-recorded"));
                 List<string> pinned = DepartureTurnLaneSyncTests.Patterns(spec, "required");
                 Assert.Contains(pinned, p => Regex.IsMatch(nose, p));
-                Check(spec, 15,
+                Check(spec, 16,
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=jump ratio=1.250 ",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=unmeasured ratio=",
-                    "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Duna verdict=jump ratio=1.250 ",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Duna verdict=unmeasured ratio=",
+                    "seam-join pid=1 recId=0a cycle=u0 body=Sun verdict=gap gap=5000m",
                     "drone follow target jumped kind=SameBody");
             }
         }

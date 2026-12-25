@@ -22,26 +22,36 @@ namespace Parsek
     {
         private readonly WindowPaths paths;
 
-        internal WindowPathLaunches(WindowPaths paths) { this.paths = paths; }
+        // Set where the ship leaves at the hour its ground points it the right way: that hour is part of the offset.
+        private readonly MoonLaunchTiming hours;
+
+        internal WindowPathLaunches(WindowPaths paths, MoonLaunchTiming hours = null)
+        {
+            this.paths = paths;
+            this.hours = hours;
+        }
 
         // One launch: when it leaves, how much of that is early, how much later than the loop time's own arrival
-        // the ship is at the target (negative: earlier), and what it waits there.
+        // the ship is at the target (negative: earlier), and what it waits there, going on round an orbit or
+        // standing.
         private struct Run
         {
             internal double LaunchUT, EarlySeconds, LaterSeconds, WaitSeconds;
+            internal bool WaitsInOrbit;
         }
 
         /// <summary>How far from the even step launch <paramref name="launch"/> leaves the planet.</summary>
-        internal double OffsetSeconds(long launch) => paths.DepartureOffsetSeconds(launch);
+        internal double OffsetSeconds(long launch)
+            => hours != null ? hours.LaunchOffsetSeconds(launch) : paths.DepartureOffsetSeconds(launch);
 
         private double EvenUT(long launch)
-            => unit.PhaseAnchorUT + launch * unit.CadenceSeconds + paths.DepartureOffsetSeconds(launch);
+            => unit.PhaseAnchorUT + launch * unit.CadenceSeconds + OffsetSeconds(launch);
 
         private double EarlySeconds(long launch)
         {
             if (!unit.LaunchHoldEngaged)
                 return 0.0;
-            double anchorUT = unit.PhaseAnchorUT + paths.DepartureOffsetSeconds(launch);
+            double anchorUT = unit.PhaseAnchorUT + OffsetSeconds(launch);
             double early = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(
                 anchorUT, unit.SpanStartUT, launch, unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds,
                 unit.ArrivalTurnSource);
@@ -60,9 +70,13 @@ namespace Parsek
             if (double.IsNaN(ut) || double.IsInfinity(ut) || double.IsNaN(unit.PhaseAnchorUT) || !(unit.CadenceSeconds > 0.0))
                 return false;
             double day = unit.LaunchHoldEngaged ? Math.Abs(unit.LaunchBodyRotationPeriodSeconds) : 0.0;
+            double mostEarlier = day + (hours?.MostEarlierSeconds ?? paths.Terms.MaxShiftSeconds);
             // A launch is less than one step from its even one, on either side.
             for (long k = (long)Math.Floor((ut - unit.PhaseAnchorUT) / unit.CadenceSeconds) + 1; k >= 0; k--)
             {
+                // Working out a window that cannot have left yet can take a third of a second (GroundLaunch).
+                if (ut < unit.PhaseAnchorUT + k * unit.CadenceSeconds - mostEarlier)
+                    continue;
                 double evenUT = EvenUT(k);
                 // The turn of a window is worked out only where it decides.
                 if (ut < evenUT && !(day > 0.0 && ut >= evenUT - day && ut >= evenUT - EarlySeconds(k)))
@@ -91,13 +105,20 @@ namespace Parsek
             double span = unit.SpanEndUT - unit.SpanStartUT;
             if (!(span > 0.0) || launch < 0)
                 return double.NaN;
-            Run run = RunOf(launch, out double played);
-            return run.LaunchUT + run.EarlySeconds + played + run.LaterSeconds + run.WaitSeconds;
+            return LiveUTAtTarget(launch, span) + (unit.ArrivalTurnSource?.SecondWait?.Seconds(launch) ?? 0.0);
+        }
+
+        /// <summary>When launch <paramref name="launch"/> has played <paramref name="playedSeconds"/> of its span (cuts
+        /// taken out), the way there and the wait at the target behind it.</summary>
+        internal double LiveUTAtTarget(long launch, double playedSeconds)
+        {
+            Run run = RunOf(launch, out double playedSpan);
+            return run.LaunchUT + run.EarlySeconds + Math.Min(playedSeconds, playedSpan) + run.LaterSeconds + run.WaitSeconds;
         }
 
         private Run RunOf(long launch, out double playedSpan)
         {
-            double arrivesLater = paths.ArrivalOffsetSeconds(launch);
+            double arrivesLater = OffsetSeconds(launch) + paths.FlightTimeChangeSeconds(launch);
             // What is lined up at the target has moved on by as much as this window arrives off its even step.
             GhostPlaybackLogic.ResolveSpanLoopHoldsAndSlack(
                 unit.SpanEndUT - unit.SpanStartUT, unit.CadenceSeconds, launch, unit.PhaseAnchorUT + arrivesLater,
@@ -106,8 +127,9 @@ namespace Parsek
                 unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds, unit.ArrivalJointSecondaryPeriodSeconds,
                 unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, out playedSpan,
                 out double wait, unit.ArrivalTurnSource);
-            double flownOn = wait > 0.0 && unit.ArrivalTurnSource != null
-                && unit.ArrivalTurnSource.ArrivesLaterSeconds(launch) > 0.0 ? wait : 0.0;
+            bool fliesOn = wait > 0.0 && unit.ArrivalTurnSource != null
+                && unit.ArrivalTurnSource.ArrivesLaterSeconds(launch) > 0.0, inOrbit = fliesOn && !double.IsNaN(unit.OrbitWaitUT);
+            double flownOn = fliesOn && !inOrbit ? wait : 0.0;
             double early = EarlySeconds(launch);
             return new Run
             {
@@ -115,6 +137,7 @@ namespace Parsek
                 EarlySeconds = early,
                 LaterSeconds = paths.FlightTimeChangeSeconds(launch) + flownOn,
                 WaitSeconds = wait - flownOn,
+                WaitsInOrbit = inOrbit,
             };
         }
 
@@ -122,12 +145,23 @@ namespace Parsek
         /// target; negative when it is there earlier.</summary>
         internal double ArrivesLaterSeconds(long launch) => launch < 0 ? 0.0 : RunOf(launch, out _).LaterSeconds;
 
+        /// <summary>How long the ship of launch <paramref name="launch"/> goes on round its orbit at the target
+        /// until it leaves it (<see cref="GhostPlaybackLogic.LoopUnit.OrbitWaitUT"/>); 0 where it does not.</summary>
+        internal double OrbitWaitSeconds(long launch)
+        {
+            if (launch < 0)
+                return 0.0;
+            Run run = RunOf(launch, out _);
+            return run.WaitsInOrbit ? run.WaitSeconds : 0.0;
+        }
+
         /// <summary>How much longer than recorded launch <paramref name="launch"/> takes to what it does at the
-        /// target: the longer (or shorter) flight, and the wait there.</summary>
-        internal double AtTargetLaterSeconds(long launch)
+        /// target at <paramref name="recordedUT"/>: the longer (or shorter) flight, and the wait there once it is
+        /// behind the ship.</summary>
+        internal double AtTargetLaterSeconds(long launch, double recordedUT)
         {
             Run run = RunOf(launch, out _);
-            return run.LaterSeconds + run.WaitSeconds;
+            return run.LaterSeconds + (recordedUT >= unit.ArrivalHoldAtUT || !run.WaitsInOrbit ? run.WaitSeconds : 0.0);
         }
 
         /// <summary>The loop frame at <paramref name="ut"/>.</summary>
@@ -154,6 +188,10 @@ namespace Parsek
             if (arrived)
                 phase = Math.Max(arrival, phase - run.LaterSeconds);
             double holdAt = GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - start;
+            double inOrbitUT = start, further = 0.0;
+            if (run.WaitsInOrbit && GhostPlaybackLogic.TryFlyThroughArrivalHold(
+                phase, holdAt, run.WaitSeconds, unit.ArrivalHoldAtUT, unit.ArrivalTurnSource, launch, ref inOrbitUT, ref further))
+                return new GhostPlaybackLogic.SpanLoopFrame(true, inOrbitUT, launch, false, false, start, 0, further);
             phase = GhostPlaybackLogic.ApplyArrivalHoldToPhase(phase, holdAt, run.WaitSeconds);
             double loopUT = GhostPlaybackLogic.RecordedUTPastArrivalHold(
                 phase, holdAt, run.WaitSeconds, unit.ArrivalHoldAtUT, start, unit.LoiterCuts);

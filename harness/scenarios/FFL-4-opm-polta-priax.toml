@@ -5,9 +5,9 @@ id = "FFL-4-opm-polta-priax"
 # AUTHORED 2026-12-24, LIVE-PROVEN
 # the same day: `2026-12-24_0723` PASS (PR #3649 at 9fbd7a2d4d).
 #
-# RULES (docs/dev/route-and-loop-rules.md): moon to moon round one planet: the launch waits until both moons are
-# back at their recorded places. Polta and Priax share one orbit, 60 degrees apart, so they are always in
-# step and every turn of theirs is a launch. FLY IT FIRST of the Outer Planets lanes: it reads the numbers.
+# RULES (docs/dev/route-and-loop-rules.md): moon to moon round one planet: the path is turned to where the
+# two moons are. Polta and Priax share one orbit, 60 degrees apart, so they always stand to each other as recorded and
+# any time is a launch time (until 2026-12-24 it waited for a whole turn of theirs, 146,034 s). FLY IT FIRST of the Outer Planets lanes: it reads the numbers.
 #
 # THE FLIGHT IS MADE UP. `polta-priax` of `OuterPlanetsFlights`: from an orbit of Polta to one of Priax, 3 rows (it leaves too low and too fast for an orbit, which is a row of its own).
 # The preset `forged-opm-polta-priax` (`LoopRules/ForgedSave.cs`) writes it into `gloops-airshow` through the product's own
@@ -21,14 +21,13 @@ id = "FFL-4-opm-polta-priax"
 #
 # WHAT IT PROVES:
 #   1. The bodies of the install have the radius, gravity, sphere, orbit and spin the made-up flights were
-#      computed with (Urlum, Polta, Priax; Wal and Tal for FFL-6; Neidon and Thatmo for FFL-5).
-#   2. The launch is locked to the moons (`tidal-collapse`: two locked moons on one orbit are one period).
-#   3. The edges of both moons have no step on launches 0, 1 and 2 (146,034.2 s apart).
+#      computed with (Urlum, Polta, Priax; Wal and Tal for FFL-6; Neidon and Thatmo for FFL-5;
+#      Tekto for OPM-2, Sarnus for OPM-3).
+#   2. The path is turned to the moons at any time: a loop leaves as soon as the last ship has arrived.
+#   3. The edges of both moons have no step on launches 0, 1 and 2.
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
-# crossings must stay clean.
 # A RED MEANS: on a `body:` line, the table is wrong, not the replay; with those green, a crossing that jumps
-# is a moon off its place, and a missing `PhaseLock APPLIED` a launch that waits for nothing.
+# is a moon off its place, and a missing `turns to` a path that is not turned.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: OPM-1 replays three orbiters and crosses no edge.
@@ -39,7 +38,7 @@ id = "FFL-4-opm-polta-priax"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "A made-up flight (preset forged-opm-polta-priax) from Polta to Priax, two moons of Urlum of the Outer Planets Mod, looped for three launches running: no step at either edge. It also holds the numbers of seven bodies of the install to the table the made-up flights are computed with."
+description = "A made-up flight (preset forged-opm-polta-priax) from Polta to Priax, two moons of Urlum of the Outer Planets Mod, looped for three launches running: no step at either edge. It also holds the numbers of nine bodies of the install to the table the made-up flights are computed with."
 instanceProfile = "modded-planets"
 tags = ["FFL-4", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "moon-to-moon", "seam-census", "map-render", "ingame-batch", "flown"]
 
@@ -126,6 +125,8 @@ required = [
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Thatmo index=[0-9]+ parent=Neidon radius=286000 atmosphereDepth=35000 soi=5709379\\.0[0-9]* mu=1860975[0-9]{5}(?:\\.[0-9]+)? rotationPeriod=306442\\.6[0-9]* sma=32300895\\b",
   # Tekto's number too: OPM-2's save stands two stations there, and a save names a body by its number.
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Tekto index=21 parent=Sarnus radius=280000 atmosphereDepth=95000 soi=8637005\\.1[0-9]* mu=1924409[0-9]{5}(?:\\.[0-9]+)? rotationPeriod=666154\\.4[0-9]* sma=97355304\\b",
+  # Sarnus the same, for OPM-3's station.
+  "OuterPlanetsReplay \\(FLIGHT\\) body: name=Sarnus index=17 parent=Sun radius=5300000 atmosphereDepth=580000 soi=2740126[0-9]{3}(?:\\.[0-9]+)? mu=8208970[0-9]{7}(?:\\.[0-9]+)? rotationPeriod=28500 sma=125798522368\\b",
   "OuterPlanetsReplay \\(FLIGHT\\) bodies PASS: bodies=[0-9]+ checked=3",
   # Its second cell looks for another preset's recordings and skips.
   "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OuterPlanetsReplay scene=FLIGHT",
@@ -133,7 +134,7 @@ required = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "PhaseLock APPLIED: mission='[^']*' tree=e454509a6d6238cb835df7eab8b2acb8 [^\\r\\n]* method=tidal-collapse [^\\r\\n]* zeroDrift=no",
+  "turns to Polta and Priax round Urlum: \\[every=",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Polta to=Urlum verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Urlum to=Priax verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Polta to=Urlum verdict=clean ",

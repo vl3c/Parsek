@@ -119,7 +119,7 @@ namespace Parsek.MapRender
 
         /// <summary>
         /// <paramref name="s"/> on its loop's own clock where that clock stands while the ship flies on to
-        /// its target (<see cref="GhostPlaybackLogic.TryGetAimedArrivalHold"/>): the head is where the clock
+        /// its target (<see cref="GhostPlaybackLogic.TryGetHoldFlownOnTo"/>) or circles: the head is where the clock
         /// stands and the rest is the lead. A map vessel's offset leaves the lead out, so the head read from
         /// it runs on past the arrival for the whole stand and falls back after it, as a restart would.
         /// Every other launch is unchanged. Pure.
@@ -127,15 +127,12 @@ namespace Parsek.MapRender
         internal static Sample OnStandingClock(Sample s, in GhostPlaybackLogic.LoopUnit unit, double liveUT)
         {
             double later = GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, liveUT, unit.AimedArrivalUT);
-            if (later < 0.0)
-            {
-                s.ArrivesEarlierSeconds = -later;
+            s.ArrivesEarlierSeconds = Math.Max(0.0, -later);
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _)
+                || !(later > 0.0 || GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, liveUT, unit.OrbitWaitUT) > 0.0
+                    || GhostPlaybackLogic.CirclesNow(unit, liveUT, loopUT) || GhostPlaybackLogic.TryGetSecondWait(unit, liveUT, out _)))
                 return s;
-            }
-            if (!GhostPlaybackLogic.TryGetAimedArrivalHold(unit, liveUT, out _)
-                || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _))
-                return s;
-            s.ArrivesLater = true;
+            s.ArrivesLater = later > 0.0;
             s.LeadSeconds = s.HeadUT + s.LeadSeconds - loopUT;
             s.HeadUT = loopUT;
             return s;
@@ -524,7 +521,8 @@ namespace Parsek.MapRender
 
         // Read on the frame the change is drawn on, a step in the ship's speed at the edge (an aimed coast has
         // one) counts as a gap that grows with the time since: what is no jump at the instant one drawn orbit
-        // hands over to the other is none. A clock that stood between the two frames leaves no such instant.
+        // hands over to the other is none. A clock that stood between the two frames leaves no such instant: one of
+        // them then has a lead. A launch that arrives later has none at the edge it leaves by, only never quite 0.
         private Crossing MeasureReaimed(GhostTrack st, in Sample s, int change)
         {
             if (IsReadAtMoonEdge(st.Drawn, s, st.Legs[change].startUT))
@@ -532,7 +530,7 @@ namespace Parsek.MapRender
             Crossing c = Measure(st, st.Drawn, s, change, s.HeadUT, atSeam: false);
             if (c.Verdict != VerdictJump || !st.Drawn.Seed.HasValue || !s.Seed.HasValue
                 || Math.Abs(st.Drawn.Shift - s.Shift) > 1.0
-                || s.ArrivesLater || s.LeadSeconds != 0.0 || st.Drawn.LeadSeconds != 0.0
+                || Math.Abs(s.LeadSeconds) > 1.0 || Math.Abs(st.Drawn.LeadSeconds) > 1.0
                 || Math.Abs(st.Drawn.Seed.Value.endUT - s.Seed.Value.startUT) > TrajectoryMath.EdgeHoleSeconds)
                 return c;
             Crossing there = Measure(st, st.Drawn, s, change, s.Seed.Value.startUT, atSeam: true);

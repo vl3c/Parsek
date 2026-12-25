@@ -4,14 +4,19 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>
-    /// A recorded flight between one planet and one of its own moons, read for
-    /// <see cref="MoonTurn"/>: which two bodies, and when the flight passes from one to the other.
+    /// A recorded flight between one planet and one or more of its own moons, read for
+    /// <see cref="MoonTurn"/>: which bodies, and when the flight passes from one to the other.
     /// Everything the loop draws counts, the dropped stages too. Pure.
     /// </summary>
     internal struct MoonTrip
     {
         public string PlanetName;
+        /// <summary>The moon it visits, the first one of several (<see cref="Moons"/>).</summary>
         public string MoonName;
+        /// <summary>Every moon it visits, in the order it comes to them; null for a trip read near one moon.</summary>
+        public string[] Moons;
+        /// <summary>The bodies among them whose ground the flight touches; null as above.</summary>
+        public HashSet<string> Touched;
         /// <summary>Some of the flight is on the body's ground, in its air or low over it: that part
         /// has to stay over the same ground.</summary>
         public bool TouchesPlanet;
@@ -22,15 +27,49 @@ namespace Parsek
         /// <summary>The same instants, ship by ship.</summary>
         public Crossing[] ShipCrossings;
 
+        public bool VisitsSeveralMoons => Moons != null && Moons.Length > 1;
+
         /// <summary>The last of <see cref="CrossingUTs"/>: time may be left out of the flight only
         /// after it, when no turn has to fit the moon any more.</summary>
         public double LastCrossingUT => CrossingUTs[CrossingUTs.Length - 1];
+
+        /// <summary>When the first ship is on its way home, after the last one came to the moon; not a number when
+        /// none comes back.</summary>
+        public double HomeUT
+        {
+            get
+            {
+                double home = double.NaN;
+                for (int i = ShipCrossings.Length - 1; i >= 0 && ShipCrossings[i].To == PlanetName; i--)
+                    home = ShipCrossings[i].UT;
+                return home;
+            }
+        }
+
+        /// <summary>The body the flight is at, by its first ship there and its first ship back. Pure.</summary>
+        internal string BodyAt(double ut)
+        {
+            if (!VisitsSeveralMoons)
+                return ut < CrossingUTs[0] ? (ShipCrossings[0].To == MoonName ? PlanetName : MoonName) : ut >= HomeUT ? PlanetName : MoonName;
+            string at = ShipCrossings[0].To == PlanetName ? MoonName : PlanetName;
+            for (int i = 0; i < ShipCrossings.Length && ShipCrossings[i].UT <= ut; i++)
+                at = ShipCrossings[i].To;
+            return at;
+        }
 
         /// <summary>A ship passes the edge of the moon's space.</summary>
         internal struct Crossing
         {
             public uint Ship;
             public double UT;
+            /// <summary>The body it comes from; null when the recording does not say.</summary>
+            public string From;
+            /// <summary>The body whose space it comes into.</summary>
+            public string To;
+
+            /// <summary>The moon whose edge it is; null for a ship first seen at the planet, whose moon only a
+            /// flight to one moon tells.</summary>
+            public string MoonOf(string planet) => string.Equals(To, planet, StringComparison.Ordinal) ? From : To;
         }
 
         /// <summary>A recording the flight draws, and the part of it that is drawn.</summary>
@@ -59,7 +98,7 @@ namespace Parsek
         /// <summary>
         /// Reads the flight the loop draws as <paramref name="pieces"/>, which has to stay over the ground of
         /// <paramref name="touched"/>. False with <paramref name="reason"/> when it is not one between a planet
-        /// and its moon.
+        /// and its moons.
         /// </summary>
         internal static bool TryRead(
             IReadOnlyList<Piece> pieces, HashSet<string> touched, IBodyInfo bodyInfo,
@@ -78,9 +117,9 @@ namespace Parsek
             var bodies = new HashSet<string>(touched, StringComparer.Ordinal);
             for (int i = 0; i < stretches.Count; i++)
                 bodies.Add(stretches[i].Body);
-            if (bodies.Count != 2)
+            if (bodies.Count < 2)
             {
-                reason = "the flight is not between two bodies";
+                reason = "the flight stays at one body";
                 return false;
             }
             AddCrossingsBetweenRecordings(stretches, crossings);
@@ -95,19 +134,45 @@ namespace Parsek
                 reason = "the recording holds no coast";
                 return false;
             }
-            var two = new string[2];
-            bodies.CopyTo(two);
-            int moon = IsParent(two[1], two[0], bodyInfo) ? 0 : 1;
-            if (moon == 1 && !IsParent(two[0], two[1], bodyInfo))
+            string planet = PlanetOf(bodies, bodyInfo);
+            if (planet == null)
             {
-                reason = "the flight is not between a planet and its own moon";
+                reason = "the flight is not between a planet and its own moons";
                 return false;
             }
-            trip.MoonName = two[moon];
-            trip.PlanetName = two[1 - moon];
+            crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
+            var moons = new List<string>();
+            foreach (Crossing crossing in crossings)
+            {
+                string moon = crossing.MoonOf(planet);
+                if (moon == null && bodies.Count > 2)
+                {
+                    reason = "a ship comes from nobody knows which moon";
+                    return false;
+                }
+                if (moon != null && crossing.From != null && !string.Equals(crossing.From, planet, StringComparison.Ordinal)
+                    && !string.Equals(crossing.To, planet, StringComparison.Ordinal))
+                {
+                    reason = "the recording jumps from one moon to another";
+                    return false;
+                }
+                if (moon != null && !moons.Contains(moon))
+                    moons.Add(moon);
+            }
+            foreach (string body in bodies)
+                if (bodies.Count == 2 && moons.Count == 0 && !string.Equals(body, planet, StringComparison.Ordinal))
+                    moons.Add(body);
+            if (moons.Count != bodies.Count - 1)
+            {
+                reason = "the flight reaches a moon that nobody is seen to fly to";
+                return false;
+            }
+            trip.PlanetName = planet;
+            trip.Moons = moons.ToArray();
+            trip.MoonName = trip.Moons[0];
+            trip.Touched = touched;
             trip.TouchesPlanet = touched.Contains(trip.PlanetName);
             trip.TouchesMoon = touched.Contains(trip.MoonName);
-            crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
             trip.ShipCrossings = crossings.ToArray();
             trip.CrossingUTs = Distinct(crossings);
             reason = null;
@@ -136,6 +201,20 @@ namespace Parsek
             {
                 PlanetName = planet, MoonName = moon, ShipCrossings = crossings.ToArray(), CrossingUTs = Distinct(crossings),
             };
+        }
+
+        // The body all the others go round; null when there is none.
+        private static string PlanetOf(HashSet<string> bodies, IBodyInfo bodyInfo)
+        {
+            foreach (string planet in bodies)
+            {
+                bool all = true;
+                foreach (string moon in bodies)
+                    all &= ReferenceEquals(moon, planet) || IsParent(planet, moon, bodyInfo);
+                if (all)
+                    return planet;
+            }
+            return null;
         }
 
         private static bool IsParent(string planet, string moon, IBodyInfo bodyInfo)
@@ -182,7 +261,7 @@ namespace Parsek
                     continue;
                 }
                 if (last >= first)
-                    crossings.Add(new Crossing { Ship = next.Ship, UT = next.StartUT });
+                    crossings.Add(new Crossing { Ship = next.Ship, UT = next.StartUT, From = into[last].Body, To = next.Body });
                 into.Add(next);
             }
         }
@@ -237,7 +316,10 @@ namespace Parsek
                 if (before >= 0
                     ? !string.Equals(stretches[before].Body, at.Body, StringComparison.Ordinal)
                     : !joins)
-                    crossings.Add(new Crossing { Ship = at.Ship, UT = at.StartUT });
+                    crossings.Add(new Crossing
+                    {
+                        Ship = at.Ship, UT = at.StartUT, From = before >= 0 ? stretches[before].Body : null, To = at.Body,
+                    });
             }
         }
 

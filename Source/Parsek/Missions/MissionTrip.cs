@@ -59,7 +59,12 @@ namespace Parsek
         /// <summary>The last recorded undock, also when the drawn part ends before it; NaN when the
         /// recording ends docked.</summary>
         public double UndockUT = double.NaN;
+        /// <summary>Every recorded undock, in order: a ship that comes back to the station it left last is at one
+        /// stop.</summary>
+        public List<double> UndockUTs = new List<double>();
         public int Docks = 1;
+        /// <summary>Each undock of the stop with the next dock, for a ship that flew off and came back.</summary>
+        public readonly List<KeyValuePair<double, double>> Away = new List<KeyValuePair<double, double>>();
         public bool OnGround;
     }
 
@@ -81,6 +86,8 @@ namespace Parsek
         /// <summary>The dock with the start station when the drawn part flies up to it first
         /// (<see cref="FromFirstStation"/>); NaN when it begins there.</summary>
         public double StartDockUT = double.NaN;
+        /// <summary>How often it docked there in a row before that undock; 1 when the drawn part begins there.</summary>
+        public int StartDocks = 1;
         /// <summary>The recorded undock from the start station, NaN when it never undocks.</summary>
         public double StartUndockUT = double.NaN;
         public readonly List<MissionTripStop> Stops = new List<MissionTripStop>();
@@ -103,14 +110,28 @@ namespace Parsek
             }
         }
 
-        /// <summary>The first dock back at the start station after the destination, NaN without
-        /// one.</summary>
+        /// <summary>The first stop after the destination that is not just the way back a run ends with: a
+        /// third station, or the start station when the run docks elsewhere after it. -1 without one, and
+        /// when the ship lands or calls at a base there.</summary>
+        public int WayOnIndex
+        {
+            get
+            {
+                int on = DestinationIndex + 1;
+                if (DestinationIndex < 0 || on >= Stops.Count || Stops[on].OnGround)
+                    return -1;
+                return NextStationIndex >= 0 || Stops.FindIndex(on + 1, s => !s.OnGround) >= 0 ? on : -1;
+            }
+        }
+
+        /// <summary>The first dock back at the start station after the destination, or on a flight that
+        /// docks with no other station in space; NaN without one.</summary>
         public double ReturnDockUT
         {
             get
             {
                 int d = DestinationIndex;
-                if (d < 0 || StartStation == null)
+                if (StartStation == null)
                     return double.NaN;
                 for (int i = d + 1; i < Stops.Count; i++)
                     if (!Stops[i].OnGround && ReferenceEquals(Stops[i].Station, StartStation))
@@ -125,9 +146,16 @@ namespace Parsek
         /// a flight that begins docked stands for it too (<see cref="StartDockUT"/> tells them apart). Itself
         /// for every other start, for a first station on the ground and for one it never leaves. Pure.
         /// </summary>
-        internal MissionTrip FromFirstStation()
+        internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space ? LeavingTheFirstStation() : this;
+
+        /// <summary>The same for a flight that goes up from the ground to its first station: the flight on from there
+        /// begins at that station. Itself for every other start. Pure.</summary>
+        internal MissionTrip FromFirstStationAboveTheGround()
+            => Start == MissionTripStart.Ground ? LeavingTheFirstStation() : this;
+
+        private MissionTrip LeavingTheFirstStation()
         {
-            if (Start != MissionTripStart.Space || Stops.Count == 0 || Stops[0].OnGround || double.IsNaN(Stops[0].UndockUT))
+            if (Stops.Count == 0 || Stops[0].OnGround || double.IsNaN(Stops[0].UndockUT))
                 return this;
             MissionTripStop first = Stops[0];
             var trip = new MissionTrip
@@ -137,6 +165,7 @@ namespace Parsek
                 StartStationPid = first.StationPid,
                 StartStationGuid = first.StationGuid,
                 StartDockUT = first.DockUT,
+                StartDocks = first.Docks,
                 StartUndockUT = first.UndockUT,
                 Problem = Problem,
             };
@@ -169,9 +198,16 @@ namespace Parsek
         /// <summary>The third station the ship flies on to and the first dock with it.</summary>
         internal StationLockFocus NextFocus => FocusOfStop(NextStationIndex);
 
+        /// <summary>The stop at <see cref="WayOnIndex"/>.</summary>
+        internal StationLockFocus WayOnFocus => FocusOfStop(WayOnIndex);
+
         /// <summary>The start station again at the return dock; unset when the trip has none.</summary>
         internal StationLockFocus ReturnFocus => StartFocus.IsSet
             ? FocusOf(StartStationPid, StartStationGuid, ReturnDockUT) : StationLockFocus.None;
+
+        /// <summary>The station the reading of the flight is held to: the destination, or on a flight that docks
+        /// with no other than the one it left, that one at the return dock.</summary>
+        internal StationLockFocus LockFocus => DestinationIndex >= 0 ? DestinationFocus : ReturnFocus;
 
         /// <summary>The station in space whose stop begins with the dock at
         /// <paramref name="dockUT"/>; unset without one.</summary>
@@ -233,6 +269,7 @@ namespace Parsek
                 StartStationGuid = StartStationGuid,
                 StartOnGround = StartOnGround,
                 StartDockUT = StartDockUT,
+                StartDocks = StartDocks,
                 StartUndockUT = StartUndockUT,
                 Problem = Problem,
             };
@@ -244,16 +281,19 @@ namespace Parsek
             foreach (MissionTripStop stop in Stops)
             {
                 MissionTripStop at = known.StopAt(stop.DockUT) ?? stop;
-                trip.Stops.Add(new MissionTripStop
+                var copy = new MissionTripStop
                 {
                     Station = stop.Station,
                     StationPid = at.StationPid,
                     StationGuid = at.StationGuid,
                     DockUT = stop.DockUT,
                     UndockUT = stop.UndockUT,
+                    UndockUTs = stop.UndockUTs,
                     Docks = stop.Docks,
                     OnGround = stop.OnGround,
-                });
+                };
+                copy.Away.AddRange(stop.Away);
+                trip.Stops.Add(copy);
             }
             return trip;
         }

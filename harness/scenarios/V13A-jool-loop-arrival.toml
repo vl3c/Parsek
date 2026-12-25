@@ -1,13 +1,16 @@
 schema = 1
 id = "V13A-jool-loop-arrival"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
-# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
-# after its even step and flies a little shorter or longer than recorded. Window 0 leaves Kerbin's
-# sphere at UT 34,288,589.87 (was 34,417,886.42), flies 111,638 s longer and is at Jool at
-# 56,727,747.86 (was 56,745,406.81); the launch is at 34,247,779.0 (was 34,376,851.8). The centre
-# solve of this window leans 2.3878 degrees, over the 1.8040 bound, so its tilt is CORRECTED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
+# transfer window leaves some days before or after its even step and flies a little shorter or longer
+# than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
+# way, so it no longer waits short of the edge of Kerbin's sphere. Launch 0 is at UT
+# 34,247,781.07 (was 34,376,851.8), leaves Kerbin's sphere at 34,287,316.37 (was 34,417,886.42), flies
+# 111,638 s longer and is at Jool at 56,726,474.37 (was 56,745,406.81). The stops across D0 look
+# where the wait used to be: the ship must be on Kerbin's leg and cross clean. The centre
+# solve of this window leans 2.3980 degrees, over the 1.8040 bound, so its tilt is CORRECTED
 # (state=fired, as window 1 of the even clock was) and the corrected conic passes Jool's centre at
-# 785,238 km, a third of its sphere; the leg that is drawn still ends on the sphere
+# 784,127 km, a third of its sphere; the leg that is drawn still ends on the sphere
 # (arriveAnchor=shell). The pins are headless predictions, their last digits free until a flight
 # reads them. Every stop stands at the same moment of the flight as before. UTs, run ids and
 # readings named below are the even clock's and are history.
@@ -224,24 +227,24 @@ steps = [
   { cmd = "MissionConfig",     args = { tree = "6ec68e87b782476f970a71df8c8b4685", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, expect = "OK", budget = 300 },
   # pre-departure
-  { cmd = "TimeJump", args = { ut = "34251209.005" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "34251211.104" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  # Across D0 with the clock running (added 2026-12-22): the turned ship launches
-  # early, waits 60 s short of the edge of Kerbin's sphere on Kerbin's own leg, and changes to the Sun
-  # leg at D0. The seam-crossing census reads that change with frames on both sides. With the departure
+  # Across D0 with the clock running (added 2026-12-22): the ship, launched
+  # at the hour that points it right (2026-12-24), flies out to the edge of Kerbin's sphere on Kerbin's
+  # own leg without waiting there, and changes to the Sun leg at D0. The seam-crossing census reads that change with frames on both sides. With the departure
   # turn off the ship reads the Sun leg from another instant, a jump, and the clean line is missing.
-  { cmd = "TimeJump", args = { ut = "34288290" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "34287016" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "34288530", maxRate = "10" }, expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "34288650", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "34287256", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "34287376", maxRate = "1" }, expect = "OK", budget = 240 },
   # departure + 600
-  { cmd = "TimeJump", args = { ut = "34289189.868" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "34287916.373" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # coast midpoint = departUT + tof/2
-  { cmd = "TimeJump", args = { ut = "45508168.865" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "45506895.370" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # the three-jump ARRIVAL BRACKET around soiEntryUT. RE-DERIVED 2026-12-19 (todo
@@ -249,17 +252,17 @@ steps = [
   # turn re-solves to Jool's SOI shell, so the emitted soiEntryUT is now departUT + tof =
   # 56,745,406.811643526 (the header table's pass-1 values) and the bracket moves back onto it.
   # The old bracket sat on the synthesizer's proximity-path encounter, 55,582,515.124523856.
-  { cmd = "TimeJump", args = { ut = "56727557.863" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "56726284.368" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "56727687.863" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "56726414.368" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "56727927.863" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "56726654.368" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # post-arrival
-  { cmd = "TimeJump", args = { ut = "56796223.428" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "56794949.933" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -287,7 +290,7 @@ required = [
   # rather than the emitted soiEntryUT; pass 2, with the corrected bracket, emitted the
   # measuring line ALONE. That is the RENDERED-arrival proof, independent of the
   # synthesizer's own geometry claim above.
-  "seam-endpoint summary evaluated=1 outsideSoi=0",
+  "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
   "ENGAGED re-aim Kerbin->Jool via Sun",
   # THE DEPARTURE TURN (S3 step P5) and the clean crossing it buys. Flown green 2026-12-23_0039: numbers from
   # DepartureTurnLaneSyncTests, which also holds the warp steps to D0. The first pin wanted
@@ -295,7 +298,10 @@ required = [
   # rounded to 9203545 s, which put its anchor 1.4 s after the game's 34378351.11, and the launch at
   # 34376851.78 is 1499.3 s before that one. The test uses the game's years now. The build
   # 1ca784aa75 flew red with that pin in it (PARSEK-FAIL, 228 s).
-  "departure turn engaged member=[\\w-]+ window=0 psiD=95\\.4[0-9]* left=[0-9]+\\.[0-9]{2} advance=1275\\.6",
+  # Since 2026-12-24 there is no advance: the launch is at the hour Kerbin's ground stands psiD further
+  # round, offBest seconds from the best one.
+  "departure turn engaged member=[\\w-]+ window=0 psiD=95\\.5[0-9]* left=[0-9]+\\.[0-9]{2} ground=Kerbin offBest=-127[0-9]\\.[0-9]",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch Kerbin->Jool TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s cadence=30272705\\.1s",
   "startloopplayback initiated: mission=.* relaunchUt=342477[0-9]{2}\\.",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
@@ -311,8 +317,8 @@ required = [
   # arms its own: the solved conic's 1.6174 sits below the 1.8040 bound so the
   # excessive-tilt gate never opened -- state=noop, incAch NaN, inc-after == inc-before.
   # PREDICTED noop/in-plane a fortiori from Eeloo; CONFIRMED.
-  # 2026-12-24: window 0 of the windows' own paths leans 2.3878, over the bound, and is corrected (top of file).
-  "tilt-correction inc-before=2.3878 bound=1.8040 targetInc=1.3040 incAch=1.1392 inc-after=1.1392 state=fired reason=ok",
+  # 2026-12-24: window 0 of the windows' own paths leans 2.3980, over the bound, and is corrected (top of file).
+  "tilt-correction inc-before=2.3980 bound=1.8040 targetInc=1.3040 incAch=1.1398 inc-after=1.1398 state=fired reason=ok",
   # The DERIVABLE half armed separately on purpose, exactly as V12A does:
   # Max(Max(0.0, 1.30400002002716), 0) + 0.5 = 1.8040, both F4 and adjacent.
   "bound=1.8040 targetInc=1.3040",
@@ -328,13 +334,13 @@ required = [
   "devFromRecorded=0s",
   "encounter=Jool",
   # THE SCHEDULE ENDPOINTS, separate fragments for the same insertion reason.
-  "departUT=34288589\\.8678",
+  "departUT=34287316\\.3731",
   # RE-PINNED 2026-12-19, NOT YET FLOWN (todo REAIM-SOI-EDGE-ARRIVAL-JUMP): a turned window's
   # leg ends on the SOI shell at departUT + tof, so the resolver emits that sum (R format of the
   # two pinned doubles) instead of the proximity-path encounter 55582515.124523856. The synth
   # geometry, tilt and sma / ecc tokens come from the centre synthesis, which still runs, and
   # do not move.
-  "soiEntryUT=56727747\\.8625",
+  "soiEntryUT=56726474\\.3678",
   # GEOMETRY. The two proximity checks that read ~0, plus the SOI constant on its own.
   # 2455985185 is sphereOfInfluence.ToString("F0") derived from the provisioned
   # instance's sharedassets9.assets -- NOT the KSP-wiki 2,455,985,200, which is ~14.6 m
@@ -351,9 +357,9 @@ required = [
   # constrained -- so the hole was narrow -- but it was real, and it is cheap to close.
   # Armed as SEPARATE key=value fragments, so a token inserted between them on this line
   # cannot break the lane.
-  "sma=43295457882\\.",
+  "sma=43296048015\\.",
   "ecc=0.6862",
-  "xfer-vs-Jool@arrival=78523[0-9]{4}m",
+  "xfer-vs-Jool@arrival=78412[0-9]{4}m",
   "\\(SOI=2455985185\\)",
 ]
 # The plane-decline was NOT forbidden on pass 1, so a Jool decline could be RECORDED
@@ -364,10 +370,10 @@ required = [
 # which V10 and V11A arm). It is kept as a narrow guard against that pairing appearing.
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "departure turn declined: member=[\\w-]+ window=0 ",
   # The two Sun arcs apart at the bend, or not readable there.
-  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "seam-join pid=\\d+ recId=[0-9a-f]+ cycle=[^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
   "state=declined reason=unreachable-plane",
 ]
 

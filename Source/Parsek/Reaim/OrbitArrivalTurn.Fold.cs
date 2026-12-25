@@ -74,7 +74,7 @@ namespace Parsek.Reaim
             one.MidDeg = 0.0;
             one.FoldUT = double.NaN;
             one.DepartDeg = LatitudeGap(v1Drawn - i.LaunchVelocity, i.ExitVel);
-            one.ArriveDeg = LatitudeGap(v2Drawn - i.TargetVel, i.EntryVel);
+            one.ArriveDeg = LatitudeGap(v2Drawn - i.TargetVel, EntryVelAt(i, one.PsiDeg));
 
             one.PlaneReason = KeepOneArcReason(i.Fold, one);
             if (one.PlaneReason != null)
@@ -143,6 +143,12 @@ namespace Parsek.Reaim
             return worst;
         }
 
+        // The recorded arrival's velocity after its turn, for its latitude alone: a turn about the pole keeps that, so
+        // it is left out there.
+        private static Vector3d EntryVelAt(in ShellInputs i, double psiDeg)
+            => i.ArrivalAxis == Vector3d.zero || double.IsNaN(psiDeg)
+                ? i.EntryVel : RotateAbout(i.ArrivalAxis, i.EntryVel, psiDeg);
+
         internal static double LatitudeGap(Vector3d vinf, Vector3d recorded)
         {
             return TryBearing(vinf, out _, out double a) && TryBearing(recorded, out _, out double b)
@@ -159,10 +165,13 @@ namespace Parsek.Reaim
             f = one;
             double latestFold = i.LatestFoldSeconds ?? double.PositiveInfinity;
             Vector3d sweepNormal = Vector3d.Cross(i.R1, i.LaunchVelocity) * (i.Prograde ? 1.0 : -1.0);
-            if (!TryBearing(i.EntryVel, out double entryVelBearing, out double entryLatitude)
+            // About a tilted axis the way in stands higher or lower with each turn.
+            double entryLatitude = 0.0;
+            if (!TryBearing(i.ArrivalAxis, i.EntryVel, out double entryVelBearing, out _)
+                || !TryBearing(EntryVelAt(i, i.FixedPsiDeg ?? one.PsiDeg), out _, out entryLatitude)
                 || !BrokenPlaneTransfer.TryChooseHinge(i.Solver, i.Mu, i.R1, i.TargetPos, i.TofSeconds,
                     sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge, latestFold, i.MayLeave)
-                || !TryBearing(hinge.Legs.V2 - i.TargetVel, out double centreBearing, out double centreLat))
+                || !TryBearing(i.ArrivalAxis, hinge.Legs.V2 - i.TargetVel, out double centreBearing, out double centreLat))
             {
                 refusal = PlaneNoFold;
                 return false;
@@ -194,13 +203,13 @@ namespace Parsek.Reaim
             for (int pass = 0; pass < ShellPasses; pass++)
             {
                 psiBuilt = psi;
-                r2 = i.ToCentre ? i.TargetPos : i.TargetPos + RotateAboutPole(i.EntryPos, psiBuilt);
+                r2 = i.ToCentre ? i.TargetPos : i.TargetPos + RotateAbout(i.ArrivalAxis, i.EntryPos, psiBuilt);
                 psiDBuilt = psiD;
                 if (i.TurnDeparture)
                     r1 = i.R1 + RotateAboutPole(i.ExitPos, psiDBuilt);
                 if (!BrokenPlaneTransfer.TrySolve(i.Solver, i.Mu, r1, r2, i.TofSeconds, sweepNormal,
                         hinge.HingeDir, out legs, i.MayLeave)
-                    || !TryBearing(legs.V2 - i.TargetVel, out double b, out _))
+                    || !TryBearing(i.ArrivalAxis, legs.V2 - i.TargetVel, out double b, out _))
                 {
                     refusal = FoldGateReason(ReasonSolver);
                     return false;
@@ -285,7 +294,7 @@ namespace Parsek.Reaim
             f.HingeVelOut = legs.HingeVelOut;
             f.MidDeg = legs.BendDeg;
             f.DepartDeg = LatitudeGap(legs.V1 - i.LaunchVelocity, i.ExitVel);
-            f.ArriveDeg = LatitudeGap(legs.V2 - i.TargetVel, i.EntryVel);
+            f.ArriveDeg = LatitudeGap(legs.V2 - i.TargetVel, EntryVelAt(i, psiBuilt));
             refusal = null;
             return true;
         }
@@ -309,7 +318,7 @@ namespace Parsek.Reaim
             Vector3d vinf = v2 - i.TargetVel;
             double vinfMag = vinf.magnitude;
             return vinfMag > 0.0
-                ? Vector3d.Dot(RotateAboutPole(i.EntryPos, psiDeg) / i.EntryPos.magnitude, vinf / vinfMag)
+                ? Vector3d.Dot(RotateAbout(i.ArrivalAxis, i.EntryPos, psiDeg) / i.EntryPos.magnitude, vinf / vinfMag)
                 : double.NaN;
         }
 

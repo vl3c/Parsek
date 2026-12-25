@@ -202,7 +202,7 @@ namespace Parsek
             // index; markers must be looked up by the same index space. Converting
             // would mis-align the index -> recording mapping.
             // TODO(phase 6+): migrate ghostStates to recording-id keyed storage.
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null)
             {
                 LogMapMarkerSummary(summary);
@@ -443,7 +443,9 @@ namespace Parsek
                         // C1: do NOT skip the active descent-icon carrier (the in-window descent-set member) -
                         // its descent leg is the one drawn this frame, so its icon must ride it even though it is
                         // not the chain index-tip. -1 for non-descent units, so this is byte-identical there.
-                        && kvp.Key != descentIconCarrier)
+                        && kvp.Key != descentIconCarrier
+                        && !(committed[kvp.Key].ShipRowOf != null && GhostPlaybackLogic.IsDescentIconCarrierOfItsShip(
+                            committed, kvp.Key, currentUT, flight.Engine.CurrentLoopUnits)))
                     {
                         summary.ChainNonTip++;
                         decOutcome = MapRenderTrace.MarkerOutcome.SkippedChainNonTip;
@@ -768,6 +770,8 @@ namespace Parsek
                         // the leg's disappear is the polyline ownership flip, already a PolylineLegChange
                         // EVENT; emitting a Skipped here would burst over every inactive recording.
                         continue;
+                    if (GhostPlaybackLogic.IsIdleShipRow(rec, ri, committed, flight.Engine.CurrentLoopUnits))
+                        continue; // a ship that is not under way has no marker
                     // Review MINOR-1: if this chain already drew a LABELED marker via the pid-keyed
                     // walk (warp handoff: a sibling member still holds a live ghost state), skip -
                     // never two labeled markers for one chain. A chain whose live sibling showed only
@@ -942,7 +946,7 @@ namespace Parsek
             LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 recordingIndex, liveUT, headUT, committed, units, turnBackCache);
             return resolver.TryResolve(
-                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT, copyCycle), recordingIndex, headUT,
+                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT, copyCycle, headUT), recordingIndex, headUT,
                 GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units),
                 ref cachedIndex, out placement, turnBack,
                 GhostMapPresence.AimedOrbitAt(recordingIndex, rec, headUT, liveUT, units, copyCycle));
@@ -971,7 +975,7 @@ namespace Parsek
                 ? committed[recordingIndex]
                 : null;
             return resolver.TryResolve(
-                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT), recordingIndex, headUT,
+                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT, headUT: headUT), recordingIndex, headUT,
                 GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(recordingIndex, liveUT, headUT, units),
                 ref cachedIndex, out placement,
                 GhostPlaybackLogic.ResolveSampleLoopTurnBack(

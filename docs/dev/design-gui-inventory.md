@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-24, Camera Tools Continued in a watch (owner decision, todo
+CAMERA-TOOLS-IN-WATCH, `docs/dev/design-far-watch.md` 7.10): no new text. V while the mod films posts
+the existing `Camera: Free` / `Camera: Horizon Locked` of the view it gives back. The mod's own window
+is untouched.
+
 SURFACE CHANGE 2026-12-24, the cabin view in a watch (owner request, todo IVA-VIEW-IN-WATCH,
 `docs/dev/design-far-watch.md` 7.9): wording only. The same mode label and V message as for the
 hull cameras below also name a crewed cabin's view, `[IVA, Jebediah Kerman]` and
@@ -11,7 +16,7 @@ control; the cabin's own instruments are stock's 3D props.
 
 SURFACE CHANGE 2026-12-24, Trajectories in a watch (owner request, todo TRAJECTORIES-OFF-IN-WATCH,
 `docs/dev/mod-compatibility-notes.md` "Trajectories"): only with that mod. While a watch or a rewatch
-runs, the mod's own toolbar button is in stock's greyed state and its lines, window and navball marks
+runs, the mod's own toolbar button takes no click (same icon) and its lines, window and navball marks
 are hidden. Nothing drawn by Parsek, no text.
 
 SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,

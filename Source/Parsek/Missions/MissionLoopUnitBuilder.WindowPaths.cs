@@ -20,8 +20,11 @@ namespace Parsek
         {
             if (!launch.Reaim.HasValue || !launch.ReaimSchedule.HasValue || !launch.ReaimSchedule.Value.Valid)
                 return;
+            // Settled with the hours the ship leaves its ground at (EngageMoonTurn).
+            if (launch.ReaimSchedule.Value.MoonLaunch?.Ground != null && launch.Reaim.Value.MoonTurnEligible)
+                return;
             bool firstTurnsNow = false;
-            string decline = DecideWindowPaths(request, launch, out WindowPathTerms terms);
+            string decline = DecideWindowPaths(request, launch, launch.ReaimSchedule.Value, out WindowPathTerms terms);
             if (decline == null)
             {
                 ReaimWindowPlanner.ReaimWindowSchedule schedule = launch.ReaimSchedule.Value;
@@ -39,27 +42,37 @@ namespace Parsek
                 }
                 launch.Reaim = plan;
             }
+            LogWindowPaths(request, decline, launch.ReaimSchedule.Value.Paths, firstTurnsNow);
+        }
+
+        private static void LogWindowPaths(
+            in LaunchPlanRequest request, string decline, WindowPaths paths, bool firstTurnsNow = false)
+        {
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{request.Mission.Name}' " + (decline == null
                         ? "each window flies its own path near the recorded flight time: "
-                            + launch.ReaimSchedule.Value.Paths.DescribeRoom() + ", first " + launch.ReaimSchedule.Value.Paths.Describe(0)
+                            + paths.DescribeRoom() + ", first " + paths.Describe(0)
                             + (firstTurnsNow ? ", which leaves room before it: window 0 turns its departure too" : string.Empty)
                         : "every window flies the recorded flight time on the even step reason=" + decline));
         }
 
-        /// <summary>Why no window of the unit gets a path of its own; null when they do. Pure.</summary>
-        private static string DecideWindowPaths(in LaunchPlanRequest request, LaunchPlan launch, out WindowPathTerms terms)
+        /// <summary>Why no window of the unit gets a path of its own; null when they do. <paramref name="schedule"/> is the
+        /// unit's, for a start from the ground of a planet on the whole days of that ground. Pure.</summary>
+        private static string DecideWindowPaths(
+            in LaunchPlanRequest request, LaunchPlan launch, in ReaimWindowPlanner.ReaimWindowSchedule schedule,
+            out WindowPathTerms terms)
         {
             terms = default(WindowPathTerms);
             ReaimMissionPlan plan = launch.Reaim.Value;
-            ReaimWindowPlanner.ReaimWindowSchedule schedule = launch.ReaimSchedule.Value;
             IBodyInfo bodies = request.Bodies;
+            // The hour a launch from the ground goes to is up to half of this from the day of its path, either way.
+            GroundLaunch ground = plan.MoonTurnEligible ? schedule.MoonLaunch?.Ground : null;
             if (request.Settings.FollowsEarlierRules)
                 return DeclineEarlierRun;
             if (FliesEvenStepsForTesting)
                 return "test";
-            if (schedule.MoonLaunch != null)
+            if (schedule.MoonLaunch != null && ground == null)
                 return "starts-at-a-moon";
             if (plan.KeptLeg != null || plan.FlightRows != null || plan.DepartedFromHeliocentricPark)
                 return "stops-round-the-sun";
@@ -83,27 +96,30 @@ namespace Parsek
             bool spins = day > 0.0 && !double.IsInfinity(day);
             double fine = synodic / WindowPathSteps;
             // Where nothing waits an early launch out, only a whole day keeps the launch place where it was.
-            double step = !spins || launch.LaunchHold.Engaged || TurnsInPlace(plan) ? spins ? Math.Min(day, fine) : fine : day;
+            double step = !spins || launch.LaunchHold.Engaged || ground != null || TurnsInPlace(plan) ? spins ? Math.Min(day, fine) : fine : day;
             double shift = WindowPaths.MaxShiftWindows * synodic, longer = WindowPaths.NearTime * schedule.TofSeconds;
             double spare = cadence - PlayedSeconds(request, launch) - LongestArrivalWait(plan, launch)
-                - (spins && !TurnsInPlace(plan) ? day : 0.0);
+                - (plan.WaitsDockedAtItsStation ? (plan.MoonAim as OrbitWaitArrivalAim)?.LongestWaitSeconds ?? 0.0 : 0.0)
+                - (ground != null ? ground.SpreadSeconds : spins && !TurnsInPlace(plan) ? day : 0.0);
             double part = Math.Min(1.0, spare / (2.0 * shift + longer));
             if (!(part > 0.0) || !(shift * part >= step))
                 return "no-room";
-            double earlier = launch.PhaseAnchorUT - (spins && !TurnsInPlace(plan) ? day : 0.0) - request.LaunchNotBeforeUT;
+            double toBest = ground != null ? schedule.MoonLaunch.FirstWindowBestMinusFlownSeconds : 0.0;
+            double earlier = (ground != null ? schedule.PhaseAnchorUT + toBest - 0.5 * ground.SpreadSeconds
+                : launch.PhaseAnchorUT - (spins && !TurnsInPlace(plan) ? day : 0.0)) - request.LaunchNotBeforeUT;
             terms = new WindowPathTerms
             {
                 Launch = from, Target = to, RootMu = mu,
                 LaunchRadius = bodies.Radius(plan.LaunchBody), TargetRadius = bodies.Radius(plan.TargetBody),
                 RecordedDepartureUT = plan.RecordedDepartureUT, RecordedFlightSeconds = schedule.TofSeconds,
-                FirstDepartureUT = schedule.FirstDepartureUT, CadenceSeconds = schedule.CadenceSeconds, SynodicSeconds = synodic,
+                FirstDepartureUT = schedule.FirstDepartureUT + toBest, CadenceSeconds = schedule.CadenceSeconds, SynodicSeconds = synodic,
                 StepSeconds = step, MaxShiftSeconds = shift * part,
                 // The longer way of a dear window may take what the others leave.
                 MaxLaterSeconds = spare - 2.0 * shift * part,
                 MayLeave = plan.MayLeaveTheSun, MayBend = ReaimPlaybackResolver.MayTurnArrival(plan),
                 Side = ReaimPlaybackResolver.MayTurnArrival(plan) && plan.ArrivalLeg.bodyName == plan.TargetBody
                     ? ArrivalSide.Of(plan.ArrivalLeg, to.Mu, plan.RecordedArrivalUT) : default,
-                FirstMaxEarlierSeconds = request.LaunchNotBeforeUT > request.ReferenceUT ? earlier : Math.Max(0.0, earlier),
+                FirstMaxEarlierSeconds = ground != null || request.LaunchNotBeforeUT > request.ReferenceUT ? earlier : Math.Max(0.0, earlier),
             };
             return null;
         }

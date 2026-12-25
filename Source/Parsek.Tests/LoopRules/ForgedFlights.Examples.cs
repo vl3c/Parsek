@@ -23,6 +23,11 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-moho-direct-base", "planet-to-planet", () => S(Pad(), Base("Moho")));
             Add("kerbin-ground-gilly-base", "planet-to-far-moon", () => S(Pad(), Base("Gilly")));
             Add("kerbin-ground-orbit-synchronous-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), At("A", "Kerbin", 2863.33e3)));
+            // By a low, round orbit to a station that seldom passes the launch site as recorded.
+            Add("kerbin-ground-orbit-high-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), At("A", "Kerbin", 2000e3)));
+            Add("kerbin-ground-orbit-stretched-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("A", "Kerbin", 150e3, double.NaN, 0.21)));
+            Add("kerbin-ground-orbit-tilted-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("A", "Kerbin", 200e3, 30.0)));
+            Add("kerbin-ground-orbit-stretched-station-landing", "ground-to-station orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("A", "Kerbin", 150e3, double.NaN, 0.21), Low("Kerbin", 100e3, 2), Pad()));
             Add("kerbin-ground-orbit-mun-station", "planet-to-own-moon", () => S(Pad(), Low("Kerbin", 100e3), At("M", "Mun", 20e3)));
             Add("kerbin-duna-orbit-ike-station", "planet-to-far-moon", () => S(Pad(), Low("Duna", 80e3, 2), At("I", "Ike", 20e3)));
             Add("kerbin-ground-sun-station", "fits-no-rule", () => S(Pad(), At("S", "Sun", 16e9)));
@@ -40,6 +45,7 @@ namespace Parsek.Tests.LoopRules
             Add("minmus-station-duna-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("D", "Duna", 60e3)));
             Add("laythe-base-vall-station", "moon-to-moon", () => S(Base("Laythe", 5.0, 60.0), At("V", "Vall", 20e3)));
             Add("moho-base-kerbin-station", "station-to-planet", () => S(Base("Moho", 5.0, 40.0), At("K", "Kerbin", 150e3)));
+            Add("minmus-station-kerbin-base", "planet-to-tilted-moon", () => S(At("N", "Minmus", 20e3), Low("Kerbin", 100e3, 2), Base("Kerbin", 0.0, 10.0)));
             Add("minmus-station-mun-base", "moon-to-moon", () => S(At("N", "Minmus", 20e3), Base("Mun")));
             Add("minmus-station-bop-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("B", "Bop", 30e3)));
 
@@ -56,6 +62,11 @@ namespace Parsek.Tests.LoopRules
 
             // There and back.
             Add("minmus-base-kerbin-station-and-back", "planet-to-tilted-moon", () => S(Base("Minmus", 0.0, 10.0), At("K", "Kerbin", 150e3), Stop.AgainAtBase("Minmus Base")));
+            // From a station to a base and back to the same station.
+            Add("kerbin-station-mun-base-and-back", "planet-to-own-moon", () => S(At("K", "Kerbin", 150e3), Base("Mun"), Stop.Again("K")));
+            Add("kerbin-station-minmus-base-and-back", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), Base("Minmus"), Stop.Again("K")));
+            Add("mun-station-mun-base-and-back", "next-station", () => S(At("M", "Mun", 50e3), Base("Mun"), Stop.Again("M")));
+            Add("kerbin-station-kerbin-base-and-back", "next-station", () => S(At("K", "Kerbin", 150e3), Base("Kerbin", 0.0, 20.0), Stop.Again("K")));
             Add("kerbin-mun-base-and-back", "planet-to-own-moon", () => S(Pad(), Base("Mun"), Down("Kerbin")));
             Add("kerbin-duna-base-and-back", "fits-no-rule planet-to-planet", () => S(Pad(), Base("Duna"), Down("Kerbin")));
             Add("kerbin-duna-station-ike-base-duna-station", "station-to-planet", () => S(At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike"), Stop.Again("D")));
@@ -65,6 +76,15 @@ namespace Parsek.Tests.LoopRules
                 Down("Mun", 3730.748285), Low("Mun", 30e3, 3), Down("Kerbin")));
             AddWithLander("kerbin-duna-lander-mother-ship", "fits-no-rule planet-to-planet", 3, 0.9, () => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5),
                 Down("Duna", 203013.5002868), Low("Duna", 80e3, 3)));
+
+            // From one station down to the ground of the same body and up again to another one.
+            Add("mun-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3, 10), Down("Mun", 3600.0), Low("Mun", 60e3, 6), At("B", "Mun", 200e3)));
+            Add("mun-station-ground-station-one-lap", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3), Down("Mun"), Low("Mun", 60e3), At("B", "Mun", 200e3)));
+            Add("mun-station-ground-station-straight-up", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3), Down("Mun", 3600.0), At("B", "Mun", 200e3)));
+            Add("mun-high-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 300e3), Low("Mun", 40e3, 3), Down("Mun", 3600.0), Low("Mun", 40e3, 2), At("B", "Mun", 100e3)));
+            Add("minmus-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Minmus", 25e3), Low("Minmus", 15e3, 3), Down("Minmus", 3600.0), Low("Minmus", 15e3, 2), At("B", "Minmus", 60e3)));
+            Add("duna-station-ground-station", "station-to-station orbit-to-landing", () => S(At("A", "Duna", 100e3), Low("Duna", 60e3, 3), Down("Duna", 3600.0), Low("Duna", 60e3, 2), At("B", "Duna", 300e3)));
+            Add("mun-station-ground-tilted-station", "station-to-station orbit-to-landing", () => S(At("A", "Mun", 20e3), Low("Mun", 60e3, 2), Down("Mun"), Low("Mun", 60e3, 2), Stop.Station("B", "Mun", 200e3, 20.0)));
 
             // From one station to another, with a tug that goes to a higher orbit on the way and docks with its ship again.
             AddWithLander("mun-two-stations-tug", "station-to-station long-wait", 2, 0.5, () => S(At("A", "Mun", 20e3), Low("Mun", 60e3, 3), Low("Mun", 150e3, 3.0780901270506),

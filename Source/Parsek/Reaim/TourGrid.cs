@@ -118,7 +118,7 @@ namespace Parsek.Reaim
             for (int i = 1; i < arcs; i++)
             {
                 TourStay before = plan.Arcs[i - 1].Stay;
-                alone = before != null && (before.OnTheGround || alone);
+                alone = before != null && (!plan.TurnAsOne(i - 1) || alone);
                 if (!alone && (plan.Arcs[i].Stay == null || plan.TurnAsOne(i)))
                     Turned(i);
             }
@@ -134,8 +134,8 @@ namespace Parsek.Reaim
             for (int s = 0; s < entry[i].Length; s++)
             {
                 double deg = s * 360.0 / Turns;
-                entry[i][s] = TourAimer.RotateZ(p.TurnsFreely ? new Vector3d(p.EntryVel.magnitude, 0.0, 0.0) : p.EntryVel, deg);
-                exit[i][s] = TourAimer.RotateZ(p.TurnsFreely ? new Vector3d(p.ExitVel.magnitude, 0.0, 0.0) : p.ExitVel,
+                entry[i][s] = p.Turned(p.TurnsFreely ? new Vector3d(p.EntryVel.magnitude, 0.0, 0.0) : p.EntryVel, deg);
+                exit[i][s] = p.Turned(p.TurnsFreely ? new Vector3d(p.ExitVel.magnitude, 0.0, 0.0) : p.ExitVel,
                     deg + (s < Turns ? bend : -bend));
             }
         }

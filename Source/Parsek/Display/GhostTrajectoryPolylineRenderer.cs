@@ -1259,7 +1259,7 @@ namespace Parsek.Display
             if (rec.IsDebris) return PolylineStaticSkipReason.Debris;
             if (rec.Points == null || rec.Points.Count == 0)
                 return PolylineStaticSkipReason.NoTrajectoryPoints;
-            if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
+            if (suppressedIds != null && suppressedIds.Contains(ShipRowId.Recorded(rec.RecordingId)))
                 return PolylineStaticSkipReason.SuppressedByChainFilter;
             return PolylineStaticSkipReason.None;
         }
@@ -2063,8 +2063,8 @@ namespace Parsek.Display
                 EnsureBodyMap(scene);
                 BodySurfaceProvider surface = ResolveBodySurface;
 
-                // [ERS-exempt] Driver walks RecordingStore.CommittedRecordings
-                // directly: atmospheric-only recordings are absent from
+                // [ERS-exempt] Driver walks the raw committed list and the rows of
+                // further ships after it (PlaybackRows) directly: atmospheric-only recordings are absent from
                 // the ghost-bearing / pending-create iterators that
                 // GhostMapPresence and ParsekPlaybackPolicy use, so the
                 // polyline must reach the raw committed list.
@@ -2087,7 +2087,7 @@ namespace Parsek.Display
                 // the CrossMemberSeamStitcher absorb APIs; source-gated) - and it WIRED the Tier-C
                 // rigid-seam-tangent evaluation at the owned descent draw. Re-examine this fence whenever
                 // the spine learns a population above.
-                var committed = RecordingStore.CommittedRecordings;
+                var committed = PlaybackRows.All;
                 int frameDrawn = 0;
                 int frameSkippedSuppressed = 0;
                 int frameSkippedHidden = 0;
@@ -2112,7 +2112,7 @@ namespace Parsek.Display
                 {
                     var rec = DrawnThisFrame(recordingIndex, committed[recordingIndex]);
                     if (rec == null) continue;
-                    if (suppressed != null && suppressed.Contains(rec.RecordingId))
+                    if (suppressed != null && suppressed.Contains(ShipRowId.Recorded(rec.RecordingId)))
                     {
                         frameSkippedSuppressed++;
                         continue;
@@ -2336,9 +2336,10 @@ namespace Parsek.Display
                         out TurnedBodies launchTurnBody);
 
                     // A ship that circles stands at an instant of its recorded burn but is off it: the
-                    // circling orbit is its line, so the leg that holds the head is not drawn.
-                    bool circles = GhostPlaybackLogic.TryGetCirclingOrbit(
-                        recordingIndex, rec, currentUT, headUT, loopUnits, out _);
+                    // circling orbit is its line, so the leg that holds the head is not drawn. The same for
+                    // one that waits docked on the station's orbit through a stay recorded in samples.
+                    bool circles = GhostPlaybackLogic.FliesOffItsSamples(
+                        recordingIndex, rec, currentUT, headUT, loopUnits);
 
                     for (int li = 0; li < set.legs.Length && !circles; li++)
                     {
@@ -5069,7 +5070,7 @@ namespace Parsek.Display
             {
                 headLegHoldsScratch.Clear();
                 if (IsDescentTriggerMember(recordingIndex, loopUnits)) return;
-                if (GhostPlaybackLogic.TryGetCirclingOrbit(recordingIndex, rec, currentUT, headUT, loopUnits, out _))
+                if (GhostPlaybackLogic.FliesOffItsSamples(recordingIndex, rec, currentUT, headUT, loopUnits))
                     return; // its head leg is not drawn
                 // A looped chain's driver is its active member; its siblings are renderHidden (their
                 // legs do not draw), so only a non-loop chain hands the head leg to another member.

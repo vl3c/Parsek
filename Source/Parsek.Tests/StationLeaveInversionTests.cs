@@ -241,7 +241,7 @@ namespace Parsek.Tests
             return at;
         }
 
-        private static string Describe(IEnumerable<Recording> recordings)
+        internal static string Describe(IEnumerable<Recording> recordings)
             => string.Join("\n", recordings.Select(r => r.RecordingId + " " + string.Join(";", (r.TrackSections ?? new List<TrackSection>()).Select(
                 s => s.referenceFrame + " " + s.startUT.ToString("R") + " " + s.endUT.ToString("R") + " " + s.anchorRecordingId + " "
                     + Points(s.frames) + " " + Points(s.bodyFixedFrames)))));
@@ -402,15 +402,25 @@ namespace Parsek.Tests
         [InlineData("flown to", 5000.0, true)]
         [InlineData("flown to", 60000.0, true)]
         [InlineData("start", 60000.0, true)]
-        public void AStationAwayFromItsRecordedPlace_TakesNoPart_UnlessTheShipIsBroughtToIt(string plan, double away, bool beside)
+        // The second of a flight's ships under way, on rows of its own, asks for its own launch.
+        [InlineData("another", 5000.0, false, 1)]
+        [InlineData("flown to", 60000.0, true, 1)]
+        public void AStationAwayFromItsRecordedPlace_TakesNoPart_UnlessTheShipIsBroughtToIt(string plan, double away, bool beside, int furtherShip = 0)
         {
             Flight f = MadeUp();
             RecordingStore.AddCommittedTreeForTesting(f.Tree);
+            Recording drawn = furtherShip == 0 ? f.Ship : f.Ship.CreateShipRow(furtherShip);
+            RelativeAnchorResolver.ResetForTesting();
+            string stationRow = furtherShip == 0 ? "station" : ShipRowId.Of("station", furtherShip);
             GhostPlaybackLogic.LoopUnitSet units = null;
             if (plan != null)
             {
-                const int ship = 0;
-                RecordingStore.InsertCommittedAt(ship, f.Ship);
+                RecordingStore.InsertCommittedAt(0, f.Ship);
+                RecordingStore.InsertCommittedAt(1, f.Station);
+                if (furtherShip > 0)
+                    PlaybackRows.Publish(new ShipRows(new List<Recording> { drawn, f.Station.CreateShipRow(furtherShip) }));
+                int ship = PlaybackRows.All.ToList().FindIndex(r => r.RecordingId == drawn.RecordingId);
+                drawn = PlaybackRows.All[ship]; // the rows are made anew after a change of the list
                 double from = plan == "start" ? Undock : Undock - 300.0;
                 var unit = new GhostPlaybackLogic.LoopUnit(ship, new[] { ship }, from, Undock + 300.0, 1e5, from, 1e5, null, null, null, null,
                     stationApproach: new LoopStationApproachPlan { StationPid = plan == "flown to" || plan == "moved" ? 2u : 9u, AsRecorded = plan == "moved" });
@@ -422,7 +432,9 @@ namespace Parsek.Tests
                 : Station(own, f.Ship, ut, new Vector3d(0.0, away, 0.0));
             foreach (double after in new[] { 0.0, 0.5, 40.0 })
             {
-                double off = (Read(live, f.Ship, Undock + after, "Kerbin") - Read(own, f.Ship, Undock + after, "Kerbin")).magnitude;
+                double off = (Read(live, drawn, Undock + after, "Kerbin") - Read(own, f.Ship, Undock + after, "Kerbin")).magnitude;
+                // A station drawn as recorded is no double of the real one, and one that the ship stands beside is.
+                Assert.Equal(beside, RelativeAnchorResolver.IsLiveBoundThisFrame(stationRow));
                 Assert.InRange(off, beside ? away - 1.0 : 0.0, beside ? away + 1.0 : 1e-3);
             }
             Assert.Equal(!beside, logLines.Any(l => l.Contains("leaving a station: rec=ship") && l.Contains("the ship stays on its own path")));
@@ -497,6 +509,8 @@ namespace Parsek.Tests
             Assert.True(positioner.TryGetStationLeaveTarget(f.Ship, Undock + 10.0, out RelativeSectionPlaybackTarget a));
             Assert.True(positioner.TryGetStationLeaveTarget(f.Ship, Undock + 20.0, out RelativeSectionPlaybackTarget b));
             Assert.Same(a.Section.frames, b.Section.frames);
+            Assert.True(positioner.TryGetStationLeaveTarget(f.Ship.CreateShipRow(2), Undock + 20.0, out _));
+            Assert.True(positioner.IsStationOfTurnedLeave("station#ship2", "ship"));
             Assert.False(positioner.TryGetStationLeaveTarget(f.Ship, Undock + 200.0, out _));
             Assert.Single(logLines, l => l.Contains("station leave turned round: rec=ship"));
             int index = a.SectionIndex;

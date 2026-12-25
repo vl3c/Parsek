@@ -105,7 +105,8 @@ namespace Parsek.Logistics
             Flown,
             /// <summary>The run was held by a gate (no dispatch, no debit, no delivery).</summary>
             Held,
-            /// <summary>The residual cadence skipped the window (D4): the cursor moved, nothing else.</summary>
+            /// <summary>The residual cadence skipped the window (D4), or no ship flies it
+            /// (<see cref="FliesLaunch"/>): the cursor moved, nothing else.</summary>
             ModuloSkipped,
             /// <summary>The event-log replay backstop found the run already logged.</summary>
             Replay,
@@ -145,6 +146,7 @@ namespace Parsek.Logistics
             }
 
             // Resolve the backing-mission loop unit (test seam or live build).
+            AdoptOpenRun(route);
             GhostPlaybackLogic.LoopUnit? unitOpt = ResolveLoopUnit(route, currentUT);
             if (!unitOpt.HasValue)
             {
@@ -155,6 +157,8 @@ namespace Parsek.Logistics
                 return false;
             }
             if (SettleHandOver(route, unitOpt.Value, currentUT))
+                unitOpt = ResolveLoopUnit(route, currentUT) ?? unitOpt;
+            if (CountFurtherShips(route, unitOpt.Value, currentUT))
                 unitOpt = ResolveLoopUnit(route, currentUT) ?? unitOpt;
             GhostPlaybackLogic.LoopUnit unit = CursorClock(unitOpt.Value, currentUT, out double clockUT);
             bool handingOver = unitOpt.Value.EarlierRun != null;
@@ -172,8 +176,8 @@ namespace Parsek.Logistics
             else
             {
                 ReconcileCursorClock(route, unit, clockUT);
-                if (route.HasBackingClock || route.CountsLaunchChain)
-                    route.TrueWindowsFromUT = double.NaN;
+                if (route.HasBackingClock || route.CountsTodaysLaunches)
+                    route.SettleOnTodaysTiming();
             }
 
             // The resolve just read the backing mission's station (on a rebuild): one screen
@@ -239,14 +243,15 @@ namespace Parsek.Logistics
             // FlatInterval + marker false = steady-state None; no field writes,
             // no logs).
             RouteWindowBasis basis = RouteLoopClock.DeriveWindowBasis(unit);
-            ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, clockUT);
+            ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, clockUT, unit);
 
             // Warp catch-up (plan 4.2): a reset that kept the anchor (a cadence change, a
             // rewind not restored, a basis flip, a recovery, a long stretch with no unit)
             // asked for a seed; the first tick with a unit applies it, after the basis
-            // transition so a flip's request is served in the same tick. A run under way
-            // defers it until that run is done (TrySeedPendingCursors).
-            TrySeedPendingCursors(route, unit, clockUT);
+            // transition so a flip's request is served in the same tick. Where the change that
+            // asked owes the windows after it, those are flown at any warp.
+            SeedPendingCursors(route, unit, double.IsNaN(route.CursorSeedFromUT)
+                ? clockUT : Math.Min(clockUT, route.CursorSeedFromUT));
 
             run.Route = route;
             run.Unit = unit;
@@ -298,8 +303,9 @@ namespace Parsek.Logistics
             }
             // dockCycleIdx is the cycle whose dock instant most recently passed (the
             // harness lanes read it on this line, V18T).
-            long dockCycleIndex = RouteLoopClock.ComputeDockCycleIndex(
-                run.LoopUT, run.CycleIndex, route.RecordedDockUT);
+            long dockCycleIndex = run.Unit.Ships != null
+                ? RouteLoopClock.DockCycleIndexAt(run.Unit, route.RecordedDockUT, run.ClockUT)
+                : RouteLoopClock.ComputeDockCycleIndex(run.LoopUT, run.CycleIndex, route.RecordedDockUT);
             ParsekLog.VerboseRateLimitedComposed(Tag, LogKeysFor(route).NonCross,
                 (route, run.Unit, currentUT, run.LoopUT, run.CycleIndex, run.IsInInterCycleTail, dockCycleIndex),
                 st => $"LoopRoute: route {ShortIdForLog(st.route)} no dock crossing " +
@@ -342,6 +348,13 @@ namespace Parsek.Logistics
                 $"dockCycleIdx={dockCycleIndex.ToString(IC)} runUT={runUT.ToString("R", IC)} " +
                 $"instant={window.Method} recordedDockUT={route.RecordedDockUT.ToString("R", IC)} " +
                 $"lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)} at ut={currentUT.ToString("R", IC)}");
+
+            if (!FliesLaunch(run, dockCycleIndex, runUT))
+            {
+                route.LastObservedLoopCycleIndex = dockCycleIndex;
+                skipped++;
+                return WindowOutcome.ModuloSkipped;
+            }
 
             // M5 (D2/D3/D4): the residual cadence modulo, live only under the
             // ReaimWindows basis (nResidual > 1 is impossible elsewhere, D2).
@@ -386,7 +399,7 @@ namespace Parsek.Logistics
             // CompletedCycles increments (via ApplyDelivery); on the SKIP path
             // SkippedCycles increments - either way the next cycleId advances so
             // the sequence stays strictly-unique.
-            string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
+            string cycleId = NextCycleId(route);
 
             // Eligibility WITHOUT EvaluateRoute (must-fix #3), at the run's own instant
             // (plan 4.5): every earlier window of every route already wrote its state, so a
@@ -404,7 +417,7 @@ namespace Parsek.Logistics
             // M6 hold reasons: the run is ELIGIBLE, so clear any prior hold NOW,
             // BEFORE EmitLoopCycle - ApplyDelivery can record an EndpointLost hold
             // INSIDE that call (endpoint lost at delivery).
-            route.ClearHold("crossing-eligible");
+            ClearHoldAtDock(route);
 
             // Eligible: emit the FULL cycle (must-fix #1). Returns false on the
             // event-log replay backstop (nothing emitted).
@@ -481,12 +494,34 @@ namespace Parsek.Logistics
             // IsDispatchAlreadyLogged on (cycleId, this carrier index).
             const int dispatchCarrierStopIndex = 0;
 
+            bool open = IndexOfOpenRun(route, cycle) >= 0;
+            // The run never began (held, skipped or not sent at its first stop), or the route pauses when the runs
+            // under way are done: its window only passes.
+            if (!open && (stopIdx != FirstStopInSpan(route, run.Unit)
+                || (route.PauseAfterCurrentCycle && HasOpenRuns(route))))
+            {
+                SnapCycleCursors(route, cycle);
+                skipped++;
+                ParsekLog.VerboseRateLimited(Tag, "loop-no-run-" + route.Id,
+                    $"LoopRoute(multi): route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} " +
+                    $"stop={stopIdx.ToString(IC)} passed: no run of it is under way, " +
+                    $"underWay={FormatOpenRuns(route)} runUT={runUT.ToString("R", IC)}", 5.0);
+                return WindowOutcome.ModuloSkipped;
+            }
+
+            if (!open && !FliesLaunch(run, cycle, runUT))
+            {
+                SnapCycleCursors(route, cycle);
+                skipped++;
+                return WindowOutcome.ModuloSkipped;
+            }
+
             // M5 (D10): the modulo decision is CYCLE-level. Live only under the
             // ReaimWindows basis (nResidual > 1, D2). A non-deliverable cycle is
             // skipped ATOMICALLY - the blocked-cycle snap shape MINUS the
-            // SkippedCycles bump, the hold and the rows. A partially-fired cycle
-            // is always deliverable (it dispatched), so this can never strand one.
-            int nResidual = run.NResidual;
+            // SkippedCycles bump, the hold and the rows. A run under way has been
+            // counted at its first window.
+            int nResidual = open ? 1 : run.NResidual;
             if (nResidual > 1)
             {
                 if (route.WindowAnchorCycleIndex < 0)
@@ -512,15 +547,16 @@ namespace Parsek.Logistics
                 }
             }
 
-            // The cycle's id: unique per FIRED cycle (CompletedCycles + SkippedCycles is
-            // bumped exactly once per cycle as it completes / is skipped, and a partially
-            // fired cycle resumes under its EXISTING count-id), so the per-window guard keys
-            // (RouteId, cycleId, stopIndex) never collide across cycles.
-            string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
+            // The run's id: what it began with, or the next free one.
+            string cycleId = open
+                ? route.OpenRuns[IndexOfOpenRun(route, cycle)].CycleId : NextCycleId(route);
 
-            // Has this cycle's dispatch already fired (an earlier window of the cycle, or a
-            // save/reload)? The dispatch rows carry the cycle-stable carrier stop index.
-            bool dispatchAlready = IsDispatchAlreadyLogged(route.Id, cycleId, dispatchCarrierStopIndex);
+            // Has this cycle's dispatch already fired (an earlier window of the cycle, or a run
+            // the loop's restart dropped, whose id the next one takes over)? The dispatch rows
+            // carry the cycle-stable carrier stop index. A ship that stayed home takes over none.
+            bool dispatchAlready = open || (IsDispatchAlreadyLogged(route.Id, cycleId, dispatchCarrierStopIndex)
+                && !(route.DroppedRunIds != null
+                    && IsHeldLaunch(route, run.Unit, run.Unit.Launches.LaunchUT(cycle))));
 
             if (!dispatchAlready)
             {
@@ -538,12 +574,13 @@ namespace Parsek.Logistics
                 // Eligible + first commit of the cycle: clear any prior hold BEFORE
                 // emitting (a per-window endpoint loss can record an EndpointLost
                 // hold inside the delivery half; one clear here covers it).
-                route.ClearHold("crossing-eligible");
+                ClearHoldAtDock(route);
 
                 // Dispatch half (once per cycle): the RouteDispatched row under the carrier
                 // stop index. The origin pays at each stop, in the window's delivery half.
                 EmitDispatchDebit(route, currentUT, cycleId,
                     payWholeCostNow: false, dispatchStopIndex: dispatchCarrierStopIndex);
+                OpenRun(route, cycle, cycleId);
 
                 // Before the reservation, which so covers only what is still to be taken.
                 PayCirclingFuel(route, currentUT, env, cycleId, dispatchCarrierStopIndex);
@@ -567,7 +604,9 @@ namespace Parsek.Logistics
                 // Cycle already committed (dispatch in the route event log): fire this
                 // window, no eligibility re-gate (a witnessed delivery is not discarded
                 // because a later re-check would fail).
-                route.ClearHold("crossing-eligible");
+                ClearHoldAtDock(route);
+                if (!open)
+                    OpenRun(route, cycle, cycleId);
 
                 // M4b B3 C1: a resume of an IN-FLIGHT cycle re-establishes the escrow for
                 // the cycle's still-UN-FIRED windows when a scene switch or reload
@@ -582,6 +621,7 @@ namespace Parsek.Logistics
             // Fire this window's pickup (+ delivery). PendingStopIndex drives
             // ResolveCycleStop / RouteHas*Manifest to THIS window's stop (C5).
             route.PendingStopIndex = stopIdx;
+            route.FlyingRunId = cycleId;
             bool windowEmitted;
             try
             {
@@ -589,8 +629,9 @@ namespace Parsek.Logistics
             }
             finally
             {
-                // PendingStopIndex is a within-window scratch for the helpers.
+                // Both are within-window scratch for the helpers.
                 route.PendingStopIndex = -1;
+                route.FlyingRunId = null;
             }
             if (route.Stops[stopIdx].LastFiredCycleIndex < cycle)
                 route.Stops[stopIdx].LastFiredCycleIndex = cycle;
@@ -615,8 +656,8 @@ namespace Parsek.Logistics
             // outside the span never owes a window), then count the cycle once. A cycle that
             // lost an endpoint in one of its windows and delivered nothing counts as skipped,
             // as the single-stop path and the rewind's counter rebuild count it. Either bump
-            // advances C+S by one, so the next cycle id is the same.
-            SnapCycleCursors(route, cycle);
+            // takes over the number the run held while it was open, so the next id is the same.
+            CloseRun(run.Unit, route, cycle);
             bool lostUndelivered = IsLostUndeliveredMultiStopCycle(route, cycleId);
             if (lostUndelivered)
                 route.SkippedCycles += 1;
@@ -630,34 +671,18 @@ namespace Parsek.Logistics
             RouteStore.DropRouteEscrow(route.Id, runId: cycleId);
 
             // SENDONCE-RESIDUAL-PATHS item 1: an armed one-shot / pause-after-cycle is
-            // resolved by the COMPLETED cycle, here. The route goes quiet, which ends its
-            // windows for this tick.
-            bool armedPauseHonored =
+            // resolved by the COMPLETED cycle, here, once no other run is under way. The route
+            // goes quiet, which ends its windows for this tick.
+            bool armedPauseHonored = !HasOpenRuns(route) &&
                 TryHonorArmedPauseOnCompletedCycle(route, currentUT, env, cycleId);
 
             ParsekLog.Info(Tag,
                 $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
                 $"last dock reached — window stop={stopIdx.ToString(IC)} emitted={(windowEmitted ? "1" : "0")} " +
-                $"snapped lastObserved={cycle.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)} " +
+                $"snapped lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)} completedCycles={route.CompletedCycles.ToString(IC)} " +
                 $"skippedCycles={route.SkippedCycles.ToString(IC)} lostUndelivered={(lostUndelivered ? "1" : "0")} " +
                 $"armedPause={(armedPauseHonored ? "honored" : "none")} runUT={runUT.ToString("R", IC)}");
             return WindowOutcome.Flown;
-        }
-
-        /// <summary>
-        /// Moves every stop cursor not yet past <paramref name="cycle"/> and the route marker
-        /// to it (never lowers one): a cycle skipped whole (blocked, modulo) or completed.
-        /// </summary>
-        private static void SnapCycleCursors(Route route, long cycle)
-        {
-            for (int j = 0; j < route.Stops.Count; j++)
-            {
-                RouteStop s = route.Stops[j];
-                if (s != null && s.LastFiredCycleIndex < cycle)
-                    s.LastFiredCycleIndex = cycle;
-            }
-            if (route.LastObservedLoopCycleIndex < cycle)
-                route.LastObservedLoopCycleIndex = cycle;
         }
 
         /// <summary>
@@ -862,10 +887,15 @@ namespace Parsek.Logistics
                     : Math.Max(moved, RouteLoopClock.OldestCursorAfterClockChange(
                         cursor, fromCadence, fromAnchor, unit, firstDockUT, newest, currentUT));
             }
+            int stops = route.Stops?.Count ?? 0;
+            // A run under way is the launch that left when it did, however long ago.
+            RunShift runs = RunsBeforeShift(route);
+            for (int i = 0; runs != null && i < runs.Cycles.Length; i++)
+                runs.Cycles[i] = RouteLoopClock.ConvertCursorBetweenClocks(
+                    runs.Cycles[i], fromCadence, fromAnchor, toCadence, toAnchor);
             route.LastObservedLoopCycleIndex = Convert(route.LastObservedLoopCycleIndex);
             if (prevObserved >= 0)
                 converted++;
-            int stops = route.Stops?.Count ?? 0;
             for (int i = 0; i < stops; i++)
             {
                 RouteStop s = route.Stops[i];
@@ -875,6 +905,7 @@ namespace Parsek.Logistics
                     converted++;
                 s.LastFiredCycleIndex = Convert(s.LastFiredCycleIndex);
             }
+            KeepRuns(route, runs, newest < 0 ? long.MaxValue : newest);
             route.WindowAnchorCycleIndex = -1;
             StampCursorClock(route, unit);
 
@@ -1081,11 +1112,13 @@ namespace Parsek.Logistics
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             int moved = 0;
+            RunShift runs = RunsBeforeShift(route);
             route.LastObservedLoopCycleIndex = ClampCursor(prevObserved, -1L, newest, ref moved);
             for (int i = 0; i < stopCount; i++)
                 if (route.Stops[i] != null)
                     route.Stops[i].LastFiredCycleIndex =
                         ClampCursor(route.Stops[i].LastFiredCycleIndex, -1L, newest, ref moved);
+            KeepRuns(route, runs, newest);
             route.WindowAnchorCycleIndex = -1;
             ParsekLog.Info(Tag,
                 $"Route cursor clock: route {ShortIdForLog(route)} cursors were ahead of its launches " +
@@ -1114,6 +1147,9 @@ namespace Parsek.Logistics
             int moved = 0;
             if (inSpan)
             {
+                RunShift runs = RunsBeforeShift(route);
+                for (int i = 0; runs != null && i < runs.Cycles.Length; i++)
+                    runs.Cycles[i] = Math.Max(lo, runs.Cycles[i]);
                 route.LastObservedLoopCycleIndex = ClampCursor(route.LastObservedLoopCycleIndex, lo, hi, ref moved);
                 int stopCount = route.Stops?.Count ?? 0;
                 for (int i = 0; i < stopCount; i++)
@@ -1123,6 +1159,7 @@ namespace Parsek.Logistics
                         continue;
                     s.LastFiredCycleIndex = ClampCursor(s.LastFiredCycleIndex, lo, hi, ref moved);
                 }
+                KeepRuns(route, runs, newest);
                 if (moved > 0)
                     route.WindowAnchorCycleIndex = -1;
             }
@@ -1405,8 +1442,14 @@ namespace Parsek.Logistics
         /// direct xUnit coverage.
         /// </summary>
         internal static WindowBasisTransitionKind ApplyWindowBasisTransition(
-            Route route, RouteWindowBasis basis, double loopUT, long cycleIndex, double currentUT)
+            Route route, RouteWindowBasis basis, double loopUT, long cycleIndex, double currentUT,
+            GhostPlaybackLogic.LoopUnit? flight = null)
         {
+            // With several ships under way (flight) the newest one's phase does not say what has docked.
+            long DockCycle(double dockUT) => flight?.Ships != null
+                ? RouteLoopClock.DockCycleIndexAt(flight.Value, dockUT, currentUT)
+                : RouteLoopClock.ComputeDockCycleIndex(loopUT, cycleIndex, dockUT);
+
             if (route == null)
                 return WindowBasisTransitionKind.None;
 
@@ -1429,8 +1472,7 @@ namespace Parsek.Logistics
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             long prevAnchor = route.WindowAnchorCycleIndex;
-            long routeDockCycle = RouteLoopClock.ComputeDockCycleIndex(
-                loopUT, cycleIndex, route.RecordedDockUT);
+            long routeDockCycle = DockCycle(route.RecordedDockUT);
 
             // Engage owes exactly the current window (dock - 1); Decline consumes
             // the current index (dock) so nothing is owed this tick. FLOOR at -1
@@ -1442,7 +1484,6 @@ namespace Parsek.Logistics
             long rebased = routeDockCycle + offset;
             if (rebased < -1L)
                 rebased = -1L;
-            route.LastObservedLoopCycleIndex = rebased;
             route.WindowAnchorCycleIndex = -1;
             route.ReaimWindowBasisEngaged = kind == WindowBasisTransitionKind.Engage;
             // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the re-baseline keeps
@@ -1458,21 +1499,25 @@ namespace Parsek.Logistics
             // without a per-stop dock UT - the single-stop shape - snaps against
             // the route-level dock).
             int stopsSnapped = 0;
-            if (route.Stops != null)
+            RunShift runs = RunsBeforeShift(route);
+            route.LastObservedLoopCycleIndex = rebased;
+            long newestBegun = -1L;
+            for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
             {
-                for (int i = 0; i < route.Stops.Count; i++)
-                {
-                    RouteStop s = route.Stops[i];
-                    if (s == null) continue;
-                    double stopDockUT = s.RecordedDockUT >= 0.0 ? s.RecordedDockUT : route.RecordedDockUT;
-                    long stopRebased = RouteLoopClock.ComputeDockCycleIndex(
-                        loopUT, cycleIndex, stopDockUT) + offset;
-                    if (stopRebased < -1L)
-                        stopRebased = -1L;
-                    s.LastFiredCycleIndex = stopRebased;
-                    stopsSnapped++;
-                }
+                RouteStop s = route.Stops[i];
+                if (s == null) continue;
+                double stopDockUT = s.RecordedDockUT >= 0.0 ? s.RecordedDockUT : route.RecordedDockUT;
+                long stopDockCycle = DockCycle(stopDockUT);
+                newestBegun = Math.Max(newestBegun, stopDockCycle);
+                long stopRebased = stopDockCycle + offset;
+                if (stopRebased < -1L)
+                    stopRebased = -1L;
+                s.LastFiredCycleIndex = stopRebased;
+                stopsSnapped++;
             }
+            for (int i = 0; runs != null && i < runs.Cycles.Length; i++)
+                runs.Cycles[i] = newestBegun;
+            KeepRuns(route, runs, newestBegun);
 
             ParsekLog.Info(Tag,
                 $"WindowBasis: route {ShortIdForLog(route)} {(kind == WindowBasisTransitionKind.Engage ? "ENGAGED" : "DECLINED")} " +

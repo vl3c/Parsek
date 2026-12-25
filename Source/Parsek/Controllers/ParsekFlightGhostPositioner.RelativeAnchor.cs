@@ -137,11 +137,13 @@ namespace Parsek
                 ParsekScenario.Instance?.ActiveReFlySessionMarker,
                 // Turned round, the ship stands beside its station: the station's own piece cannot stand beside the ship too.
                 liveAnchorPose: IsStationOfTurnedLeave(recordingId, anchorRecordingId) ? NoLiveAnchor : LiveAnchorPoseForTesting);
-            bool boundBefore = RelativeAnchorResolver.IsLiveBoundThisFrame(anchorRecordingId);
+            // The bind is kept for the anchor's row on the same ship.
+            string boundRow = PlaybackRows.IdOnShipOf(anchorRecordingId, recordingId);
+            bool boundBefore = RelativeAnchorResolver.IsLiveBoundThisFrame(boundRow);
             // Default, so never a Relative one, when the caller names no section.
             TrackSection focusSection = default(TrackSection);
             Recording focusRecording = null;
-            focusTree.Recordings?.TryGetValue(recordingId, out focusRecording);
+            focusTree.Recordings?.TryGetValue(ShipRowId.Recorded(recordingId), out focusRecording);
             int focusIndex = sectionIndex;
             List<TrackSection> focusSections = SectionsOf(focusRecording, ref focusIndex);
             if (focusSections != null && focusIndex >= 0 && focusIndex < focusSections.Count)
@@ -222,7 +224,7 @@ namespace Parsek
                 // hidden as a double of the live vessel (GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed).
                 if (!SettleBesideLiveStation(focusTree.Recordings, recordingId, station, focusSections, focusIndex,
                         targetUT, turnBack, ref pose.worldPos, ref pose.worldRotation) && !boundBefore)
-                    RelativeAnchorResolver.TakeBackLiveBind(anchorRecordingId);
+                    RelativeAnchorResolver.TakeBackLiveBind(boundRow);
             }
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(
@@ -266,7 +268,6 @@ namespace Parsek
                 ? StationLeaveBlend.LiveWeight(targetUT, startUT, endUT) : 1.0;
             double gap = double.NaN;
             bool beside = true;
-            bool? visits = null;
             string outcome;
             if (!TryResolveOwnPathAnchor(sections, sectionIndex, targetUT, turnBack,
                     out Vector3d place, out Quaternion attitude))
@@ -275,30 +276,35 @@ namespace Parsek
                     return true;
                 outcome = "no samples of its own path, stays on the live station";
             }
-            else if ((gap = (place - worldPos).magnitude) > LoopStationAnchor.DockingApproachMeters
-                && IsTooFar(gap, visits = ParsekFlight.VisitsLiveStation(host?.cachedLoopUnits, recordingId, station,
-                    StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings))))
-            {
-                outcome = "the station is too far from its recorded place, the ship stays on its own path";
-                worldPos = place;
-                worldRotation = attitude;
-                beside = false;
-            }
-            else if (gap > StationLeaveBlend.MaxGapMeters)
-                outcome = "the station is far from its recorded place and the ship is at it on this launch, stays beside it";
-            else if (weight < 1.0 && StationLeaveBlend.TryApply(weight, place, attitude, ref worldPos, ref worldRotation, out gap))
-                outcome = "handing over to its own path";
             else
-                return true;
+            {
+                bool? visits = StationLeaveBlend.IsOutOfDockingRange((place - worldPos).magnitude)
+                    ? VisitsLiveStation(recordingId, station, StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings))
+                    : null;
+                switch (StationLeaveBlend.Settle(weight, visits, place, attitude, ref worldPos, ref worldRotation, out gap))
+                {
+                    case StationLeaveBlend.Side.OwnPath:
+                        outcome = "the station is too far from its recorded place, the ship stays on its own path";
+                        beside = false;
+                        break;
+                    case StationLeaveBlend.Side.FarBeside:
+                        outcome = "the station is far from its recorded place and the ship is at it on this launch, stays beside it";
+                        break;
+                    case StationLeaveBlend.Side.HandingOver:
+                        outcome = "handing over to its own path";
+                        break;
+                    default:
+                        return true;
+                }
+            }
             if (ParsekLog.IsVerboseEnabled)
                 LogHandBack(recordingId, targetUT, startUT, endUT, weight, gap, outcome);
             return beside;
         }
 
-        // A loop or route that does not bring its ship to the live station draws what comes before and after the
-        // stretch on the ship's own path, so standing beside the station would be a step of the whole gap.
-        private static bool IsTooFar(double gap, bool? visits)
-            => visits == false || (visits == null && gap > StationLeaveBlend.MaxGapMeters);
+        private bool? VisitsLiveStation(string recordingId, Recording station, double stretchStartUT)
+            => VisitsLiveStationForTesting != null ? VisitsLiveStationForTesting(station, stretchStartUT)
+                : ParsekFlight.VisitsLiveStation(host?.cachedLoopUnits, recordingId, station, stretchStartUT);
 
         // Every frame of a hand-over asks; the text is built only for the line that is written.
         private static void LogHandBack(
@@ -414,6 +420,7 @@ namespace Parsek
             focusTree = null;
             if (string.IsNullOrEmpty(recordingId))
                 return false;
+            recordingId = ShipRowId.Recorded(recordingId);
 
             List<RecordingTree> committedTrees = RecordingStore.CommittedTrees;
             if (committedTrees != null)

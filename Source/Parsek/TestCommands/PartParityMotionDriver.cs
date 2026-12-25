@@ -147,6 +147,7 @@ namespace Parsek.TestCommands
             {
                 case PartParityMotionRules.KindClip:
                 case PartParityMotionRules.KindSurface:
+                case PartParityMotionRules.KindPose:
                     return double.IsNaN(ghostClipS) ? 0.0 : ghostClipS;
                 case PartParityMotionRules.KindServo:
                     return PartParityMotionRules.ServoStopHoldSeconds;
@@ -186,13 +187,15 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>The predicted motion time from what the first frames after the press read
-        /// (H.2), and where it came from: a playing clip, a servo's or a surface's formula,
-        /// else the part's longest clip (provisional), else the cap.</summary>
+        /// (H.2), and where it came from: a playing clip, a servo's, a surface's or a module pose's
+        /// formula (the last two in <paramref name="surfaceS"/>), else the part's longest clip
+        /// (provisional), else the cap.</summary>
         internal static double ChoosePredicted(string kind, double playingClipS, double servoS, double surfaceS,
             double longestClipS, out string source)
         {
             if (kind == PartParityMotionRules.KindServo && IsTime(servoS)) { source = "servo"; return PartParityMotionRules.ClampPredictedSeconds(servoS); }
             if (kind == PartParityMotionRules.KindSurface && IsTime(surfaceS)) { source = "surface"; return PartParityMotionRules.ClampPredictedSeconds(surfaceS); }
+            if (kind == PartParityMotionRules.KindPose && IsTime(surfaceS)) { source = "pose"; return PartParityMotionRules.ClampPredictedSeconds(surfaceS); }
             if (IsTime(playingClipS)) { source = "playing-clip"; return PartParityMotionRules.ClampPredictedSeconds(playingClipS); }
             if (IsTime(longestClipS)) { source = "longest-clip"; return PartParityMotionRules.ClampPredictedSeconds(longestClipS); }
             source = "cap";
@@ -454,6 +457,9 @@ namespace Parsek.TestCommands
         // ----- the module a servo or a surface drives -----
         internal PartModule Module;
         internal bool Piston;
+        /// <summary>The servo's place among its part's servos, the number events and ghosts use
+        /// (<see cref="FlightRecorder.CacheRoboticModules"/>), not its place among all modules.</summary>
+        internal int ServoIndex;
         internal double Rest = double.NaN, Target = double.NaN, TraverseVelocity = double.NaN;
         internal double SurfaceStartDeg;
         internal readonly List<KeyValuePair<double, double>> SurfaceSamples = new List<KeyValuePair<double, double>>();
@@ -594,6 +600,10 @@ namespace Parsek.TestCommands
             switch (id)
             {
                 case TestCommandPartParitySweep.ControlMotionRealVsReal:
+                    part = PartParitySweepPlan.ChooseStockModelSubject(PartParityMotionRules.RealVsRealCandidates,
+                               n => ctx.EntriesByName.TryGetValue(n, out PartParityPartEntry c) ? c.Source : null)
+                           ?? PartParityMotionRules.ControlPart;
+                    state = PartParityMotionRules.StateDeployed; break;
                 case TestCommandPartParitySweep.ControlMotionGhostLate:
                     part = PartParityMotionRules.ControlPart; state = PartParityMotionRules.StateDeployed; break;
                 case TestCommandPartParitySweep.ControlMotionGhostSlow:
@@ -735,8 +745,8 @@ namespace Parsek.TestCommands
             if (wc.Motion.Option.Kind == PartParityMotionRules.KindServo)
             {
                 ConfigNode[] parts = node.GetNodes("PART");
-                if (parts.Length > 0) PartParityStateDriver.AddCharge(parts[0]);
-                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: servo authored with {PartParityStateDriver.LightChargeAmount.ToString("0", Ic)} ElectricCharge");
+                if (parts.Length > 0) PartParityStateDriver.AddCharge(parts[0], PartParityStateDriver.ServoChargeAmount);
+                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: servo authored with {PartParityStateDriver.ServoChargeAmount.ToString("0", Ic)} ElectricCharge");
             }
             wc.Pid = GhostCoOrbitalRig.SpawnCoOrbital(node, ctx.Host, wc.AlongTrackM, wc.CaseId, Tag);
             wc.SpawnRealtime = Time.realtimeSinceStartup;
@@ -771,9 +781,11 @@ namespace Parsek.TestCommands
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero, null, wc.RealVariant, null);
             PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             // An editor-built surface takes its side from the editor. Without it stock takes the side of the
-            // centre of mass, which a procedural control surface (attached along its own chord) sits level with.
-            if (wc.SkinOption?.Shape != null)
-                GhostPartScale.FindModule(subject, "ModuleControlSurface")?.SetValue("usesMirrorDeploy", "True", true);
+            // centre of mass, which a surface attached along its own chord (a procedural one, the shuttle's
+            // elevons, rudder and body flap) sits level with.
+            if (wc.SkinOption?.Shape != null || PartParityMotionRules.SurfaceSideUndecided(fillerPos))
+                foreach (ConfigNode module in subject.GetNodes("MODULE"))
+                    if (module.GetValue("name") == "ModuleControlSurface") module.SetValue("usesMirrorDeploy", "True", true);
             ConfigNode fn = GhostCoOrbitalRig.AuthorPartNode(filler, ids[1], 0, fillerPos, null, null, null);
             fn.SetValue("attm", "1", true);
             fn.SetValue("srfN", "srfAttach, 0", true);
@@ -1052,8 +1064,10 @@ namespace Parsek.TestCommands
                 m.Rest = ReadFloat(m.Module, m.Piston ? "currentExtension" : "currentAngle");
                 Vector2 limits = ReadVector2(m.Module, m.Piston ? "softMinMaxExtension" : "softMinMaxAngles");
                 m.TraverseVelocity = ReadFloat(m.Module, "traverseVelocity");
-                m.Target = PartParityMotionRules.ServoTarget(m.Piston, m.Rest, limits.x, limits.y);
+                m.Target = PartParityMotionRules.ServoTarget(m.Piston, m.Rest, limits.x, limits.y, m.TraverseVelocity);
                 m.RoboticModules = FlightRecorder.CacheRoboticModules(wc.Real);
+                foreach (var robotic in m.RoboticModules)
+                    if (ReferenceEquals(robotic.module, m.Module)) m.ServoIndex = robotic.moduleIndex;
                 ParsekLog.Verbose(Tag, $"case {wc.CaseId}: servo {m.Option.Module} rest={PartParityMotionPlan.Fmt(m.Rest)} " +
                     $"limits=[{limits.x.ToString("0.###", Ic)},{limits.y.ToString("0.###", Ic)}] target={PartParityMotionPlan.Fmt(m.Target)} " +
                     $"traverseVelocity={PartParityMotionPlan.Fmt(m.TraverseVelocity)} cached={m.RoboticModules.Count.ToString(Ic)}");
@@ -1125,7 +1139,7 @@ namespace Parsek.TestCommands
         /// <summary>The ghost's progress transforms for the case's kind, in a stable order
         /// (deploy infos: the info's own list, the sun tracker's pivot left out; a servo's
         /// moving transform; a canopy).</summary>
-        private static List<Transform> GhostTrackTransforms(GhostPlaybackState state, uint pid, PartParityMotionOption o)
+        private static List<Transform> GhostTrackTransforms(GhostPlaybackState state, uint pid, PartParityMotionOption o, int servoIndex)
         {
             var list = new List<Transform>();
             if (state == null) return list;
@@ -1135,17 +1149,21 @@ namespace Parsek.TestCommands
                 case PartParityMotionRules.KindSurface:
                     if (GhostPlaybackLogic.FindDeployableClip(state, pid, o.ModuleIndex) is DeployableGhostInfo d && d.transforms != null)
                     {
-                        Transform pivot = null;
+                        var pivots = new List<Transform>();
                         if (state.synthesizedMotionInfos?.sunTrackers != null)
                             foreach (var s in state.synthesizedMotionInfos.sunTrackers)
-                                if (s != null && s.partPersistentId == pid) pivot = s.pivotTransform;
+                                if (s != null && s.partPersistentId == pid) pivots.Add(s.pivotTransform);
                         foreach (DeployableTransformState ts in d.transforms)
-                            if (ts.t != null && ts.t != pivot && !list.Contains(ts.t)) list.Add(ts.t);
+                            if (ts.t != null && !pivots.Contains(ts.t) && !list.Contains(ts.t)) list.Add(ts.t);
                     }
+                    break;
+                case PartParityMotionRules.KindPose:
+                    Transform moved = PartParityPoseDriver.GhostPose(state, pid, o.StateOption.Pose)?.transform;
+                    if (moved != null) list.Add(moved);
                     break;
                 case PartParityMotionRules.KindServo:
                     if (state.roboticInfos != null
-                        && state.roboticInfos.TryGetValue(FlightRecorder.EncodeEngineKey(pid, o.ModuleIndex), out RoboticGhostInfo r)
+                        && state.roboticInfos.TryGetValue(FlightRecorder.EncodeEngineKey(pid, servoIndex), out RoboticGhostInfo r)
                         && r?.servoTransform != null)
                         list.Add(r.servoTransform);
                     break;
@@ -1200,7 +1218,7 @@ namespace Parsek.TestCommands
             Transform root = ghost.Build.root.transform;
             Dictionary<string, Transform> real = RealTransformsByPath(part);
             int unpaired = 0;
-            List<Transform> ghostTracks = GhostTrackTransforms(ghost.State, pid, m.Option);
+            List<Transform> ghostTracks = GhostTrackTransforms(ghost.State, pid, m.Option, m.ServoIndex);
             foreach (Transform gt in ghostTracks)
             {
                 string path = GhostPath(root, gt);
@@ -1220,9 +1238,10 @@ namespace Parsek.TestCommands
             // A surface the ghost built no deploy info for still moves on the real part: its
             // progress is the module's own transform, paired by path with whatever the ghost
             // holds there (nothing turns it, so the ghost reads motion-not-modelled, H.1).
-            if (ghostTracks.Count == 0 && m.Option.Kind == PartParityMotionRules.KindSurface)
+            bool pose = m.Option.Kind == PartParityMotionRules.KindPose;
+            if (ghostTracks.Count == 0 && (pose || m.Option.Kind == PartParityMotionRules.KindSurface))
             {
-                Transform rt = RealSurfaceTransform(m.Module, part);
+                Transform rt = pose ? wc.State.Pose?.Moved : RealSurfaceTransform(m.Module, part);
                 if (rt != null)
                 {
                     string path = PartParityStructure.NormalizePath(PartParityCaseCapture.RelativePath(part.transform, rt));
@@ -1267,7 +1286,7 @@ namespace Parsek.TestCommands
         {
             var byPath = new Dictionary<string, Transform>(StringComparer.Ordinal);
             Transform root = g.Build.root.transform;
-            foreach (Transform t in GhostTrackTransforms(g.State, pid, m.Option))
+            foreach (Transform t in GhostTrackTransforms(g.State, pid, m.Option, m.ServoIndex))
             {
                 string p = GhostPath(root, t);
                 if (!byPath.ContainsKey(p)) byPath[p] = t;
@@ -1329,6 +1348,7 @@ namespace Parsek.TestCommands
 
         private static double GhostClip(GhostPlaybackState state, uint pid, PartParityMotionOption o)
         {
+            if (o.Kind == PartParityMotionRules.KindPose) return PartParityPoseDriver.GhostRunSeconds(state, pid, o.StateOption.Pose);
             if (o.Kind != PartParityMotionRules.KindClip && o.Kind != PartParityMotionRules.KindSurface) return double.NaN;
             return PartParityStateDriver.ClampedClip(state, pid, o.ModuleIndex);
         }
@@ -1351,11 +1371,14 @@ namespace Parsek.TestCommands
                             ts.t.localScale = ts.deployedScale;
                         }
                     break;
+                case PartParityMotionRules.KindPose:
+                    PartParityPoseDriver.PoseGhostAtTarget(state, pid, m.Option.StateOption.Pose);
+                    break;
                 case PartParityMotionRules.KindServo:
                     if (!double.IsNaN(m.Target))
                         GhostPlaybackLogic.ApplyRoboticEvent(state, new PartEvent
                         {
-                            partPersistentId = pid, moduleIndex = m.Option.ModuleIndex, value = (float)m.Target,
+                            partPersistentId = pid, moduleIndex = m.ServoIndex, value = (float)m.Target,
                             eventType = PartEventType.RoboticPositionSample,
                         }, 0.0);
                     break;
@@ -1637,12 +1660,18 @@ namespace Parsek.TestCommands
         private static void ReadPredicted(WaveCase wc, PartParityMotionRun m, double offset)
         {
             Part part = wc.Real.rootPart;
-            double playing = PlayingClipSeconds(part, out string anim, out string state);
+            // A mod's own part may run a loop beside the clip that deploys it: only the deploy clip counts.
+            string only = m.Option.Family == PartParityMotionRules.FamilyModDeploy
+                ? PartParityStateDriver.ModDeployClipName(part, m.Option.ModuleIndex) : null;
+            double playing = PlayingClipSeconds(part, only, out string anim, out string state);
             double servo = m.Option.Kind == PartParityMotionRules.KindServo
                 ? PartParityMotionPlan.ServoPredicted(m.Rest, m.Target, m.TraverseVelocity) : double.NaN;
             double surface = double.NaN;
             if (m.Option.Kind == PartParityMotionRules.KindSurface && m.Module is ModuleControlSurface cs)
                 surface = PartParityMotionRules.SurfacePredictedSeconds(SurfaceDeployAngleDeg(cs), cs.actuatorSpeed, cs.displaceVelocity);
+            if (m.Option.Kind == PartParityMotionRules.KindPose && m.Module != null)
+                surface = PartParityPoseRules.RunSeconds(m.Option.StateOption.Pose.Target,
+                    GhostVisualBuilder.ResolveModPoseRate(m.Option.StateOption.Pose.Row, m.Module));
             double t = PartParityMotionPlan.ChoosePredicted(m.Option.Kind, playing, servo, surface, LongestClipSeconds(part), out string source);
             bool final = source != "longest-clip" && source != "cap";
             if (double.IsNaN(m.PredictedS) || final || m.TargetsS.Count <= 1)
@@ -1666,7 +1695,7 @@ namespace Parsek.TestCommands
             }
         }
 
-        private static double PlayingClipSeconds(Part part, out string anim, out string state)
+        private static double PlayingClipSeconds(Part part, string only, out string anim, out string state)
         {
             anim = null;
             state = null;
@@ -1676,7 +1705,8 @@ namespace Parsek.TestCommands
                 if (an == null || !an.isPlaying) continue;
                 foreach (AnimationState st in an)
                 {
-                    if (st == null || !an.IsPlaying(st.name) || !(st.length > 0f)) continue;
+                    if (st == null || !an.IsPlaying(st.name) || !(st.length > 0f)
+                        || (only != null && st.name != only)) continue;
                     double s = PartParityMotionRules.ClipSeconds(st.length, st.speed);
                     if (!double.IsNaN(s) && (double.IsNaN(best) || s > best))
                     {
@@ -1706,7 +1736,7 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Stock's own clock (H.2): the clip's normalized time, a servo's position, a
-        /// surface's deflection, a canopy's scale.</summary>
+        /// surface's deflection, a canopy's scale; a module pose's own angle or share of its way.</summary>
         private static double ReadRealClock(WaveCase wc, PartParityMotionRun m, out string stateValue)
         {
             Part part = wc.Real.rootPart;
@@ -1735,6 +1765,8 @@ namespace Parsek.TestCommands
                         return deflection;
                     }
                     return double.NaN;
+                case PartParityMotionRules.KindPose:
+                    return PartParityPoseDriver.Current(m.Module, m.Option.StateOption.Pose);
                 case PartParityMotionRules.KindCanopy:
                     Transform clock = m.CanopyClock ?? (m.RealTransforms.Count > 0 ? m.RealTransforms[0] : null);
                     if (clock != null)
@@ -1857,7 +1889,7 @@ namespace Parsek.TestCommands
                 foreach (string p in m.TrackPaths) r.Tracks.Add(new PartParityMotionTrack { Path = p });
                 RoboticGhostInfo servo = null;
                 if (m.Option.Kind == PartParityMotionRules.KindServo && g.State?.roboticInfos != null)
-                    g.State.roboticInfos.TryGetValue(FlightRecorder.EncodeEngineKey(pid, m.Option.ModuleIndex), out servo);
+                    g.State.roboticInfos.TryGetValue(FlightRecorder.EncodeEngineKey(pid, m.ServoIndex), out servo);
                 foreach (double s in PartParityMotionRules.PlanScoutOffsets(windowEndS, m.RealS))
                 {
                     GhostCoOrbitalRig.ApplySeedPrefix(g, m.PressUT + s);
@@ -1866,7 +1898,12 @@ namespace Parsek.TestCommands
                     for (int i = 0; i < poses.Count; i++) r.Tracks[i].Poses.Add(poses[i]);
                     r.Clock.Add(servo != null ? servo.currentValue : double.NaN);
                 }
-                if (GhostPlaybackLogic.FindDeployableClip(g.State, pid, m.Option.ModuleIndex) is DeployableGhostInfo d)
+                if (m.Option.Kind == PartParityMotionRules.KindPose)
+                {
+                    ModPoseGhostInfo p = PartParityPoseDriver.GhostPose(g.State, pid, m.Option.StateOption.Pose);
+                    if (p != null && p.segmentStartUT > 0.0) r.StartDelayS = p.segmentStartUT - m.PressUT;
+                }
+                else if (GhostPlaybackLogic.FindDeployableClip(g.State, pid, m.Option.ModuleIndex) is DeployableGhostInfo d)
                 {
                     double start = !double.IsNaN(d.transitionDurationSeconds) && !double.IsNaN(d.transitionEventUT)
                         ? d.transitionEventUT - d.transitionDurationSeconds : d.transitionStartUT;

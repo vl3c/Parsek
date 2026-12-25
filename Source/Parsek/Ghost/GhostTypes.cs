@@ -309,6 +309,12 @@ namespace Parsek
         // The inputs thrustFraction was last computed from.
         public int thrustAirSerial;
         public float thrustThrottle = -1f;
+        /// <summary>A plume of this engine is sized by the air itself (SmokeScreen).</summary>
+        public bool usesAirFx;
+        /// <summary>The air those plumes were last sized in; sea level until the ghost's is known
+        /// (the KSC scene never reads it, and its ghosts fly low).</summary>
+        public GhostEngineAir fxAir = GhostEngineAir.SeaLevel;
+        public int fxAirSerial;
         /// <summary>The stock <c>SmokeTrailControl</c> and <c>FXFadeByPressure</c> fades of this
         /// engine's cloned FX, captured before the component is stripped (todo
         /// GHOST-SMOKE-IN-VACUUM). Empty for an engine whose FX carry none.</summary>
@@ -619,9 +625,11 @@ namespace Parsek
         LookAtPartUp = 0,
         /// <summary>ReStock LookAtConstraint: rotation = LookRotation(target - mover, mover.up).</summary>
         LookAtSelfUp = 1,
-        /// <summary>ReStock CopyRotationConstraint: the mover takes the target's rotation.</summary>
+        /// <summary>ReStock CopyRotationConstraint and stock FXModuleConstrainPosition's matchRotation:
+        /// the mover takes the target's rotation.</summary>
         CopyRotation = 2,
-        /// <summary>ReStock CopyPositionConstraint: the mover takes the target's position.</summary>
+        /// <summary>ReStock CopyPositionConstraint and stock FXModuleConstrainPosition's matchPosition:
+        /// the mover takes the target's position.</summary>
         CopyPosition = 3,
         /// <summary>Bluedog's ModuleAdvancedLookAtConstraint: rotation = LookRotation(target - mover, target.up).</summary>
         LookAtTargetUp = 4,
@@ -801,6 +809,8 @@ namespace Parsek
         public List<ModSpinGhostInfo> modSpins;
         /// <summary>The mod modules' clips beside their deploy clip.</summary>
         public List<ModClipGhostInfo> modClips;
+        /// <summary>The transforms mod modules move by code: flaps, slats, air brakes, tilting engines.</summary>
+        public List<ModPoseGhostInfo> modPoses;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
 
@@ -811,6 +821,7 @@ namespace Parsek
             && (converterLoops == null || converterLoops.Count == 0)
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
+            && (modPoses == null || modPoses.Count == 0)
             && (attachedMeshes == null || attachedMeshes.Count == 0);
     }
 
@@ -908,8 +919,9 @@ namespace Parsek
         // Created for glows on materials of their own (NozzleGlowInfo.isColorChanger) or clips that
         // only move transforms: no heat visual, so the part keeps the reentry glow (which leaves those materials' property to them).
         public bool throttleGlowsOnly;
-        // The part's ModuleAnimateHeat names a clip its model lacks: stock drives nothing, so a
-        // heat event draws nothing here and the part counts as any other for the reentry glow.
+        // The part's ModuleAnimateHeat names a clip its model lacks, or one that animates nothing of
+        // the model: stock drives nothing, so a heat event draws nothing here and the part counts as
+        // any other for the reentry glow.
         public bool heatClipMissing;
     }
 
@@ -1364,6 +1376,10 @@ namespace Parsek
         // True while an isolation frame keeps the sheath off; the next drive that does not
         // isolate offers it again.
         public bool fireHiddenForIsolation;
+        // Firefly's entry strength before the planet's multiplier, smoothed (GhostFireflyFx).
+        public float fireflyStrength;
+        // Counts the times this ghost started its flight over: smoke of the last run is dropped.
+        public int fireRestarts;
     }
 
     /// <summary>
@@ -1458,6 +1474,7 @@ namespace Parsek
         public List<CompoundPartGhostInfo> compoundPartInfos = new List<CompoundPartGhostInfo>();
         public List<AudioGhostInfo> audioInfos = new List<AudioGhostInfo>();
         public List<WaterfallPlumeSet> waterfallPlumeSets = new List<WaterfallPlumeSet>();
+        public List<GhostPulseEngine> pulseEngines = new List<GhostPulseEngine>();
         /// <summary>The skin each variant part's visuals were built with, keyed by persistentId.</summary>
         public Dictionary<uint, GhostAppliedSkin> appliedSkins = new Dictionary<uint, GhostAppliedSkin>();
         /// <summary>

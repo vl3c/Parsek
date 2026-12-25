@@ -68,7 +68,7 @@ namespace Parsek
             double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null,
             bool beforeCircling = false)
         {
-            if (state?.dockedHold != null && TryResolveDockedHoldPosition(state.dockedHold, traj, out worldPos))
+            if (state?.dockedHold != null && TryResolveDockedHoldPosition(state.dockedHold, traj, playbackUT, out worldPos))
                 return true;
             LoopCircling circling = ResolveQueryCircling(index, traj, playbackUT, out bool shadowSections);
             if (circling != null && !beforeCircling)
@@ -388,7 +388,8 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = reaimed.Inner.TrackSections;
             if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _, playbackUT))
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _, playbackUT)
+                || !JoinsItsOrbits(reaimed, frames[0].bodyName, WorldPositionLoopTurnBack(state, playbackUT), knobShift))
                 return false;
             int sectionCachedIndex = 0;
             if (!TryResolvePointWorldPosition(

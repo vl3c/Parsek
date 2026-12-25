@@ -1709,7 +1709,8 @@ namespace Parsek
             StationLadderStay ladderStay = default,
             StationLadderCoast ladderCoastBack = null,
             MissionRelaunchSchedule.StayCuts stayCuts = null,
-            CirclingDeparture ladderCircling = null, CirclingDeparture ladderCirclingBack = null)
+            CirclingDeparture ladderCircling = null, CirclingDeparture ladderCirclingBack = null,
+            IReadOnlyList<StationLegOn> ladderFurther = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1725,7 +1726,7 @@ namespace Parsek
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
                     committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay,
-                    ladderCoastBack, ladderCircling, ladderCirclingBack);
+                    ladderCoastBack, ladderCircling, ladderCirclingBack, ladderFurther);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -3063,8 +3064,7 @@ namespace Parsek
             // Orbital constraint (never transited, or transited with degenerate orbit data, e.g.
             // a Sun-orbiting depot - OrbitPeriod(Sun) is degenerate) has no alignment basis:
             // fail closed.
-            if (orbitBodyName != launchBody
-                && !HasOrbitalConstraintForBody(bodyConstraints, orbitBodyName))
+            if (!FliesRoundBody(bodyConstraints, launchBody, orbitBodyName, bodyInfo))
             {
                 rejectReason =
                     $"rendezvous anchor pid={pid.ToString(CultureInfo.InvariantCulture)} orbits " +
@@ -3182,6 +3182,18 @@ namespace Parsek
             }
 
             return AnchorCandidateOutcome.Resolved;
+        }
+
+        /// <summary>Whether the mission flies round the body: the one it launches from, one it enters, or the planet
+        /// of a moon it left (the moon's own constraint stands for that planet, which gets none). Pure.</summary>
+        internal static bool FliesRoundBody(
+            IReadOnlyList<PhaseConstraint> constraints, string launchBody, string bodyName, IBodyInfo bodyInfo)
+        {
+            if (string.IsNullOrEmpty(bodyName))
+                return false;
+            return bodyName == launchBody || HasOrbitalConstraintForBody(constraints, bodyName)
+                || (bodyInfo != null && HasOrbitalConstraintForBody(constraints, launchBody)
+                    && bodyInfo.ReferenceBodyName(launchBody) == bodyName && bodyInfo.OrbitPeriod(bodyName) > 0.0);
         }
 
         /// <summary>True when the constraint list carries an Orbital constraint for
@@ -3473,6 +3485,9 @@ namespace Parsek
 
         /// <summary>Station ladder only: the launch's circling, null for none.</summary>
         public LadderCircling Circling;
+
+        /// <summary>Loops between stations only: <see cref="LadderLaunch.UndockWaits"/>.</summary>
+        public double[] UndockWaits;
     }
 
     /// <summary>
@@ -4292,10 +4307,17 @@ namespace Parsek
         /// wait. The body-fixed shift is computed only
         /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
+            => LaunchRetimesCoastToStation(cycleIndex)
+                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
+                    && (l.Later != null || l.UndockWaits != null));
+
+        /// <summary>The same for what lies before the dock the launches are timed to: later waits, and a changed stay
+        /// at that station, leave the way to it as it was.</summary>
+        internal bool LaunchRetimesCoastToStation(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Circling != null || l.Later != null));
+                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0));
         }
 
         /// <summary>

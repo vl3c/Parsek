@@ -31,6 +31,7 @@ namespace Parsek.Tests.LoopRules
         public void Dispose()
         {
             world.Dispose();
+            ParsekFlight.LookRotationOverrideForTesting = null;
             LoopFlight.ResetProduct();
             ParsekLog.ResetTestOverrides();
         }
@@ -62,6 +63,9 @@ namespace Parsek.Tests.LoopRules
             ["Ike from Duna"] = (stay => S(Low("Duna", 80e3, 2), Low("Ike", 30e3, 3), Down("Ike", stay), Low("Ike", 30e3, 3)), 2),
             ["Gilly from Eve"] = (stay => S(Low("Eve", 150e3, 2), Low("Gilly", 10e3, 3), Down("Gilly", stay), Low("Gilly", 10e3, 3)), 2),
             ["Duna"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 3), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
+            ["Duna and home"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 3), Down("Duna", stay), Low("Duna", 80e3, 3), Down("Kerbin")), 3),
+            ["Duna past Eve"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Stop.FlyBy("Eve", 120e3), Low("Duna", 80e3, 3), Down("Duna", stay), Low("Duna", 80e3, 3)), 4),
+            ["Duna, then Eve"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 3), Down("Duna", stay), Low("Duna", 80e3, 3), Low("Eve", 150e3, 3)), 3),
             ["Duna, many laps"] = (stay => S(Pad(), Low("Kerbin", 90e3, 30), Low("Duna", 80e3, 40), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
             ["Duna, a long wait"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 400), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
             ["Duna, two orbits"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 2000e3, 2), Low("Duna", 80e3, 400), Down("Duna", stay), Low("Duna", 80e3, 3)), 4),
@@ -112,6 +116,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Duna, two orbits", Hour, 0.9925)]
         [InlineData("Duna, two orbits", Hour, 0.5)]
         [InlineData("Duna, tilted", Hour, 0.5)]
+        [InlineData("Duna and home", Hour, 0.02)]
+        [InlineData("Duna and home", Weeks, 0.9)]
+        [InlineData("Duna past Eve", Hour, 0.9)]
+        [InlineData("Duna, then Eve", Hour, 0.5)]
         [InlineData("Ike from Kerbin", 28 * Hour, 0.02)]
         [InlineData("Laythe", 28 * Hour, 0.02)]
         public void ALanderAndItsMotherShip_MeetAsRecorded(string trip, double stay, double releaseShare)
@@ -119,6 +127,37 @@ namespace Parsek.Tests.LoopRules
             var (stops, lander) = Trips[trip];
             stay = MotherShip.StayToMeet(stops, lander, stay, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
             Check(trip, stops(stay), lander, releaseShare, true, true);
+        }
+
+        // The last minutes before the dock are recorded against the ship, which every launch flies on another orbit.
+        // catches: the lander drawn beside the orbit the ship was recorded on, on a flight past other planets.
+        [Theory]
+        [InlineData("Duna")]
+        [InlineData("Duna and home")]
+        [InlineData("Duna past Eve")]
+        public void ALanderRecordedAgainstItsShip_ClosesInOnIt(string trip)
+        {
+            ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
+            var (stops, lander) = Trips[trip];
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(Hour));
+            f.Name = trip;
+            MotherShip.Meeting m = MotherShip.Part(f, stops(Hour), lander, 0.9);
+            LandingCompanionTests.CloseIn(world, f.Committed.Single(r => IsLander(r) && r.TerminalStateValue == TerminalState.Docked),
+                f.Committed.Single(r => r.RecordingId == f.WaitingRowId), m.DockUT - 300.0, m.DockUT);
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, trip).Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.Equal(trip != "Duna", l.Unit.DrawsEachLaunch);
+            var probe = new ReplayProbe(l);
+            foreach (LaunchTable.Launch la in LaunchTable.First(l.Unit, Launches))
+                foreach (double before in new[] { 299.0, 150.0, 1.0 })
+                {
+                    string where = string.Format(IC, "{0}, launch {1}, {2:F0} s before the dock", trip, la.Cycle, before);
+                    double live = LiveAt(l, probe, la, m.DockUT - before);
+                    double apart = (Drawn(l, probe, live, la.Cycle, false, where).Pos - Drawn(l, probe, live, la.Cycle, true, where).Pos).magnitude;
+                    output.WriteLine(where + ": " + apart.ToString("F1", IC) + " m");
+                    Assert.InRange(apart, LandingCompanionTests.Ahead(m.DockUT - before, m.DockUT) - 1.0, LandingCompanionTests.Ahead(m.DockUT - before, m.DockUT) + 1.0);
+                }
         }
 
         [Theory]
@@ -317,9 +356,18 @@ namespace Parsek.Tests.LoopRules
 
             List<RuleBreak> breaks = Situations.Judge(l, RuleAudit.Run(l, Launches)), alone = f.Stations.Count > 0 ? OneShip(stops, route) : new List<RuleBreak>();
             foreach (RuleBreak b in alone) output.WriteLine("ALONE " + b);
+            // With its mother ship left in orbit the flight keeps the timing it had: todo STATION-GROUND-STATION,
+            // `another-ship-in-orbit`. The same flight with one ship is timed and misses nothing.
+            bool untimed = trip == "A Mun B", missed = false;
             foreach (RuleBreak b in breaks)
             {
                 output.WriteLine("BREAK " + b);
+                if (untimed && (b.Rule == LoopRule.Dock && b.Size <= 5500.0 || b.Rule == LoopRule.Parts && b.Size <= 32.0
+                    || b.Rule == LoopRule.Jump && b.Size <= 3.7e5))
+                {
+                    missed |= b.Rule == LoopRule.Dock;
+                    continue;
+                }
                 // What the same flight with one ship does not keep either is no matter of the two.
                 // Docked with a little of the approach left out is within what the station's timing allows.
                 if (alone.Any(a => a.Rule == b.Rule && (b.Size <= 1.25 * a.Size || b.What.EndsWith(Situations.UpToTheDock, StringComparison.Ordinal) || b.What.EndsWith(" s before it", StringComparison.Ordinal)))) continue;
@@ -327,6 +375,7 @@ namespace Parsek.Tests.LoopRules
                 // Between stations the ship also waits docked for the next one.
                 Assert.True(b.Rule == LoopRule.Wait && (b.What.Contains(" s Laps at Mun in ") || alone.Count > 0 && b.What.Contains(" s Docked at Mun in ")), trip + ": " + b);
             }
+            Assert.True(missed == untimed, trip + " meets its station now: take the open point out of the todo and `untimed` out of this test");
         }
 
         private List<RuleBreak> OneShip(Stop[] stops, bool route)

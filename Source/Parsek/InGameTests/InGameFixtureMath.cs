@@ -21,7 +21,8 @@ namespace Parsek.InGameTests
         /// </summary>
         internal static double ArrivesOffEvenStepSeconds(GhostPlaybackLogic.LoopUnit unit, long launch)
             => unit.ReaimSchedule.HasValue && unit.ReaimSchedule.Value.Paths != null
-                ? unit.ReaimSchedule.Value.Paths.ArrivalOffsetSeconds(launch) : 0.0;
+                ? unit.PathClock.OffsetSeconds(launch) - unit.ReaimSchedule.Value.Paths.DepartureOffsetSeconds(launch)
+                    + unit.ReaimSchedule.Value.Paths.ArrivalOffsetSeconds(launch) : 0.0;
 
         /// <summary>
         /// The joint wait at the target of launch <paramref name="launch"/>, and the whole shift from the recorded

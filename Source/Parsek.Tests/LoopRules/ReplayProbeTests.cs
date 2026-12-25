@@ -267,7 +267,7 @@ namespace Parsek.Tests.LoopRules
             double live = w.LiveUT + 0.4 * w.Seconds;
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
             Assert.True(GhostPlaybackLogic.TryGetCirclingOrbit(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units, out _));
-            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
+            Assert.False(GhostPlaybackLogic.DrawsFromOwnSamples(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
             string read = Method("ParsekFlightGhostPositioner.Circling.cs", "private LoopCircling ResolveQueryCircling(", "Controllers");
             Assert.Contains("return GhostPlaybackLogic.TryGetCirclingOrbit(", read);
         }
@@ -405,13 +405,11 @@ namespace Parsek.Tests.LoopRules
             }
             output.WriteLine(beside + " places beside a station, worst " + worst + " m");
             Assert.True(beside > 5, beside + " places");
-            Assert.True(worst < 20000.0, worst + " m");
+            Assert.True(worst < 500.0, worst + " m"); // was 18 km while the ship is led over to the live station
         }
 
         // The Mun trip's loop docks with a station of its own flight: lined up with the live one, like the route's dock. Its
-        // approach was recorded with the station beside the ship, so the ship is not led over to the live station and ends
-        // within what a launch may be off it (StationLockResult.ToleranceSeconds, 1.3 km here): todo
-        // MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING. The launches that have the Mun in place are few enough as they are.
+        // approach was recorded with the station beside the ship and is turned round (StationApproachInversion).
         [Fact]
         public void ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation()
         {
@@ -420,7 +418,7 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine((f.Unit.StationApproach?.Describe() ?? "no approach") + "\n" + audit.Table());
             Assert.NotNull(f.Unit.StationApproach);
             foreach (AuditRow dock in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Dock))
-                Assert.True(dock.MissMeters < 1330.0, "the dock misses by " + dock.MissMeters + " m"); // was 5 to 32 km
+                Assert.True(dock.MissMeters < 1.0, "the dock misses by " + dock.MissMeters + " m"); // was up to 1.2 km
             // The ship flies on for 25 s after its undock, less than one step of the audit's grid.
             Assert.All(audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Undock), r => Assert.False(double.IsNaN(r.MissMeters), r.Reason));
         }

@@ -144,7 +144,7 @@ namespace Parsek.Tests
     /// stations of the recorded fixtures by propagating their orbits, not by the schedule's own sums.
     /// </summary>
     [Collection("Sequential")]
-    public class StationLoopChainTests : IDisposable
+    public partial class StationLoopChainTests : IDisposable
     {
         private const uint PairA = 1u, PairB = 2u, PairC = 3u;
         private readonly List<string> logLines = new List<string>();
@@ -184,6 +184,8 @@ namespace Parsek.Tests
             public StationLadderStay Stay;
             public StationLadderCoast OnToC;
             public StationRole LastRole = StationRole.Next;
+            // The ship's undock from B, for the flights that change that stay (NaN: none does).
+            public double UndockB = double.NaN;
             public const double Longest = StationLadder.LoopLongestWaitSeconds;
 
             public double Span => End - UndockA;
@@ -214,7 +216,8 @@ namespace Parsek.Tests
                 double spacing = 0.0, IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN)
             {
                 MissionRelaunchSchedule s = StationLadder.TryBuildLoopSchedule(Constraints(), UndockA, Floor,
-                    Math.Max(spacing, Span), "loop", out string reason, Stay, OnToC, pins, now);
+                    Math.Max(spacing, Span), "loop", out string reason, Stay, OnToC, pins, now,
+                    undocks: double.IsNaN(UndockB) ? null : new[] { StationUndock.Of(DockB, UndockB, Span, null) });
                 Assert.True(s != null, Name + ": " + reason);
                 return s;
             }
@@ -601,12 +604,14 @@ namespace Parsek.Tests
         // The same launches in every build, whenever it is asked first, and for little: a fresh build is
         // asked where the ship is now after up to 300 years.
         [Theory]
-        [InlineData(0.0, 0.3)]
-        [InlineData(20.4, 0.5)]
-        [InlineData(23.0, 0.7)]
-        [InlineData(60.0, -0.4)]
-        [InlineData(500.0, -0.3)]
-        public void TheClosestLaunches_AreTheSameInEveryBuild_AndCheap(double years, double off)
+        [InlineData(0.0, 0.3, 5, 20)]
+        [InlineData(0.0, 0.3, 6, 20)]
+        [InlineData(0.0, 0.3, 7, 20)]
+        [InlineData(20.4, 0.5, 5, 60)]
+        [InlineData(23.0, 0.7, 5, 60)]
+        [InlineData(60.0, -0.4, 5, 60)]
+        [InlineData(500.0, -0.3, 5, 60)]
+        public void TheClosestLaunches_AreTheSameInEveryBuild_AndCheap(double years, double off, int seed, int asked)
         {
             Flight f = Rare(years, off);
             double year = BallisticExtrapolator.KerbinCalendarSecondsPerYear;
@@ -618,9 +623,9 @@ namespace Parsek.Tests
                 Assert.True(all.Count == 0 || l.Cycle > all[all.Count - 1].Cycle);
                 all.Add(l);
             }
-            var random = new Random(5);
+            var random = new Random(seed);
             int most = 0;
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < asked; i++)
             {
                 // Every other one in a year picked at random, else a launch: the long gaps too.
                 double at = f.Floor + 300.0 * year * random.NextDouble();

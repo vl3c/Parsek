@@ -22,7 +22,10 @@ namespace Parsek
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
         internal IReadOnlyList<int> Line { get; private set; }
         /// <summary>The same for two tours that fly the same launches: of the same orbits, ground and recordings.</summary>
-        internal ulong Digest { get; private set; }
+        internal ulong Digest => StationsDigest == 0UL ? DigestWithoutStations : ReaimWindowDigest.Mix(DigestWithoutStations, StationsDigest);
+        internal ulong DigestWithoutStations { get; private set; }
+        /// <summary>The orbits of the stations it docks with, 0 for none.</summary>
+        internal ulong StationsDigest { get; private set; }
         private List<Leg> legs;
         private Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn;
 
@@ -63,7 +66,7 @@ namespace Parsek
         internal static MissionTour Read(
             MissionThroughLineView view, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason)
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -101,8 +104,8 @@ namespace Parsek
             List<KeyValuePair<string, double>> moons = MoonsOf(others, committed, windows, known);
             List<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = StandsOf(line, committed, windows);
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
-                (from, until) => IsAlone(line, committed, windows, from, until),
-                (planet, from) => StaysAt(planet, from, others, committed, windows, known));
+                (from, until, maySomethingStand) => IsAlone(line, committed, windows, from, until, maySomethingStand),
+                (planet, from) => StaysAt(planet, from, others, committed, windows, known), stations);
             if (plan == null)
                 return null;
             foreach (Leg other in others)
@@ -115,15 +118,17 @@ namespace Parsek
             var tour = new MissionTour
             {
                 Plan = plan, Bodies = known, Line = line.ConvertAll(leg => leg.Index), legs = line,
-                Digest = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
+                DigestWithoutStations = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
                 drawn = drawn,
             };
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                tour.StationsDigest = stations[i].Station.Mix(ReaimWindowDigest.Mix(tour.StationsDigest, stations[i].RecordedUT));
             var members = new List<int>(windows.Keys);
             members.Sort();
             foreach (int index in members)
             {
                 double from = windows[index].StartUT, until = windows[index].EndUT;
-                tour.Digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.Digest, index), from), until);
+                tour.DigestWithoutStations = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.DigestWithoutStations, index), from), until);
                 if (plan.Clip(tour.LineUntilUT(index), ref from, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(from, until);
             }
@@ -143,9 +148,11 @@ namespace Parsek
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, met.Key), met.Value);
             // What the other ships do in it decides whether a stay may be made longer and a weak pass left out.
             h = ReaimWindowDigest.Mix(h, plan.LeftOut.Count);
+            h = ReaimWindowDigest.Mix(h, plan.LowOrbit?.LeaveUT ?? 0.0);
             foreach (TourArc link in plan.Arcs)
+                // The end of a docked stay moves with the station's lap, which is no part of what was flown.
                 h = link.Stay == null ? ReaimWindowDigest.Mix(h, 0)
-                    : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.UntilUT);
+                    : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.IsDocked ? 0.0 : link.Stay.UntilUT);
             foreach (Leg leg in line)
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, leg.Index),
                     leg.Id), leg.UntilUT);
@@ -367,7 +374,7 @@ namespace Parsek
                 happens.Sort();
                 double from = 0.0, until = 0.0;
                 for (int i = 1; i < happens.Count; i++)
-                    if (happens[i] - happens[i - 1] > until - from && IsAlone(line, committed, windows, happens[i - 1], happens[i]))
+                    if (happens[i] - happens[i - 1] > until - from && IsAlone(line, committed, windows, happens[i - 1], happens[i], true))
                     {
                         from = happens[i - 1];
                         until = happens[i];
@@ -392,10 +399,10 @@ namespace Parsek
 
         private const double StandMeetsSeconds = 1.0;
 
-        // Nothing of the mission but the ship itself is flown between two times. What stands on the ground then does not
+        // Nothing of the mission but the ship itself is flown between two times. What stands on the ground then need not
         // count: it stays there however long that is.
         private static bool IsAlone(List<Leg> line, IReadOnlyList<Recording> committed,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, double fromUT, double untilUT)
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, double fromUT, double untilUT, bool maySomethingStand)
         {
             foreach (int index in windows.Keys)
             {
@@ -408,7 +415,7 @@ namespace Parsek
                     continue;
                 double stood = from;
                 foreach (TrackSection section in committed[index].TrackSections ?? new List<TrackSection>())
-                    if (section.environment == SegmentEnvironment.SurfaceStationary && section.startUT <= stood + StandMeetsSeconds)
+                    if (maySomethingStand && section.environment == SegmentEnvironment.SurfaceStationary && section.startUT <= stood + StandMeetsSeconds)
                         stood = Math.Max(stood, section.endUT);
                 if (stood < until)
                     return false;

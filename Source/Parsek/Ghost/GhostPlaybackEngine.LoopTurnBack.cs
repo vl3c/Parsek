@@ -35,6 +35,11 @@ namespace Parsek
         // so a state created inside it is placed right on its first frame. 0 on every other entry.
         private double launchCutScopeShiftSeconds;
         private LaunchCutClock launchCutScope;
+        // The drawn member's own shift and start station while it renders (SetDrawnShiftScope): a ghost
+        // built in that frame can be seen in it, and without them it stood where the planet had not turned
+        // it yet. Null outside a render, where only the cut's shift counts.
+        private double? drawnShiftScopeSeconds;
+        private StartStationPhase startStationScope;
 
         /// <summary>
         /// True when index <paramref name="i"/> replays on a loop clock this frame: a Mission
@@ -75,6 +80,7 @@ namespace Parsek
             dockedHoldScope = null;
             launchCutScopeShiftSeconds = 0.0;
             launchCutScope = null;
+            ClearDrawnShiftScope();
 
             if (ghostStates.TryGetValue(i, out GhostPlaybackState primary))
             {
@@ -107,6 +113,7 @@ namespace Parsek
             dockedHoldScope = null;
             launchCutScopeShiftSeconds = 0.0;
             launchCutScope = null;
+            ClearDrawnShiftScope();
         }
 
         /// <summary>
@@ -132,7 +139,7 @@ namespace Parsek
         {
             GhostPlaybackLogic.TryGetCirclingOrbit(
                 unit, traj, liveUT, loopUT, out circlingScope, approachLeadSeconds);
-            shadowSectionsScope = GhostPlaybackLogic.HasCircledAwayFromStation(unit, liveUT, loopUT);
+            shadowSectionsScope = GhostPlaybackLogic.DrawsFromOwnSamples(unit, traj, liveUT, loopUT);
             if (primary != null)
             {
                 primary.circling = circlingScope;
@@ -148,6 +155,28 @@ namespace Parsek
         {
             if (state?.circling != null && !state.anchorRetiredThisFrame)
                 (positioner as ICirclingGhostPositioner)?.CarryRoundCirclingOrbit(index, traj, state, playbackUT);
+        }
+
+        /// <summary>Opens the scope of one member's render: the live state <paramref name="primary"/> and every
+        /// state created inside it take the member's shift, its launch cut and its start station before anything
+        /// places them.</summary>
+        private void SetDrawnShiftScope(
+            GhostPlaybackState primary, double shiftSeconds, LaunchCutClock launchCut, StartStationPhase startStation)
+        {
+            drawnShiftScopeSeconds = shiftSeconds;
+            launchCutScope = launchCut;
+            startStationScope = startStation;
+            if (primary == null)
+                return;
+            primary.bodyFixedShiftSeconds = shiftSeconds;
+            primary.launchCut = launchCut;
+            primary.startStationPhase = startStation;
+        }
+
+        private void ClearDrawnShiftScope()
+        {
+            drawnShiftScopeSeconds = null;
+            startStationScope = default(StartStationPhase);
         }
 
         /// <summary>
@@ -171,7 +200,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, double loopUT, long cycle,
             bool secondGhost = false)
         {
-            launchCutScope = unit.LaunchCutForCycle(cycle)?.ForIndex(i);
+            launchCutScope = unit.LaunchCutForCycle(cycle, i);
             double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i);
             launchCutScopeShiftSeconds = shift;
             if (shift != 0.0 && ParsekLog.IsVerboseEnabled)
@@ -202,9 +231,9 @@ namespace Parsek
             state.circling = circlingScope;
             state.shadowSections = shadowSectionsScope;
             state.dockedHold = dockedHoldScope;
-            if (launchCutScopeShiftSeconds != 0.0)
-                state.bodyFixedShiftSeconds = launchCutScopeShiftSeconds;
+            state.bodyFixedShiftSeconds = drawnShiftScopeSeconds ?? launchCutScopeShiftSeconds;
             state.launchCut = launchCutScope;
+            state.startStationPhase = startStationScope;
         }
     }
 }

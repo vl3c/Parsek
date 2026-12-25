@@ -3,14 +3,15 @@ using System;
 namespace Parsek.Reaim
 {
     /// <summary>
-    /// A looped flight to another planet that starts on the ground of a planet with a long day (Moho: 56 Kerbin days;
-    /// todo LOOP-LAUNCH-FROM-A-SLOW-PLANET). The recorded climb is drawn over that ground, so it leaves in the
-    /// direction the ground has turned to: the launch time is the turn, as at a moon (<see cref="MoonLaunchTurns"/>),
-    /// with the planet's own day in the place of the moon's round. Nothing waits before the planet's edge (owner
-    /// ruling 2026-12-24).
-    /// <para>The hour at which the ground points the climb where the window's path goes can be half a day away, too far
-    /// from the window's best one. So a launch keeps the best hour, with a corner at the edge, and only moves where that
-    /// corner would be more than <see cref="OrbitDepartureTurn.MaxFixedExitCornerDegrees"/>.</para>
+    /// A looped flight to another planet that starts on the ground. The recorded climb is drawn over that ground, so it
+    /// leaves in the direction the ground has turned to: the launch time is the turn, as at a moon
+    /// (<see cref="MoonLaunchTurns"/>), with the planet's own day in the place of the moon's round. Nothing waits before
+    /// the planet's edge (owner ruling 2026-12-24).
+    /// <para>The hour at which the ground points the climb where the window's path goes comes once a day, within half a
+    /// day of the window's best one, and a launch takes it (<see cref="MoonLaunchTurns"/> settles it as it does a moon's).
+    /// On a planet with a long day (Moho: 56 Kerbin days; todo LOOP-LAUNCH-FROM-A-SLOW-PLANET) that is too far from the
+    /// best one: there a launch keeps the best hour, with a corner at the edge, and only moves where that corner would be
+    /// more than <see cref="OrbitDepartureTurn.MaxFixedExitCornerDegrees"/> (<see cref="Settle"/>).</para>
     /// <para>Plain numbers, pure: the solve is a delegate.</para>
     /// </summary>
     internal sealed class GroundLaunch
@@ -21,24 +22,32 @@ namespace Parsek.Reaim
         // Seven degrees of ground: a window is cheap to ask, but not free.
         private const double StepDays = 0.02;
 
+        /// <summary>Test-only: such a flight launches on whole days of its planet and waits before the edge, as one whose
+        /// hour cannot turn it still does.</summary>
+        internal static bool OffForTesting;
+
         internal string Planet { get; }
         /// <summary>The planet's day against the stars, negative where it turns backwards.</summary>
         internal double DaySeconds { get; }
 
-        internal GroundLaunch(string planet, double daySeconds)
+        /// <summary>The day is too long to wait for the hour that points the climb right: a corner is left at the edge.</summary>
+        internal bool LongDay { get; }
+
+        internal GroundLaunch(string planet, double daySeconds, bool longDay)
         {
             Planet = planet;
             DaySeconds = daySeconds;
+            LongDay = longDay;
         }
 
         /// <summary>The most two launches can be closer together than the cadence says. Pure.</summary>
-        internal double SpreadSeconds => 2.0 * MostSteps * StepDays * Math.Abs(DaySeconds);
+        internal double SpreadSeconds => (LongDay ? 2.0 * MostSteps * StepDays : 1.0) * Math.Abs(DaySeconds);
 
         /// <summary>How far the ground has turned after <paramref name="seconds"/>, degrees in (-180, 180]. Pure.</summary>
         internal double TurnDegrees(double seconds) => OrbitArrivalTurn.Wrap180(seconds / DaySeconds % 1.0 * 360.0);
 
         /// <summary>
-        /// The launch of a window that leaves the planet at <paramref name="wholeDepartureUT"/> when it is a whole number
+        /// On a long day, the launch of a window that leaves the planet at <paramref name="wholeDepartureUT"/> when it is a whole number
         /// of the planet's days after the recorded one, <paramref name="offBestSeconds"/> from the window's best hour: the
         /// hour near that one from which the ship changes course least, with the ground where it stands then. (A window
         /// close to half a round of the Sun has hours whose path is tilted far out of the planets' plane; the first
@@ -68,7 +77,7 @@ namespace Parsek.Reaim
 
         // A path that meets both planets before one that jumps at the target, that one before none; then the one that
         // changes course least.
-        private static bool IsBetter(in MoonTurnAnswer a, in MoonTurnAnswer than)
+        internal static bool IsBetter(in MoonTurnAnswer a, in MoonTurnAnswer than)
         {
             if (a.Decline != null || than.Decline != null)
                 return a.Decline == null && than.Decline != null;

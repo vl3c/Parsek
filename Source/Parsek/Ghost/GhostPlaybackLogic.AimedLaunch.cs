@@ -22,13 +22,13 @@ namespace Parsek
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
                 return false;
-            if (toStation == null)
+            IStationCoastLaunch toDock = toStation == null ? null : StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
+            if (unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch))
             {
-                bool turned = unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out offsetSeconds);
-                aim = moon;
-                return turned;
+                aim = moon.Of(launch);
+                offsetSeconds = launch.OffsetSeconds;
             }
-            aim = StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
+            aim = toDock?.After(aim) ?? aim;
             return aim != null;
         }
 
@@ -36,12 +36,8 @@ namespace Parsek
             in LoopUnit unit, IStationCoast toStation, long cycle, out double offsetSeconds)
         {
             offsetSeconds = double.NaN;
-            LoopPathTurn turn = unit.Launches.PathTurn;
-            if ((turn != null && !ReferenceEquals(turn, LoopPathTurn.WithGround))
-                || !unit.Launches.TryGetStationLeftover(cycle, out double leftover))
-                return null;
-            offsetSeconds = unit.Launches.LaunchUT(cycle) - unit.SpanStartUT;
-            return toStation.ForLaunch(offsetSeconds, turn != null, leftover);
+            return unit.Launches.TryGetStationTurn(cycle, out offsetSeconds, out double turnedSeconds, out double leftover)
+                ? toStation.ForLaunch(offsetSeconds, turnedSeconds, leftover) : null;
         }
 
         /// <summary>Whether the aimed coasts of launch <paramref name="cycle"/> bring the ship to
@@ -53,11 +49,9 @@ namespace Parsek
                 && StationCoastLaunch(unit, toStation, cycle, out _)?.OnTime == true;
         }
 
-        // The coasts to a real station; a unit aimed at a moon keeps the moon's.
+        // The coasts to a real station; a unit aimed at a moon on the way flies the moon's before them.
         private static IStationCoast StationCoastOf(in LoopUnit unit)
         {
-            if (unit.Launches.AimsItsCoasts)
-                return null;
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                 if (plan.Coast != null && !plan.AsRecorded)
                     return plan.Coast;
@@ -75,13 +69,20 @@ namespace Parsek
         /// Recording <paramref name="rec"/> as the map draws it for the launch in the air at
         /// <paramref name="liveUT"/>, or for the copy <paramref name="copyCycle"/>: with that launch's own burns
         /// and approach where they are not the recorded ones (<see cref="IAimedLaunch.DrawnRecording"/>), or
-        /// itself. A view is made for each call and holds for that frame.
+        /// itself, and its stretches beside a real station there (<see cref="BesideStationPaths"/>).
+        /// <paramref name="headUT"/> is the recorded time a copy is drawn at. A view is made for each call and
+        /// holds for that frame.
         /// </summary>
         internal static Recording DrawnRecording(
-            LoopUnitSet units, int memberIndex, Recording rec, double liveUT, long copyCycle = PrimaryCopyCycle)
-            => rec != null && units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
-                && TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
-                    ? aim.DrawnRecording(rec, offsetSeconds) : rec;
+            LoopUnitSet units, int memberIndex, Recording rec, double liveUT, long copyCycle = PrimaryCopyCycle,
+            double headUT = double.NaN)
+        {
+            if (rec == null || rec.ViewPathKey != 0 || units == null || !units.TryGetUnitForMember(memberIndex, out LoopUnit unit))
+                return rec;
+            Recording aimed = TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                ? aim.DrawnRecording(rec, offsetSeconds) : rec;
+            return units.BesideStations?.Drawn(units, memberIndex, unit, rec, aimed, liveUT, copyCycle, headUT) ?? aimed;
+        }
 
         /// <summary>The recording behind <paramref name="slotTrajectory"/> where the unit's launches are aimed one
         /// by one: what a reader may keep from launch to launch. Any other trajectory as it is. Pure.</summary>

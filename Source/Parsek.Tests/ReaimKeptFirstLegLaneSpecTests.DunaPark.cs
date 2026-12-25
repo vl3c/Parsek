@@ -66,8 +66,11 @@ namespace Parsek.Tests
                     output.WriteLine("w" + w + " turned " + psi.ToString("F3", IC) + ", Duna is " + off.ToString("F6", IC) + " degrees off that at the descent");
                     Assert.NotEqual(0.0, psi);
                     Assert.InRange(Math.Abs(off), 0.0, 0.006); // 1 s of its day
-                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, unit.LaunchUTForCycle(w) + 1.0, down, out double landed));
-                    Assert.Equal(down - air, landed - live, 3);
+                    // Down to the ground at the recorded pace, read off the clock (the live time above is found to 1 ms).
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double fromAir, out _));
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live + (down - air), out double landed, out _));
+                    Assert.InRange(fromAir - air, 0.0, 1e-3);
+                    Assert.Equal(down - air, landed - fromAir, 3);
                 }
 
                 IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolveForFrame(unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments),
@@ -85,17 +88,17 @@ namespace Parsek.Tests
                     forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
                 Assert.Equal(14, want.Count);
                 foreach (string p in want)
-                    Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p);
+                    Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p + "\n" + string.Join("\n", lines.Where(l => l.Contains("landing place"))));
                 foreach (string p in forbidden)
                     Assert.False(lines.Any(l => Regex.IsMatch(l, p)), "a good run writes " + p);
                 foreach (string b in new[]
                 {
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=jump ratio=1.000 ",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Duna verdict=jump ratio=1.000 ",
                     "landing place: member=x window=1 way=edge-wait psi=1.000",
-                    "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
+                    "seam-join pid=1 recId=0a cycle=u0 body=Sun verdict=gap gap=5000m",
                     "drone follow target jumped kind=SameBody",
                 })
                     Assert.True(forbidden.Any(p => Regex.IsMatch(b, p)), "nothing forbids " + b);

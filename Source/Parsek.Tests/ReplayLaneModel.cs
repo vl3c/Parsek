@@ -25,8 +25,8 @@ namespace Parsek.Tests
         private readonly string dir, temporary;
         private readonly SortedSet<int> seen = new SortedSet<int>();
         internal readonly LoopWorld World;
-        internal readonly GhostPlaybackLogic.LoopUnit Unit;
-        internal readonly GhostPlaybackLogic.LoopUnitSet Units;
+        internal GhostPlaybackLogic.LoopUnit Unit { get; private set; }
+        internal GhostPlaybackLogic.LoopUnitSet Units { get; private set; }
         internal readonly bool Built;
         internal readonly Mission Mission;
         internal readonly RecordingTree Tree;
@@ -69,12 +69,44 @@ namespace Parsek.Tests
             }
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
-                TransitedBodyRotationMode.Loose, false, out Unit);
+                TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit);
+            Unit = unit;
+            if (!Built) return;
+            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(
+                new[] { Mission }, trees, Committed, 30.0, World.Bodies, TransitedBodyRotationMode.Loose);
+            PlaybackRows.Publish(all.Ships?.Rows);
             // The map asks these which way a launch's whole path is turned.
-            Units = Built ? new GhostPlaybackLogic.LoopUnitSet(
+            GhostMapPresence.NoteMapLoopUnits(Units = all);
+            if (all.Ships != null && all.Ships.TryGet(Unit.OwnerIndex, out GhostPlaybackLogic.FlightShips ships))
+                for (int ship = 1; ship < ships.Count; ship++)
+                    FurtherShips.Add(new ReplayLaneModel(this, ship, ships[ship]));
+        }
+
+        /// <summary>Has the map show this unit, a route's over the same flight, in place of the loop's own.</summary>
+        internal void Show(GhostPlaybackLogic.LoopUnit unit)
+        {
+            Unit = unit;
+            Units = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
-                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null;
+                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex));
             GhostMapPresence.NoteMapLoopUnits(Units);
+        }
+
+        /// <summary>The further ships of a flight that leaves at every window, each on rows of its own.</summary>
+        internal readonly List<ReplayLaneModel> FurtherShips = new List<ReplayLaneModel>();
+        private readonly int ship;
+
+        /// <summary>The same save with <paramref name="unit"/> playing in it, on the rows published now.</summary>
+        /// <param name="number">Tells its census from those of the units beside it.</param>
+        internal ReplayLaneModel PlayedBy(int number, GhostPlaybackLogic.LoopUnit unit) => new ReplayLaneModel(this, number, unit);
+
+        private ReplayLaneModel(ReplayLaneModel of, int ship, GhostPlaybackLogic.LoopUnit unit)
+        {
+            this.ship = ship;
+            Unit = unit;
+            Built = true;
+            Committed = PlaybackRows.All.ToList();
+            dir = of.dir; World = of.World; Mission = of.Mission; Tree = of.Tree; SwitchOnUT = of.SwitchOnUT; FlightState = of.FlightState;
         }
 
         public void Dispose()
@@ -116,8 +148,9 @@ namespace Parsek.Tests
         /// read off the unit's own clock.</summary>
         internal double LiveAt(long cycle, double recordedUT)
         {
-            bool Reached(double ut) => GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, ut, out double head, out long c)
-                && (c > cycle || (c == cycle && head >= recordedUT));
+            // No clock after the launch: that run is over and the next one waits.
+            bool Reached(double ut) => !GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, ut, out double head, out long c)
+                || c > cycle || (c == cycle && head >= recordedUT);
             double lo = LaunchUT(cycle), step = Math.Max(1.0, recordedUT - Unit.SpanStartUT), hi = lo + step;
             for (int i = 0; i < 60 && !Reached(hi); i++)
                 hi = lo + (step *= 1.5);
@@ -145,7 +178,8 @@ namespace Parsek.Tests
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
                 return segs;
-            // A row of the launch or the arrival that turns with the transfer's window, read as the map reads it.
+            // A row of the launch or the arrival that turns with the transfer's window, and a later recording of the
+            // ship at the target, read as the map reads them (GhostMapPresence.ResolveEffectiveMapOrbitSegments).
             if (Unit.IsReaim && Unit.ReaimPlan.Value.SubstitutesPieces && Unit.LaterPieceTransferSegments != null
                 && ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
                     Unit.ResolveReaimMemberKey(Unit.LaterPieceTransferRecordingId, Unit.LaterPieceTransferSegments),
@@ -162,9 +196,32 @@ namespace Parsek.Tests
 
         private List<Edge> MostEdges(out List<int> flownBy)
         {
+            List<Edge> best = MostEdges(Unit.MemberIndices, out flownBy);
+            // A ship that docked on the way goes on as a recording of its own after the undock.
+            for (int again = 0; again < 8; again++)
+            {
+                List<int> before = flownBy;
+                List<Edge> onward = MostEdges(Unit.MemberIndices.Where(i => LeftAStationOf(before, Committed[i])), out List<int> rows);
+                if (onward.Count == 0 || onward[0].UT <= best.LastOrDefault().UT)
+                    break;
+                best.AddRange(onward);
+                flownBy.AddRange(rows.Except(before).ToList());
+            }
+            return best;
+        }
+
+        private bool LeftAStationOf(List<int> rows, Recording ship)
+        {
+            BranchPoint from = Tree.BranchPoints?.Find(b => b.Id == ship.ParentBranchPointId);
+            return !ship.IsDebris && from != null && from.Type == BranchPointType.Undock && !rows.Contains(Committed.IndexOf(ship))
+                && rows.Any(r => from.ParentRecordingIds.Contains(Committed[r].RecordingId));
+        }
+
+        private List<Edge> MostEdges(IEnumerable<int> starts, out List<int> flownBy)
+        {
             var best = new List<Edge>();
             flownBy = new List<int>();
-            foreach (int start in Unit.MemberIndices)
+            foreach (int start in starts)
             {
                 var edges = new List<Edge>();
                 var rows = new List<int>();
@@ -176,7 +233,7 @@ namespace Parsek.Tests
                     foreach (OrbitSegment s in rec.OrbitSegments ?? new List<OrbitSegment>())
                     {
                         if (body != null && s.bodyName != body)
-                            edges.Add(new Edge { Before = lastRec, After = rec, UT = s.startUT, From = body, To = s.bodyName });
+                            edges.Add(new Edge { Before = lastRec ?? rec, After = rec, UT = s.startUT, From = body, To = s.bodyName });
                         body = s.bodyName;
                         lastRec = rec;
                     }
@@ -209,7 +266,8 @@ namespace Parsek.Tests
             // While the clock stands and the ship flies on to an arrival that is late, the map shows the ship ahead of the head,
             // on the leg before the edge.
             double lead = GhostPlaybackLogic.ComputeUnitLoopFrame(Unit, live).CoastLeadSeconds;
-            OrbitSegment leg = segs.Where(s => s.startUT <= head + (lead > 0.0 ? 0.0 : 1.0)).OrderByDescending(s => s.startUT).FirstOrDefault();
+            // The map joins equal orbits before it draws one (ChainAssembler).
+            OrbitSegment leg = TrajectoryMath.CoalesceSameOrbitFragments(segs.ToList()).Where(s => s.startUT <= head + (lead > 0.0 ? 0.0 : 1.0)).OrderByDescending(s => s.startUT).FirstOrDefault();
             if (leg.bodyName == null)
                 leg = segs[0];
             World.StandAt(live, leg.bodyName);
@@ -218,7 +276,7 @@ namespace Parsek.Tests
             drawn.epoch += live - head - lead;
             census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
-                Pid = hidden ? 200000 + (uint)Committed.IndexOf(rec) : 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
+                Pid = (uint)ship * 1000000 + (hidden ? 200000 + (uint)Committed.IndexOf(rec) : 100000), RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
                 Conic = drawn, Seed = leg, OnConic = !hidden, Reaimed = Unit.IsReaim, Segments = Unit.DrawsEachLaunch ? segs : GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live), LaunchLegs = Unit.DrawsEachLaunch,
             }, Unit, live), found);
         }
@@ -249,12 +307,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>The row of that vessel the loop shows at a live instant, -1 for none.</summary>
-        internal int WatchedRowAt(double live, out string body, out double head)
+        internal int WatchedRowAt(double live, out string body, out double head, string named = null)
         {
             body = null;
             if (!GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out head, out long cycle))
                 return -1;
-            foreach (int i in ShipRows())
+            foreach (int i in named == null ? ShipRows() : Unit.MemberIndices.Where(i => Committed[i].RecordingId == named))
             {
                 Recording r = Committed[i];
                 if (head < r.StartUT || head >= r.EndUT)
@@ -306,7 +364,7 @@ namespace Parsek.Tests
             if (row >= 0 && Committed[row].OrbitSegments?.Count > 0)
             {
                 GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long cycle);
-                // Between two recorded orbits, and along an ellipse that dips below the ground, the map draws
+                // Between two recorded orbits, and along a recorded ellipse that dips below the ground, the map draws
                 // the recorded path instead of an orbit, which the census does not measure (LP-7's first
                 // flight, 2026-12-24_0522).
                 if (!Drawn(Committed[row], cycle).Any(s => s.startUT <= head + 1.0 && head < s.endUT

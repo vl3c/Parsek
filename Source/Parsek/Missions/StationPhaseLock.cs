@@ -109,7 +109,7 @@ namespace Parsek
     /// counts only that station as the mission's rendezvous and the station lock picks that dock
     /// by its UT, in or out of the tree; <see cref="None"/> keeps today's rules for every other
     /// mission. A trip hands out its stations in this shape
-    /// (<see cref="MissionTrip.DestinationFocus"/>). Pure value.
+    /// (<see cref="MissionTrip.LockFocus"/>). Pure value.
     /// </summary>
     internal struct StationLockFocus
     {
@@ -316,8 +316,7 @@ namespace Parsek
                 if (string.IsNullOrEmpty(extraction.LaunchBodyName) || double.IsNaN(extraction.UT0))
                     return NoConstraint(result, "no launch body to phase against");
                 string stationBody = live.Elements.bodyName;
-                if (stationBody != extraction.LaunchBodyName
-                    && !MissionPeriodicity.HasOrbitalConstraintForBody(extraction.Constraints, stationBody))
+                if (!MissionPeriodicity.FliesRoundBody(extraction.Constraints, extraction.LaunchBodyName, stationBody, bodyInfo))
                     return NoConstraint(result, "station orbits '" + (stationBody ?? "?") +
                         "', which the mission does not enter");
                 double dockPeriod = match.PeriodSeconds;
@@ -497,7 +496,12 @@ namespace Parsek
                 if (sp.Start >= cursor)
                     continue; // fully inside the stretch already walked
                 if (!sp.InSpace)
+                {
+                    // Another ship that stands on the ground while this one flies ends nothing.
+                    if (spans.Exists(o => o.InSpace && o.Start < cursor && o.End >= cursor - LeadGapToleranceSeconds))
+                        continue;
                     break;
+                }
                 cursor = sp.Start;
                 any = true;
                 if (!double.IsNaN(capSeconds) && capSeconds > 0.0 && meetingUT - cursor >= capSeconds)
@@ -666,6 +670,26 @@ namespace Parsek
             }
         }
 
+        /// <summary>Records every dock one build of a supply route past other planets read, in place of the last
+        /// build's: its launches hang on all of them.</summary>
+        internal static void RememberDocks(string missionId, List<StationLockResult> docks)
+        {
+            if (!string.IsNullOrEmpty(missionId))
+                RememberFlown(DocksKey(missionId), docks, null);
+        }
+
+        private static string DocksKey(string missionId) => missionId + "|docks";
+
+        /// <summary>Appends the token of each of those docks; nothing for a route without them.</summary>
+        internal static void AppendDocks(System.Text.StringBuilder sb, string missionId, IStationGeometrySource source)
+        {
+            if (string.IsNullOrEmpty(missionId) || !flownByMission.TryGetValue(DocksKey(missionId), out Flown read) || read.Keys.Count == 0)
+                return;
+            sb.Append("@DK:");
+            foreach (string key in read.Keys)
+                sb.Append(SignatureToken(key, source)).Append(',');
+        }
+
         /// <summary>Appends the rebuild token of a loop's stations: each one's own while it is where the
         /// recordings left it, and <c>pid=R</c> while it is not, wherever it went: the loop is then built from
         /// the recording alone.</summary>
@@ -707,12 +731,21 @@ namespace Parsek
             return !ReferenceEquals(token, e.GoneToken) && e.CachedClass == StationOrbitClass.Match;
         }
 
-        /// <summary>Drops what is kept under a key, for a station the mission no longer reads.</summary>
-        internal static void Forget(string missionId)
+        /// <summary>The key of the station a supply route goes up to from the ground before it leaves for another
+        /// planet. Pure.</summary>
+        internal static string FirstKey(string missionId) => (missionId ?? "") + "|first";
+
+        /// <summary>The token of that station; nothing for a route without one.</summary>
+        internal static string FirstSignatureToken(string missionId, IStationGeometrySource source)
         {
-            if (!string.IsNullOrEmpty(missionId))
-                byMission.Remove(missionId);
+            string token = SignatureToken(FirstKey(missionId), source);
+            return token == "-" ? string.Empty : "@SF:" + token;
         }
+
+        /// <summary>Drops what is kept under a key, for a station the mission no longer reads. False when
+        /// there was nothing.</summary>
+        internal static bool Forget(string missionId)
+            => !string.IsNullOrEmpty(missionId) && byMission.Remove(missionId);
 
         /// <summary>
         /// The signature token for one mission: <c>-</c> before its first build or when it meets

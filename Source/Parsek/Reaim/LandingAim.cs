@@ -22,6 +22,9 @@ namespace Parsek.Reaim
         /// <summary>No wait: the path round the Sun arrives when the landing place has come round, and the way
         /// in is turned to meet it.</summary>
         ArrivesLater = 5,
+        /// <summary>The ship goes in as its path came, and waits for its moon in the orbit round the planet that
+        /// it flew on the way.</summary>
+        WaitsInOrbit = 6,
     }
 
     /// <summary>
@@ -37,8 +40,9 @@ namespace Parsek.Reaim
     internal static class LandingAim
     {
         /// <summary>The most extra delta-v an aimed arrival may cost over the window's own path, in m/s; a
-        /// window above it turns its way in instead. The value of the supply route simulator, not yet the
-        /// owner's (open).</summary>
+        /// window above it turns its way in instead. Owner ruling 2026-12-24 11:15. The
+        /// rules file also names a tenth of the trip where that is less: a trip between two planets costs over
+        /// 1,000 m/s, so here it never is.</summary>
         internal const double MaxAimExtraMetersPerSecond = 100.0;
 
         /// <summary>
@@ -150,8 +154,8 @@ namespace Parsek.Reaim
 
         /// <summary>The angle left between the path's direction at the edge and the turned way in, in
         /// degrees; NaN when there is no solved path.</summary>
-        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf)
-            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAboutPole(entryVel, psiDeg), arrivalVinf);
+        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf, Vector3d axis = default(Vector3d))
+            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAbout(axis, entryVel, psiDeg), arrivalVinf);
 
         /// <summary>The words of <see cref="FormatLine"/>'s <c>way=</c>.</summary>
         internal static string Name(LandingWay way)
@@ -163,6 +167,7 @@ namespace Parsek.Reaim
                 case LandingWay.JumpsFromCentre: return "turned-way-in-centre-leg";
                 case LandingWay.KeepsRecordedPath: return "turned-way-in-recorded-leg";
                 case LandingWay.ArrivesLater: return "arrives-later";
+                case LandingWay.WaitsInOrbit: return "orbit-wait";
                 default: return "edge-wait";
             }
         }

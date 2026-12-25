@@ -111,8 +111,10 @@ namespace Parsek
 
         private readonly StationLiveReading[] stationLiveCache =
         {
+            // The start station, the destination and the later docks; those past the end share the last one.
             new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN },
-            new StationLiveReading { UT = double.NaN },
+            new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN },
+            new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN },
         };
 
         internal IReadOnlyDictionary<string, StationApproachRuntime> StationApproachRuntimeForTesting
@@ -275,7 +277,7 @@ namespace Parsek
             if (plan == null)
                 return none;
             if (!unit.Launches.TryGetActiveStationLeftover(
-                    currentUT, plan.IsLaterDock, out long launch, out double leftover))
+                    currentUT, plan.LaterDock, out long launch, out double leftover))
                 return none;
             if (plan.IsStartDock || GhostPlaybackLogic.CoastArrivesOnTime(unit, plan, launch))
                 leftover = 0.0;
@@ -364,9 +366,9 @@ namespace Parsek
                         decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
                     }
                 }
-                else if (TryHoldOnStation(i, traj, unit, plan, rt, ctx, unitCycle, spanLoopUT, decision, ref frame))
+                else if (TryHoldOnStation(i, traj, unit, plan, rt, ctx, unitCycle, spanLoopUT, decision, ref frame, out double heldUT))
                 {
-                    spanLoopUT = plan.DockUT;
+                    spanLoopUT = heldUT;
                     decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
                 }
                 else if (rt.Cycle == unitCycle && !rt.DockLogged
@@ -440,7 +442,8 @@ namespace Parsek
 
         private bool IsStationLiveThisFrame(LoopStationApproachPlan plan, double frameUT)
         {
-            ref StationLiveReading reading = ref stationLiveCache[plan.IsStartDock ? 2 : plan.IsLaterDock ? 1 : 0];
+            ref StationLiveReading reading = ref stationLiveCache[
+                plan.IsStartDock ? 0 : Math.Min(1 + plan.LaterDock, stationLiveCache.Length - 1)];
             if (reading.UT == frameUT && reading.Pid == plan.StationPid
                 && string.Equals(reading.Guid, plan.StationGuid, StringComparison.Ordinal))
                 return reading.Live;
@@ -509,7 +512,7 @@ namespace Parsek
             if (pieceIndex < 0)
                 return false;
             TrackSection piece = traj.TrackSections[pieceIndex];
-            if (piece.referenceFrame != ReferenceFrame.Relative)
+            if (piece.referenceFrame != (frame.IsTurnedRound ? ReferenceFrame.Absolute : ReferenceFrame.Relative))
                 return false;
             target = new RelativeSectionPlaybackTarget(traj.RecordingId, pieceIndex, piece);
             return true;
@@ -559,8 +562,9 @@ namespace Parsek
         /// frames. Inside the approach where the ordinary draw finds no section (the run's last
         /// piece may end up to 1 s before the dock, two pieces may have a gap of up to 1 s) the
         /// blend still runs from the ghost's last drawn pose, so a final frame stays on the live
-        /// port. True when the ship was drawn (the ordinary draw, or the blend onto a live
-        /// station).
+        /// port. A run turned round (<see cref="LoopStationApproachFrame.IsTurnedRound"/>) is recorded
+        /// on the ship's own path, so that is the pose the blend starts from. True when the ship was
+        /// drawn (the ordinary draw, or the blend onto a live station).
         /// </summary>
         private bool TryPositionReanchoredStationApproach(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT,
@@ -576,6 +580,11 @@ namespace Parsek
             finally
             {
                 stationApproachDrawActive = true;
+            }
+            if (!drawn && stationApproachDrawFrame.IsTurnedRound && traj.Points != null && traj.Points.Count >= 2)
+            {
+                positioner.InterpolateAndPosition(index, traj, state, playbackUT, suppressFx);
+                drawn = true;
             }
             var sap = positioner as IStationApproachPositioner;
             if (sap != null
@@ -597,6 +606,18 @@ namespace Parsek
             return drawn;
         }
 
+        // Frames that belong to no section of the recording: the ship is drawn on its own path first,
+        // whatever that is there (samples or a coast), and is taken towards the live station from it.
+        private void TakeToTheStation(
+            int i, IPlaybackTrajectory traj, GhostPlaybackState state, in LoopStationApproachFrame frame)
+        {
+            if (!(positioner is IStationApproachPositioner sap)
+                || !sap.TryBlendReanchoredStationApproach(i, traj, state, frame, out StationApproachMeasure measure))
+                return;
+            stationApproachDrawMeasured = true;
+            stationApproachDrawMeasure = measure;
+        }
+
         /// <summary>
         /// After the carrier's render: reads the ghost against the live station (the positioner's
         /// own measure on a live frame, a separate read on a lead frame), marks a station lost
@@ -605,12 +626,14 @@ namespace Parsek
         /// </summary>
         private void ObserveStationApproachAfterRender(
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
-            double spanLoopUT, in LoopStationApproachFrame frame, GhostPlaybackState state)
+            double spanLoopUT, in LoopStationApproachFrame frame, GhostPlaybackState state, bool rendered)
         {
             LoopStationApproachPlan plan = unit.StationApproachOf(i);
             if (plan == null
                 || !stationApproachRuntime.TryGetValue(StationApproachKey(traj, plan), out StationApproachRuntime rt))
                 return;
+            if (rendered && frame.IsBesideNoSection && frame.IsLiveStretch && !rt.StationLost)
+                TakeToTheStation(i, traj, state, frame);
 
             bool measured = false;
             StationApproachMeasure measure = default;
@@ -625,7 +648,10 @@ namespace Parsek
                 measured = true;
             }
 
-            if (frame.IsLiveStretch && stationApproachDrawMeasured && !measure.StationLive && !rt.StationLost)
+            // Lost for the rest of the cycle only when the station itself is gone: a pose that could not be read on one
+            // frame is read again on the next.
+            if (frame.IsLiveStretch && stationApproachDrawMeasured && !measure.StationLive && !rt.StationLost
+                && !IsStationLiveThisFrame(plan, ctx.currentUT))
             {
                 rt.StationLost = true;
                 ParsekLog.Info(LoopStationAnchor.Tag,
@@ -806,7 +832,10 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
             long unitCycle, double spanLoopUT, GhostPlaybackState state, out LoopStationApproachFrame frame)
         {
-            var decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+            LoopStationApproachPlan plan = unit.StationApproachOf(i);
+            var decision = plan != null && spanLoopUT > plan.DockUT && spanLoopUT < plan.DockedHoldEndUT
+                ? GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow
+                : GhostPlaybackLogic.UnitMemberRenderDecision.Render;
             frame = ApplyStationApproachBeforeHide(i, traj, unit, ctx, unitCycle, ref spanLoopUT, ref decision);
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || !frame.IsActive)
                 return false;
@@ -820,7 +849,7 @@ namespace Parsek
             {
                 EndStationApproachDraw();
             }
-            ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, frame, state);
+            ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, frame, state, rendered: true);
             return drawn;
         }
 

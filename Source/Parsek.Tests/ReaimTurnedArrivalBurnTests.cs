@@ -337,7 +337,8 @@ namespace Parsek.Tests
             Load("duna-direct-landing-recorded");
             Assert.True(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
             Assert.NotEqual(0.0, Decision(0).OrbitArrivalTurnDeg);
-            Assert.False(unit.LaunchCutVariesByCycle);
+            Assert.NotNull(unit.MoonLaunch.Ground); // the clock that varies is the launch side's
+            Assert.Null(unit.LaunchCutForCycle(0)?.TurnAt(u.Plan.RecordedArrivalUT + 1.0));
 
             var launchSide = new LaunchCutClock(new[] { 10.0 }, new[] { 5.0 }, 100.0) { InertialConicBody = "Mun" };
             int asked = 0;
@@ -348,7 +349,7 @@ namespace Parsek.Tests
             Assert.Null(clocks.ForCycle(-1, null));
             Assert.Equal(2, asked);
 
-            answer = LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", 400.0);
+            answer = LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", _ => 400.0);
             LaunchCutClock turned = clocks.ForCycle(3, launchSide);
             Assert.Same(turned, clocks.ForCycle(3, launchSide));
             Assert.Equal(3, asked);
@@ -367,7 +368,7 @@ namespace Parsek.Tests
         {
             var bodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "r" }, new object[] { null });
             LaunchCutClock clock = LaunchCutClock.WithArrivalTurn(null,
-                LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", 400.0));
+                LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", _ => 400.0));
             LoopTurnBack raw = new LoopTurnBack(1000.0, bodies).WithLaunchTurn(clock, 250.0);
             Assert.Equal(900.0, raw.BodyFixedShiftFor("Duna").Seconds);
             Assert.Equal(1000.0, raw.BodyFixedShiftFor("Ike").Seconds);
@@ -390,14 +391,14 @@ namespace Parsek.Tests
         {
             var bodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "r" }, new object[] { null });
             LaunchCutClock moon = LaunchCutClock.WithArrivalTurn(null,
-                LaunchSideTurn.AtArrival(90.0, 200.0, "Jool", 400.0, "Bop", 800.0));
+                LaunchSideTurn.AtArrival(90.0, 200.0, new TurnedBodies("Jool", "Bop"), b => b == "Bop" ? 800.0 : 400.0));
             LoopTurnBack at = new LoopTurnBack(1000.0, bodies).WithLaunchTurn(moon, 250.0);
             Assert.True(at.ShadowSections);
             Assert.NotEqual(0.0, at.ShiftFor("Bop", 0.0).Seconds);
             Assert.Equal(at.ShiftFor("Bop", 0.0).Seconds, at.AnchoredShiftFor("pid:7", "Bop", 0.0).Seconds);
             // Before the arrival, and at a planet whose pieces turn their own samples, nothing changes.
             Assert.False(new LoopTurnBack(1000.0, bodies).WithLaunchTurn(moon, 199.0).ShadowSections);
-            LaunchCutClock planet = LaunchCutClock.WithArrivalTurn(null, LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", 400.0));
+            LaunchCutClock planet = LaunchCutClock.WithArrivalTurn(null, LaunchSideTurn.AtArrival(90.0, 200.0, "Duna", _ => 400.0));
             Assert.False(new LoopTurnBack(1000.0, bodies).WithLaunchTurn(planet, 250.0).ShadowSections);
         }
     }

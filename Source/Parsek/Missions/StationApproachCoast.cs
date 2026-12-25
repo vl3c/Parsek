@@ -88,7 +88,7 @@ namespace Parsek
             Recording carrier, double fromUT, RecordingTree tree, out string reason)
         {
             reason = null;
-            if (plan == null || plan.AsRecorded || plan.IsReanchored || plan.IsStartDock || carrier?.OrbitSegments == null)
+            if (plan == null || plan.AsRecorded || (plan.IsReanchored && !plan.IsTurnedRound) || plan.IsStartDock || carrier?.OrbitSegments == null)
                 return Refuse("the approach is not drawn at a real station on the ship's own path", out reason);
             if (!live.Found || live.OnSurface || !(live.Elements.eccentricity < 1.0)
                 || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal)
@@ -185,19 +185,19 @@ namespace Parsek
 
         // ------------------------------------------------------------------ one launch
 
-        IStationCoastLaunch IStationCoast.ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
-            => ForLaunch(offsetSeconds, turns, leftoverSeconds);
+        IStationCoastLaunch IStationCoast.ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds)
+            => ForLaunch(offsetSeconds, turnedSeconds, leftoverSeconds);
 
-        internal AimedApproach ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
+        internal AimedApproach ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds)
         {
-            if (double.IsNaN(offsetSeconds) || double.IsNaN(leftoverSeconds))
+            if (double.IsNaN(offsetSeconds) || double.IsNaN(turnedSeconds) || double.IsNaN(leftoverSeconds))
                 return null;
             long key = BitConverter.DoubleToInt64Bits(offsetSeconds);
             if (!launches.TryGetValue(key, out AimedApproach launch) || launch.Leftover != leftoverSeconds)
             {
                 if (launches.Count >= LaunchesKept)
                     launches.Clear();
-                launch = new AimedApproach(this, offsetSeconds, turns && body.Rotates ? 2.0 * Math.PI * (offsetSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
+                launch = new AimedApproach(this, offsetSeconds, body.Rotates ? 2.0 * Math.PI * (turnedSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
                 launch.Solve();
                 launches[key] = launch;
                 launch.Log();
@@ -434,7 +434,7 @@ namespace Parsek
                         Segments = now,
                         Sections = Place(recorded.TrackSections),
                         Points = Place(recorded.Points, recorded.TrackSections),
-                    }, 0.0, null);
+                    }, 0.0, null) { CoastBridges = (recorded as Reaim.ReaimedPieceTrajectory)?.CoastBridges };
                 }
                 return trajectory;
             }
@@ -446,9 +446,74 @@ namespace Parsek
                 if (recorded == null || recorded.ViewPathKey != 0)
                     return recorded;
                 IPlaybackTrajectory aimed = AimedTrajectory(recorded, offsetSeconds);
-                return ReferenceEquals(aimed, recorded) ? recorded : recorded.CreateReadViewWithPath(
+                return ReferenceEquals(aimed, recorded) ? recorded : ViewOf(recorded, aimed);
+            }
+
+            private Recording ViewOf(Recording recorded, IPlaybackTrajectory aimed)
+                => recorded.CreateReadViewWithPath(
                     aimed.Points, aimed.OrbitSegments, aimed.TrackSections, bridges,
                     BitConverter.DoubleToInt64Bits(offset) ^ BitConverter.DoubleToInt64Bits(passUT) | 1L);
+
+            private AfterAMoon afterAMoon;
+
+            public IAimedLaunch After(IAimedLaunch onTheWay)
+            {
+                if (onTheWay == null)
+                    return this;
+                if (!ReferenceEquals(afterAMoon?.First, onTheWay))
+                    afterAMoon = new AfterAMoon(onTheWay, this);
+                return afterAMoon;
+            }
+
+            // A flight to a station round a moon: its ships are aimed at the moon first, and round it at the station.
+            private sealed class AfterAMoon : IAimedLaunch
+            {
+                internal readonly IAimedLaunch First;
+                private readonly AimedApproach then;
+                // Of the one recording that docks.
+                private List<OrbitSegment> recordedSegments, segments, coasts;
+
+                internal AfterAMoon(IAimedLaunch first, AimedApproach then)
+                {
+                    First = first;
+                    this.then = then;
+                }
+
+                public bool TryGetAimedSegments(
+                    string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
+                    out List<OrbitSegment> segmentsNow, out List<OrbitSegment> coastsNow)
+                {
+                    bool docks = string.Equals(recordingId, then.owner.plan.CarrierRecordingId, StringComparison.Ordinal);
+                    if (docks && segments != null && (ReferenceEquals(recordedSegments, recorded) || ReferenceEquals(segments, recorded)))
+                    {
+                        segmentsNow = segments;
+                        coastsNow = coasts;
+                        return true;
+                    }
+                    bool aimed = First.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out segmentsNow, out coastsNow);
+                    if (!docks || !then.TryGetAimedSegments(
+                            recordingId, aimed ? segmentsNow : recorded, offsetSeconds, out List<OrbitSegment> last, out List<OrbitSegment> own))
+                        return aimed;
+                    recordedSegments = recorded;
+                    segments = last;
+                    coasts = new List<OrbitSegment>(aimed ? coastsNow : new List<OrbitSegment>());
+                    coasts.AddRange(own);
+                    segmentsNow = segments;
+                    coastsNow = coasts;
+                    return true;
+                }
+
+                public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
+                    => then.AimedTrajectory(First.AimedTrajectory(recorded, offsetSeconds), offsetSeconds);
+
+                public Recording DrawnRecording(Recording recorded, double offsetSeconds)
+                {
+                    if (recorded == null || recorded.ViewPathKey != 0)
+                        return recorded;
+                    IPlaybackTrajectory first = First.AimedTrajectory(recorded, offsetSeconds);
+                    IPlaybackTrajectory aimed = then.AimedTrajectory(first, offsetSeconds);
+                    return ReferenceEquals(aimed, first) ? First.DrawnRecording(recorded, offsetSeconds) : then.ViewOf(recorded, aimed);
+                }
             }
 
             internal void Log()

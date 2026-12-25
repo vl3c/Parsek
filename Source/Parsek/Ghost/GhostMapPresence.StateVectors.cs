@@ -1315,7 +1315,7 @@ namespace Parsek
                     resolution.AnchorPid,
                     traj,
                     ut,
-                    traj.RecordingId,
+                    ShipRowId.Recorded(traj.RecordingId),
                     RecordingStore.CommittedRecordings,
                     searchTrees,
                     out string activeReFlySuppressReason))
@@ -1569,6 +1569,7 @@ namespace Parsek
             }
 
             ClearStaleSegmentDriveForStateVectorReseed(vessel, recordingIndex, loopEpochShiftSeconds);
+            NoteNextConicStart(vessel.persistentId, traj?.OrbitSegments, ut, loopEpochShiftSeconds);
 
             if (!inertialPathFired)
                 ReseedStateVectorOrbitBodyFixed(
@@ -1672,7 +1673,7 @@ namespace Parsek
                     SessionSuppressionState.ActiveMarker,
                     resolution.Branch,
                     resolution.AnchorPid,
-                    traj?.RecordingId,
+                    ShipRowId.Recorded(traj?.RecordingId),
                     RecordingStore.CommittedRecordings,
                     searchTrees,
                     out string activeReFlySuppressReason))

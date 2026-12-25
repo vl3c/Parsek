@@ -495,9 +495,14 @@ namespace Parsek.Logistics
         /// </summary>
         internal static bool HasUndeliveredCargoInOpenCycle(Route route, IReadOnlyList<RouteEvent> events)
         {
-            return TryReadOpenCycle(route, events, out string cycleId, out int debits, out int pickups, out _)
-                && debits + pickups > 0
-                && RouteRunCargo.FromRows(route, cycleId, events).AnythingAboard;
+            if (route == null || string.IsNullOrEmpty(route.Id) || events == null)
+                return false;
+            foreach (string cycleId in RouteOrchestrator.OpenRunIds(route, dropped: true))
+                if (TryReadOpenCycle(route, cycleId, events, out int debits, out int pickups, out _)
+                    && debits + pickups > 0
+                    && RouteRunCargo.FromRows(route, cycleId, events).AnythingAboard)
+                    return true;
+            return false;
         }
 
         /// <summary>
@@ -510,26 +515,26 @@ namespace Parsek.Logistics
         /// </summary>
         internal static string DescribeAbandonedCycle(Route route, IReadOnlyList<RouteEvent> events)
         {
-            if (!TryReadOpenCycle(route, events, out string cycleId, out int debits, out int pickups, out int deliveries))
+            if (route == null || string.IsNullOrEmpty(route.Id) || events == null)
                 return null;
             var ic = CultureInfo.InvariantCulture;
-            return $"cycle={cycleId} originDebits={debits.ToString(ic)} pickups={pickups.ToString(ic)} " +
-                   $"deliveries={deliveries.ToString(ic)}; cargo already taken is not returned and the " +
-                   "undelivered windows never fire";
+            var runs = new List<string>();
+            foreach (string cycleId in RouteOrchestrator.OpenRunIds(route, dropped: true))
+                if (TryReadOpenCycle(route, cycleId, events, out int debits, out int pickups, out int deliveries))
+                    runs.Add($"cycle={cycleId} originDebits={debits.ToString(ic)} pickups={pickups.ToString(ic)} " +
+                        $"deliveries={deliveries.ToString(ic)}");
+            return runs.Count == 0 ? null
+                : string.Join(", ", runs) + "; cargo already taken is not returned and the " +
+                  "undelivered windows never fire";
         }
 
-        // The route's current cycle and its row counts; false when it has no dispatch row.
-        private static bool TryReadOpenCycle(Route route, IReadOnlyList<RouteEvent> events,
-            out string cycleId, out int debits, out int pickups, out int deliveries)
+        // The row counts of a run; false when it has no dispatch row.
+        private static bool TryReadOpenCycle(Route route, string cycleId, IReadOnlyList<RouteEvent> events,
+            out int debits, out int pickups, out int deliveries)
         {
-            cycleId = null;
             debits = 0;
             pickups = 0;
             deliveries = 0;
-            if (route == null || string.IsNullOrEmpty(route.Id) || events == null)
-                return false;
-            var ic = CultureInfo.InvariantCulture;
-            cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(ic);
             bool dispatched = false;
             for (int i = 0; i < events.Count; i++)
             {

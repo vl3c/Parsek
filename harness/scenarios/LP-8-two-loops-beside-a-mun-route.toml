@@ -17,7 +17,7 @@ id = "LP-8-two-loops-beside-a-mun-route"
 # that crosses it first after 103,300,000, when loop B (launch 102,745,906, on its window's own path) is round the Sun.
 # `ReplayLaneSpecTests` builds both loops headless, recomputes the stop, and runs the crossing pattern over
 # the lines the census writes. The route is timed to its station round the Mun (rules file section 6): launches
-# 87672398.27 and 87814080.54, docks 87758271.39 and 87900943.08, which the same test holds. Until 2026-12-24 its
+# 87628487.31 and 87719621.55, docks 87715966.41 and 87805824.82, which the same test holds. Until 2026-12-24 its
 # first dock was at 96453104.49, which is how the lane flew first.
 #
 # WHAT IT PROVES:
@@ -73,7 +73,7 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "54c5efe5ab1942fda6f53ffdfe8d4ce5", loop = "true" }, label = "mb", expect = "OK" },
   # And the route from the Space Center to the Mun station.
   { cmd = "RouteCommand", args = { action = "activate", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
-  # The Space Center has the full warp ladder. The route docks from 87758271 on (IR-5).
+  # The Space Center has the full warp ladder. The route docks from 87715966 on (IR-5).
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "95000000", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+16702263}", maxRate = "100000" }, expect = "OK", budget = 540 },

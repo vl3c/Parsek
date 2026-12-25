@@ -4,6 +4,11 @@
 # Sun->Eve arrival seam, save, and re-boot into TRACKSTATION to observe what
 # the TS materializes at that epoch.
 #
+# RE-PINNED 2026-12-24, not flown yet in this shape: the flight goes past the Mun, so it leaves when the Mun is in place
+# (docs/dev/route-and-loop-rules.md section 12), as a tour (docs/dev/plans/plan-slingshot-missions.md), not through the
+# earlier aimed window. The jump counts from the launch the warp answered (`${s0.relaunchUt}`, 3,737,017 s to Eve's edge),
+# and the lines of the earlier method (`ENGAGED re-aim`, `reaimed=True`) are gone. The ledgers below are of that method.
+#
 # ARMED REVISION (2026-08-11).
 #
 # ARMING LEDGER:
@@ -104,12 +109,6 @@
 
 schema = 1
 id = "V8T-eve-ts-arrival"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
-# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
-# after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at
-# 26,915,266.7 and enters Eve's space at 30,020,989.7; the park is 181 s after it, as before.
-# Every stop stands at the same moment of the flight as before. UTs, run ids and readings named
-# below are the even clock's and are history.
 # -------------------------------------------------------------------------------------
 # CRITERION (b) RENDER-TOKEN CONTROL, FLOWN 2026-09-10 (todo
 # V-PAIR-CRITERION-B-RENDER-CONTROL-DEBT; wave DLL, deployed sha a0abbed1)
@@ -127,8 +126,8 @@ id = "V8T-eve-ts-arrival"
 #
 tier = "operator"
 instanceProfile = "stock-minimal"
-tags = ["V8T", "tracking-station", "loop-arrival", "interplanetary", "reaim",
-        "eve", "inward-transfer", "reading-iteration"]
+tags = ["V8T", "tracking-station", "loop-arrival", "interplanetary", "tour",
+        "eve", "past-a-moon", "inward-transfer", "reading-iteration"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eve-orbit-recorded"
@@ -146,12 +145,11 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, expect = "OK", budget = 300 },
-  # One jump to the post-seam Eve-framed arrival epoch (V8's third
-  # arrival-bracket point). A single jump cannot form a line-blink toggle
+  { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s0", expect = "OK", budget = 300 },
+  # One jump to 180 s after the edge of Eve's space (V8 has the same stop). A single jump cannot form a line-blink toggle
   # pair (see V8's LINE-BLINK-JUMP-STRADDLE note), so no pacing spacers are
   # needed here.
-  { cmd = "TimeJump", args = { ut = "30021171" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3737200}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
@@ -181,18 +179,13 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
-  "ENGAGED re-aim Kerbin->Eve via Sun",
+  "MissionLoopUnit: mission='[^']*' tree=16af6b5e546a4bef86fcd8cde1ddc924 tour=Kerbin\\*1-Eve recordings=",
+  "launch worked out: mission=Kerbal X launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve ",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",
   "phase=GhostCreated surface=ProtoIcon pid=\\d+ .*body=Eve scene=TRACKSTATION",
-  # RE-PINNED AFTER THE TILT-RETENTION FIX (plan: docs/dev/plans/
-  # reaim-inclined-target-tilt-retention.md): the tilt-declined faithful
-  # chain (reaimed=False, phases=15) became a genuinely re-aimed chain
-  # (reaimed=True, phases=11) on the fixed DLL - baseline flights
-  # 2026-08-11 red on exactly this token, live line carrying reaimed=True.
-  # V5's Duna form restored, now for the honest reason.
-  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ ",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
 ]
@@ -201,10 +194,6 @@ forbidden = [
   "timejump refused reason=backward-jump",
   "FORCED FAITHFUL",
   "faithful-parity summary sampled=\\d+ overTolerance=[1-9][0-9]*",
-  # The inverted pre-fix shape: a faithful fallback re-appearing on this
-  # ENGAGED unit is the closed defect returning.
-  "faithful this window",
-  "reaim window fell back faithful",
 ]
 
 # ARMED off the _0836 reading measurements (all-zero rewind facets,

@@ -61,6 +61,10 @@ namespace Parsek.Reaim
                 if (reason == null && ShouldSolveLandingTurn(plan))
                 {
                     landing = DecideLandingWindow(plan, window, null, targetBody, true, shell);
+                    // As between planets: a window that cannot arrive later waits at the edge for its station, without a jump.
+                    bool waitsForTheStation = plan.ArrivalStationPid != 0u;
+                    if (waitsForTheStation && landing.TurnsTheWayIn)
+                        landing = default(LandingAim.Window);
                     string notLater = null;
                     double ownTurnDeg = arrivalTurnDeg;
                     if (landing.ArrivesLater)
@@ -68,7 +72,9 @@ namespace Parsek.Reaim
                         aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
                             targetBody, burnUT, flight, ref shell, ref landing, ref arrivalTurnDeg,
                             out arrivesLaterSeconds, out cornerDeg, out notLater);
-                        if (!aimed)
+                        if (!aimed && waitsForTheStation)
+                            landing = default(LandingAim.Window);
+                        else if (!aimed)
                             landing.TurnTheWayIn(plan.LandingHold, window);
                     }
                     if (landing.TurnsTheWayIn)
@@ -82,8 +88,10 @@ namespace Parsek.Reaim
                     {
                         MeetTheMoonFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody, targetBody,
                             burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, out arrivesLaterSeconds, ref cornerDeg);
-                        aimed = arrivesLaterSeconds > 0.0;
+                        aimed = arrivesLaterSeconds > 0.0 && !landing.TurnsTheWayIn;
                     }
+                    if (NeedsATurnToWaitDocked(plan, arrivalTurnDeg))
+                        arrivalTurnDeg = NextToNoTurnDeg;
                 }
                 if (shell.Shell.Turned)
                 {
@@ -98,7 +106,7 @@ namespace Parsek.Reaim
                 reason = KeptFirstLeg.ReasonBurnTurn;
             if (reason == null)
             {
-                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg);
+                assembled = AssembleKeptLeg(memberSegments, plan, window, burnUT, flight, shell, arrivalTurnDeg);
                 if (assembled == null || assembled.Count == 0)
                     reason = KeptFirstLeg.ReasonAssemble;
             }
@@ -110,7 +118,12 @@ namespace Parsek.Reaim
             ParsekLog.Info("Reaim", KeptFirstLeg.FormatLaunchLine(
                 memberId, window, reason, flight.PsiDeg, burnUT, burnTurn, burnDv, thrustTurnDeg));
             if (reason != null)
+            {
+                // The recorded launch is drawn, with nothing of the refused one left on it.
+                thrustTurn = Quaternion.identity;
+                arrivesLaterSeconds = 0.0;
                 return null;
+            }
             if (ShouldSolveLandingTurn(plan))
                 LogLandingWindow(memberId, window, plan, landing, aimed, true, arrivalTurnDeg, cornerDeg, shell, notAimed);
             orbitArrivalTurnDeg = arrivalTurnDeg;
@@ -249,13 +262,13 @@ namespace Parsek.Reaim
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
                 toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg,
-                latestFoldSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT, mayLeave: plan.MayLeaveTheSun);
+                arrivalAxis: ArrivalAxisInSpace(plan, targetBody), latestFoldSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT, mayLeave: plan.MayLeaveTheSun);
         }
 
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc
         // (or two), the arrival turned to meet it, or as recorded when it may not turn.
         private static List<OrbitSegment> AssembleKeptLeg(
-            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, long window, double liveBurnUT,
             in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg)
         {
             double shift = plan.KeptLeg.BurnUT - liveBurnUT;
@@ -270,7 +283,7 @@ namespace Parsek.Reaim
                 memberSegments,
                 AsRecorded(ReaimSegmentAssembler.ShiftInTime(
                     ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
-                plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
+                plan, window, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
                 secondArc, shell.Shell.FoldUT + shift,
                 keptFirstLeg: kept);
         }

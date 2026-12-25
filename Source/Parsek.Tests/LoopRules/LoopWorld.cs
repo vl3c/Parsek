@@ -48,9 +48,12 @@ namespace Parsek.Tests.LoopRules
         private readonly Dictionary<string, LoopWorldBody> rowOf;
         private readonly int[] parentAt;
         private readonly Vector3d[] fromParent;
+        private CelestialBody[] bodyAt;
+        private (double UT, string Origin)? standsAt;
         private readonly Source source;
         private readonly double zupDeg;
-        private readonly Dictionary<string, Orbit> orbitsBySegment = new Dictionary<string, Orbit>(StringComparer.Ordinal);
+        private readonly Dictionary<(string, double, double, double, (double, double, double, double)), Orbit> orbitsBySegment =
+            new Dictionary<(string, double, double, double, (double, double, double, double)), Orbit>();
 
         private readonly Planetarium.CelestialFrame priorZup = Planetarium.Zup;
         private readonly PatchedConics.CalculatePatchDelegate priorPatch = PatchedConics.CalculatePatch;
@@ -163,6 +166,7 @@ namespace Parsek.Tests.LoopRules
                         b.rotationPeriod = row.RotationPeriod = driver.orbit.period;
                 }
                 Root = table.Single(r => r.Parent == null).Name;
+                bodyAt = table.Select(r => bodies[r.Name]).ToArray();
                 source = new Source(this);
                 List<CelestialBody> all = table.Select(r => bodies[r.Name]).ToList();
                 ReaimPlaybackResolver.BodyLookupForTesting = n => Has(n) ? bodies[n] : null;
@@ -227,10 +231,14 @@ namespace Parsek.Tests.LoopRules
         /// as the floating origin keeps it near the ship.</summary>
         internal void StandAt(double liveUT, string origin)
         {
+            // Nothing else moves the bodies, and a probe asks for one instant several times over.
+            if (standsAt == (liveUT, origin))
+                return;
+            standsAt = (liveUT, origin);
             clock.time = liveUT;
             // Every body's own orbit once: a probe stands the game at a new instant for each place it reads.
             for (int i = 0; i < fromParent.Length; i++)
-                fromParent[i] = parentAt[i] < 0 ? Vector3d.zero : bodies[table[i].Name].orbit.getRelativePositionAtUT(liveUT);
+                fromParent[i] = parentAt[i] < 0 ? Vector3d.zero : bodyAt[i].orbit.getRelativePositionAtUT(liveUT);
             Vector3d FromRoot(int i)
             {
                 Vector3d p = Vector3d.zero;
@@ -241,7 +249,7 @@ namespace Parsek.Tests.LoopRules
             Vector3d at = FromRoot(table.IndexOf(Row(origin)));
             for (int i = 0; i < fromParent.Length; i++)
             {
-                CelestialBody b = bodies[table[i].Name];
+                CelestialBody b = bodyAt[i];
                 double turn = b.rotates ? 360.0 * (liveUT / b.rotationPeriod % 1.0) : 0.0;
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, b.initialRotation + turn - zupDeg, ref b.BodyFrame);
                 SetPosition(b, (FromRoot(i) - at).xzy);
@@ -328,9 +336,8 @@ namespace Parsek.Tests.LoopRules
 
         private Orbit OrbitOf(in OrbitSegment s)
         {
-            string key = string.Join("|", s.bodyName, s.inclination.ToString("R"), s.eccentricity.ToString("R"),
-                s.semiMajorAxis.ToString("R"), s.longitudeOfAscendingNode.ToString("R"), s.argumentOfPeriapsis.ToString("R"),
-                s.meanAnomalyAtEpoch.ToString("R"), s.epoch.ToString("R"));
+            var key = (s.bodyName, s.inclination, s.eccentricity, s.semiMajorAxis,
+                (s.longitudeOfAscendingNode, s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch));
             if (!orbitsBySegment.TryGetValue(key, out Orbit o))
                 orbitsBySegment[key] = o = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                     s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, this[s.bodyName]);
@@ -392,15 +399,27 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>The game's clock as a build reads it with the stations; 0 while nothing asks for one.</summary>
+        internal double ClockUT;
+
         /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
-        internal void PushStationsAlong(double seconds)
+        internal void PushStationsAlong(double seconds, uint onlyPid = 0)
         {
-            foreach (Station s in stations.Where(x => !x.OnSurface))
+            foreach (Station s in stations.Where(x => !x.OnSurface && (onlyPid == 0 || x.Pid == onlyPid)))
             {
                 OrbitSegment o = s.Orbit;
                 o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * seconds;
                 s.Orbit = o;
             }
+        }
+
+        /// <summary>The station on the same orbit, <paramref name="degrees"/> ahead of where it was.</summary>
+        internal void DriftStation(uint pid, double degrees)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.meanAnomalyAtEpoch += degrees * Math.PI / 180.0;
+            s.Orbit = o;
         }
 
         internal void RemoveStation(uint pid)
@@ -418,6 +437,15 @@ namespace Parsek.Tests.LoopRules
             Station s = Get(pid);
             OrbitSegment o = s.Orbit;
             o.epoch -= seconds;
+            s.Orbit = o;
+        }
+
+        /// <summary>Makes a station's orbit so many times as large: it is not where any recording left it.</summary>
+        internal void PushStation(uint pid, double times)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.semiMajorAxis *= times;
             s.Orbit = o;
         }
 
@@ -521,15 +549,17 @@ namespace Parsek.Tests.LoopRules
             public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid)
             {
                 if (vesselPid == 0 || !w.TryFindStation(vesselPid, recordedGuid, out uint pid))
-                    return default(StationLiveOrbit);
+                    return new StationLiveOrbit { ReadUT = w.ClockUT };
                 Station s = w.Get(pid);
                 CelestialBody b = B(s.Orbit.bodyName);
                 return new StationLiveOrbit
                 {
-                    Found = true,
+                    Found = true, ReadUT = w.ClockUT,
                     Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
-                    LaunchGuid = s.Guid, VesselName = s.Name, OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
+                    LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
+                    // ReplayProbe.StationAttitude: it does not turn in space.
+                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };

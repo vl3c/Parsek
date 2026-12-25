@@ -91,15 +91,20 @@ namespace Parsek.Tests
             foreach (ModPartModuleRow row in ModPartModuleTable.Rows)
             {
                 Assert.Null(typeof(Part).Assembly.GetType(row.moduleName));
-                if (row.family != ModPartStateFamily.HeatGlow)
+                bool poses = row.family == ModPartStateFamily.Pose;
+                if (row.family != ModPartStateFamily.HeatGlow && !poses)
                     Assert.False(string.IsNullOrEmpty(row.stateField), row.moduleName);
+                Assert.Equal(poses, row.poses != null && row.poses.Length > 0);
+                Assert.All(row.poses ?? new ModPoseRow[0], p => Assert.True(
+                    p.targetField != null && p.transformField != null && p.rate > 0f, row.moduleName));
                 if (row.family == ModPartStateFamily.Deploy)
                 {
                     Assert.True(row.clipField != null || row.clipName != null, row.moduleName);
                     Assert.True(row.deployedTime == 0f || row.deployedTime == 1f, row.moduleName);
                     Assert.Equal(1f, row.deployedTime + row.StowedTime);
                 }
-                if (row.family == ModPartStateFamily.Light)
+                // A fusion reactor's lamps have a builder of their own.
+                if (row.family == ModPartStateFamily.Light && !ModPartModuleTable.IsFusionReactor(row.moduleName))
                     Assert.True(row.shaderProperty != null && (row.transformName != null || row.lamps != null), row.moduleName);
             }
             Assert.False(ModPartModuleTable.Covers("ModuleAnimateGeneric"));
@@ -115,6 +120,23 @@ namespace Parsek.Tests
         {
             Assert.Equal(stowed, Row(module).StowedTime);
             Assert.Equal(deployed, Row(module).deployedTime);
+        }
+
+        // The clip starts at the press; the harvester's fan with it, and it stops dead.
+        [Fact]
+        public void SpaceDust_PlaysItsClipFromThePress_AndOnlyTheHarvesterHasAFan()
+        {
+            foreach (string name in new[] { "ModuleSpaceDustHarvester", "ModuleSpaceDustScanner", "ModuleSpaceDustTelescope" })
+            {
+                Assert.True(Row(name).startMarked && Row(name).ownClip, name);
+                Assert.StartsWith("Enable", Row(name).pressEvent);
+            }
+            ModClipRow fan = Assert.Single(Row("ModuleSpaceDustHarvester").clips);
+            Assert.Equal(ModClipKind.DeployLoop, fan.kind);
+            Assert.Equal("LoopAnimationName", fan.clipField);
+            Assert.True(fan.startsWithDeploy);
+            Assert.Equal(0f, fan.returnSpeed);
+            Assert.Null(Row("ModuleSpaceDustScanner").clips);
         }
 
         [Fact]
@@ -155,6 +177,8 @@ namespace Parsek.Tests
         [InlineData("ModuleCurvedSolarPanel", "EXTENDING", (int)ModPartStateRead.NoOpinion)]
         [InlineData("ModuleCurvedSolarPanel", "RETRACTING", (int)ModPartStateRead.NoOpinion)]
         [InlineData("ModuleCurvedSolarPanel", "BROKEN", (int)ModPartStateRead.NoOpinion)]
+        [InlineData("ModuleSpaceDustHarvester", "True", (int)ModPartStateRead.On)]
+        [InlineData("ModuleSpaceDustScanner", "False", (int)ModPartStateRead.Off)]
         public void StateTexts_MapToTheTwoEnds_AndTravelIsNoOpinion(string module, string raw, int expected)
             => Assert.Equal((ModPartStateRead)expected, Row(module).Classify(raw));
 
@@ -296,6 +320,8 @@ namespace Parsek.Tests
         {
             public Action<double> Poll;
             public Func<List<PartEvent>> Events;
+            /// <summary>What the active recorder writes as it hands its ship to the background recorder.</summary>
+            public Action HandOver;
         }
 
         /// <summary>A recorder's own checks by name; the mod part modules' when none is named.</summary>
@@ -316,6 +342,7 @@ namespace Parsek.Tests
                     polls.ForEach(mi => mi.Invoke(rec, new object[] { v }));
                 },
                 Events = () => rec.PartEvents,
+                HandOver = rec.WritePendingModPoses,
             };
         }
 
@@ -533,6 +560,7 @@ namespace Parsek.Tests
             foreach (var type in new[]
             {
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
+                PartEventType.ModulePoseSet,
             })
             {
                 Assert.False(GhostingTriggerClassifier.IsGhostingTrigger(type));
@@ -541,6 +569,7 @@ namespace Parsek.Tests
             }
             Assert.Equal("module-spin", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModuleSpin));
             Assert.Equal("module-clip", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModuleClip));
+            Assert.Equal("module-pose", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModulePose));
             Assert.DoesNotContain(logLines, l => l.Contains("unknown PartEventType"));
         }
 
@@ -795,6 +824,14 @@ namespace Parsek.Tests
         [InlineData("ModuleAdjustableLeg", true)]
         [InlineData("DMModuleScienceAnimate", true)]
         [InlineData("DMBathymetry", true)]
+        [InlineData("FSpropellerTweak", true)]
+        [InlineData("FSanimateManually", true)]
+        [InlineData("FSwing", true)]
+        [InlineData("FSairBrake", true)]
+        [InlineData("FSVTOLrotator", true)]
+        [InlineData("FusionReactor", true)]
+        [InlineData("ModuleColorAnimator", true)]
+        [InlineData("ModulePulseEngineAnimator", true)]
         [InlineData("DMSeismicSensor", false)]
         [InlineData("ModuleAnimateGeneric", false)]
         [InlineData("ModuleActiveRadiator", false)]
