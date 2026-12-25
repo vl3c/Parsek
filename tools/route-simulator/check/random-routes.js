@@ -209,7 +209,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
 }
 useReplay("route");
 // today's game from one station by the ground to another round the same body, straight up or by a low orbit, and down again or not: both
-// stations and the ground stand to the flown path as they have to, and no wait is as long as the time between two passes of the first one
+// stations and the ground stand to the flown path as they have to, and no ship waits where the next pass of the first one would bring it as soon
 for (const [b, a, z] of [["Kerbin", 100, 600], ["Mun", 20, 200], ["Mun", 300, 100], ["Minmus", 25, 60], ["Duna", 100, 300]])
   for (const dep of [false, true])
     for (const more of [[], [g(b, 20, 80)]]) {
@@ -229,7 +229,12 @@ for (const [b, a, z] of [["Kerbin", 100, 600], ["Mun", 20, 200], ["Mun", 300, 10
         }
         const [p, q] = r.o;
         if (Math.abs(near(p.L - p.l.s0, pass)) > 1) err("off the pass", name, p.L);
-        if (q.G - q.l.X.up - p.dock - q.l.X.stay > pass) err("waits too long", name, q.G - p.dock);
+        // a wait longer than that is right only when a launch from the next pass gets there later
+        if (q.G - q.l.X.up - p.dock - q.l.X.stay > pass) {
+          const n = fly(p.l, p.L + pass / 2, false),
+            m = n && fly(q.l, n.dock + (q.l.X.stay || 0));
+          if (m && m.dock <= q.dock + 1) err("waits too long", name, q.G - p.dock);
+        }
         if (dep ? q.L - p.dock - q.l.X.stay > 1 : q.G - q.L - q.l.X.up > 1) err("waits at the wrong place", name, q.L - p.dock);
       });
     }
