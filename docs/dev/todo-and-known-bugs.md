@@ -105,7 +105,7 @@ Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Cont
 - `FXModuleConstrainPosition` (stock, unread anywhere in Parsek): the F119's nozzle plates, a cockpit, one part of Ven's.
 - `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts.
 - `SXTRotatingMk2Ring`: a ring that turns as long as it is switched on; it is an `FSanimateGeneric`, which replays as a clip played once.
-- `SXTAlouetteI` has four solar panel modules and only the first is recorded: SECOND-DEPLOYABLE-NOT-RECORDED.
+- `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
 Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).
 
@@ -1194,14 +1194,14 @@ Install `modded-stations` and lanes PP-62 (stowed), PP-63 (deployed), PP-64 (mot
 
 **Next:** fly the lanes, then record and build these modules, each checked against the real part.
 
-## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: PP-35 again, flight 1 red on the cell]
+## ~~SECOND-DEPLOYABLE-NOT-RECORDED~~: a part with two stock deployables records only the first [FIXED 2026-12-24 (1.0.6); PP-35 green 2026-12-25 (`2026-12-25_0308`)]
 
 - Was: recorder, seeds, promotion facts and ghost builder all took the part's first `ModuleDeployablePart`, so five Bluedog parts lost a panel, an antenna or an axis on the replay, and the folded second wing of the double Skylab panel turned with the sun as soon as the first was out.
 - Fix: every further deployable that names a clip of its own (`PartStateSeeder.IsFurtherDeployable`) is recorded as a clip by its module index (`PartStatePoller.PollFurtherDeployables`), seeded, promoted and built as one more clip of the ghost (`GhostVisualBuilder.AddFurtherDeployables`). A sun tracker follows the sun only while its own panel is out (`SunTrackingGhostInfo.moduleIndex`).
 - A ghost relay antenna reads only the events of the deployable it waits for (`PartStateSeeder.DeployEventModule`), so a second panel folding on the same part does not switch it off.
 - Kept: a further panel that BREAKS is not recorded (a break has one event per part). Older recordings keep the first one only.
 - Tests: `SecondDeployableTests`. FLIGHT: PP-35, whose `PartPacks` cell now plays the event of the second deployable of four Bluedog parts (`PartPacks second deployable:`).
-- PP-35 flight 1 (`2026-12-25_0150`) PARSEK-FAIL on that cell, and the fault is the cell's: three of the four parts moved, and the Voyager scan platform (`bluedog_voyagerMarsOrbiter_PSP`) did not. The clip of its second axis moves nothing; it only lets that axis turn to the planet the ship is at. The log shows no closed gate and no unresolved aim for it, so the tracker had no target: the cell's ghost never names its planet, which a replayed ship does every frame. The cell names it now and prints the tracker's state, and a tracker held for want of a target logs `Sun tracking held (no target)`. Flies again.
+- PP-35 flight 1 (`2026-12-25_0150`) PARSEK-FAIL on that cell, and the fault is the cell's: three of the four parts moved, and the Voyager scan platform (`bluedog_voyagerMarsOrbiter_PSP`) did not. The clip of its second axis moves nothing; it only lets that axis turn to the planet the ship is at. The log shows no closed gate and no unresolved aim for it, so the tracker had no target: the cell's ghost never names its planet, which a replayed ship does every frame. The cell names it now and prints the tracker's state, and a tracker held for want of a target logs `Sun tracking held (no target)`. Flight 2 (`2026-12-25_0308`, 452 s) is green: that axis turns to the planet (`module=1 moved=1 tracker=CURRENT gate=open`).
 
 ## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, rank 8 (GHOST-WATERFALL-PLUMES), rank 6 and rank 11 without Textures Unlimited (PART-PACK-SUPPORT) built and flown green the same day, rank 12 (PROCEDURAL-PART-SUPPORT) built 2026-12-23 on the owner's go; left: Textures Unlimited, and Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, which no test install has (found 2026-12-24); mods, ghosts, medium]
 
