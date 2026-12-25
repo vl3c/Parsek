@@ -71,16 +71,13 @@ namespace Parsek.InGameTests
         private static bool IsWatching(ParsekFlight flight, int index)
             => flight != null && flight.IsWatchingGhost && flight.WatchedRecordingIndex == index;
 
-        private static bool IsPlaced(GhostPlaybackState state)
-            => LiveGhostReentryFx.IsPlaced(state.positionedThisFrame, state.loopCycleIndex, state.anchorRetiredThisFrame);
-
         private static int FindHotGhost(GhostPlaybackEngine engine)
         {
             foreach (KeyValuePair<int, GhostPlaybackState> kv in engine.ghostStates)
             {
                 GhostPlaybackState state = kv.Value;
                 if (state == null || state.ghost == null || !state.ghost.activeInHierarchy
-                    || !IsPlaced(state))
+                    || !state.positionedThisFrame)
                     continue;
                 if (TryRawIntensity(state, out float raw) && LiveGhostReentryFx.IsHot(raw, false))
                     return kv.Key;
@@ -116,7 +113,7 @@ namespace Parsek.InGameTests
                     foreach (int idx in ghosts.Keys)
                     {
                         if (!engine.TryGetGhostState(idx, out GhostPlaybackState state) || state == null
-                            || state.ghost == null || !state.ghost.activeInHierarchy || !IsPlaced(state))
+                            || state.ghost == null || !state.ghost.activeInHierarchy || !state.positionedThisFrame)
                             continue;
                         live++;
                         if (!TryRawIntensity(state, out float raw)) continue;

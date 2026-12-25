@@ -37,14 +37,6 @@ namespace Parsek.InGameTests
             Skip = 2,
         }
 
-        /// <summary>
-        /// Did the engine place this shown ghost now? It marks only a ghost of the ordinary
-        /// playback path (<c>positionedThisFrame</c>, an anchor signal); a looped ghost never
-        /// carries that mark, so it counts unless its anchor was lost this frame.
-        /// </summary>
-        internal static bool IsPlaced(bool positionedThisFrame, long loopCycleIndex, bool anchorRetiredThisFrame)
-            => positionedThisFrame || (loopCycleIndex >= 0 && !anchorRetiredThisFrame);
-
         /// <summary>A hot sample: the engine should be drawing reentry FX for it.</summary>
         internal static bool IsHot(float rawIntensity, bool fxSuppressed)
             => !fxSuppressed && !float.IsNaN(rawIntensity) && rawIntensity >= HotRawIntensity;
