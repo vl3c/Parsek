@@ -216,8 +216,8 @@ namespace Parsek.Reaim
             if (isWhole && (best == null || run.Cost < best.Cost))
                 best = run;
             double fromUT = run.Ships[0].Aim.AnchorUT[0] + search.OneLaunchSeconds;
-            // One that does not fit itself was the best of all the years left.
-            if (!TourSearch.Fits(run.Ships[0].Aim) || ++tries >= MostTries || fromUT >= searchUntilUT)
+            // One that does not fit itself was the best of all the years left, or of its window alone (TourSearch.Start).
+            if (!search.TakesTheBestOfAWindow && !TourSearch.Fits(run.Ships[0].Aim) || ++tries >= MostTries || fromUT >= searchUntilUT)
                 return Take(best);
             search.Start(fromUT, searchUntilUT - fromUT);
             return false;

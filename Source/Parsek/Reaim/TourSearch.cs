@@ -79,6 +79,8 @@ namespace Parsek.Reaim
         private TourAim best;
         // On a trip between two planets that passes no other: the time between two windows, else 0.
         private double betweenWindows;
+        /// <summary>True when what is found is the best of one window, and later ones may have a better one.</summary>
+        internal bool TakesTheBestOfAWindow => betweenWindows > 0.0;
         private bool bestIsAtTheStart;
         // The launch being made exact, a piece of the work at a time.
         private IEnumerator<TourAim> refining;

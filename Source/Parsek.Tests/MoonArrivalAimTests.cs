@@ -270,6 +270,7 @@ namespace Parsek.Tests
         [InlineData("coasts", true)]
         [InlineData("burns later", false)]
         [InlineData("comes down", false)]
+        [InlineData("falls to the ground", false)]
         [InlineData("meets another ship", false)]
         [InlineData("goes round for laps", false)]
         public void AfterItsLastMoon_AShipThatOnlyCoasts_GoesWhereverItLeftTheMoonTo(string after, bool free)
@@ -293,6 +294,17 @@ namespace Parsek.Tests
                     referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.Atmospheric,
                     startUT = leavesUT + 29900.0, endUT = leavesUT + 30000.0, frames = new List<TrajectoryPoint>(),
                 });
+            else if (after == "falls to the ground")
+            {
+                // Its predicted fall is one more orbit, the same one, to where it hits; no part of it is a flight in the air.
+                ship.TerminalStateValue = TerminalState.Destroyed;
+                on.endUT = leavesUT + 20000.0;
+                ship.OrbitSegments[2] = on;
+                on.startUT = on.endUT;
+                on.endUT += 10000.0;
+                on.isPredicted = true;
+                ship.OrbitSegments.Add(on);
+            }
             else if (after == "goes round for laps")
             {
                 on.endUT = leavesUT + 3.0 * Orbit(on, PlanetGM).Period;

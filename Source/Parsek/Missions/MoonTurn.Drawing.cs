@@ -138,7 +138,8 @@ namespace Parsek
                 if (written)
                 {
                     surface.Coasts = coasts;
-                    surface.JointUTs = drawn.Bends.ConvertAll(b => bends.All[b].JointUT);
+                    // Nothing is flown where a ship that goes free ends: its last sample is on the coast too.
+                    surface.JointUTs = drawn.Bends.FindAll(b => !bends.All[b].GoesFree).ConvertAll(b => bends.All[b].JointUT);
                     // A hole is drawn on its conic, which is in the list too, for the map.
                     surface.Segments = TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
                         UnrecordedCoastBridge.MergeForPlayback(recorded, drawn.Bridges), coasts, drawn.StartUT, drawn.EndUT));

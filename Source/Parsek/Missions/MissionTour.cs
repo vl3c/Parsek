@@ -239,7 +239,9 @@ namespace Parsek
                 if (plan.Clip(tour.LineUntilUT(index), ref start, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(start, until);
             }
-            if (plan.MoonToAimAt(known) is string moon && known.Source is IBodyInfo bodies)
+            // A ship that leaves this one there starts from its recorded path.
+            bool isLeftThere = partings != null && partings.AnyIn(plan.Pieces[plan.Pieces.Count - 1].EntryUT, double.PositiveInfinity);
+            if (!isLeftThere && plan.MoonToAimAt(known) is string moon && known.Source is IBodyInfo bodies)
                 AimAt(moon, tour, committed, bodies);
             return tour;
         }

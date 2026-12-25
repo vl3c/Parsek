@@ -166,6 +166,42 @@ namespace Parsek.Tests.LoopRules
             IsWithTheOtherUntilItLeft(tour, probe);
         }
 
+        // catches: a carrier that coasts off wherever Pol sends it, while the probe it lets go behind Pol starts from the recorded path.
+        [Fact]
+        public void AProbeLetGoAfterTheLastMoon_LeavesFromWhereTheOtherIs()
+        {
+            ForgedFlight f = new ProbesToJool(world, "carrier-probe-pol").Flight;
+            f.PutInStore();
+            Assert.NotNull(Read(out _).Plan.LastMoon);
+            OrbitSegment coast = f.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Jool").OrderBy(s => s.startUT).Last();
+            ProbeLetGo probe = ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 10.0, ProbeLetGo.Away(3000.0), 5e6);
+            MissionTour tour = Read(out string reason);
+            Assert.Null(reason);
+            Assert.Null(tour.Plan.LastMoon);
+            IsWithTheOtherUntilItLeft(tour, probe, 2);
+        }
+
+        // catches: the first window taken for good, whatever the way of the probe or of its ship looks like in it: this flight goes to one
+        // planet and no further, so each look at the sky ends with the best of one window.
+        [Fact]
+        public void AWindowThatDoesNotSuitThemAll_IsPassedOver()
+        {
+            ForgedFlight f = Forged("kerbin-moho-direct-landing");
+            OrbitSegment coast = First(f, s => s.bodyName == "Sun");
+            ProbeLetGo.Add(world, f, 0.7 * coast.startUT + 0.3 * coast.endUT, 10.0, ProbeLetGo.Faster(50.0), 2e6);
+            MissionTour tour = Read(out string reason);
+            Assert.Null(reason);
+            Assert.Single(tour.Parted);
+            var search = new TourSearch(tour.Plan, tour.Bodies);
+            search.Start(tour.Plan.EndUT, 20.0 * 9203545.0);
+            while (!search.Step()) { }
+            Assert.False(TourSearch.Fits(search.Found), "corner " + search.Found.CornerDeg);
+            var all = new TourLaunches(tour, tour.Plan.EndUT, 0.0);
+            while (all.Count < 1 && !all.Ended)
+                all.Step();
+            Assert.True(TourSearch.Fits(all[0].Aim) && TourSearch.Fits(all.PartedLaunch(0, 0).Aim), "corner " + all[0].Aim.CornerDeg);
+        }
+
         // catches: a probe and its ship that part, each aimed for itself, and never meet where they docked.
         [Fact]
         public void ShipsThatDockAgain_AreNoSuchFlight()

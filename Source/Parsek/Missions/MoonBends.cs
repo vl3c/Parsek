@@ -494,7 +494,7 @@ namespace Parsek
             return best;
         }
 
-        // Whether the ship does nothing more than coast after it left the moon, for less than a lap: laps may be left out, or
+        // Whether the ship does nothing more than coast after it left the moon, for less than a lap, and is still coasting at the end: laps may be left out, or
         // waited in, only on the recorded path.
         private static bool EndsOnTheCoastFrom(
             in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int planetSide, IReadOnlyList<MoonTrip.Piece> pieces, double gravParameter, out double endUT)
@@ -507,6 +507,10 @@ namespace Parsek
                     continue;
                 double from = Math.Max(piece.FromUT, crossing.UT + SameInstantSeconds), until = Math.Min(piece.Recording.EndUT, piece.ToUT);
                 endUT = Math.Max(endUT, until);
+                // Its fall to the ground may be on record as orbits alone, on to where it hits.
+                if (until == piece.Recording.EndUT && piece.Recording.TerminalStateValue is TerminalState end
+                    && end != TerminalState.Orbiting && end != TerminalState.SubOrbital)
+                    return false;
                 if (piece.Recording.OrbitSegments != null && piece.Recording.OrbitSegments.Exists(s =>
                         s.startUT < until && s.startUT > from && s.bodyName != coast.bodyName)
                     || piece.Recording.TrackSections != null && piece.Recording.TrackSections.Exists(s =>
