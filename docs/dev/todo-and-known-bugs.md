@@ -541,7 +541,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - Fix: `Ghost/BesideStationPaths.cs` puts each body-fixed sample of such a stretch where the flight scene draws the ship at that sample's time, and `GhostPlaybackLogic.DrawnRecording` hands every map surface that path, so line, icon and marker move together. The choice between the station and the ship's own path is one function for both scenes, `StationLeaveBlend.Settle`. It covers the docked and leaving stretches, the hand-over and final stretch of an approach (also one recorded against another station), copies, turned launches, and a route ship that waits in extra laps.
 - A new path means a new line, so a path is kept while the station stays within 100 m of where the path has it; on an approach it moves with the 0.25 s steps of `ResolveStationApproachMapUT`.
 - Tests: `MarkerMatrixTests` holds the marker to the ship within 1 km on every situation row, these stretches included now (the worst is under 300 m); `ReplayProbeTests.BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost` reads 1,500 moments of three routes (500 m, was 18 km).
-- To fly: LSD-25, the same minutes as LSD-24 seen from the Tracking Station (its dry run is `MarkerMatrixTests.Lane_Lsd25_SeesThePathBesideTheStation`).
+- Flown green 2026-12-25: LSD-25, the same minutes as LSD-24 seen from the Tracking Station (its dry run is `MarkerMatrixTests.Lane_Lsd25_SeesThePathBesideTheStation`).
 - Left: the Space Center draws the recorded place, where no such ship is in sight.
 
 ---

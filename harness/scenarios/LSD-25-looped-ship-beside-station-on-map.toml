@@ -3,8 +3,8 @@ id = "LSD-25-looped-ship-beside-station-on-map"
 tier = "operator"
 # =====================================================================================
 # LSD-25: THE TRACKING STATION SHOWS A LOOPED SHIP AT THE LIVE STATION IT DOCKS WITH AND LEAVES, WHERE THE
-# FLIGHT SCENE DRAWS IT (todo MARKER-BESIDE-A-STATION-THAT-MOVED). AUTHORED 2026-12-24. The first
-# flight, 2026-12-25_0117, was red by its own drive: see THE DRIVE.
+# FLIGHT SCENE DRAWS IT (todo MARKER-BESIDE-A-STATION-THAT-MOVED). AUTHORED 2026-12-24. FLOWN GREEN
+# 2026-12-25_0143 (270 s). The first flight, 2026-12-25_0117, was red by its own drive: see THE DRIVE.
 #
 # WHAT IS NEW HERE. LSD-24 watches the same minutes from the flight scene, where a marker near the station
 # reads the ship that is drawn. The Tracking Station draws no ship: line, icon and marker come from the path
@@ -29,11 +29,11 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: LSD-24's host, drive and seconds. 2 explicit-UT waits only. 3 one stretch of 155 s at 1x, the length
 #     of what is looked at. 4 no burn. 5 one jump, 280,540 game s at up to 100000x. 6 a seam
-#     lane; retry once. 7 exact recording count. 8 tier operator (expected wall about 6 min). 9 flight_efficiency.py owed.
+#     lane; retry once. 7 exact recording count. 8 tier operator (wall 270 s). 9 flight_efficiency.py owed.
 # =====================================================================================
 description = "LSD-25 a looped ship at its live station in the Tracking Station (todo MARKER-BESIDE-A-STATION-THAT-MOVED): on minmus-station-recorded the last approach and the undock are watched from the Tracking Station, whose line, icon and marker must stand at the live station."
 instanceProfile = "stock-minimal"
-tags = ["LSD25", "missions", "loop", "docking", "station", "minmus", "map-render", "tracking-station", "pending-flight"]
+tags = ["LSD25", "missions", "loop", "docking", "station", "minmus", "map-render", "tracking-station", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-station-recorded"
