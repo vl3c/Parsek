@@ -46,8 +46,8 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
-- **A looped lander no longer skips its landing while its mother ship waits in orbit,** and docks
-  with it again on every launch. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
+- **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
+  spacewalk its trip between two stations. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** also down to the
   ground of Gilly or Minmus; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **A loop that docks at a base on the ground keeps its launch time,** and a route flown straight
@@ -312,7 +312,7 @@ Not released yet.
 ### Missions and Re-Fly
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
-  or from another one that lines up at least once a year. (LOOPS-FOLLOW-STATIONS)
+  or from another station. (LOOPS-FOLLOW-STATIONS)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
@@ -615,8 +615,10 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
-- **A supply route no longer waits forever because it misread the station's speed** right after a
-  recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
+- **A supply route no longer waits forever because the recorded flight itself pushed its station**
+  or it misread its speed. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
+- **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it: its
+  last coast is bent to where the station is. (LOOPS-FOLLOW-STATIONS)
 - **A supply ship between two stations circles on the way until the other station is in place,** for
   at most a little extra fuel, which the first station pays. (ROUTES-FINISH-1-0-6)
 - **A supply ship from the ground now leaves whenever its station passes over the launch site,**
