@@ -60,7 +60,7 @@ planet-to-far-moon loop kerbin-eeloo-orbit: LeavingEdge=21241 EveryWindow=5
 planet-to-far-moon loop kerbin-gilly-direct-landing: LeavingEdge=8554
 planet-to-far-moon loop kerbin-ground-gilly-base: LeavingEdge=8554
 planet-to-far-moon loop kerbin-ground-ike-station: LeavingEdge=19014
-planet-to-far-moon loop kerbin-ground-kiki-station: LeavingEdge=17501
+planet-to-far-moon loop kerbin-ground-kiki-station: LeavingEdge=17347
 planet-to-far-moon loop kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13871 EveryWindow=3
 planet-to-far-moon loop kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5
 planet-to-far-moon loop kerbin-ike-orbit: LeavingEdge=19048
@@ -75,7 +75,7 @@ planet-to-far-moon route ike-station-recorded: LeavingEdge=19578
 planet-to-far-moon route kerbin-duna-orbit-ike-station: LeavingEdge=18927
 planet-to-far-moon route kerbin-ground-gilly-base: LeavingEdge=8554
 planet-to-far-moon route kerbin-ground-ike-station: LeavingEdge=19014
-planet-to-far-moon route kerbin-ground-kiki-station: LeavingEdge=17501
+planet-to-far-moon route kerbin-ground-kiki-station: LeavingEdge=17347
 planet-to-far-moon route kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13871 EveryWindow=3
 planet-to-far-moon route kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5
 planet-to-planet loop dres-orbit-recorded: LeavingEdge=17605 EveryWindow=2
