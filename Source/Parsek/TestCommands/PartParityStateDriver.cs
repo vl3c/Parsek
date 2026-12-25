@@ -270,6 +270,7 @@ namespace Parsek.TestCommands
                 sp.Modules[e.moduleIndex].ModDeployClip = e.deployClip;
                 sp.Modules[e.moduleIndex].ClipMovesNoTransform =
                     !string.IsNullOrEmpty(e.deployClip) && GhostVisualBuilder.ClipMovesTransforms(prefab, e.deployClip) == false;
+                sp.Modules[e.moduleIndex].ModDeployNode = NodeThatShowsClip(prefab, configs, e.deployClip);
             }
             if (prefab.attachNodes != null)
                 foreach (AttachNode n in prefab.attachNodes)
@@ -279,6 +280,30 @@ namespace Parsek.TestCommands
                         sp.StackNodes.Add(n.id);
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
             return sp;
+        }
+
+        /// <summary><see cref="PartParityStateModule.ModDeployNode"/>: every animation of the clip stands
+        /// inside the details of a <c>USModuleGreeble</c> that checks its bottom node.</summary>
+        private static string NodeThatShowsClip(Part prefab, ConfigNode[] modules, string clip)
+        {
+            if (string.IsNullOrEmpty(clip)) return null;
+            foreach (ConfigNode module in modules)
+            {
+                if (module.GetValue("name") != GhostMeshSwitches.UsGreeble) continue;
+                string node = GhostMeshSwitches.CheckedBottomNode(module);
+                string details = module.GetValue("GreebleTransform");
+                if (node == null || string.IsNullOrEmpty(details) || prefab.FindAttachNode(node) == null) continue;
+                int inside = 0, outside = 0;
+                foreach (Animation a in prefab.GetComponentsInChildren<Animation>(true))
+                {
+                    if (a == null || a.GetClip(clip) == null) continue;
+                    Transform t = a.transform;
+                    while (t != null && t != prefab.transform && t.name != details) t = t.parent;
+                    if (t != null && t.name == details) inside++; else outside++;
+                }
+                if (inside > 0 && outside == 0) return node;
+            }
+            return null;
         }
 
         /// <summary>The prefab carries a sun tracker: the ghost's own rule

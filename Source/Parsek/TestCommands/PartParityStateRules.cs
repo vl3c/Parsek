@@ -38,6 +38,11 @@ namespace Parsek.TestCommands
         /// <summary>The clip that row plays on this part; null or empty for none.</summary>
         internal string ModDeployClip;
 
+        /// <summary>The stack node something must hang on for that clip's shape to show at all (the door
+        /// of a Universal Storage probe core is one of the details its <c>USModuleGreeble</c> hides on a
+        /// free node); null for none. The case then carries a filler there.</summary>
+        internal string ModDeployNode;
+
         internal bool Implements(string typeName)
             => string.Equals(Name, typeName, StringComparison.Ordinal)
                || (TypeChain != null && TypeChain.Contains(typeName));
@@ -768,7 +773,11 @@ namespace Parsek.TestCommands
                 if (m?.ModDeployRow == null) continue;
                 if (string.IsNullOrEmpty(m.ModDeployClip)) acc.Exclude(FamilyModDeploy, m, ExcludeNoAnimation);
                 else if (string.IsNullOrEmpty(m.ModDeployRow.pressEvent)) acc.Exclude(FamilyModDeploy, m, ExcludeNoPress);
-                else acc.Case(FamilyModDeploy, m, StateDeployed, m.ModDeployRow.pressEvent);
+                else
+                {
+                    acc.Case(FamilyModDeploy, m, StateDeployed, m.ModDeployRow.pressEvent);
+                    if (!string.IsNullOrEmpty(m.ModDeployNode)) acc.Cases[acc.Cases.Count - 1].NodeNames.Add(m.ModDeployNode);
+                }
             }
         }
 

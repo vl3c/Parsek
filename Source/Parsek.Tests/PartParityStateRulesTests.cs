@@ -228,6 +228,20 @@ namespace Parsek.Tests
             Assert.Equal(3, o.ModuleIndex);
         }
 
+        [Theory]
+        [InlineData("attach")]
+        [InlineData(null)]
+        public void ModDeploy_AShapeThatWaitsForANeighbour_GetsOneOnItsNode(string node)
+        {
+            PartParityStateModule m = Mod(1, "SomeModule");
+            m.ModDeployRow = new ModPartModuleRow { moduleName = "SomeModule", pressEvent = "Open" };
+            m.ModDeployClip = "Door";
+            m.ModDeployNode = node;
+            var r = Enumerate(Part("core", "", m));
+            Assert.Equal(new[] { "deployed/alone" }, r.Cases.Select(Pair));
+            Assert.Equal(node == null ? new string[0] : new[] { node }, r.Cases[0].StateOption.NodeNames);
+        }
+
         [Fact]
         public void ModDeploy_AModuleWithNoRow_IsNoCaseAndNoExclusion()
         {

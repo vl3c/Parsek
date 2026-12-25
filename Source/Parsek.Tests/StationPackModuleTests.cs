@@ -375,6 +375,15 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData("BottomNodeName=attach", "attach")]
+        [InlineData("BottomNodeName=bottom; bottom2|CheckBottomNode=True", "bottom")]
+        [InlineData("BottomNodeName=attach|CheckBottomNode=False", null)]
+        [InlineData("BottomNodeName=attach|IsActive=False", null)]
+        [InlineData("GreebleTransform=Greebles", null)]
+        public void TheNodeDetailsWaitFor(string values, string node)
+            => Assert.Equal(node, GhostMeshSwitches.CheckedBottomNode(Node("MODULE", "name=USModuleGreeble|" + values)));
+
+        [Theory]
         [InlineData("greeblesActive=False", "x")]
         [InlineData("greeblesActive=True", "Greebles,x")]
         [InlineData("", "Greebles,x")]

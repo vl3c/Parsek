@@ -1257,7 +1257,7 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-63 and PP-64 flown once 2026-12-25, their findings fixed, to fly again; mods, ghosts, medium]
+## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-62 and PP-63 green 2026-12-25; PP-64 flown once, its findings fixed, to fly again; mods, ghosts, medium]
 
 Install `modded-stations`, lanes PP-62 (stowed), PP-63 (deployed, then the in-game cells `StationParts`), PP-64 (motion) and PP-65 (plumes, heat glow, lamps). What the configs and decompiled plugins show, and what is built:
 
@@ -1292,7 +1292,13 @@ PP-62 (run `2026-12-25_0230`, 768 cases: 756 pass, 11 warn, 1 fail), every warn 
 - Nine warns are HabTech2 parts whose length or shutter switch also changes a module (`skin-not-modelled:b9`); the pictures match.
 - `ht2_BEAM`, `ht2_truss_Z1_v2` and `ACDSmall`, which were to be looked at here, pass.
 
-**Next:** fly PP-63 and PP-64 again with the fixes, read PP-65, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
+PP-63 again with the fixes (run `2026-12-25_0304`, 135 cases: 127 pass, 6 warn, 2 not opened; `StationParts` 6 of 6), every picture looked at, nothing to fix in the replay:
+
+- The shuttle's two gears: suspension droop, as before. The 1.25 m to 1.875 m shroud and the accelerometer wedge: slivers a pixel wide on an edge and on a cable.
+- `ht2.saw.radiator` and `ht2.radiatorsingle`: the length switch again (`skin-not-modelled:b9`); the panels match but for a hair of sun tracking.
+- The two probe cores timed out: their door is one of the details `USModuleGreeble` hides while nothing hangs on the node `attach`, so on a lone part neither the real part nor the ghost has a door to open. The sweep now puts a neighbour on such a node (`PartParityStateModule.ModDeployNode`); PP-64 shows the two doors.
+
+**Next:** fly PP-64 again with the fixes, read PP-65, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
 
 ## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: one flight, PP-35]
 

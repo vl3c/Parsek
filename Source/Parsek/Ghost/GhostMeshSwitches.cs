@@ -234,6 +234,15 @@ namespace Parsek
             if (rule.Selected >= 0 && rule.Selected < rule.Groups.Count) plan.Meshes.Add(rule);
         }
 
+        /// <summary>Pure: the bottom node a <c>USModuleGreeble</c> config makes its details wait for (the
+        /// first it names); null when it checks none.</summary>
+        internal static string CheckedBottomNode(ConfigNode config)
+        {
+            if (!IsTrue(config.GetValue("IsActive") ?? "True") || !IsTrue(config.GetValue("CheckBottomNode") ?? "True")) return null;
+            string node = (config.GetValue("BottomNodeName") ?? string.Empty).Split(SemicolonOnly)[0].Trim();
+            return node.Length > 0 ? node : null;
+        }
+
         /// <summary>
         /// <c>USModuleGreeble.OnStart</c>: details that show while switched on and, on a part that checks its
         /// bottom node, while something hangs on it. The last of several nodes that the part has decides. A
