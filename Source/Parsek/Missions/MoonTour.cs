@@ -53,6 +53,17 @@ namespace Parsek
             internal double SideTurn(double offsetSeconds, double pathTurn)
                 => Clock != null ? Clock.TurnAt(offsetSeconds) % TwoPi : Touched ? SpinRate * offsetSeconds % TwoPi : pathTurn;
 
+            /// <summary>Everything that says where it is, how its part of a flight is turned without a station, and how
+            /// far a coast may be aimed at it. Pure.</summary>
+            internal double[] Numbers()
+                => new[]
+                {
+                    Touched ? 1.0 : 0.0,
+                    Orbit.GravitationalParameter, Orbit.SemiMajorAxis, Orbit.Eccentricity, Orbit.Inclination,
+                    Orbit.LongitudeOfAscendingNode, Orbit.ArgumentOfPeriapsis, Orbit.MeanAnomalyAtEpoch, Orbit.Epoch,
+                    SpinRate, FurthestAhead,
+                };
+
             internal void PlaceOnLap(
                 double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians)
             {

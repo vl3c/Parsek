@@ -143,6 +143,16 @@ namespace Parsek
             => TwoBodyOrbit.TryCreate(position, velocity, gravParameter, 0.0, out TwoBodyOrbit orbit)
                 ? orbit.SemiMajorAxis * (1.0 - orbit.Eccentricity) : 0.0;
 
+        /// <summary>Everything but the moon that the answers of <see cref="TryAim"/> and their price are worked out
+        /// from. Pure.</summary>
+        internal double[] Numbers()
+            => new[]
+            {
+                Arrives ? 1.0 : 0.0, CrossingUT, JointUT, ClearRadius, Limit.BurnMetersPerSecond, Limit.EdgeStep, gravParameter,
+                jointPosition.x, jointPosition.y, jointPosition.z, jointVelocity.x, jointVelocity.y, jointVelocity.z,
+                edgePosition.x, edgePosition.y, edgePosition.z, edgeVelocity.x, edgeVelocity.y, edgeVelocity.z,
+            };
+
         /// <summary>Turns a vector about the planet's axis (z of the stored element frame).</summary>
         internal static Vector3d Turn(Vector3d v, double radians)
         {

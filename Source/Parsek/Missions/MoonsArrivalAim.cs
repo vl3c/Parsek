@@ -41,6 +41,12 @@ namespace Parsek
         private readonly double[][] reach = new double[MoonTour.Prices][];
         private readonly Dictionary<double, Window> windows = new Dictionary<double, Window>();
 
+        // The moments found for a window, by everything they are worked out from: a search takes about a tenth of a second,
+        // and every new build of the loop asks for the same windows.
+        private static readonly Dictionary<ulong, List<Meeting>> searched = new Dictionary<ulong, List<Meeting>>();
+        private const int SearchesKept = 256;
+        private readonly ulong digest;
+
         private MoonsArrivalAim(
             MoonTour tour, MoonBends bends, in BodyRotation planet, double firstOffsetSeconds, double cadenceSeconds,
             double withinSeconds, Func<double, double> waitUnaimed)
@@ -60,6 +66,11 @@ namespace Parsek
             }
             stepSeconds = quickest / MomentsPerLap;
             stretchSeconds = quickest * StretchLaps;
+            digest = ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, withinSeconds);
+            foreach (MoonTour.VisitedMoon moon in tour.Moons)
+                digest = Mix(digest, moon.Name, moon.Numbers());
+            foreach (MoonBend bend in bends.All)
+                digest = Mix(digest, bend.Moon, bend.Numbers());
         }
 
         /// <summary>
@@ -137,9 +148,26 @@ namespace Parsek
         // turn of the recorded path for every coast (MoonTour.ReachOf).
         private List<Meeting> MeetingsIn(double arrives)
         {
+            ulong key = ReaimWindowDigest.Mix(digest, arrives);
+            if (searched.TryGetValue(key, out List<Meeting> known))
+                return known;
+            if (searched.Count >= SearchesKept)
+                searched.Clear();
             List<Meeting> soon = MeetingsIn(arrives, 0.0, Math.Min(lapSeconds, withinSeconds));
-            return soon.Count > 0 ? soon : MeetingsIn(arrives, lapSeconds, withinSeconds);
+            return searched[key] = soon.Count > 0 ? soon : MeetingsIn(arrives, lapSeconds, withinSeconds);
         }
+
+        private static ulong Mix(ulong digest, string moon, double[] numbers)
+        {
+            digest = ReaimWindowDigest.Mix(digest, moon);
+            foreach (double number in numbers)
+                digest = ReaimWindowDigest.Mix(digest, number);
+            return digest;
+        }
+
+        internal static void ForgetSearchesForTesting() => searched.Clear();
+
+        internal static int SearchesKeptForTesting => searched.Count;
 
         private List<Meeting> MeetingsIn(double arrives, double fromSeconds, double toSeconds)
         {

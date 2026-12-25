@@ -83,6 +83,9 @@ namespace Parsek.Tests.LoopRules
         {
             ReaimMissionPlan plan = LoopFlight.Fixture(world, fixture).Loop().Unit.ReaimPlan.Value;
             var aim = Assert.IsType<MoonsArrivalAim>(plan.MoonAim);
+            for (long window = 0; window < 4; window++)
+                Assert.NotNull(plan.MoonAimIn(window));
+            MoonsArrivalAim.ForgetSearchesForTesting();
             LoopFlight again = LoopFlight.Fixture(world, fixture).Loop();
             ReaimMissionPlan otherPlan = again.Unit.ReaimPlan.Value;
             IMoonAim other = otherPlan.MoonAim;
@@ -96,6 +99,46 @@ namespace Parsek.Tests.LoopRules
                 Assert.All(turns, psi => Assert.True(plan.MoonAimIn(window).Meets(psi) && psi != 0.0));
                 Assert.Equal(turns.Select(psi => aim.WaitSeconds(plan.LandingHold.ArrivalShiftSeconds(window), psi)).OrderBy(w => w), turns.Select(psi => aim.WaitSeconds(plan.LandingHold.ArrivalShiftSeconds(window), psi)));
             }
+        }
+
+        // A build after a build finds the arrivals it has searched already, and only those.
+        [Fact]
+        public void TheNextBuild_SearchesNoWindowAgain()
+        {
+            MoonsArrivalAim.ForgetSearchesForTesting();
+            for (int build = 0, first = 0; build < 2; build++)
+            {
+                ReaimMissionPlan plan = LoopFlight.Fixture(world, "jool-tour-recorded").Loop().Unit.ReaimPlan.Value;
+                for (long window = 0; window < 3; window++)
+                    Assert.NotEmpty(plan.MoonAimIn(window).OnlyTurns);
+                Assert.True(MoonsArrivalAim.SearchesKeptForTesting >= 3);
+                if (build == 0)
+                    first = MoonsArrivalAim.SearchesKeptForTesting;
+                Assert.Equal(first, MoonsArrivalAim.SearchesKeptForTesting);
+            }
+        }
+
+        // catches: an arrival found among other moons, or for another coast, taken for this one's.
+        [Fact]
+        public void ASearch_IsToldApartByTheMoonAndTheCoast()
+        {
+            string Of(double[] numbers) => string.Join(" ", numbers.Select(n => n.ToString("R", IC)));
+            string Coast(double edgeSpeed = 200.0, double joint = 1000.0, bool arrives = true, double burn = 100.0) => Of(new MoonBend(
+                1, arrives, 5000.0, joint, 3.5e12, new Vector3d(1e7, 0, 0), new Vector3d(0, 900, 0), new Vector3d(1e6, 0, 0),
+                new Vector3d(-edgeSpeed, 0, 0)) { Limit = new MoonBend.Limits(burn) }.Numbers());
+            string Moon(double round = 0.0, double spin = 1e-5, bool touched = true)
+            {
+                Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                    new Vector3d(1.2e7, round, 0), new Vector3d(0, 540, 0), 3.5e12, 0.0, out BallisticExtrapolator.TwoBodyOrbit orbit));
+                return Of(new MoonTour.VisitedMoon { Orbit = orbit, SpinRate = spin, Touched = touched }.Numbers());
+            }
+            Assert.Equal(Coast(), Coast());
+            Assert.Equal(Moon(), Moon());
+            Assert.Equal(9, new[]
+            {
+                Coast(), Coast(edgeSpeed: 201.0), Coast(joint: 1001.0), Coast(arrives: false), Coast(burn: 101.0),
+                Moon(), Moon(round: 1.0), Moon(spin: 2e-5), Moon(touched: false),
+            }.Distinct().Count());
         }
 
         // catches: a clock that waits another time than the path was made to arrive later by.
