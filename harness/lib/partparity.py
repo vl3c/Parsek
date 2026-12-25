@@ -468,7 +468,7 @@ PLATE_VIEW = "plate"
 FX_ORBIT_CONTEXTS: Tuple[str, ...] = (CONTEXT_ALONE, CONTEXT_PLATE)
 FX_EXCLUSION_REASONS: Tuple[str, ...] = (
     "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked",
-    "fx-no-light",
+    "fx-no-light", "fx-needs-water",
 )
 # fx.reference of a case judged reference-only (E.6).
 REFERENCE_WATERFALL = "waterfall"
@@ -3768,6 +3768,22 @@ SPIN_TRANSFORMS: Dict[str, Tuple[str, ...]] = {
     "b9.engine.jet.pod.small": ("fan_holder",),
     "sxtvtolturbofan": ("spinJETVTOL3",),
     "sxtnk12m": ("propHub", "propHub1"),
+    # The USI packs' fans, propellers and jet blades (USI-FOUNDRIES-PARTS, PP-77 2026-12-25).
+    "ftt.ductedfan.atl": ("RotoTop", "RotoBottom"),
+    "ftt.ductedfan.jumbo": ("RotoTop", "RotoBottom"),
+    "ftt.ductedfan.lg": ("RotoTop", "RotoBottom"),
+    "ftt.ductedfan.med": ("RotoTop", "RotoBottom"),
+    "ftt.engine.375.02": ("RotoTop", "RotoBottom"),
+    "ka.jet.propfan.01": ("props1", "props2"),
+    "ka.jet.propfan.02": ("tailMountProps1", "tailMountProps2", "tailSpinner"),
+    "ka.jet.propfan.03": ("props1", "props2", "noseMountSpinner"),
+    "ka.jet.radial.01": ("intakeBlades", "intakeBlades2", "exhaustBlades", "exhaustBlades2"),
+    "lfka.jet.propfan.01": ("props1", "props2"),
+    "lfka.jet.propfan.02": ("tailMountProps1", "tailMountProps2", "tailSpinner"),
+    "lfka.jet.propfan.03": ("props1", "props2", "noseMountSpinner"),
+    "lfka.jet.radial.01": ("intakeBlades", "intakeBlades2", "exhaustBlades", "exhaustBlades2"),
+    "minisub.engine": ("Blades",),
+    "minisub.engine125": ("Propeller",),
 }
 REASON_SPIN_PHASE = "spin-phase:picture differences not judged"
 
@@ -4060,13 +4076,27 @@ def light_not_shown_routes(sidecar: Dict) -> Tuple[str, ...]:
     return tuple(out)
 
 
+# The stock effect a `flameout` config line names, and its bare part under a `parent` key.
+FLAMEOUT_FX_ASSET = "fx_exhaustSparks_flameout"
+
+
+def _is_flameout_asset(entry: Any) -> bool:
+    """True for a structure entry (``asset<parent``) of stock's flameout sparks, not rendered."""
+    if not isinstance(entry, dict) or entry.get("rendered") is not False:
+        return False
+    names = str(entry.get("key") or "").split("<", 1)
+    return names[0].startswith(FLAMEOUT_FX_ASSET) \
+        or (len(names) == 2 and names[1].startswith(FLAMEOUT_FX_ASSET))
+
+
 def no_exhaust_routes(sidecar: Dict) -> Tuple[str, ...]:
     """The routes of a running engine (a ``plume`` case) whose ghost reads ``no-info`` because
     the real engine has no exhaust to show either (SXT's propellers): the case is quiet on
     both sides (``fx_quiet_at_reached_state``), the real part emitted no particle, and the
-    structure lists no FX asset the ghost lacks. An asset the real part holds but does not
-    show here (a plume that needs vacuum) is listed there, so its flag stands. The body
-    pictures judge the blades and the glow."""
+    structure lists no FX asset the ghost lacks but stock's flameout sparks
+    (``FLAMEOUT_FX_ASSET``: they show when an engine dies, never while it runs). Any other asset
+    the real part holds but does not show here (a plume that needs vacuum) is listed there, so
+    its flag stands. The body pictures judge the blades and the glow."""
     fx = fx_block(sidecar)
     if fx is None or fx.get("family") != FX_FAMILY_PLUME or not is_state_case(sidecar.get("state")) \
             or not fx_quiet_at_reached_state(sidecar):
@@ -4074,7 +4104,9 @@ def no_exhaust_routes(sidecar: Dict) -> Tuple[str, ...]:
     particles = fx.get("particles") if isinstance(fx.get("particles"), dict) else {}
     real = particles.get("real") if isinstance(particles.get("real"), dict) else {}
     structure = fx.get("structure") if isinstance(fx.get("structure"), dict) else {}
-    if _num(real.get("count")) != 0.0 or structure.get("fxMissingOnGhost") != []:
+    missing = structure.get("fxMissingOnGhost")
+    if _num(real.get("count")) != 0.0 or not isinstance(missing, list) \
+            or not all(_is_flameout_asset(e) for e in missing):
         return ()
     proof = sidecar.get("stateProof") if isinstance(sidecar.get("stateProof"), dict) else {}
     return tuple(route for route, key in ((ROUTE_EVENT, "ghostEvent"), (ROUTE_START, "ghostStart"))

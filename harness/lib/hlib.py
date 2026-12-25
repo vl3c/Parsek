@@ -145,7 +145,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
-# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69 (todo
+# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
 # USI-FOUNDRIES-PARTS).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
@@ -5694,7 +5694,7 @@ FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 # op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
 # (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
 # no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
-# and reads no other key either; op=vkey (FW-40) runs the V key's body on the watched ghost.
+# and reads no other key either; op=vkey runs the V key's body on the watched ghost.
 FARWATCH_LOSESHIP_OP = "loseship"
 FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship", "vkey")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"

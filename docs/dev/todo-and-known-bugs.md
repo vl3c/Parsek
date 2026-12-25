@@ -22,6 +22,22 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS: a looped flight whose probes come off the carrier round the Sun misses every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool); computed, not looked at in the game; mission loops, high, 1.0.6; OPEN, the fix is built in the thread "Loop slingshot missions"]
+
+- What the player sees: a launch every 3.67 million seconds whatever the planets do. Each jumps at the edge of Kerbin's space (17 to 314 spheres of Kerbin off) and of Jool's, and no probe meets its moon: Laythe is 1.7 to 14.5 of its spheres away, Vall 7 to 35, Bop 46 to 206, Pol 221 to 344 (five launches each). One probe alone fails like all four together.
+- Cause for one probe: no launch method takes the flight (`Launch plan: method=none`). The slingshot method (`TimeByTour`) reads the whole way and hands it on as a plain trip between two planets (`direct`); the method for those (`ReaimClassifier`) joins only rows of one chain and one launch, but Kerbin's part is on the carrier's launch id and the rest on the probe's, and every switch between ships starts a new chain or none.
+- Cause for all four: the slingshot method refuses several ships round the Sun (`two-ships-fly-round-the-sun`). The rule for a ship that splits up is only proposed (`route-and-loop-rules.md`, point 9 of the flights past other planets).
+- Tried and not kept, on the owner's recordings with the `direct` refusal taken out: each probe alone is then timed by the slingshot method, meets the planets' edges within 2 m, Laythe within 5.4 km and Vall within 4.2 km, but Pol is missed by 10 to 22 of its spheres and Bop by 4 to 12 (not looked into).
+- The probes coast 1.3 turns round the Sun from their last burn to Jool. The table counts the whole turn as a wait on the Laythe rows; whether it can be left out is for the fix to say.
+- Made-up flight with the same orbits and times: `LoopRules/ProbesToJool.cs` (`carrier-probe-laythe`, `-pol`, `-bop`, `-vall` and `carrier-four-probes-jool-moons`); each is a save preset, `forged-<name>`. Rows: `LetGoOnTheWay` in `ProbesToJoolMatrixTests`; the fix takes those gaps out. The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+- Owed: a looped lane on that preset (every edge and every pass, two launches running). Its stops are seconds after a launch, which the fix sets, so it is written on the fixed build.
+
+## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25; far watch, low; LIVE-PROVEN by FW-40 `2026-12-25_1544`]
+
+Found by FW-40's first flight (`2026-12-25_1459`, bf8734a180, PARSEK-FAIL expectation). `TickSoiCameraSwing` asked `getMainBody` at the ghost's place, which was the Mun at 17:01:14.991; the recording, and with it the horizon the picture is level with, entered the Mun 0.45 s later. The roll ease armed with the turn compared Kerbin's horizon with itself (`Watch camera roll ease ended: reason=level rollDeg=0.0 ... context=soi-turn`), so the horizon then turned in one frame, the defect WATCH-MODE-EASE-SNAPS-ROLL was filed for.
+
+**Fix:** the turn reads the body the horizon reads (`WatchModeController.WatchedGhostBodyForFarWatch`, the ghost's current playback body) for its trigger and its angles, as the follow does (design-far-watch.md 6.3 step 2). With the ghost not placed the last body stands. Guard: `FarWatchCarryTests.SoiTurn_IsTickedAfterTheWatchCamera_AndOnlyInAHeldFarWatch`. The carry reads (`TryReadCameraHorizon` / `TryHorizonAt` without a body) still use `getMainBody`: each reads and writes its angles in the same horizon within one place, so they agree with themselves. The lane no longer presses V: the transfer's path meets the ground, so the camera is in Horizon by itself, and the press chose the cabin camera.
+
 ## ~~CAMERA-TOOLS-IN-WATCH~~: Camera Tools Continued films the watched ship in a Rewatch and a far watch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-sqcpa4`; owner request and decision; CAM-1 to CAM-3 green]
 
 Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools continued"; some players which make videos for youtube probably would benefit from it"; then picked "Rewatch and distant watch". Built (`design-far-watch.md` 7.10, `mod-compatibility-notes.md` "Camera Tools Continued"): the mod runs while the camera drone is the active vessel and stays off in a near watch. Chase and path cameras are put on the watched ship; a standing camera is held by the planet, because the mod cannot see the drone's shifts of the scene's origin. `CameraToolsWatchTests` cover the rules and the reading of the mod. Green: CAM-1 (a fly-by in orbit, the chase camera, V and End, the near watch), `2026-12-25_0132`. HUL-1 stays green with the change (`2026-12-25_0228`). CAM-3's first flight (`2026-12-25_0223`) showed a standing camera straying 21.6 m by float rounding over 340 km; its place is held as a double now. The second (`2026-12-25_0258`) showed 7.3 m in the frame where the warp ended; the mod's speed limit is now read from the ship's speed, not from a distance per time. Green with both: CAM-2 (a launch), `2026-12-25_0414`, and CAM-3 (a distant watch: a camera path, the chase camera in a warp, the next copy of a loop, the hand-back), `2026-12-25_0409`.
@@ -33,6 +49,12 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - The two Duna faults are FIXED with LOOP-STATIONS-OF-TWO-PLANETS (2026-12-25): in the game's mode the wait at the edge is made for the station and the ground together, and such a flight was never asked whether its way in can be turned to both (`MissionLoopUnitBuilder.HoldForTheStationAlone`). `StationsOfOtherPlanetsTests.DownFromAStation_InTheGamesLandingMode...` reads five such flights in the game's mode.
 - The two moon bases and Slate are FIXED too: PR 3711 times the way down from a station of Kerbin to a base on Minmus, and `MoonTour` (LOOP-MOON-TOUR-DRIFTS) times the flights between two moons.
 - Fix: `LoopFlight.Mode` takes the game's mode, so every row reads what the player gets. Only the row of `tal-ground-polta-landing` changed with it (LOOP-MOON-OF-A-MOON-LANDING-JUMPS). New made-up flight `minmus-station-kerbin-base`, down from a moon's station to a base on its planet.
+
+## LOOP-RELEASED-SATELLITES-LEAVE-EARLY: in a loop, satellites released from one carrier leave the map long before the carrier [FILED 2026-12-25 from lane SAT-1; loops, question for the owner, after 1.0.6]
+
+- What happens: SAT-1 lets go of four satellites at UT 420.8 and commits at UT 900. The commit cuts each satellite's quiet coast 10 s after its last event (`TrimBoringTail: trimmed 'Kerbal X Probe' ... from endUT=900.0 to 430.9`, run `2026-12-25_1413`). The carrier keeps its whole recording to UT 900.
+- What the player sees: in each run of the loop the satellites are drawn from 2.8 s to 12.9 s after its start; the carrier flies on alone to the end, 8 minutes. After a rewind all five become real ships in the right place, so nothing is lost there.
+- Question: should a released ship stay on the map in a loop for as long as the mission's run lasts?
 
 ## LOOP-MOON-OF-A-MOON-LANDING-JUMPS: a loop from a moon of a moon to a landing on another moon jumps before it comes down [FILED 2026-12-25; loops, low, Outer Planets only]
 
@@ -255,7 +277,7 @@ Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures o
 
 PP-30 passes as a lane because part verdicts are reported and not judged. Its 5 fails, 5 warns and 8 setup faults of 2026-12-25 were read one by one: none is a fault of the replay. The list is in `docs/dev/autotest-status/2026-12-24-firespitter-motion.md`. Two were gaps of the sweep, both closed: Firespitter's own wheel module `FSwheel` was not known as a wheel, so its free-fall droop (not modelled, owner ruling 2026-11-22) read as a fail (`PartParityCaseRules.ContextDependentModules`); and a renderer without a mesh counted as missing on the ghost (`PartParityStructure.NonVisualNoMesh`). The rest are faults of the packs, nothing to do.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; all four green; Ven's docking port doors fixed after, that fix not flown yet]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; all four green; Ven's docking port doors fixed after and seen right in PP-58 and PP-59]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -300,7 +322,7 @@ Known limits from PP-59's pictures, left as they are:
 
 Not Parsek's, or not a fault: `SXTSolarPanelHex` is a fixed panel, `MEMDescentMod` names a fairing its model lacks, and the timings of `SXTmk2cargoadapter` and the airlock's shade are the sweep's (a bay spawned closed at clip time 1 opens in one frame; a quarter-second clip gives two pictures). The ten control surface timings are the sweep's too: the test craft held the surface level with the centre of mass, where stock's deploy side flips each frame (deflection 0, -1.5, -4, -1.5, 1, .. 10). PR 3699 fixed that in the sweep.
 
-PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INVALID by the same `ctl-wrong-skin`; the picture of every warn and fail was read), and again on main `bf8734a180` (`2026-12-25_1406`, PASS, 1,163 pass, 7 warn, 9 fail). One fault of the ghost, fixed after that flight and not flown yet:
+PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INVALID by the same `ctl-wrong-skin`; the picture of every warn and fail was read), and again on main `bf8734a180` (`2026-12-25_1406`, PASS, 1,163 pass, 7 warn, 9 fail). One fault of the ghost, fixed after that flight and seen right in the next (`2026-12-25_1504`, 1,165 pass, 7 warn, 7 fail: both ports went from fail to pass and nothing else moved):
 
 - ~~The doors of Ven's shielded and inline docking ports (`dockingPort1`, `dockingPortLateral`) stood closed on the ghost and open on the real part until the player first uses them.~~ Cause (decompiled): the modules of a part start in order. The door's `ModuleAnimateGeneric` enables its clip at the saved time, then the `ModuleLight` Ven's adds ends its `OnStart` with `anim.Stop()`, which stops every clip of that Animation, so the door stays as the model is built, which is open, after every load. Fix: `GhostVisualBuilder.IsClipStoppedAtStart` finds such a clip on any part, the builder keeps the model's own pose of it (`DeployableGhostInfo.startPoses`), and the ghost starts there (`GhostPlaybackLogic.ShowDeployStartPoses`) while the clip is saved stowed. The first recorded opening still runs from the closed end, as the real one does. A retract event, also the one a split writes, closes it (`atStartPose`). Left: a recording that starts in the scene where the player closed the doors again shows them open until they next move; the save cannot tell the two apart. The lane repeats PP-58 and PP-59 prove it.
 
@@ -319,9 +341,9 @@ PP-61 (`2026-12-25_0526`, PASS; 56 engine cases: 13 pass, 2 warn, 37 fail, 4 err
 
 - 24 cases of the propellers and SXT's Lancer failed as "state not modelled": they have no flame or smoke, so the ghost has no exhaust info (`no-exhaust:<route>`, `design-part-ghost-parity.md` D.6).
 - The fans of B9's medium jet pod and SXT's lift fan and the propellers of SXT's NK-12M stood at another angle of their turn (`SPIN_TRANSFORMS`).
-- Ven's parachute docking port (`ParaDockingPort`) never counted as open: the sweep waited for the port's bumper clip, which is held at speed 0. It now waits for what moves; not flown yet.
+- Ven's parachute docking port (`ParaDockingPort`) never counted as open: the sweep waited for the port's bumper clip, which is held at speed 0. It now waits for what moves. That was half of the fix: see Open.
 
-With the new rules the same pictures read 40 pass, 5 warn, 7 fail, 4 error. Known limits and causes of what is left:
+With the new rules the same pictures read 40 pass, 5 warn, 7 fail, 4 error. The repeat (`2026-12-25_1520`, PASS): engines 38 pass, 5 warn, 9 fail, 4 error; parachutes in motion 12 of 12, the parachute docking port among them; parachutes standing 10 warn, 2 error. Its nine fails are the ones below and B9's VA1, whose holder Firespitter turns only on the active vessel (PP-58, above). Known limits and causes of what is left:
 
 - B9's SABRE M at full power: a longer smoke trail on the ghost. SmokeScreen allows 1,000 particles over all craft and the four SABREs of the wave stood at that cap (1,041 on the real ones, 1,667 on the ghosts); alone, one SABRE at full stays under it. A real craft over the cap has thinner smoke than its replay.
 - F119 and turbojet without afterburner: a grey puff flickers at the real nozzle (about one particle of zero life at a time) and not on the ghost, which skips particles without life.
@@ -333,8 +355,10 @@ Not measured: SXT's mini jet (`ModuleEngines.ThrustUpdate` throws on the real pa
 
 Open:
 
-- PP-58 and PP-59 on the docking port fix, and PP-61 once more for the parachute docking port. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE); its repeat on main `bf8734a180` (`2026-12-25_1419`) is green, 89 pass, 1 warn. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
-- `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts, replays since FIRESPITTER-WINGS; the coming PP-59 photographs it on B9 for the first time.
+- The sweep's: the two standing pictures of Ven's parachute docking port (`ParaDockingPort`) are not taken (`state-timeout`, "left semi before its capture (deploymentState=SEMIDEPLOYED)"). The wait reads what moves, but the check just before the picture (`PartParityAirContext`, the `Observe` after `DecideCanopy`) still counts the bumper clip held at speed 0 as playing. Give it the same `AnimationMoves` answer. No player sees this, and the port's motion cases, which open the same canopy, match.
+- The sweep's: PP-58's `2026-12-25_1504` reads INVALID(parity-controls), because `ctl-real-vs-real` of Ven's label saw 18 pixels of another colour in the top view of one real FL-T100 (8 allowed, `RealVsRealColorNoisePx`; 0 to 5 in 30 other sweeps). They are single pixels, the largest connected patch is 0, and the shapes are identical. The parts are judged by connected patches; the control should be too.
+- PP-59 flew on the docking port fix (`2026-12-25_1444`, PASS, 225 pass, 4 warn, 9 fail, 1 error; motions 116 pass, 1 fail, 2 error): the ports match stowed, deployed and through their motion, and keep only the lamp's lens. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE); its repeat on main `bf8734a180` (`2026-12-25_1419`) is green, 89 pass, 1 warn. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
+- ~~`FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts.~~ Replays since FIRESPITTER-WINGS; photographed tilted on B9 in PP-59 `2026-12-25_1444`, both match.
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
 Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).
@@ -356,8 +380,13 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 - PP-69 (run 2026-12-25_1324): 114 effect cases, 87 pass, 1 warn (`ka.engine.625.02` at low throttle, random flame puffs), 26 not compared, none of them a fault in Parsek:
   - 24 are 12 engines at two throttles that burn intake air or water and so do not light in orbit: `FTT.DuctedFan.Atl`, `.Jumbo`, `.Lg`, `.Med`, `FTT.Engine.375.02`, `KA.Jet.PropFan.01` to `.03`, `KA.Jet.Radial.01`, `KA.Jet.Stack.01`, `MiniSub.Engine` and `MiniSub.Engine125`.
   - `FTT.Engine.375.02`'s RCS has no nozzles in the game either: its config names `RCSThruster`, its model has only `RCSTransform`.
-  - `MiniSub.Pod`'s RCS: the sweep's press check predicted 14 firing nozzles, stock fired 13, so it stopped before comparing the ghost. Its RCS burns intake water.
-- Owed, low: the flames of those 12 engines are unproven on replays. Ten need an effects sweep in air (PP-61's shape, `contexts = "air", fx = "all"`, on `modded-usi`); the mini-sub's two engines and its pod's RCS need one under water, which the sweep has no context for.
+  - `MiniSub.Pod`'s RCS: the sweep's press check predicted 14 firing nozzles, stock fired 13, so it stopped before comparing the ghost. Cause: the 14th gets 1.5% of the input, and stock leaves a nozzle off at or under 5% (`ModuleRCS.CalculateThrust`). The sweep's forecast now has the same limit.
+- The 12 engines' own lane is PP-77 (owner, 2026-12-25: "test them near the KSC, like we do for other showcase engines"). Ten are held in the air over the KSC. The mini-sub's two engines and its pod's thrusters are held 5 m under the sea east of the pad, because USITools shuts those engines down when their ship does not touch water. The sweep now reads `IntakeAtm` as air and `IntakeLqd` as sea water, for every mod.
+- PP-77 (run 2026-12-25_1438, 693 s): every engine lit, 35 cases (Karbonite's five jets and propfans each have a liquid fuel twin, `LFKA.*`). All pictures read:
+  - The flames, smoke and bodies of every air-breathing engine match. The sweep still called 26 of their 30 cases a fail, for two faults of the sweep, both fixed: the blades of a turning fan stood at another angle (`SPIN_TRANSFORMS` now names them), and the ducted fans were compared while they ran up, when Firespitter swaps the blades for a ring 10.5 s after ignition. Such a case now burns until the swap and its ghost is posed at the real part's time (`PartParityFxRules.DiscSwapSecondsFor`). Judged again on the same data, 18 of the 26 pass or warn; the eight ducted fan cases need the new wait.
+  - Fixed: the mini-sub's bubbles left a standing ghost at 6 m/s, the real engine's at 3 m/s. The rule that keeps a standing ghost's ReStock booster smoke flowing (owner, 2026-11-24) took every world-space emitter slower than 4 m/s; it now takes only those under 1.5 m/s, as that smoke is (0 to 1 m/s), and the bubbles (2 m/s) keep their own speed.
+  - Known limit: the mini-sub's pod has 25 thrusters and a recording tells at most 24 apart, so its replay fires every thruster of the pod at the average power, with smaller puffs in the right places. Not worth a change of the recording for one part.
+  - Second flight with the fixes (run 2026-12-25_1521): 32 pass, 2 warn, 1 fail. Every ducted fan and both mini-sub engines pass. The warns are the two radial jets at low throttle (a few flame puffs seen from below); the fail is the pod's thrusters, the limit above.
 
 ## ~~KER-SWITCH-TO-TARGET-SKIPS-GATES~~: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; FIXED 2026-12-25 (1.0.6, PR #3778); lane KER-1 on `modded-parts` green, run `2026-12-25_1452`; mod support, low]
 
@@ -643,6 +672,17 @@ The drone's tick summary (`[CameraDrone] ticks= ... floorClamps=`) prints at mos
 
 **Fix:** the hand-back prints the summary once more, outside the rate limit, with ` at=watch-end`. `FarWatchFix2Tests.HandBack_PrintsTheFinalTickSummaryOutsideTheRateLimit`. Flown: FW-6 red without it on main (`2026-12-24_0350`), green with it (`2026-12-24_0414`, `floorClamps=29`).
 
+## SEVERAL-MOON-STATIONS-DOCKED-WAIT: a flight that docks with steeply tilted stations round several moons of another planet seldom meets them all [FILED 2026-12-25 from computed flights, small; loops and supply routes; no game crash or lost cargo]
+
+A flight from Kerbin that docks with stations round Laythe, Vall and Tylo finds all three in place at each of 24 windows when they are level (0 to 0.2 degrees), at 22 when each is tilted by 1 degree, at 15 by 2 degrees and at none by 5. Its docked times are fixed, so tilted stations have to line up by themselves. A loop meets the first station and as many others as it can. A supply route skips a launch that would miss one; where fewer than a third of the windows find three stations (two: fewer than two windows in 20 years) it flies as before, timed to the moons alone (`MoonsArrivalAim.FindsAllStationsWithin`). So does one to four stations or more (level ones round Laythe, Vall, Tylo and Bop leave up to 26 years between two ships), and one to stations round Tylo, Bop and Pol: they are in place at every window, but the search asks 269,000 turns, 5 s at the first build and 8 s at the first look at the launches (the others at most 12,000, under 1 s), so it stops at 50,000 (`MostTurnsAsked`).
+
+**Plan.** The owner's rule for this is there already (2026-12-20 14:43: a ship from A to B to C waits docked at B until C is in place, without a limit). Build it for a launch from another planet:
+1. Two waits per launch, one docked at each station but the last. `GhostPlaybackLogic.SecondWaitAtTarget` holds one docked wait of a launch today; the clock of the unit (`WithSecondWait`, `TryGetSecondWait` and their readers) needs a list of them, each with its recorded instant and its seconds per launch.
+2. `MoonsArrivalAim` aims the first station alone, then for each later one asks, from the undock on, for the first whole lap of the present station at which the next moon and its station can be flown to (`MoonTour` with the one coast between them). The docked ship goes round with its station, so the path after it turns as `OrbitWaitArrivalAim.WayOnExtraDegrees` does.
+3. The room: the waits come to about 59 and 40 Kerbin days on average by a first estimate, and all have to fit between the end of the flight and the next launch of the same ship. Without room, one more ship and a wider spacing, as for Pol.
+4. The map and the watch show the ship docked meanwhile, as in the wait docked at a station of the planet itself (`AimFromTheStation` in `MissionLoopUnitBuilder.StationArrival.cs`).
+5. Then drop the launches left out, and the least share of windows (`ShareWithMoreStations`): every window sends a ship.
+
 ## LOOP-MOON-TOUR-DRIFTS: a looped flight between two moons leaves one of them further behind on every launch, and a Mun to Minmus loop can wait 17 years [FILED 2026-12-24 from the headless replays of the recorded flights (`ReplayLaneModel`); computed, not looked at in the game; mission loops and supply routes, medium; plan-one-launch-planner.md step 7 replaces this timing; BUILT 2026-12-24 for flights round one planet (two made-up tours flown green the same day: FFL-25, FFL-26), with stations and bases too, and from another planet; the other flights owed]
 
 **Built (2026-12-24), the same for loops and routes.** `MoonTrip` reads every moon of the flight, `MoonTour` tries every pair of them (or the planet's ground and one of them) and takes the pair with the most launches: the ship leaves each time those two stand to each other as recorded, the whole path is turned to where they are, and `MoonBends` aims the coast before each moon that is not exactly there. No drift: each launch is worked out from its own time. A stretch of more than 20 years without a launch (Laythe, Vall and Tylo leave their 1:2:4 after about a hundred years) may use a dearer burn, 200 and then 900 m/s more. Mun to Minmus leaves every 15 days (Kerbin days of 6 hours), Laythe to Vall every 5 days, Tylo to Bop after 0.1 to 0.3 years, and each computed launch at 0, 10, 60 and 200 years meets every moon.
@@ -658,7 +698,9 @@ What is left there: 10 of the 20 Jool tours come in from the far side of Jool, w
 
 **Limits of the station tours:** (1) a flight that STARTS at a station tilted by more than a few degrees finds few launches, since a ship leaves right beside it and has no way to move across: at 3 degrees about 1 lap in 50 fits, before the moons and the other station are asked, and with none in 40 Kerbin years the flight keeps its windows. A way out is to let the coast start from the station's real plane. (2) Two stations round one moon, a station and the ground of the same moon, a station round the planet itself, and a third station after the destination are refused (`stations-not-timed`, `station-out-of-reach`) and keep their windows. (3) Docked time is left out of such a run only on the ground after its last station, since the later stations are timed to its whole length: the Mun and Minmus row still waits 44,963 s at its first dock (step 5's docked stays). (5) Working out such a route again, which every change of one of its stations' orbits asks for, takes about 0.2 to 0.4 s (measured under mono). (4) The dearer burns after 20 years without a launch are only rated for 40 Kerbin years from the recording for such a run (its steps are station laps, too many to rate further ahead). Laythe's base to a station tilted by 4 degrees round Vall finds its last launch in year 74; with 200 m/s more it would find 56 to 72 a year until after year 100 (computed).
 
-**Still on the old timing:** a flight from another planet to several moons that also stops at a station; a flight between a moon and the moon of a moon (Outer Planets' Tal to Polta).
+**Built with stations, from another planet (2026-12-25)** (`Missions/MissionLoopUnitBuilder.MoonStations.cs`). The ship arrives when the moons and their stations are in place together, up to 12 laps of the slowest moon later (at most 60 Kerbin days, or 3 laps where those are longer). Computed over 40 windows of made-up flights: one station is met at every window; both of two at 37 (Laythe, Vall, in the steep orbits the ship came in on), 36 (tilted by 20 and 60 degrees), 28 (Laythe, Vall and back to Laythe) and 40 (with an orbit of Jool first), no step over 4 m at a station of a launch that meets it. Where a loop cannot meet all it meets the first one with as many others as it can, and flies past the rest without a jump; a supply route sends no ship on that launch. All three level stations round Laythe, Vall and Tylo are met at every launch. A stretched or tilted second station can leave long pauses: the route of lane FFL-45 (Tylo's station tilted by 5 degrees) sends 3 of its first 9 ships. The docked wait would send them all: SEVERAL-MOON-STATIONS-DOCKED-WAIT. Tests: `StationsAtFarMoonsTests`. Lane `FFL-45-laythe-station-tylo-station-route`, green 2026-12-25.
+
+**Still on the old timing:** a flight between a moon and the moon of a moon (Outer Planets' Tal to Polta).
 
 **Found on the way, fixed:** a fast pass of a very small moon can have an orbit whose |a| is under 1 m (Hale, a = -0.12 m). `TrajectoryMath.HasUsableOrbitSegmentElements` refused it, so the ghost was drawn on a straight line between two points. A hyperbola is now judged by its lowest point.
 
@@ -1170,12 +1212,8 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 | Fix | What to fly | Proof in KSP.log |
 | --- | --- | --- |
-| DOCK-MARK-SURVIVES-UNDONE-DOCK | lane DKN-8, first flight (stock-minimal, 2 to 3 min) | `OnLoad PlainRewind: ... vessel='DKN Tug' is no longer superseded by`, then `Tracking-station handoff spawned ... "DKN Tug"` |
 | CUT-BRINGS-BACK-REMOVED-PARTS | lane EVA-25 written, owes its first flight (stock-minimal, about 5 min): on `eva2-lko-descent` engineer Bill goes out unrecorded, the recording starts on him, he takes two panels off the Kerbal X, and the ship falls through 70 km, where the commit cuts its recording. The earlier hand recipe (record the ship, then Bill goes out) would not show the fix: a ship recorded before the EVA writes the lost part as `Decoupled`, not `InventoryPartRemoved` (read from the code, `ForeignInventoryTransfer.Evaluate`) | `Seeded 1 removed part(s) at the cut` naming the second panel, and on the replay `[GhostPartEvents] apply family=InventoryPartRemoved` for it on both halves' ghosts |
-| SAME-FRAME-SEPARATION-DROPPED | lane DKN-9, first flight (stock-minimal, 2 to 3 min) | `Feeding 1 unprocessed decouple capture(s) to coalescer (CreateSplitBranch:Undock)`, four recordings |
-| SPAWN-BELOW-ZERO-ALTITUDE | lane TSS-4, first flight (stock-minimal, 2 to 3 min) | `Clamped altitude for LANDED spawn ... (Basin Lander)` with a negative `pqsTerrain`, the lander settles LANDED |
 | MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
-| WATCH-MODE-EASE-SNAPS-ROLL | lane FW-40, first flight (stock-minimal, 2 to 3 min) | `Watch camera roll ease started: ... context=soi-turn farWatch=True` with `upStepDeg` under 3 |
 | ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | lane RVR-31 written, owes its first flight (stock-minimal, about 2 min) | `MissionLoopUnit: mission='relay-c' ... spanDur=162.74`, `pickedUp=1 delivered=1` in one run |
 | REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | lane LCO-2 written, owes its first flight (stock-minimal, about 11 min) | `destination loiter re-timed for the landing at=<UT>, not the part over the ground of Dres before its cut` and `target parking orbit cut by`, no `drone follow target jumped kind=SameBody` |
@@ -1804,9 +1842,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet [FILED 2026-11-23; OPEN: RFX-1's first flight]
+## ~~LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet~~ DONE 2026-12-25 (filed 2026-11-23)
 
-- Lane RFX-1 (stock-minimal, about 75 seconds) runs the category `LiveGhostReentryFx` on a looped descent that comes down to the landed pod it was flown with; the cell watches the ghost itself. Proof: `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LiveGhostReentryFx scene=FLIGHT` with `hotLit` above 0 in its summary line.
+- Shown by lane RFX-1, `2026-12-25_1513`: `LiveGhostReentryFx summary scene=FLIGHT ... hot=29 hotLit=29 hotUnlit=0`, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0`.
+- Its first flight (`2026-12-25_1420`) skipped with `ghosts=0`: the ghost was 107 km from the pod, and beyond 50 km (`GhostFlight.LoopSimplifiedMeters`) an unwatched ghost is not drawn. The cell now watches a ghost the distance hides (`FindGhostHiddenByDistance`).
 
 ---
 
@@ -1817,9 +1856,26 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ABANDONED-STAGE-LANES-OWED: one lane for the abandoned-stage work owes its flight [FILED 2026-11-21; OPEN: ASR-10's first flight]
+## ~~STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED: a stage stock lands keeps the predicted crash when the flight that dropped it is discarded~~ FIXED 2026-12-25 (filed the same day from ASR-10's first flight; recording, low; LIVE-PROVEN by ASR-10 `2026-12-25_1547`)
 
-- Left: fly ASR-10 (stock-minimal, about 3 to 4 minutes): a stage committed as a predicted crash whose chutes open after the commit and which stock lands in physics range must end Landed. Proof: `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' ... newTerminal=Landed`.
+- Seen (`2026-12-25_1416_ASR-10-stock-lands-a-predicted-crash`): the booster was committed in flight as a predicted crash at UT 43.4, its chutes were opened after the commit, and the rest of the flight was dropped. The save still said Destroyed (predicted), and the crash check logged nothing after the commit. The lane also stopped at UT 290 with the booster still 250 m up; its second flight (`2026-12-25_1516`, with the fix) showed the check running every 10 s and waiting for the landing, so the lane now waits to UT 430.
+- Cause: the pass the commit wakes skips a stage of the live flight's own tree (`OwnedElsewhere`) and schedules no later look at it. Dropping the flight ends that ownership but moves no committed list, so nothing woke the next pass until a new commit or a scene change.
+- Fix: `PredictedCrashReconcilerHost` keeps the owners it last saw (the live tree, the tree in the merge dialog, a running Re-Fly) and runs a pass when one of them comes or goes (`LiveOwnerChanged`, log line `Live owner changed:`).
+- Tests: `PredictedCrashPassDueTests.AnOwnerComingOrGoing_WakesAPass` / `TheHost_ChecksTheOwnersBeforeTheRule`, `PredictedCrashReconcilerTests.EvaluatePass_AnOwnedStageSchedulesNothing_UntilTheOwnerIsGone`.
+
+---
+
+## DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED: a craft predicted to touch down could be recorded as destroyed after the flight that docked with it is discarded [FILED 2026-12-25 from the review of STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED; from the code, not seen in a flight; recording, low]
+
+- While the live flight holds the dock, `PredictedCrashReconcilerHost.IsMergePartnerOfLiveTree` keeps the crash and touchdown checks off the partner. Discarding the flight drops that evidence. When the partner was the vessel the dock merged away, no vessel carries its launch guid any more, and with a `StockHeldVesselUT` the touchdown check ends in `StockDeleted` (Destroyed, crew dead) although the craft is part of the docked ship.
+- It could happen before at the next commit or FLIGHT entry; since the owner trigger it can come about 2.5 s after the discard.
+- To do first: check in the decompiled dock code which of the two vessels keeps its `Vessel.id`, then show it with a test or a lane.
+
+---
+
+## ~~ABANDONED-STAGE-LANES-OWED: the abandoned-stage work's lanes owe their flights~~ [FILED 2026-11-21; CLOSED 2026-12-25]
+
+- The last one, ASR-10, is green (`2026-12-25_1547`): `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' predictedCrashUT=43.414 nowUT=397.766 ... newTerminal=Landed`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1971,9 +2027,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## TODO - Missions feature completion milestones [OPEN: one lane owes its flight]
+## ~~TODO - Missions feature completion milestones~~ DONE 2026-12-25
 
-- Several satellites released at once: lane SAT-1 (stock-minimal, about 5 minutes) owes its first flight. Proof: 5 recordings on one stage press, `MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end`, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5`, and four `Ghost: Kerbal X Probe` map vessels in the loop.
+- Several satellites released at once: lane SAT-1, `2026-12-25_1510` (five recordings from one stage press, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5 bad=0`, all five ships on the map in the loop). What the loop then does with satellites that end early is todo LOOP-RELEASED-SATELLITES-LEAVE-EARLY.
 - Loops that start on a moon's surface are flown and green (FFL-7 `2026-12-24_1110` and others).
 
 

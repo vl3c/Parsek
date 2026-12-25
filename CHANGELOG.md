@@ -20,8 +20,8 @@ Not released yet.
   touchdown or dock; only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer ends when you warp over an undock,** and the camera stays with the ship when
   a kerbal or a piece without controls leaves it. (REWATCH-ENDS-AT-A-WARPED-UNDOCK)
-- **The watch camera no longer jumps or turns by itself** when a stage drops, the ship reaches
-  another planet, you switch ships, or Free and Horizon change over. (WATCH-PIVOT-JUMPS-AT-STAGING)
+- **The watch camera no longer jumps or turns by itself** when a stage drops, you reach a planet or
+  moon, switch ships, or change between Free and Horizon. (WATCH-PIVOT-JUMPS-AT-STAGING)
 - **The map keeps your zoom while you watch,** also when the ship leaves for another planet or moon
   and when you press Tab. (WATCH-MAP-ZOOMS-OUT-AT-SOI)
 - **Watching a loop follows the ship that is flying,** stays on the launch you picked and goes on to
@@ -151,8 +151,8 @@ Not released yet.
   another planet is reached without a wait in space. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **Loops and routes past planets or moons, with burns round the Sun or there and back,** meet each
   of them and their station. Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
-- **Looped flights that visit several moons meet each of them,** and dock at stations round them.
-  Mun and then Minmus: a launch every 15 days. (LOOP-MOON-TOUR-DRIFTS)
+- **Looped flights that visit several moons meet each of them,** and dock at stations round them. A
+  route skips a launch that would miss a station. (LOOP-MOON-TOUR-DRIFTS)
 - **Looped flights from a moon, a moon of a moon, or straight from the ground of Moho or Eeloo** now
   meet the planet they fly to. (REAIM-MOON-LAUNCH)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
@@ -298,6 +298,8 @@ Not released yet.
   ground that another ship destroyed. (SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED)
 - **Ships come back on the ground and clear of each other,** in deep basins, behind a parked craft
   and at the Space Center too. (SPAWN-BELOW-ZERO-ALTITUDE)
+- **A dropped stage that lands safely is no longer kept as crashed** when you then discard the rest
+  of that flight. (STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED)
 - **A ship you leave falling toward an airless moon or planet crashes where it hits the ground,**
   and one leaving the Sun's system no longer ends as if in orbit. (LEFT-SHIP-CRASH-PREDICTED-LATE)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it.

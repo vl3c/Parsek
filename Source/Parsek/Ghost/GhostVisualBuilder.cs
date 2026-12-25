@@ -649,7 +649,10 @@ namespace Parsek
         // WorldSpaceEmitterFloorSpeed, and a moving one's is not touched
         // (GhostWorldSpaceEmitter.StandingFlow counts the ghost's own speed). Do not remove it, and
         // do not let it reach a launched flight, without asking.
-        internal const float WorldSpaceEmitterSlowSpeedThreshold = 4f;
+        // The threshold sits just above those models' 1 m/s: a slow emitter that has a speed of its
+        // own is no trail asset, and the floor would change it (the USI mini-sub's bubbles leave at
+        // 2 m/s, and at 4 m/s here they left a standing ghost twice as fast as the real engine).
+        internal const float WorldSpaceEmitterSlowSpeedThreshold = 1.5f;
         internal const float WorldSpaceEmitterFloorSpeed = GhostWorldSpaceEmitter.StandingFlowSpeed;
 
         // #383: Ghost engine flames render undersized vs live stock because Parsek's FX
