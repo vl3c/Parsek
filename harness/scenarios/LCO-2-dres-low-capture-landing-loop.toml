@@ -1,6 +1,6 @@
 # LCO-2-dres-low-capture-landing-loop - a looped flight that brakes 10 km over Dres (no air) in one 40 s burn, goes round
 # 6.5 times and lands (todo REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK, docs/dev/done/todo-and-known-bugs-v13.md).
-# RE-TIMED 2026-12-24 for the windows' own paths (rule G7). NOT YET FLOWN.
+# RE-TIMED 2026-12-24 for the windows' own paths (rule G7). LIVE-PROVEN 2026-12-25 (`2026-12-25_1915`, PASS, 638 s wall).
 #
 # THE HOST. Preset `low-capture-landing` (Source/Parsek.Tests/Generators/LowCaptureLandingFixture.cs) injects one
 # committed tree into `pad-runway-pair` (save UT 25.26): the flight of LCO-1's preset up to its 6.5 turns, then a deorbit
@@ -38,7 +38,7 @@ id = "LCO-2-dres-low-capture-landing-loop"
 tier = "operator"
 description = "Loops a computed flight that brakes 10 km over Dres, circles and lands (preset low-capture-landing): both sides of Kerbin's edge and of Dres's on two launches running, and a far watch through the capture burn, the deorbit burn and the top of the descent, where the ship jumped while the capture burn set the landing's clock"
 instanceProfile = "stock-minimal"
-tags = ["LCO-2", "reaim", "landing-turn", "low-capture", "landing", "loop-playback", "interplanetary", "dres", "map-render", "scene-map", "far-watch", "synthetic", "pending-flight"]
+tags = ["LCO-2", "reaim", "landing-turn", "low-capture", "landing", "loop-playback", "interplanetary", "dres", "map-render", "scene-map", "far-watch", "synthetic", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
