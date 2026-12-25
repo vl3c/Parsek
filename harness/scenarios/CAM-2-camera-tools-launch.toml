@@ -3,28 +3,33 @@ id = "CAM-2-camera-tools-launch"
 # =====================================================================================
 # CAM-2: CAMERA TOOLS CONTINUED FILMS A LAUNCH IN A MISSION REWATCH: THE CHASE CAMERA FROM THE
 # PAD, THEN A FLY-BY OF THE CLIMB. AUTHORED 2026-12-24 (branch `agent/project-thread-sqcpa4`, todo
-# CAMERA-TOOLS-IN-WATCH; docs/dev/design-far-watch.md 7.10). NEVER FLOWN.
+# CAMERA-TOOLS-IN-WATCH; docs/dev/design-far-watch.md 7.10). NOT YET GREEN.
 #
 # WHY BESIDE CAM-1. CAM-1 films in orbit at 103 km, where the scene's axes stand still and the
 # camera drone is on the ship. Near the ground the drone stands well above the replayed ship and
 # the axes turn with the planet, so this is where the chase camera could miss the ship or sink
 # into the ground, and it is what a video maker films.
 #
-# THE HOST. MRW-1's: B1's pad hop (the stock Jumping Flea, 6 to 30 km) flown in-run, since no
-# committed fixture carries a launch save, then its Rewatch from the 10 s countdown.
+# THE HOST. `b1-pad-craft` (the stock Jumping Flea on the pad). No committed fixture carries a
+# launch save, so the lane records its launch in-run, then rewatches it from the 10 s countdown.
+# The launch is seam-only, like CPR-1's: the recording starts on the pad, `PartAction` lights the
+# booster, and the ship is left in the climb 40 s later. Only the first 18 s are rewatched, so the
+# landing does not matter. B1's own mission (b1_pad_hop) does not land on this install: on the first
+# flight (`2026-12-25_0157`, INVALID mission, 215 s) the hop rose to 21.3 km under the part mods'
+# drag, lost its canopy at 3.9 km and crashed before any watch began.
 #
 # WHAT IS GATED. `Camera Tools picture`: on the pad and in the first seconds the chase camera is
 # within 100 m of the ship and over the ground (the pad is at about 70 m); the fly-by camera
 # strays under 2 m from its place while the ship is over 500 m off and in the middle of the
 # picture.
 #
-# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: B1's flight is the
-# mission. 2 explicit-UT WarpToUT keyed on the captured start. 3 dwells: 1x from the countdown to
-# 18 s after the start. 4/5 the hop is B1's own. 6 retry "none". 7 exact counts. 8 tier operator
-# (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no mission, 40 s of
+# climb. 2 explicit-UT WarpToUT, in the rewatch keyed on the captured start. 3 dwells: 1x from the
+# countdown to 18 s after the start. 4/5 no burn, no coast. 6 retry "none". 7 exact counts.
+# 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (authored 2026-12-24, todo CAMERA-TOOLS-IN-WATCH). B1's pad hop with Camera Tools Continued, then its Mission Rewatch: the mod's chase camera films the ship from the countdown through the liftoff, over the ground, and a fly-by camera of the mod stands still while the ship climbs past it."
+description = "NOT YET GREEN (authored 2026-12-24, launch changed 2026-12-25, todo CAMERA-TOOLS-IN-WATCH). A recorded Jumping Flea launch with Camera Tools Continued, then its Mission Rewatch: the mod's chase camera films the ship from the countdown through the liftoff, over the ground, and a fly-by camera of the mod stands still while the ship climbs past it."
 instanceProfile = "modded-parts"
 tags = ["CAM-2", "camera-tools", "far-watch", "rewatch", "watch-camera", "modded-parts", "kerbin", "sandbox"]
 
@@ -34,17 +39,19 @@ injectedRecordings = "none"
 craft              = []
 
 [driver]
-kind    = "autopilot"
-mission = "b1_pad_hop"
-
-# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+kind  = "seam"
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
-  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
   { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
   # LOAD-BEARING: `Camera Tools picture` is Verbose.
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
-  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
+  # ---- the launch: the save is at UT 9, and a rewatch counts down from 10 s before the start ----
+  { cmd = "WarpToUT",          args = { ut = "30", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "70", maxRate = "1" },                        expect = "OK", budget = 120 },
+  # The exit auto-merges the tree; the ship is still climbing.
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 420 },
   { cmd = "MissionMark",       args = { label = "cam2-start" },                            expect = "OK" },
@@ -65,17 +72,6 @@ steps = [
   { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
-
-# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
-[driver.missionParams]
-throttle              = 1.0
-apoapsisWindowMeters  = { min = 6000, max = 30000 }
-chuteArmMaxRateMps    = 30
-chuteFullDeployAltMeters = 1400
-landedSituations      = ["LANDED", "SPLASHED"]
-ascentTimeoutSeconds  = 90
-coastTimeoutSeconds   = 180
-descentTimeoutSeconds = 360
 
 [dimensionsCovered]
 D14 = ["kerbin", "sandbox", "scene-flight"]

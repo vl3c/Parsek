@@ -3,7 +3,10 @@ id = "CAM-1-camera-tools-in-watch"
 # =====================================================================================
 # CAM-1: CAMERA TOOLS CONTINUED FILMS THE WATCHED SHIP IN A MISSION REWATCH, AND STAYS OFF IN A
 # NEAR WATCH. AUTHORED 2026-12-24 (branch `agent/project-thread-sqcpa4`, todo
-# CAMERA-TOOLS-IN-WATCH, owner decision; docs/dev/design-far-watch.md 7.10). NEVER FLOWN.
+# CAMERA-TOOLS-IN-WATCH, owner decision; docs/dev/design-far-watch.md 7.10). FLOWN GREEN
+# 2026-12-25: `2026-12-25_0132` PASS attempt 1 (299 s, 868f736b3): the fly-by camera strayed at most
+# 0.2 m while the ship went from 3.5 km off past it at 136 m to 14.5 km, always in the middle; the
+# chase camera held 48.3 m. The far start is the mod's own rule (4 s of flight ahead, at most 3500 m).
 #
 # THE QUESTION. A fly-by camera of the mod stands still because it moves back by what the active
 # vessel moved in the scene. In a Rewatch that vessel is the camera drone, and Parsek keeps the
@@ -33,10 +36,10 @@ id = "CAM-1-camera-tools-in-watch"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (authored 2026-12-24, todo CAMERA-TOOLS-IN-WATCH). On eva2-lko-crewed with Camera Tools Continued, Kerbal X is recorded for 60 s in orbit and committed; in a Mission Rewatch of it a fly-by camera of the mod stands still while the ship passes, the chase camera stays by the ship, V and End give the watch view back; in a near watch the mod stays off."
+description = "LIVE-PROVEN 2026-12-25 (`2026-12-25_0132`; todo CAMERA-TOOLS-IN-WATCH). On eva2-lko-crewed with Camera Tools Continued, Kerbal X is recorded for 60 s in orbit and committed; in a Mission Rewatch of it a fly-by camera of the mod stands still while the ship passes, the chase camera stays by the ship, V and End give the watch view back; in a near watch the mod stays off."
 instanceProfile = "modded-parts"
 tags = ["CAM-1", "camera-tools", "watch-mode", "far-watch", "rewatch", "watch-camera", "modded-parts",
-        "rewind-to-launch", "kerbin", "sandbox"]
+        "rewind-to-launch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
