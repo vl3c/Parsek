@@ -254,7 +254,7 @@ MissionRelaunchSchedule                 cut 1
 MissionStore                            core
 MissionStructureBuilder                 core
 MissionStructureListBuilder             core
-MissionTour                             core
+MissionTour                             cut 1
 MissionTrip                             core
 MissionTripReader                       core
 MissionTripStation                      cut 1
@@ -265,9 +265,12 @@ MissionsWindowUI                        core
 ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3
+MoonArrivalAim                          cut 1
 MoonMeeting                             cut 1
+MoonOfAMoonArrivalAim                   cut 1
 MoonRoundTrip                           cut 1
 MoonStationLock                         core
+MoonTripPieces                          cut 1
 MoonTurn                                cut 1
 MoonWay                                 cut 1
 NoSaveSceneExit                         cut 3
@@ -298,7 +301,7 @@ ParsekWindowSet                         core
 PartLoaderPrecondition                  core
 PartStatePoller                         core
 PartStateSeeder                         core
-PartedLaunches                          core
+PartedLaunches                          cut 1
 PartedShip                              cut 1
 PartnerTreeView                         core
 PassAnswers                             core
@@ -584,11 +587,11 @@ TourAimer                               cut 1
 TourBurns                               cut 1
 TourGrid                                cut 1
 TourLaunch                              cut 1
-TourLaunches                            core
+TourLaunches                            cut 1
 TourLeadOut                             cut 1
 TourParting                             cut 1
 TourPartings                            cut 1
-TourPath                                core
+TourPath                                cut 1
 TourPiece                               cut 1
 TourPlan                                cut 1
 TourSearch                              cut 1
