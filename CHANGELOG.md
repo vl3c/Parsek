@@ -80,6 +80,8 @@ Not released yet.
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **Loops and supply routes that start docked at a base on the ground now leave for other planets**
   without a jump or sharp turn, and meet their station. (ROUTE-FROM-A-BASE-LEAVES-UNTURNED)
+- **Those that leave a station round any moon for another planet do too,** also when it is on a
+  tilted or stretched orbit. (LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations

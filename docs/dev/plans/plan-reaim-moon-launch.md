@@ -942,6 +942,21 @@ four find no flight time (`tof-candidate`) and two, from Gilly's ground to Dres,
 recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
 Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-17 (Bop's ground) and FFL-18 (Gilly's orbit).
 
+**From a station round the moon (2026-12-25, todo LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED).** The same aim serves every start at a station that no turn
+carries along with its moon: any station round a moon on a stretched orbit, and one on a tilted, stretched or backward
+orbit round any moon. A level, round station round the Mun, Minmus, Laythe, Vall or Tylo keeps the turned launches.
+
+- The station stands in the place of the ground: what was flown round the moon turns by how far the station has gone round
+  since the recorded undock, its lateness counted (`LaunchStation.DegreesSince`). The launch time still is the cheapest
+  within half a lap of the moon; the search looks 16 times per lap of the station.
+- A tilted station goes round about its own normal, not the pole, so the part at the moon takes a rotation and the rest an
+  angle (`AimedMoonExit.AtTheMoon`). Orbits, checkpoints, the last orbit of a dropped stage and recorded samples
+  (`LaunchSideTurn.FromTheStation`) all take it.
+- A station over about 2.5% stretched has no turn at all; the flight leaves it on whole laps, the cheapest of them.
+- The step at the moon's edge has no limit for the last two (`AnyEdgeStep`): the station's plane, or the recorded direction,
+  is the only way out, and a launch without an aim jumps by a whole sphere.
+- `MoonArrivalRefusal` gives the station up only when none of the first three windows can be aimed.
+
 ## 19. From the ground of a planet (2026-12-24, todos LOOP-LAUNCH-FROM-A-SLOW-PLANET and REAIM-SOI-EDGE-DEPARTURE-JUMP)
 
 A start on the ground of Moho has the shape of a start on a moon: its climb is drawn over ground that turns with the

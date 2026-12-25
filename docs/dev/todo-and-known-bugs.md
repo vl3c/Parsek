@@ -160,7 +160,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - Still at the edge of the other planet, or not timed:
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
-  - a third station at the other planet (the second one is met: LOOP-TWO-STATIONS-THERE), and a station on a tilted or stretched orbit round the moon the flight starts at;
+  - a third station at the other planet (the second one is met: LOOP-TWO-STATIONS-THERE);
   - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
 - FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is green, `2026-12-25_0400`, after a first flight that was red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). FFL-38 is green on its first flight, `2026-12-25_0511`, and FFL-37 on its second, `2026-12-25_0519`. Owed: a new flight of IR-18.
 
@@ -558,6 +558,33 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Each later station has its own reading, so any that is gone or moved holds the route, and its own approach plan. Loops use the same code. Log: `further=[...]` on the `station ladder:` line, `furtherErr=[...]` on each launch.
 - Tests: `GroundChainTests` (19 routes and 11 loops of up to five docks over 4 launches: every dock within 1 m, a gone station holds the route, a save during a run keeps every wait), `StationLadderNextStationTests.TheUnit_ThatComesBackWithNowhereToWait_FliesAsRecorded`, `RouteDockedStaysTests`.
 - Left: ROUTE-NEXT-STATION-ROUND-ANOTHER-BODY.
+
+---
+
+## LOOP-JUMPS-ON-ARRIVAL: some looped launches from a moon jump as they enter the space of the planet they go to [FILED 2026-12-25 from the simulator's trips and a sweep of made-up flights; loops and supply routes, high]
+
+- What the player sees: a ship from a moon flies cleanly out and round the Sun, and then jumps at the edge of the other planet's space: by 32 to 36 radii of that space on an Eeloo station to Minmus trip, 35 on a Moho to a Minmus station one, 21 on a Vall station to a Minmus base one, by 1 to 2 into Moho, Eve and Dres.
+- Not the same: straight landings at a base on Moho, which are looked at with the launch rates of loops and routes.
+
+## LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; mission loops and supply routes, medium]
+
+- What the player sees, at the edge of the space of the planet the ship leaves, in radii of the space it is in:
+  - from a station round a moon down to that moon's ground, then to another planet: 1 (Mun, Ike), 418 to 820 (Minmus, Gilly);
+  - from a base on a moon up to a station round it, then to another planet: 10 (Mun) to 855 (Ike), 321 (Gilly);
+  - from a station round a moon to a station round its planet, then to another planet: 10 (Mun, Kerbin, Duna), 1 (Ike, Duna, Kerbin); the other way round, station of Duna, station of Ike, Kerbin: 854.
+- Cause: such a launch has to have two places near home where they were, and only one is timed, or none. The up-to-a-station-first start of a planet (`Reaim/ClimbToStation.cs`) is the pattern for the second one: wait docked there for the window.
+
+---
+
+## ~~LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED~~: a flight from a station round a moon to another planet leaves in the recorded direction [FILED 2026-12-25 from the simulator's trips and a sweep of made-up flights; FIXED 2026-12-25 (1.0.6); mission loops and supply routes, high; lane FFL-121 authored]
+
+- What the player saw: a looped ship that undocks from a station round Ike, Gilly, Bop or Pol for another planet jumped across the whole space of its planet at the edge, at nearly every launch, with a corner of up to 178 degrees. From a tilted station (1.2 degrees or more) or a stretched one it did so round every moon, the Mun included.
+- Cause: such a launch was timed to the station only where one turn carries the moon and the station along, so with a moon that goes round evenly and a level, round station. Everything else was left on whole orbits of the moon, wherever the station and the way out then were. The aim on the way out that serves the ground of such moons (`MoonLaunchAim`) refused a start at a station.
+- Fix: that aim takes the station in the ground's place. What was flown round the moon turns with the station (`LaunchStation.DegreesSince`), about the normal of its own orbit when it is tilted, and between the moon's edge and the planet's the ship makes one burn. A station too stretched for a turn (over about 2.5%) is left on whole laps. The first three windows are asked before the station is given up, not the first alone.
+- Measured, 28 made-up stations round seven moons (level, 1.1, 8 and 40 degrees), 60 launches each: 1,680 launches, none jumps at the edge of its moon or planet; two jump on arrival at Kerbin (LOOP-JUMPS-ON-ARRIVAL). Before, nearly all did.
+- What is left: from a station tilted by more than about 30 degrees some launches turn sharply at the edge of the moon's space, by 60 to 110 degrees and up to 167 from a polar one, because the ship can only leave in the station's plane. A corner there was taken over a jump by a whole sphere.
+- Not built: a flight that also touches that moon's ground, or goes up from it to the station first, before it leaves for the other planet; and a station round a moon of a moon (Outer Planets: Tal). They keep their older timing.
+- Tests: `StationsOfOtherPlanetsTests.FromAMoon.cs` (all nine moons a station can go round; level, tilted, backwards, stretched; later on its orbit, moved, lost; the docked stay left in), rows in `ForgedMatrixTests.Examples.cs`.
 
 ---
 
