@@ -20,6 +20,8 @@ Not released yet.
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **V also puts you in the cockpit of a crewed ship you watch,** with the flight outside the
   windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
+- **Camera Tools Continued films the ship you watch** in a Mission Rewatch and when you watch a
+  far ship: chase, fly-by and path cameras. (CAMERA-TOOLS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit, and so does its map line. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **A ghost no longer stands still for up to three seconds where one recorded piece ends,** and

@@ -764,6 +764,18 @@ downloadUrl = "https://github.com/linuxgurugamer/KSPTrajectories/releases/downlo
 sha256 = "7d0b7ca679407ddcf3db93dc9636d25037b016fc13007da30bcf15f1236e348e"
 gamedataFolders = ["Trajectories"]
 
+[cameratools]
+# Camera Tools Continued 1.37.1 (BrettRyland, GPLv3): chase, fly-by and path cameras for videos
+# (todo CAMERA-TOOLS-IN-WATCH, owner request 2026-12-24). It needs no other mod, adds no parts and
+# leaves the camera alone until its key or the seam starts it. The checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-24: GameData/CameraTools/. 3576314 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.37.1"
+downloadUrl = "https://github.com/BrettRyland/CameraTools/releases/download/v1.37.1/CameraTools.1.37.1.0_2025-10-22T10.51.54%2B00.00.zip"
+sha256 = "301b150f66203570c89738a82bda73054c2a1e1d7546680d5c204f1528c8d1b7"
+gamedataFolders = ["CameraTools"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
