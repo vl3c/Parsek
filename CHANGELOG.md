@@ -68,6 +68,8 @@ Not released yet.
   can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
 - **Loops and routes between planets leave the real station they start from** or go up to first, and
   dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
+- **Those that go on from that station to a moon or second station there now wait docked** until it
+  is in reach, not far out from the planet. (LOOP-STATION-THEN-ITS-MOON)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
@@ -75,7 +77,7 @@ Not released yet.
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
-  fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
+  fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
@@ -345,7 +347,12 @@ Not released yet.
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or from another station. (LOOPS-FOLLOW-STATIONS)
-- **Loops and routes from one station by the ground to another now land and dock without jumps.**
+- **Loops and routes from a station by the ground to another, or back to the same one,** now land
+  and dock without jumps. (STATION-GROUND-STATION)
+- **A looped ship that calls at several stations docks with every one of them on each flight,** and
+  leaves the second without a jump. (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP)
+- **A looped or route ship no longer shows in a wrong place for one frame** where its flight goes
+  on in a new recording. (LOOP-NEW-GHOST-FIRST-FRAME)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**

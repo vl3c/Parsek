@@ -68,7 +68,7 @@ namespace Parsek
             double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null,
             bool beforeCircling = false)
         {
-            if (state?.dockedHold != null && TryResolveDockedHoldPosition(state.dockedHold, traj, out worldPos))
+            if (state?.dockedHold != null && TryResolveDockedHoldPosition(state.dockedHold, traj, playbackUT, out worldPos))
                 return true;
             LoopCircling circling = ResolveQueryCircling(index, traj, playbackUT, out bool shadowSections);
             if (circling != null && !beforeCircling)

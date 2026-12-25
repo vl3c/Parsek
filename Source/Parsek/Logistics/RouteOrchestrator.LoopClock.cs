@@ -338,8 +338,9 @@ namespace Parsek.Logistics
             {
                 GhostPlaybackLogic.LoopUnit ship = RouteLoopClock.UnitOfLaunch(unit.Value, window, out long own);
                 // One that starts at a station or a moon, or goes up to a station first, leaves waits out and adds
-                // others: its clock says when the run ends.
-                double endUT = ship.MoonLaunch != null && ship.MoonLaunch.Ground == null ? ship.Launches.EndUT(own) : double.NaN;
+                // others, and so does one that waits docked for a moon at the target: its clock says when the run ends.
+                double endUT = (ship.MoonLaunch != null && ship.MoonLaunch.Ground == null)
+                    || ship.ArrivalTurnSource?.SecondWait != null ? ship.Launches.EndUT(own) : double.NaN;
                 if (endUT > launchUT)
                     return endUT - launchUT;
                 return route.RunSeconds + earlySeconds

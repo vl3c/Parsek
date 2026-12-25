@@ -58,8 +58,10 @@ namespace Parsek
                 Func<long, double> launchTurnDegreesForWindow = null,
                 bool unturnedLaunchIsAligned = false,
                 Func<long, double> arrivesLaterSecondsForWindow = null,
-                string heldShipId = null)
+                string heldShipId = null,
+                SecondWaitAtTarget secondWait = null)
             {
+                SecondWait = secondWait;
                 HeldShipId = heldShipId ?? memberId;
                 this.arrivesLaterSecondsForWindow = arrivesLaterSecondsForWindow;
                 this.launchTurnDegreesForWindow = launchTurnDegreesForWindow;
@@ -139,7 +141,11 @@ namespace Parsek
             /// stands.</summary>
             internal double ArrivesLaterSeconds(long window) => Answer(arrivesLaterSecondsForWindow, window);
 
-            private static double Answer(Func<long, double> degreesForWindow, long window)
+            /// <summary>The wait docked at the target's station for the moon the flight goes on to; null on every other
+            /// unit.</summary>
+            internal SecondWaitAtTarget SecondWait { get; }
+
+            internal static double Answer(Func<long, double> degreesForWindow, long window)
             {
                 if (degreesForWindow == null || window < 0)
                     return 0.0;

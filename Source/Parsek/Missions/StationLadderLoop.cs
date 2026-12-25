@@ -26,15 +26,16 @@ namespace Parsek
         /// keeps the timing it has. Where the first two stations do not line up at least every
         /// <see cref="LoopLongestWaitSeconds"/>, each launch is the closest one of that time
         /// (<see cref="StationLadderInput.LoopTakesClosest"/>). That is read from the stations' laps and
-        /// tolerances, not from where they stand, so it stays what it is from launch to launch. A launch whose later
-        /// station no wait brings into place flies on to it as recorded.
+        /// tolerances, not from where they stand, so it stays what it is from launch to launch. With a
+        /// later station, each launch is the one of that time that meets it too and is over soonest; only when there is
+        /// none does the ship fly on to it as recorded.
         /// Pure apart from one Verbose line.
         /// </summary>
         internal static MissionRelaunchSchedule TryBuildLoopSchedule(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT, double minSpacingSeconds,
             string tag, out string reason, StationLadderStay stay = default,
             StationLadderCoast coastBack = null, IReadOnlyList<StationCommittedLaunch> committedLaunches = null, double buildUT = double.NaN,
-            IReadOnlyList<StationLegOn> further = null)
+            IReadOnlyList<StationLegOn> further = null, IReadOnlyList<StationUndock> undocks = null)
         {
             if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, stay: stay, coastBack: coastBack, further: further))
             {
@@ -56,6 +57,7 @@ namespace Parsek
                 input.StayReason = LoopTwoLaterStations;
                 input.SearchesLater = false;
             }
+            ApplyUndocks(input, undocks);
             var schedule = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, default, committedLaunches, buildUT);
             if (double.IsNaN(schedule.FirstLaunchUT))

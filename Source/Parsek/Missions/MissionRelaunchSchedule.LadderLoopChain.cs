@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -34,6 +36,7 @@ namespace Parsek
         private long loopFromEra;
         // Where a search that found nothing goes on (with ladderSearchFromUT, its start).
         private long loopSearchEra;
+        private readonly Dictionary<long, LoopWayOn> loopWaysOn = new Dictionary<long, LoopWayOn>();
 
         internal bool IsLoopChain => ladder != null && ladder.LoopChain;
 
@@ -67,6 +70,8 @@ namespace Parsek
         }
 
         private const int MeetingSearchesPerEra = 16;
+        // Launches that meet the first station looked at for one that meets the next one too.
+        private const int LoopLaunchesPerSearch = 2048;
 
         private double LoopEraStartUT(long era) => floorUT + era * LoopEraSeconds;
 
@@ -169,12 +174,12 @@ namespace Parsek
             else
             {
                 long from = LadderFirstStep(due, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
-                if (!LoopTryFindStep(from, out long k))
+                if (!LoopTryFindLaunch(from, out long k, out long[] later))
                     return false;
                 if (ladder.LoopTakesClosest)
                     cycle = Math.Max(cycle, LoopEraAt(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds) * LoopEraCycles);
                 launch = LadderWithFurtherLegs(
-                    LadderOnGrid(cycle, StationLadderGrid.Origin, k, 0, LoopLaterSteps(k), due, 1, LadderLaunchSource.Scan));
+                    LadderOnGrid(cycle, StationLadderGrid.Origin, k, 0, later, due, 1, LadderLaunchSource.Scan));
             }
             double overUT = launch.LaunchUT + LadderSpacingAfter(launch);
             if (!ladder.LoopTakesClosest)
@@ -229,21 +234,83 @@ namespace Parsek
             return Error(k) <= Error(best) + ladder.Strict[0].ToleranceSeconds;
         }
 
-        // The laps the ship stays docked for after its first dock, and flies on the coast after it,
-        // until the next station, or the start station on the way back, lines up too: those that add
-        // the least time, a lap left out counted like one more (as a route picks them), docked ones
-        // first among equals. Null (as recorded) where no later station is timed, and where no wait
-        // does it: the loop carries nothing that station waits for, so it does not stand still for it.
-        private long[] LoopLaterSteps(long k)
+        // The step to launch at, and the laps the ship stays docked for after its first dock, and flies on the coast
+        // after it, until the next station is in place too, or the start station on the way back: of those laps the
+        // ones that add the least time, a lap left out counted like one more (as a route picks them), docked ones first
+        // among equals. A later step whose run is over sooner goes first, one that is over at the same pass
+        // of the last station when it waits less on the way, and before all that one that meets the stations after the
+        // next too. Three stations on almost one orbit line up two by two on many launches in a row and all
+        // three once in years: with none in one search, or with no later station to read, the first step, its later leg
+        // flown as recorded (`steps` null), so a loop never stands still for a station no launch meets.
+        private bool LoopTryFindLaunch(long from, out long k, out long[] steps)
         {
+            steps = null;
+            if (!LoopTryFindStep(from, out k))
+                return false;
             int j = ladder.SearchesLater ? Array.FindIndex(ladder.Strict, s => s.LaterPlaces > 0) : -1;
             if (j < 0)
-                return null;
-            var steps = new long[ladder.Later.Length];
-            if (LadderTryLeastLaps(StationLadderGrid.Origin, k, 0.0, null, ladder.Strict[j], 0, ladder.LegPlaces, steps))
-                return steps;
-            LogNoLapsMeet(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds, ladder.Strict[j]);
-            return null;
+                return true;
+            bool goesOn = !ladder.LoopTakesClosest && !double.IsNaN(ladder.Strict[j].PeriodSeconds), all = false;
+            long last = from + (long)(ladder.LoopSearchSeconds / ladder.OriginPeriodSeconds), first = k, step = k;
+            double soonest = double.PositiveInfinity, longer = double.PositiveInfinity;
+            // Runs over at one pass of a station differ by no more than they are early or late there.
+            double samePass = 2.0 * ladder.Strict.Max(s => s.ToleranceSeconds);
+            for (int i = 0; i < LoopLaunchesPerSearch && !(all && (step - first) * ladder.OriginPeriodSeconds > soonest + samePass); i++)
+            {
+                LoopWayOn way = LoopWayOnFrom(step, ladder.Strict[j]);
+                double over = (step - first) * ladder.OriginPeriodSeconds + way.LongerSeconds;
+                bool better = way.MeetsAll != all ? way.MeetsAll
+                    : over < soonest - samePass || over <= soonest + samePass && way.LongerSeconds < longer;
+                if (way.Steps != null && better)
+                {
+                    soonest = way.MeetsAll != all ? over : Math.Min(soonest, over);
+                    all = way.MeetsAll;
+                    longer = way.LongerSeconds;
+                    k = step;
+                    steps = (long[])way.Steps.Clone();
+                }
+                if (!goesOn || !LoopTryFindStep(step + 1, out step) || step > last)
+                    break;
+            }
+            if (steps == null)
+                LogNoLapsMeet(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds, ladder.Strict[j]);
+            return true;
+        }
+
+        // How a launch goes on from its first station: the changed laps with which it meets the next one, null for none,
+        // whether it meets those after it too, and how much longer than recorded it is on its way to the last.
+        private struct LoopWayOn
+        {
+            public long[] Steps;
+            public bool MeetsAll;
+            public double LongerSeconds;
+        }
+
+        // Kept: with no launch that meets them all for years, every search looks at the same thousands of line-ups as the
+        // one before it.
+        private LoopWayOn LoopWayOnFrom(long step, in StationLadderStrict next)
+        {
+            if (loopWaysOn.TryGetValue(step, out LoopWayOn way))
+                return way;
+            var laps = new long[ladder.Later.Length];
+            if (LadderTryLeastLaps(StationLadderGrid.Origin, step, 0.0, null, next, 0, ladder.LegPlaces, laps))
+            {
+                way = new LoopWayOn { Steps = laps, MeetsAll = true };
+                double lastDockUT = next.DockUT;
+                foreach (LadderFurtherLeg leg in ladder.FurtherLegs)
+                {
+                    lastDockUT = leg.Station.DockUT;
+                    if (!LadderTryLeastLaps(StationLadderGrid.Origin, step, 0.0, null, leg.Station, leg.FirstPlace, leg.EndPlace, laps)
+                        && !double.IsNaN(leg.Station.PeriodSeconds))
+                        way.MeetsAll = false;
+                }
+                way.LongerSeconds = LadderLaterSeconds(laps, null, laps.Length)
+                    + LadderUndockSeconds(LadderOffset(StationLadderGrid.Origin, step), 0.0, laps, null, lastDockUT);
+            }
+            if (loopWaysOn.Count >= 4 * LoopLaunchesPerSearch)
+                loopWaysOn.Clear();
+            loopWaysOn[step] = way;
+            return way;
         }
 
         // The changed laps at the places [from, to) that bring the ship to `station` for the least time,
@@ -265,6 +332,7 @@ namespace Parsek
             if (double.IsNaN(LadderStrictError(grid, k, firstLegSeconds, steps, station, back)))
                 return false;
             LadderPlace c = coast < 0 ? default : ladder.Later[coast];
+            LadderDockedSearch stay = docked < 0 ? default : LadderDockedLaps(grid, k, firstLegSeconds, steps, back, docked);
             double least = double.PositiveInfinity;
             long bestCoast = 0, bestDocked = 0;
             for (long i = 0; i <= 2 * Math.Max(-c.MinSteps, c.MaxSteps); i++)
@@ -282,14 +350,14 @@ namespace Parsek
                     steps[docked] = 0;
                 ladderProbes++;
                 double error = LadderStrictError(grid, k, firstLegSeconds, steps, station, back);
-                if (!LadderTryDockedLaps(docked, error, station, out long n))
+                if (!LadderTryDockedLaps(docked >= 0, stay, error, station, out long n))
                     continue;
-                double total = coastSeconds + (n == 0 ? 0.0 : Math.Abs(n) * ladder.Later[docked].LapSeconds);
+                double total = coastSeconds + (n == 0 ? 0.0 : Math.Abs(n) * stay.LapSeconds);
                 if (total >= least)
                     continue;
                 least = total;
                 bestCoast = m;
-                bestDocked = n;
+                bestDocked = stay.StepsOf(n);
             }
             bool found = !double.IsInfinity(least);
             if (coast >= 0)
@@ -310,19 +378,20 @@ namespace Parsek
                     (double.IsNaN(station.PeriodSeconds) ? "it is not in place" : "no wait it has lines it up"), 60.0);
         }
 
-        private bool LadderTryDockedLaps(int docked, double error, in StationLadderStrict station, out long n)
+        // `n` counts from the stay with no changed laps (LadderDockedSearch.StepsOf).
+        private static bool LadderTryDockedLaps(
+            bool docked, in LadderDockedSearch stay, double error, in StationLadderStrict station, out long n)
         {
             n = 0;
             double off = error - station.MiddleSeconds, half = station.HalfWidthSeconds;
             if (Math.Abs(off) <= half)
                 return true;
-            if (docked < 0)
+            if (!docked)
                 return false;
-            LadderPlace p = ladder.Later[docked];
-            long more = StationLineUp.FirstStep(1, p.LapSeconds, station.PeriodSeconds, off, half);
-            long fewer = StationLineUp.FirstStep(1, p.LapSeconds, station.PeriodSeconds, -off, half);
-            bool canStay = more != StationLineUp.Never && more <= p.MaxSteps;
-            bool canLeave = fewer != StationLineUp.Never && fewer <= -p.MinSteps;
+            long more = StationLineUp.FirstStep(1, stay.LapSeconds, station.PeriodSeconds, off, half);
+            long fewer = StationLineUp.FirstStep(1, stay.LapSeconds, station.PeriodSeconds, -off, half);
+            bool canStay = more != StationLineUp.Never && more <= stay.MaxSteps;
+            bool canLeave = fewer != StationLineUp.Never && fewer <= -stay.MinSteps;
             n = canLeave && (!canStay || fewer <= more) ? -fewer : more;
             return canStay || canLeave;
         }

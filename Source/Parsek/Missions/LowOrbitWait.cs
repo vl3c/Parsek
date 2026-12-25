@@ -47,7 +47,14 @@ namespace Parsek
         /// <summary>How fast the ship goes round the planet's axis on the circle (radians per second, signed).</summary>
         public double Rate { get; }
 
-        private LowOrbitWait(uint ship, string bodyName, double leaveUT, double gravParameter, Vector3d place, Vector3d velocity)
+        /// <summary>How fast the circle is read while the ship waits, as a share of its own speed: 1 for a ship on its
+        /// own, and what keeps one that waits docked beside its station (<see cref="Rate"/>).</summary>
+        public double ReadShare { get; }
+
+        // lapSeconds: of the station it waits docked at; NaN for a ship on its own. The circle through one place of an
+        // orbit has another lap than that orbit, however round it is, and a wait of many laps adds that up.
+        private LowOrbitWait(uint ship, string bodyName, double leaveUT, double gravParameter, Vector3d place, Vector3d velocity,
+            double lapSeconds)
         {
             Ship = ship;
             BodyName = bodyName;
@@ -57,7 +64,9 @@ namespace Parsek
             this.velocity = velocity;
             normal = Vector3d.Cross(place, velocity).normalized;
             double radius = place.magnitude;
-            Rate = Math.Sqrt(gravParameter / (radius * radius * radius)) * Math.Sign(normal.z);
+            double circles = Math.Sqrt(gravParameter / (radius * radius * radius));
+            ReadShare = lapSeconds > 0.0 ? TwoPi / lapSeconds / circles : 1.0;
+            Rate = circles * ReadShare * Math.Sign(normal.z);
         }
 
         /// <summary>
@@ -100,14 +109,15 @@ namespace Parsek
             return wait;
         }
 
-        /// <summary>The wait at the end of <paramref name="orbit"/>, a round and level one. Null when it does not
-        /// propagate. Pure.</summary>
-        internal static LowOrbitWait AtTheEndOf(in OrbitSegment orbit, uint ship, double gravParameter)
+        /// <summary>The wait at the end of <paramref name="orbit"/>, a round and level one, alone or docked at a
+        /// station of <paramref name="lapSeconds"/>. Null when it does not propagate. Pure.</summary>
+        internal static LowOrbitWait AtTheEndOf(
+            in OrbitSegment orbit, uint ship, double gravParameter, double lapSeconds = double.NaN)
         {
             if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, gravParameter, out TwoBodyOrbit flown))
                 return null;
             flown.GetStateAtUT(orbit.endUT, out Vector3d position, out Vector3d speed);
-            return new LowOrbitWait(ship, orbit.bodyName, orbit.endUT, gravParameter, position, speed);
+            return new LowOrbitWait(ship, orbit.bodyName, orbit.endUT, gravParameter, position, speed, lapSeconds);
         }
 
         // The start of the first orbit that is another one than the ship's first round, level one: a change of warp
@@ -157,7 +167,7 @@ namespace Parsek
             for (int i = 0; i < Steps; i++)
             {
                 double off = ArcRadians(turnAtZeroRadians + turnRate * seconds, seconds) - Math.Abs(Rate) * seconds;
-                seconds += off / Math.Abs(rate);
+                seconds += off / (rate * Math.Sign(Rate));
                 if (Math.Abs(off) <= SettledRadians)
                     break;
             }
@@ -269,19 +279,28 @@ namespace Parsek
             return -1;
         }
 
+        /// <summary>A turn this near half a turn, on either side, has no circle near a tilted orbit
+        /// (<see cref="TryMake"/>).</summary>
+        internal double RefusedRadians
+        {
+            get
+            {
+                double speedStep = (velocity - Vector3d.Cross(normal, place).normalized * Math.Sqrt(gravParameter / place.magnitude)).magnitude
+                    / velocity.magnitude;
+                double left = Math.Sqrt(Math.Max(0.0, MaxSpeedStep * MaxSpeedStep - speedStep * speedStep));
+                return 2.0 * Math.Asin(Math.Min(1.0, Tilt / left));
+            }
+        }
+
         private double Tilt => Math.Acos(Math.Min(1.0, Math.Abs(normal.z)));
 
         // Turned by t, a plane tilted by i stands 2 i sin(t/2) off itself, and the circle through both places leaves the
-        // recorded path at i / cos(t/2) at the most: too much within `refused` of half a turn. Each lap more moves the
+        // recorded path at i / cos(t/2) at the most: too much within RefusedRadians of half a turn. Each lap more moves the
         // turn on by what the ground turns in it.
         private int MostMoreLaps(double turnRate)
         {
-            double speedStep = (velocity - Vector3d.Cross(normal, place).normalized * Math.Sqrt(gravParameter / place.magnitude)).magnitude
-                / velocity.magnitude;
-            double left = Math.Sqrt(Math.Max(0.0, MaxSpeedStep * MaxSpeedStep - speedStep * speedStep));
-            double refused = 2.0 * Math.Asin(Math.Min(1.0, Tilt / left));
             double perLap = TwoPi * Math.Abs(turnRate / (Rate - turnRate));
-            double laps = Math.Ceiling(2.0 * refused / perLap);
+            double laps = Math.Ceiling(2.0 * RefusedRadians / perLap);
             return laps < int.MaxValue ? (int)laps : int.MaxValue - 1;
         }
 

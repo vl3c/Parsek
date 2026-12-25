@@ -68,26 +68,31 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a flight that starts at a station can be timed by every station it docks with, though more than
-        /// they have to be in place: between a planet's station and one round its moon, or from the first to the moon
-        /// and back to it (<see cref="ReadMoonMeeting"/>), and as a loop between two stations of one body by its ground
-        /// (<see cref="ReadGroundBetweenStations"/>). <paramref name="read"/> has everything but the start station.
+        /// True when a flight that starts at a station, or docks with two, can be timed by every station it docks with,
+        /// though more than they have to be in place: between a planet's station and one round its moon, or from the first
+        /// to the moon and back to it (<see cref="ReadMoonMeeting"/>), and from a start station by the ground of one body
+        /// between two of its stations, as a loop, or back to the first (<see cref="ReadGroundBetweenStations"/>).
+        /// <paramref name="read"/> has everything but the start station.
         /// </summary>
         private static bool MeetsBothStations(
             LaunchPlanRequest read, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows)
         {
-            if (read.Settings.FollowsEarlierRules || !read.Trip.StartFocus.IsSet)
+            bool startsAtStation = read.Trip.StartFocus.IsSet;
+            if (read.Settings.FollowsEarlierRules || (!startsAtStation && !FocusAfterTheFirst(read).IsSet))
                 return false;
-            read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
-            read.OriginRead = true;
+            if (startsAtStation)
+                read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
+            read.OriginRead = startsAtStation;
             return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _) != null)
-                || (read.Settings.CountsFromItsAnchor && ReadGroundBetweenStations(read, out _, out _) != null);
+                || (startsAtStation && (read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip))
+                    && ReadGroundBetweenStations(read, out _, out _) != null);
         }
 
         /// <summary>
         /// The launches of a loop between two orbiting stations: it leaves the real start station,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
-        /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>).
+        /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>), and
+        /// where it flies on in space it leaves a station when that one is where it left it (<see cref="StationUndock"/>).
         /// Counted from the loop's own switch-on. When the two never line up or too rarely, it flies the
         /// closest launch of 20 years. Every refusal is logged with its reason: the destination alone then times it.
         /// </summary>
@@ -107,7 +112,7 @@ namespace Parsek
                 MissionRelaunchSchedule sched = StationLadder.TryBuildLoopSchedule(
                     stations.Constraints, stations.UT0, request.ReferenceUT, cadence, mission.Id, out reason,
                     stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0), buildUT: buildUT,
-                    further: further.Legs);
+                    further: further.Legs, undocks: ReadUndocks(request));
                 if (sched != null)
                 {
                     launch.PhaseLocked = true;
@@ -156,6 +161,11 @@ namespace Parsek
             coastOn = null;
             MissionTrip trip = request.Trip;
             StationLockFocus next = StationNextLock.FocusFor(request.Mission, trip);
+            // Only back to the start station, straight from the destination.
+            bool back = !next.IsSet && trip.ReturnFocus.IsSet && trip.DestinationIndex + 1 < trip.Stops.Count
+                && trip.Stops[trip.DestinationIndex + 1].DockUT == trip.ReturnDockUT;
+            if (back)
+                next = trip.ReturnFocus;
             if (!next.IsSet)
                 return null;
             string words = next.StationPid.ToString(CultureInfo.InvariantCulture) + " ";
@@ -173,6 +183,17 @@ namespace Parsek
             coastOn = ReadCoastBack(
                 request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
                 request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast, beside);
+            if (back)
+            {
+                nextLock = StationLadder.TryAppendReturnConstraint(ref stations, reading) ? reading : default;
+                if (!nextLock.HaveCandidate)
+                {
+                    stay = default;
+                    coastOn = null;
+                }
+                return words + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
+                    $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
+            }
             FurtherStations after = ReadFurtherLegs(request, next, reading, fromGround: false, HasLaps(stay) || coastOn != null);
             if (!after.MayWait)
             {
