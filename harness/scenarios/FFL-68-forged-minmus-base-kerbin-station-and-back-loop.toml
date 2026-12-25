@@ -5,8 +5,8 @@ tier = "operator"
 # A LOOPED FLIGHT FROM A BASE ON MINMUS DOCKS WITH THE REAL STATION ROUND KERBIN AND FLIES BACK TO THAT BASE, TWO LAUNCHES RUNNING.
 # AUTHORED 2026-12-25 (todo MOON-TURN). First flight 2026-12-25_1336 red on one map icon step alone, at UT 1406753.5 where
 # the longer coast back changes its clock: every edge was clean and every dock exact. A fault of the map, not of the flight
-# (todo LOOP-MAP-ICON-STEPS-WHERE-A-COAST-CHANGES-CLOCK); to fly again when it is fixed. Flown dry by
-# `ReplayLaneSpecTests`.
+# (todo LOOP-MAP-ICON-STEPS-WHERE-A-COAST-CHANGES-CLOCK). Fixed; green on its second flight (2026-12-25_1422, 637 s).
+# Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ship docks at a lap of the station, and each way is turned to where
 # Minmus is when the ship leaves it, or comes back. The ground of Minmus is waited for in the low orbit after the lift-off,

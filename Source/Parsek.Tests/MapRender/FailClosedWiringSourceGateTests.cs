@@ -96,7 +96,7 @@ namespace Parsek.Tests
             string src = CollapseWhitespace(StripLineComments(ReadMapRenderSource("PhaseFactory.cs")));
             Assert.Contains(
                 "return new PhaseChain( traj.RecordingId, committedIndex, instanceKey, phases, "
-                + "geometry.WindowStartUT, geometry.WindowEndUT, geometry.IsFaithfulFallback);",
+                + "geometry.WindowStartUT, geometry.WindowEndUT, geometry.IsFaithfulFallback, geometry.LeftOutCoasts);",
                 src);
         }
     }
