@@ -157,6 +157,24 @@ namespace Parsek.Tests.LoopRules
             return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, key, stops[0].Kind == StopKind.Ground && stops[0].Name != null);
         }
 
+        /// <summary>From a place on the ground into an orbit that is already known, and round it to its lowest point: the last
+        /// time before that the place is under it.</summary>
+        internal static void ClimbTo(ForgeSky sky, Stop ground, ForgeConic orbit, List<Piece> pieces, List<ForgedEvent> events)
+        {
+            var f = new FlightForge(sky.World, new[] { ground }) { body = ground.Body, at = At.Ground, lat = ground.Lat, lon = ground.Lon, alt = ground.Altitude };
+            double r = orbit.PeR, seconds = f.PathSeconds(f.body, r - sky.Radius(f.body), orbit.Vel(orbit.PeriapsisUT).magnitude - sky.SpinRate(f.body) * r);
+            double from = orbit.PeriapsisUT - orbit.Period - seconds, over = from;
+            // The ground turns while the ship goes round, so where the place is and when the ship is over it go together.
+            for (int i = 0; i < 30; i++) over = TimeAt(orbit, sky.ToSky(f.body, ForgeSky.Dir(f.lat, f.lon), over), from);
+            f.conic = orbit;
+            f.now = over - 0.5 * seconds;
+            f.Add(new Piece { Kind = PieceKind.Ground, Body = f.body, StartUT = f.now - ground.WaitSeconds, EndUT = f.now, Lat = f.lat, Lon = f.lon, Alt = f.alt });
+            f.Climb(orbit, seconds);
+            f.Coast(orbit.PeriapsisUT);
+            pieces.AddRange(f.pieces);
+            events.AddRange(f.events);
+        }
+
         private static InvalidOperationException Cannot(string why) => new InvalidOperationException("this flight cannot be forged: " + why);
 
         // ------------------------------------------------------------------ the flight, stop by stop
