@@ -808,7 +808,8 @@ namespace Parsek.Tests.LoopRules
                     if (ut >= from - StepSeconds && ut <= to + StepSeconds && WhenShown(track, ut, m, out double a, out double b))
                     {
                         first = Math.Min(first, a);
-                        last = Math.Max(last, b);
+                        // Two samples side by side can both have the instant, and the later one a hair earlier.
+                        last = Math.Max(last, Math.Max(a, b));
                     }
                 return last >= first;
             }
