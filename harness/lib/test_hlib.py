@@ -22701,7 +22701,15 @@ class FireflyLanesShapeTests(unittest.TestCase):
         for kind in ("required", "forbidden"):
             missing = (set(stock["expectations"]["logContracts"][kind])
                        - set(firefly["expectations"]["logContracts"][kind]))
-            self.assertEqual(set(), missing)
+            # The near ghost rule starts above 50x; the install's time warp stops at 25x there.
+            self.assertEqual([], [p for p in missing if "near ghosts at warp" not in p])
+
+    def test_the_replay_lane_pins_the_smoke_fading_with_the_warp(self):
+        required = load_spec(self.LANES[1])["expectations"]["logContracts"]["required"]
+        line = "nearwarp-start\n[ReentryFx] Firefly smoke gone on ghost 'g': secondsAfterFire=%s warp=25x"
+        hits = [p for p in required if re.search(p, line % "1.2")]
+        self.assertEqual(1, len(hits))
+        self.assertIsNone(re.search(hits[0], line % "10.1"))
 
     def test_the_cells_lines_match_their_pins(self):
         lines = {

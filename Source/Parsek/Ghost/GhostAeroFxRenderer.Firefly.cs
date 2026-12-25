@@ -59,6 +59,8 @@ namespace Parsek
             public int restarts;
             public int drawnFrame = -1;
             public float particleShare;
+            // Real seconds since the last drawn fire.
+            public float quietSeconds;
             // From the ghost's origin to each system's emission point, for the frames it follows
             // the ghost without being driven.
             public Vector3[] particleOffsets;
@@ -569,6 +571,7 @@ namespace Parsek
         {
             if (fireflyGhosts.Count == 0) return;
             double nowUT = Planetarium.GetUniversalTime();
+            float warpRate = TimeWarp.CurrentRate, timeScale = Time.timeScale;
             bool jumped = GhostFireflyFx.IsTimeJump(double.IsNaN(fireflyLastUT) ? nowUT : fireflyLastUT, nowUT,
                 TimeWarp.deltaTime);
             fireflyLastUT = nowUT;
@@ -588,10 +591,15 @@ namespace Parsek
                     g.restarts = g.info.fireRestarts;
                     ClearFireflyParticles(g);
                 }
+                PaceFireflyParticles(g, warpRate, timeScale);
+                g.quietSeconds = drawn ? 0f : g.quietSeconds + Time.unscaledDeltaTime;
                 if (drawn) continue;
                 int alive = FollowFireflyParticles(g);
-                if (alive == 0 && g.info.fireflyStrength < GhostFireflyFx.MinVisibleStrength)
-                    fireflyDone.Add(entry.Key);
+                if (alive > 0 || g.info.fireflyStrength >= GhostFireflyFx.MinVisibleStrength) continue;
+                fireflyDone.Add(entry.Key);
+                if (g.particles != null)
+                    ParsekLog.Verbose("ReentryFx",
+                        GhostFireflyFx.FormatSmokeGone(g.root.name, g.quietSeconds, warpRate));
             }
             for (int i = 0; i < fireflyDone.Count; i++)
             {
@@ -599,6 +607,18 @@ namespace Parsek
                 fireflyGhosts.Remove(fireflyDone[i]);
             }
             fireflyDone.Clear();
+        }
+
+        private static void PaceFireflyParticles(FireflyGhost g, float warpRate, float timeScale)
+        {
+            for (int i = 0; g.particles != null && i < g.particles.Length; i++)
+            {
+                FireflyParticles p = g.particles[i];
+                if (p.system == null) continue;
+                float speed = GhostFireflyFx.ParticleSpeed(warpRate, timeScale, p.spec.lifetime.y);
+                ParticleSystem.MainModule main = p.system.main;
+                if (main.simulationSpeed != speed) main.simulationSpeed = speed;
+            }
         }
 
         private static int FollowFireflyParticles(FireflyGhost g)

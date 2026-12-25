@@ -3262,14 +3262,14 @@
    "helperSites": 1,
    "levels": {
     "INFO": 17,
-    "VERBOSE": 35,
+    "VERBOSE": 36,
     "WARN": 11
    },
    "modules": {
-    "Ghost": 61,
+    "Ghost": 62,
     "InGameTests": 2
    },
-   "sites": 63
+   "sites": 64
   },
   "RelativeAnchorResolver": {
    "levels": {
@@ -4457,7 +4457,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13213,
+  "sites": 13214,
   "tags": 379
  }
 }

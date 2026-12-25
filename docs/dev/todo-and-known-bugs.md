@@ -29,7 +29,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Found on the way: Firefly's flame shapes (`atmofx_envelope` meshes its patches and some part mods add to shuttle and Apollo parts) would show as a second hull on a ghost, because Firefly hides them on real vessels only. They are hidden on ghosts now.
 - PP-73 flew green 2026-12-25 (a real ship beside its ghost, the smoke's life, the flame shapes): flames, sparks and smoke match in the picture.
 - PP-76 flew green: one burning ghost costs about 0.5 ms a frame, four with full trails 2.0 to 2.6 ms, on the owner's PC. PP-75 flew green: no flame shape shows on the 75 Apollo parts.
-- Owed: PP-74 (FXC-1's reentry with Firefly, also at 100x) on `modded-bluedog`; from it, whether anything should be dropped at 50x to 100x (the owner allows it if needed).
+- PP-74's pictures (`2026-12-25_0256`) match too. Found by its warp leg and fixed: at 25x the smoke stayed on the ghost for over 7 real seconds after the fire, because particles live by Unity's clock; it runs with the warp now, up to 10x.
+- Owed: PP-74 once more, for that.
 
 ---
 

@@ -5283,8 +5283,7 @@ As built:
 - Smoke and sparks live in a frame that travels with the ghost and never turns. Firefly itself runs
   them in the world and adds the vessel's speed against the active one, which holds only while nothing
   but the origin moves; a ghost also moves by warp, by jumps and by origin shifts. The picture is the
-  same but for one thing: a fast real ship also leaves smoke ahead of itself (PP-74), a ghost only behind,
-  and no particle is moved by hand. They run on out of sight (Firefly's prefabs pause there, which
+  same and no particle is moved by hand. They run on out of sight (Firefly's prefabs pause there, which
   suits smoke that stays where it was laid): paused under the map, the old trail would come back on a
   ghost that has long landed. After the fire the smoke goes on following the ghost until the
   last puff is gone; a jump in time, a loop starting over or a hidden ghost drops it at once.
@@ -5296,8 +5295,12 @@ As built:
   every ghost and only the flames use them.
 - Cost, measured by PP-76 (`2026-12-25_0245`, modded-bluedog, ghosts of 94 meshes, full trails): one burning
   ghost 0.50 to 0.55 ms a frame, four 2.00 to 2.59 ms, no more than the stock-style fire in GFR-1.
-- Warp. Nothing is dropped with speed yet; the owner allows it if the flights ask for it. PP-74's third
-  leg watches an entry at 100x, the most the atmosphere allows.
+- Warp. Nothing is dropped with speed; the owner allows it if needed. On rails the particles live by
+  Unity's clock, which does not run ahead: PP-74 at 25x had smoke on the ghost over 7 s after its fire,
+  some 3 minutes of its flight. The smoke runs with the warp now, up to 10x, so it still shows for a
+  second (`GhostFireflyFx.ParticleSpeed`); sparks keep their pace. PP-74's third leg gates it at 25x.
+- Beyond the 2.3 km reach a ghost has the glow and no smoke, while Firefly burns every loaded ship: a
+  dropped booster 3 km ahead leaves a trail the replayed capsule does not fall through (PP-74, `m375`).
 - Tests: `GhostFireflyFxTests` (the numbers, the refusal of a changed Firefly, the picture measure), the
   in-game categories `FireflyGhost` (4) and `FireflyGhostCost` (1).
 

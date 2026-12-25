@@ -203,6 +203,22 @@ namespace Parsek.Tests
         public void OnlyAJump_DropsTheSmoke(double last, double now, float frame, bool jump)
             => Assert.Equal(jump, GhostFireflyFx.IsTimeJump(last, now, frame));
 
+        [Theory]
+        [InlineData(1f, 1f, 10f, 1f)]
+        [InlineData(5f, 1f, 10f, 5f)]
+        [InlineData(100f, 1f, 10f, 10f)]    // smoke still shows for a second
+        [InlineData(100f, 1f, 0.7f, 1f)]    // sparks keep their pace
+        [InlineData(4f, 4f, 10f, 1f)]       // physics warp: Unity's clock runs already
+        [InlineData(1f, 0f, 10f, 1f)]       // paused
+        [InlineData(float.NaN, 1f, 10f, 1f)]
+        public void OnRailsWarp_TheSmokeRunsWithTheGameClock(float warp, float timeScale, float life, float speed)
+            => Assert.Equal(speed, GhostFireflyFx.ParticleSpeed(warp, timeScale, life), 0.001f);
+
+        [Fact]
+        public void TheSmokeGoneLine_ReadsTheSameOnEveryPc()
+            => Assert.Equal("Firefly smoke gone on ghost 'g': secondsAfterFire=1.2 warp=25x",
+                GhostFireflyFx.FormatSmokeGone("g", 1.24f, 25f));
+
         [Fact]
         public void TheLogLine_ReadsTheSameOnEveryPc()
         {

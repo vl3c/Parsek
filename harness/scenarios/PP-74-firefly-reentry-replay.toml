@@ -11,7 +11,8 @@ tier = "operator"
 # really enters at 2.2 km/s with Firefly's own flames on it, and its replay is photographed at the
 # same moments from the same poses: does the ghost flame and smoke as strongly, for as long, and
 # does the trail hold together behind a ghost that moves at Mach 7 while the world shifts under it.
-# The third leg watches the same entry at 100x, the most the atmosphere allows.
+# The third leg watches the same entry under time warp: 25x, the highest step of this install's
+# BetterTimeWarp (5, 25, 125, ...) below the 100x the leg asks for.
 #
 # WHAT DIFFERS FROM FXC-1.
 # - Firefly draws the real ship's fire, so the rig leaves the stock aero FX quality alone
@@ -22,10 +23,9 @@ tier = "operator"
 # - The fall takes about 11.5 s longer with these mods: splash at 393.5 and the recording's end at
 #   397.5 (`2026-12-25_0231`, whose rewind at 395 was refused `recording-active`), so both long
 #   waits end at 410, not 395.
-# - The REAL ship's smoke lies ahead of it as well as behind in `tA` (`2026-12-25_0231`): Firefly
-#   leaves its smoke in the scene's frame, which stock moves under a fast ship without carrying
-#   it (the likely cause, read from FloatingOrigin, not measured). A ghost's smoke travels with
-#   the ghost and stays behind it, so the two trails differ there on purpose.
+# - The smoke that runs past the probe in `m6` and `m375` is its dropped booster's, on both legs.
+#   In `m375` only the real probe has it: Firefly burns every loaded ship, a ghost burns within
+#   2.3 km (`2026-12-25_0256`, booster 2.9 to 4.7 km ahead).
 #
 # REPORT-ONLY pictures, as FXC-1. Gated: the rig finishes both legs, the ghosts use Firefly, their
 # sparks and smoke start, and nothing falls back to the stock-style flames.
@@ -34,9 +34,10 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md): FXC-1's answers hold. Budget 1800 s for the modded boot.
 #
-# AUTHORED 2026-12-24, NOT YET GREEN (one flight, INVALID, the wait above).
+# AUTHORED 2026-12-24, NOT YET GREEN (two flights: `_0231` INVALID, the wait above; `_0256` red on
+# FXC-1's near ghost line, which 25x does not reach).
 # =====================================================================================
-description = "AUTHORED 2026-12-24, NOT YET GREEN (todo FIREFLY-ON-GHOSTS): FXC-1's steep Kerbin entry on an install with Firefly, the real probe against its replay at 8 marks with a picture of the smoke trail from 900 m, then the same entry watched at 100x (pictures report-only)."
+description = "AUTHORED 2026-12-24, NOT YET GREEN (todo FIREFLY-ON-GHOSTS): FXC-1's steep Kerbin entry on an install with Firefly, the real probe against its replay at 8 marks with a picture of the smoke trail from 900 m, then the same entry watched at 25x (pictures report-only)."
 instanceProfile = "modded-bluedog"
 tags = ["screenshots", "ghost-visual", "reentry", "part-parity", "modded-bluedog", "pending-flight"]
 
@@ -78,7 +79,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "410", maxRate = "1" }, expect = "OK", budget = 300 },
-  # ---- the third leg: the same near watch at 100x (FXC-1's NEAR GHOSTS AT WARP) ----
+  # ---- the third leg: the same near watch under time warp ----
   { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
@@ -111,8 +112,9 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] REAL DONE shots=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] GHOST DONE captured=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[FxFlightCompare\\] index written: Screenshots/fxc1-index\\.fxc\\.json",
-  # The third leg: the dropped booster stays drawn beside the watched probe between 50x and 100x.
-  "(?s)nearwarp-start.*?near ghosts at warp: near=1 limit=3 range=[0-9]+m kept drawn warp=[0-9.]+x",
+  # The third leg: under warp the smoke fades with the game clock, not 10 real seconds after the
+  # fire. FXC-1's near ghost rule starts above 50x, which this leg does not reach.
+  "(?s)nearwarp-start.*?Firefly smoke gone on ghost '[^']*': secondsAfterFire=[0-2]\\.[0-9] warp=25x",
 ]
 forbidden = [
   "Firefly is installed but its flames cannot be drawn on ghosts",

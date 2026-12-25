@@ -158,6 +158,28 @@ namespace Parsek
             return moved < -0.001 || moved > gameSeconds * 5.0 + 5.0;
         }
 
+        /// <summary>The shortest a sped-up particle stays on screen, in real seconds.</summary>
+        internal const float MinParticleSecondsOnScreen = 1f;
+
+        /// <summary>
+        /// How fast one particle system runs under time warp. On rails the game clock runs ahead of
+        /// Unity's, which particles live by: smoke that lives 10 s would follow a ghost for 10 real
+        /// seconds, long after the ship has landed. It runs with the warp, up to the point where its
+        /// longest-lived particle still shows for <see cref="MinParticleSecondsOnScreen"/>; sparks,
+        /// shorter than that, keep their pace. Physics warp speeds Unity's clock up by itself.
+        /// </summary>
+        internal static float ParticleSpeed(float warpRate, float timeScale, float longestLife)
+        {
+            float ahead = warpRate / Mathf.Max(timeScale, 1f);
+            float fastest = Mathf.Max(longestLife / MinParticleSecondsOnScreen, 1f);
+            return float.IsNaN(ahead) ? 1f : Mathf.Clamp(ahead, 1f, fastest);
+        }
+
+        internal static string FormatSmokeGone(string ghost, float secondsAfterFire, float warpRate)
+            => string.Format(CultureInfo.InvariantCulture,
+                "Firefly smoke gone on ghost '{0}': secondsAfterFire={1:F1} warp={2:F0}x",
+                ghost, secondsAfterFire, warpRate);
+
         internal static string FormatDraw(int recIdx, float strength, float state, float length,
             float radius, int meshes, int hidden, float particleShare, int particles, string body)
             => string.Format(CultureInfo.InvariantCulture,
