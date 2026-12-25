@@ -28,6 +28,11 @@ namespace Parsek
                 return request.TripRefusal ?? LaunchRefusals.NoDestinationStation;
             if (!request.OriginRead)
                 return LaunchRefusals.StartsAtNoStation;
+            // Round the Sun every window needs a new path (TimeByTour), not a wait until both stand as they did. Two that go
+            // round side by side are one place to a tour, which declines them.
+            if (!request.Settings.FollowsEarlierRules && (IsRoundTheSun(request.StationLock, request.Bodies) || IsRoundTheSun(request.OriginLock, request.Bodies))
+                && TimeByTour(request, new LaunchPlan { CadenceSeconds = request.CadenceSeconds }) == null)
+                return LaunchRefusals.StationRoundTheSun;
             if (request.Settings.CountsFromItsAnchor)
                 return TimeLoopByBothStations(request, launch);
             Mission mission = request.Mission;
@@ -186,6 +191,9 @@ namespace Parsek
                     10.0);
             return refusal;
         }
+
+        private static bool IsRoundTheSun(in StationLockResult station, IBodyInfo bodies)
+            => station.HaveMeeting && !GoesRoundABody(station.Meeting.BodyName, bodies);
 
         /// <summary>
         /// The coast rung 2 changes the laps of. The recorded whole-lap coast

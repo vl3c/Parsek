@@ -71,6 +71,25 @@ namespace Parsek.Tests
             Assert.True(solved > 15000, "solved " + solved);
         }
 
+        // Two orbits round the Sun in one plane, joined where that costs least: almost half a lap apart.
+        // catches: an arc that ends kilometres beside where it was aimed.
+        [Theory]
+        [InlineData(1e-2)]
+        [InlineData(1e-3)]
+        [InlineData(-1e-4)]
+        [InlineData(1e-5)]
+        public void SolveFast_NearHalfALap_EndsWhereItWasAimed(double shortOfHalf)
+        {
+            const double MuSun = 1.1723328e18;
+            var r1 = new Vector3d(16.2616e9, 0.0, 0.0);
+            Vector3d r2 = new Vector3d(System.Math.Cos(System.Math.PI - shortOfHalf), System.Math.Sin(System.Math.PI - shortOfHalf), 0.0) * 11.2616e9;
+            double tof = System.Math.PI * System.Math.Sqrt(System.Math.Pow(13.7616e9, 3.0) / MuSun);
+            Assert.True(UvLambert.SolveFast(MuSun, r1, r2, tof, true, Vector3d.forward, out Vector3d v1, out _));
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1, v1, MuSun, 0.0, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(tof, out Vector3d end, out _);
+            Assert.True((end - r2).magnitude < 20.0, "misses by " + (end - r2).magnitude.ToString("F1", CultureInfo.InvariantCulture) + " m");
+        }
+
         // catches: a fast solve that answers where there is no arc.
         [Fact]
         public void SolveFast_OfNoArc_ReturnsFalse()

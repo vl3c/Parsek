@@ -662,23 +662,24 @@ namespace Parsek
         }
 
         private static void GuideOntoTheStation(
-            LoopStationApproachPlan approach, in StationLockResult read, in LaunchPlanRequest request)
+            LoopStationApproachPlan approach, in StationLockResult read, in LaunchPlanRequest request, double besideFromUT = double.NaN)
         {
             if (approach != null)
                 GuideOntoTheStation(
                     approach, (IStationGeometrySource)request.Bodies, read.Match.PassUT, request.Committed[approach.CarrierIndex],
-                    request.MemberWindowByIndex[approach.CarrierIndex].StartUT, request.Mission.Name);
+                    request.MemberWindowByIndex[approach.CarrierIndex].StartUT, request.Mission.Name, besideFromUT);
         }
 
         private static void GuideOntoTheStation(
-            LoopStationApproachPlan approach, IStationGeometrySource geometry, double passUT, Recording carrier, double windowStartUT, string name)
+            LoopStationApproachPlan approach, IStationGeometrySource geometry, double passUT, Recording carrier, double windowStartUT, string name,
+            double besideFromUT = double.NaN)
         {
-            if (!StationApproachGuide.Guides(approach))
+            if (!StationApproachGuide.Guides(approach, besideFromUT))
                 return;
-            bool besideAtTheEnd = approach.IsTurnedRound;
+            bool besideAtTheEnd = approach.SectionIndex >= 0;
             StationLiveOrbit live = geometry.ReadStationOrbit(approach.StationPid, approach.StationGuid);
             bool guided = live.Found && StationApproachGuide.TryApply(
-                approach, carrier, windowStartUT, live.Elements, passUT, geometry.BodyRotationOf);
+                approach, carrier, windowStartUT, live.Elements, passUT, geometry.BodyRotationOf, besideFromUT);
             if (!SuppressLogging)
                 ParsekLog.InfoRateLimited(LoopStationAnchor.Tag, "guide|" + name + "|" + approach.CarrierRecordingId + "|" + guided,
                     $"MissionLoopUnit: '{name}' was recorded {(besideAtTheEnd ? "with the station beside the ship for its last seconds alone" : "without the station beside the ship")}: " +

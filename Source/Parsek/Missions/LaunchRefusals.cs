@@ -12,6 +12,7 @@ namespace Parsek
         internal const string TripNotRead = "trip-not-read";
         internal const string CopiesOverlap = "copies-overlap";
         internal const string MoreThanTwoStations = "more-than-two-stations-to-meet";
+        internal const string StationRoundTheSun = "station-round-the-sun";
 
         // Both kinds of launch that count from a route's chain base.
         internal const string BaseDeferred = "base-deferred";

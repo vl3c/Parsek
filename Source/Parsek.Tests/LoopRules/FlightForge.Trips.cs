@@ -160,8 +160,12 @@ namespace Parsek.Tests.LoopRules
                 tries.Add((double[])planned.Clone());
                 tries[0][0] = from + 0.5 * lap;
             }
-            else if (nodes[n - 1].Body == common)
+            else if (nodes[n - 1].Body == common && n == 2)
                 tries.Add(new[] { from + 0.5 * lap, from + lap });
+            else if (nodes[n - 1].Body == common)
+                // The last way, half a lap round the common body, is timed by where the pass before it is.
+                tries = Coarse(nodes.GetRange(0, n - 1), common, from + 0.5 * lap, double.NaN, double.NaN)
+                    .Select(t => t.Concat(new[] { t[n - 2] + (t[n - 2] - t[0]) }).ToArray()).ToList();
             else
                 tries = Coarse(nodes, common, from + 0.5 * lap, double.NaN, double.NaN);
 
