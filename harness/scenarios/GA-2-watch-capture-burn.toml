@@ -19,7 +19,7 @@ id = "GA-2-watch-capture-burn"
 # RE-TIMED 2026-12-25: since PR 3646 this loop launches when Minmus lines up, at 285895.03
 # instead of 1077505.70. The steps count from the loop's own launch (`slp.relaunchUt`), and the
 # launch and the turn-back (-250059.4 s, 291.7 deg, read from V7W `2026-12-25_1634`) are pinned
-# to the new clock. The UTs and the 1077471 s / 241.2 deg below are those of the old one.
+# to the new clock (green: `2026-12-25_1757`). The UTs and the 1077471 s / 241.2 deg below are those of the old one.
 #
 # WHY. The 1.0.4 play test (owner, 2026-12-04): a ghost set up for a braking burn coasted
 # engines-behind (the aligned attitude always put the nose along the velocity) and turned

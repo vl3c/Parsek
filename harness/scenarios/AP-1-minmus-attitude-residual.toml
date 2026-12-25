@@ -54,7 +54,7 @@ craft              = []
 kind = "seam"
 # V7M's prelude and its waits, counted from the loop's own launch (`slp.relaunchUt`) since
 # 2026-12-25: PR 3646 launches this loop when Minmus lines up, at 285895.0 instead of 1077505.7,
-# and the fixed times met no ghost (`2026-12-25_1747`, INVALID). `verboseLogging=true` carries the VERBOSE
+# and the fixed times met no ghost (`2026-12-25_1747`, INVALID). Green on them: `2026-12-25_1800`. `verboseLogging=true` carries the VERBOSE
 # AfterUpdate lines (the gate's non-important emits), `ghostRenderTracing=true` the
 # tracer itself.
 steps = [
