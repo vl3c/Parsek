@@ -287,6 +287,31 @@ namespace Parsek.Tests
 
         // On flights with real ships: every row turns with its loop as its recording does, for itself and for
         // every anchor its sections name, and reads the same recorded history.
+        // Lane FFL-29's second further ship, Tracking Station, the frame its marker is placed in: the window turns the low
+        // orbit by 153 degrees, and the faithful check has no seed yet to tell it so.
+        [Fact]
+        public void TheCheckOfADrawnOrbit_KnowsTheOrbitsOfTheShipsOwnWindow()
+        {
+            using (var m = new ReplayLaneModel("jool-tylo-recorded", "6ec68e87b782476f970a71df8c8b4685", 1000.0))
+            {
+                const double RecordedUT = 2676.1;
+                ReplayLaneModel ship = m.FurtherShips[1];
+                int row = ship.Unit.MemberIndices.First(i => ship.Committed[i].RecordingId == "a29bc72cff9b47538e49250ab3c8ae62#ship2");
+                Recording rec = ship.Committed[row];
+                double liveUT = ship.Unit.PhaseAnchorUT + RecordedUT - ship.Unit.SpanStartUT;
+                OrbitSegment recorded = TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, RecordedUT).Value;
+
+                Assert.True(GhostMapPresence.TryGetOwnLegOfTheLaunch(row, rec, liveUT, RecordedUT, out OrbitSegment? own));
+                Assert.Equal(recorded.semiMajorAxis, own.Value.semiMajorAxis, 0);
+                Assert.Equal(152.6, own.Value.longitudeOfAscendingNode - recorded.longitudeOfAscendingNode, 1);
+
+                // Outside a loop the map draws the recorded one, and a wrong draw still shows.
+                GhostMapPresence.NoteMapLoopUnits(null);
+                Assert.False(GhostMapPresence.TryGetOwnLegOfTheLaunch(row, rec, liveUT, RecordedUT, out own));
+                Assert.Null(own);
+            }
+        }
+
         [Theory]
         [InlineData("moho2-landing-stock")]
         [InlineData("duna3-landing-stock")]

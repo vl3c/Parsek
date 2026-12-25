@@ -19,7 +19,12 @@ namespace Parsek.Reaim
         // Missions window each build their own unit of one mission and ask the same instants.
         private readonly Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed), MoonTurnAnswer> moonTurnAnswers
             = new Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed), MoonTurnAnswer>();
-        private const int MaxMoonTurnAnswers = 512;
+        // A launch from the ground of a slow planet asks for 31 hours, a flight may have 20 ships, and each is asked
+        // for the launch under way and the next: with less room every rebuild of the units solves them all again.
+        private const int MaxMoonTurnAnswers = 8192;
+
+        /// <summary>Whole windows worked out for <see cref="SolveMoonTurnAt"/> since the start, the kept answers not counted.</summary>
+        internal int MoonTurnSolves { get; private set; }
 
         /// <summary>
         /// The departure turn window geometry asks for when the ship leaves the planet at
@@ -36,6 +41,7 @@ namespace Parsek.Reaim
             var key = (member.MemberId, member.Digest, departureUT, exitFixed);
             if (moonTurnAnswers.TryGetValue(key, out MoonTurnAnswer known))
                 return known;
+            MoonTurnSolves++;
             ReaimWindowPlanner.ReaimWindowSchedule trial = schedule;
             trial.MoonLaunch = null;
             trial.FirstDepartureUT = departureUT;

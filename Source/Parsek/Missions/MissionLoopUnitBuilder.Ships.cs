@@ -191,7 +191,8 @@ namespace Parsek
             // Windows from the recorded flight's own first one, always the ship's own place between its launches.
             // While that flight still finishes a run on an earlier clock the ship may leave before it.
             long first = (long)ship * plan.Stride;
-            double late = (ShipsLeaveFrom(plan.Mission, recorded, window) - (recorded.PhaseAnchorUT + first * window))
+            double leaveFromUT = ShipsLeaveFrom(plan.Mission, recorded, window);
+            double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
                 / (plan.Windows * window);
             long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
             if (recorded.EarlierRun == null && turns < 0)
@@ -209,7 +210,7 @@ namespace Parsek
             // Half a window before the one wanted, then once more by as many windows as it came out off:
             // the build keeps a day or a moon orbit of room before its first launch.
             double notBeforeUT = recorded.PhaseAnchorUT + (first - 0.5) * window;
-            for (int attempt = 0; attempt < 2; attempt++)
+            for (int attempt = 0; attempt < 4; attempt++)
             {
                 bool ok;
                 int[] members;
@@ -225,9 +226,17 @@ namespace Parsek
                 if (members.Length != recorded.MemberIndices.Length)
                     return "other members " + members.Length.ToString(CultureInfo.InvariantCulture);
                 double off = Math.Round((unit.PhaseAnchorUT - recorded.PhaseAnchorUT) / window) - first;
-                if (off == 0.0)
+                if (off != 0.0)
+                {
+                    notBeforeUT -= off * window;
+                    continue;
+                }
+                // A window's own path may leave some days before its even step, and so before the ships may.
+                if (!(unit.Launches.LaunchUT(0) < leaveFromUT))
                     return null;
-                notBeforeUT -= off * window;
+                first += plan.Windows;
+                firstLaunch += plan.Ships;
+                notBeforeUT += plan.Windows * window;
             }
             return "not at its window";
         }

@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-28-kerbin-eeloo-five-ships"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN TO EELOO LEAVES AT EVERY WINDOW: FIVE SHIPS UNDER WAY AT ONCE, EACH FLIES CLEAN.
-# AUTHORED 2026-12-24, not flown yet.
+# AUTHORED 2026-12-24, green on its first flight (2026-12-25_0102).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a trip from one planet to another sends one ship at every transfer window, also
 # while earlier ships are still under way, at most 20 of one flight at once. Design: docs/dev/plans/plan-ships-at-every-window.md.
@@ -35,7 +35,7 @@ id = "FFL-28-kerbin-eeloo-five-ships"
 tier = "operator"
 description = "Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded), which now leaves at every window: five ships are under way at once, each crosses the edges without a step, one is watched, and a save and an F9 keep them."
 instanceProfile = "stock-minimal"
-tags = ["FFL-28", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "far-watch", "quickload", "kerbin", "eeloo", "map-render", "pending-flight"]
+tags = ["FFL-28", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "far-watch", "quickload", "kerbin", "eeloo", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eeloo-orbit-recorded"

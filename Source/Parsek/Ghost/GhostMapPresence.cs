@@ -711,6 +711,22 @@ namespace Parsek
             mapLoopUnits = loopUnits;
         }
 
+        /// <summary>
+        /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
+        /// ones (a window of a re-aimed loop turns its launch orbits), read from the units the scene seeds its conics
+        /// with. <paramref name="leg"/> is the one that covers recorded time <paramref name="recordedUT"/>, null for none.
+        /// </summary>
+        internal static bool TryGetOwnLegOfTheLaunch(
+            int index, Recording rec, double liveUT, double recordedUT, out OrbitSegment? leg)
+        {
+            leg = null;
+            List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(index, rec, liveUT, mapLoopUnits);
+            if (drawn == null || ReferenceEquals(drawn, rec.OrbitSegments))
+                return false;
+            leg = TrajectoryMath.FindOrbitSegment(drawn, recordedUT);
+            return true;
+        }
+
         /// <summary>The exact UT a ghost's OrbitDriver was propagated at by the icon-drive Prefix,
         /// plus the frame it was recorded on. See <see cref="ghostIconDrivePropagation"/>.</summary>
         internal struct IconDrivePropagation

@@ -379,6 +379,9 @@ namespace Parsek.Reaim
             long even = (long)(elapsedSeconds / CadenceSeconds);
             for (long k = even + 1; k >= Math.Max(0L, even - 1); k--)
             {
+                // No window leaves earlier than this, and working one out can take a third of a second (GroundLaunch).
+                if (k * CadenceSeconds - SpreadSeconds > elapsedSeconds)
+                    continue;
                 if (k * CadenceSeconds + LaunchOffsetSeconds(k) <= elapsedSeconds)
                 {
                     window = k;

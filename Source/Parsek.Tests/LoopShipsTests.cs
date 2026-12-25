@@ -222,6 +222,12 @@ namespace Parsek.Tests
             {
                 LoopFlight f = ForgedFlights.Play(world, "moho-eeloo-landing", false);
                 Assert.Equal(19, f.Ships);
+                // Moho turns slowly, so each launch is asked for 31 hours: a build after the first asks none again.
+                int solved = Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves;
+                GhostPlaybackLogic.LoopUnitSet again = MissionLoopUnitBuilder.Build(
+                    new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, f.World.Bodies);
+                Assert.Equal(18, again.Ships.Rows.Count / f.Unit.MemberIndices.Length);
+                Assert.Equal(solved, Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves);
             }
         }
 
@@ -326,6 +332,48 @@ namespace Parsek.Tests
                         }
                         Assert.InRange(ships.NextLaunchUT(fromUT), fromUT, fromUT + 2.1 * window);
                     }
+                }
+            }
+        }
+
+        // A window's own path may leave up to a fifth of a window before its even step.
+        // catches: such a ship leaving weeks before the hand-over and so being found in the middle of its flight.
+        [Theory]
+        [InlineData("kerbin-jool-orbit", 60, 0.083)]
+        [InlineData("kerbin-eeloo-orbit", 12, 0.42)]
+        public void LoopThatRanBefore_NoShipLeavesEarlyOnItsWindowsOwnPath(string flight, int dates, double step)
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = ForgedFlights.Play(world, flight, false);
+                RecordingTree tree = f.Trees.Single();
+                GhostPlaybackLogic.LoopUnitSet On(double fromUT)
+                {
+                    Mission m = Loop(tree, 1.0, fromUT);
+                    world.BuildUT = m.LoopTrueWindowsFromUT;
+                    return MissionLoopUnitBuilder.Build(
+                        new[] { m }, f.Trees, f.Committed.ToList(), 30.0, world.Bodies, TransitedBodyRotationMode.Loose);
+                }
+                GhostPlaybackLogic.LoopUnit first = On(1.0).UnitsByOwner.Values.First(u => u.OwnerIndex < f.Committed.Count);
+                Assert.NotNull(first.PathClock);
+                double window = first.ReaimSchedule.Value.SynodicPeriodSeconds;
+                for (int at = 0; at < dates; at++)
+                {
+                    double fromUT = first.SpanEndUT + (at + 0.37) * step * window;
+                    string row = flight + " from=" + fromUT.ToString("F0", IC);
+                    Assert.True(On(fromUT).Ships.TryGet(first.OwnerIndex, out GhostPlaybackLogic.FlightShips ships), row);
+                    for (int s = 1; s < ships.Count; s++)
+                        Assert.True(ships[s].Launches.LaunchUT(0) >= fromUT, row + " ship " + s + " leaves at " +
+                            ships[s].Launches.LaunchUT(0).ToString("F0", IC));
+                    // Every launch still belongs to one ship, and the ships still take turns in time.
+                    double lastUT = double.NegativeInfinity;
+                    for (long launch = 0; launch < 4 * ships.Count; launch++)
+                        if (ships.TryGetShip(launch, out int ship, out long cycle))
+                        {
+                            double ut = ships[ship].Launches.LaunchUT(cycle);
+                            Assert.True(ut > lastUT + 0.4 * window, row + " launch " + launch);
+                            lastUT = ut;
+                        }
                 }
             }
         }

@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-29-kerbin-jool-tylo-ships-at-ksc-and-ts"
 # =====================================================================================
 # THE SHIPS OF A LOOPED FLIGHT TO JOOL THAT LEAVES AT EVERY WINDOW, SEEN FROM THE SPACE CENTER AND THE TRACKING STATION.
-# AUTHORED 2026-12-24, not flown yet.
+# AUTHORED 2026-12-24. First flight 2026-12-25_0112 red on one false alarm of the faithful map check, fixed since; flies again.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a trip from one planet to another (or its moon) sends one ship at every
 # transfer window, also while earlier ships are under way. Design: docs/dev/plans/plan-ships-at-every-window.md.
