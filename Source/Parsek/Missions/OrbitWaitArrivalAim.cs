@@ -244,6 +244,10 @@ namespace Parsek
         internal double WaitSeconds(double arrivalShiftSeconds, double pathDeg)
             => pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).WaitSeconds;
 
+        /// <summary>The window waits for the moon alone (<see cref="OrElse"/>), so the station there is not in its place.</summary>
+        internal bool MissesThePlace(double arrivalShiftSeconds, double pathDeg)
+            => MeetsAPlace && pathDeg != 0.0 && For(arrivalShiftSeconds, pathDeg) is Answer a && !(a.Found && ReferenceEquals(a.Moon, moon));
+
         /// <summary>The most any window waits (<see cref="For"/>).</summary>
         internal double LongestWaitSeconds => Math.Max(searchedSeconds, alone?.LongestWaitSeconds ?? 0.0);
 
@@ -477,6 +481,8 @@ namespace Parsek
 
             public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
                 => owner.TrajectoryOf(recorded, shift, pathDeg);
+
+            public bool MissesTheStation(double pathDeg) => owner.MissesThePlace(shift, pathDeg);
 
             public string Describe(double pathDeg) => owner.Describe(shift, pathDeg);
         }

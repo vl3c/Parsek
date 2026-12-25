@@ -1164,6 +1164,8 @@ namespace Parsek
                 secondWait: docked == null ? null : new GhostPlaybackLogic.SecondWaitAtTarget(
                     docked.LeaveUT, docked.ShipRecordingId, docked.StayOrbit, docked.ReadShare,
                     window => docked.WaitSeconds(
+                        plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg),
+                    window => docked.MissesThePlace(
                         plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg)));
         }
 

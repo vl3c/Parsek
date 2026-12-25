@@ -598,7 +598,7 @@ namespace Parsek
                 if (launch.Reaim?.NextStation != null && (read.HaveMeeting || ReadNextStationThere(request, out read, out _, out _, out _) != null))
                 {
                     LoopStationApproachPlan next = LaterApproach(
-                        read, 2, approaches, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                        read, GhostPlaybackLogic.SecondWaitAtTarget.NextStationDock, approaches, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                     GuideOntoTheStation(next, read, request);
                     if (approaches == null)
                         approaches = next;

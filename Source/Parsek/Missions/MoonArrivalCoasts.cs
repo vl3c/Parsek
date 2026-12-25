@@ -77,6 +77,8 @@ namespace Parsek
             return 0.0;
         }
 
+        public bool MissesTheStation(double pathDeg) => false;
+
         public abstract string Describe(double pathDeg);
 
         /// <summary>Every coast on a path turned by <paramref name="pathDeg"/>, in the order of

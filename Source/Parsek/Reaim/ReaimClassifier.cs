@@ -119,11 +119,12 @@ namespace Parsek.Reaim
         internal HashSet<string> ArrivalStationRecordings;
         internal bool ArrivalStationAsRecorded;
 
-        /// <summary>A stretch flown beside that station while the real one stands where the window needs it.</summary>
-        internal bool IsBesideTheArrivalStation(TrackSection section)
+        /// <summary>A stretch flown beside that station while the real one stands where the window needs it;
+        /// <paramref name="missesTheNext"/> for a window that finds <see cref="NextStation"/> elsewhere.</summary>
+        internal bool IsBesideTheArrivalStation(TrackSection section, bool missesTheNext)
             => ArrivalStationPid != 0 && !ArrivalStationAsRecorded && (section.anchorVesselId == ArrivalStationPid
                 || (section.anchorRecordingId != null && ArrivalStationRecordings.Contains(section.anchorRecordingId)))
-                || NextStation != null && !NextStation.AsRecorded && NextStation.IsBeside(section);
+                || !missesTheNext && NextStation != null && !NextStation.AsRecorded && NextStation.IsBeside(section);
 
         // The station round the same target the flight goes on to from that one, and that every launch waits for docked
         // there; null for none.

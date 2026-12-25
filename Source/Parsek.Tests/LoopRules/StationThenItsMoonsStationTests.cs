@@ -100,6 +100,8 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData(14700000.0, 211025.19984870459, 1.3682699280643229, 2656.97160535351, 76038.975017629084, 5094.790243047657, 1287238.5045919747)]
         [InlineData(10800000.0, 950852.46038197191, 1.2673502952639712, 2901.7911070779855, 25055.34406614273, 2479.9595116264932, 775538.55128378537)]
+        // Launch 25 waits for the moon alone. It was drawn docked with the station there all the same, and jumped 644 km off it.
+        [InlineData(15400000.0, 1011888.1725319141, 0.9921115229800862, 6884.9981779721556, 197175.76414028919, 6677.7959971492164, 1983858.1574539924)]
         public void EveryLaunchWaits_ThoughNoPassIsWithinTheLimits(
             double fromUT, double height, double tilt, double stay, double moonHeight, double moonStay, double after)
         {
@@ -115,6 +117,10 @@ namespace Parsek.Tests.LoopRules
             AuditResult audit = RuleAudit.Run(l, launches);
             foreach (AuditRow r in audit.Of(LoopEventKind.Edge).Where(r => r.Event.Name.EndsWith("Ike")))
                 Assert.True(r.SphereFraction < 0.001, r.Event.Name + " of launch " + r.Launch + " by " + r.SphereFraction.ToString("F4", IC));
+            Assert.All(audit.Launches, a => Assert.True(a.WorstJumpMeters < 20000.0,
+                "launch " + a.Cycle + " jumps " + a.WorstJumpMeters.ToString("F0", IC) + " m at " + a.WorstJumpReplayUT.ToString("F1", IC)));
+            if (fromUT == 15400000.0)
+                Assert.Equal(new[] { 25 }, Enumerable.Range(0, launches).Where(i => l.Unit.ArrivalTurnSource.SecondWait.MissesTheNextStation(i)));
         }
     }
 }

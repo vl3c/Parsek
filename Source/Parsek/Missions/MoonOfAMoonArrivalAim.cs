@@ -115,6 +115,8 @@ namespace Parsek
             public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
                 => inner.TrajectoryOf(outer.TrajectoryOf(recorded, pathDeg), pathDeg);
 
+            public bool MissesTheStation(double pathDeg) => false;
+
             public string Describe(double pathDeg) => outer.Describe(pathDeg) + ", " + inner.Describe(pathDeg);
         }
     }
