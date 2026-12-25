@@ -71,10 +71,14 @@ function oldGround({ day, due, fits, lap = 0, lo = 0, hi = 0 }) {
 // turn: the path can be turned at the start (a ground start straight to the other planet, on a planet whose day is at most 100,000 s).
 // slow: such a start on a planet with a longer day (Moho) leaves at the hour that suits it best, up to 0.3 of that day beside W, and
 // waits nowhere. The hour is the game's own choice, so W stands for it here.
-// Any other start, and a flight with no room for that day in its window, keeps windows rounded to whole days, which drift; but
-// none that flies only every second window or fewer. lands: a landing that has no room for its wait there does that.
+// Any other start, and a flight with no room for that day in its window, leaves on whole days; but none that flies only every second
+// window or fewer. lands: a landing that has no room for its wait there does that.
+// Each window flies its own path (G7). On the round orbits of this page that is always the recorded one; on the real ones the ship leaves up to a
+// fifth of the time between two windows before or after it and takes up to 20% longer or shorter. Here it only means that a ship on whole days leaves
+// on the one nearest to its window. Without some days of room for that, and from a moon (moon), the
+// spacing itself is rounded, and drifts.
 // year: the launch planet's, target: the day of the planet it goes to, first: when the first launch may be.
-function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn, slow, target = 0, lands }) {
+function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn, slow, target = 0, lands, moon }) {
   const spread = slow ? 0.6 * day : 0;
   if (slow) day = 0;
   let k = Math.max(1, Math.ceil((span + spread + (slow ? target : 0)) / syn - 1e-9)),
@@ -88,16 +92,19 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
     }
   }
   const whole = (t) => (day ? Math.round(t / day) * day : t),
-    P = exact ? k * syn : whole(syn),
+    drifts = !exact && (moon || k * syn - need < 3 * day),
+    P = drifts ? whole(syn) : k * syn,
     early = (W) => {
       const a = !day || !(turn || k > 1) ? 0 : mod(turn ? W - (W / year) * day : W, day);
       return day - a < 1 ? 0 : a;
     },
     j = Math.max(1, Math.ceil((first + 1.5 * day) / syn - 1e-9)) * syn;
-  let W = k > 1 ? j : whole(j);
-  W += Math.max(0, Math.floor((due - W) / P)) * P;
-  while (W - early(W) < due - 1) W += P;
-  return { L: W - early(W), W, exact };
+  const W0 = k > 1 ? j : whole(j),
+    at = (n) => (exact || drifts ? W0 + n * P : whole(j + n * P));
+  let n = Math.max(0, Math.floor((due - W0) / P) - 1);
+  while (at(n) - early(at(n)) < due - 1) n++;
+  const W = at(n);
+  return { L: W - early(W), W, exact, drifts };
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
@@ -119,6 +126,18 @@ const oldLeavesStation = (R) => {
   const l0 = R.legs[0];
   return R.cr == 0 && !l0.X.g && l0.c.anc == "Sun" && l0.X.b == l0.c.k1;
 };
+// a dock at a station round one moon of another planet, with no ground of that moon and nothing else there on the way: each
+// launch takes a turn of its path that has the moon and the station in place
+const oldMeetsMoonStation = ({ c, Y }, R) =>
+  c.anc == "Sun" && c.m2 == Y.b && !Y.g && c.C2.length == 1 && 2 * Y.o.T <= O[Y.b].T &&
+  R.P.every((p) => !up(p.b).includes(c.k2) || (!p.g && p.b == Y.b));
+// The wait for it: the shortest that has the station in place, where the path is turned by less than a quarter round. The turn
+// is the share of the moon's lap by which the moon is not where it was.
+const oldStation = (shift, T, Tm) => {
+  let h = mod(-shift, T);
+  while (Math.abs(near(shift + h, Tm)) > Tm / 4) h += T;
+  return h;
+};
 // what oldPlanet needs to know of a route whose first trip to another body goes to another planet
 function planetTrip(R) {
   const l0 = R.legs[0],
@@ -133,6 +152,7 @@ function planetTrip(R) {
     first,
     day,
     year: k1 ? O[k1].T : Infinity,
+    moon: !!F.c.m1,
     turn: A || (F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5),
     slow: F === l0 && l0.X.g && l0.X.b == k1 && day > 1e5,
     // no wait there, no room for one
@@ -289,7 +309,7 @@ function runsOld(R, N = 12) {
         L = a ? (W + a < due - 1 ? W + a + T : W + a) : at;
         out = a ? 0 : W - L;
         // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
-        hold = c.m2 ? oldMoons(W, c.C2) : c.k2 && !(Y.g && locked(Y.b)) && !oldTurnsIn(F) ? oldHold(W, oldLandsToo(F, R) ? 1 / Math.abs(1 / Y.o.T - 1 / rot(c.k2)) : Y.o.T, Y.g && O[c.k2].T) : 0;
+        hold = oldMeetsMoonStation(F, R) ? oldStation(W, Y.o.T, O[c.m2].T) : c.m2 ? oldMoons(W, c.C2) : c.k2 && !(Y.g && locked(Y.b)) && !oldTurnsIn(F) ? oldHold(W, oldLandsToo(F, R) ? 1 / Math.abs(1 / Y.o.T - 1 / rot(c.k2)) : Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
@@ -411,7 +431,7 @@ function runsOld(R, N = 12) {
       // down to the launch body after changed laps: round its last orbit until its place is under it again, less than a lap
       const down = X.g && tl && l !== tl && l.kind == "same" && !l.X.g && l.Y.g && l.Y.b == X.b && !!ex;
       if (down) lab(r, mod(ex / X.o.T, 1) / (1 / l.c.Tt - 1 / X.o.T), l.c.Tt);
-      const later = l === F && hold > 1 && (oldComesLater(F) || oldMeetsMoon(F, R) || oldMeetsStation(F, R));
+      const later = l === F && hold > 1 && (oldComesLater(F) || oldMeetsMoon(F, R) || oldMeetsStation(F, R) || oldMeetsMoonStation(F, R));
       if (later) sh += hold;
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
       if (l === F && hold > 1 && !later) {
@@ -470,11 +490,11 @@ function lost(l, F, sh) {
 // not worked out. st: how much of the ideal rule is built.
 const GAME = {
   "ground-to-station": {
-    old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
+    old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps. The last coast is bent a little, so that the ship reaches the station where it is.",
     st: "Built, for looped missions too. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
-    old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+    old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel. The last coast is bent a little, so that the ship reaches the next one where it is.",
     st: "Built for the first two trips of a route round one body. A looped mission that starts at the first station waits until both line up, and never circles.",
   },
   "next-station": {
@@ -500,11 +520,11 @@ const GAME = {
     st: "Not built.",
   },
   "planet-to-planet": {
-    old: "A new path for every launch window. Waits far out from the target until the place there fits.",
-    st: "The launch windows are built, and the arrival at a station or a landing place without a wait. Waiting in a flown orbit is not.",
+    old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits.",
+    st: "The launch windows and the flight time are built, and the arrival at a station or a landing place without a wait. Waiting in a flown orbit is not.",
   },
   "station-to-planet": {
-    old: "A new path for every launch window. Waits far out from the target until the place there fits.",
+    old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits.",
     st: "Built, without circling at either end. After a trip up to the station it is not timed yet.",
   },
   "moon-to-planet": {
@@ -512,15 +532,15 @@ const GAME = {
     st: "Built.",
   },
   "planet-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet. Arrives when the moon is in place, and one burn on the way meets a moon on a tilted or stretched orbit. Down to Gilly the landing place is in place too. A few launches, and a flight with a stop at a station, wait far out until the moon is in place. A station round that moon is not timed.",
-    st: "Built without the station, and without the wait in an orbit round the planet on the way.",
+    old: "A new path for every launch window, aimed at the planet, the cheapest one within 20% of the recorded flight time. Arrives when the moon is in place, and one burn on the way meets a moon on a tilted or stretched orbit. Down to Gilly the landing place is in place too. A station round that moon is in place at the dock too, unless the flight also lands on that moon. A few launches, and a flight with a stop at a station of the planet itself, wait far out until the moon is in place.",
+    st: "Built, without the wait in an orbit round the planet on the way.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
     st: "Built.",
   },
   "moon-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet. Leaves when the moon it starts from is back in its place. Waits far out until the other moon is back at its recorded place.",
+    old: "A new path for every launch window, aimed at the planet, the cheapest one within 20% of the recorded flight time. Leaves when the moon it starts from is back in its place. Waits far out until the other moon is back at its recorded place.",
     st: "Not built.",
   },
   "to-sun-orbit": {
@@ -534,7 +554,7 @@ const GAME = {
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    st: "Built for looped missions, without the waits in an orbit. Not built for routes.",
+    st: "Built for looped missions. A moon passed on the way is not always met. Not built for routes.",
   },
   "moons-of-jool": {
     old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",
@@ -563,11 +583,14 @@ function today(R, l, i, text) {
     if (l === F && oldMeetsMoon(l, R)) text = text.replace(/ Waits far out .*$/, l.c.C2[1] ? ` Arrives up to one lap of ${the(l.c.C2[1].m)} later, when both moons are in place, with no wait.` : " Arrives up to one lap of the moon later, when the moon is in place, with no wait.");
     if (l === F && oldMeetsStation(l, R)) text = text.replace(/ Waits far out .*$/, oldLandsToo(l, R) ? " Arrives up to 24 hours later, when the real station and the landing place are both in place, with no wait." : " Arrives up to one lap of the station later, when the real one is in place, with no wait.");
     if (l === F && oldLeavesStation(R)) return text + " Leaves the station less than one of its laps from the window.";
+    if (l === F && oldMeetsMoonStation(l, R)) text = text.replace(/ Waits far out .*$/, " Arrives up to one lap of the moon later, when the moon and the station are in place, with no wait.");
     if (l === F) {
       const p = l.c.turn && l.c.anc == "Sun" && l.c.k1 ? planetTrip(R) : null,
         days =
           p && !oldPlanet({ ...p, due: 0 }).exact
-            ? ` The windows are rounded to whole days of ${the(l.c.k1)}, so they drift.`
+            ? oldPlanet({ ...p, due: 0 }).drifts
+              ? ` The windows are rounded to whole days of ${the(l.c.k1)}, so they drift.`
+              : ` The ship leaves on the whole day of ${the(l.c.k1)} nearest to its window.`
             : p && p.turn
               ? ` The ship leaves up to one day of ${the(l.c.k1)} early and waits far out from there for the window.`
               : p && p.slow

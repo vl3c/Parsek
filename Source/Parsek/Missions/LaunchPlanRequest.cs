@@ -46,6 +46,9 @@ namespace Parsek
         /// <summary>No launch before this: the later of the switch-on and the end of the flight
         /// itself.</summary>
         public double ReferenceUT;
+        /// <summary>The same, also where <see cref="ReferenceUT"/> stands a transfer window earlier because a
+        /// window that began before it is still open (<see cref="UnitTiming.WindowBeforeSeconds"/>).</summary>
+        public double LaunchNotBeforeUT;
 
         public IBodyInfo Bodies;
         public TransitedBodyRotationMode RotationMode;

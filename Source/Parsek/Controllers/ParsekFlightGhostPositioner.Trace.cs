@@ -440,7 +440,7 @@ namespace Parsek
             if (hasSection && ParsekFlight.TryGetAbsoluteSectionPlaybackFrames(section, out List<TrajectoryPoint> sectionFrames))
             {
                 if (ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                        sections, sectionIdx, out List<TrajectoryPoint> bridged, out _))
+                        sections, sectionIdx, out List<TrajectoryPoint> bridged, out _, playbackUT))
                     sectionFrames = bridged;
                 return TryResolveSurfaceAttitudeForTrace(
                     sectionFrames, playbackUT, shiftSeconds, turnBack, "surface", out expected, out rotRef);

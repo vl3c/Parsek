@@ -15,6 +15,7 @@ namespace Parsek.Tests.LoopRules
     {
         private const int Instants = 60;
         private const double OffMetres = 1000.0;
+        private const double StepMetres = 200.0;
 
         private static IEnumerable<MatrixRow> AllRows
             => SituationMatrixTests.AllRows.Concat(ForgedMatrixTests.AllRows).Concat(OuterPlanetsMatrixTests.AllRows)
@@ -75,11 +76,13 @@ namespace Parsek.Tests.LoopRules
                     }
                 }
                 Assert.True(both > 0 || beside > 0, "nothing compared");
+                AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
                 Assert.True(worst < OffMetres, FormattableString.Invariant($"{worst:G6} m off: {where}"));
             }
         }
 
-        // Recorded instants of every member's sections, their ends included, evenly thinned.
+        // Recorded instants of every member's sections, their ends included, evenly thinned, and all between a
+        // section's last sample and the next piece, where the ship is drawn on samples it borrows.
         private static List<double> Recorded(LoopFlight f)
         {
             var uts = new SortedSet<double>();
@@ -88,7 +91,87 @@ namespace Parsek.Tests.LoopRules
                     foreach (double at in new[] { 0.001, 0.3, 0.6, 0.999 })
                         uts.Add(s.startUT + at * (s.endUT - s.startUT));
             List<double> all = uts.ToList();
-            return all.Count <= Instants ? all : Enumerable.Range(0, Instants).Select(k => all[(int)((k + 0.5) * all.Count / Instants)]).ToList();
+            IEnumerable<double> some = all.Count <= Instants
+                ? all : Enumerable.Range(0, Instants).Select(k => all[(int)((k + 0.5) * all.Count / Instants)]);
+            return some.Concat(PastTheLastSample(f)).OrderBy(ut => ut).ToList();
+        }
+
+        private static IEnumerable<double> PastTheLastSample(LoopFlight f)
+        {
+            foreach (Tail t in Tails(f))
+            {
+                if (t.EndUT - t.Last.ut > 0.1)
+                    yield return t.Last.ut + 0.95 * (t.EndUT - t.Last.ut);
+                if (t.NextUT - t.EndUT > 0.1)
+                    yield return 0.5 * (t.EndUT + t.NextUT);
+            }
+        }
+
+        private struct Tail
+        {
+            public int Member;
+            public TrajectoryPoint Last;
+            public double EndUT, NextUT;
+        }
+
+        // Each body-fixed section of the unit that ends later than its last sample, or before the next piece begins.
+        private static IEnumerable<Tail> Tails(LoopFlight f)
+        {
+            foreach (int i in f.Unit.MemberIndices)
+            {
+                List<TrackSection> sections = f.Committed[i].TrackSections;
+                for (int k = 0; sections != null && k + 1 < sections.Count; k++)
+                {
+                    TrackSection s = sections[k];
+                    if (s.referenceFrame != ReferenceFrame.Absolute || s.frames == null || s.frames.Count == 0
+                        || sections[k + 1].startUT - s.frames[s.frames.Count - 1].ut >= UnrecordedCoastBridge.MinHoleSeconds)
+                        continue;
+                    var tail = new Tail
+                    {
+                        Member = i, Last = s.frames[s.frames.Count - 1], EndUT = s.endUT, NextUT = sections[k + 1].startUT,
+                    };
+                    if (tail.NextUT - tail.Last.ut > 0.1)
+                        yield return tail;
+                }
+            }
+        }
+
+        // The marker has no place in some of these stretches, so the ship is held to the speed it comes in with, by half
+        // of it for a burn.
+        // catches: the next orbit's place taken into a section whose samples are not turned with it, 2,500 km off.
+        private static void AssertNoShipStandsStillOrLeaps(LoopWorld world, LoopFlight f, ReplayProbe probe, LaunchTable.Launch launch)
+        {
+            foreach (Tail tail in Tails(f))
+            {
+                double before = double.NaN, beforeLive = 0.0, speed = double.NaN;
+                Vector3d at = Vector3d.zero;
+                foreach (double ut in new[] { tail.Last.ut - 0.1, tail.Last.ut, 0.5 * (tail.Last.ut + tail.NextUT), tail.NextUT - 0.01, tail.NextUT + 0.02 })
+                {
+                    double live = LiveAt(probe.Unit, ut, launch.UT + 1e-3, launch.EndUT - 1e-3);
+                    var shown = new List<ProbeGhost>();
+                    probe.Member(tail.Member, live, shown);
+                    ProbeGhost g = shown.FirstOrDefault(x => x.Placed && !x.NextCopy && Math.Abs(x.ReplayUT - ut) < 1e-3);
+                    if (!g.Placed || g.Body != tail.Last.bodyName || g.Beside != 0u || g.Approach != StationApproachStretch.None)
+                    {
+                        before = double.NaN;
+                        continue;
+                    }
+                    Vector3d now = g.Pos - world.BodyPos(g.Body, live);
+                    double seconds = g.ReplayUT - before;
+                    if (!double.IsNaN(before) && Math.Abs(live - beforeLive - seconds) < 1e-3)
+                    {
+                        double step = (now - at).magnitude;
+                        if (double.IsNaN(speed))
+                            speed = step / seconds;
+                        double off = Math.Abs(step - speed * seconds);
+                        Assert.True(off < StepMetres + 0.5 * speed * seconds, FormattableString.Invariant(
+                            $"{off:G6} m off its own speed: member {tail.Member} replay {before:R} to {g.ReplayUT:R}, launch {g.Cycle}"));
+                    }
+                    before = g.ReplayUT;
+                    beforeLive = live;
+                    at = now;
+                }
+            }
         }
 
         /// <summary>The live time at which the launch replays <paramref name="ut"/>.</summary>

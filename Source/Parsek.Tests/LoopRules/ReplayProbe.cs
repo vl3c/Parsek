@@ -152,13 +152,8 @@ namespace Parsek.Tests.LoopRules
                 Overlapping(i, live, start, end, shown);
                 return;
             }
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, start, end,
-                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, live, start, end, out double loopUT, out long cycle, out _);
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved)
                 return;
 
@@ -190,13 +185,8 @@ namespace Parsek.Tests.LoopRules
             int parent = rec.LoopSyncParentIdx;
             if (!unit.MemberIndices.Contains(parent))
                 return;
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, rec.StartUT, rec.EndUT,
-                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, live, rec.StartUT, rec.EndUT, out double loopUT, out long cycle, out _);
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
                 return;
             shown.Add(Place(i, live, loopUT, cycle, GhostPlaybackLogic.PrimaryCopyCycle,
@@ -359,7 +349,7 @@ namespace Parsek.Tests.LoopRules
         private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
-            int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
+            int s = rec.TrackSections == null ? -1 : GhostPlaybackEngine.DrawnSectionIndex(rec, g.ReplayUT, false);
             if (s < 0 || rec.TrackSections[s].referenceFrame != ReferenceFrame.Relative
                 || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples

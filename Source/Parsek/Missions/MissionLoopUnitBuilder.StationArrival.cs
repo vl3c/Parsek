@@ -200,7 +200,7 @@ namespace Parsek
             hold.AlignPeriodSeconds = both.PeriodSeconds;
             clock.DegreesOf = both.ClockDegrees;
             clock.PathDegreesOf = both.PathDegrees;
-            clock.GroundDaySeconds = daySeconds;
+            clock.Place.PeriodSeconds = daySeconds;
             return null;
         }
 

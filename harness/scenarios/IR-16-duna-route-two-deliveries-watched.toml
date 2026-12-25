@@ -1,13 +1,18 @@
 schema = 1
 id = "IR-16-duna-route-two-deliveries-watched"
+# 2026-12-25 RE-TIMED FOR THE WAY IN TURNED TO THE STATION, RE-FLIGHT OWED (docs/dev/route-and-loop-rules.md,
+# section 9): the ship docks when the station stands over its turned way in, without a wait. The docks moved
+# from 109892808.48 and 129117599.63, where `2026-12-24_2258` was green on the windows' own paths (G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. The route's first two
+# docks at Duna stood at UT 111640952.17 and 131287213.58 on the even clock and are now at 109893973.72
+# and 129119258.26; the Mun route's two turns moved with them. The cargo and the counts are checked as before. Every stop stands at the same moment of the flight as before. UTs, run
+# ids and readings named below are the even clock's and are history.
 tier = "operator"
 # =====================================================================================
 # IR-16: A SUPPLY ROUTE FROM KERBIN TO A STATION ROUND DUNA DELIVERS TWICE, AND THE FIRST DOCK IS
 # WATCHED FROM THE STATION (todo ROUTES-FINISH-1-0-6 B7, plan T5.7a).
 #
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0753` PASS (main 2c8b7fb490, first flight).
-# Its docks moved when the way in was first turned to the station (docks before: 111640952.17 and
-# 131287213.58), so it is owed a new flight.
 #
 # WHAT IS NEW HERE. No lane pins a delivery to another planet: IR-5's early flights saw this route
 # deliver once, unpinned, V26T and B32 found it waiting and LP-8 only lists it. The game picks its
@@ -19,10 +24,10 @@ tier = "operator"
 # run. Off and on again keeps it on. The Mun station gets IR-5's emptied tanks.
 #
 # THE DRIVE:
-#   1. LoadGame, pause and activate the route, Space Center, warp to 111,641,900.
-#   2. Save, load focused on the station, 10x to 111,642,037, 1x over the dock at 111,642,049.12.
-#   3. Space Center, warp to 131,292,200, past the dock at 131,284,125.54.
-#   4. Warp on to 132,100,000, past the Mun route's second turn and one window more.
+#   1. LoadGame, pause and activate the route, Space Center, warp to 109,893,821.
+#   2. Save, load focused on the station, 10x to 109,893,961, 1x over the dock at 109,893,973.72.
+#   3. Space Center, warp to 129,124,245, past the dock at 129,119,258.26.
+#   4. Warp on to 129,896,400, past the Mun route's second turn and one window more.
 #
 # THE PAIR (todo B8, plan T5.8) rides along at no cost in warp. The save's two routes are linked as a
 # round trip. The Duna route has the lower id, so it goes first (`IsChainSeed`); the Mun route has a
@@ -30,7 +35,7 @@ tier = "operator"
 # between the same two stations, needs a recording this repo does not have.
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
-#   Docks at 111642049.12 and 131284125.54, when the station stands over the turned way in
+#   Docks at 109893973.72 and 129119258.26, when the station stands over the turned way in
 #        (the recorded one was at 72353218.82).
 #   Cargo per run 257.834 LiquidFuel and 315.131 Oxidizer. The station holds 443.825 of 1080 and
 #        542.453 of 1320, so both runs fit whole: 701.660 / 857.584, then 959.494 / 1172.715.
@@ -38,8 +43,8 @@ tier = "operator"
 #        is slightly stretched, 5 to 10 km higher or lower at another place of it: the ship is guided onto
 #        the real one over its last quarter lap (`StationApproachGuide`). The pattern takes any place
 #        within 100 m on each axis of the `[GhostNearVessel]` row, whose reach is 500 m.
-#   The Mun route is held 15 times, flies the window at 112844521.92, is held 21 times, flies the one
-#        at 131689501.87 and is held at 131954254.13: 281.959 LiquidFuel and 344.617 Oxidizer a run,
+#   The Mun route is held 14 times, flies the window at 110640321.40, is held 16 times, flies the one
+#        at 129235939.35 and is held at 129750053.60: 281.959 LiquidFuel and 344.617 Oxidizer a run,
 #        300 / 366 to 863.918 / 1055.233. The count of held windows is not pinned.
 #   Recordings: the fixture's 45.
 #
@@ -56,12 +61,12 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: IR-5's drive. Not folded into LP-8, whose loops and Mun edge own its clock.
-#   2 explicit-UT waits only. 3 one 20 s stretch at 1x, for the dock. 4 44.5 million game s at
+#   2 explicit-UT waits only. 3 one 20 s stretch at 1x, for the dock. 4 42.3 million game s at
 #     100000x (about 450 s wall). 5 no burn. 6 a seam lane; retry once. 7 tight windows:
 #     recordings 45..45, cargo by `expect` reads, the counters exact. 8 tier operator (expected wall
 #     about 11 min). 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "IR-16 a supply route from Kerbin to a station round Duna delivers twice (plan T5.7a, todo ROUTES-FINISH-1-0-6 B7): on interbody-route-recorded the save's own Duna route is switched off and on again, its first dock at UT 111642049.12 is watched from the station with the drawn ship within 100 m of the live one, its second at 131284125.54 is reached from the Space Center; each brings 257.834 LiquidFuel and 315.131 Oxidizer, exact in the tanks, two runs and two deliveries on the books. The save's Mun route is linked to it and flies once after each of its runs."
+description = "RE-TIMED 2026-12-25 for the turned way in, RE-FLIGHT OWED (see the top of this file). IR-16 a supply route from Kerbin to a station round Duna delivers twice (plan T5.7a, todo ROUTES-FINISH-1-0-6 B7): on interbody-route-recorded the save's own Duna route is switched off and on again, its first dock at UT 109893973.72 is watched from the station with the drawn ship within 100 m of the live one, its second at 129119258.26 is reached from the Space Center; each brings 257.834 LiquidFuel and 315.131 Oxidizer, exact in the tanks, two runs and two deliveries on the books. The save's Mun route is linked to it and flies once after each of its runs."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "IR-16", "flown"]
 
@@ -101,8 +106,8 @@ steps = [
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:366", tolerance = "0.01" }, label = "m0o", expect = "OK" },
   { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
   { cmd = "WarpToUT",               args = { ut = "100000000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",               args = { ut = "111630000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",               args = { ut = "111641900", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "109883000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "109893821", maxRate = "1000" }, expect = "OK", budget = 120 },
   # The first dock is watched from the station itself.
   { cmd = "SaveGame",               args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent", focusPid = "1413036399", playerLoad = "true" }, expect = "OK", budget = 300 },
@@ -112,9 +117,9 @@ steps = [
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:443.825304", tolerance = "0.01" }, label = "r1f", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "Oxidizer", expect = "Oxidizer:542.453070", tolerance = "0.01" }, label = "r1o", expect = "OK" },
-  { cmd = "WarpToUT",               args = { ut = "111642037", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "109893961", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting",             args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "WarpToUT",               args = { ut = "111642057", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "109893981", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting",             args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
   { cmd = "MissionMark",            args = { label = "ir16-dock1" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
@@ -124,8 +129,8 @@ steps = [
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:366", tolerance = "0.01" }, label = "m1o", expect = "OK" },
   # The second, from the Space Center.
   { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",               args = { ut = "131280000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",               args = { ut = "131292200", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "129112000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "129124245", maxRate = "1000" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",            args = { label = "ir16-dock2" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:959.493997", tolerance = "0.01" }, label = "r3f", expect = "OK" },
@@ -133,7 +138,7 @@ steps = [
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "LiquidFuel", expect = "LiquidFuel:581.959086", tolerance = "0.01" }, label = "m2f", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:710.616661", tolerance = "0.01" }, label = "m2o", expect = "OK" },
   # The Mun route's second turn, and its next window, which is not its turn.
-  { cmd = "WarpToUT",               args = { ut = "132100000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",               args = { ut = "129896400", maxRate = "100000" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark",            args = { label = "ir16-turns" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:959.493997", tolerance = "0.01" }, label = "r4f", expect = "OK" },
@@ -177,9 +182,9 @@ required = [
   # THE FIRST DELIVERY, on the station the player flies.
   "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=LiquidFuel requested=257\\.83[0-9]* written=257\\.83[0-9]* tankBefore=443\\.82[0-9]* tankAfter=701\\.65[0-9]* capacity=[0-9.]+ path=loaded ",
   "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=Oxidizer requested=315\\.13[0-9]* written=315\\.13[0-9]* tankBefore=542\\.45[0-9]* tankAfter=857\\.58[0-9]* capacity=[0-9.]+ path=loaded ",
-  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?LoopRoute: route 71a983a1 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=1116420(?:4[6-9]|5[0-1])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?LoopRoute: route 71a983a1 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=109893(?:97[1-6])\\.[0-9]+",
   # The drawn ship is at the live station's port in the last three seconds before the dock.
-  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?\\[GhostNearVessel\\] sample ghostRec=36c7688b8e5141f7809e2d4dbe9dc094 vesselPid=1413036399 packed=(?:True|False) ut=1116420(?:4[6-8])\\.[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir16-at-station (?:(?!MISSIONMARK label=ir16-dock1 ).)*?\\[GhostNearVessel\\] sample ghostRec=36c7688b8e5141f7809e2d4dbe9dc094 vesselPid=1413036399 packed=(?:True|False) ut=109893(?:97[0-2])\\.[0-9]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
   "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
   # The Mun route's turn: one run, then it waits again.
   "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?LoopRoute: route 8f644e71 cycle=cycle-[0-9]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=",
@@ -187,7 +192,7 @@ required = [
   # THE SECOND, one Duna window later, on a station nobody has loaded.
   "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=LiquidFuel requested=257\\.83[0-9]* written=257\\.83[0-9]* tankBefore=701\\.65[0-9]* tankAfter=959\\.4[89][0-9]* capacity=[0-9.]+ path=unloaded ",
   "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?Delivery write: route=71a983a16dc04d78bc2a2b90f1d184b0 dest=Depot Station Duna I pid=1413036399 resource=Oxidizer requested=315\\.13[0-9]* written=315\\.13[0-9]* tankBefore=857\\.58[0-9]* tankAfter=1172\\.71[0-9]* capacity=[0-9.]+ path=unloaded ",
-  "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?LoopRoute: route 71a983a1 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=1312841(?:1[5-9]|2[0-9])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ir16-dock1 (?:(?!MISSIONMARK label=ir16-dock2 ).)*?LoopRoute: route 71a983a1 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=129119(?:25[0-9]|26[0-9])(?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=ir16-dock2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
   "(?s)MISSIONMARK label=ir16-dock2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=1 skipped=[0-9]+ cursor=-?[0-9]+ [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
   # And the Mun route's second turn.

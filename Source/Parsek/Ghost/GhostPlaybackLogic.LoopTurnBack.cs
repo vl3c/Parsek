@@ -598,6 +598,43 @@ namespace Parsek
             return turnBack;
         }
 
+        /// <summary>
+        /// When the map reads a piece of <paramref name="index"/>'s path that begins at
+        /// <paramref name="pieceUT"/>, ahead of the head at <paramref name="headUT"/>: at the head, or,
+        /// for a way down that a wait brings back over its place
+        /// (<see cref="LaunchTimings.ExtraSecondsToGroundPiece"/>), at its own start. Before that wait
+        /// ends the head's own shift is not the one the piece is flown with, so the line would stand
+        /// beside its place and jump when the wait is over. Pure.
+        /// </summary>
+        internal static PieceClock ResolvePieceClock(
+            int index, double liveUT, double headUT, double pieceUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
+            double? extra = pieceUT > headUT && units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
+                ? unit.Launches.ExtraSecondsToGroundPiece(liveUT, headUT, clockIndex, pieceUT) : null;
+            return extra.HasValue
+                ? new PieceClock
+                {
+                    LiveUT = liveUT + (pieceUT - headUT) + extra.Value, DrawnUT = pieceUT, ExtraSeconds = extra.Value,
+                }
+                : new PieceClock { LiveUT = liveUT, DrawnUT = headUT };
+        }
+
+        /// <summary>The live and the recorded instant a piece of a drawn path is read at
+        /// (<see cref="ResolvePieceClock"/>), and how much longer than recorded the ship still takes to
+        /// it.</summary>
+        internal struct PieceClock
+        {
+            public double LiveUT;
+            public double DrawnUT;
+            public double ExtraSeconds;
+
+            /// <summary><paramref name="spinSeconds"/>, the planet's turn until the ship is there as
+            /// recorded, with the wait; none stays none. Pure.</summary>
+            internal double Spin(double spinSeconds) => spinSeconds == 0.0 ? 0.0 : spinSeconds + ExtraSeconds;
+        }
+
         /// <summary>The index whose loop unit times <paramref name="index"/>: itself for a unit
         /// member, the member it rides for loop-synced debris. Pure.</summary>
         private static int ResolveKnobClockIndex(

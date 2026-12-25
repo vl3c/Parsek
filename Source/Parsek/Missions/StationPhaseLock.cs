@@ -88,6 +88,9 @@ namespace Parsek
         /// station (the origin's, a middle stop's), logged and ignored instead of making the
         /// state <see cref="StationLockState.MultipleStations"/>.</summary>
         public int IgnoredDockCount;
+        /// <summary>Loops only: docks with bases on the ground left out of the choice, so the one
+        /// station in space is locked.</summary>
+        public int BasesLeftOut;
         /// <summary>Route focus only: true when <see cref="Dock"/> holds the dock the reading
         /// chose by the route's dock UT (lock plan gap 9): the destination's, or on the reading of
         /// a later dock (<see cref="StationOriginLock.ReadDock"/>) that one.</summary>
@@ -153,7 +156,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
             IStationGeometrySource source,
-            StationLockFocus focus = default(StationLockFocus))
+            StationLockFocus focus = default(StationLockFocus),
+            bool leavesOutBases = true)
         {
             var result = new StationLockResult
             {
@@ -204,6 +208,23 @@ namespace Parsek
                     result.State = StationLockState.NoStation;
                     return result;
                 }
+                docks = StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
+                // A base on the ground is no station to choose between: the one in space is the lock's.
+                if (leavesOutBases)
+                {
+                    int bases = docks.RemoveAll(d => StationLoopCancel.IsGroundMeeting(d));
+                    if (bases > 0 && docks.Count == 0 && candidate.Origin == StationMeetingOrigin.DockBranchPoint)
+                    {
+                        // Only bases: the candidate stays the read the log names, and it never matches.
+                        docks.Add(candidate);
+                    }
+                    else if (bases > 0)
+                    {
+                        result.BasesLeftOut = bases;
+                        if (candidate.Origin == StationMeetingOrigin.DockBranchPoint)
+                            candidate = docks[0];
+                    }
+                }
                 result.HaveCandidate = true;
                 result.Candidate = candidate;
 
@@ -212,7 +233,6 @@ namespace Parsek
                 // extraction sees no Dock branch point, so rejecting here would turn a mission that
                 // phase-locks today into a free loop whatever the live stations do; its own
                 // relative-section multi-rendezvous rule has already run.
-                docks = StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
                 for (int i = 0; i < docks.Count; i++)
                 {
                     if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
@@ -226,7 +246,7 @@ namespace Parsek
             }
 
             result.HaveMeeting = StationMeetingDiagnostic.TryReadMeetingPoint(
-                candidate, source.BodyRotationOf, out StationMeetingPoint meeting);
+                candidate, tree, timingWindows, source.BodyRotationOf, out StationMeetingPoint meeting);
             if (!result.HaveMeeting)
             {
                 result.State = StationLockState.NoMeetingPoint;
@@ -799,22 +819,22 @@ namespace Parsek
             byMission.Clear();
         }
 
-        private static bool SameMeeting(in StationMeetingPoint a, in StationMeetingPoint b)
+        internal static bool SameMeeting(in StationMeetingPoint a, in StationMeetingPoint b)
         {
             return a.UT == b.UT
                 && string.Equals(a.BodyName, b.BodyName, StringComparison.Ordinal)
-                && a.Inertial.x == b.Inertial.x && a.Inertial.y == b.Inertial.y && a.Inertial.z == b.Inertial.z
+                && Same(a.Inertial, b.Inertial)
                 && a.HasVelocity == b.HasVelocity
-                && (!a.HasVelocity
-                    || (a.InertialVelocity.x == b.InertialVelocity.x
-                        && a.InertialVelocity.y == b.InertialVelocity.y
-                        && a.InertialVelocity.z == b.InertialVelocity.z))
+                && (!a.HasVelocity || Same(a.InertialVelocity, b.InertialVelocity))
                 && a.HasSettledVelocity == b.HasSettledVelocity
-                && (!a.HasSettledVelocity
-                    || (a.SettledVelocity.x == b.SettledVelocity.x
-                        && a.SettledVelocity.y == b.SettledVelocity.y
-                        && a.SettledVelocity.z == b.SettledVelocity.z));
+                && (!a.HasSettledVelocity || Same(a.SettledVelocity, b.SettledVelocity))
+                && a.HasLeft == b.HasLeft
+                && (!a.HasLeft || (a.LeftUT == b.LeftUT && a.LeftAlone == b.LeftAlone
+                    && Same(a.LeftInertial, b.LeftInertial) && Same(a.LeftVelocity, b.LeftVelocity)));
         }
+
+        // To the bit: Vector3d's own equality lets small differences pass.
+        private static bool Same(Vector3d a, Vector3d b) => a.x == b.x && a.y == b.y && a.z == b.z;
 
         private static bool SameElements(in OrbitSegment a, in OrbitSegment b)
         {

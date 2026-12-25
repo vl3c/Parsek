@@ -69,6 +69,11 @@ namespace Parsek.Reaim
                 {
                     h = Mix(h, plan.LandingHold.GroundDaySeconds);
                     h = Mix(h, plan.LandingHold.FirstArrivalShiftSeconds);
+                    if (plan.LandingHold.GroundKeepsItsDirection)
+                    {
+                        h = Mix(h, true);
+                        h = Mix(h, plan.LandingHold.GroundAheadSeconds);
+                    }
                 }
             }
 
@@ -117,6 +122,9 @@ namespace Parsek.Reaim
             h = Mix(h, schedule.Prograde);
             if (plan.ParkingKeepsRecordedFlightTime)
                 h = Mix(h, plan.ParkingKeepsRecordedFlightTime);
+            if (schedule.Paths != null)
+                foreach (double number in schedule.Paths.Terms.TellsApart)
+                    h = Mix(h, number);
             // Only a moon launch carries these, so every other digest is unchanged.
             if (schedule.MoonLaunch != null)
             {

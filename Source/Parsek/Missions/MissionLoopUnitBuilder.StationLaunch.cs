@@ -149,7 +149,7 @@ namespace Parsek
             start = request.OriginRead ? request.OriginLock : default(StationLockResult);
             MissionTrip trip = request.OriginRead ? null : request.ReadTrip?.FromFirstStation();
             if (trip != null && trip.StartFocus.IsSet)
-                start = StationOriginLock.Read(trip, request.Tree, geometry);
+                start = StationOriginLock.Read(trip, request.Tree, request.MemberWindowByIndex, geometry);
             return start.HaveMeeting && start.LiveRead;
         }
     }

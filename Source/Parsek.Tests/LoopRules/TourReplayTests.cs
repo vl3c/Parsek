@@ -44,6 +44,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
         [InlineData("kerbin-sun-orbit")]
+        [InlineData("kerbin-past-duna-jool")]
+        [InlineData("kerbin-duna-orbit-sun-orbit")]
+        [InlineData("kerbin-eve-orbit-duna-orbit-and-back")]
         public void EveryLaunch_KeepsTheRules(string name)
         {
             LoopFlight flight = Looped(name);
@@ -54,13 +57,14 @@ namespace Parsek.Tests.LoopRules
             Assert.DoesNotContain(broken, b => b.Rule != LoopRule.EdgeJump);
             Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.SphereFraction, 0.0, r.Event.Body == "Ike" ? 0.03 : 1e-4));
             Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.CornerDeg, 0.0, 10.0));
-            // Laps and a stay on the ground are the recorded ones.
+            // Laps and a stay on the ground are as long as the way on needs.
             Assert.All(audit.Launches.SelectMany(l => l.Waits).Where(w => w.Where != WaitWhere.Laps && w.Where != WaitWhere.Landed),
                 w => Assert.Equal("Sun", w.Body));
         }
 
         // An arc stretched on the way is two orbits to the census that differ in time alone: a clock jump from the first
-        // half over the edge is measured like a frame before it.
+        // half over the edge is measured like a frame before it. A frame before the bend of an arc is on another orbit, so
+        // it is not measured.
         [Theory]
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-duna-and-back")]
@@ -70,13 +74,21 @@ namespace Parsek.Tests.LoopRules
             {
                 double next = MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, m.SwitchOnUT);
                 Assert.False(double.IsNaN(MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, next + 1.0)));
-                for (int launch = 0; launch < 2; launch++)
-                    foreach (ReplayLaneModel.Edge e in m.Edges().Where(x => x.From == "Sun"))
+                foreach (ReplayLaneModel.Edge e in m.Edges().Where(x => x.From == "Sun"))
+                {
+                    int fromAfar = 0;
+                    for (int launch = 0; launch < 2; launch++)
                         foreach (double before in new[] { 48.0, 3e5, 1.2e6 })
                         {
                             Parsek.MapRender.SeamCrossingTracker.Crossing c = m.Cross(e, launch, before);
-                            Assert.True(c.Verdict == "clean" && c.Ratio < 1e-4, "launch " + launch + " Sun>" + e.To + " " + before + " " + c.Verdict + " " + c.Why + " " + c.Ratio);
+                            string what = "launch " + launch + " Sun>" + e.To + " " + before + " " + c.Verdict + " " + c.Why + " " + c.Ratio;
+                            if (before > 48.0 && c.Why == Parsek.MapRender.SeamCrossingTracker.WhyOldLeg)
+                                continue;
+                            Assert.True(c.Verdict == "clean" && c.Ratio < 1e-4, what);
+                            fromAfar += before > 48.0 ? 1 : 0;
                         }
+                    Assert.InRange(fromAfar, 1, 4);
+                }
             }
         }
 
@@ -84,7 +96,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-duna-orbit-and-back")]
+        [InlineData("kerbin-duna-long-stay-and-back")]
+        [InlineData("kerbin-vall-ground-and-back")]
+        [InlineData("kerbin-eve-orbit-duna-ground-and-back")]
         [InlineData("kerbin-sun-orbit")]
+        [InlineData("kerbin-past-duna-jool")]
         public void TheMap_ShowsTheShipWhereTheFlightSceneDoes(string name)
         {
             LoopFlight flight = Looped(name);
@@ -118,6 +135,30 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(both + " places, worst " + worst + " m " + where);
             Assert.True(both > 700, both + " places");
             Assert.True(worst < 5.0, "worst " + worst + " m " + where);
+        }
+
+        // To Duna and back: the time on the ground is what the way home needs, so the ship leaves at the first window after it is home.
+        [Theory]
+        [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-duna-orbit-and-back")]
+        public void ThereAndBack_LeavesAtTheFirstWindowAfterItIsHome(string name)
+        {
+            LoopFlight flight = Looped(name);
+            var at = LaunchTable.First(flight.Unit, 6);
+            for (int launch = 0; launch < 6; launch++)
+            {
+                Assert.True(flight.Unit.RelaunchSchedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing));
+                output.WriteLine(launch + " " + at[launch].UT / 9201600.0 + " y, span " + timing.EffectiveSpanSeconds / 9201600.0 + " y, fits " + timing.WithinTolerance
+                    + " " + timing.Path);
+            }
+            for (int launch = 0; launch < 6; launch++)
+            {
+                flight.Unit.RelaunchSchedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing);
+                Assert.True(timing.WithinTolerance, "launch " + launch);
+                // One run at a time, and Kerbin and Duna meet every 2.14 years.
+                if (launch > 0)
+                    Assert.InRange((at[launch].UT - at[launch - 1].UT) / 9201600.0, 1.9, 4.6);
+            }
         }
     }
 }

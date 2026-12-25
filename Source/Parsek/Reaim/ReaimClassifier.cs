@@ -26,6 +26,9 @@ namespace Parsek.Reaim
 
         public OrbitSegment ParkingOrbit;     // S0 tail: last launch-body orbit before the heliocentric leg
         public OrbitSegment HeliocentricLeg;  // S2: the common-ancestor-bodied transfer coast
+        /// <summary>The recorded transfer went so fast that it would have left the Sun. Only then may a window's own
+        /// path do that; otherwise such a path is a sign of a window that does not line up.</summary>
+        internal bool MayLeaveTheSun => HeliocentricLeg.eccentricity >= 1.0;
         public OrbitSegment ArrivalLeg;       // S3: first target-body orbit after S2
 
         public double RecordedDepartureUT;     // transfer-run start: the launch-body SOI exit for a direct
@@ -53,6 +56,10 @@ namespace Parsek.Reaim
         // plan-reaim-two-arc-trips.md): the Sun orbits before that burn, flown as recorded.
         // RecordedDepartureUT is then the burn. Null on every other plan.
         public KeptFirstLeg KeptLeg;
+
+        // The laps and turns the unit's clock leaves out, stamped by MissionLoopUnitBuilder with the piece digests; only
+        // the ships left behind read them (LeftBehindShips).
+        public IReadOnlyList<KeptFirstLeg.LeftOutTurns> ClockCuts;
 
         // Set by MissionLoopUnitBuilder when the flight round the common ancestor is in more than one recording
         // (TryReadCutTransfer): the recordings that share it. Null on every other plan.

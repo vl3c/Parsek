@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -42,10 +43,35 @@ namespace Parsek
             out GhostPlaybackLogic.LoopUnit unit,
             out int[] memberArray)
         {
-            bool Build(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+            bool BuildOnce(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
                 => TryBuildMissionUnit(
                     mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
                     transitedBodyRotationMode, forceFaithful, dockGraph, allMissions, supersedes, timing, out built, out members);
+            // The even steps count from the first after the switch-on. Where the window before it is still open, the
+            // loop starts with that one: it would wait a whole window for nothing.
+            bool Build(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+            {
+                if (!BuildOnce(timing, out built, out members))
+                    return false;
+                WindowPaths paths = built.PathClock != null ? built.ReaimSchedule?.Paths : null;
+                if (paths == null || !paths.WindowBeforeIsOpen())
+                    return true;
+                if (!SuppressLogging && !timing.IsTrial)
+                    ParsekLog.Info("Reaim",
+                        $"MissionLoopUnit: mission='{mission.Name}' the window before the first is still open: " +
+                        "built again from it, the lines above are not flown");
+                if (BuildOnce(timing.FromTheWindowBefore(paths.Terms.SynodicSeconds), out GhostPlaybackLogic.LoopUnit sooner, out int[] same)
+                    && sooner.PathClock != null && sooner.Launches.LaunchUT(0) < built.Launches.LaunchUT(0)
+                    // How the parking orbit at the target is cut hangs on the first arrival: an earlier start is not
+                    // worth a landing that no longer comes down on its place.
+                    && (sooner.ReaimPlan.Value.LandingTurnEligible || !built.ReaimPlan.Value.LandingTurnEligible))
+                {
+                    built = sooner;
+                    members = same;
+                }
+                return true;
+            }
+
             bool isLoop = !TripTiming.KnowsItsStations(mission);
             if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
             {
@@ -305,10 +331,12 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets or past several of them, one that turns to a planet's moon, a loop its stations time, and one whose
+        /// flight between planets or past several of them, one that turns to a planet's moon, one that meets a
+        /// base, a loop its stations time, and one whose
         /// changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
+            => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || unit.LeavesOutBases
+                || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
 
         // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
@@ -330,7 +358,7 @@ namespace Parsek
         // the pad hours from the untimed one, and a run under way would start over.
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
-                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !unit.DrawsEachLaunch && !TurnsToMoon(unit)
+                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && unit.PathClock == null && !unit.DrawsEachLaunch && !TurnsToMoon(unit)
                 && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged

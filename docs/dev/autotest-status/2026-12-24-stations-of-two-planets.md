@@ -3,8 +3,8 @@
 2026-12-24, todo LOOP-STATIONS-OF-TWO-PLANETS: three lanes on made-up flights, **none flown yet**. Each is flown with no
 game first, its log patterns run over the lines the code writes (`RouteTimelineLaneTests`, `ReplayLaneSpecTests`).
 
-IR-16 and IR-18 dock at Duna at other times, because the way in is now turned to the station: 111642049.12, 131284125.54
-and 150931043.02 (were 111640952.17, 131287213.58 and 150933474.99). Both owe a new flight.
+IR-16 and IR-18 dock at Duna at other times, because the way in is now turned to the station: 109893973.72, 129119258.26
+and 148895379.47 (were 109892808.48, 129117599.63 and 148893175.78 on the windows' own paths). Both owe a new flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

@@ -110,7 +110,7 @@ namespace Parsek.Reaim
         /// </summary>
         private static void MeetTheMoon(
             in ReaimMissionPlan plan, long window, bool met, double ownPsiDeg, OrbitArrivalTurn.ShellInputs inputs,
-            LandingAim.End launch, CelestialBody targetBody, FlyTo fly,
+            TripCost.End launch, CelestialBody targetBody, FlyTo fly,
             ref LandingAim.Window landing, ref double arrivalTurnDeg, out double laterSeconds)
         {
             landing.TurnsTheWayIn = false;
@@ -146,7 +146,9 @@ namespace Parsek.Reaim
                         return;
                     }
             }
-            arrivalTurnDeg = groundTurns && !double.IsNaN(nearest) ? nearest : NextToNoTurnDeg;
+            // None in reach at all: a high station comes by seldom. It is still there at the dock, and the jump grows.
+            arrivalTurnDeg = !groundTurns ? NextToNoTurnDeg
+                : double.IsNaN(nearest) ? plan.LandingHold.TurnWithoutAPath(window) : nearest;
         }
 
         private static void MeetTheMoon(

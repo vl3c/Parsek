@@ -138,14 +138,17 @@ namespace Parsek
 
         /// <summary>
         /// True when the recorded meeting happened on the ground: the carrier's track section at
-        /// the meeting instant is landed or splashed (a rover docking with a base). Such a target
-        /// is not an orbiting station: it reads NotAnOrbit live by construction, so no route waits for
-        /// its orbit. Pure.
+        /// the meeting instant is landed or splashed (a rover docking with a base), or the stack it
+        /// docked into stands there (a ship that came straight down onto the port was never landed
+        /// itself). Such a target is not an orbiting station: it reads NotAnOrbit live by construction, so
+        /// no route waits for its orbit. Pure.
         /// </summary>
         internal static bool IsGroundMeeting(in StationMeetingCandidate candidate)
         {
             if (candidate.Origin == StationMeetingOrigin.RelativeSection)
                 return IsSurfaceEnvironment(candidate.Section.environment);
+            if (candidate.DockedStack != null && MissionPeriodicity.StandsAt(candidate.DockedStack, candidate.DockedStack.StartUT))
+                return true;
             List<TrackSection> sections = candidate.Carrier != null ? candidate.Carrier.TrackSections : null;
             if (sections == null)
                 return false;
@@ -585,7 +588,19 @@ namespace Parsek
                 " speedDelta=" + (double.IsNaN(m.SpeedDeltaMetersPerSecond) || double.IsInfinity(m.SpeedDeltaMetersPerSecond) ? "n/a"
                     : StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s") +
                 " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond) + "m/s" +
-                " speedFrom=" + (haveMeeting ? meeting.VelocitySource.ToString() : "n/a");
+                " speedFrom=" + (haveMeeting ? meeting.VelocitySource.ToString() : "n/a") + FormatAsLeft(m, meeting);
+        }
+
+        /// <summary>How it stands to the orbit on which the recordings leave it, where that was asked
+        /// (<see cref="StationMeetingPoint.HasLeft"/>); empty otherwise. Pure.</summary>
+        internal static string FormatAsLeft(in StationOrbitMatchResult m, in StationMeetingPoint meeting)
+        {
+            return !meeting.HasLeft || double.IsNaN(m.LeftMissMeters) ? ""
+                : " asLeft=" + (m.AsLeft ? "true" : "false") +
+                  " leftUT=" + meeting.LeftUT.ToString("F1", CultureInfo.InvariantCulture) +
+                  " leftFrom=" + (meeting.LeftAlone ? "station" : "docked-pair") +
+                  " leftMiss=" + m.LeftMissMeters.ToString("F0", CultureInfo.InvariantCulture) + "m" +
+                  " leftSpeedDelta=" + StationOrbitMatch.FormatSpeed(m.LeftSpeedDeltaMetersPerSecond) + "m/s";
         }
 
         private static string NameOr(string name, string fallback)
