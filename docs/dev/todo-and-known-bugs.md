@@ -34,6 +34,12 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - The two moon bases and Slate are FIXED too: PR 3711 times the way down from a station of Kerbin to a base on Minmus, and `MoonTour` (LOOP-MOON-TOUR-DRIFTS) times the flights between two moons.
 - Fix: `LoopFlight.Mode` takes the game's mode, so every row reads what the player gets. Only the row of `tal-ground-polta-landing` changed with it (LOOP-MOON-OF-A-MOON-LANDING-JUMPS). New made-up flight `minmus-station-kerbin-base`, down from a moon's station to a base on its planet.
 
+## LOOP-RELEASED-SATELLITES-LEAVE-EARLY: in a loop, satellites released from one carrier leave the map long before the carrier [FILED 2026-12-25 from lane SAT-1; loops, question for the owner, after 1.0.6]
+
+- What happens: SAT-1 lets go of four satellites at UT 420.8 and commits at UT 900. The commit cuts each satellite's quiet coast 10 s after its last event (`TrimBoringTail: trimmed 'Kerbal X Probe' ... from endUT=900.0 to 430.9`, run `2026-12-25_1413`). The carrier keeps its whole recording to UT 900.
+- What the player sees: in each run of the loop the satellites are drawn from 2.8 s to 12.9 s after its start; the carrier flies on alone to the end, 8 minutes. After a rewind all five become real ships in the right place, so nothing is lost there.
+- Question: should a released ship stay on the map in a loop for as long as the mission's run lasts?
+
 ## LOOP-MOON-OF-A-MOON-LANDING-JUMPS: a loop from a moon of a moon to a landing on another moon jumps before it comes down [FILED 2026-12-25; loops, low, Outer Planets only]
 
 - `tal-ground-polta-landing` (Tal goes round Wal) leaves Wal up to 0.44 of its sphere off, and jumps up to 1.7 km where its last orbit round Polta ends and the recorded way down begins: the ground of Polta is up to five degrees off there (`TransitedBodyRotationMode.Loose`). It launches every 6.06 million seconds, where the stricter mode left 21 years between two launches.
@@ -255,7 +261,7 @@ Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures o
 
 PP-30 passes as a lane because part verdicts are reported and not judged. Its 5 fails, 5 warns and 8 setup faults of 2026-12-25 were read one by one: none is a fault of the replay. The list is in `docs/dev/autotest-status/2026-12-24-firespitter-motion.md`. Two were gaps of the sweep, both closed: Firespitter's own wheel module `FSwheel` was not known as a wheel, so its free-fall droop (not modelled, owner ruling 2026-11-22) read as a fail (`PartParityCaseRules.ContextDependentModules`); and a renderer without a mesh counted as missing on the ghost (`PartParityStructure.NonVisualNoMesh`). The rest are faults of the packs, nothing to do.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; all four green; Ven's docking port doors fixed after, that fix not flown yet]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; all four green; Ven's docking port doors fixed after and seen right in PP-58 and PP-59]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -300,7 +306,7 @@ Known limits from PP-59's pictures, left as they are:
 
 Not Parsek's, or not a fault: `SXTSolarPanelHex` is a fixed panel, `MEMDescentMod` names a fairing its model lacks, and the timings of `SXTmk2cargoadapter` and the airlock's shade are the sweep's (a bay spawned closed at clip time 1 opens in one frame; a quarter-second clip gives two pictures). The ten control surface timings are the sweep's too: the test craft held the surface level with the centre of mass, where stock's deploy side flips each frame (deflection 0, -1.5, -4, -1.5, 1, .. 10). PR 3699 fixed that in the sweep.
 
-PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INVALID by the same `ctl-wrong-skin`; the picture of every warn and fail was read), and again on main `bf8734a180` (`2026-12-25_1406`, PASS, 1,163 pass, 7 warn, 9 fail). One fault of the ghost, fixed after that flight and not flown yet:
+PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INVALID by the same `ctl-wrong-skin`; the picture of every warn and fail was read), and again on main `bf8734a180` (`2026-12-25_1406`, PASS, 1,163 pass, 7 warn, 9 fail). One fault of the ghost, fixed after that flight and seen right in the next (`2026-12-25_1504`, 1,165 pass, 7 warn, 7 fail: both ports went from fail to pass and nothing else moved):
 
 - ~~The doors of Ven's shielded and inline docking ports (`dockingPort1`, `dockingPortLateral`) stood closed on the ghost and open on the real part until the player first uses them.~~ Cause (decompiled): the modules of a part start in order. The door's `ModuleAnimateGeneric` enables its clip at the saved time, then the `ModuleLight` Ven's adds ends its `OnStart` with `anim.Stop()`, which stops every clip of that Animation, so the door stays as the model is built, which is open, after every load. Fix: `GhostVisualBuilder.IsClipStoppedAtStart` finds such a clip on any part, the builder keeps the model's own pose of it (`DeployableGhostInfo.startPoses`), and the ghost starts there (`GhostPlaybackLogic.ShowDeployStartPoses`) while the clip is saved stowed. The first recorded opening still runs from the closed end, as the real one does. A retract event, also the one a split writes, closes it (`atStartPose`). Left: a recording that starts in the scene where the player closed the doors again shows them open until they next move; the save cannot tell the two apart. The lane repeats PP-58 and PP-59 prove it.
 
@@ -319,9 +325,9 @@ PP-61 (`2026-12-25_0526`, PASS; 56 engine cases: 13 pass, 2 warn, 37 fail, 4 err
 
 - 24 cases of the propellers and SXT's Lancer failed as "state not modelled": they have no flame or smoke, so the ghost has no exhaust info (`no-exhaust:<route>`, `design-part-ghost-parity.md` D.6).
 - The fans of B9's medium jet pod and SXT's lift fan and the propellers of SXT's NK-12M stood at another angle of their turn (`SPIN_TRANSFORMS`).
-- Ven's parachute docking port (`ParaDockingPort`) never counted as open: the sweep waited for the port's bumper clip, which is held at speed 0. It now waits for what moves; not flown yet.
+- Ven's parachute docking port (`ParaDockingPort`) never counted as open: the sweep waited for the port's bumper clip, which is held at speed 0. It now waits for what moves. That was half of the fix: see Open.
 
-With the new rules the same pictures read 40 pass, 5 warn, 7 fail, 4 error. Known limits and causes of what is left:
+With the new rules the same pictures read 40 pass, 5 warn, 7 fail, 4 error. The repeat (`2026-12-25_1520`, PASS): engines 38 pass, 5 warn, 9 fail, 4 error; parachutes in motion 12 of 12, the parachute docking port among them; parachutes standing 10 warn, 2 error. Its nine fails are the ones below and B9's VA1, whose holder Firespitter turns only on the active vessel (PP-58, above). Known limits and causes of what is left:
 
 - B9's SABRE M at full power: a longer smoke trail on the ghost. SmokeScreen allows 1,000 particles over all craft and the four SABREs of the wave stood at that cap (1,041 on the real ones, 1,667 on the ghosts); alone, one SABRE at full stays under it. A real craft over the cap has thinner smoke than its replay.
 - F119 and turbojet without afterburner: a grey puff flickers at the real nozzle (about one particle of zero life at a time) and not on the ghost, which skips particles without life.
@@ -333,8 +339,10 @@ Not measured: SXT's mini jet (`ModuleEngines.ThrustUpdate` throws on the real pa
 
 Open:
 
-- PP-58 and PP-59 on the docking port fix, and PP-61 once more for the parachute docking port. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE); its repeat on main `bf8734a180` (`2026-12-25_1419`) is green, 89 pass, 1 warn. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
-- `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts, replays since FIRESPITTER-WINGS; the coming PP-59 photographs it on B9 for the first time.
+- The sweep's: the two standing pictures of Ven's parachute docking port (`ParaDockingPort`) are not taken (`state-timeout`, "left semi before its capture (deploymentState=SEMIDEPLOYED)"). The wait reads what moves, but the check just before the picture (`PartParityAirContext`, the `Observe` after `DecideCanopy`) still counts the bumper clip held at speed 0 as playing. Give it the same `AnimationMoves` answer. No player sees this, and the port's motion cases, which open the same canopy, match.
+- The sweep's: PP-58's `2026-12-25_1504` reads INVALID(parity-controls), because `ctl-real-vs-real` of Ven's label saw 18 pixels of another colour in the top view of one real FL-T100 (8 allowed, `RealVsRealColorNoisePx`; 0 to 5 in 30 other sweeps). They are single pixels, the largest connected patch is 0, and the shapes are identical. The parts are judged by connected patches; the control should be too.
+- PP-59 flew on the docking port fix (`2026-12-25_1444`, PASS, 225 pass, 4 warn, 9 fail, 1 error; motions 116 pass, 1 fail, 2 error): the ports match stowed, deployed and through their motion, and keep only the lamp's lens. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE); its repeat on main `bf8734a180` (`2026-12-25_1419`) is green, 89 pass, 1 warn. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
+- ~~`FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts.~~ Replays since FIRESPITTER-WINGS; photographed tilted on B9 in PP-59 `2026-12-25_1444`, both match.
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
 Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).
@@ -1175,10 +1183,7 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 | Fix | What to fly | Proof in KSP.log |
 | --- | --- | --- |
-| DOCK-MARK-SURVIVES-UNDONE-DOCK | lane DKN-8, first flight (stock-minimal, 2 to 3 min) | `OnLoad PlainRewind: ... vessel='DKN Tug' is no longer superseded by`, then `Tracking-station handoff spawned ... "DKN Tug"` |
 | CUT-BRINGS-BACK-REMOVED-PARTS | lane EVA-25 written, owes its first flight (stock-minimal, about 5 min): on `eva2-lko-descent` engineer Bill goes out unrecorded, the recording starts on him, he takes two panels off the Kerbal X, and the ship falls through 70 km, where the commit cuts its recording. The earlier hand recipe (record the ship, then Bill goes out) would not show the fix: a ship recorded before the EVA writes the lost part as `Decoupled`, not `InventoryPartRemoved` (read from the code, `ForeignInventoryTransfer.Evaluate`) | `Seeded 1 removed part(s) at the cut` naming the second panel, and on the replay `[GhostPartEvents] apply family=InventoryPartRemoved` for it on both halves' ghosts |
-| SAME-FRAME-SEPARATION-DROPPED | lane DKN-9, first flight (stock-minimal, 2 to 3 min) | `Feeding 1 unprocessed decouple capture(s) to coalescer (CreateSplitBranch:Undock)`, four recordings |
-| SPAWN-BELOW-ZERO-ALTITUDE | lane TSS-4, first flight (stock-minimal, 2 to 3 min) | `Clamped altitude for LANDED spawn ... (Basin Lander)` with a negative `pqsTerrain`, the lander settles LANDED |
 | MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
 | WATCH-MODE-EASE-SNAPS-ROLL | lane FW-40, first flight (stock-minimal, 2 to 3 min) | `Watch camera roll ease started: ... context=soi-turn farWatch=True` with `upStepDeg` under 3 |
 | ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
@@ -1809,9 +1814,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet [FILED 2026-11-23; OPEN: RFX-1's first flight]
+## ~~LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet~~ DONE 2026-12-25 (filed 2026-11-23)
 
-- Lane RFX-1 (stock-minimal, about 75 seconds) runs the category `LiveGhostReentryFx` on a looped descent that comes down to the landed pod it was flown with; the cell watches the ghost itself. Proof: `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LiveGhostReentryFx scene=FLIGHT` with `hotLit` above 0 in its summary line.
+- Shown by lane RFX-1, `2026-12-25_1513`: `LiveGhostReentryFx summary scene=FLIGHT ... hot=29 hotLit=29 hotUnlit=0`, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0`.
+- Its first flight (`2026-12-25_1420`) skipped with `ghosts=0`: the ghost was 107 km from the pod, and beyond 50 km (`GhostFlight.LoopSimplifiedMeters`) an unwatched ghost is not drawn. The cell now watches a ghost the distance hides (`FindGhostHiddenByDistance`).
 
 ---
 
@@ -1976,9 +1982,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## TODO - Missions feature completion milestones [OPEN: one lane owes its flight]
+## ~~TODO - Missions feature completion milestones~~ DONE 2026-12-25
 
-- Several satellites released at once: lane SAT-1 (stock-minimal, about 5 minutes) owes its first flight. Proof: 5 recordings on one stage press, `MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end`, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5`, and four `Ghost: Kerbal X Probe` map vessels in the loop.
+- Several satellites released at once: lane SAT-1, `2026-12-25_1510` (five recordings from one stage press, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5 bad=0`, all five ships on the map in the loop). What the loop then does with satellites that end early is todo LOOP-RELEASED-SATELLITES-LEAVE-EARLY.
 - Loops that start on a moon's surface are flown and green (FFL-7 `2026-12-24_1110` and others).
 
 

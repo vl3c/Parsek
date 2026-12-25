@@ -34,7 +34,7 @@
 # coast; (6) no retry, the drift is deterministic; (7) one recording, two when the recorder
 # CommitTree re-takes got two frames in (ASR-9); (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (`2026-12-25_1456`, PASS, 146 s wall).
 # =============================================================================
 schema = 1
 id = "DKN-8-undone-dock-ship-comes-back"
@@ -42,7 +42,7 @@ tier = "operator"
 description = "DKN-8 (todo DOCK-MARK-SURVIVES-UNDONE-DOCK): a tug is recorded and committed, then drifts onto a station that is being recorded and is absorbed; that flight is discarded and the tug's mission rewound. The mark the dock put on the tug's recording must go, and the tug must be a real ship again at the end of its flight."
 instanceProfile = "stock-minimal"
 tags = ["DKN-8", "dock", "discard", "rewind", "end-spawn", "tracking-station", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
