@@ -6,7 +6,7 @@ id = "FFL-44-two-stations-leaves-the-second-loop"
 # AUTHORED 2026-12-25. First flight 2026-12-25_1015: flown as planned, PARSEK-FAIL(expectation). The game writes `dock
 # reached` when its clock gets to the dock, 26 s after the early ship is there, so the marks came too soon (moved); and a
 # ghost built in the frame of an undock was measured, and placed when it had no station, where the planet had not turned
-# it yet (`gap=615261.6m` for one frame, the ghost not shown in it; fixed in the game). Flown dry by `ReplayLaneSpecTests`.
+# it yet (`gap=615261.6m` for one frame, the ghost not shown in it; fixed in the game). GREEN 2026-12-25_1051, 638 s. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 3 and 5; todo LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP): a launch that
 # meets both stations docks at the second some seconds early or late, and what the ship flies after its undock is recorded

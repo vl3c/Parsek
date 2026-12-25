@@ -196,7 +196,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - Tests: `StationApproachPlanTests.Engine_AGhostBuiltInTheFrame_HasItsShiftBeforeItIsPlaced`, `AFrame_StandsAtDock_FromTheShipsArrival`. Lane FFL-44 forbids a gap of five digits.
 
 ---
-## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship that undocks from the second station of its flight steps 7 to 50 km onto its own path [FILED 2026-12-24 from the situation tests; the 7 to 50 km FIXED 2026-12-25 (1.0.6), lane FFL-44 flown once, checks fixed; 0.1 to 0.6 km on three recorded flights OPEN, low]
+## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship that undocks from the second station of its flight steps 7 to 50 km onto its own path [FILED 2026-12-24 from the situation tests; the 7 to 50 km FIXED 2026-12-25 (1.0.6), lane FFL-44 green `2026-12-25_1051`; 0.1 to 0.6 km on three recorded flights OPEN, low]
 
 - What the player saw: docked, the ship was at the real Station B. At the undock it stood beside it by as much as the launch missed the line-up, 6.5 to 34.4 km on the recorded flights and 50 km on `kerbin-ground-two-stations`.
 - Cause: the launch has Station A exactly in place and B within a tolerance of seconds, and the ship left B after the recorded docked time, seconds before or after B was where the recording has it.
