@@ -26,12 +26,19 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools continued"; some players which make videos for youtube probably would benefit from it"; then picked "Rewatch and distant watch". Built (`design-far-watch.md` 7.10, `mod-compatibility-notes.md` "Camera Tools Continued"): the mod runs while the camera drone is the active vessel and stays off in a near watch. Chase and path cameras are put on the watched ship; a standing camera is held by the planet, because the mod cannot see the drone's shifts of the scene's origin. `CameraToolsWatchTests` cover the rules and the reading of the mod. Green: CAM-1 (a fly-by in orbit, the chase camera, V and End, the near watch), `2026-12-25_0132`. HUL-1 stays green with the change (`2026-12-25_0228`). CAM-3's first flight (`2026-12-25_0223`) showed a standing camera straying 21.6 m by float rounding over 340 km; its place is held as a double now. The second (`2026-12-25_0258`) showed 7.3 m in the frame where the warp ended; the mod's speed limit is now read from the ship's speed, not from a distance per time. Green with both: CAM-2 (a launch), `2026-12-25_0414`, and CAM-3 (a distant watch: a camera path, the chase camera in a warp, the next copy of a loop, the hand-back), `2026-12-25_0409`.
 
-## LOOP-MATRIX-READS-ANOTHER-LANDING-MODE: the matrices of loops and routes are read in a landing mode the game never uses [FILED 2026-12-25, test tooling; found by OPM-3 `2026-12-25_0040`]
+## ~~LOOP-MATRIX-READS-ANOTHER-LANDING-MODE~~: the matrices of loops and routes are read in a landing mode the game never uses [FILED and FIXED 2026-12-25, test tooling; found by OPM-3 `2026-12-25_0040`]
 
 - The game builds every loop and route with `ParsekSettings.LandingBodyAlignmentMode` (Loose). `LoopFlight` builds with the builder's own default (Tight), so rows of flights that LAND on a body they travel to are read with too little slack for its ground.
 - Measured by switching it (`LoopFlight.Mode`): 9 of about 4,700 cases read differently, all with a landing. In the game's mode launch 2 of `duna-station-landing-recorded` waits 92,219 s at Duna's edge (row: 4,460) and launch 3 of `kerbin-ground-duna-station-base` 113,242 s; `minmus-station-mun-base` and `kerbin-station-minmus-base` leave rarely (430 and 363 years apart); `eeloo-ground-slate-landing` reaches Slate 0.35 of its sphere off (row: 0.02); `tal-ground-polta-landing` is better than its row.
-- The two Duna faults are FIXED with LOOP-STATIONS-OF-TWO-PLANETS (2026-12-25): in the game's mode the wait at the edge is made for the station and the ground together, and such a flight was never asked whether its way in can be turned to both (`MissionLoopUnitBuilder.HoldForTheStationAlone`). `StationsOfOtherPlanetsTests.DownFromAStation_InTheGamesLandingMode...` reads five such flights in the game's mode. Still different: the two bases on the Mun and Minmus, Slate and Polta.
-- Fix: `LoopFlight.Mode` takes the game's mode by default, the other rows are re-measured, and each row that is worse is looked at as a fault of the game. The dry flights of the route lanes (`RouteTimelineLaneTests`) and the looped lanes (`ReplayLaneModel`) already use it.
+- The two Duna faults are FIXED with LOOP-STATIONS-OF-TWO-PLANETS (2026-12-25): in the game's mode the wait at the edge is made for the station and the ground together, and such a flight was never asked whether its way in can be turned to both (`MissionLoopUnitBuilder.HoldForTheStationAlone`). `StationsOfOtherPlanetsTests.DownFromAStation_InTheGamesLandingMode...` reads five such flights in the game's mode.
+- The two moon bases and Slate are FIXED too: PR 3711 times the way down from a station of Kerbin to a base on Minmus, and `MoonTour` (LOOP-MOON-TOUR-DRIFTS) times the flights between two moons.
+- Fix: `LoopFlight.Mode` takes the game's mode, so every row reads what the player gets. Only the row of `tal-ground-polta-landing` changed with it (LOOP-MOON-OF-A-MOON-LANDING-JUMPS). New made-up flight `minmus-station-kerbin-base`, down from a moon's station to a base on its planet.
+
+## LOOP-MOON-OF-A-MOON-LANDING-JUMPS: a loop from a moon of a moon to a landing on another moon jumps before it comes down [FILED 2026-12-25; loops, low, Outer Planets only]
+
+- `tal-ground-polta-landing` (Tal goes round Wal) leaves Wal up to 0.44 of its sphere off, and jumps up to 1.7 km where its last orbit round Polta ends and the recorded way down begins: the ground of Polta is up to five degrees off there (`TransitedBodyRotationMode.Loose`). It launches every 6.06 million seconds, where the stricter mode left 21 years between two launches.
+- No tour covers a start from a moon of a moon (`MoonTour`), so whole periods time it.
+- A way out was built and measured, and left out as no other flight of the matrices needs it: pin the launches to what the ship touches and turn the way in to the ground (commit b15c299c80 of PR 3739, `MissionLoopUnitBuilder.WayIn.cs`).
 
 ## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6); supply routes, medium; computed with the production tick, no flight yet]
 
@@ -46,7 +53,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28 and FFL-29 green 2026-12-25, FFL-30 red on MAP-ICON-ON-THE-RECORDED-TAIL alone]
+## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28 and FFL-29 green 2026-12-25, FFL-30 green the same day with the fix of MAP-ICON-ON-THE-RECORDED-TAIL]
 
 - Before: a flight longer than the time between two transfer windows left at every 2nd (Dres), 3rd (Jool) or 5th (Eeloo) window, with one ship at a time. Owner, 2026-12-24: one ship for each window, at most 20 of one flight at once, only for trips from one planet to another.
 - Loops: BUILT. Every further ship is a loop unit of its own on rows of its own after the committed ones (`MissionLoopUnitBuilder.Ships.cs`, `PlaybackRows`, `docs/dev/plans/plan-ships-at-every-window.md`). A ship whose build disagrees leaves the flight with one ship and a `keeps ONE ship` line. The flight matrix judges the recorded, the second and the last ship of every looped flight.
@@ -60,15 +67,9 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - OPEN, one made-up flight (`minmus-station-bop-station`): on the window of its fourth ship no turn is found, so the ship leaves on whole orbits of Minmus while its station stands on the other side of it, and steps 158 km just after the undock. Same cause as that flight's step at Jool's edge (`LOOP-STATIONS-OF-TWO-PLANETS`).
 - Left as it is: a flight past several planets keeps one ship, because each of its launches is searched for by itself and has no fixed window.
 - OPEN: routes. The route clock, its cycle ids and `RouteLaunchGate.ShowsNoShip` know one ship (part 2 of the plan).
-- Owed flights: FFL-30 once MAP-ICON-ON-THE-RECORDED-TAIL is fixed, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+- Owed flights: nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
 
 ---
-
-## MAP-ICON-ON-THE-RECORDED-TAIL: a looped ship's map icon stands beside its orbit for a quarter of a second after a burn that ends the samples [FILED 2026-12-25 from FFL-30 `2026-12-25_0333` at `6a7757978d`; map view and Tracking Station, low; OPEN]
-
-- Seen: the Tracking Station at 1000x, ship 16 leaving Moho. Its last sample is at the end of the burn (ut 637992.1), its way out an orbit from 637994.1. For 13 frames the icon is `mode=Placed source=OrbitTail`, then it goes over to the conic and jumps 2,193 km (`icon-teleport PLACED-TELEPORT step=PlacedToConic`). The conic is right: the ship is 1,571 km from Moho's centre, as its orbit says.
-- Cause, read from the code: past the last sample `GhostMapPlacementResolver.OnAimedOrbit` keeps the recording's own orbit ("a tail stays the recording's"), while the conic is the launch's own (`GhostMapPresence.AimedOrbitAt`), turned with its window. The same on `main` for the one ship of any loop between planets: nothing in it asks which ship it is. At lower warp the step is smaller and below the check's limit, and the time is a quarter of a real second at any warp.
-- Fix to try: a tail that is a recorded orbit (not a predicted one that ends on the ground) takes the launch's own orbit at that time. Then FFL-30 again.
 
 ## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
 
@@ -692,6 +693,13 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Fix: a low pass that no recording of the mission lands from turns with its orbits (`GhostPlaybackLogic.MeetsTheGround`).
 
 ---
+
+## ~~MAP-ICON-ON-THE-RECORDED-TAIL~~: at fast warp the icon of a looped ship jumps as its burn away from a planet ends [FOUND by FFL-30 `2026-12-25_0333`, FIXED 2026-12-25 (1.0.6), computed on 436 loops and routes; FFL-30 green `2026-12-25_0418` at `190c490cf9`; map look, low]
+
+- What the player saw: ship 16 of a loop from Moho to Eeloo, in the Tracking Station at 1000x. For a quarter of a second after its last sample the icon stood 2,193 km from its orbit line, then jumped onto it. At 1x a quarter of a second is too short to see. Every loop between planets whose way out is turned did it, one ship or many.
+- Cause: for a quarter of a second after the line of the climb has gone the icon is placed by `GhostMapPlacementResolver`, not by the stock orbit. There `OnAimedOrbit` replaced the recorded samples with the orbit this launch flies and left the orbit after the last sample as recorded, 99 degrees off for that ship.
+- Fix: the orbit after the last sample is read from the launch's own orbit too, the one the flight ghost, the line and the stock icon use.
+- Tests: `MarkerMatrixTests` now also reads the placed icon, and looks at the start and the middle of the orbits after each piece's last sample (50 of 436 rows red before the fix); `GhostMapPlacementResolverTests`.
 
 ## ~~MAP-MARKER-OFF-THE-AIMED-COAST~~: over samples recorded on a coast that is aimed again, the map marker sits on the recorded path [FILED 2026-12-24 by the Outer Planets work, computed: 56 to 175 km off for Pol and Bop; FIXED 2026-12-24 (1.0.6), computed on 354 loops and routes, not looked at in the game; map look, low]
 

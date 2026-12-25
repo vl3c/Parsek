@@ -1849,8 +1849,11 @@ course change, a cut transfer) the recorded samples lie on the path of the recor
 the launch in the air has an orbit at that time the marker is on it instead (source `AimedOrbit`,
 pure `OnAimedOrbit`; the caller finds the orbit with `GhostMapPresence.AimedOrbitAt`, the list the map
 line draws, for an overlapping copy on that copy's own launch). It never replaces a refused checkpoint
-(the stock icon is on the same orbit) nor the recording's own tail. `MarkerMatrixTests` holds the
-marker to the flight ghost over every situation row (todo MAP-MARKER-OFF-THE-AIMED-COAST). The Tracking Station used to answer the lower bracket
+(the stock icon is on the same orbit) nor the way to a predicted tail that starts later. The orbit after the
+last sample stays an `OrbitTail` and is read from the launch's own orbit too, as the flight ghost and the line
+read it: the placed icon stands there until the line of the climb has gone, a quarter of a second at any warp
+(todo MAP-ICON-ON-THE-RECORDED-TAIL). `MarkerMatrixTests` holds the marker and the placed icon to the flight
+ghost over every situation row (todo MAP-MARKER-OFF-THE-AIMED-COAST). The Tracking Station used to answer the lower bracket
 sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
 inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
