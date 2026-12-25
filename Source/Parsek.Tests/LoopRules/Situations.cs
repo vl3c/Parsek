@@ -273,7 +273,8 @@ namespace Parsek.Tests.LoopRules
                         LoopEvent undock = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Undock && e.UT > w.ReplayUT);
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked
                             && docked.LeaveUT > w.ReplayUT && docked.LeaveUT <= undock.UT + 1.0)
-                            most = ComesRoundIn(f, audit, w.Body) + undock.UT - w.ReplayUT;
+                            most = (f.Unit.ReaimPlan.Value.NextStation is Reaim.StationMetNext next
+                                ? ComesByAgainIn(f, undock, audit.Events.First(e => e.Kind == LoopEventKind.Dock && e.StationPid == next.Pid)) : ComesRoundIn(f, audit, w.Body)) + undock.UT - w.ReplayUT;
                         if (w.Seconds > most + 1.0)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
@@ -356,6 +357,17 @@ namespace Parsek.Tests.LoopRules
                 || f.World.ParentOf(w.Body) != f.World.Root || audit.Events[0].Kind != LoopEventKind.Liftoff || audit.Events[0].Body != w.Body)
                 return 0.0;
             return 1.0 / Math.Abs(1.0 / Lap(f, w) - 1.0 / f.World[w.Body].rotationPeriod) + StopSeconds;
+        }
+
+        // "Waits docked until the next station is in place": once in the time one of the two gains a lap on the other. A
+        // stretched one swings ahead and back meanwhile, by less than a lap of it; and from a tilted one there is no way on
+        // about half a round from where it stood, so that the ship then waits for the next time.
+        private static double ComesByAgainIn(LoopFlight f, LoopEvent undock, LoopEvent next)
+        {
+            double Of(LoopEvent e) => f.World.TryFindStation(e.StationPid, e.StationGuid, out uint pid)
+                ? Period(f.World, f.World.StationOrbit(pid).semiMajorAxis, e.Body) : 0.0;
+            bool tilted = f.World.TryFindStation(undock.StationPid, undock.StationGuid, out uint first) && f.World.StationOrbit(first).inclination > 0.1;
+            return (tilted ? 2.0 : 1.0) / Math.Abs(1.0 / Of(undock) - 1.0 / Of(next)) + Of(next);
         }
 
         private static double Period(LoopWorld world, double sma, string body)

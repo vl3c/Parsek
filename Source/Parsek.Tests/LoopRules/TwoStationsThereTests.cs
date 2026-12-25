@@ -232,12 +232,14 @@ namespace Parsek.Tests.LoopRules
         [InlineData("the first one stretched", "stretched or tilted")]
         [InlineData("both on one orbit", "nearly together")]
         [InlineData("back to the first one", "comes back to the first station")]
+        [InlineData("and down", "comes down to the planet's ground")]
         public void WhereThatDoesNotFit_TheFirstStationIsMetAlone_AndTheLogSaysWhy(string which, string why)
         {
             LoopFlight l = Played(false,
                 which == "the second one tilted" ? new[] { Pad, At("A", "Duna", 60e3), Stop.Station("B", "Duna", 300e3, 15.0) }
                 : which == "the first one tilted" ? new[] { Pad, Stop.Station("A", "Duna", 60e3, 15.0), Stop.Station("B", "Duna", 300e3, 0.0) }
                 : which == "the first one stretched" ? new[] { Pad, Stop.Orbit("Duna", 80e3), Stop.Station("A", "Duna", 300e3, 0.0, 0.022), At("B", "Duna", 600e3) }
+                : which == "and down" ? new[] { Pad, At("A", "Duna", 60e3), At("B", "Duna", 300e3), Stop.Ground("Duna") }
                 : which == "back to the first one" ? new[] { Pad, At("A", "Duna", 60e3), At("B", "Duna", 300e3), Stop.Again("A") }
                 : new[] { Pad, At("A", "Duna", 200e3), At("B", "Duna", 200e3) });
             foreach (string s in log.Where(s => s.Contains("goes on from") || s.Contains("landing turn")).Distinct().Take(6))

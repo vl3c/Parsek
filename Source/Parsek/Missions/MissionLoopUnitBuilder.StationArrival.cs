@@ -327,12 +327,14 @@ namespace Parsek
         // The same with the wait docked at the first one for it; null, with one log line, when no launch can wait for it. The
         // arrival is then timed to the first one alone.
         private static StationMetNext WaitForTheNextStation(
-            in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, StationLap lap,
+            in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, StationLap lap, bool comesDown,
             double holdSeconds, double firstShiftSeconds, out OrbitWaitArrivalAim wait)
         {
             wait = null;
             StationMetNext next = ReadNextStationThere(request, out StationLockResult read, out MissionTripStop stay, out double undockUT, out string why);
-            if (next != null && !(lap?.MissShare <= StationLap.MaxMissShare))
+            if (next != null && comesDown)
+                why = "the flight comes down to the planet's ground too";
+            else if (next != null && !(lap?.MissShare <= StationLap.MaxMissShare))
                 why = "no turn about the pole follows the first station";
             else if (next != null)
                 wait = AimFromTheStation(
@@ -399,10 +401,10 @@ namespace Parsek
             StationMetNext next = null;
             OrbitWaitArrivalAim fromTheStation = null;
             StationLap lap = LapToTurnTo(request, read, true);
-            if (!comesDown && request.MoonPastTheStation == null)
+            if (request.MoonPastTheStation == null)
             {
-                next = WaitForTheNextStation(request, unit, lap, hold.HoldSeconds, firstShiftSeconds, out fromTheStation);
-                lap = next != null ? lap : LapToTurnTo(request, read, false);
+                next = WaitForTheNextStation(request, unit, lap, comesDown, hold.HoldSeconds, firstShiftSeconds, out fromTheStation);
+                lap = next != null || comesDown ? lap : LapToTurnTo(request, read, false);
             }
             if (next != null)
             {

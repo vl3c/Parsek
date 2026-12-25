@@ -239,7 +239,7 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 13. A flight that circled round the other planet before it went on to its moon waits there for the moon
     (owner, 2026-12-24 10:57 and 2026-12-23 20:36). Built 2026-12-24 for the moon alone
     (`Missions/OrbitWaitArrivalAim.cs`, lane LP-16). The same docked at a station of
-    the planet: built 2026-12-24 (lane FFL-39). Open: with a station round that moon or a ground that turns by itself, which needs a second wait at the moon; a tilted orbit keeps arriving later.
+    the planet: built 2026-12-24 (lane FFL-39), and for a second station there 2026-12-25 (lane FFL-42). Open: with a station round that moon or a ground that turns by itself, which needs a second wait at the moon; a tilted orbit keeps arriving later.
 
 Items 9 and 10 were decided on 2026-12-23 (21:33Z "sounds good", 21:49Z "35-38 look good"), with the two
 cases added to step 6 below: examples 35 to 38 of the simulator, for loops and routes alike.
