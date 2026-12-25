@@ -62,7 +62,7 @@ On replays, the parts of these mods look and move like the real ones, in the siz
 | Custom looks, sizes and shapes | [ReStock](https://github.com/PorktoberRevolution/ReStocked) / ReStock+, [Ven's Stock Revamp](https://github.com/Kerbas-ad-astra/Stock-Revamp), [B9PartSwitch](https://github.com/KSPModStewards/B9PartSwitch), [TweakScale Rescaled](https://github.com/JonnyOThan/TweakScale), [Interstellar Fuel Switch](https://spacedock.info/mod/175), [Procedural Parts](https://github.com/KSP-RO/ProceduralParts), [Procedural Fairings](https://github.com/KSP-RO/ProceduralFairings), [B9 Procedural Wings](https://github.com/B9-Procedural-Wings/B9-PWings-Modified), [RealChute](https://github.com/ChrisViral/RealChute) |
 | Robotics and links | [Infernal Robotics Next](https://github.com/meirumeiru/InfernalRobotics), [KAS](https://github.com/ihsoft/KAS) |
 
-On replays, Firespitter's own wing flaps and Bluedog's Mariner scan platforms stand still, HabTech2's roll-out solar array stays rolled up, and the pipes and cables of KAS links are not drawn. Supply routes need a docking port or a claw, not a KAS link.
+On replays, Bluedog's Mariner scan platforms stand still, HabTech2's roll-out solar array stays rolled up, and the pipes and cables of KAS links are not drawn. Supply routes need a docking port or a claw, not a KAS link.
 
 ### Everything else
 

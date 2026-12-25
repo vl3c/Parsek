@@ -335,6 +335,11 @@ namespace Parsek
                 if (sink.modClips == null) sink.modClips = new List<ModClipGhostInfo>();
                 sink.modClips.AddRange(part.modClips);
             }
+            if (part.modPoses != null)
+            {
+                if (sink.modPoses == null) sink.modPoses = new List<ModPoseGhostInfo>();
+                sink.modPoses.AddRange(part.modPoses);
+            }
             if (part.attachedMeshes != null)
             {
                 if (sink.attachedMeshes == null) sink.attachedMeshes = new List<AttachedMeshGhostInfo>();
@@ -1599,6 +1604,8 @@ namespace Parsek
             {
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
+                BuildModPartPoses(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 PoseWindTurbineHead(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
