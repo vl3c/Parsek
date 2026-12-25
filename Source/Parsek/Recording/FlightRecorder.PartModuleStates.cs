@@ -1545,8 +1545,12 @@ namespace Parsek
                 heatLevels = animateHeatLevels,
                 brokenDeployables = brokenDeployables,
                 clipLevels = modClipLevels,
+                poseTargets = modPoseTargets,
             }, Planetarium.GetUniversalTime(), ActivePollSink);
         }
+
+        internal void WritePendingModPoses()
+            => ModPartModulePoll.WritePendingPoses(cachedModPartModules, modPoseTargets, ActivePollSink);
 
         private void CheckAnimateHeatState(Vessel v)
         {

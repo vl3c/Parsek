@@ -161,6 +161,9 @@ namespace Parsek.TestCommands
         /// <summary><c>ctl-ghost-absent</c> of an FX run: no ghost of this case is built.</summary>
         internal bool NoGhosts;
 
+        /// <summary>A <c>module-pose</c> case's module, transform and recorder entries; null for every other.</summary>
+        internal PartParityPoseRun Pose;
+
         // ----- the air context (D.4, PartParityAirContext) -----
 
         /// <summary>A chute case in the air (context <c>air</c>).</summary>
@@ -259,6 +262,7 @@ namespace Parsek.TestCommands
                 }
                 if (m is ModuleAnimateGeneric mag && !string.IsNullOrEmpty(mag.animationName))
                     module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, mag.animationName) == false;
+                module.Live = m;
                 // HabTech2's array and radiator joints: a lock that opens with nothing to see.
                 if (m is ModuleDeployablePart dp && !string.IsNullOrEmpty(dp.animationName))
                     module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, dp.animationName) == false;
@@ -279,6 +283,7 @@ namespace Parsek.TestCommands
                         && n.position.magnitude < 100f)
                         sp.StackNodes.Add(n.id);
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
+            sp.HasTransform = name => !string.IsNullOrEmpty(name) && prefab.FindModelTransform(name) != null;
             return sp;
         }
 
@@ -451,9 +456,15 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>The stowed pose of the pressed module of a gear or cargo bay case
-        /// (<see cref="PartParityCaseAuthoring.AuthorStowedPose"/> restricted to it).</summary>
+        /// (<see cref="PartParityCaseAuthoring.AuthorStowedPose"/> restricted to it), and the rest of a
+        /// module pose case (<see cref="PartParityPoseDriver.AuthorRest"/>).</summary>
         private static void AuthorStowedPose(ConfigNode subject, AvailablePart info, PartParityStateOption opt)
         {
+            if (opt.Pose != null)
+            {
+                PartParityPoseDriver.AuthorRest(subject, info.partPrefab, opt);
+                return;
+            }
             if (opt.Family != PartParityStateRules.FamilyGear && opt.Family != PartParityStateRules.FamilyCargoBay) return;
             foreach (string d in PartParityCaseAuthoring.AuthorStowedPose(subject, info.partPrefab, opt.ModuleIndex))
                 ParsekLog.Verbose(Tag, $"authored stowed pose {info.name}: {d}");
@@ -607,6 +618,12 @@ namespace Parsek.TestCommands
                 && run.Option.ModuleIndex >= 0 && run.Option.ModuleIndex < part.Modules.Count
                 && part.Modules[run.Option.ModuleIndex] is ModuleWheels.ModuleWheelDeployment wd)
                 speed = PartParityStateRules.GearClipSpeed(run.Option.State, wd.extendDurationFactor, wd.retractDurationFactor, speed);
+            if (run.Option.Pose != null)
+            {
+                // No clip of the part's plays this motion: the unknown clip's timeout.
+                PartParityPoseDriver.Begin(wc, part);
+                clip = double.NaN;
+            }
             run.TimeoutSeconds = PartParityStateRules.StateTimeoutSeconds(run.Option, clip, speed);
             if (run.Option.Family == PartParityStateRules.FamilyCabinLight
                 && run.Option.ModuleIndex >= 0 && run.Option.ModuleIndex < part.Modules.Count
@@ -688,6 +705,8 @@ namespace Parsek.TestCommands
                     result = PressSeparate(wc, run, part, out detail);
                 else if (run.Option.Canopy >= 0)
                     result = PartParityRealChute.PressPreDeploy(part, run.Option.Canopy, out detail);
+                else if (run.Option.Pose != null)
+                    result = PartParityPoseDriver.Press(run, out detail);
                 else
                     result = PressModules(run, part, out detail);
             }
@@ -937,6 +956,7 @@ namespace Parsek.TestCommands
                     run.EndpointValue = value;
                     ParsekLog.Verbose(Tag, $"case {wc.CaseId}: reached {run.Option.State} after " +
                         $"{run.WaitSeconds.Value.ToString("0.00", Ic)}s ({field}={value}) events={run.Sink.Events.Count.ToString(Ic)}");
+                    PartParityPoseDriver.ReportFrameRate(wc);
                 }
                 else if (run.FramesSincePress == PartParityStateWave.RefuseCheckFrames
                          && PartParityStateWave.PressRefused(run.SignatureBefore, Signature(part, run.Option), animating, false))
@@ -1024,7 +1044,8 @@ namespace Parsek.TestCommands
         /// <summary>
         /// The shared pollers over the case vessel into the case's sink (D.3 step 4): every
         /// family <see cref="PartStatePoller"/> holds, with the case's own tracking sets, at the
-        /// live UT, so the events are the ones the active recorder would append.
+        /// live UT, so the events are the ones the active recorder would append. Of the mod modules
+        /// (<see cref="ModPartModulePoll"/>) only a module pose case polls any, its own part's poses.
         /// </summary>
         internal static void Poll(Vessel v, PartParityStateRun run)
         {
@@ -1051,6 +1072,7 @@ namespace Parsek.TestCommands
                 run.ModPartModules);
             ModPartModulePoll.Poll(v, run.ModPartModules, ModPartStateSets.From(s), ut, sink);
             PartStatePoller.PollFairings(v, s.deployedFairings, x.FairingReadFailures, ut, sink);
+            PartParityPoseDriver.Follow(run, ut);
         }
 
         /// <summary>The stock values the family's done signal reads (D.1), plus the field and
@@ -1151,6 +1173,11 @@ namespace Parsek.TestCommands
                     if (fairing != null) o.FairingScalar = fairing.GetScalar;
                     field = "GetScalar";
                     value = o.FairingScalar.HasValue ? o.FairingScalar.Value.ToString("0.000", Ic) : null;
+                    break;
+                case PartParityStateRules.FamilyModulePose:
+                    o.PoseAtTarget = PartParityPoseDriver.AtTarget(run);
+                    field = opt.Pose.Press.CurrentField;
+                    value = PartParityPoseRules.F(PartParityPoseDriver.Current(m, opt.Pose));
                     break;
             }
             return o;
@@ -1350,7 +1377,9 @@ namespace Parsek.TestCommands
             else
             {
                 wc.Ghost = evGhost;
-                double clip = ClampedClip(evGhost.State, subjectPid, run.Option?.ModuleIndex ?? 0);
+                double clip = run.Option?.Pose != null
+                    ? PartParityPoseDriver.GhostRunSeconds(evGhost.State, subjectPid, run.Option.Pose)
+                    : ClampedClip(evGhost.State, subjectPid, run.Option?.ModuleIndex ?? 0);
                 List<double> primes = run.FourRows
                     ? PartParityStateWave.EventRoutePrimeUTs(run.SeedUT, eventUTs, clip, run.SunTracker)
                     : new List<double> { run.SeedUT };
@@ -1586,6 +1615,8 @@ namespace Parsek.TestCommands
                         g.On = fi.fairingMeshObject == null || !fi.fairingMeshObject.activeSelf;
                     }
                     break;
+                case PartParityStateRules.FamilyModulePose:
+                    return PartParityPoseDriver.ReadGhost(state, pid, opt.Pose);
                 default:
                     if (GhostPlaybackLogic.FindDeployableClip(state, pid, opt.ModuleIndex) is DeployableGhostInfo d)
                     {
@@ -2000,6 +2031,7 @@ namespace Parsek.TestCommands
         {
             PartParityStateRun run = wc?.State;
             if (run == null) return;
+            PartParityPoseDriver.Release(run);
             try { GhostCoOrbitalRig.DestroyLiveGhost(run.StartGhost); }
             catch (Exception ex) { ParsekLog.Warn(Tag, $"case {wc.CaseId}: start ghost destroy threw {ex.GetType().Name}: {ex.Message}"); }
             run.StartGhost = null;

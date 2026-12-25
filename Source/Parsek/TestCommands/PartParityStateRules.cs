@@ -50,6 +50,14 @@ namespace Parsek.TestCommands
         internal bool Named(string moduleName) => string.Equals(Name, moduleName, StringComparison.Ordinal);
 
         internal string Value(string key) => Config?.GetValue(key);
+
+        /// <summary>The prefab's own module, for a config field whose default the config leaves out;
+        /// null when only the config was read.</summary>
+        internal object Live;
+
+        /// <summary>The field as the prefab holds it, else as its config writes it.</summary>
+        internal string Text(string field)
+            => field == null ? null : Live != null ? ModPartMember.ReadText(Live, field) : Value(field);
     }
 
     /// <summary>One part as the state rules read it: its prefab modules in order and the
@@ -65,6 +73,10 @@ namespace Parsek.TestCommands
         /// <summary>The prefab's <c>Light</c> components; null when nothing read them (the part
         /// lists read from configs), which leaves every lamp in.</summary>
         internal int? LightCount;
+
+        /// <summary>Whether the prefab's model holds a transform of that name; null when nothing read
+        /// the model, which leaves every named one in.</summary>
+        internal Func<string, bool> HasTransform;
     }
 
     /// <summary>What a state case presses and how (design D.2): not part of the case
@@ -108,6 +120,9 @@ namespace Parsek.TestCommands
         /// nodes (the index the recorder writes as the event's <c>moduleIndex</c>); -1 for every
         /// other case.</summary>
         internal int Canopy = -1;
+
+        /// <summary>The pose a <c>module-pose</c> case presses; null for every other case.</summary>
+        internal PartParityPoseOption Pose;
     }
 
     /// <summary>
@@ -217,6 +232,10 @@ namespace Parsek.TestCommands
         /// <summary>An animation group's own deploy clip has finished (not playing, or
         /// clamped at its end); null when the module has no deploy clip.</summary>
         internal bool? DeployClipDone;
+
+        /// <summary>A pressed module pose left its rest and stands still at its target
+        /// (<see cref="PartParityPoseRules.Reached"/>).</summary>
+        internal bool? PoseAtTarget;
     }
 
     /// <summary>A ghost's own playback state for one state case after its prime (design D.5),
@@ -262,7 +281,7 @@ namespace Parsek.TestCommands
 
     /// <summary>
     /// The pure state rules of the part parity sweep (design-part-ghost-parity.md Appendix D,
-    /// D.1 to D.5): the twelve transformation families, each matched with the SAME predicate
+    /// D.1 to D.5): the thirteen transformation families, each matched with the SAME predicate
     /// its recorder poller uses (<c>PartStatePoller</c> and the active recorder's light
     /// check), so the sweep never finds a family the recorder would not poll and a subclass
     /// lands in one family only; the exclusions with their reasons; the state words, the
@@ -289,13 +308,16 @@ namespace Parsek.TestCommands
         /// <summary>A mod's own deploying module: a Deploy row of <see cref="ModPartModuleTable"/>.</summary>
         internal const string FamilyModDeploy = "mod-deploy";
 
+        /// <summary>A mod module that moves a transform by code (<see cref="PartParityPoseRules"/>, D.13).</summary>
+        internal const string FamilyModulePose = "module-pose";
+
         /// <summary>Every family, in the D.1 table order (the viewer's state order and the
         /// press gate's family table read this order).</summary>
         internal static readonly string[] Families =
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyLight, FamilyCabinLight, FamilyParachute,
-            FamilyJettison, FamilyFairing, FamilyModDeploy,
+            FamilyJettison, FamilyFairing, FamilyModDeploy, FamilyModulePose,
         };
 
         // ----- state words and contexts -----
@@ -622,6 +644,7 @@ namespace Parsek.TestCommands
             EnumerateModDeploy(acc);
 
             EnumerateFgvContexts(acc);
+            EnumerateModulePoses(acc, part);
 
             BuildKeys(acc, baseKey);
             return r;
@@ -833,6 +856,20 @@ namespace Parsek.TestCommands
             }
         }
 
+        /// <summary>The poses the recorder keeps for a mod module that moves a transform by code
+        /// (D.13), one case each.</summary>
+        private static void EnumerateModulePoses(Accumulator acc, PartParityStatePart part)
+        {
+            var excluded = new List<KeyValuePair<PartParityStateModule, string>>();
+            foreach (PartParityStateOption o in PartParityPoseRules.Enumerate(part, excluded))
+            {
+                acc.Cases.Add(o);
+                acc.Contexts.Add(ContextAlone);
+            }
+            foreach (KeyValuePair<PartParityStateModule, string> e in excluded)
+                acc.Exclude(FamilyModulePose, e.Key, e.Value);
+        }
+
         /// <summary>The canopies of a RealChute MODULE node: its <c>PARACHUTE</c> children
         /// (RealChute's <c>LoadParachutes</c>); 0 for a null node.</summary>
         internal static int RealChuteCanopyCount(ConfigNode moduleNode)
@@ -996,7 +1033,9 @@ namespace Parsek.TestCommands
                 int same = 0;
                 for (int j = 0; j < cases.Count; j++)
                     if (cases[j].State == cases[i].State && contexts[j] == contexts[i]) same++;
-                words.Add(same > 1 ? TiebreakWord(cases[i].State, cases[i].ModuleIndex, cases[i].Canopy) : cases[i].State);
+                words.Add(same > 1
+                    ? TiebreakWord(cases[i].State, cases[i].ModuleIndex, cases[i].Canopy) + PartParityPoseRules.TiebreakSuffix(cases[i].Pose)
+                    : cases[i].State);
             }
         }
 
@@ -1191,6 +1230,8 @@ namespace Parsek.TestCommands
                     return o.JettisonModules > 0 && o.JettisonedModules >= o.JettisonModules;
                 case FamilyFairing:
                     return o.FairingScalar.HasValue && o.FairingScalar.Value >= 0.5f;
+                case FamilyModulePose:
+                    return o.PoseAtTarget == true;
                 default:
                     return false;
             }
