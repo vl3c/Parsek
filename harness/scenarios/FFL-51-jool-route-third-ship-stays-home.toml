@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-51-jool-route-third-ship-stays-home"
 # =====================================================================================
 # A SUPPLY ROUTE TO JOOL WITH ROOM FOR TWO LOADS AT ITS STATION: TWO SHIPS LEAVE, THE THIRD STAYS HOME AND IS NOT DRAWN.
-# AUTHORED 2026-12-24. Green 2026-12-25 on its first flight (main bf8734a180).
+# AUTHORED 2026-12-24. Green 2026-12-25 on its first flight (`2026-12-25_1241`, main bf8734a180).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a ship leaves only when its stop has room that the cargo already on its way
 # will not fill, and a ship that stays home is not drawn. With a ship at every window the others fly on beside it.

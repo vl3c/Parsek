@@ -6,9 +6,11 @@ Eeloo in the flight map with a watch of the second and an F9; three to Jool seen
 Tracking Station; nineteen of a made-up flight from Moho to Eeloo in every scene, for speed. The flight matrix judges the recorded, the second and
 the last ship of every looped flight, and the dry flight of the lanes (`ReplayLaneSpecTests`) flies every ship.
 
-Nineteen older lanes of long loops judge the recorded ship by itself now (`recId=[0-9a-f]+ cycle=`): a further ship
+Eighteen older lanes of long loops judge the recorded ship by itself now (`recId=[0-9a-f]+ cycle=`): a further ship
 crosses its edges inside their jumps, which the census calls `unmeasured`. V20M's census count is a lower bound for
-the same reason. V20M, V20T, LP-4 and LP-11 are green on it (2026-12-25, main bf8734a180); the other fifteen fly with the backlog.
+the same reason. Green on it 2026-12-25: V20M (`2026-12-25_1243`), V20T (`_1247`),
+LP-4 (`_1249`), LP-11 (`_1253`), V10 (`_1304`), V12A (`_1308`) and V13A (`_1311`) on main bf8734a180, FFL-6 (`_1102`) on main
+8b31b58e58. The other ten (FFL-3, FFL-13, FFL-14, FFL-15, FFL-17, LH-3, LP-5, LP-6, LP-10, V3S) fly in the final round of 1.0.6.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
