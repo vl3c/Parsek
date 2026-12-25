@@ -194,7 +194,7 @@ Owner, 2026-12-24: "should we record kerbal transfers on the ship so that kerbal
 - Fix: the two stock folders come from the dev install, as on every other copy, and every other file is a real copy; nothing is linked to Steam any more. For every copy, provisioning refuses a junction that leads out of the harness's own folder before it writes anything, VERIFY fails on any junction or hard link that does, and `run.py` refuses to fly such a copy (`lib/outsidelinks.py`, `design-autotest-stack-setup.md` "No copy leads out of the umbrella").
 - The dev install shared 804 mod files with Steam through hard links as well (ReStock, Waterfall and five more, most likely made by CKAN). They were replaced by its own copies on 2026-12-24; the Steam files kept their size, date and checksum.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58, PP-59 and PP-60 flown 2026-12-25, their findings fixed; PP-59 green again, repeats of PP-58 and PP-60 owed; PP-61 not flown yet]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58, PP-59 and PP-60 flown 2026-12-25, their findings fixed; PP-59 and PP-60 green again, repeat of PP-58 owed; PP-61 not flown yet]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -204,7 +204,7 @@ Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Cont
 - `SXTRotatingMk2Ring`: an `FSanimateGeneric` with a looping clip, which replayed as one turn.
 - In-game cells `B9AeroParts` (4) at the end of PP-59.
 
-PP-60 (`2026-12-25_0317`, 222 cases: 169 pass, 15 warn, 28 fail, 10 error; the picture of every warn and fail was read). Fixed from it, repeat owed:
+PP-60 (`2026-12-25_0317`, 222 cases: 169 pass, 15 warn, 28 fail, 10 error; the picture of every warn and fail was read). Fixed from it, seen right in the repeat (`2026-12-25_0450`, PASS, 188 pass, 13 warn, 11 fail, 10 error, every picture read):
 
 - A nozzle glowed orange on the ghost where the real one stays dark (Ven's Twitch `smallRadialEngine`, SXT's Commodore and Vernier 885): their `ModuleAnimateHeat` clip targets nothing the model has, and the ghost fell back to generic heat colours. It now shows the clip's own colours or nothing.
 - Eight lamps shone on the ghost and not on the real part (Ven's four lamps, SXT's truck cabins): the models hold a light of range or intensity 0, which the ghost raised. The lane's own lamp control took such a lamp as its subject and made the run INVALID; it now takes one that reaches something.
@@ -218,6 +218,9 @@ Known limits from the same pictures, left as they are:
 - At low throttle a flame is a few large particles, so two pictures of it never match exactly (nine burn-low warnings, the same look on both sides).
 - The lens of Ven's docking port lamps stays dark on the real part while the light shines, and lights on the ghost (cause under PP-59).
 - SXT's electric fan needs air, so it never lit in the orbit lane; PP-61 is its lane.
+- Ven's bare aerospike glows orange at two spots of its top rim, which the ghost lacks (the fails of its two burns); a tank above it hides them.
+
+The sweep's, not the ghost's: the six docking port lamps read different brightness on the plate because their light takes about three seconds to come up (0.3 a second) and the sweep takes the picture on the way (real at 0.48 to 0.81, ghost at 0.36 to 0.70, the ghost that starts lit at 1). The eight lamps without light read `plate-not-lit` on both sides, which is right.
 
 PP-59 (`2026-12-25_0347`: 237 states, 221 pass, 4 warn, 11 fail, 1 error; 117 motions, 104 pass, 7 fail, 6 error; the picture of every warn and fail was read). Fixed from it, seen right in the repeat:
 
@@ -246,7 +249,7 @@ PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INV
 
 Open:
 
-- The first flight of PP-61, the repeats of PP-58 and PP-60, and what their pictures show. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well, so its replay changes too: compare its pictures.
+- The first flight of PP-61, the repeat of PP-58, and what their pictures show. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE) and flies once more. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
 - `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts. Built with Firespitter's own wings, not here.
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
@@ -1048,10 +1051,10 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 ---
 
-## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [part parity sweeps, test speed, low; OPEN: PP-1, PP-3 and PP-7 owe one flight each]
+## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [part parity sweeps, test speed, low; OPEN: PP-1 owes one flight]
 
-- An animation held at speed 0 no longer waits (`PartParityAnimationHold`, `design-part-ghost-parity.md` 4.1). Never flown.
-- Owed, stock-minimal, one flight each: PP-1 (about 11 minutes), PP-3 (13), PP-7 (17). Each must PASS with `gate=ok` against its baseline, show `heldReleases=` above 0 on the wave lines, and log `settle probe step label=<label>: cases= released= wrong= max...Delta= rendererDiffers=`.
+- An animation held at speed 0 no longer waits (`PartParityAnimationHold`, `design-part-ghost-parity.md` 4.1). Flown on 2026-12-25 by PP-3 (`2026-12-25_0436`: `heldReleases` 4 to 8, probe `cases=4 released=2 wrong=0 maxCoverageDelta=1 maxShapeDelta=0 maxColorDelta=198 rendererDiffers=0`) and PP-7 (`2026-12-25_0447`: `heldReleases` 3 to 6, probe `cases=2 released=2 wrong=0 maxCoverageDelta=10 maxShapeDelta=0 maxColorDelta=0 rendererDiffers=0`), both PASS with `gate=ok`.
+- Owed, stock-minimal, one flight: PP-1 (about 11 minutes). It must PASS with `gate=ok` against its baseline, show `heldReleases=` above 0 on the wave lines, and log `settle probe step label=<label>: cases= released= wrong= max...Delta= rendererDiffers=`.
 - Then: with `wrong=0`, `rendererDiffers=0` and deltas inside the drift tolerances on all three, let the settle end on a look unchanged for 0.2 s; else keep the 5 s cap. Either way take `settleProbe` out of the three specs and close this.
 
 ---
