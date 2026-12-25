@@ -42,7 +42,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28 and FFL-29 green 2026-12-25, FFL-30 owed on the fix of MAP-ICON-ON-THE-RECORDED-TAIL]
+## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28 and FFL-29 green 2026-12-25, FFL-30 green the same day with the fix of MAP-ICON-ON-THE-RECORDED-TAIL]
 
 - Before: a flight longer than the time between two transfer windows left at every 2nd (Dres), 3rd (Jool) or 5th (Eeloo) window, with one ship at a time. Owner, 2026-12-24: one ship for each window, at most 20 of one flight at once, only for trips from one planet to another.
 - Loops: BUILT. Every further ship is a loop unit of its own on rows of its own after the committed ones (`MissionLoopUnitBuilder.Ships.cs`, `PlaybackRows`, `docs/dev/plans/plan-ships-at-every-window.md`). A ship whose build disagrees leaves the flight with one ship and a `keeps ONE ship` line. The flight matrix judges the recorded, the second and the last ship of every looped flight.
@@ -56,7 +56,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - OPEN, one made-up flight (`minmus-station-bop-station`): on the window of its fourth ship no turn is found, so the ship leaves on whole orbits of Minmus while its station stands on the other side of it, and steps 158 km just after the undock. Same cause as that flight's step at Jool's edge (`LOOP-STATIONS-OF-TWO-PLANETS`).
 - Left as it is: a flight past several planets keeps one ship, because each of its launches is searched for by itself and has no fixed window.
 - OPEN: routes. The route clock, its cycle ids and `RouteLaunchGate.ShowsNoShip` know one ship (part 2 of the plan).
-- Owed flights: FFL-30 on the fix of MAP-ICON-ON-THE-RECORDED-TAIL, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+- Owed flights: nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
 
 ---
 
@@ -614,7 +614,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## ~~MAP-ICON-ON-THE-RECORDED-TAIL~~: at fast warp the icon of a looped ship jumps as its burn away from a planet ends [FOUND by FFL-30 `2026-12-25_0333`, FIXED 2026-12-25 (1.0.6), computed on 436 loops and routes; FFL-30 owed; map look, low]
+## ~~MAP-ICON-ON-THE-RECORDED-TAIL~~: at fast warp the icon of a looped ship jumps as its burn away from a planet ends [FOUND by FFL-30 `2026-12-25_0333`, FIXED 2026-12-25 (1.0.6), computed on 436 loops and routes; FFL-30 green `2026-12-25_0418` at `190c490cf9`; map look, low]
 
 - What the player saw: ship 16 of a loop from Moho to Eeloo, in the Tracking Station at 1000x. For a quarter of a second after its last sample the icon stood 2,193 km from its orbit line, then jumped onto it. At 1x a quarter of a second is too short to see. Every loop between planets whose way out is turned did it, one ship or many.
 - Cause: for a quarter of a second after the line of the climb has gone the icon is placed by `GhostMapPlacementResolver`, not by the stock orbit. There `OnAimedOrbit` replaced the recorded samples with the orbit this launch flies and left the orbit after the last sample as recorded, 99 degrees off for that ship.
