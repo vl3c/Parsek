@@ -547,7 +547,7 @@ let ENDS = {},
   ROWS = []; // the rows of the chart: whose they are, their ships with their lanes, and the time at a place on them
 // A route counts deliveries. A loop delivers nothing, so there it is the launches.
 const when = (r) => (loop() ? r.L : r.got || r.end),
-  cad = (Q) => (Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
+  cad = (Q) => (Q.c !== undefined ? Q.c : Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
 const gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
 const noToday = () => (RU.game ? !RU.game.Q : loop() || notToday(R)),
   whyNot = () => (RU.game ? RU.game.no : loop() && !find(same2) ? "For looped missions today's game is here for the numbered examples and for the trips of the tab All trips only" : "Not worked out for this example"),
@@ -830,6 +830,7 @@ function besideToday(c) {
     { names, all } = missed(Q),
     but = names.length ? `, but ${all ? "misses" : "some ships miss"} ${list(names)}` : "";
   if (!Q.length) return "Today's game finds no launch that fits.";
+  if (c && !d) return `Today's game${RU.game ? "" : ", an estimate"}: only once${but}.`;
   if (d && c && Math.abs(d / c - 1) > 0.05) return `Today's game${RU.game ? "" : ", an estimate"}: every ${dur(d)}${but}.`;
   return `Today's game flies as often${RU.game ? "" : ", by an estimate"}${but}.`;
 }
@@ -1659,9 +1660,11 @@ function goTo(h) {
 // #examples or #trips, with &loop, &opm and what the trips are narrowed to
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
-  load(1);
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
   REP = /&loop(&|$)/.test(h) ? "loop" : "route";
+  tab = "r"; // the first tab gets its route by the rules it flies there
+  engine();
+  load(1);
   replays();
   if (h.startsWith("#trips")) tripsFrom(h);
   open(h.startsWith("#trips") ? "t" : "e");
@@ -1792,6 +1795,7 @@ function open(v) {
 // ---- the planet system: everything on the page that names or lists bodies follows it
 function system(name) {
   if (name == SYS) return;
+  tripListed = false; // the list is one of the other planets
   useSystem(name);
   newBodies();
   systems();

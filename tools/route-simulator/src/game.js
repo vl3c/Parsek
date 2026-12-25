@@ -59,8 +59,11 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
     }),
     flown = lengths(g.flown),
     Q = g.launches.map(([L, takes, parts, miss], i) => flight(g, stops, flown, L, takes, parts, miss, ways[i]));
+  Q.c = mean(Q.map((r) => r.L));
   return { Q, T0: g.from, stops, ships: g.ships, flown: g.flown[g.flown.length - 1], home: replay == "route" && fliesHome(g), note: (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2] };
 }
+// The time between two of today's launches, which is how often it delivers: several ships under way at once can arrive in another order than they left.
+const mean = (L) => (L.length > 1 ? (L[L.length - 1] - L[0]) / (L.length - 1) : null);
 // does the recorded flight go on after its last dock? A ship of a route ends there
 function fliesHome(g) {
   const kinds = g.flown.filter((_, i) => i % 2 == 0 && i + 2 < g.flown.length).map((k) => g.parts[k][0]);

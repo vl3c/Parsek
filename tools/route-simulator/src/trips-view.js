@@ -37,7 +37,7 @@ function tripGame(t, replay, P = t.S().map((s, i) => ({ ...s, o: { no: i + 1 } }
     S = g.starts,
     later = (d) => ({ ...l, L: l.L + d, got: l.got + d, end: l.end + d, ph: l.ph.map((p) => ({ ...p, a: p.a + d, b: p.b + d })), drawn: false });
   G.N = [...G.Q, ...S.slice(G.Q.length).map((u) => later(u - S[G.Q.length - 1]))];
-  G.c = S.length > 1 ? (S[S.length - 1] - S[0]) / (S.length - 1) : null;
+  G.c = G.N.c = G.Q.c = mean(S);
   return G;
 }
 // both ways of timing one trip: { plan, old }, each { Q, c } with c the time between two deliveries, or { no } with the reason; est: an estimate
@@ -63,8 +63,9 @@ function tripOf(t) {
   }
   return (t.is = is);
 }
-// how many times rarer, or more often, today's game delivers than the Ideal
-const tripOff = (is) => (is.plan.c && is.old.c ? is.old.c / is.plan.c : null),
+// how many times rarer, or more often, today's game delivers than the Ideal. ONCE: it flies a single time
+const ONCE = 1e12,
+  tripOff = (is) => (is.plan.c && is.old.Q ? (is.old.c ? is.old.c / is.plan.c : ONCE) : null),
   UNLIKE = 1.25;
 let TT = [], // the trips that are shown, in order
   TA = [], // all of them
@@ -125,15 +126,19 @@ function tripDraw(f) {
   svg.innerHTML = tripSvg(t, W);
   f.title = tripTitle(t);
   const k = tripOff(t.is);
-  f.querySelector("em").textContent = k > UNLIKE ? `${nf(k, k < 10 ? 1 : 0)} times rarer today` : k && k < 1 / UNLIKE ? `${nf(1 / k, 1)} times as often today` : "";
+  f.querySelector("em").textContent = k == ONCE ? "only once today" : k > UNLIKE ? `${nf(k, k < 10 ? 1 : 0)} times rarer today` : k && k < 1 / UNLIKE ? `${nf(1 / k, 1)} times as often today` : "";
+}
+// the trips that the two lists of places leave
+function tripsLeft() {
+  const is = (p, v) => !v || v == p.b || v == placeName2(p);
+  return TA.filter((t) => is(t.a, tShow.from) && is(t.z, tShow.to));
 }
 function tripList() {
-  const { from, to, by } = tShow,
-    is = (p, v) => !v || v == p.b || v == placeName2(p);
-  TT = TA.filter((t) => is(t.a, from) && is(t.z, to));
+  const { by } = tShow;
+  TT = tripsLeft();
   const flat = by != "place";
   if (flat) {
-    const v = (t) => (by == "off" ? tripOff(tripOf(t)) || 0 : tripOf(t).old.c || Infinity);
+    const v = (t) => (by == "off" ? tripOff(tripOf(t)) || 0 : tripOf(t).old.c || (tripOf(t).old.Q ? ONCE : 0));
     TT = TT.map((t) => [v(t), t]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
   }
   let s = "",
@@ -156,11 +161,13 @@ function tripSort() {
   const me = ++tJob;
   if (tShow.by == "place") return tripList();
   let i = 0;
+  const W = tripsLeft();
   const step = () => {
-    if (me != tJob) return;
-    for (const t0 = Date.now(); i < TA.length && Date.now() - t0 < 60; i++) tripOf(TA[i]);
-    if (i < TA.length) {
-      E("tcount").textContent = `Working out ${nf(i, 0)} of ${nf(TA.length, 0)} trips...`;
+    // on another tab the rules can be those of the other kind of replay; the tab starts this again when it is opened
+    if (me != tJob || tab != "t") return;
+    for (const t0 = Date.now(); i < W.length && Date.now() - t0 < 60; i++) tripOf(W[i]);
+    if (i < W.length) {
+      E("tcount").textContent = `Working out ${nf(i, 0)} of ${nf(W.length, 0)} trips...`;
       return void setTimeout(step, 0);
     }
     tripList();

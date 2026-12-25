@@ -5793,8 +5793,11 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
     }),
     flown = lengths(g.flown),
     Q = g.launches.map(([L, takes, parts, miss], i) => flight(g, stops, flown, L, takes, parts, miss, ways[i]));
+  Q.c = mean(Q.map((r) => r.L));
   return { Q, T0: g.from, stops, ships: g.ships, flown: g.flown[g.flown.length - 1], home: replay == "route" && fliesHome(g), note: (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2] };
 }
+// The time between two of today's launches, which is how often it delivers: several ships under way at once can arrive in another order than they left.
+const mean = (L) => (L.length > 1 ? (L[L.length - 1] - L[0]) / (L.length - 1) : null);
 // does the recorded flight go on after its last dock? A ship of a route ends there
 function fliesHome(g) {
   const kinds = g.flown.filter((_, i) => i % 2 == 0 && i + 2 < g.flown.length).map((k) => g.parts[k][0]);
@@ -7952,7 +7955,7 @@ function tripGame(t, replay, P = t.S().map((s, i) => ({ ...s, o: { no: i + 1 } }
     S = g.starts,
     later = (d) => ({ ...l, L: l.L + d, got: l.got + d, end: l.end + d, ph: l.ph.map((p) => ({ ...p, a: p.a + d, b: p.b + d })), drawn: false });
   G.N = [...G.Q, ...S.slice(G.Q.length).map((u) => later(u - S[G.Q.length - 1]))];
-  G.c = S.length > 1 ? (S[S.length - 1] - S[0]) / (S.length - 1) : null;
+  G.c = G.N.c = G.Q.c = mean(S);
   return G;
 }
 // both ways of timing one trip: { plan, old }, each { Q, c } with c the time between two deliveries, or { no } with the reason; est: an estimate
@@ -7978,8 +7981,9 @@ function tripOf(t) {
   }
   return (t.is = is);
 }
-// how many times rarer, or more often, today's game delivers than the Ideal
-const tripOff = (is) => (is.plan.c && is.old.c ? is.old.c / is.plan.c : null),
+// how many times rarer, or more often, today's game delivers than the Ideal. ONCE: it flies a single time
+const ONCE = 1e12,
+  tripOff = (is) => (is.plan.c && is.old.Q ? (is.old.c ? is.old.c / is.plan.c : ONCE) : null),
   UNLIKE = 1.25;
 let TT = [], // the trips that are shown, in order
   TA = [], // all of them
@@ -8040,15 +8044,19 @@ function tripDraw(f) {
   svg.innerHTML = tripSvg(t, W);
   f.title = tripTitle(t);
   const k = tripOff(t.is);
-  f.querySelector("em").textContent = k > UNLIKE ? `${nf(k, k < 10 ? 1 : 0)} times rarer today` : k && k < 1 / UNLIKE ? `${nf(1 / k, 1)} times as often today` : "";
+  f.querySelector("em").textContent = k == ONCE ? "only once today" : k > UNLIKE ? `${nf(k, k < 10 ? 1 : 0)} times rarer today` : k && k < 1 / UNLIKE ? `${nf(1 / k, 1)} times as often today` : "";
+}
+// the trips that the two lists of places leave
+function tripsLeft() {
+  const is = (p, v) => !v || v == p.b || v == placeName2(p);
+  return TA.filter((t) => is(t.a, tShow.from) && is(t.z, tShow.to));
 }
 function tripList() {
-  const { from, to, by } = tShow,
-    is = (p, v) => !v || v == p.b || v == placeName2(p);
-  TT = TA.filter((t) => is(t.a, from) && is(t.z, to));
+  const { by } = tShow;
+  TT = tripsLeft();
   const flat = by != "place";
   if (flat) {
-    const v = (t) => (by == "off" ? tripOff(tripOf(t)) || 0 : tripOf(t).old.c || Infinity);
+    const v = (t) => (by == "off" ? tripOff(tripOf(t)) || 0 : tripOf(t).old.c || (tripOf(t).old.Q ? ONCE : 0));
     TT = TT.map((t) => [v(t), t]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
   }
   let s = "",
@@ -8071,11 +8079,13 @@ function tripSort() {
   const me = ++tJob;
   if (tShow.by == "place") return tripList();
   let i = 0;
+  const W = tripsLeft();
   const step = () => {
-    if (me != tJob) return;
-    for (const t0 = Date.now(); i < TA.length && Date.now() - t0 < 60; i++) tripOf(TA[i]);
-    if (i < TA.length) {
-      E("tcount").textContent = `Working out ${nf(i, 0)} of ${nf(TA.length, 0)} trips...`;
+    // on another tab the rules can be those of the other kind of replay; the tab starts this again when it is opened
+    if (me != tJob || tab != "t") return;
+    for (const t0 = Date.now(); i < W.length && Date.now() - t0 < 60; i++) tripOf(W[i]);
+    if (i < W.length) {
+      E("tcount").textContent = `Working out ${nf(i, 0)} of ${nf(W.length, 0)} trips...`;
       return void setTimeout(step, 0);
     }
     tripList();
@@ -8705,7 +8715,7 @@ let ENDS = {},
   ROWS = []; // the rows of the chart: whose they are, their ships with their lanes, and the time at a place on them
 // A route counts deliveries. A loop delivers nothing, so there it is the launches.
 const when = (r) => (loop() ? r.L : r.got || r.end),
-  cad = (Q) => (Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
+  cad = (Q) => (Q.c !== undefined ? Q.c : Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
 const gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
 const noToday = () => (RU.game ? !RU.game.Q : loop() || notToday(R)),
   whyNot = () => (RU.game ? RU.game.no : loop() && !find(same2) ? "For looped missions today's game is here for the numbered examples and for the trips of the tab All trips only" : "Not worked out for this example"),
@@ -8988,6 +8998,7 @@ function besideToday(c) {
     { names, all } = missed(Q),
     but = names.length ? `, but ${all ? "misses" : "some ships miss"} ${list(names)}` : "";
   if (!Q.length) return "Today's game finds no launch that fits.";
+  if (c && !d) return `Today's game${RU.game ? "" : ", an estimate"}: only once${but}.`;
   if (d && c && Math.abs(d / c - 1) > 0.05) return `Today's game${RU.game ? "" : ", an estimate"}: every ${dur(d)}${but}.`;
   return `Today's game flies as often${RU.game ? "" : ", by an estimate"}${but}.`;
 }
@@ -9817,9 +9828,11 @@ function goTo(h) {
 // #examples or #trips, with &loop, &opm and what the trips are narrowed to
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
-  load(1);
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
   REP = /&loop(&|$)/.test(h) ? "loop" : "route";
+  tab = "r"; // the first tab gets its route by the rules it flies there
+  engine();
+  load(1);
   replays();
   if (h.startsWith("#trips")) tripsFrom(h);
   open(h.startsWith("#trips") ? "t" : "e");
@@ -9950,6 +9963,7 @@ function open(v) {
 // ---- the planet system: everything on the page that names or lists bodies follows it
 function system(name) {
   if (name == SYS) return;
+  tripListed = false; // the list is one of the other planets
   useSystem(name);
   newBodies();
   systems();
