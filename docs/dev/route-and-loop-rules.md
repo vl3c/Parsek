@@ -588,8 +588,10 @@ make the best of a bad situation".
    - Ships that split up round the Sun and dock again later are left as recorded. A supply route flies one ship at a time, so it does
      not take such a flight.
 10. After its last moon a ship that only coasts to the end of its record, for less than a lap, goes on wherever that moon sends it. It makes no
-   burn to come back to its recorded path (built 2026-12-25; a choice of the build). Before, the Pol probe of point 9 had to
-   find a launch where that burn stayed small: one every 11 years, now one every 3.3 like the other three.
+   burn to come back to its recorded path (built 2026-12-25; a choice of the build). A Pol probe like the one of point 9 had to find a launch where that
+   burn stayed small: one every 11 years, now one every 3.3 like the other three. A ship that comes down, burns, docks or lets another
+   ship go after that moon still comes back to its recorded path: the owner's own Pol probe falls into Jool 18 hours after its pass, so his mission
+   launches about every 11 years, each launch clean.
 
 What that gives, over 500 years of launches (round and flat orbits; scripts tour.py and moons.py of the handoff, not the page).
 The corner is the largest one on the way, in the best launch of each 10 years (worked out before the limit became 20):

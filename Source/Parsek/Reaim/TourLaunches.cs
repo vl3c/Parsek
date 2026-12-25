@@ -109,7 +109,7 @@ namespace Parsek.Reaim
         internal TourLaunch this[int index] => found[index].Ships[0];
 
         /// <summary>The launches of the ship that is number <paramref name="ship"/> of those that part, from 0.</summary>
-        internal ISearchedLaunches OfParted(int ship) => new PartedLaunches(this, ship + 1);
+        internal ISearchedLaunches OfParted(int ship) => new PartedLaunches(this, ship);
 
         internal TourLaunch PartedLaunch(int index, int ship) => found[index].Ships[ship + 1];
 
@@ -263,9 +263,9 @@ namespace Parsek.Reaim
 
             public string RootBody => all.RootBody;
             public int Count => all.Count;
-            public double LaunchUTOf(int index) => all.found[index].Ships[ship].LaunchUT;
-            public LaunchTimingEntry TimingOf(int index) => all.TimingOf(index, ship);
-            public int IndexAt(double liveUT) => all.IndexAt(liveUT, ship);
+            public double LaunchUTOf(int index) => all.PartedLaunch(index, ship).LaunchUT;
+            public LaunchTimingEntry TimingOf(int index) => all.TimingOf(index, ship + 1);
+            public int IndexAt(double liveUT) => all.IndexAt(liveUT, ship + 1);
             public bool IsKnownAfter(double liveUT) => all.Ended || Count > 0 && LaunchUTOf(Count - 1) > liveUT;
             public bool WorkOut(double liveUT, Func<bool> mayGoOn) => all.WorkOut(liveUT, mayGoOn);
         }

@@ -115,10 +115,11 @@ namespace Parsek.Tests.LoopRules
                 all.Step();
             Assert.Equal(launches, all.Count);
             int at = tour.Plan.PieceAt(probe.PartsUT);
-            TourPlan own = tour.Parted[0].Plan;
+            int ship = tour.Parted.Select(t => t.PartsUT).ToList().IndexOf(probe.PartsUT);
+            TourPlan own = tour.Parted[ship].Plan;
             for (int i = 0; i < launches; i++)
             {
-                TourLaunch parted = all.PartedLaunch(i, 0);
+                TourLaunch parted = all.PartedLaunch(i, ship);
                 double left = all[i].Aim.AnchorUT[at] + tour.Plan.Pieces[at].PlayedSinceAnchor(probe.PartsUT);
                 Assert.Equal(left, parted.LaunchUT, 3);
                 TourLaunch.TurnedPart with = all[i].Parts.First(p => probe.PartsUT >= p.FromUT && probe.PartsUT <= p.UntilUT);

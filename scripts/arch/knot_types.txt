@@ -254,7 +254,7 @@ MissionRelaunchSchedule                 cut 1
 MissionStore                            core
 MissionStructureBuilder                 core
 MissionStructureListBuilder             core
-MissionTour                             cut 1
+MissionTour                             core
 MissionTrip                             core
 MissionTripReader                       core
 MissionTripStation                      cut 1
@@ -298,6 +298,8 @@ ParsekWindowSet                         core
 PartLoaderPrecondition                  core
 PartStatePoller                         core
 PartStateSeeder                         core
+PartedLaunches                          core
+PartedShip                              cut 1
 PartnerTreeView                         core
 PassAnswers                             core
 PendingCrewEvent                        core
@@ -579,13 +581,18 @@ TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
 TourAimer                               cut 1
+TourBurns                               cut 1
 TourGrid                                cut 1
 TourLaunch                              cut 1
-TourLaunches                            cut 1
-TourPath                                cut 1
+TourLaunches                            core
+TourLeadOut                             cut 1
+TourParting                             cut 1
+TourPartings                            cut 1
+TourPath                                core
 TourPiece                               cut 1
 TourPlan                                cut 1
 TourSearch                              cut 1
+TourShip                                cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
 TourTie                                 cut 1
