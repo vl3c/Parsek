@@ -47,6 +47,10 @@ namespace Parsek.Tests
         /// <c>GhostPlaybackEngine.LogStationDockReached</c> writes of each.</summary>
         internal Func<double, double, IEnumerable<string>> Docked;
 
+        /// <summary>What the flight scene does with the route's launches on a frame: it says when the first one leaves
+        /// (<c>MissionLoopUnitBuilder.ResolveLiveUnits</c>).</summary>
+        internal Action<double> Frame;
+
         /// <summary>The vessel the player is in, 0 for none.</summary>
         internal uint Loaded => loaded;
 
@@ -169,12 +173,32 @@ namespace Parsek.Tests
             for (double at = Now; tracing && Near != null && at < ut; at += 2.0)
                 foreach (string line in Near(at))
                     log.Add("[Parsek][VERBOSE][GhostNearVessel] " + line);
+            if (Frame != null)
+                for (double at = Now; at < ut; at += Math.Max(0.5, (ut - Now) / 200.0))
+                    Frame(at);
             if (tracing && Census != null)
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] " + Census(ut));
             foreach (string line in Docked?.Invoke(Now, ut) ?? Enumerable.Empty<string>())
                 Typed("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", line,
                     "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
             Now = ut;
+        }
+
+        // TimeJumpManager.ExecuteJump: the clock is set, the route tick is told, and the next one flies what the skipped time
+        // owes. A loaded ship in orbit keeps its place meanwhile and its orbit is told anew, so a station jumped beside
+        // is no longer where its route meets it; every other ship flies on.
+        private void Jump(string ut)
+        {
+            double target = TestCommandTimeJump.ResolveTargetUt(Now, ut, null, out string error);
+            Assert.True(error == null && TestCommandTimeJump.IsForwardJump(Now, target), "a jump refused: " + ut + " from " + Now.ToString("R", IC) + " " + error);
+            Assert.False(loaded != 0u && RouteStore.CommittedRoutes.Any(r => Env.Pid(r.Origin) == loaded || r.Stops.Any(x => Env.Pid(x.Endpoint) == loaded)),
+                "a jump beside a station of the route moves it on its orbit: " + ut);
+            RouteOrchestrator.NoteTimeJump("epoch-shift", Now, target);
+            Now = target;
+            RouteOrchestrator.Tick(Now, Env);
+            Frame?.Invoke(Now);
+            Typed("TestCommands/ParsekTestCommandAddon.TimeJumpKscAction.cs", "TestCommands", "timejump complete reachedUT=" + Now.ToString("R", IC),
+                "timejump complete reachedUT=");
         }
 
         private void Relocated(double clock)
@@ -247,6 +271,9 @@ namespace Parsek.Tests
                         break;
                     case "WarpToUT":
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
+                        break;
+                    case "TimeJump":
+                        Jump(Arg("ut"));
                         break;
                     case "SetVesselOrbit":
                         MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));

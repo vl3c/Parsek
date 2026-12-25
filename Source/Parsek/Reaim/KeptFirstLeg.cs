@@ -344,10 +344,11 @@ namespace Parsek.Reaim
         /// <summary>The one line a loop prints when it is built. <paramref name="refusedLaunches"/> of the
         /// first <see cref="LaunchesAskedAtBuild"/> launches of an aimed loop keep the recorded look;
         /// negative when the planets are not loaded to ask. <paramref name="keepsPlace"/>: why its arrival does
-        /// not turn, null when it does. Pure.</summary>
+        /// not turn, null when it does. <paramref name="launch"/>: <c>in-place</c> (nothing moves), <c>hour</c>
+        /// (<see cref="GroundLaunch"/>) or <c>early</c> (waits at the edge). Pure.</summary>
         internal static string FormatLoopLine(
             string missionName, string memberId, KeptFirstLeg leg, string reason, int refusedLaunches,
-            string keepsPlace = null, bool inPlace = false)
+            string keepsPlace = null, string launch = "early")
         {
             var ic = CultureInfo.InvariantCulture;
             return $"kept first leg: mission='{missionName}' member={memberId} loop=" +
@@ -358,7 +359,7 @@ namespace Parsek.Reaim
                 $"orbits={leg.Orbits.Count.ToString(ic)}" +
                 (reason != null ? " - today's look"
                     : " arrival=" + (keepsPlace ?? "turned") +
-                        (inPlace ? " launch=in-place" : " launch=early") + " refusedLaunches=" +
+                        " launch=" + launch + " refusedLaunches=" +
                         (refusedLaunches < 0 ? "unknown" : refusedLaunches.ToString(ic)) +
                         "/" + LaunchesAskedAtBuild.ToString(ic));
         }

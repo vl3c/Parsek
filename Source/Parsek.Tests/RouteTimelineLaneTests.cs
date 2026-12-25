@@ -142,6 +142,7 @@ namespace Parsek.Tests
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
                 LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
+                drawn.Mode = ParsekSettings.LandingBodyAlignmentMode;
                 double boot = late ? 180.0 : 60.0;
                 drawn.NowUT = m.SwitchOnUT - 5.0 + boot; // when the steps make the route: a launch before it is not the route's
                 drawn = drawn.AsRoute();
@@ -183,6 +184,12 @@ namespace Parsek.Tests
                     && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => "dock reached: member=#" + d.Event.Member.ToString(IC) + " \"ship\" cycle="
                         + d.Launch.ToString(IC) + " mode=" + drawn.Unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT=" + d.Event.UT.ToString("F2", IC)
                         + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
+                GhostPlaybackLogic.LoopUnitSet live = null;
+                dry.Frame = ut =>
+                {
+                    if (RouteStore.CommittedRoutes.Count > 0 && RouteStatusPolicy.GhostDriving(RouteStore.CommittedRoutes[0].Status))
+                        live = MissionLoopUnitBuilder.ResolveLiveUnits("Flight", drawn.Units, live, ut);
+                };
                 dry.Env.Install();
                 dry.Fly(steps);
                 return string.Join("\n", lines) + "\n";
@@ -323,6 +330,8 @@ namespace Parsek.Tests
         [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
+        [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", false)]
+        [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

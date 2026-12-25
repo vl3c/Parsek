@@ -681,7 +681,7 @@ namespace Parsek
             //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
             if (launch.Reaim.HasValue)
                 launch.Reaim = StampDepartureTurn(request, launch);
-            EngageMoonTurn(mission.Name, committed, launch);
+            EngageMoonTurn(request, launch);
             ChooseWindowPaths(request, launch);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional

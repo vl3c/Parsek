@@ -157,8 +157,8 @@ namespace Parsek.Tests
                         // A flight from a moon goes to one of that moon's orbits instead of the planet's window.
                         // A flight that starts in orbit has no pad, so it no longer waits for a whole day of the planet.
                         // One that leaves whole turns round the Sun out has windows of its own.
-                        double off = now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds
-                            : now.ReaimPlan.Value.KeptLeg?.LeftOutSeconds > 0.0 ? now.ReaimSchedule.Value.SynodicPeriodSeconds
+                        double off = now.ReaimPlan.Value.KeptLeg?.LeftOutSeconds > 0.0 ? now.ReaimSchedule.Value.SynodicPeriodSeconds
+                            : now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds
                             : now.ReaimPlan.Value.DepartureTurnInPlace ? 21549.425183 : 0.01;
                         Assert.True(Math.Abs(now.PhaseAnchorUT - old.PhaseAnchorUT) < off, fx + " "
                             + old.PhaseAnchorUT.ToString("R", IC) + " -> " + now.PhaseAnchorUT.ToString("R", IC));

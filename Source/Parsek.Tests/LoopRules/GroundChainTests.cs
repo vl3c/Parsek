@@ -155,7 +155,7 @@ namespace Parsek.Tests.LoopRules
             try { mission = RouteBackingMission.BuildMission(loaded, now); }
             finally { RouteOrchestrator.LoopUnitBodyInfoForTesting = null; }
             GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(
-                new List<Mission> { mission }, f.Trees, f.Committed, 30.0, world.Bodies);
+                new List<Mission> { mission }, f.Trees, f.Committed, 30.0, world.Bodies, ParsekSettings.LandingBodyAlignmentMode);
             MissionRelaunchSchedule after = units.UnitsByOwner.Values.Single().RelaunchSchedule;
             string Say(LadderLaunch l) => l.Cycle + "@" + l.LaunchUT + " " + l.Source + " " + string.Join(",", (l.Later ?? new LadderWait[0]).Select(w => w.ToString()));
             string both = string.Join("\n", new[] { before, after }.Select(x => string.Join(" | ", new long[] { 0, 1 }.Select(c =>
