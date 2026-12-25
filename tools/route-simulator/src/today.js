@@ -332,25 +332,29 @@ function oldFromStation(R, d, pass) {
 // Between a planet and one of its own moons with a station at either end, out, home or both (MoonMeeting.cs): the two trips and the times at which the
 // moon's end is in place, {out, home, T}; null for any other route. One stop at the moon, and at most one at the planet before and after it, or two where
 // the first is the ground and the second a station (up, up to the station), or the other way round after it (down): those stand together once per pass.
-// A ground that turns against its moon is not timed. The low orbit after a dock with the first station, which the game waits in too, is no stop of this
+// At the moon the station may come after its ground (off) or before it (onward): a ground that turns against its moon is waited for in the low orbit
+// there, on the way down also in the station's orbit when no other was flown (LowOrbitWait.TryFindOverGround). Without a station such a ground is not timed. The low orbit after a dock with the first station, which the game waits in too, is no stop of this
 // page: such a trip is flown as one without.
+const flownLow = (l) => on(l, "dep"); // `on` is a trip in here
 function oldMeeting({ P, legs }) {
-  const m = P.find((p) => legs.some((l) => own(l) && !deep(l) && O[p.b].par == l.c.anc)),
+  const by = legs.find((l) => own(l) && !deep(l)),
+    m = by && (by.c.k1 ? by.X : by.Y),
     k = P.indexOf(m),
     X = P[0],
     Z = P[P.length - 1],
-    // on to the ground of the moon from its station: a moon that keeps one side to its planet takes its ground along
-    on = P.length == k + 2 && m && !m.g && Z.g && Z.b == m.b && locked(m.b) ? legs[k] : null,
+    // on to the ground of the moon from its station, or up to that from the ground
+    on = P.length == k + 2 && m && !m.g && Z.g && Z.b == m.b ? legs[k] : null,
+    off = k == 1 && !m.g && X.g && X.b == m.b ? legs[0] : null,
     trip = (l) => l && l.kind == "same" && l.X.g != l.Y.g,
     up = k == 2 && X.g && trip(legs[0]) ? legs[0] : null,
     down = P.length == k + 3 && Z.g && trip(legs[k + 1]) ? legs[k + 1] : null;
-  if (!m || k > (up ? 2 : 1) || P.length > k + (down ? 3 : 2) || P.every((p) => p.g) || P.some((p) => p != m && p.b != O[m.b].par && !(on && p == Z)) || (m.g && !locked(m.b))) return null;
-  const out = k ? legs[k - 1] : null,
+  if (!m || k > (up ? 2 : 1) || P.length > k + (down ? 3 : 2) || P.every((p) => p.g) || P.some((p) => p != m && p.b != O[m.b].par && !(on && p == Z) && !(off && p == X)) || (m.g && !locked(m.b)) || (off && !locked(m.b) && !flownLow(off))) return null;
+  const out = k && !off ? legs[k - 1] : null,
     home = on ? null : legs[k] || null,
     // the end that sets the launches: the station at the moon, else the one at the planet, where the other end has a low orbit or nothing to wait for
     s = !m.g ? m : home && !home.Y.g ? home.Y : out.X,
     q = Math.abs(s.o.w / TAU - 1 / O[m.b].T);
-  return q * O[m.b].T < 1e-3 || [up, down].some((l) => l && !passOf(l)) ? null : { up, down, on, out, home, T: 1 / q };
+  return q * O[m.b].T < 1e-3 || [up, down].some((l) => l && !passOf(l)) ? null : { up, down, on, off, out, home, T: 1 / q };
 }
 // How often the station of a trip between it and the ground stands over that ground as recorded.
 const passOf = (l) => stationPass(l.X.g ? [l.X, l.Y] : [l.Y, l.X]);
@@ -401,7 +405,7 @@ function oldCoast(l, s, shift, sg) {
 }
 // The next such flight from `due` on: the whole of it is turned with the moon, and stays there as long as it was recorded. On both ways the place at the
 // planet is waited for in the low orbit that was flown (before, after), or on the coast.
-function oldThere(R, { up, down, on: onward, out, home, T }, due) {
+function oldThere(R, { up, down, on: onward, off, out, home, T }, due) {
   for (let n = Math.ceil((due - R.legs[0].s0) / T - 1e-9), z = 0; z < 4096; z++, n++) {
     const sh = n * T,
       o = [];
@@ -424,7 +428,13 @@ function oldThere(R, { up, down, on: onward, out, home, T }, due) {
       if (G - x - out.X.up - w.w < due - 0.5) continue;
       o.push({ ...flown(G - x - out.X.up - w.w, G - x, out.E0 + sh, w, NO, out.Y.dn, 0), l: out, due });
     }
-    if (onward) o.push(asFlown(onward, sh));
+    if (off) {
+      const z = locked(off.X.b) ? asFlown(off, sh) : latest(off, off.s0 + sh - 4 * off.Y.o.T, off.e0 + sh, true);
+      if (!z || z.dock < off.e0 + sh - 1 || z.L < due - 0.5) continue;
+      o.push(...(z.o || [z]));
+    }
+    // a moon that keeps one side to its planet takes its ground along
+    if (onward) o.push(locked(onward.Y.b) ? asFlown(onward, sh) : fly(onward, onward.s0 + sh));
     if (home) {
       const E = home.E0 + sh,
         low = home.Y.g && on(home, "arr"),
@@ -443,6 +453,56 @@ function oldThere(R, { up, down, on: onward, out, home, T }, due) {
       if (down) o.push(asFlown(down, last));
     }
     return o;
+  }
+  return null;
+}
+// From the ground of a moon to a station round its planet and back to that moon (MoonRoundTrip.cs): the two trips, null for any other route.
+const oldRound = ({ P, legs }) =>
+  P.length == 3 && P[0].g && P[2].g && !P[1].g && P[0].b == P[2].b && O[P[0].b].par == P[1].b && legs.every((l) => own(l) && !deep(l)) ? legs : null;
+// The edge of a moon's space is passed at an angle when the ground there turned by itself and was not waited for: one of the speed it is passed with by
+// 0.75 of it is the most (MoonBend.Limits), so this is the largest turn.
+const OLDEDGE = 2 * Math.asin(0.75 / 2);
+// The next such flight from `due` on: the station is in place once a lap, and each way is turned to where the moon is when the ship leaves it, or comes
+// back. The rest is waited beside the station when the moon goes round level, else the coast is longer or shorter. A moon's ground that turns by
+// itself is waited for in the low orbit there, or turns with the part of the flight at the moon.
+function oldRoundTrip(R, [out, back], due) {
+  const S = R.P[1].o,
+    m = R.P[0].b,
+    wm = TAU / O[m].T,
+    level = Math.abs(O[m].plane.inc) < 0.02,
+    // one way of a flight that docks `sh` later: {at: how much later it is at the moon, x: how much longer its coast is, w: what it waits beside the station}
+    way = (l, sh, sg) => {
+      const ground = (at) => (locked(m) || on(l, sg > 0 ? "dep" : "arr") ? 0 : near((TAU / rot(m) - wm) * at, TAU));
+      if (level) {
+        let w = 0;
+        for (let i = 0; i < 20; i++) w = (sg > 0 ? mod(-wm * (sh - w), TAU) : mod(wm * (sh + w), TAU)) / S.w;
+        return { at: sh - sg * w, x: 0, w };
+      }
+      let best = null,
+        least = Infinity;
+      for (let i = -16; i <= 16; i++) {
+        const x = (i / 16) * OLDCOAST * l.c.tau,
+          at = sh - sg * x,
+          dv = Math.abs(ground(at)) > OLDEDGE ? null : oldAim(l, x, near(-wm * at, TAU));
+        if (dv != null && dv < least) [best, least] = [{ at, x, w: 0 }, dv];
+      }
+      return best;
+    };
+  for (let n = Math.ceil((due - R.legs[0].s0) / S.T - 1e-9), z = 0; z < 4096; z++, n++) {
+    const sh = n * S.T,
+      a = way(out, sh, 1),
+      b = a && way(back, sh, -1);
+    if (!b) continue;
+    const G = out.G0 + a.at,
+      E = back.E0 + b.at,
+      up = locked(m) || !on(out, "dep") ? NO : before(out, G),
+      down = locked(m) || !on(back, "arr") ? NO : after(back, E),
+      round = (w, l) => (w ? { w, n: Math.floor(w / S.T), Tp: S.T, at: (t) => l.ang(S, t) } : NO);
+    if (G - out.X.up - up.w < due - 0.5) continue;
+    return [
+      { ...flown(G - out.X.up - up.w, G, out.E0 + sh - a.w, up, round(a.w, out), out.Y.dn, 0), l: out, due },
+      { ...flown(back.s0 + sh, back.G0 + sh + b.w, E, round(b.w, back), down, back.Y.dn, 0), l: back, due: back.s0 + sh },
+    ];
   }
   return null;
 }
@@ -465,12 +525,13 @@ function runsOld(R, N = 12) {
     sun = F && F.c.turn && F.c.anc == "Sun" ? planetTrip(R) : null;
   const low = oldLowOrbit(R),
     ground = oldByGround(R),
-    meeting = oldMeeting(R);
+    meeting = oldMeeting(R),
+    round = oldRound(R);
   // to another planet: the first launch, and the ships that follow it (R.fleet, for the words on the page)
   let fleet = null,
     first = null;
   for (let i = 0; i < N; i++) {
-    const there = meeting && oldThere(R, meeting, d);
+    const there = meeting ? oldThere(R, meeting, d) : round && oldRoundTrip(R, round, d);
     if (there) {
       const r = pack(R, there);
       r.old = true;
@@ -757,12 +818,12 @@ const GAME = {
   "planet-to-own-moon": {
     old: "Waits until the moon is back at its recorded place.",
     turned: "Launches when the moon stands over the launch site as recorded. The whole flight is turned to where the moon is now.",
-    st: "Built from the ground to the ground, and with a station at either end or both, out and home, for looped missions too, also when the flight comes up to its station from the ground or goes down from it. A second stop round the planet before the moon, or another one after it, is not timed.",
+    st: "Built from the ground to the ground, and with a station at either end or both, out and home, for looped missions too, also when the flight comes up to its station from the ground or goes down from it. A flight from the ground of a moon to a station round its planet and back is timed too. A second stop round the planet before the moon, or another one after it, is not.",
   },
   "planet-to-tilted-moon": {
     old: "Waits until the moon is back at its recorded place.",
     turned: "Launches when the moon stands over the launch site as recorded. The whole flight is turned to where the moon is now, with one burn on the way to meet it.",
-    st: "Built from the ground to the ground, and with a station at either end or both, out and home, for looped missions too, also when the flight comes up to its station from the ground or goes down from it. A second stop round the planet before the moon, or another one after it, is not timed.",
+    st: "Built from the ground to the ground, and with a station at either end or both, out and home, for looped missions too, also when the flight comes up to its station from the ground or goes down from it. A flight from the ground of a moon to a station round its planet and back is timed too. A second stop round the planet before the moon, or another one after it, is not.",
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
@@ -829,7 +890,9 @@ function today(R, l, i, text) {
   const there = oldMeeting(R);
   if (there && l === there.up) return "Launches when the station passes over the launch site, the last time that leaves time for the moon. The flight up to it is turned with the ground.";
   if (there && l === there.down) return "As recorded, down to its place: the station was left as it stands over it.";
-  if (there && l === there.on) return "As recorded: the ground turns with the moon.";
+  if (there && (l === there.on || l === there.off) && locked(l.X.b)) return "As recorded: the ground turns with the moon.";
+  if (there && l === there.on) return "The ship circles until the landing place has come round under it, then lands on its place.";
+  if (there && l === there.off) return "Leaves so that the station is in place on arrival. The ship circles until it can go to it.";
   if (there) {
     const { X, Y } = l,
       p = l === there.out ? X : Y,
@@ -845,6 +908,11 @@ function today(R, l, i, text) {
             ? "The ship circles in the station's orbit until then, and the way there takes up to 5% longer or shorter."
             : "The ship first circles up to a lap in the station's orbit, and the way there takes up to 5% longer or shorter."
           : `The way takes up to 5% longer or shorter and is bent a little, so that the ${it} is in place too. A launch that needs too big a burn for that is left out.${l === there.home && there.down ? " The ship circles there until it passes over the landing place." : ""}`);
+  }
+  if (oldRound(R)) {
+    const ground = locked(l.X.g ? l.X.b : l.Y.b) ? "" : l.X.g ? " It first circles the moon until the ground it left fits." : " The part of the flight at the moon turns with the ground there, or the ship circles until its place is under it.",
+      rest = Math.abs(O[l.X.g ? l.X.b : l.Y.b].plane.inc) < 0.02 ? "The rest, less than a lap, is waited beside the station." : "The way takes up to 5% longer or shorter for that and is bent a little.";
+    return `${l.X.g ? "Leaves so that the station is in place on arrival." : "Leaves the station after the stay of your flight."} The way is turned to where the moon is ${l.X.g ? "when the ship leaves it" : "when the ship comes back"}. ${rest}${ground}`;
   }
   if (F && oldTurned(R)) return l === F ? GAME[situation(l, 0)].turned : "Turned with the launch, so it ends at its recorded place.";
   if (F) {

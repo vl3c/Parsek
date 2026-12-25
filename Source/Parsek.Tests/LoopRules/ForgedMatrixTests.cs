@@ -287,7 +287,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "kerbin-oval-orbit-minmus-station").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-ground-kerbin-orbit").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-refinery-run-and-back").Gap(S5Moon, Dock(1.43e6), EdgeJump(41.3), Jump(1.6e6)),
+            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-refinery-run-and-back").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-refinery-run-and-back").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "eve-gilly").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),

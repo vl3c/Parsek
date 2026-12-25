@@ -20,22 +20,23 @@ namespace Parsek
     internal sealed class LoopPathLaunch
     {
         private readonly double leavesAfterSeconds;
-        private readonly double arrivesUT;
+        private readonly double[] arrivesUTs;
         private readonly PathChange[] changes;
         private readonly Func<double, string> bodyAt;
         private readonly double standsAtUT;
 
         /// <summary>A launch <paramref name="leavesAfterSeconds"/> later than the recorded one.
-        /// <paramref name="arrivesUT"/> is a recorded instant past its way out and before its way home,
+        /// <paramref name="arrivesUT"/> is a recorded instant past its way out and before its way home, and
+        /// <paramref name="comesBackUT"/> the same of a second visit; not a number for none.
         /// <paramref name="bodyAt"/> says which body it is at when. While it waits at <paramref name="standsAtUT"/> it
         /// stands on the ground.</summary>
         internal LoopPathLaunch(
             double leavesAfterSeconds, double arrivesUT, PathChange[] changes, Func<double, string> bodyAt,
-            double standsAtUT = double.NaN)
+            double standsAtUT = double.NaN, double comesBackUT = double.NaN)
         {
             this.standsAtUT = standsAtUT;
             this.leavesAfterSeconds = leavesAfterSeconds;
-            this.arrivesUT = arrivesUT;
+            arrivesUTs = double.IsNaN(comesBackUT) ? new[] { arrivesUT } : new[] { arrivesUT, comesBackUT };
             this.changes = changes;
             this.bodyAt = bodyAt;
         }
@@ -61,12 +62,20 @@ namespace Parsek
         {
             if (LoopPathTurn.IsAt(ut, standsAtUT))
                 return 0.0;
-            int part = turn.Changes ? turn.PartAt(ut) : -1;
-            double turnedFor = leavesAfterSeconds
-                + (part < 0 ? 0.0 : LateAt(part > 0 ? double.PositiveInfinity : arrivesUT));
+            double turnedFor = leavesAfterSeconds + (turn.Changes ? LateOnPart(turn, turn.IndexAt(ut)) : 0.0);
             LoopPathTurn at = turn.At(ut);
             string body = bodyAt(ut);
             return at.SecondsAt(body, offsetSeconds) - at.SecondsAt(body, turnedFor);
+        }
+
+        // How much longer than recorded it took to what that part of the path was turned for: a visit, else its first
+        // part and its last.
+        private double LateOnPart(LoopPathTurn turn, int part)
+        {
+            foreach (double visitUT in arrivesUTs)
+                if (turn.IndexAt(visitUT) == part)
+                    return LateAt(visitUT);
+            return part == 0 ? 0.0 : LateAt(double.PositiveInfinity);
         }
     }
 }
