@@ -310,7 +310,7 @@ namespace Parsek.Tests.LoopRules
             {
                 case StopKind.Orbit:
                     ToOrbit(rp, s.Ecc);
-                    if (!double.IsNaN(s.IncDeg)) ToTilt(s.IncDeg);
+                    if (!double.IsNaN(s.IncDeg) && Math.Abs(s.IncDeg - TiltDeg) > 0.01) ToTilt(s.IncDeg);
                     least = now + s.Laps * conic.Period;
                     break;
                 case StopKind.Station when known == null: ToNewStation(s, rp); break;
@@ -354,6 +354,8 @@ namespace Parsek.Tests.LoopRules
             }
             Burn(t, new ForgeConic { Mu = conic.Mu, Sma = rp / (1.0 - ecc) });
         }
+
+        private double TiltDeg => Vector3d.Angle(conic.W, new Vector3d(0.0, 0.0, 1.0));
 
         // Burns out of the plane of a round orbit where that one next crosses the equator.
         private void ToTilt(double incDeg)
