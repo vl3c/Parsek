@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-41-mun-station-ground-station-loop"
 # =====================================================================================
 # A LOOPED FLIGHT LEAVES STATION A ROUND THE MUN, LANDS, CLIMBS AND DOCKS WITH THE REAL STATION B, TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24. First flight 2026-12-25_0028: every row green but three `line-blink`. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-24. 2026-12-25_0028: red on three `line-blink`; 2026-12-25_0107: no blink, red on one wrong pattern. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 3 and 5; todo STATION-GROUND-STATION): each launch leaves Station A when
 # that passes over the recorded ground, so all of the flight up to the climb is flown over it and the landing is on its
@@ -157,7 +157,7 @@ required = [
   "Launch plan: mission='[^']*' method=ground-between-stations refused=\\[",
   "MissionLoopUnit: mission='[^']*' tree=8025d26b48849978ff5083b461fd5744 turns with Mun: \\[leaves its station every=2587\\.[0-9]{2}s [^\\r\\n]*anywhere on its orbit low orbit=\\[leaves=110503\\.68 [^\\r\\n]*firstLaunch=1162(?:7[3-9])\\.[0-9]{2} [^\\r\\n]*from station to station by the ground",
   "MissionLoopUnit: mission='[^']*' tree=8025d26b48849978ff5083b461fd5744 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=112891\\.32 ",
-  "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#8 ",
+  "\\[FarWatch\\] follow re-keyed to the watched recording from=#7 id=[0-9a-f]+ to=#8 id=fcbc6bbe[0-9a-f]{24}",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "Map orbit reseed forced by a head at the start of its next conic: ",
   # LAUNCH 0: the landing and the lift-off on the watched ship, the wait, its end between the two marks round it, the dock.

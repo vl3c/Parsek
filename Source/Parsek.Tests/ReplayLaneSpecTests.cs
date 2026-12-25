@@ -88,6 +88,7 @@ namespace Parsek.Tests
             private double now;
             private bool watching;
             private int watched = -1;
+            private string followBody;
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
             // A ship that waits in its low orbit, as the flight scene and the map draw it, and the station the player sits on.
             private readonly LoopFlight drawn;
@@ -171,9 +172,16 @@ namespace Parsek.Tests
                 int at = m.WatchedRowAt(now, out string body, out double head);
                 if (at == watched || at < 0) return;
                 if (watched >= 0)
+                {
                     log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + m.Unit.OwnerIndex.ToString(IC) + " member #"
                         + watched.ToString(IC) + "->#" + at.ToString(IC) + " at loopUT=" + head.ToString("F2", IC) + " via=same-vessel");
+                    log.Add("[Parsek][INFO][FarWatch] follow re-keyed to the watched recording from=#" + watched.ToString(IC)
+                        + " id=" + m.Committed[watched].RecordingId + " to=#" + at.ToString(IC) + " id=" + m.Committed[at].RecordingId);
+                }
                 watched = at;
+                // The game names the body once a watch and again when it changes, not at every row.
+                if (body == followBody) return;
+                followBody = body;
                 log.Add("[Parsek][INFO][FarWatch] follow body=" + body + " recordingBody=" + body + " match=True rec=#" + at.ToString(IC) + " ");
             }
 
@@ -243,7 +251,11 @@ namespace Parsek.Tests
                             break;
                         case "FarWatch":
                             watching = s.Args["op"] != "stop";
-                            watched = s.Args["op"] == "start" ? -1 : watched;
+                            if (s.Args["op"] == "start")
+                            {
+                                watched = -1;
+                                followBody = null;
+                            }
                             if (watching) Follow();
                             if (flightCensus && s.Args["op"] == "start") // up to 20 s until the drone flies
                                 CountNearLines(20.0, m.NearVesselLines(new ReplayProbe(m.World, m.Units, m.Committed), now).Count());
