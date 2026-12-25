@@ -1231,6 +1231,7 @@ this order: `deployable`, `gear`, `ladder`, `animation-group`, `cargo-bay`, `ani
 | Family | Predicate (the poller's own) | State word | Stock action pressed | Done signal (the stock field the recorder classifies) | Recorder event (poller) | Stock / modded cases |
 | --- | --- | --- | --- | --- | --- | --- |
 | Deployable panel, antenna, radiator | `FindModuleImplementing<ModuleDeployablePart>` and `DeployableHasNoPoseAnimation` false (`PollDeployables`) | `deployed` | KSPEvent `Extend` | `deployState == EXTENDED`; sun trackers also settle (D.3) | `DeployableExtended` | 19 / 22 |
+| Each further deployable of the part (solar trusses) | every later `ModuleDeployablePart` with a clip of its own (`PartStateSeeder.IsFurtherDeployable`) | `deployed-m<index>` | KSPEvent `Extend` of that module | as above, for that module | `DeployableExtended` midx | none / the HabTech2 trusses, 5 Bluedog parts |
 | Landing gear, legs, deploying wheels | `as ModuleWheels.ModuleWheelDeployment`, first per part (`PollGear`) | `deployed` | KSPEvent `EventToggle` (when retracted) | `FlightRecorder.ClassifyGearState(stateString)` deployed | `GearDeployed` | 8 / 9 |
 | Ladder | `moduleName == "RetractableLadder"`, first per part (`PollLadders`) | `deployed` | KSPEvent `Extend` | `TryClassifyRetractableLadderState` deployed | `DeployableExtended` midx | 2 / 2 |
 | Animation group, in-orbit parts | `moduleName == "ModuleAnimationGroup"`, every module (`PollAnimationGroups`), not on a `ModuleGroundPart` part, not `autoDeploy` | `deployed` | KSPEvent `DeployModule` | `TryClassifyAnimationGroupState` deployed AND the module's own deploy clip finished (D.3) | `DeployableExtended` midx | 4 / 4 |
@@ -6669,7 +6670,8 @@ scanner switches its screen colour only) is `no-pose` too: the live builder samp
 the prefab's model (`GhostVisualBuilder.ClipMovesTransforms`, the rest-state sample the ghost
 builder reads) into `PartParityStateModule.ClipMovesNoTransform`, which the pure enumeration reads
 (todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS; the committed part lists carry no such field, so
-their counts are unchanged). Its colour is judged by the still deployed state.
+their counts are unchanged). Its colour is judged by the still deployed state. A stock deployable whose
+clip moves nothing (the joint locks of HabTech2's ISS trusses) is `no-pose` the same way.
 
 Not in P7, each a manifest exclusion with its reason (never silently dropped). An exclusion names
 a MOTION, not a part: `synthesized-from-trajectory` and `loop-phase` also stand beside a case of the

@@ -8,9 +8,9 @@ tier = "operator"
 # same progress. PP-15's shape (docs/dev/design-part-ghost-parity.md, Appendix H) on the
 # modded-stations install.
 #
-# WHAT GETS NO CASE: the packs' own modules, as in PP-63's header.
+# The packs' own modules are pressed too, and what gets no case is as in PP-63's header.
 #
-# SIZING. At most 90 cases at 4.5 s each (PP-15 measured 100 cases in 444 s), plus 150 s of
+# SIZING. At most 125 cases at 4.5 s each (PP-15 measured 100 cases in 444 s), plus 150 s of
 # boot, load and controls. A run step stops itself after its `maxSeconds` and the next one
 # resumes where it stopped. If the last step answers `done=false` the run reads
 # INVALID(parity-incomplete): add run steps, never a longer step.
