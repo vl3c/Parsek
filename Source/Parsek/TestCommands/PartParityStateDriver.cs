@@ -418,6 +418,12 @@ namespace Parsek.TestCommands
         /// (<see cref="PartParityCaseAuthoring.AuthorStowedPose"/> restricted to it).</summary>
         private static void AuthorStowedPose(ConfigNode subject, AvailablePart info, PartParityStateOption opt)
         {
+            if (opt.Family == PartParityStateRules.FamilyModDeploy)
+            {
+                foreach (string d in PartParityCaseAuthoring.AuthorStowedValues(subject, info.partPrefab, opt.Module))
+                    ParsekLog.Verbose(Tag, $"authored stowed pose {info.name}: {d}");
+                return;
+            }
             if (opt.Family != PartParityStateRules.FamilyGear && opt.Family != PartParityStateRules.FamilyCargoBay) return;
             foreach (string d in PartParityCaseAuthoring.AuthorStowedPose(subject, info.partPrefab, opt.ModuleIndex))
                 ParsekLog.Verbose(Tag, $"authored stowed pose {info.name}: {d}");
@@ -562,6 +568,8 @@ namespace Parsek.TestCommands
                     speed = mod.row.speedField != null
                         && ModPartMember.TryReadFloat(mod.module, mod.row.speedField, out float s) && s != 0f ? s : 1.0;
                 }
+                // No clip of its own: the part's longest one says nothing about it.
+                else if (mod?.row.pressDoneValue != null) clip = double.NaN;
             }
             // A gear or leg plays its clip at its own duration factor (decompiled
             // ModuleWheelDeployment st_deploying: speed = extendDurationFactor, 0.5 on the stock
@@ -700,7 +708,8 @@ namespace Parsek.TestCommands
                     }
                     else
                     {
-                        string r = InvokeEvent(run, part, idx, run.Option.Action, out detail);
+                        string r = InvokeEvent(run, part, run.Option.PressModuleIndex >= 0 ? run.Option.PressModuleIndex : idx,
+                            run.Option.Action, out detail);
                         if (r != PartParityStateRules.ActionInvoked) return r;
                     }
                 }
@@ -1103,10 +1112,11 @@ namespace Parsek.TestCommands
         /// playing on past it. Null when the model has no such clip.</summary>
         private static bool? ModDeployClipDone(Part part, ModPartModuleEntry e)
         {
+            if (e == null) return null;
             AnimationState st = ModDeployClipState(part, e);
-            if (st == null) return null;
-            if (!st.enabled || st.speed == 0f) return true;
-            return e.row.deployedTime >= 0.5f ? st.normalizedTime >= 0.999f : st.normalizedTime <= 0.001f;
+            return PartParityStateRules.ModDeployDone(e.row,
+                e.row.pressDoneValue != null ? e.state?.ReadText(e.module) : null, st != null,
+                st != null && st.enabled, st != null ? st.speed : 0f, st != null ? st.normalizedTime : 0f);
         }
 
         private static bool? Classify(string family, PartModule m)
@@ -1483,7 +1493,9 @@ namespace Parsek.TestCommands
                     if (GhostPlaybackLogic.FindDeployableClip(state, pid, opt.ModuleIndex) is DeployableGhostInfo d)
                     {
                         g.HasInfo = true;
-                        g.PoseSampled = GhostPlaybackLogic.HasDeployablePose(d);
+                        // A KSPWheel gear folds by its own pose, with no clip to sample.
+                        g.PoseSampled = GhostPlaybackLogic.HasDeployablePose(d)
+                            || GhostPlaybackLogic.FindFoldingKspWheel(state, pid) != null;
                         g.DeployFraction = d.deployFraction;
                         g.CurrentDeployed = d.currentDeployed;
                         g.TransitionActive = d.transitionActive;

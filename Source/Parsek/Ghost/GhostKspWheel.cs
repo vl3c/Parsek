@@ -112,6 +112,18 @@ namespace Parsek
         /// <summary>The part folds, so its deploy state says whether its wheels stand.</summary>
         public bool folds;
 
+        /// <summary>What a fold moves beside the leg's own clip; a piece the part lacks is null.</summary>
+        public List<Transform> FoldingPieces()
+        {
+            var pieces = new List<Transform>();
+            foreach (KspWheelSlider s in sliders) pieces.Add(s.t);
+            foreach (KspWheelStrut s in struts) pieces.Add(s.t);
+            if (gear != null)
+                pieces.AddRange(new[] { gear.strut, gear.targetArm, gear.wheelContainer, gear.leftDoor,
+                    gear.rightDoor, gear.rearDoor, gear.rearDoorFlip });
+            return pieces;
+        }
+
         // This frame's state.
         public bool active;
         public bool deployed;
@@ -162,6 +174,22 @@ namespace Parsek
             LogWheelGroundContactDecision(state, currentUT, onGround);
             DriveKspWheels(state, set, onGround, rolls, up, velocity, dt, jumped);
             set.lastUT = currentUT;
+        }
+
+        /// <summary>The ghost's KSPWheel leg or landing gear of that part, or null.</summary>
+        internal static KspWheelPartGhostInfo FindFoldingKspWheel(GhostPlaybackState state, uint partPersistentId)
+            => state?.synthesizedMotionInfos?.kspWheels?.parts.Find(p => p.folds && p.partPersistentId == partPersistentId);
+
+        /// <summary>Stands a folding part out in the air, whatever the recording says: the part ghost parity
+        /// sweep's framing.</summary>
+        internal static void PoseKspWheelOut(KspWheelPartGhostInfo part)
+        {
+            part.deployed = true;
+            part.broken = false;
+            part.deployFraction = 1f;
+            PoseKspWheelPart(part, 0f);
+            if (part.gear != null) PoseKspWheelGear(part.gear, 1f, 1f, 0f);
+            ApplyLookAtConstraints(part.constraints);
         }
 
         /// <summary>Pure over the info: whether a part's wheels stand, and how far it is folded out.</summary>

@@ -1142,6 +1142,8 @@ namespace Parsek.TestCommands
                         foreach (DeployableTransformState ts in d.transforms)
                             if (ts.t != null && ts.t != pivot && !list.Contains(ts.t)) list.Add(ts.t);
                     }
+                    foreach (Transform t in GhostPlaybackLogic.FindFoldingKspWheel(state, pid)?.FoldingPieces() ?? new List<Transform>())
+                        if (t != null && !list.Contains(t)) list.Add(t);
                     break;
                 case PartParityMotionRules.KindServo:
                     if (state.roboticInfos != null
@@ -1350,6 +1352,8 @@ namespace Parsek.TestCommands
                             ts.t.localRotation = ts.deployedRot;
                             ts.t.localScale = ts.deployedScale;
                         }
+                    if (GhostPlaybackLogic.FindFoldingKspWheel(state, pid) is KspWheelPartGhostInfo wheel)
+                        GhostPlaybackLogic.PoseKspWheelOut(wheel);
                     break;
                 case PartParityMotionRules.KindServo:
                     if (!double.IsNaN(m.Target))
@@ -1647,6 +1651,13 @@ namespace Parsek.TestCommands
             if (m.Option.Kind == PartParityMotionRules.KindSurface && m.Module is ModuleControlSurface cs)
                 surface = PartParityMotionRules.SurfacePredictedSeconds(SurfaceDeployAngleDeg(cs), cs.actuatorSpeed, cs.displaceVelocity);
             double t = PartParityMotionPlan.ChoosePredicted(m.Option.Kind, playing, servo, surface, LongestClipSeconds(part), out string source);
+            // A mod's gear that folds without a clip: the ghost knows how long the module takes.
+            if (source != "playing-clip" && m.Option.Family == PartParityMotionRules.FamilyModDeploy && only == null
+                && m.GhostClipS > 0.0)
+            {
+                t = PartParityMotionRules.ClampPredictedSeconds(m.GhostClipS);
+                source = "ghost-clip";
+            }
             bool final = source != "longest-clip" && source != "cap";
             if (double.IsNaN(m.PredictedS) || final || m.TargetsS.Count <= 1)
             {
