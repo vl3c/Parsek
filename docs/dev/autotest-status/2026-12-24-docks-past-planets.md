@@ -1,7 +1,8 @@
 # FFL-91 to FFL-93: flights past other planets, and there and back, that dock with a station
 
 Todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, `docs/dev/plans/plan-slingshot-missions.md`, "Docks". Two made-up flights, flown with
-no game first: every edge, every dock and every log pattern (`ReplayLaneSpecTests`, `RouteTimelineLaneTests`). **Not flown yet.**
+no game first: every edge, every dock and every log pattern (`ReplayLaneSpecTests`, `RouteTimelineLaneTests`). Time is skipped
+from the ship on the pad, for a jump beside the station would move it on its orbit. **Not flown yet.**
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

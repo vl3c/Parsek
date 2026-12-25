@@ -90,6 +90,8 @@ the real one while it is on its orbit and else goes on with a ghost of it, a rou
   flight, whatever the stations do since (`toursFlown`, `TourLaunches`), and the search goes on after them. After a load the
   launches are searched again from the start of the loop, so a run under way at the save is drawn as if the station had
   always been where it is now.
+- **A station a visit nudged** is read anew when its old reading would put it elsewhere at the last launch the search may offer
+  (`Steady`): launches are years apart, and a lap changed by a millionth adds up to a third of a turn in 30 years.
 - **Left out**, each with one log line, and played as before: docked time taken out by a route's Trim; a station together with a
   landing or another station in one piece, or one on a tilted orbit together with a moon (`a-station-and-more-in-one-piece`); a
   station round the Sun (`a-station-round-no-planet`) or round a moon of a planet on the way.
