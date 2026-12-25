@@ -57,24 +57,24 @@ steps = [
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s0", expect = "OK", budget = 300 },
   # The recorded ship, Kerbin to Sun: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40964}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40976}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+41204}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+41216}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40726}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40738}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40966}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40978}", maxRate = "1" }, expect = "OK", budget = 180 },
   # 30 s before ship 1 leaves the pad, to the Space Center. The loads are refused while a recorder runs.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10086803}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10065178}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10086863}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10065238}", maxRate = "1" }, expect = "OK", budget = 180 },
   # The Tracking Station: ship 1 over Kerbin's edge, and a window later ship 2, launched while the scene is open.
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10131866}", maxRate = "1000" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10132106}", maxRate = "5" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20222767}", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20223007}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10110078}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10110318}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20136332}", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20136572}", maxRate = "5" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

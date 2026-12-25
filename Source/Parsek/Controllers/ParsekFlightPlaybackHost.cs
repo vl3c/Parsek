@@ -2922,12 +2922,13 @@ namespace Parsek
             // Publish the LIVE view: a unit before its first loop instance is left out, so its
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
             host.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, rows);
+                "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, rows, unioned);
             host.engine.SetLoopUnits(host.cachedLoopUnits);
 
             // If the player is WATCHING a member of a mission loop and the new selection just
             // dropped that member from the unit (interval trimmed out, the loop turned off, or
-            // every segment unchecked), exit watch NOW - this runs BEFORE the engine's
+            // every segment unchecked), or its mission's ship did not leave at this launch, exit
+            // watch NOW - this runs BEFORE the engine's
             // UpdatePlayback tears the member's ghost down (and, for a Destroyed-terminal member,
             // explodes it). Otherwise the policy starts a watch-hold on the now-dying ghost and the
             // camera latches onto a destroyed transform, leaving FlightCamera.Target null and
@@ -2953,7 +2954,9 @@ namespace Parsek
                 {
                     ParsekLog.Info("CameraFollow",
                         $"Watched mission member #{watchedIdx} left the loop unit " +
-                        "(interval trimmed out or loop off) - exiting watch before its ghost is torn down");
+                        (builtLoopUnits.IsMember(loopIdx)
+                            ? "(its mission flies no copy now)" : "(interval trimmed out or loop off)") +
+                        " - exiting watch before its ghost is torn down");
                     host.watchMode.ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonLoopUnitLeft);
                 }
                 else if (!isUnitMember)

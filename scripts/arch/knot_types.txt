@@ -130,6 +130,7 @@ GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
 GroupHierarchyStore                     core
+HeldLaunch                              core
 IGhostMapScene                          core
 IMergeFlowHost                          cut 2
 IParsekUIWindows                        cut 2
@@ -413,6 +414,7 @@ RouteHistoryBuilder                     core
 RouteIds                                cut 4
 RouteIntervalSwitch                     core
 RouteLadderChain                        cut 4
+RouteLaunchGate                         cut 4
 RouteLegibility                         core
 RouteLoadReconcile                      core
 RouteLoopClock                          cut 4
@@ -424,6 +426,7 @@ RoutePriority                           cut 4
 RouteProofCapture                       core
 RouteProofMetadata                      with InventoryPayloadItem
 RouteRewindClassifier                   core
+RouteRoomClaims                         core
 RouteRunCargo                           core
 RouteRunForecast                        core
 RouteRunPrompt                          core
@@ -468,6 +471,7 @@ SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipPlan                                core
 ShipUnits                               cut 1
+ShipInTheAir                            cut 4
 SidecarVersionResolution                core
 SlotInteractionSeal                     core
 SmoothingPipeline                       core

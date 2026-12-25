@@ -65,13 +65,13 @@ namespace Parsek.Tests
         {
             string source = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..",
                 "Source", "Parsek", "Ghost", "GhostPlaybackLogic.UnitClock.cs"));
-            int from = source.IndexOf("lastFrame = ComputeSpanLoopFrame(", StringComparison.Ordinal);
-            string read = source.Substring(from, source.IndexOf(");", from, StringComparison.Ordinal) - from);
+            int from = source.IndexOf("lastFrame = unit.PathClock != null", StringComparison.Ordinal);
+            string read = source.Substring(from, source.IndexOf(";", from, StringComparison.Ordinal) - from);
             from = source.IndexOf("bool SameClock(", StringComparison.Ordinal);
             string compared = source.Substring(from, source.IndexOf(";", from, StringComparison.Ordinal) - from);
             List<string> settings = System.Text.RegularExpressions.Regex.Matches(read, @"unit\.(\w+)")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToList();
-            Assert.True(settings.Count >= 17);
+            Assert.True(settings.Count >= 19);
             Assert.All(settings, s => Assert.Matches(@"a\." + s + @"\b.*b\." + s + @"\b", compared.Replace("\n", " ")));
         }
 

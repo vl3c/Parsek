@@ -1763,10 +1763,14 @@ namespace Parsek
         /// no ghost-driving routes; <see cref="GhostPlaybackLogic.ResolveTrackingStationSampleUT"/> is then a
         /// no-op (effUT == liveUT, renderHidden false) and the startup create is byte-identical to its
         /// pre-loop-aware behavior.
+        /// <paramref name="waitingOwners"/> names the units whose ship did not leave
+        /// (<see cref="MissionLoopUnitBuilder.WaitingOwners"/>, null when none), for the live view: the
+        /// one-shot create must not seed a ship the first per-frame pass would take away again.
         /// </summary>
         internal static GhostPlaybackLogic.LoopUnitSet BuildStartupTrackingStationLoopUnits(
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed, out List<int> waitingOwners)
         {
+            waitingOwners = null;
             // Supply-route render union (REN-1): fold the route-driving backing missions into the
             // startup builder input, mirroring the per-frame seam (ParsekTrackingStation.DriveMissionLoopUnits).
             // Without this, the one-shot TS startup create samples a route member at its raw live UT (far
@@ -1831,7 +1835,7 @@ namespace Parsek
             // Force-faithful product knob: same explicit-pass rule as tbrMode (the builder default is
             // false, but read the running setting so this startup pass matches the per-frame passes).
             bool forceFaithful = ParsekSettings.Current?.forceFaithfulLoopPlayback ?? false;
-            return MissionLoopUnitBuilder.Build(
+            GhostPlaybackLogic.LoopUnitSet built = MissionLoopUnitBuilder.Build(
                 missions,
                 RecordingStore.CommittedTrees,
                 committed,
@@ -1840,6 +1844,8 @@ namespace Parsek
                 tbrMode,
                 forceFaithful,
                 supersedes: EffectiveState.CurrentSupersedesOrEmpty()).WithFallCopies().WithStandaloneLoopSource(committed);
+            waitingOwners = MissionLoopUnitBuilder.WaitingOwners(built, missions);
+            return built;
         }
 
         internal static int CreateGhostVesselsFromCommittedRecordings()
@@ -1866,13 +1872,19 @@ namespace Parsek
             // Built here because both startup call sites (ParsekTrackingStation.Start and the
             // SpaceTracking.Awake precreate) run before the addon's per-frame DriveMissionLoopUnits.
             // The LIVE view, like the per-frame pass: a unit still before its first loop instance is
-            // left out, so its first run seeds as an ordinary recording.
-            GhostPlaybackLogic.LoopUnitSet builtLoopUnits = BuildStartupTrackingStationLoopUnits(committed);
+            // left out, so its first run seeds as an ordinary recording, and so is one whose ship
+            // did not leave.
+            GhostPlaybackLogic.LoopUnitSet builtLoopUnits =
+                BuildStartupTrackingStationLoopUnits(committed, out List<int> waitingOwners);
             PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
             PlaybackRows.Refresh();
             IReadOnlyList<Recording> rows = PlaybackRows.All;
             GhostPlaybackLogic.LoopUnitSet loopUnits =
-                builtLoopUnits.WithStandaloneLoopSource(rows).LiveAt(currentUT);
+                builtLoopUnits.WithStandaloneLoopSource(rows).LiveAt(currentUT, waitingOwners);
+            if (waitingOwners != null)
+                ParsekLog.Verbose("Mission",
+                    "TS startup loop units: waitingForLaunch="
+                    + waitingOwners.Count.ToString(CultureInfo.InvariantCulture) + " left out");
             NoteMapLoopUnits(loopUnits);
 
             int created = 0, skippedDebris = 0, skippedSuppressed = 0, skippedSpawned = 0;
