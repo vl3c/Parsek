@@ -40,7 +40,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - No tour covers a start from a moon of a moon (`MoonTour`), so whole periods time it.
 - A way out was built and measured, and left out as no other flight of the matrices needs it: pin the launches to what the ship touches and turn the way in to the ground (commit b15c299c80 of PR 3739, `MissionLoopUnitBuilder.WayIn.cs`).
 
-## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6); supply routes, medium; computed with the production tick, no flight yet]
+## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6, PR 3703); supply routes, medium; 16 lanes green]
 
 - A run was checked only at its first dock, against the room of that moment. Nothing was checked at the launch, so two routes to one station, or a second ship of one route, left for the same room. No cargo was lost: the ship that came to a full station delivered nothing and its depot paid nothing.
 - ~~Fix:~~ each launch is checked in the tick's run queue (`RouteOrchestrator.Launches.cs`) against the room less what the ships on the way will put there; a held launch uses up its run at its first dock. At the source, what earlier ships still have to load is kept for them, and reservations are per run. A launch that the search of a flight's launches finds after its time (a big time warp) is checked when it is found. Rules: design doc 6.5 rules 4 and 7.
@@ -49,11 +49,11 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - The start station is asked at the launch too: with less than the stops have room for, the ship stays home (rules file, "start station empty").
 - The ship of a held launch is not drawn in any scene (design 10.4), and the countdown passes over its dock. "Send once" to a full station pauses at the launch instead of days later.
 - In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
-- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Flights owed. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
+- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22, and the lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59; 2026-12-25 with the same lines as before: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8. No flight is owed.
 
 ---
 
-## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; loops BUILT the same day, supply routes too; lanes FFL-28, FFL-29 and FFL-30 green 2026-12-25; FFL-50 to FFL-52 (routes) owed]
+## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; loops BUILT the same day, supply routes too; lanes FFL-28, FFL-29 and FFL-30 green 2026-12-25; FFL-50, FFL-51 and FFL-52 (routes) green the same day; OPEN: one rare load case below]
 
 - Before: a flight longer than the time between two transfer windows left at every 2nd (Dres), 3rd (Jool) or 5th (Eeloo) window, with one ship at a time. Owner, 2026-12-24: one ship for each window, at most 20 of one flight at once, only for trips from one planet to another.
 - Loops: BUILT. Every further ship is a loop unit of its own on rows of its own after the committed ones (`MissionLoopUnitBuilder.Ships.cs`, `PlaybackRows`, `docs/dev/plans/plan-ships-at-every-window.md`). A ship whose build disagrees leaves the flight with one ship and a `keeps ONE ship` line. The flight matrix judges the recorded, the second and the last ship of every looped flight.
@@ -72,7 +72,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - The start station elsewhere on its orbit than when a launch was held (a dock, a jump in time), FIXED 2026-12-25 before any release: every launch then moves by up to one of its laps, held launches were found again by their time within a minute, and the ship that stayed home appeared on its way and brought its cargo. A launch within a quarter of a window is the held one now (`MissionLoopUnitBuilder.HeldLaunchTolerance`; `RouteTimelineLaneTests.AShipThatStayedHome_IsNotDrawnAndBringsNothing_WhereverItsStartStationIsByThen`, and the same for a route with one ship).
 - A station off its orbit for a moment (over 2 m/s), FIXED 2026-12-25: the loop was timed without the start station meanwhile, its docks came up to 2.6 million s earlier, and a dock still ahead read as passed and its run as lost. The route keeps the clock it had until the station is back (`RouteOrchestrator.KeepsClockInPlace`), also when a flight is committed or "every N loops" changed meanwhile. OPEN, rare: a save loaded while the station is off its orbit has no such clock, so a dock due in the next weeks is still lost, and the window count can shift by one.
 - Its runs may be between their stops in any mix: ROUTE-STOPS-FAR-APART-SKIP-WINDOWS, built with it.
-- Route lanes FFL-50, FFL-52 and OPM-3 flown 2026-12-25. Owed flights: FFL-51, FFL-52 once more with its new times, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+- Route lanes FFL-50, FFL-51, FFL-52 and OPM-3 green 2026-12-25. FFL-52 green once more with its new times (`2026-12-25_1011`). Of eighteen older loop lanes whose patterns now judge the recorded ship by itself, eight are green on main the same day; the other ten fly in the final round (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
 
 ## ~~ROUTE-STOPS-FAR-APART-SKIP-WINDOWS~~: a supply route between planets with stops far apart left transfer windows out [FILED and BUILT 2026-12-24 with the route part of LOOPS-SHIP-AT-EVERY-WINDOW]
 
@@ -80,7 +80,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - Why: a run had no name of its own but the next number, `CompletedCycles + SkippedCycles`, so docks of two runs in turns would have mixed the two up. The ships were kept apart instead.
 - Fix: the route keeps a list of its runs under way (`Route.OpenRuns`, saved as `OPEN_RUN` nodes), each with its launch and its run id (`RouteOrchestrator.OpenRuns.cs`). A window at a later stop belongs to the run in the list with that launch; a launch that was not sent has none and passes. Where the cursors are renumbered (another clock, another interval) every run keeps the stops it still owes.
 - Started over (Activate, Send, a lost station found again), the next runs take the ids of the dropped ones (`Route.DroppedRunIds`, saved as `droppedRun`), so what those had loaded is still brought, once.
-- Tests: `RouteShipsTests` flies runs mixed between their stops at normal speed and under warp, over a save and a load at any moment, a pause, a changed interval, a full station and a restart, and 60 random mixes of all of them. Lane FFL-52 (owed): three runs between a stop round Kerbin and one at Jool.
+- Tests: `RouteShipsTests` flies runs mixed between their stops at normal speed and under warp, over a save and a load at any moment, a pause, a changed interval, a full station and a restart, and 60 random mixes of all of them. Lane FFL-52 (green 2026-12-25): three runs between a stop round Kerbin and one at Jool.
 
 ---
 
@@ -326,6 +326,22 @@ Open:
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
 Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).
+
+## USI-FOUNDRIES-PARTS: support the parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries [FILED 2026-12-24 from the owner's pick of the open mods; recording and ghosts, medium]
+
+Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); on Kerbal Foundries replaying everything that moves: "its fine if its efficient"; and "use the visual comparison tool to validate looks and animations". The coordinator asks for the KSPWheel part to serve every mod that runs on KSPWheel.
+
+- Install `modded-usi` and the picture lanes PP-66 (stowed), PP-67 (deployed), PP-68 (motion) and PP-69 (effects). PP-66, PP-67 and PP-68 are green (2026-12-25). The sweeps press the USITools modules, legs and landing gears themselves; rolling and tracks are left to the `UsiParts` cells.
+- Read from the configs and the decompiled plugins, not seen in game. Already covered: stock modules, Firespitter's animations and propellers, Karbonite's drills and scoops (stock animation groups).
+- Built, USITools: `ModuleAirbag` (3 parts), `FloaterModule` (5), `LifeBoat` (1) and `USIAnimation` (1) are rows of `ModPartModuleTable`.
+- Built, KSPWheel, for every part of any mod that carries a `KSPWheelBase`, in three steps that each stand alone: wheels and legs (roll, steer, pressed in at rest, linkages, sliders, size, mirrored model, fold), landing gear, track belts. Rules and gaps: `docs/dev/mod-compatibility-notes.md`, the section on these packs.
+- Recording size: driving records nothing, as with stock wheels; a fold, an unfold, a break and a repair are one event each.
+- Left out: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours, a slider moved in flight.
+- Frame time: 25 wheel parts driven, 23 of them with moving pieces: 2.3 microseconds per part and frame on average, 4.9 at most (`KF-TrackLong`), beside 2.0 and 6.0 for KSP's own 16 wheels and legs (PP-67, 2026-12-25). The landing gears take 3.7 to 4.6, a stock retractable gear up to 1.5, a stock rover wheel 2.0 to 6.0. No step costs much more than stock wheels, so all three stay.
+- Found by PP-68 and fixed: Karbonite's scanner (`KA.Scanner.01`) opened and turned its dish while its mast was still folding out. Stock starts a `ModuleAnimationGroup`'s running clip only when the deploy clip has stopped, so the ghost's loop now waits for it too (`RemainingDeploySeconds`; `GhostDeployFixesTests`). It holds for every part of any mod with both clips.
+- Still different in PP-67's pictures: Karbonite's generator keeps its red lamp and dim vents while it runs (GHOST-STOWED-LAMP-LENS-LIT, same cause); two end caps of the Otter's ballast tank look drawn in another order, with the same pieces in the same places.
+- Still different in PP-66's pictures (4 of 231): the two repulsors' glow under the real part (left out, above); the head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost; one rod of the folded `KA.SolarCollector` leans in a little on the ghost, cause not looked for.
+- Owed: PP-69, and a flight of PP-68 with the scanner fix.
 
 ## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
 
@@ -676,8 +692,8 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
   - The recorded station stays drawn while the real one takes no part. Before, it was hidden as a double of the real one, and at Duna Station II ship and station would have blinked every second frame, each bound to the other's real vessel (`FarStationKeepsItsGhostTests`).
   - Left, no recorded flight has it: a loop that starts at a station 200 m to 50 km from its recorded place, its first stretch cut in two by the optimizer. The second piece does not know the loop began beside the station (`StationLeaveBlend.StretchStartUT` reads one recording) and goes over to its own path in one frame.
   - Log: `[StationApproach] station leave turned round:` or `station leave drawn as recorded: ... reason=` when a recording is first drawn, `[StationApproach] station leave drawn beside the live station:` while it is.
-  - Flown green: LSD-24 (`minmus-station-recorded`), LSD-1, LSD-14 and IR-17 (2026-12-24 and 25). LSD-18 too, from `main`; to fly from there: LSD-2, LSD-7, LSD-10, FFL-1. The routes of these flights end at their last dock; the loops of `bdock-relative-recorded` (LSD-1, whose flight ends a second after the undock) and `minmus-station-recorded` show it.
-- ~~(3) Docked~~: fixed. From the dock to the undock the docking recording's own ghost stands on the real station at its last recorded offset, engines off, for loops and routes alike; the merged ghost stays hidden. `Missions/StationDockedHoldBuilder.cs` says how long (over every piece the ship is docked in) and which recording is the ship afterwards, `Ghost/GhostPlaybackEngine.StationDockedHold.cs` holds it and hands over, also the watch. Design: `parsek-ghost-trajectory-rendering-design.md` 7.10.1, "Docked". Tests: `LoopRules/DockedHoldTests`, `StationApproachPlanTests.DockedHold.cs`. Not flown yet. What is left:
+  - Flown green: LSD-24 (`minmus-station-recorded`), LSD-1, LSD-14 and IR-17 (2026-12-24 and 25). LSD-18, LSD-2, LSD-7, LSD-10 and FFL-1 too, from `main` (2026-12-25); none is owed. The routes of these flights end at their last dock; the loops of `bdock-relative-recorded` (LSD-1, whose flight ends a second after the undock) and `minmus-station-recorded` show it.
+- ~~(3) Docked~~: fixed. From the dock to the undock the docking recording's own ghost stands on the real station at its last recorded offset, engines off, for loops and routes alike; the merged ghost stays hidden. `Missions/StationDockedHoldBuilder.cs` says how long (over every piece the ship is docked in) and which recording is the ship afterwards, `Ghost/GhostPlaybackEngine.StationDockedHold.cs` holds it and hands over, also the watch. Design: `parsek-ghost-trajectory-rendering-design.md` 7.10.1, "Docked". Tests: `LoopRules/DockedHoldTests`, `StationApproachPlanTests.DockedHold.cs`. Flown green in LSD-24. What is left:
   - A flight with no place beside the station at all (timing only): the ship is still gone while docked, and the log says so once per launch. Older flights that hold the station relative to the ship are turned round and stand on the port too (point 6).
   - Not on the map, in the Tracking Station or at the Space Center: the real station has its own icon there.
   - A loop launch that runs late skips its last seconds at the dock and so jumps onto the port (5 km in `kerbin-ground-station-stretched`, 1.2 km and 250 m in two more made-up flights); before, it vanished that far out. The clock's part is step 2 of the loop plan.
@@ -1106,6 +1122,7 @@ Between that recording's leaf check line and the next one's there is no file rea
 
 - What the player sees: Bluedog's Apollo EVA floodlight, folded and off, has a dark lens; its ghost's lens is white. Deployed it matches (PP-35).
 - Cause: the part's one clip turns the arm and also drives the lens colour. A clip that moves transforms is left to the pose sampling (`skippedMovesTransforms=1`, `colorsWritten=0`), so the folded lens colour is never written and the ghost keeps the model's own. Not from Firefly.
+- Also seen 2026-12-25 (PP-67): Karbonite's generator (`KA.Generator.250.01`), whose `Toggle` clip turns a lever and lights a green lamp and the vents; its ghost turns the lever and keeps the red lamp and the dim vents.
 - Proposed: write the colours of such a clip at rest too, and move them with the pose.
 
 ---

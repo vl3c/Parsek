@@ -228,6 +228,61 @@ namespace Parsek.Tests
             Assert.Equal(3, o.ModuleIndex);
         }
 
+        // A KSPWheel leg: the state is the base module's, the button the folding module's.
+        [Theory]
+        [InlineData("KSPWheelDeployment", "toggleGearEvent")]
+        [InlineData("KSPWheelAdjustableGear", "deploy")]
+        [InlineData("KSPWheelTracks", null)]
+        public void ModDeploy_AFoldingWheelIsPressedOnTheModuleThatFoldsIt(string other, string press)
+        {
+            PartParityStateModule wheel = Mod(1, "KSPWheelBase");
+            Assert.True(ModPartModuleTable.TryGetRow("KSPWheelBase", ModPartStateFamily.Deploy, out wheel.ModDeployRow));
+            var r = Enumerate(Part("leg", "", Mod(0, "ModulePartVariants"), wheel, Mod(4, other)));
+            if (press == null)
+            {
+                Assert.Empty(r.Cases);
+                Assert.Equal(new[] { "no-press" }, r.Exclusions.Select(e => e.Reason));
+                return;
+            }
+            PartParityStateOption o = Assert.Single(r.Cases).StateOption;
+            Assert.Equal(press, o.Action);
+            Assert.Equal(1, o.ModuleIndex);
+            Assert.Equal(4, o.PressModuleIndex);
+        }
+
+        [Theory]
+        // The wheel says itself when it stands; its clip is not asked.
+        [InlineData("KSPWheelBase", "DEPLOYING", true, false, 0f, 1f, false)]
+        [InlineData("KSPWheelBase", "DEPLOYED", false, false, 0f, 0f, true)]
+        // A float stands still at its stowed end until the tick after the press.
+        [InlineData("FloaterModule", null, true, true, 0f, 0f, false)]
+        [InlineData("FloaterModule", null, true, true, 1f, 0.4f, false)]
+        [InlineData("FloaterModule", null, true, true, 0f, 1f, true)]
+        // Every other clip is over once it stops, wherever that is.
+        [InlineData("ModuleAirbag", null, true, true, 1f, 0.4f, false)]
+        [InlineData("ModuleAirbag", null, true, false, 1f, 0f, true)]
+        [InlineData("ModuleAirbag", null, false, false, 0f, 0f, null)]
+        public void ModDeploy_TheMotionIsOverWhenItsModuleSaysSo(string module, string state, bool hasClip, bool enabled,
+            float speed, float time, bool? done)
+        {
+            Assert.True(ModPartModuleTable.TryGetRow(module, ModPartStateFamily.Deploy, out ModPartModuleRow row));
+            Assert.Equal(done, PartParityStateRules.ModDeployDone(row, state, hasClip, enabled, speed, time));
+        }
+
+        // Each other module has a button, and every value a row stows its part with names a module and a key.
+        [Fact]
+        public void ModDeploy_TheTablesPressFieldsAreWellFormed()
+        {
+            foreach (string name in new[] { "KSPWheelBase", "ModuleAirbag", "FloaterModule", "LifeBoat", "USIAnimation" })
+            {
+                Assert.True(ModPartModuleTable.TryGetRow(name, ModPartStateFamily.Deploy, out ModPartModuleRow row), name);
+                Assert.False(string.IsNullOrEmpty(row.pressEvent), name);
+                if (row.pressModules != null)
+                    Assert.Equal(row.pressModules.Split('|').Length, row.pressEvent.Split('|').Length);
+                foreach (string value in row.pressStowedValues ?? new string[0]) Assert.Matches(@"^\w+\.\w+=\w+$", value);
+            }
+        }
+
         [Theory]
         [InlineData("attach")]
         [InlineData(null)]

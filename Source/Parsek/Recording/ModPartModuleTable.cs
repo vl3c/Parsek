@@ -96,6 +96,8 @@ namespace Parsek
         internal string layerField;
         /// <summary>Deploy rows: the config field with the clip's playing speed. Null for 1.</summary>
         internal string speedField;
+        /// <summary>Start-marked rows: how fast the clip runs back, as a multiple of its speed out.</summary>
+        internal float retractSpeed = 1f;
         /// <summary>Deploy rows: a config bool; True means the module only ever plays its clip once and
         /// never deploys, so the clip is no deploy pose.</summary>
         internal string oneWayField;
@@ -132,6 +134,18 @@ namespace Parsek
         /// part ghost parity sweep presses (its family <c>mod-deploy</c>). Read by nothing else; null
         /// leaves the module out of the deployed and motion sweeps (exclusion <c>no-press</c>).</summary>
         internal string pressEvent;
+        /// <summary>Parity sweep only: the modules whose button <see cref="pressEvent"/> is when the row's
+        /// own module has none, '|' between two; the event is then one per module, in the same order.</summary>
+        internal string pressModules;
+        /// <summary>Parity sweep only, a row that names no clip: the state text that says the motion is
+        /// over. Null for a row whose clip says it.</summary>
+        internal string pressDoneValue;
+        /// <summary>Parity sweep only: the clip has to have left its stowed end, because the module sets
+        /// it off (speed above 0) only at its next physics tick.</summary>
+        internal bool pressStartsLate;
+        /// <summary>Parity sweep only: the saved values that stand the part stowed when a lone part starts
+        /// deployed, each "Module.key=value". Null for none.</summary>
+        internal string[] pressStowedValues;
 
         /// <summary>The module's other clips. The index is the recorded slot
         /// (<see cref="PartEventType.ModuleClipPlayed"/>), so a new one goes last.</summary>
@@ -141,8 +155,17 @@ namespace Parsek
         /// recorded ordinal (<see cref="ModPartPoses.FirstOrdinal"/>), so a new one goes last.</summary>
         internal ModPoseRow[] poses;
 
-        /// <summary>The row applies only to a part that also carries this module. Null for any part.</summary>
+        /// <summary>The row applies only to a part that also carries this module, or one of several
+        /// ("A|B"). Null for any part.</summary>
         internal string requiresModule;
+
+        internal bool AppliesTo(IList<string> moduleNames)
+        {
+            if (requiresModule == null) return true;
+            foreach (string name in requiresModule.Split('|'))
+                if (moduleNames.Contains(name)) return true;
+            return false;
+        }
 
         /// <summary>Light rows: the shader property lit and the transform whose renderers carry it.
         /// Shroud rows: the panels' transform.</summary>
@@ -547,6 +570,35 @@ namespace Parsek
             },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
+            // USITools (USI Exploration Pack, Karbonite). isDeployed flips at the press. An airbag
+            // empties four times slower than it fills. A float's clip is played to its buoyancy
+            // slider at its pump's speed; the ghost plays it whole at full speed.
+            InflatableRow("ModuleAirbag", "Deploy", retractSpeed: 0.25f, pressEvent: "InflateAirbags"),
+            InflatableRow("FloaterModule", "Deploy", retractSpeed: 1f, pressEvent: "DeployEvent", pressStartsLate: true),
+            InflatableRow("LifeBoat", "InflatePod", retractSpeed: 1f, pressEvent: "InflateLifeboat"),
+            new ModPartModuleRow
+            {
+                moduleName = "USIAnimation", family = ModPartStateFamily.Deploy, stateField = "isDeployed",
+                clipField = "deployAnimationName", clipName = "Deploy", layerField = "PrimaryLayer",
+                startMarked = true, ownClip = true, pressEvent = "DeployModule",
+            },
+            // KSPWheel (Kerbal Foundries and other wheel packs). A leg's state is its base module's; the
+            // clip, its speed and the sliders are other modules' (KspWheelSpec), so the row names no clip.
+            // Only a leg that stands can break, so a broken one is out.
+            new ModPartModuleRow
+            {
+                moduleName = KspWheelModule.BaseModuleName, family = ModPartStateFamily.Deploy,
+                stateField = KspWheelModule.StateField, onValue = "DEPLOYED|DEPLOYING|BROKEN", offValue = "RETRACTED|RETRACTING",
+                startMarked = true, ownClip = true,
+                requiresModule = KspWheelModule.DeploymentModuleName + "|" + KspWheelModule.GearModuleName,
+                pressModules = KspWheelModule.DeploymentModuleName + "|" + KspWheelModule.GearModuleName,
+                pressEvent = "toggleGearEvent|deploy", pressDoneValue = "DEPLOYED",
+                pressStowedValues = new[]
+                {
+                    KspWheelModule.BaseModuleName + "." + KspWheelModule.StateField + "=RETRACTED",
+                    KspWheelModule.GearModuleName + ".animationTime=0",
+                },
+            },
             // SpaceDust (Far Future Technologies brings it). A fan of the harvester turns while it works,
             // stops where it stands and goes on from there.
             SpaceDustRow("ModuleSpaceDustHarvester", "HarvestAnimationName", "EnableHarvester",
@@ -804,6 +856,15 @@ namespace Parsek
             clipField = "animationName", speedField = "animSpeed", startMarked = true, ownClip = true,
         };
 
+        private static ModPartModuleRow InflatableRow(string moduleName, string clip, float retractSpeed,
+            string pressEvent, bool pressStartsLate = false)
+            => new ModPartModuleRow
+            {
+                moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "isDeployed",
+                clipField = "deployAnimationName", clipName = clip, retractSpeed = retractSpeed,
+                startMarked = true, ownClip = true, pressEvent = pressEvent, pressStartsLate = pressStartsLate,
+            };
+
         private static ModPartModuleRow FirespitterEngineRow(string moduleName) => new ModPartModuleRow
         {
             moduleName = moduleName, family = ModPartStateFamily.Spin, stateField = "EngineIgnited",
@@ -947,7 +1008,7 @@ namespace Parsek
             if (moduleNames == null || moduleIndex < 0 || moduleIndex >= moduleNames.Count
                 || !TryGetRow(moduleNames[moduleIndex], family, out ModPartModuleRow found))
                 return false;
-            if (found.requiresModule != null && !moduleNames.Contains(found.requiresModule)) return false;
+            if (!found.AppliesTo(moduleNames)) return false;
             switch (family)
             {
                 case ModPartStateFamily.Deploy:

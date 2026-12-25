@@ -244,7 +244,7 @@ on drift or partial failure.
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
-  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `stock-nofixes` and
+  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes` and
   `modded-minor-planets`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
@@ -559,6 +559,16 @@ Planetside Exploration Technologies 1.0.2, Shuttle Orbiter Construction Kit 1.1.
 Storage 2 4.0.4, plus the dev install's own Waterfall, which the thrusters and spotlights of the first
 and third draw with. Zips 0.46 GB, about 0.96 GB unpacked. `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC
 port base 50380. Lanes PP-62 to PP-65.
+
+`modded-usi.toml` (2026-12-24, todo USI-FOUNDRIES-PARTS) is `modded-restock` plus four part mods with
+their own moving pieces, each pinned: USI Exploration Pack, Freight Transport Technologies and Karbonite
+(all 112.0.1) and Kerbal Foundries Continued 2.4.8.18. The USI zips bundle the same shared folders, so
+each folder has one pin: `usiexploration` owns `CommunityResourcePack` and `CommunityCategoryKit`,
+`freighttransport` the USI core parts, `usitools` the plugin; Firespitter is `modded-planes`' pin.
+Kerbal Foundries needs KSPWheel 0.16.14.33 and Textures Unlimited 1.6.4.30, pinned apart from the
+older copies its zip bundles, so any other profile whose mods run on KSPWheel can take the `kspwheel`
+pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPackProfileTests` asserts every other
+key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69.
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
@@ -994,7 +1004,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420, modded-minor-planets 50440) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision
