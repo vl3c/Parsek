@@ -10,8 +10,8 @@ through Jool on the first launch (b5c8340065); 211f3f0878 passes such a launch o
 `2026-12-25_1825` (da8ee6910b), three launches: 32 of the 33 edges clean, no jump; the Pol probe was missing from the map after its pass on
 the third launch, an older fault (todo MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT), fixed in f489b3036f. Third flight
 `2026-12-25_1857` (44d6fa08a9): all 33 edges clean and the probe on the map, red on one `line-blink` at that same edge, the rest of the same
-fault, fixed after it. Owed: the next flight.
+fault, fixed after it. Fourth flight `2026-12-25_1938` (06ff55753c): green on its first attempt, no blink, no icon jump. Nothing owed.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-97-four-probes-jool-moons-loop | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-carrier-four-probes-jool-moons`; tag `reading-run`) | **NOT GREEN YET**: `2026-12-25_1857` red on the one `line-blink` above, fixed since. Loops a made-up flight whose carrier lets four probes go round the Sun, for three launches: no step at Kerbin's edge, where two of the probes come to Jool, nor at both edges of Laythe, Vall, Pol and Bop. | D9 fast-forward; D11 reaim-lambert; D14 kerbin, jool, laythe, vall, pol, bop, scene-flight, sandbox |
+| FFL-97-four-probes-jool-moons-loop | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-carrier-four-probes-jool-moons`; tag `flown`) | **FLOWN GREEN `2026-12-25_1938` PASS** (875 s, 06ff55753c; all 33 edges clean on three launches). Loops a made-up flight whose carrier lets four probes go round the Sun, for three launches: no step at Kerbin's edge, where two of the probes come to Jool, nor at both edges of Laythe, Vall, Pol and Bop. | D9 fast-forward; D11 reaim-lambert; D14 kerbin, jool, laythe, vall, pol, bop, scene-flight, sandbox |
