@@ -152,6 +152,9 @@ namespace Parsek.Tests
                 leaves.AddRange(seen.Of(LoopEventKind.Undock).Where(u => u.Event.StationPid == station));
             }
 
+            // The game says a dock as the launch's clock gets there: a ship that is early stands at the port by then.
+            private double SaidAt(AuditRow dock) => m.LiveAt(dock.Launch, dock.Event.UT);
+
             // What the game writes at 1x as the ship leaves the station the player sits on: the end of its docked hold, and
             // the code's own line of where it puts the ship beside the station.
             private IEnumerable<string> LeaveLines(AuditRow leave)
@@ -322,10 +325,10 @@ namespace Parsek.Tests
                                 if (i % 10 == 0) CheckWatchRange();
                                 now = from;
                             }
-                            log.AddRange(docks.Where(d => d.LiveUT > now && d.LiveUT <= to).Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
+                            log.AddRange(docks.Where(d => SaidAt(d) > now && SaidAt(d) <= to).Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
                             bool atOne = s.Args.TryGetValue("maxRate", out string most) && most == "1";
                             if (watching && atOne)
-                                log.AddRange(docksElsewhere.Where(d => d.LiveUT > now && d.LiveUT <= to)
+                                log.AddRange(docksElsewhere.Where(d => SaidAt(d) > now && SaidAt(d) <= to)
                                     .Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
                             if (atOne)
                                 foreach (AuditRow leave in leaves.Where(u => u.LiveUT > now && u.LiveUT <= to))

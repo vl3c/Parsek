@@ -3,7 +3,10 @@ id = "FFL-44-two-stations-leaves-the-second-loop"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD DOCKS AT TWO REAL STATIONS ROUND KERBIN AND LEAVES THE SECOND FROM WHERE THAT STATION IS, ON
 # TWO LAUNCHES RUNNING WHOSE STAY THERE IS CUT BY 26.6 AND 25.6 SECONDS.
-# AUTHORED 2026-12-25, not flown yet. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-25. First flight 2026-12-25_1015: flown as planned, PARSEK-FAIL(expectation). The game writes `dock
+# reached` when its clock gets to the dock, 26 s after the early ship is there, so the marks came too soon (moved); and a
+# ghost built in the frame of an undock was measured, and placed when it had no station, where the planet had not turned
+# it yet (`gap=615261.6m` for one frame, the ghost not shown in it; fixed in the game). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 3 and 5; todo LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP): a launch that
 # meets both stations docks at the second some seconds early or late, and what the ship flies after its undock is recorded
@@ -23,7 +26,7 @@ id = "FFL-44-two-stations-leaves-the-second-loop"
 #
 # THE NUMBERS come from flying these steps with no game (`ReplayLaneSpecTests` prints them when they move): launches
 # 184525.04 and 191770.05; docks at Station A at +1435.0 on both; undocks there at +4206.7 and +2035.1; docks at Station B
-# at +5628.3 and +6194.3; undocks there at +6228.4 and +6794.4. Every stop is missed by under 0.2 m and no step of the
+# at +5628.3 and +6194.3 (`dock reached` is written 26.6 and 25.6 s later); undocks there at +6228.4 and +6794.4. Every stop is missed by under 0.2 m and no step of the
 # drawn ship is over 5 m.
 #
 # IT DOES SLIDE. The plane of Station B is tilted by about a tenth of a degree and is not turned with the flight, so the
@@ -96,6 +99,8 @@ steps = [
   # Launch 0: the last 45 s to Station B and the dock (+5628.3).
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5583}", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5633}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The ship is early and stands at the port until the loop's clock gets to the dock, when the game says so.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5665}", maxRate = "10" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "ffl44-at-b0" }, expect = "OK" },
   # Launch 0: the undock from Station B (+6228.4; as recorded it would be +6255.0) at 1x, on the map.
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6212}", maxRate = "100" }, expect = "OK", budget = 300 },
@@ -118,6 +123,8 @@ steps = [
   # Launch 1: the last 45 s to Station B and the dock (+6194.3), a lap of the way up later than on launch 0.
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6149}", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6199}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The ship is early and stands at the port until the loop's clock gets to the dock, when the game says so.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6230}", maxRate = "10" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "ffl44-at-b1" }, expect = "OK" },
   # Launch 1: the undock from Station B (+6794.4; as recorded it would be +6820.0) at 1x, in the flight view, its distance
   # measured each frame.

@@ -187,7 +187,16 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship that undocks from the second station of its flight steps 7 to 50 km onto its own path [FILED 2026-12-24 from the situation tests; the 7 to 50 km FIXED 2026-12-25 (1.0.6), lane FFL-44 not flown yet; 0.1 to 0.6 km on three recorded flights OPEN, low]
+## ~~LOOP-NEW-GHOST-FIRST-FRAME~~: a looped or route ship's new ghost is placed for one frame where the planet has not turned it yet [FOUND by FFL-44's first flight and FIXED 2026-12-25 (1.0.6), low]
+
+- What happened: on a launch that waits or leaves time out, the samples over a planet are drawn turned by those seconds (`bodyFixedShiftSeconds`). A ghost built in a frame got that number only after it was placed, so its first frame used 0: 615 and 770 km off for the piece that leaves Station B (`leaving a station: ... gap=615261.6m`, one line per launch, 467 km at Station A).
+- What the player saw: nothing in FFL-44, where the ship leaves beside a real station: it stood on the station in that frame, and a ghost that starts beside a station is shown from its second frame on. A piece that goes on from the one before it in the air or in orbit is shown at once, so there the wrong frame could be seen (read from the code, no log of it).
+- Fix: the member's shift, launch cut and start station are open as a scope while it is drawn, and a ghost built inside takes them before it is placed (`GhostPlaybackEngine.SetDrawnShiftScope`), for a dropped stage on its parent's clock too. The launch cut of a re-aimed loop had such a scope already.
+- With it: a ship that arrives early stands at the port until its launch's clock gets to the dock (26 s in FFL-44); its engines and thrusters are off there as in the docked stay (`LoopStationApproachFrame.StandsAtDock`). `dock reached` is still written as the clock gets there.
+- Tests: `StationApproachPlanTests.Engine_AGhostBuiltInTheFrame_HasItsShiftBeforeItIsPlaced`, `AFrame_StandsAtDock_FromTheShipsArrival`. Lane FFL-44 forbids a gap of five digits.
+
+---
+## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship that undocks from the second station of its flight steps 7 to 50 km onto its own path [FILED 2026-12-24 from the situation tests; the 7 to 50 km FIXED 2026-12-25 (1.0.6), lane FFL-44 flown once, checks fixed; 0.1 to 0.6 km on three recorded flights OPEN, low]
 
 - What the player saw: docked, the ship was at the real Station B. At the undock it stood beside it by as much as the launch missed the line-up, 6.5 to 34.4 km on the recorded flights and 50 km on `kerbin-ground-two-stations`.
 - Cause: the launch has Station A exactly in place and B within a tolerance of seconds, and the ship left B after the recorded docked time, seconds before or after B was where the recording has it.

@@ -351,6 +351,8 @@ Not released yet.
   and dock without jumps. (STATION-GROUND-STATION)
 - **A looped ship that calls at several stations docks with every one of them on each flight,** and
   leaves the second without a jump. (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP)
+- **A looped or route ship no longer shows in a wrong place for one frame** where its flight goes
+  on in a new recording. (LOOP-NEW-GHOST-FIRST-FRAME)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**

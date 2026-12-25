@@ -4,7 +4,7 @@ id = "FFL-43-mun-station-base-and-back-loop"
 # A LOOPED FLIGHT LEAVES A STATION ROUND THE MUN, DOCKS AT A BASE ON THE GROUND BELOW IT AND DOCKS AT THE SAME STATION
 # AGAIN, TWO LAUNCHES RUNNING.
 # AUTHORED 2026-12-25. Flown dry by `ReplayLaneSpecTests`. First flight 2026-12-25_1012: INVALID, the lane stopped itself. It
-# started a far watch 85 km from the player's station, which hands back to the near watch at once. No green flight yet.
+# started a far watch 85 km from the player's station, which hands back to the near watch at once. GREEN 2026-12-25_1027, 633 s.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 3 and 5): each launch leaves the station when that passes over the
 # recorded ground, and only on a pass after which the way back meets it too (method `ground-between-stations`, "leaves
