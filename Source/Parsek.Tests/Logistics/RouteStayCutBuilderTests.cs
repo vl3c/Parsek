@@ -52,6 +52,7 @@ namespace Parsek.Tests.Logistics
             public List<Recording> Committed;
             public Route Route;
             public List<LoopCut> PlannedCuts;
+            public RouteStayCutPlan Plan;
 
             public Mission NewMission(double? interval = null, IReadOnlyList<LoopCut> cuts = null)
             {
@@ -76,7 +77,7 @@ namespace Parsek.Tests.Logistics
             }
         }
 
-        private static Relay LoadRelay()
+        private static Relay LoadRelay(Action<RecordingTree> change = null)
         {
             RecordingTree tree = StructureListBdockFixtureTests.LoadFixtureTrees("rover-relay-c-recorded", -1)
                 .Single(t => t.Id == RoverRelayCOracleTests.TreeId);
@@ -84,6 +85,7 @@ namespace Parsek.Tests.Logistics
             Route route = RouteBuilder.BuildRoute(analysis, tree, RouteTrimTests.Inputs(1000.0), Game.Modes.SANDBOX,
                 idFactory: () => "relay-c", initialStatus: RouteStatus.Paused, allowIntervalBelowTransit: true).Route;
             Assert.NotNull(route);
+            change?.Invoke(tree);
             RouteStayCutPlan plan = RouteStayCuts.Plan(
                 RouteBackingMission.ReadDockedStays(route, tree, route.ExcludedIntervalKeys,
                     b => double.NaN, b => double.NaN, b => 600000.0, out double from, out double to), from, to);
@@ -92,6 +94,7 @@ namespace Parsek.Tests.Logistics
                 Tree = tree,
                 Committed = new List<Recording>(tree.Recordings.Values),
                 Route = route,
+                Plan = plan,
                 PlannedCuts = plan.Cuts
                     .Select(c => new LoopCut { StartUT = c.StartUT, LengthSeconds = c.LengthSeconds }).ToList()
             };
@@ -135,6 +138,65 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(relay.Signature(relay.NewMission()), relay.Signature(empty));
             Assert.Equal(Describe(unit), Describe(relay.Build(empty)));
             Assert.DoesNotContain(logLines, l => l.Contains("stay cuts taken") || l.Contains("stay cuts refused"));
+        }
+
+        // catches: docked time left out of a route's run while another ship of the launch, a kerbal or a
+        // probe the run draws, drives or flies: all of them play on one clock, so it would jump.
+        [Theory]
+        [InlineData("stands", null)]
+        [InlineData("drives", MissionStayCuts.KeptOtherMoves)]
+        [InlineData("orbits", MissionStayCuts.KeptOtherInFlight)]
+        [InlineData("leaves", MissionStayCuts.KeptOtherComesOrGoes)]
+        public void AnotherShipDuringTheStay_KeepsItWhole(string what, string reason)
+        {
+            LoopCut cut = Assert.Single(LoadRelay().PlannedCuts);
+            // A flight that is also there before or after the stay keeps it for the run's own rows.
+            double edge = what == "orbits" ? 5.0 : -20.0;
+            double from = cut.StartUT + edge, to = cut.StartUT + cut.LengthSeconds - edge;
+            Relay relay = LoadRelay(tree =>
+            {
+                TrajectoryPoint place = tree.Recordings[tree.RootRecordingId].Points[0];
+                var other = new Recording
+                {
+                    RecordingId = "other", TreeId = tree.Id, VesselName = "Other", VesselPersistentId = 77u,
+                    ExplicitStartUT = from, ExplicitEndUT = what == "leaves" ? cut.StartUT + 10.0 : to
+                };
+                if (what == "orbits")
+                    other.OrbitSegments.Add(new OrbitSegment
+                    {
+                        bodyName = "Kerbin", semiMajorAxis = 700000.0, eccentricity = 0.01, startUT = from, endUT = to
+                    });
+                else
+                    other.TrackSections.Add(OnTheGround(place, from, other.ExplicitEndUT, what == "drives" ? 100.0 : 0.0));
+                tree.AddOrReplaceRecording(other);
+            });
+
+            if (reason == null)
+            {
+                Assert.Equal(cut.LengthSeconds, Assert.Single(relay.PlannedCuts).LengthSeconds, 6);
+                return;
+            }
+            Assert.Empty(relay.PlannedCuts);
+            RouteKeptStay kept = Assert.Single(relay.Plan.Kept);
+            Assert.Equal(reason + "/other", kept.Reason + "/" + kept.Stay.OtherShipRecordingId);
+            Assert.Contains(reason + " ship=other]", RouteStayCuts.FormatLogLine("r", 0.0, 1000.0, relay.Plan));
+        }
+
+        private static TrackSection OnTheGround(TrajectoryPoint place, double startUT, double endUT, double metresNorth)
+        {
+            var frames = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 10; i++)
+            {
+                TrajectoryPoint p = place;
+                p.ut = startUT + (endUT - startUT) * i / 10.0;
+                p.latitude += metresNorth * i / 10.0 / (600000.0 * Math.PI / 180.0);
+                frames.Add(p);
+            }
+            return new TrackSection
+            {
+                environment = SegmentEnvironment.SurfaceMobile, referenceFrame = ReferenceFrame.Absolute,
+                startUT = startUT, endUT = endUT, frames = frames
+            };
         }
 
         // catches: the shortest repeat still floored at the recorded 162.74 s, a chosen longer

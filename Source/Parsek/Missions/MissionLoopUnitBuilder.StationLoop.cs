@@ -150,10 +150,12 @@ namespace Parsek
             // wait stay, because a run under way keeps the waits it left with.
             StationLadder.AppendNextConstraint(ref stations, reading, next);
             nextLock = reading;
-            string noStay = ReadWaitAtDestination(request, out stay);
+            LapsBesideOtherShips beside = ShipsBeside(
+                request, FindMemberIndex(request.Committed, request.MemberIndices, reading.Candidate.Carrier));
+            string noStay = ReadWaitAtDestination(request, beside, out stay);
             coastOn = ReadCoastBack(
                 request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
-                request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast);
+                request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast, beside);
             return words + (inPlace ? "" : " as recorded") + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
                 $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
         }
@@ -184,7 +186,8 @@ namespace Parsek
 
         // Where the docked pair flew on rails between the ship's dock at its destination and its undock.
         // A ship that undocked and docked there again waited in two pieces: none is told.
-        private static string ReadWaitAtDestination(in LaunchPlanRequest request, out StationLadderStay stay)
+        private static string ReadWaitAtDestination(
+            in LaunchPlanRequest request, LapsBesideOtherShips beside, out StationLadderStay stay)
         {
             stay = default;
             MissionTripStop stop = request.Trip.Stops[request.Trip.DestinationIndex];
@@ -203,7 +206,8 @@ namespace Parsek
             };
             if (stay.RecordedLaps == 0)
                 stay.HoldUT = orbit.HoldUT;
-            return null;
+            stay = StayBeside(stay, beside);
+            return stay.IsSet ? null : "another ship moves meanwhile";
         }
     }
 }

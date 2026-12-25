@@ -172,13 +172,29 @@ Owed: TRJ-1 on `modded-parts`, which now pins the mod: on, a rewatch, back on, a
 - Cause: `RouteCadence.ApplyMultiplier` kept the interval while an earlier run was finishing, and `RouteOrchestrator.SettleHandOver` was to set the new one. Turning a route on starts its loop over, which drops the earlier run, so the settling never came.
 - Fix: a route that is off with no run to finish takes the interval with the press; starting the loop over (`RestartLoopObservation`) sets an interval that still waited. `RouteTimingHandOverTests.FewerTripsAskedForAroundASwitchOffAndOn_TheIntervalIsTheNewOne`; IR-18 green `2026-12-24_1229`.
 
-## TWO-STATION-LAPS-BESIDE-A-LANDER: a trip from one station to another that also lets a lander go and meets it again may change laps while the lander is away [FILED 2026-12-24 from reading the code, not seen; loops and routes, low]
+## ~~TWO-STATION-LAPS-BESIDE-A-LANDER~~: a trip from one station to another changed laps while a tug or a kerbal was away from the ship [FILED from reading the code and FIXED 2026-12-24 (1.0.6); seen in made-up flights (`MotherShipTests`); lane FFL-61 (route) green; loops and routes, low]
 
-`MissionLoopUnitBuilder.StationLadder.cs` and `ReadCoastBack` (`.WayBack.cs`) take the coast whose laps line a trip up with two
-stations from the ship's own orbits and do not ask `LapsEveryShipLetsChange`. They cannot ask it as it is: the station a trip
-leaves is often a row of the mission too, is met again on the way back, and its lap never fits the coast's, so the answer would be
-"none" for every trip there and back, although the real station is what the trip is lined up with. Fix: leave the locked stations
-out of the other ships, then ask.
+Seen in computed supply routes round the Mun: a tug lets go of its ship on the way from Station A to Station B, goes to a higher
+orbit and docks again. The launches that left laps out to meet B left out the tug's trip too; a spacewalk was lost the same way.
+
+Cause. All ships of a launch play on one clock. A trip between two stations changes it in five places (laps of the coast there,
+a hold on a coast shorter than a lap, laps while docked, laps on the way back or on, circling), each read from one ship's orbits.
+
+Fix. One question, `MissionLoopUnitBuilder.ShipsBeside(request, row)`: what do the other drawn ships do meanwhile
+(`LapsBesideOtherShips`, null without one). The stations of the trip are left out of it, whatever identity an undock gave them, and
+so is the ship before and after each dock. Whole laps are changed only where a ship met again is back within 100 m after the most
+laps that place may add (30 on a coast, 1,024 docked); circling, whose lap is its own, only where no such ship waits. The answer comes
+from the recording alone, so a run under way keeps it. Log: `laps of <row> asked beside <ship> free [...]`.
+
+Tests: `ALanderLetGoBetweenTwoStations_MeetsItsShip` (13), `AWalkBetweenTwoStations_IsShownWhole` (4), `TheDockedPair_IsNoOtherShip`
+(2); with the question switched off four of the first 17 fail.
+
+A stop of a route on the ground asks too, as a loop's does: its docked time stays whole while another drawn ship of the launch
+drives, flies, comes or goes (`MissionStayCuts.AnotherShip`, `Docked stay cuts: ... another-ship-moves ship=<row>`,
+`AnotherShipDuringTheStay_KeepsItWhole`).
+
+Left: a loop from a station that lands on the way to another station is not timed (`method=none`, `station-not-usable`), and the
+same trip as a route misses its Mun liftoff by up to 223 km, with one ship as with two.
 
 ## ~~LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP~~: a loop to another planet leaves out the lander's landing when its mother ship waits in orbit [FILED and FIXED 2026-12-24 from made-up flights (`MotherShipTests`), 1.0.6; lane FFL-23 green; loops and routes, high]
 
@@ -193,9 +209,9 @@ Fix. `LapsBesideOtherShips` (`Missions/`) keeps of each run of laps only the par
 nothing that would be skipped or shown twice: it is not there, it stands on the ground for good, or it goes round one orbit;
 a ship that is met again also has to be back in its place after those laps, within 100 m. A lander on the ground that lifts off
 again allows none, because the ground turns under the mother ship's orbit. Read by the cuts of a trip between planets, the laps
-kept before a landing, a launch from a moon, and the laps added or left out to meet one station or a moon; not by a trip that
-meets two stations (todo TWO-STATION-LAPS-BESIDE-A-LANDER), and not by a flight past several planets, which refuses such a
-cut by its own check (`MissionTour`, `ReasonCutsAnother`). Where other ships leave the wait before a landing in parts, the
+kept before a landing, a launch from a moon, and the laps added or left out to meet one station or a moon; since
+the same day also by a trip that meets two stations (todo TWO-STATION-LAPS-BESIDE-A-LANDER), and not by a flight past several planets,
+which refuses such a cut by its own check (`MissionTour`, `ReasonCutsAnother`). Where other ships leave the wait before a landing in parts, the
 part with the most laps (counted up to ten) is timed for the landing and the others keep one lap (`PartToRetime`). One log line, `laps round X a..b laps=n may change only in [...] beside <ship>`.
 A mission of one ship, or whose other ships are only dropped stages, is timed as before (the rule tables did not move).
 
