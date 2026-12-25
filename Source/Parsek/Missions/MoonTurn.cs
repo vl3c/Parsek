@@ -78,7 +78,9 @@ namespace Parsek
 
         public double PeriodSeconds { get; private set; }
 
-        public double BiasSeconds => 0.0;
+        /// <summary>A launch leaves so much sooner than a whole step after the recorded one: a station the
+        /// steps are read from may have got ahead since (<see cref="MoonTour.StationClock"/>).</summary>
+        public double BiasSeconds { get; private set; }
 
         /// <summary>How far from its place on the turned path the moon may be.</summary>
         public double MissLimitMeters { get; private set; }
@@ -197,6 +199,12 @@ namespace Parsek
             missMeters = double.NaN;
             if (!Finite(offsetSeconds))
                 return false;
+            if (tour != null && bends == null)
+            {
+                missMeters = tour.MissOnPath(offsetSeconds, TurnRadians(offsetSeconds));
+                leftoverSeconds = missMeters / moonSpeed;
+                return Finite(missMeters);
+            }
             if (bends != null)
             {
                 bool met = TryAim(new MoonLaunch(offsetSeconds), out _);
@@ -299,7 +307,7 @@ namespace Parsek
                 + (TurnRadians(PeriodSeconds) * 180.0 / Math.PI % 360.0).ToString("F2", ic) + "deg missLimit="
                 + MissLimitMeters.ToString("F0", ic) + "m usable=" + UsableShare.ToString("F3", ic)
                 + (AnyTime ? " anyTime" : " silent=" + SilentSteps.ToString(ic))
-                + " drawn=" + PathTurn + (bends != null ? " aimed=[" + bends + "]" : "");
+                + " drawn=" + PathTurn + (tour != null ? " tour=" + tour : "") + (bends != null ? " aimed=[" + bends + "]" : "");
         }
     }
 }

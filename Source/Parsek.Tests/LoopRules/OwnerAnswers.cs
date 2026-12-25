@@ -31,8 +31,11 @@ namespace Parsek.Tests.LoopRules
         internal const double FlightTimeShare = 0.20;
         internal const int MostShips = 20;
 
-        internal static SortedDictionary<OwnerAnswer, double> Judge(LoopFlight f, AuditResult audit)
+        /// <param name="everyLaunch">The launches of the whole flight, when the audit holds one ship of several.</param>
+        internal static SortedDictionary<OwnerAnswer, double> Judge(LoopFlight f, AuditResult audit, List<AuditLaunch> everyLaunch = null)
         {
+            bool counted = everyLaunch != null;
+            everyLaunch = everyLaunch ?? audit.Launches;
             var broken = new SortedDictionary<OwnerAnswer, double>();
             void Break(OwnerAnswer answer, double size)
             {
@@ -69,11 +72,12 @@ namespace Parsek.Tests.LoopRules
             // Of one trip alone the windows are its two planets'; two trips, or a pass on the way, have clocks of their own.
             double window = trips.Count == 1
                 ? TransferWindowMath.SynodicPeriodSeconds(world.Bodies.OrbitPeriod(trips[0].From), world.Bodies.OrbitPeriod(trips[0].To)) : double.NaN;
-            for (int i = 1; i < audit.Launches.Count; i++)
+            for (int i = 1; i < everyLaunch.Count; i++)
             {
-                AuditLaunch a = audit.Launches[i - 1];
-                double spacing = audit.Launches[i].LaunchUT - a.LaunchUT, takes = a.EndUT - a.LaunchUT;
-                double ships = Math.Ceiling((takes - 1.0) / spacing);
+                AuditLaunch a = everyLaunch[i - 1];
+                double spacing = everyLaunch[i].LaunchUT - a.LaunchUT, takes = a.EndUT - a.LaunchUT;
+                // Several ships leave at uneven gaps where every second or third window is flown, so they are counted one by one.
+                double ships = counted ? everyLaunch.Take(i).Count(b => b.EndUT - 1.0 > a.LaunchUT) : Math.Ceiling((takes - 1.0) / spacing);
                 if (f.Route != null && trips.Count == 0 && ships > 1.0)
                     Break(OwnerAnswer.OneShip, ships);
                 if (ships > MostShips)

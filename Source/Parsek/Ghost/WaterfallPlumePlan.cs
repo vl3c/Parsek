@@ -16,6 +16,8 @@ namespace Parsek
         EngineOn,
         /// <summary>EngineEventController: a curve played once at ignition or flameout.</summary>
         EngineEvent,
+        /// <summary>A custom controller a part module of the engine sets (<see cref="PulseEnginePlan"/>).</summary>
+        Pushed,
         /// <summary>RCSController: one value a thruster nozzle.</summary>
         Rcs,
         /// <summary>AtmosphereDensityController.</summary>
@@ -218,7 +220,8 @@ namespace Parsek
 
         internal static bool IsEngineInput(WaterfallPlumeInput input)
             => input == WaterfallPlumeInput.Throttle || input == WaterfallPlumeInput.Thrust
-               || input == WaterfallPlumeInput.EngineOn || input == WaterfallPlumeInput.EngineEvent;
+               || input == WaterfallPlumeInput.EngineOn || input == WaterfallPlumeInput.EngineEvent
+               || input == WaterfallPlumeInput.Pushed;
 
         private static WaterfallControllerPlan ParseController(ConfigNode node, WaterfallPlumeInput input)
         {
@@ -263,9 +266,12 @@ namespace Parsek
         /// Reads one ModuleWaterfallFX. <paramref name="switched"/> is the DATA node of a shown
         /// B9PartSwitch subtype (null without one): its TEMPLATE or EFFECT nodes replace the
         /// module's own of that kind, as <c>ModuleWaterfallFX.OnLoad</c> has it.
+        /// <paramref name="pushed"/> names the custom controllers an engine's own module sets, each
+        /// with that engine's id.
         /// </summary>
         internal static WaterfallPlumeModulePlan ParseModule(
-            ConfigNode module, ConfigNode switched, Func<string, ConfigNode> findTemplate)
+            ConfigNode module, ConfigNode switched, Func<string, ConfigNode> findTemplate,
+            IDictionary<string, string> pushed = null)
         {
             var plan = new WaterfallPlumeModulePlan();
             if (module == null) return plan;
@@ -274,6 +280,12 @@ namespace Parsek
             {
                 if (!TryClassifyController(module.nodes[i], out WaterfallPlumeInput input)) continue;
                 WaterfallControllerPlan c = ParseController(module.nodes[i], input);
+                if (input == WaterfallPlumeInput.Unmodelled && pushed != null
+                    && pushed.TryGetValue(c.name, out string engineId))
+                {
+                    c.input = WaterfallPlumeInput.Pushed;
+                    c.engineId = engineId;
+                }
                 if (IndexOf(plan.controllers, c.name) >= 0) continue;
                 plan.controllers.Add(c);
                 plan.isLamp |= input == WaterfallPlumeInput.Light;

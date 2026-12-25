@@ -459,13 +459,14 @@ namespace Parsek.Tests
         [InlineData("None", "OutsideSamples", "AimedOrbit", "None")]
         [InlineData("None", "RelativeNotCovered", "AimedOrbit", "None")]
         [InlineData("None", "RelativeEndpointWithoutShadow", "AimedOrbit", "None")]
-        // the recording's own tail stays, and so does the stock icon on a conic and a time outside the flight
+        // the orbit after the last sample is a tail still, on the aimed orbit
         [InlineData("OrbitTail", "None", "OrbitTail", "None")]
+        // the way to a later tail stays, and so does the stock icon on a conic and a time outside the flight
         [InlineData("TailSlide", "None", "TailSlide", "None")]
         [InlineData("None", "CheckpointSection", "None", "CheckpointSection")]
         [InlineData("None", "OutsideRecording", "None", "OutsideRecording")]
         [InlineData("None", "RecordingNull", "None", "RecordingNull")]
-        public void OnAimedOrbit_TakesThePlaceOfTheRecordedSamplesOnly(
+        public void OnAimedOrbit_TakesThePlaceOfTheRecordedPath(
             string source, string refusal, string expectedSource, string expectedRefusal)
         {
             // catches: a marker left on the path of the recorded flight over a coast that is aimed again.
@@ -480,7 +481,9 @@ namespace Parsek.Tests
             GhostMapPlacementResolver.PlacementPlan plan = GhostMapPlacementResolver.OnAimedOrbit(recorded, aimed);
             Assert.Equal(expectedSource, plan.Source.ToString());
             Assert.Equal(expectedRefusal, plan.Refusal.ToString());
-            Assert.Equal(expectedSource == "AimedOrbit" ? "Sun" : "Kerbin", plan.BodyName);
+            bool onAimed = expectedSource == "AimedOrbit" || expectedSource == "OrbitTail";
+            Assert.Equal(onAimed ? "Sun" : "Kerbin", plan.BodyName);
+            Assert.Equal(onAimed ? 2e10 : 0.0, plan.Segment.semiMajorAxis);
 
             // Drawn as recorded, or held at the end of a landing: untouched.
             Assert.Equal(source, GhostMapPlacementResolver.OnAimedOrbit(recorded, null).Source.ToString());

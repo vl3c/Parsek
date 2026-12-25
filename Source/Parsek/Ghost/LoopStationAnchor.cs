@@ -189,6 +189,23 @@ namespace Parsek
             return copy;
         }
 
+        /// <summary>The approaches from <paramref name="first"/> on for rows that stand
+        /// <paramref name="by"/> places later (<c>LoopUnit.WithRowsMoved</c>). Pure.</summary>
+        internal static LoopStationApproachPlan WithRowsMoved(LoopStationApproachPlan first, int by)
+        {
+            if (first == null)
+                return null;
+            var copy = (LoopStationApproachPlan)first.MemberwiseClone();
+            if (first.CarrierIndex >= 0)
+                copy.CarrierIndex += by;
+            if (first.DockedHoldNextIndex >= 0)
+                copy.DockedHoldNextIndex += by;
+            if (first.HiddenAfterDockMembers != null)
+                copy.HiddenAfterDockMembers = Array.ConvertAll(first.HiddenAfterDockMembers, i => i + by);
+            copy.Next = WithRowsMoved(first.Next, by);
+            return copy;
+        }
+
         /// <summary>True when the plan carries <see cref="ReanchoredFrames"/>.</summary>
         internal bool IsReanchored => ReanchoredFrames != null && ReanchoredFrames.Count > 0;
 

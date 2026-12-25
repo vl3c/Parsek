@@ -33,7 +33,7 @@ namespace Parsek
         /// a commit or an optimizer pass inside the countdown can shift the committed list.
         /// </summary>
         private int EndCountdownIndex =>
-            WatchEndCountdown.ResolveIndexByRecordingId(RecordingStore.CommittedRecordings, endCountdownRecordingId);
+            WatchEndCountdown.ResolveIndexByRecordingId(PlaybackRows.All, endCountdownRecordingId);
 
         /// <summary>
         /// Starts the countdown on the current watch-end hold. <paramref name="spawnedPid"/> is
@@ -173,7 +173,7 @@ namespace Parsek
 
         private void DestroyWatchedGhostAtEnd(int idx, string reason)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (object.ReferenceEquals(host, null) || host.Engine == null || idx < 0 || idx >= committed.Count)
                 return;
             if (host.Engine.ghostStates.TryGetValue(idx, out GhostPlaybackState held) && held != null)

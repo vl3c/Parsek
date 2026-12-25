@@ -124,9 +124,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
-# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS and Trajectories, the
-# host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52, of SCN-1 to
-# SCN-3, of HUL-1 and of TRJ-1
+# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS, Trajectories and Camera
+# Tools, the host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1 and of CAM-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
@@ -144,6 +144,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
+# modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
+# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
 # Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
@@ -152,8 +154,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural", "modded-b9aero", "modded-stations",
-                                      "stock-nofixes")
+                                      "modded-procedural", "modded-nertea", "modded-b9aero",
+                                      "modded-stations", "stock-nofixes")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1555,7 +1557,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3102"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3112"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -5859,14 +5861,15 @@ REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 REWATCH_VESSEL_NOT_FOUND_REASON = "vessel-not-found"
 REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
-# its real code in the visit's flight: check=<one of these>, a target exactly for the four
-# that name one (a body name, a vessel's persistent id, or look's up/down/left/right/ahead).
+# its real code in the visit's flight: check=<one of these>, a target exactly for the five
+# that name one (a body name, a vessel's persistent id, look's up/down/left/right/ahead, or
+# cameratools' flyby/chase/newkey/path/end).
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm", "part-menu-blocked", "vkey", "look", "mod-notice",
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "look", "cameratools", "mod-notice",
                                           "science-notice")
-REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch", "look")
+REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch", "look", "cameratools")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
 # tree=<id> | first | latest | name:<x>.
@@ -7340,7 +7343,7 @@ PARTPARITY_BURST_DUST_RUNS_NOT_BUILT_REASON = "burst-dust-runs-not-built"
 # only on a motion run.
 PARTPARITY_MOTION_VALUES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "parachute", "robotics", "control-surface",
+    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy",
 )
 PARTPARITY_MOTION_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_MOTION_VALUES + ("light",)
 PARTPARITY_MOTION_ALL_TOKEN = "all"
@@ -16141,6 +16144,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "tree-handle-ambiguous": "driver-arg",
     "index-arg-invalid": "driver-arg",
     "index-out-of-range": "driver-arg",
+    # EnterWatchMode / FarWatch `rec=`: no playback row has that id.
+    "rec-unknown": "driver-arg",
     "loop-arg-invalid": "driver-arg",
     "interval-arg-invalid": "driver-arg",
     # MissionConfig `unit=` (GS-12): present and not exactly `sec` / `auto`.

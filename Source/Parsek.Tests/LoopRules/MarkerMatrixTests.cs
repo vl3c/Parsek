@@ -53,41 +53,57 @@ namespace Parsek.Tests.LoopRules
                 LoopFlight f = row.Load(world);
                 if (f.Refusal != null)
                     return;
-                var probe = new ReplayProbe(f);
-                LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
-                bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(f.Unit);
-                int both = 0;
-                double worst = 0.0;
-                string where = "";
-                double lo0 = launch.UT + 1e-3;
-                foreach (double ut in Recorded(f))
-                {
-                    double live = lo0 = LiveAt(f.Unit, ut, lo0, launch.EndUT - 1e-3);
-                    foreach (ProbeGhost g in probe.Flight(live).Where(g => g.Placed))
-                    {
-                        ProbeGhost m;
-                        if (g.NextCopy || overlaps)
-                            m = probe.Marker(g, live);
-                        else if (!probe.Map(g.Member, live, out m))
-                            continue;
-                        if (!m.Placed)
-                            continue;
-                        both++;
-                        double off = (m.Pos - g.Pos).magnitude;
-                        if (off <= GuidedOffMetres && g.Approach != StationApproachStretch.None
-                            && f.Unit.StationApproachOf(g.Member)?.FramesAlongOrbit == true)
-                            continue;
-                        if (off <= worst)
-                            continue;
-                        worst = off;
-                        where = FormattableString.Invariant(
-                            $"member {g.Member} launch {g.Cycle} live {live:R} replay {g.ReplayUT:R} map {m.ReplayUT:R} {g.Body}/{m.Body}");
-                    }
-                }
-                Assert.True(both > 0, "nothing compared");
-                AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
-                Assert.True(worst < OffMetres, FormattableString.Invariant($"{worst:G6} m off: {where}"));
+                StandWithTheShip(world, f);
+                // Of a flight that leaves at every window the second ship as well.
+                if (f.Ships > 1)
+                    StandWithTheShip(world, f.FurtherShip(1));
             }
+        }
+
+        private static void StandWithTheShip(LoopWorld world, LoopFlight f)
+        {
+            var probe = new ReplayProbe(f);
+            LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
+            bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(f.Unit);
+            int both = 0;
+            double worst = 0.0;
+            string where = "";
+            double lo0 = launch.UT + 1e-3;
+            foreach (double ut in Recorded(f))
+            {
+                double live = lo0 = LiveAt(f.Unit, ut, lo0, launch.EndUT - 1e-3);
+                foreach (ProbeGhost g in probe.Flight(live).Where(g => g.Placed))
+                {
+                    ProbeGhost m;
+                    if (g.NextCopy || overlaps)
+                        m = probe.Marker(g, live);
+                    else if (!probe.Map(g.Member, live, out m))
+                        continue;
+                    if (!m.Placed)
+                        continue;
+                    both++;
+                    double off = (m.Pos - g.Pos).magnitude;
+                    string icon = "";
+                    if (!g.NextCopy && !overlaps && probe.PlacedIcon(g.Member, m.ReplayUT, live, out ProbeGhost placed)
+                        && (placed.Pos - g.Pos).magnitude > off)
+                    {
+                        off = (placed.Pos - g.Pos).magnitude;
+                        icon = "placed icon, ";
+                    }
+                    if (off <= GuidedOffMetres && g.Approach != StationApproachStretch.None
+                        && f.Unit.StationApproachOf(g.Member)?.FramesAlongOrbit == true)
+                        continue;
+                    if (off <= worst)
+                        continue;
+                    worst = off;
+                    where = icon + FormattableString.Invariant(
+                        $"member {g.Member} launch {g.Cycle} live {live:R} replay {g.ReplayUT:R} map {m.ReplayUT:R} {g.Body}/{m.Body}");
+                }
+            }
+            Assert.True(both > 0, "nothing compared");
+            AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
+            AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
+            Assert.True(worst < OffMetres, FormattableString.Invariant($"{f.Name}: {worst:G6} m off: {where}"));
         }
 
         // station-trio-recorded has 0.02 s recorded over the ground (6533.992 to 6534.012) between two stretches
@@ -262,7 +278,24 @@ namespace Parsek.Tests.LoopRules
             List<double> all = uts.ToList();
             IEnumerable<double> some = all.Count <= Instants
                 ? all : Enumerable.Range(0, Instants).Select(k => all[(int)((k + 0.5) * all.Count / Instants)]);
-            return some.Concat(PastTheLastSample(f)).OrderBy(ut => ut).ToList();
+            return some.Concat(PastTheLastSample(f)).Concat(OnTheOrbitAfterTheSamples(f)).OrderBy(ut => ut).ToList();
+        }
+
+        // Early on the orbit a piece ends with, where fast warp still shows the placed icon, and halfway along it.
+        private static IEnumerable<double> OnTheOrbitAfterTheSamples(LoopFlight f)
+        {
+            foreach (int i in f.Unit.MemberIndices)
+            {
+                Recording rec = f.Committed[i];
+                if (rec.Points == null || rec.Points.Count == 0 || rec.OrbitSegments == null)
+                    continue;
+                double last = rec.Points[rec.Points.Count - 1].ut;
+                foreach (OrbitSegment s in rec.OrbitSegments.Where(s => s.startUT >= last && s.endUT - s.startUT > 1.0).Take(2))
+                {
+                    yield return s.startUT + Math.Min(20.0, 0.1 * (s.endUT - s.startUT));
+                    yield return 0.5 * (s.startUT + s.endUT);
+                }
+            }
         }
 
         private static IEnumerable<double> PastTheLastSample(LoopFlight f)

@@ -137,11 +137,13 @@ namespace Parsek
                 ParsekScenario.Instance?.ActiveReFlySessionMarker,
                 // Turned round, the ship stands beside its station: the station's own piece cannot stand beside the ship too.
                 liveAnchorPose: IsStationOfTurnedLeave(recordingId, anchorRecordingId) ? NoLiveAnchor : LiveAnchorPoseForTesting);
-            bool boundBefore = RelativeAnchorResolver.IsLiveBoundThisFrame(anchorRecordingId);
+            // The bind is kept for the anchor's row on the same ship.
+            string boundRow = PlaybackRows.IdOnShipOf(anchorRecordingId, recordingId);
+            bool boundBefore = RelativeAnchorResolver.IsLiveBoundThisFrame(boundRow);
             // Default, so never a Relative one, when the caller names no section.
             TrackSection focusSection = default(TrackSection);
             Recording focusRecording = null;
-            focusTree.Recordings?.TryGetValue(recordingId, out focusRecording);
+            focusTree.Recordings?.TryGetValue(ShipRowId.Recorded(recordingId), out focusRecording);
             int focusIndex = sectionIndex;
             List<TrackSection> focusSections = SectionsOf(focusRecording, ref focusIndex);
             if (focusSections != null && focusIndex >= 0 && focusIndex < focusSections.Count)
@@ -222,7 +224,7 @@ namespace Parsek
                 // hidden as a double of the live vessel (GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed).
                 if (!SettleBesideLiveStation(focusTree.Recordings, recordingId, station, focusSections, focusIndex,
                         targetUT, turnBack, ref pose.worldPos, ref pose.worldRotation) && !boundBefore)
-                    RelativeAnchorResolver.TakeBackLiveBind(anchorRecordingId);
+                    RelativeAnchorResolver.TakeBackLiveBind(boundRow);
             }
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(
@@ -418,6 +420,7 @@ namespace Parsek
             focusTree = null;
             if (string.IsNullOrEmpty(recordingId))
                 return false;
+            recordingId = ShipRowId.Recorded(recordingId);
 
             List<RecordingTree> committedTrees = RecordingStore.CommittedTrees;
             if (committedTrees != null)

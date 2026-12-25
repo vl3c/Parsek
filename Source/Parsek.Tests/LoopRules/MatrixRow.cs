@@ -112,7 +112,9 @@ namespace Parsek.Tests.LoopRules
 
         internal void Check(MatrixRow row) => Check(row, row.Load, Launches);
 
-        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches)
+        /// <summary>Holds the flight to its row: every ship that is looked at, or the recorded ship alone, or the further ones
+        /// alone.</summary>
+        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches, bool recordedShip = true, bool furtherShips = true)
         {
             LoopFlight f = load(world);
             if (row.Refusal != null)
@@ -122,17 +124,39 @@ namespace Parsek.Tests.LoopRules
                 return;
             }
             Assert.True(f.Refusal == null, row.Key + ": " + f.Refusal);
-            AuditResult audit = RuleAudit.Run(f, launches);
-            Assert.Equal(launches, audit.Launches.Count);
-            List<RuleBreak> broken = Situations.Judge(f, audit);
-            output.WriteLine(row.Key + " is " + Situations.Of(f, audit));
+            // Of a flight that leaves at every window the second ship and the last are held to the row as well.
+            var ships = new List<LoopFlight>();
+            if (recordedShip)
+                ships.Add(f);
+            for (int ship = 1; furtherShips && ship < f.Ships; ship += Math.Max(1, f.Ships - 2))
+                ships.Add(f.FurtherShip(ship));
+            Assert.NotEmpty(ships);
+            var worst = new SortedDictionary<LoopRule, RuleBreak>();
+            var answers = new SortedDictionary<OwnerAnswer, double>();
+            List<AuditLaunch> everyLaunch = null;
+            var tables = new System.Text.StringBuilder();
+            foreach (LoopFlight of in ships)
+            {
+                AuditResult audit = RuleAudit.Run(of, launches);
+                Assert.Equal(launches, audit.Launches.Count);
+                Assert.Equal(row.Situation, Situations.Of(of, audit));
+                if (f.Ships > 1 && everyLaunch == null)
+                    everyLaunch = f.LaunchesOfAllShips(audit.Launches.Max(l => l.EndUT - l.LaunchUT));
+                foreach (RuleBreak b in Situations.Judge(of, audit))
+                    if (!worst.TryGetValue(b.Rule, out RuleBreak had) || !(b.Size <= had.Size))
+                        worst[b.Rule] = b;
+                foreach (KeyValuePair<OwnerAnswer, double> b in OwnerAnswers.Judge(of, audit, everyLaunch))
+                    answers[b.Key] = answers.TryGetValue(b.Key, out double had) ? Math.Max(had, b.Value) : b.Value;
+                tables.Append(of.Name + "\n" + audit.Table() + "\n");
+            }
+            List<RuleBreak> broken = worst.Values.ToList();
+            output.WriteLine(row.Key + " with " + f.Ships + " ships");
             foreach (RuleBreak b in broken)
                 output.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0:G4} {1}", b.Size, b));
-            Assert.Equal(row.Situation, Situations.Of(f, audit));
             string against = row.Against(broken);
-            Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + audit.Table());
-            string unanswered = OwnerAnswersToday.Against(row.Key, OwnerAnswers.Judge(f, audit));
-            Assert.True(unanswered == null, row.Key + ": " + unanswered + "\n" + audit.Table());
+            Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + tables);
+            string unanswered = OwnerAnswersToday.Against(row.Key, answers);
+            Assert.True(unanswered == null, row.Key + ": " + unanswered + "\n" + tables);
         }
 
         /// <summary>Whether the rules want a supply route of the flight: it takes cargo on at the space center, a station or a base,

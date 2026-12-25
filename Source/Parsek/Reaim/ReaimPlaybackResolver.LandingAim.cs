@@ -17,7 +17,8 @@ namespace Parsek.Reaim
         // launchBody null: the path starts from a burn round the Sun.
         private static LandingAim.Window DecideLandingWindow(in ReaimMissionPlan plan, long window,
             CelestialBody launchBody, CelestialBody targetBody, bool met, in LiveShell shell)
-            => plan.LandingHold.WaitsInOrbit
+            => plan.LandingHold.WaitSecondsOf != null ? default(LandingAim.Window)
+                : plan.LandingHold.WaitsInOrbit
                 ? new LandingAim.Window
                 {
                     // The wait comes after the way in, so that one is turned to nothing but its own path. One without
@@ -222,10 +223,11 @@ namespace Parsek.Reaim
             LandingWay way = !landing.TurnsTheWayIn ? plan.LandingHold.WaitsInOrbit ? LandingWay.WaitsInOrbit : aimed ? LandingWay.ArrivesLater : LandingWay.WaitAtEdge
                 : aimed ? LandingWay.AimedAtTurnedEntry
                 : met ? LandingWay.JumpsAtEdge : LandingWay.JumpsFromCentre;
+            // Of several moons the way in jumps at the edge on a path that arrives later too.
+            double later = way == LandingWay.ArrivesLater || plan.LandingHold.WaitSecondsOf != null ? landing.WaitSeconds : 0.0;
             ParsekLog.Info("Reaim", LandingAim.FormatLine(memberId, window, way, turnDeg,
-                way == LandingWay.ArrivesLater ? 0.0 : plan.LandingHold.HoldSeconds(window, turnDeg), landing.AimCost,
-                double.IsNaN(cornerDeg) ? CornerAt(shell, turnDeg) : cornerDeg, why,
-                way == LandingWay.ArrivesLater ? landing.WaitSeconds : 0.0));
+                later > 0.0 || way == LandingWay.ArrivesLater ? 0.0 : plan.LandingHold.HoldSeconds(window, turnDeg), landing.AimCost,
+                double.IsNaN(cornerDeg) ? CornerAt(shell, turnDeg) : cornerDeg, why, later));
         }
     }
 }

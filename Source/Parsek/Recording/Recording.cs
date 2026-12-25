@@ -330,7 +330,7 @@ namespace Parsek
         private bool IsHiddenByGhostRule()
         {
             Func<Recording, bool> rule = GhostHiddenRule;
-            return rule != null && rule(this);
+            return rule != null && rule(ShipRowOf ?? this);
         }
         public bool Hidden;                  // true = hidden from recordings list (unless Show Hidden is on)
 
@@ -1652,6 +1652,43 @@ namespace Parsek
             view.CachedStats = null;
             view.CachedStatsPointCount = 0;
             return view;
+        }
+
+        /// <summary>The recording this one is a further ship's row of (<see cref="PlaybackRows"/>); null on
+        /// every recording. A row is drawn and nothing else: never spawned, saved or recorded into.</summary>
+        [NonSerialized] internal Recording ShipRowOf;
+
+        /// <summary>
+        /// The row ship <paramref name="ship"/> of this flight is drawn by: this recording's own data under
+        /// the ship's ids. Its anchors keep the recorded ids, because an anchor's recorded path is the same
+        /// for every ship.
+        /// </summary>
+        internal Recording CreateShipRow(int ship)
+        {
+            var row = (Recording)MemberwiseClone();
+            row.ShipRowOf = this;
+            row.RecordingId = ShipRowId.Of(RecordingId, ship);
+            row.ChainId = ShipRowId.Of(ChainId, ship);
+            row.ParentRecordingId = ShipRowId.Of(ParentRecordingId, ship);
+            row.LoopPlayback = false;
+            row.LoopSyncParentIdx = -1;
+            row.FilesDirty = false;
+            return row;
+        }
+
+        /// <summary>Takes over what changes on a recording without the committed list changing: its tick
+        /// boxes, its name and data loaded later.</summary>
+        internal void TakeLiveStateFrom(Recording recorded)
+        {
+            PlaybackEnabled = recorded.PlaybackEnabled;
+            Hidden = recorded.Hidden;
+            VesselName = recorded.VesselName;
+            Points = recorded.Points;
+            OrbitSegments = recorded.OrbitSegments;
+            TrackSections = recorded.TrackSections;
+            PartEvents = recorded.PartEvents;
+            VesselSnapshot = recorded.VesselSnapshot;
+            GhostVisualSnapshot = recorded.GhostVisualSnapshot;
         }
 
         /// <summary>Not 0 on a <see cref="CreateReadViewWithPath"/> view: names the path it holds, so that
