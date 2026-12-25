@@ -93,6 +93,7 @@ namespace Parsek.Tests.LoopRules
             this.world = world;
             this.units = units;
             this.committed = committed;
+            oneShip = ship != null;
             main = unit = ship ?? units.UnitsByOwner.Values.Single(u => !units.UnitsByOwner.Values.Any(o => o.Parted.Any(p => p.OwnerIndex == u.OwnerIndex)));
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
             positioner = NewPositioner(units, out host);
@@ -116,14 +117,17 @@ namespace Parsek.Tests.LoopRules
 
         internal GhostPlaybackLogic.LoopUnit Unit => main;
 
-        private void Turn(int member) => unit = units.TryGetUnitForMember(member, out GhostPlaybackLogic.LoopUnit of)
+        private readonly bool oneShip;
+
+        // The rows of one ship of several are counted from its own first, and only its own unit knows them.
+        private void Turn(int member) => unit = oneShip ? main : units.TryGetUnitForMember(member, out GhostPlaybackLogic.LoopUnit of)
             || units.TryGetUnitForMember(committed[member].LoopSyncParentIdx, out of) ? of : main;
 
         /// <summary>Every ghost the flight scene draws of the unit at <paramref name="live"/>.</summary>
         internal List<ProbeGhost> Flight(double live)
         {
             var shown = new List<ProbeGhost>();
-            foreach (int i in units.UnitsByOwner.Values.SelectMany(u => u.MemberIndices))
+            foreach (int i in oneShip ? main.MemberIndices : units.UnitsByOwner.Values.SelectMany(u => u.MemberIndices))
                 Member(i, live, shown);
             return shown;
         }
