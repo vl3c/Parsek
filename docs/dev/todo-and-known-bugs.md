@@ -528,6 +528,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Cause: the unit had an approach to the real station at the first dock alone. The station is there in time at the later one, but the turned path comes back beside it where the station's orbit is a little tilted or oval. The rule check read one dock a stop, so it never saw the second flight.
 - Fix: every later dock with the timed station has its approach too (`MissionLoopUnitBuilder.DocksBack.cs`; `docs/parsek-missions-design.md` 7.5 "Back at the same station"). Both docks fit within 5 m on 12 loop launches and 6 route launches of the first flight and 6 of the second, on five more made-up flights and on a flight by way of a station round Ike (was 10 km).
 - Left: the ship still slides up to 3.2 km sideways in the ten seconds after such an undock (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP).
+- Left: a supply route that ends at that second dock can stop drawing its ship 12 to 16 s early, 165 to 316 m short of the station, where the ship comes late (3 of 5 launches of a made-up flight: Kerbin station tilted by 1 degree, Mun base, same station; it missed by 25 to 35 km before). Probably the drawn time ends at the recorded dock, with no docked time left to finish the approach in; not looked into.
 
 ---
 
