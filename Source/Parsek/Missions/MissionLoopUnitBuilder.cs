@@ -510,11 +510,12 @@ namespace Parsek
                 bool onlyComesBack = routeFocus.IsSet && !trip.DestinationFocus.IsSet;
                 if (routeFocus.IsSet && (settings.CountsFromItsAnchor || onlyComesBack)
                     && (onlyComesBack || !TimesByDestination(extraction, stationLock, trip))
-                    && !MeetsBothRoundAMoon(new LaunchPlanRequest
+                    && !MeetsBothStations(new LaunchPlanRequest
                     {
                         Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
                         MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, SpanStartUT = spanStartUT,
-                        SpanEndUT = spanEndUT, Bodies = bodyInfo, Extraction = extraction, StationLock = stationLock,
+                        SpanEndUT = spanEndUT, DockedCuts = dockedCuts, Bodies = bodyInfo, Extraction = extraction,
+                        StationLock = stationLock,
                     }, timingWindows))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
@@ -679,7 +680,7 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
-                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo);
+                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch, mission, tree, memberWindowByIndex, committed);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)

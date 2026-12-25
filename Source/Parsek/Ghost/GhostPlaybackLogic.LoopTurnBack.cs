@@ -355,7 +355,7 @@ namespace Parsek
         /// <paramref name="sampleUT"/> (<see cref="LaunchTimings.PathWait"/>). Pure.</summary>
         internal static LoopPathTurn.Wait UnitPathWait(int clockIndex, double liveUT, double sampleUT, LoopUnitSet units)
             => units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
-                ? unit.Launches.PathWait(liveUT, sampleUT) : default(LoopPathTurn.Wait);
+                ? unit.Launches.PathWait(liveUT, sampleUT, clockIndex) : default(LoopPathTurn.Wait);
 
         /// <summary>The same question for a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>). Pure.</summary>
         internal static bool UnitDrawsEachLaunch(

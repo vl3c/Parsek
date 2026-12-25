@@ -26,6 +26,7 @@ namespace Parsek
         private readonly Dictionary<string, Left> goOn = new Dictionary<string, Left>(StringComparer.Ordinal);
         private readonly Dictionary<int, Left> goOnMembers = new Dictionary<int, Left>();
         private readonly Dictionary<int, double> stand = new Dictionary<int, double>();
+        private readonly HashSet<string> standAllThrough = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<int> comeDown = new HashSet<int>();
 
         internal void AddGoesOn(int member, string recordingId, in Left left)
@@ -35,7 +36,14 @@ namespace Parsek
                 goOn[recordingId] = left;
         }
 
-        internal void AddStands(int member, double fromUT) => stand[member] = fromUT;
+        /// <summary>A ship that stands on the ground from <paramref name="fromUT"/> on. One that does all through the
+        /// flight has its <paramref name="recordingId"/> too: nothing of it is turned.</summary>
+        internal void AddStands(int member, double fromUT, string recordingId = null)
+        {
+            stand[member] = fromUT;
+            if (!string.IsNullOrEmpty(recordingId))
+                standAllThrough.Add(recordingId);
+        }
 
         internal void AddComesDown(int index) => comeDown.Add(index);
 
@@ -49,6 +57,8 @@ namespace Parsek
 
         /// <summary>True for a member that stands on the ground at recorded time <paramref name="ut"/>.</summary>
         internal bool Stands(int member, double ut) => stand.TryGetValue(member, out double fromUT) && ut >= fromUT;
+
+        internal bool StandsAllThrough(string recordingId) => recordingId != null && standAllThrough.Contains(recordingId);
 
         internal bool ComesDown(int index) => comeDown.Contains(index);
 

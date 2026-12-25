@@ -123,6 +123,8 @@ namespace Parsek
 
             if (ladder.SearchesLater)
                 ladderPlan = StationLadder.ToWaitPlan(ladder);
+            if (ladder.Overhead is LowOrbitLaunch lowOrbit)
+                lowOrbit.LaunchBehind = LadderLaunchBehind;
             ladderBuiltBase = ladderBase;
             if (!LadderInstallFirst(ladderBase))
             {
@@ -397,7 +399,7 @@ namespace Parsek
             aim = default;
             if (moon == null || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
                 return false;
-            aim = launch.Meeting?.Aim ?? new MoonLaunch(launch.LaunchUT - ladder.OriginGridUT0);
+            aim = (launch.Meeting as MoonMeeting.MetLaunch)?.Aim ?? new MoonLaunch(launch.LaunchUT - ladder.OriginGridUT0);
             return true;
         }
 
@@ -991,8 +993,9 @@ namespace Parsek
                 (double.IsNaN(l.NextErrorSeconds) ? "" : $"nextErr={l.NextErrorSeconds.ToString("F2", ic)} ") +
                 FormatFurtherErrors(l) +
                 (l.Circling != null ? $"circling=[{l.Circling}] " : "") +
+                (l.LandingSeconds > 0.0 ? $"landingWait={l.LandingSeconds.ToString("F2", ic)} " : "") +
                 (l.CirclingBack != null ? $"circlingBack=[{l.CirclingBack}] " : "") +
-                (l.Meeting?.Home.Wait != null ? $"home=[{l.Meeting.Home.Wait}] " : "") +
+                l.Meeting?.Words() +
                 (ladder.Later.Length > 0 || (l.Meeting != null && l.Later != null) ? $"waits=[{StationLadder.FormatWaits(l.Later)}] " : "") +
                 $"wait={(l.LaunchUT - l.DueUT).ToString("F2", ic)} cap={ladder.CapSeconds.ToString("F0", ic)} " +
                 $"launchUT={l.LaunchUT.ToString("F2", ic)} from={source}");

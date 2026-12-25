@@ -4,14 +4,14 @@ using System.Globalization;
 
 namespace Parsek
 {
-    // The launches of a flight to a station round a moon (MoonMeeting). They stand on no even grid: each
-    // leaves so long before its pass of the station as its wait in the low orbit lasts. A launch with a wait
+    // The launches of a flight timed by what it meets alone (LowOrbitMeeting). They stand on no even grid: each
+    // leaves so long before that as what it changes on its way takes. A launch with a wait
     // is one that circles once (rung 3), without fuel; one that needs none is flown as recorded (rung 1).
     internal sealed partial class MissionRelaunchSchedule
     {
-        private MoonMeeting LadderMeeting => ladder?.Overhead as MoonMeeting;
+        private LowOrbitMeeting LadderMeeting => ladder?.Overhead as LowOrbitMeeting;
 
-        private MoonTurn LadderMoon => ladder?.Overhead as MoonTurn ?? LadderMeeting?.Moon;
+        private MoonTurn LadderMoon => ladder?.Overhead as MoonTurn ?? (LadderMeeting as MoonMeeting)?.Moon;
 
         /// <summary>True when what its launches circle on is the low orbit the ship flew, left later.</summary>
         internal bool WaitsInFlownOrbit => LadderMeeting != null;
@@ -28,20 +28,25 @@ namespace Parsek
         }
 
         /// <summary>The turn of the path <paramref name="recordingId"/> flies: a ship that goes on alone keeps the one
-        /// it was brought up with.</summary>
+        /// it was brought up with, one that stands on the ground all through turns with that, and one that stays up when
+        /// the others land does not turn back to it.</summary>
         internal LoopPathTurn PathTurnOf(string recordingId)
-            => LadderMeeting != null && LadderMeeting.Companions.GoesOn(recordingId, out LowOrbitCompanions.Left left)
-                ? PathTurnOf(left) : PathTurn;
+            => LadderMeeting == null ? PathTurn
+                : LadderMeeting.Companions.GoesOn(recordingId, out LowOrbitCompanions.Left left) ? PathTurnOf(left)
+                : LadderMeeting.Companions.StandsAllThrough(recordingId) ? LoopPathTurn.WithGround
+                : LadderMeeting.Landing?.PlaysOn(recordingId) == true ? PathTurn.WithoutAfter : PathTurn;
 
         private LoopPathTurn PathTurnOf(in LowOrbitCompanions.Left left)
             => left.OnTheWayHome ? PathTurn.WithoutAfter : PathTurn.Before;
 
         /// <summary>How launch <paramref name="cycle"/> brings the parts of its path together, with its head at
         /// recorded time <paramref name="ut"/> and <paramref name="lateSeconds"/> later than its launch alone makes
-        /// it. The default for a launch that changes nothing.</summary>
-        internal LoopPathTurn.Wait PathWait(long cycle, double ut, double lateSeconds)
+        /// it. The default for a launch that changes nothing, and for a ship <paramref name="member"/> that stands on
+        /// the ground all through.</summary>
+        internal LoopPathTurn.Wait PathWait(long cycle, double ut, double lateSeconds, int member)
         {
-            if (!TryGetMeetingLaunch(cycle, out MoonMeeting.MetLaunch launch))
+            if (!TryGetMeetingLaunch(cycle, out LowOrbitMeeting.Launch launch) || launch.Changes.Length == 0
+                || Landing?.Stands(member) == true)
                 return default(LoopPathTurn.Wait);
             // The clock runs through the change the head stands at; a station approach moves it by a little more.
             double from = launch.Path.LateAt(ut), to = from;
@@ -63,7 +68,7 @@ namespace Parsek
         internal bool TryGetPathShiftSeconds(int member, double ut, long cycle, double lateSeconds, out double shiftSeconds)
         {
             shiftSeconds = 0.0;
-            if (!TryGetMeetingLaunch(cycle, out MoonMeeting.MetLaunch launch))
+            if (!TryGetMeetingLaunch(cycle, out LowOrbitMeeting.Launch launch))
                 return false;
             if (LadderMeeting.Companions.Stands(member, ut))
                 return true;
@@ -73,30 +78,44 @@ namespace Parsek
             return true;
         }
 
-        // A launch of a meeting that changes something on the way; one that does not is flown as recorded.
-        private bool TryGetMeetingLaunch(long cycle, out MoonMeeting.MetLaunch launch)
+        private bool TryGetMeetingLaunch(long cycle, out LowOrbitMeeting.Launch launch)
         {
             launch = LadderMeeting != null && TryGetLadderLaunch(cycle, out LadderLaunch at) ? at.Meeting : null;
-            return launch != null && launch.Changes.Length > 0;
+            return launch != null;
         }
+
+        /// <summary>How far the path of launch <paramref name="cycle"/> of such a flight is turned at its station,
+        /// as the seconds the planet takes for that. False, and the value untouched, on every other schedule and
+        /// where the path follows a moon.</summary>
+        internal bool TryGetTurnAtMeeting(long cycle, ref double turnedSeconds)
+        {
+            double seconds = TryGetMeetingLaunch(cycle, out LowOrbitMeeting.Launch launch)
+                ? LadderMeeting.TurnedSecondsAtStation(launch) : double.NaN;
+            if (double.IsNaN(seconds))
+                return false;
+            turnedSeconds = seconds;
+            return true;
+        }
+
+        // The launch whose run is `offsetSeconds` behind the clock: how much later than recorded it left, and its
+        // wait. The runs of one schedule never overlap, so there is one.
+        private bool LadderLaunchBehind(double offsetSeconds, out double leavesAfterSeconds, out double waitSeconds)
+        {
+            bool found = TryGetLadderLaunchAtOrBefore(ladder.UT0 + offsetSeconds + ClockRoundingSeconds, out LadderLaunch launch);
+            leavesAfterSeconds = launch.LaunchUT - ladder.UT0;
+            waitSeconds = launch.Circling?.Seconds ?? 0.0;
+            return found;
+        }
+
+        // A clock far on rounds a launch's own instant to just before it.
+        private const double ClockRoundingSeconds = 1e-5;
 
         // The first launch at or after the due time that meets the station; with none in a stretch of passes
         // the chain parks and is searched on from there.
         private bool LadderResolveMeeting(long cycle, double due, double searchFrom, double afterUT)
         {
-            double earliest = LadderEarliest(searchFrom);
-            // A launch leaves before its own pass, never after it.
-            long first = LadderFirstStep(earliest, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
-            long k = first;
-            for (; k < first + OverheadStepsPerSearch; k++)
+            if (LadderTryFindMeeting(cycle, due, LadderEarliest(searchFrom), afterUT, out LadderLaunch launch, out long k))
             {
-                ladderProbes++;
-                if (!LadderMeeting.TryReadLaunch(k, out MoonMeeting.MetLaunch found))
-                    continue;
-                double launchUT = ladder.UT0 + found.LeavesAfterSeconds;
-                if (launchUT < earliest || launchUT <= afterUT)
-                    continue;
-                LadderLaunch launch = LadderAtMeeting(cycle, k, found, due, LadderLaunchSource.Scan);
                 AppendLadderLaunch(launch);
                 LogLadderLaunch(launch);
                 return true;
@@ -106,22 +125,44 @@ namespace Parsek
             {
                 var ic = CultureInfo.InvariantCulture;
                 ParsekLog.InfoRateLimited("MissionPeriodicity", "moon-meeting." + ladder.Tag,
-                    $"moon meeting: mission={ladder.Tag} cycle={cycle.ToString(ic)} due={due.ToString("F2", ic)} no launch: " +
+                    $"{LadderMeeting.Name}: mission={ladder.Tag} cycle={cycle.ToString(ic)} due={due.ToString("F2", ic)} no launch: " +
                     $"no pass of the station can be flown [{ladder.Overhead}]; searched again from {ladderSearchFromUT.ToString("F2", ic)}", 60.0);
             }
             return false;
         }
 
+        // The first launch from `earliest` on, and after `afterUT`, that can be flown; without one, `k` is where the
+        // search ended.
+        private bool LadderTryFindMeeting(
+            long cycle, double due, double earliest, double afterUT, out LadderLaunch launch, out long k)
+        {
+            // A launch leaves before its own pass, never after it.
+            long first = LadderFirstStep(earliest, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
+            for (k = first; k < first + OverheadStepsPerSearch; k++)
+            {
+                ladderProbes++;
+                if (!LadderMeeting.TryReadLaunch(k, out LowOrbitMeeting.Launch found))
+                    continue;
+                double launchUT = ladder.UT0 + found.LeavesAfterSeconds;
+                if (launchUT < earliest || launchUT <= afterUT)
+                    continue;
+                launch = LadderAtMeeting(cycle, k, found, due, LadderLaunchSource.Scan);
+                return true;
+            }
+            launch = default;
+            return false;
+        }
+
         private LadderLaunch LadderAtMeeting(
-            long cycle, long step, MoonMeeting.MetLaunch found, double due, LadderLaunchSource source)
+            long cycle, long step, LowOrbitMeeting.Launch found, double due, LadderLaunchSource source)
             => new LadderLaunch
             {
                 Cycle = cycle,
                 LaunchUT = ladder.UT0 + found.LeavesAfterSeconds,
                 DueUT = due,
-                Rung = (byte)(found.Out.Wait != null ? 3 : 1),
+                Rung = (byte)(found.Wait != null ? 3 : 1),
                 Meeting = found,
-                Circling = found.Out.Wait,
+                Circling = found.Wait,
                 Later = found.ToWaits(),
                 Grid = StationLadderGrid.Origin,
                 GridK = step,
@@ -132,9 +173,6 @@ namespace Parsek
                 Source = source,
             };
 
-        private long LadderMeetingStep(double arrivesAfterSeconds)
-            => (long)Math.Round((arrivesAfterSeconds + ladder.OriginBiasSeconds) / ladder.OriginPeriodSeconds);
-
         // A saved launch as this recording flies it, its changes as they were. One the recording has no place for
         // any more is flown as recorded, with a Warn.
         private LadderLaunch LadderDescribeMeeting(
@@ -142,15 +180,16 @@ namespace Parsek
             LadderLaunchSource source)
         {
             double leaves = launchUT - ladder.UT0;
-            MoonMeeting.MetLaunch found = LadderMeeting.Restore(leaves, savedCircling, savedLater, out string problem);
+            LowOrbitMeeting.Launch found = LadderMeeting.Restore(leaves, savedCircling, savedLater, out string problem);
             if (problem != null)
             {
                 ParsekLog.WarnRateLimited("MissionPeriodicity", "station-ladder-waits." + ladder.Tag,
                     $"station ladder: mission={ladder.Tag} cycle={cycle.ToString(CultureInfo.InvariantCulture)} cannot fly " +
-                    $"its waits on the way to the moon ({problem}); flown as recorded", 60.0);
+                    $"its waits on the way ({problem}); flown as recorded", 60.0);
                 found = LadderMeeting.Restore(leaves, null, null, out _);
             }
-            LadderLaunch launch = LadderAtMeeting(cycle, LadderMeetingStep(found.ArrivesAfterSeconds), found, due, source);
+            LadderLaunch launch = LadderAtMeeting(
+                cycle, LadderMeeting.StepOf(found.LeavesAfterSeconds, found.ArrivesAfterSeconds), found, due, source);
             // As saved, to the last digit.
             launch.LaunchUT = launchUT;
             return launch;
@@ -163,15 +202,15 @@ namespace Parsek
         {
             kept = default;
             var ic = CultureInfo.InvariantCulture;
-            MoonMeeting.MetLaunch announced = LadderMeeting.Restore(
+            LowOrbitMeeting.Launch announced = LadderMeeting.Restore(
                 pin.LaunchUT - ladder.UT0, pin.Circling, pin.Later, out string problem);
             if (announced == null)
                 return problem;
-            long step = LadderMeetingStep(announced.ArrivesAfterSeconds);
-            if (!LadderMeeting.TryReadLaunch(step, out MoonMeeting.MetLaunch found))
+            long step = LadderMeeting.StepOf(announced.LeavesAfterSeconds, announced.ArrivesAfterSeconds);
+            if (!LadderMeeting.TryReadLaunch(step, out LowOrbitMeeting.Launch found))
                 return "the station is not met under the new reading";
             LadderLaunch launch = LadderAtMeeting(cycle, step, found, due, LadderLaunchSource.Commitment);
-            double allowance = StationLadder.CommitmentMoveSlackSeconds;
+            double allowance = LadderMeeting.MoveSlackSeconds;
             // The wait makes up for a part of what the station moved by.
             if (pin.GridOriginKnown && !double.IsNaN(pin.GridOriginUT) && !double.IsInfinity(pin.GridOriginUT))
                 allowance += 2.0 * Math.Abs(ladder.OriginGridUT0 - pin.GridOriginUT);
@@ -194,14 +233,13 @@ namespace Parsek
         {
             List<GhostPlaybackLogic.LoopCut> cuts = null;
             var inserts = new List<LoopInsert>();
-            MoonMeeting.MetLaunch at = launch.Meeting;
-            foreach (PathChange c in at.Changes)
+            foreach (PathChange c in launch.Meeting.Changes)
             {
-                LadderCircling wait = at.Out.Wait?.AtUT == c.AtUT ? at.Out.Wait : at.Home.Wait?.AtUT == c.AtUT ? at.Home.Wait : null;
+                LadderCircling wait = launch.Meeting.WaitAt(c.AtUT);
                 if (wait != null)
                     inserts.Add(wait.ToInsert());
                 else if (c.Seconds > 0.0)
-                    inserts.Add(new LoopInsert { AtUT = c.AtUT, Seconds = c.Seconds, LapSeconds = c.Seconds, Holds = true });
+                    inserts.Add(new LoopInsert { AtUT = c.AtUT, Seconds = c.Seconds, LapSeconds = c.LapSeconds > 0.0 ? c.LapSeconds : c.Seconds, Holds = true });
                 else
                     (cuts = cuts ?? new List<GhostPlaybackLogic.LoopCut>()).Add(
                         new GhostPlaybackLogic.LoopCut { StartUT = c.AtUT, LengthSeconds = -c.Seconds });

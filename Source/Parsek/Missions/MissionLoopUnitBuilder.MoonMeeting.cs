@@ -255,13 +255,7 @@ namespace Parsek
                 double changeUT = way.ChangesFromUT;
                 foreach (List<int> rows in vessels.Values)
                 {
-                    bool before = false, after = false;
-                    foreach (int m in rows)
-                    {
-                        before |= request.MemberWindowByIndex[m].StartUT < changeUT - 1.0;
-                        after |= request.MemberWindowByIndex[m].EndUT > changeUT + 1.0;
-                    }
-                    if (!before || !after || way.Flies(committed[rows[0]].VesselPersistentId))
+                    if (!IsUpAcross(rows, changeUT, request) || way.Flies(committed[rows[0]].VesselPersistentId))
                         continue;
                     bool stands = StandsOnTheGround(rows, changeUT, committed);
                     if (!stands && !GoesOnAlone(rows, changeUT, way.LowOrbit?.MaxGapMeters
@@ -283,6 +277,18 @@ namespace Parsek
                 if (stages.Contains(committed[i]) && MeetsGround(committed[i], trip.PlanetName, fromUT, untilUT, committed))
                     companions.AddComesDown(i);
             return true;
+        }
+
+        // A ship that is drawn before the instant and after it.
+        private static bool IsUpAcross(List<int> rows, double ut, in LaunchPlanRequest request)
+        {
+            bool before = false, after = false;
+            foreach (int m in rows)
+            {
+                before |= request.MemberWindowByIndex[m].StartUT < ut - 1.0;
+                after |= request.MemberWindowByIndex[m].EndUT > ut + 1.0;
+            }
+            return before && after;
         }
 
         // Whether some of it is on the ground of the body between the two instants, in its air or low over it.

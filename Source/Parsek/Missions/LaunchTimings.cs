@@ -118,11 +118,14 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>By how much time launch <paramref name="launch"/> misses the station it is timed to. False
-        /// when it meets none, and for a launch that plays its coasts for longer or shorter than recorded.</summary>
-        internal virtual bool TryGetStationLeftover(long launch, out double leftoverSeconds)
+        /// <summary>How launch <paramref name="launch"/>, flown <paramref name="offsetSeconds"/> after the recorded
+        /// one, comes to the station it is timed to: how far its path is turned there, as the seconds the planet
+        /// takes to turn that far, and by how much time it misses it. False when it meets none, for a launch that
+        /// plays its coasts for longer or shorter than recorded and for a path that follows a moon.</summary>
+        internal virtual bool TryGetStationTurn(
+            long launch, out double offsetSeconds, out double turnedSeconds, out double leftoverSeconds)
         {
-            leftoverSeconds = double.NaN;
+            offsetSeconds = turnedSeconds = leftoverSeconds = double.NaN;
             return false;
         }
 
@@ -182,12 +185,13 @@ namespace Parsek
         internal virtual LoopPathTurn PathTurn => null;
 
         /// <summary>The same for <paramref name="recordingId"/>: a ship left behind where the others wait or turn off
-        /// keeps the turn it was brought up with.</summary>
+        /// keeps the turn it was brought up with, and one that stays up when they land keeps the later one.</summary>
         internal virtual LoopPathTurn PathTurnOf(string recordingId) => PathTurn;
 
         /// <summary>How the launch up at <paramref name="ut"/> brings the parts of its path together, with the head
-        /// at recorded time <paramref name="loopUT"/>; the default for one flown as recorded.</summary>
-        internal virtual LoopPathTurn.Wait PathWait(double ut, double loopUT) => default(LoopPathTurn.Wait);
+        /// at recorded time <paramref name="loopUT"/>; the default for one flown as recorded, and for a
+        /// <paramref name="member"/> that stands on the ground through all of it.</summary>
+        internal virtual LoopPathTurn.Wait PathWait(double ut, double loopUT, int member) => default(LoopPathTurn.Wait);
 
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way, so
         /// each launch has orbits of its own.</summary>
@@ -325,10 +329,15 @@ namespace Parsek
                     : schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds));
         }
 
-        internal override bool TryGetStationLeftover(long launch, out double leftoverSeconds)
+        internal override bool TryGetStationTurn(
+            long launch, out double offsetSeconds, out double turnedSeconds, out double leftoverSeconds)
         {
+            offsetSeconds = LaunchUT(launch) - spanStartUT;
+            turnedSeconds = schedule.PathTurn == null ? 0.0 : offsetSeconds;
             leftoverSeconds = double.NaN;
-            return !schedule.LaunchRetimesCoast(launch)
+            return (schedule.TryGetTurnAtMeeting(launch, ref turnedSeconds)
+                    || (!schedule.LaunchRetimesCoast(launch)
+                        && (schedule.PathTurn == null || ReferenceEquals(schedule.PathTurn, LoopPathTurn.WithGround))))
                 && schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds);
         }
 
@@ -374,9 +383,9 @@ namespace Parsek
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;
         internal override LoopPathTurn PathTurnOf(string recordingId) => schedule.PathTurnOf(recordingId);
-        internal override LoopPathTurn.Wait PathWait(double ut, double loopUT)
+        internal override LoopPathTurn.Wait PathWait(double ut, double loopUT, int member)
             => schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch)
-                ? schedule.PathWait(launch, loopUT, (ut - launchUT) - (loopUT - spanStartUT)) : default(LoopPathTurn.Wait);
+                ? schedule.PathWait(launch, loopUT, (ut - launchUT) - (loopUT - spanStartUT), member) : default(LoopPathTurn.Wait);
         internal override bool AimsItsCoasts => schedule.AimsItsCoasts;
         internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out MoonLaunch aim)
             => schedule.TryGetAimedLaunch(launch, out moon, out aim);

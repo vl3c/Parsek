@@ -69,6 +69,9 @@ namespace Parsek
         /// <paramref name="atUT"/>, and not on it. Pure.</summary>
         internal static bool IsPast(double ut, double atUT) => ut > atUT + SameInstantSeconds;
 
+        /// <summary>True when the two recorded instants are the same one. Pure.</summary>
+        internal static bool IsAt(double ut, double atUT) => Math.Abs(ut - atUT) <= SameInstantSeconds;
+
         /// <summary>True for a turn that is another one before the flight's first way or after its last.</summary>
         internal bool Changes => before != null || after != null;
 

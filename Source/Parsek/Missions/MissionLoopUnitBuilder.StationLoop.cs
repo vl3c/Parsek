@@ -68,19 +68,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a loop between a planet's station and one round its moon, or from a planet's station to the
-        /// moon and back to it, can be timed by every station it docks with and the moon
-        /// (<see cref="ReadMoonMeeting"/>); <paramref name="read"/> has everything but the start station.
+        /// True when a flight that starts at a station can be timed by every station it docks with, though more than
+        /// they have to be in place: between a planet's station and one round its moon, or from the first to the moon
+        /// and back to it (<see cref="ReadMoonMeeting"/>), and as a loop between two stations of one body by its ground
+        /// (<see cref="ReadGroundBetweenStations"/>). <paramref name="read"/> has everything but the start station.
         /// </summary>
-        private static bool MeetsBothRoundAMoon(
+        private static bool MeetsBothStations(
             LaunchPlanRequest read, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows)
         {
-            if (read.Settings.FollowsEarlierRules || !read.Trip.StartFocus.IsSet
-                || !read.Extraction.RendezvousFocusApplied)
+            if (read.Settings.FollowsEarlierRules || !read.Trip.StartFocus.IsSet)
                 return false;
             read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
             read.OriginRead = true;
-            return ReadMoonMeeting(read, out _, out _, out _, out _) != null;
+            return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _) != null)
+                || (read.Settings.CountsFromItsAnchor && ReadGroundBetweenStations(read, out _, out _) != null);
         }
 
         /// <summary>

@@ -7,6 +7,8 @@ namespace Parsek
     {
         public double AtUT;
         public double Seconds;
+        /// <summary>A lap of the orbit it is waited out on, where that is the orbit as recorded; 0 for none.</summary>
+        public double LapSeconds;
     }
 
     /// <summary>
@@ -21,13 +23,17 @@ namespace Parsek
         private readonly double arrivesUT;
         private readonly PathChange[] changes;
         private readonly Func<double, string> bodyAt;
+        private readonly double standsAtUT;
 
         /// <summary>A launch <paramref name="leavesAfterSeconds"/> later than the recorded one.
         /// <paramref name="arrivesUT"/> is a recorded instant past its way out and before its way home,
-        /// <paramref name="bodyAt"/> says which body it is at when.</summary>
+        /// <paramref name="bodyAt"/> says which body it is at when. While it waits at <paramref name="standsAtUT"/> it
+        /// stands on the ground.</summary>
         internal LoopPathLaunch(
-            double leavesAfterSeconds, double arrivesUT, PathChange[] changes, Func<double, string> bodyAt)
+            double leavesAfterSeconds, double arrivesUT, PathChange[] changes, Func<double, string> bodyAt,
+            double standsAtUT = double.NaN)
         {
+            this.standsAtUT = standsAtUT;
             this.leavesAfterSeconds = leavesAfterSeconds;
             this.arrivesUT = arrivesUT;
             this.changes = changes;
@@ -53,6 +59,8 @@ namespace Parsek
         /// </summary>
         internal double KnobSeconds(LoopPathTurn turn, double ut, double offsetSeconds)
         {
+            if (LoopPathTurn.IsAt(ut, standsAtUT))
+                return 0.0;
             int part = turn.Changes ? turn.PartAt(ut) : -1;
             double turnedFor = leavesAfterSeconds
                 + (part < 0 ? 0.0 : LateAt(part > 0 ? double.PositiveInfinity : arrivesUT));
