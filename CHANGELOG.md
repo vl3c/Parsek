@@ -104,6 +104,8 @@ Not released yet.
   the size and look you picked. (REALCHUTE-SUPPORT)
 - **Infernal Robotics Next hinges, rotators and pistons move on replays,** with everything attached
   to them. (INFERNAL-ROBOTICS-REPLAY)
+- **Kerbal Foundries wheels, legs and tracks roll, steer and fold on replays,** and the USI packs'
+  airbags, floats and life boat inflate. (USI-FOUNDRIES-PARTS)
 - **DMagic Orbital Science parts unfold, turn and glow on replays,** drills, lasers and Universal
   Storage bays included. (DMAGIC-SCIENCE-REPLAY)
 - **Universal Storage bays and instruments and Planetside's wind turbines move on replays,** in the

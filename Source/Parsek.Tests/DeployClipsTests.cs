@@ -88,6 +88,38 @@ namespace Parsek.Tests
             Assert.False(door1.transitionActive);
         }
 
+        // An airbag fills in the clip's own time and empties four times slower, also when it is
+        // turned round halfway.
+        [Fact]
+        public void AStartMarkedClip_FoldsAtItsOwnSpeed()
+        {
+            var info = new DeployableGhostInfo
+            {
+                partPersistentId = Pid, transforms = new List<DeployableTransformState>(),
+                clipLengthSeconds = 2f, retractClipSeconds = 8f, moduleIndex = 3,
+            };
+            GhostPlaybackState state = Group(info);
+
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(100.0, true, 3), true, immediate: false);
+            Assert.Equal(0.5, (double)GhostPlaybackLogic.ActiveTransitionFractionAt(info, 101.0, out _), 3);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(101.0, false, 3), false, immediate: false);
+            Assert.Equal(0.25, (double)GhostPlaybackLogic.ActiveTransitionFractionAt(info, 103.0, out bool done), 3);
+            Assert.False(done);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(103.0, true, 3), true, immediate: false);
+            Assert.Equal(0.25, (double)info.transitionStartFraction, 3);
+            Assert.Equal(0.75, (double)GhostPlaybackLogic.ActiveTransitionFractionAt(info, 104.0, out _), 3);
+        }
+
+        [Fact]
+        public void AClipWithoutAFoldSpeed_FoldsAsFastAsItOpens()
+        {
+            DeployableGhostInfo info = Clip(3, 2f);
+            info.transitionTargetFraction = 0f;
+            Assert.Equal(2f, GhostPlaybackLogic.MotionClipSeconds(info));
+            Assert.Equal(0.25f, ModPartModuleTable.RowsOf("ModuleAirbag")[0].retractSpeed);
+            Assert.All(ModPartModuleTable.Rows.Where(r => r.moduleName != "ModuleAirbag"), r => Assert.Equal(1f, r.retractSpeed));
+        }
+
         // ------------------------------------------------------------- the end-marked window
 
         [Fact]

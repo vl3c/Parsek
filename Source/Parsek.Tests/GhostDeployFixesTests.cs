@@ -136,6 +136,31 @@ namespace Parsek.Tests
             Assert.Equal(5.0, loop.activeSinceUT);
         }
 
+        [Theory]
+        [InlineData(true, 0f, 105.0)]   // folding out from stowed: the whole clip first
+        [InlineData(true, 0.5f, 102.5)] // from half way, half of it
+        [InlineData(false, 0f, 100.0)]  // it stands already
+        public void RecordDeployDrivenLoop_WaitsForTheDeployMotion(bool moving, float from, double expected)
+        {
+            var loop = new ConverterLoopGhostInfo { partPersistentId = 7u, followsDeploy = true };
+            var state = StateWithLoops(loop);
+            state.deployableInfos = new Dictionary<uint, DeployableGhostInfo>
+            {
+                { 7u, new DeployableGhostInfo
+                    {
+                        partPersistentId = 7u, clipLengthSeconds = 5f, transitionActive = moving,
+                        transitionStartUT = 100.0, transitionStartFraction = from, transitionTargetFraction = 1f,
+                    } },
+            };
+
+            GhostPlaybackLogic.RecordDeployDrivenLoop(new GhostPartEventApplyTally(), state,
+                new PartEvent { partPersistentId = 7u, eventType = PartEventType.DeployableExtended, ut = 100.0 },
+                deployed: true);
+
+            Assert.True(loop.active);
+            Assert.Equal(expected, loop.activeSinceUT, 6);
+        }
+
         [Fact]
         public void SnapshotBaseline_DeployedAnimationGroup_StartsTheDeployDrivenLoop()
         {

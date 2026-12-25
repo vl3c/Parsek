@@ -104,6 +104,11 @@ namespace Parsek.TestCommands
 
         internal bool ActionIsKspAction;
 
+        /// <summary>The module whose <see cref="Action"/> is pressed when it is not the case's own (a
+        /// KSPWheel leg: the state is the base module's, the button the deployment module's); -1 for the
+        /// case's own.</summary>
+        internal int PressModuleIndex = -1;
+
         /// <summary>The attach nodes the context puts a filler part on (stacked context); empty otherwise.</summary>
         internal List<string> NodeNames = new List<string>();
 
@@ -788,6 +793,41 @@ namespace Parsek.TestCommands
                     acc.Case(FamilyAirbrake, m, StateDeployed, ActionToggleBrakes, true);
         }
 
+        /// <summary>The button of a row on this part, and the module that has it (-1: the row's own). Null
+        /// when the part has none.</summary>
+        internal static string PressOf(List<PartParityStateModule> mods, ModPartModuleRow row, out int moduleIndex)
+        {
+            moduleIndex = -1;
+            if (row.pressModules == null) return row.pressEvent;
+            string[] names = row.pressModules.Split('|'), events = row.pressEvent.Split('|');
+            for (int i = 0; i < names.Length; i++)
+                foreach (PartParityStateModule m in mods)
+                    if (m != null && m.Named(names[i]))
+                    {
+                        moduleIndex = m.Index;
+                        return events[i];
+                    }
+            return null;
+        }
+
+        /// <summary>
+        /// Whether a mod module's deploy motion is over. A row that names no clip says it by its state
+        /// text. A clip is over when it stopped, stands still or passed the deployed end; one its module
+        /// sets off at the next physics tick (<see cref="ModPartModuleRow.pressStartsLate"/>) does not
+        /// count as stopped while it still stands at the stowed end. Null when nothing says it.
+        /// </summary>
+        internal static bool? ModDeployDone(ModPartModuleRow row, string state, bool hasClip, bool enabled,
+            float speed, float normalizedTime)
+        {
+            if (row == null) return null;
+            if (row.pressDoneValue != null)
+                return string.Equals(state?.Trim(), row.pressDoneValue, StringComparison.OrdinalIgnoreCase);
+            if (!hasClip) return null;
+            bool atEnd = row.deployedTime >= 0.5f ? normalizedTime >= 0.999f : normalizedTime <= 0.001f;
+            if (enabled && speed != 0f) return atEnd;
+            return atEnd || !row.pressStartsLate;
+        }
+
         /// <summary>A mod's own deploying modules (<see cref="ModPartModulePoll"/>), each pressed by
         /// the button its table row names.</summary>
         private static void EnumerateModDeploy(Accumulator acc)
@@ -795,11 +835,14 @@ namespace Parsek.TestCommands
             foreach (PartParityStateModule m in acc.Mods)
             {
                 if (m?.ModDeployRow == null) continue;
-                if (string.IsNullOrEmpty(m.ModDeployClip)) acc.Exclude(FamilyModDeploy, m, ExcludeNoAnimation);
-                else if (string.IsNullOrEmpty(m.ModDeployRow.pressEvent)) acc.Exclude(FamilyModDeploy, m, ExcludeNoPress);
+                string press = PressOf(acc.Mods, m.ModDeployRow, out int button);
+                if (string.IsNullOrEmpty(m.ModDeployClip) && m.ModDeployRow.pressDoneValue == null)
+                    acc.Exclude(FamilyModDeploy, m, ExcludeNoAnimation);
+                else if (string.IsNullOrEmpty(press)) acc.Exclude(FamilyModDeploy, m, ExcludeNoPress);
                 else
                 {
-                    acc.Case(FamilyModDeploy, m, StateDeployed, m.ModDeployRow.pressEvent);
+                    acc.Case(FamilyModDeploy, m, StateDeployed, press);
+                    acc.Cases[acc.Cases.Count - 1].PressModuleIndex = button;
                     if (!string.IsNullOrEmpty(m.ModDeployNode)) acc.Cases[acc.Cases.Count - 1].NodeNames.Add(m.ModDeployNode);
                 }
             }

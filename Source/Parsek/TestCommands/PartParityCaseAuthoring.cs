@@ -459,6 +459,30 @@ namespace Parsek.TestCommands
             return written;
         }
 
+        /// <summary>Writes the values that stand a mod's part stowed
+        /// (<see cref="ModPartModuleRow.pressStowedValues"/> of the module's row) into the MODULE nodes of
+        /// the modules they name. Returns one description per value written.</summary>
+        internal static List<string> AuthorStowedValues(ConfigNode partNode, Part prefab, string moduleName)
+        {
+            var written = new List<string>();
+            if (partNode == null || !ModPartModuleTable.TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row)
+                || row.pressStowedValues == null) return written;
+            List<string> names = ModPartModulePoll.ModuleNames(prefab);
+            ConfigNode[] modules = partNode.GetNodes("MODULE");
+            if (modules.Length != names.Count) return written;
+            foreach (string value in row.pressStowedValues)
+            {
+                int dot = value.IndexOf('.'), equals = value.IndexOf('=');
+                for (int i = 0; i < names.Count; i++)
+                {
+                    if (names[i] != value.Substring(0, dot)) continue;
+                    modules[i].SetValue(value.Substring(dot + 1, equals - dot - 1), value.Substring(equals + 1), true);
+                    written.Add($"{names[i]}[{i.ToString(Ic)}] {value.Substring(dot + 1)}");
+                }
+            }
+            return written;
+        }
+
         /// <summary>The live part's selected variant name, null when it has no variant module.</summary>
         internal static string LiveVariantName(Part part)
         {

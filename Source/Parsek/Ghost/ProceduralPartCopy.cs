@@ -108,6 +108,7 @@ namespace Parsek
                     case ProceduralPartKind.FairingBase: ShapeFairingBase(copy, partNode); break;
                     case ProceduralPartKind.FairingSide: ShapeFairingSide(copy, partNode); break;
                     case ProceduralPartKind.Wing: ShapeWing(copy, partNode); break;
+                    case ProceduralPartKind.SidedModel: SwapSidedModel(copy); break;
                 }
                 copy.gameObject.SetActive(false);
                 cacheNames[copy.GetInstanceID()] =
@@ -234,6 +235,23 @@ namespace Parsek
                 pool.SetValue(side, Activator.CreateInstance(pool.FieldType, BindingFlags.Instance | BindingFlags.Public
                     | BindingFlags.NonPublic, null, new object[] { copy.FindModelComponent<MeshFilter>("model") }, null));
             Call(side, "rebuildMesh", false);
+        }
+
+        /// <summary>KSPWheelSidedModel.setupModel for the mirrored side: the model's children make room for
+        /// the other model file.</summary>
+        private static void SwapSidedModel(Part copy)
+        {
+            var path = Get(Required(copy, KspWheelModule.SidedModelModuleName), "symmetryModel") as string;
+            GameObject source = string.IsNullOrEmpty(path) ? null : GameDatabase.Instance.GetModelPrefab(path);
+            Transform model = copy.transform.Find("model");
+            if (source == null || model == null) throw new MissingMemberException("symmetryModel '" + path + "'");
+            for (int i = model.childCount - 1; i >= 0; i--)
+                UnityEngine.Object.DestroyImmediate(model.GetChild(i).gameObject);
+            GameObject side = UnityEngine.Object.Instantiate(source, model, false);
+            side.name = source.name;
+            side.transform.localPosition = Vector3.zero;
+            side.transform.localRotation = Quaternion.identity;
+            side.SetActive(true);
         }
 
         /// <summary>WingProcedural.RefreshGeometry without its lift numbers and its window. OnStart is not
