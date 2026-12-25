@@ -85,18 +85,24 @@ namespace Parsek
         }
     }
 
-    /// <summary>The three curves of one EFFECTS particle node.</summary>
+    /// <summary>The three curves and the scale of one EFFECTS particle node.</summary>
     internal sealed class GhostEngineFxCurves
     {
         internal readonly GhostFxCurve emission;
         internal readonly GhostFxCurve energy;
         internal readonly GhostFxCurve speed;
 
+        /// <summary>The node's <c>localScale</c>, which stock multiplies onto each instance after
+        /// nesting it (<c>OnInitialize</c> of all three node types, decompiled); one when absent.</summary>
+        internal readonly Vector3 localScale = Vector3.one;
+
         private GhostEngineFxCurves(ConfigNode node)
         {
             emission = GhostFxCurve.Read(node, "emission");
             energy = GhostFxCurve.Read(node, "energy");
             speed = GhostFxCurve.Read(node, "speed");
+            if (RealChuteGhostSpecReader.TryParseVector3(node.GetValue("localScale"), out Vector3 scale))
+                localScale = scale;
         }
 
         /// <summary>Null for a node type stock does not have (SmokeScreen's

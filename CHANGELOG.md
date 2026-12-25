@@ -202,6 +202,10 @@ Not released yet.
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
+  lights, and SpaceDust's scoops and telescopes open and close. (NERTEA-PARTS-2)
+- **Engine flames that a part mod makes larger or smaller now replay at that size,** such as those
+  of Cryogenic Engines' methane engines. (EFFECT-NODE-SCALE-IGNORED)
 - **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**

@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.TestCommands
+{
+    /// <summary>
+    /// The saved state that lets a lone engine case of Far Future Technologies light
+    /// (design-part-ghost-parity.md E.2). Both of the mod's engine modules shut the engine down in
+    /// the tick it ignites unless the player prepared it first (decompiled): a
+    /// <c>ModuleChargeableEngine</c> wants a full capacitor, a <c>ModuleFusionEngine</c> a running
+    /// reactor, which in turn burns a trace of its own fuel every tick and stops without it. Pure:
+    /// it writes the authored MODULE node and names the fuels the part must carry.
+    /// </summary>
+    internal static class PartParityFxEngineCharge
+    {
+        internal const string ChargeableEngine = "ModuleChargeableEngine";
+        internal const string FusionEngine = "ModuleFusionEngine";
+        internal const string HeatEngine = "ModuleSystemHeatEngine";
+
+        /// <summary>Units of each reactor fuel a case carries. A reactor burns under 1e-3 a second.</summary>
+        internal const double FuelAmount = 10.0;
+
+        /// <summary>The part has no radiators, so its heat loop only warms. KSP reads a KSPField
+        /// from a saved MODULE node whether or not it is persistent
+        /// (<c>BaseFieldList.Load</c>, decompiled), so the limits can be lifted here.</summary>
+        internal const string NoHeatLimit = "1000000";
+
+        /// <summary>True for a part whose engine needs the player's preparation.</summary>
+        internal static bool Applies(ConfigNode partConfig)
+            => ModuleConfig(partConfig, ChargeableEngine) != null || ModuleConfig(partConfig, FusionEngine) != null;
+
+        /// <summary>Writes the prepared state of one module of such a part; false for any other
+        /// module, whose node stays as it was.</summary>
+        internal static bool AuthorModule(ConfigNode partConfig, string moduleName, ConfigNode moduleNode)
+        {
+            if (moduleNode == null || !Applies(partConfig)) return false;
+            switch (moduleName)
+            {
+                case ChargeableEngine:
+                    // Start reads "charged" off CurrentCharge >= ChargeGoal. The low-throttle cut
+                    // would read a throttle the independent throttle has not written yet.
+                    moduleNode.SetValue("Charged", "True", true);
+                    moduleNode.SetValue("CurrentCharge",
+                        ChargeGoal(ModuleConfig(partConfig, ChargeableEngine)).ToString("R", CultureInfo.InvariantCulture), true);
+                    moduleNode.SetValue("ShutdownEngineOnLowThrottle", "False", true);
+                    return true;
+                case FusionEngine:
+                    moduleNode.SetValue("Enabled", "True", true);
+                    moduleNode.SetValue("ShutdownTemperature", NoHeatLimit, true);
+                    return true;
+                case HeatEngine:
+                    moduleNode.SetValue("shutdownTemperature", NoHeatLimit, true);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>The fuels of every mode of the part's reactor, each once, in config order.</summary>
+        internal static List<string> ReactorFuels(ConfigNode partConfig)
+        {
+            var fuels = new List<string>();
+            ConfigNode reactor = ModuleConfig(partConfig, FusionEngine);
+            if (reactor == null) return fuels;
+            foreach (ConfigNode mode in reactor.GetNodes("FUSIONMODE"))
+            {
+                foreach (ConfigNode input in mode.GetNodes("INPUT_RESOURCE"))
+                {
+                    string name = (input.GetValue("ResourceName") ?? string.Empty).Trim();
+                    if (name.Length > 0 && !fuels.Contains(name)) fuels.Add(name);
+                }
+            }
+            return fuels;
+        }
+
+        /// <summary>The module's own default when the config names no goal.</summary>
+        private static float ChargeGoal(ConfigNode module)
+            => module != null && float.TryParse(module.GetValue("ChargeGoal"), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out float goal) ? goal : 500000f;
+
+        private static ConfigNode ModuleConfig(ConfigNode partConfig, string moduleName)
+        {
+            if (partConfig == null) return null;
+            foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
+                if (string.Equals(module.GetValue("name"), moduleName, StringComparison.Ordinal)) return module;
+            return null;
+        }
+    }
+}
