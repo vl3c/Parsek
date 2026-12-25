@@ -101,7 +101,7 @@ namespace Parsek.Tests
             private readonly List<AuditRow> docks = new List<AuditRow>();
             private bool looping;
             private bool besideItsStation;
-            private double nearLines; // [GhostNearVessel] lines so far: one a frame at 60 frames a second
+            private double nearLines; // [GhostNearVessel] lines of this flight scene so far: one a frame at 60 frames a second
 
             private void CountNearLines(double seconds, int ghosts)
             {
@@ -304,6 +304,7 @@ namespace Parsek.Tests
                             atSpaceCenter = scene == "spacecenter";
                             shownThere.Clear();
                             if (saves.TryGetValue(s.Args["name"], out double saved)) now = saved;
+                            nearLines = 0.0; // the flight scene is a new one
                             break;
                     }
                 }

@@ -64,8 +64,8 @@ Not released yet.
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **A looped flight to a far planet now sends a ship at every transfer window,** so several of its
   ships can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
-- **Loops and routes between planets leave the real station they start from** and dock with the real
-  one at the other planet, without a wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
+- **Loops and routes between planets leave the real station they start from** or go up to first, and
+  dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
