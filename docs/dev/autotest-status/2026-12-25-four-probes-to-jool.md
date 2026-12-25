@@ -5,9 +5,8 @@ flown with no game first: 11 edges on each of three launches and every log patte
 for Vall and Bop at Jool is not covered: nobody recorded them there. First flight `2026-12-25_1648`, two launches 11 years apart: 20 of the 22 edges clean, no
 jump; the Pol probe's way out of Pol was not measured on either launch, because stock had faded its line out for a map looking at
 Kerbin. The lane now looks at Jool there. The fix then let a probe go on wherever its
-moon sends it, so the launches come every 3.3 years; the stops are redone for that and a third launch is added. With no game that lane is red
-on one line, a fault of b5c8340065 and not of the lane: on the first launch the Pol probe goes on through Jool (232 km below its ground),
-so the map has no orbit there. Owed: that fix, then the next flight.
+moon sends it, so the launches come every 3.3 to 4.4 years and a third one is in the lane. Flown dry, the lane found the Pol probe going
+through Jool on the first launch (b5c8340065); 211f3f0878 passes such a launch over. Owed: the next flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
