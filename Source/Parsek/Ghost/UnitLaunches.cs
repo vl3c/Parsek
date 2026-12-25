@@ -35,7 +35,7 @@ namespace Parsek
         /// <summary>A flight between planets that is drawn against the stations it docks with leaves and arrives
         /// when each is in its place, so nothing is left over.</summary>
         internal override bool TryGetActiveStationLeftover(
-            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+            double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             leftoverSeconds = 0.0;
             if (unit.StationApproach != null && unit.ReaimPlan.HasValue && TryGetActive(ut, out launch))
