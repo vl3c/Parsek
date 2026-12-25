@@ -9,7 +9,8 @@ namespace Parsek
 {
     /// <summary>
     /// The aim at a moon of a flight that circled round the planet before it flew on to that moon: it waits for
-    /// the moon in that orbit (<see cref="LowOrbitWait"/>, rules file section 6) instead of at the planet's edge.
+    /// the moon in that orbit (<see cref="LowOrbitWait"/>, rules file section 6) instead of at the planet's edge. What it
+    /// waits for may be a second station as well (<see cref="IWaitedFor"/>); the moon stands for either here.
     /// Every window then has two turns. Up to the end of the recorded coast on the orbit the flight is turned as
     /// its path round the Sun came in; there the clock waits while the ship goes on round, and from there on
     /// everything is turned by as much as the ship went round further. The wait is the shortest that ends with
@@ -25,7 +26,7 @@ namespace Parsek
         // How often the turn of the far side is asked again for the wait it gives; it moves by a small share of that.
         private const int Settlings = 40;
 
-        private readonly MoonArrivalAim moon;
+        private readonly IWaitedFor moon;
         private readonly LowOrbitWait orbit;
         private readonly BodyRotation planet;
         private readonly Dictionary<KeyValuePair<double, double>, Answer> answers =
@@ -34,7 +35,7 @@ namespace Parsek
         // How long the clock waits at the planet's edge before, for (arrivalShift, turn); null for no wait there.
         private readonly Func<double, double, double> waitAtTheEdge;
 
-        private OrbitWaitArrivalAim(MoonArrivalAim moon, LowOrbitWait orbit, in BodyRotation planet, string shipRecordingId,
+        private OrbitWaitArrivalAim(IWaitedFor moon, LowOrbitWait orbit, in BodyRotation planet, string shipRecordingId,
             OrbitSegment? stayOrbit = null, Func<double, double, double> waitAtTheEdge = null)
         {
             ShipRecordingId = shipRecordingId;
@@ -52,13 +53,13 @@ namespace Parsek
         // The ship comes by the moon's path so many times in a lap of the moon, each time turned on by the same share of a
         // turn. Where some turns have no circle (LowOrbitWait.RefusedRadians), it takes as many passes as cannot all fall
         // among those: the clock has no other wait to fall back on. -1 when that never comes, near a whole number of passes.
-        private static int PassesLetGo(MoonArrivalAim moon, LowOrbitWait orbit)
+        private static int PassesLetGo(IWaitedFor moon, LowOrbitWait orbit)
         {
             double refusedDeg = Math.Min(360.0, 2.0 * orbit.RefusedRadians / Degree * moon.FastestShareOfItsRate);
             return LowOrbitWait.LapsForEveryPlace(360.0 / LapsGainedOn(moon, orbit.Rate), 360.0 - refusedDeg, MostPassesLetGo);
         }
 
-        private static double LongestDockedWait(MoonArrivalAim moon, LowOrbitWait orbit)
+        private static double LongestDockedWait(IWaitedFor moon, LowOrbitWait orbit)
             => moon.LapSeconds * Math.Max(1.0, (PassesLetGo(moon, orbit) + 1) * moon.FastestShareOfItsRate / LapsGainedOn(moon, orbit.Rate));
 
         /// <summary>
@@ -67,7 +68,7 @@ namespace Parsek
         /// <paramref name="reason"/> when it flew none, or anything else of the flight is drawn round there when it
         /// leaves: a ship left in the orbit would have to go on with a wait of its own behind it. Pure.
         /// </summary>
-        internal static OrbitWaitArrivalAim TryRead(MoonArrivalAim moon, IReadOnlyList<MoonTrip.Piece> pieces, uint ship,
+        internal static OrbitWaitArrivalAim TryRead(IWaitedFor moon, IReadOnlyList<MoonTrip.Piece> pieces, uint ship,
             in BodyRotation planet, double crossingUT, out string reason)
         {
             LowOrbitWait orbit = LowOrbitWait.TryFind(pieces, ship, planet, crossingUT, out reason);
@@ -100,7 +101,7 @@ namespace Parsek
         /// <paramref name="reason"/> for a station that is not round and level, or when another part of the flight is
         /// drawn round that planet then. Pure.
         /// </summary>
-        internal static OrbitWaitArrivalAim TryReadDocked(MoonArrivalAim moon, IReadOnlyList<MoonTrip.Piece> pieces,
+        internal static OrbitWaitArrivalAim TryReadDocked(IWaitedFor moon, IReadOnlyList<MoonTrip.Piece> pieces,
             double dockUT, double undockUT, in OrbitSegment stationOrbit, double lapSeconds, in BodyRotation planet,
             Func<double, double, double> waitAtTheEdge, out string reason)
         {
@@ -153,9 +154,11 @@ namespace Parsek
             if (reason == null && orbit == null)
                 reason = "the orbit of the station does not propagate";
             if (orbit != null && !GainsALapOn(moon, orbit.Rate))
-                reason = "the station goes round too slowly to come by the moon's path once in every lap of the moon";
+                reason = moon.MoonName == null ? "the two stations go round nearly together"
+                    : "the station goes round too slowly to come by the moon's path once in every lap of the moon";
             else if (orbit != null && PassesLetGo(moon, orbit) < 0)
-                reason = "the tilted station comes by the moon's path at the same few places in every lap of the moon";
+                reason = moon.MoonName == null ? "the tilted station meets the other one at the same few places alone"
+                    : "the tilted station comes by the moon's path at the same few places in every lap of the moon";
             return reason != null ? null : new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId, stay, waitAtTheEdge);
         }
 
@@ -192,10 +195,10 @@ namespace Parsek
 
         // Seen from the moon the ship must go a whole lap round in each lap of the moon, or some launches find no
         // moment to leave at; and as fast as the moon is at its fastest, or the search for that moment does not settle.
-        private static bool GainsALapOn(MoonArrivalAim moon, double shipRate)
-            => LapsGainedOn(moon, shipRate) >= moon.FastestShareOfItsRate;
+        private static bool GainsALapOn(IWaitedFor moon, double shipRate)
+            => LapsGainedOn(moon, shipRate) >= moon.LeastLapsGained;
 
-        private static double LapsGainedOn(MoonArrivalAim moon, double shipRate)
+        private static double LapsGainedOn(IWaitedFor moon, double shipRate)
             => Math.Abs(shipRate * moon.LapSeconds / (2.0 * Math.PI) - moon.Direction);
 
         /// <summary>The recording of the ship while it waits.</summary>
@@ -260,7 +263,11 @@ namespace Parsek
             var found = new Answer();
             // The moon goes on through the wait at the edge too.
             arrivalShiftSeconds += waitAtTheEdge?.Invoke(arrivalShiftSeconds, pathDeg) ?? 0.0;
-            double lap = 2.0 * Math.PI / Math.Abs(orbit.Rate);
+            double lap = 2.0 * Math.PI / Math.Abs(orbit.Rate), gained = LapsGainedOn(moon, orbit.Rate);
+            // One that goes round nearly as fast as the ship comes by once in many laps: a try in each finds one moment again.
+            // Whole laps, after which the ship is back at its place.
+            if (gained < 1.0)
+                lap *= Math.Max(1.0, Math.Floor(0.5 * moon.LapSeconds / gained / lap));
             for (long laps = 0; laps * lap < LongestWaitSeconds && !found.InReach; laps++)
             {
                 if (!TryWaitAfter(laps * lap, arrivalShiftSeconds, pathDeg, out double seconds, out double furtherDeg)

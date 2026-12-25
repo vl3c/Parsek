@@ -167,7 +167,7 @@ namespace Parsek
             for (int i = 0; i < Steps; i++)
             {
                 double off = ArcRadians(turnAtZeroRadians + turnRate * seconds, seconds) - Math.Abs(Rate) * seconds;
-                seconds += off / Math.Abs(rate);
+                seconds += off / (rate * Math.Sign(Rate));
                 if (Math.Abs(off) <= SettledRadians)
                     break;
             }

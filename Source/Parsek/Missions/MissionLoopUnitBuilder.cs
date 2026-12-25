@@ -1118,7 +1118,7 @@ namespace Parsek
             ReaimMissionPlan plan = reaimPlan.Value;
             string memberId = committed[transferMemberIndex].RecordingId;
             IReadOnlyList<OrbitSegment> segments = committed[transferMemberIndex].OrbitSegments;
-            OrbitWaitArrivalAim docked = landing && plan.WaitsDockedForItsMoon ? plan.MoonAim as OrbitWaitArrivalAim : null;
+            OrbitWaitArrivalAim docked = landing && plan.WaitsDockedAtItsStation ? plan.MoonAim as OrbitWaitArrivalAim : null;
             return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
                 landing ? LandingTurnAnswer(plan.LandingHold, Decision) : null,
                 targetBody: landing ? plan.TargetBody : null,
@@ -1193,10 +1193,10 @@ namespace Parsek
                     plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 if (turned.IsNone)
                     return null;
+                double further = plan.WayOnExtraDegreesAt(window, decision.OrbitArrivalTurnDeg, out double fromUT);
                 if (plan.ArrivalStationPid != 0 && turned.Moon == null)
                     return LaunchSideTurn.AtStation(
-                        decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Axis);
-                double further = plan.WayOnExtraDegreesAt(window, decision.OrbitArrivalTurnDeg, out double fromUT);
+                        decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Axis).WithWayOn(fromUT, further);
                 return LaunchSideTurn.AtArrival(
                     decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned, bodyInfo.RotationPeriod).WithWayOn(fromUT, further);
             };
