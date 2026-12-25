@@ -187,18 +187,21 @@ namespace Parsek.Tests
         }
 
         /// <summary>The mod's own limit is 2500 m/s per 0.02 s tick, which a frame of two ticks
-        /// exceeds in orbit; by the time that passed it is not reached.</summary>
+        /// exceeds in orbit; by the ship's speed it is not reached. No time is asked for: CAM-3, run
+        /// 2026-12-25_0258, took the camera 7.3 m along in the frame where the warp ended, when the
+        /// ship had moved for longer than the clock had run.</summary>
         [Theory]
-        [InlineData(88, 2500, 2200, 0.04, 88)]
-        [InlineData(2200000, 2500, 2200, 1000, 2200000)] // a second of 1000x warp
-        [InlineData(44, 100, 2200, 0.02, 2)]             // a low limit takes the camera along
-        [InlineData(44, 0, 2200, 0.02, 0)]
-        [InlineData(44, -100, 2200, 0.02, -2)]
-        [InlineData(1, 100, 40, 0.002, 1)]               // slower than half the limit
+        [InlineData(88, 2500, 2200, 2200, 88)]
+        [InlineData(2200000, 2500, 2200, 2200, 2200000)] // a second of 1000x warp
+        [InlineData(44, 100, 2200, 2200, 2)]             // a low limit takes the camera along
+        [InlineData(44, 0, 2200, 2200, 0)]
+        [InlineData(44, -100, 2200, 2200, -2)]
+        [InlineData(1, 100, 40, 500, 1)]                 // slower than half the limit
+        [InlineData(4, 100, 2200, 80, 4)]                // "Maintain Vel.": passed slowly
         [InlineData(5, 100, 2200, 0, 5)]
-        public void StandingStep_KeepsTheModsSpeedLimitByTime(double moved, double limit, double speed, double elapsed, double expected)
+        public void StandingStep_KeepsTheModsSpeedLimitBySpeed(double moved, double limit, double speed, double passing, double expected)
         {
-            Vector3d step = CameraToolsRules.StandingStep(new Vector3d(moved, 0, 0), limit, speed, elapsed);
+            Vector3d step = CameraToolsRules.StandingStep(new Vector3d(moved, 0, 0), limit, speed, passing);
             Assert.Equal(expected, step.x, 6);
         }
 

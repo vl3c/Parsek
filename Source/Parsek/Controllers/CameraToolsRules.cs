@@ -42,16 +42,16 @@ namespace Parsek
         /// <summary>
         /// How far the ship leaves a standing camera behind in one step: all it moved, but no
         /// faster than the mod's "Max Relative Vel." The mod applies that limit per physics tick,
-        /// which a long frame or a warp exceeds at orbital speed, so it is applied here by the
-        /// time that passed. As in the mod, a ship slower than half the limit is not limited, and
-        /// a negative limit takes the camera ahead of the ship.
+        /// which a long frame or a warp exceeds at orbital speed, so the speeds are compared here
+        /// and never a distance with a time: in the frame where the warp rate changes the ship has
+        /// moved for longer than the clock says. As in the mod, a ship slower than half the limit is
+        /// not limited, and a negative limit takes the camera ahead of the ship.
         /// </summary>
-        internal static Vector3d StandingStep(Vector3d moved, double limit, double shipSpeed, double elapsedSeconds)
+        internal static Vector3d StandingStep(Vector3d moved, double limit, double shipSpeed, double passingSpeed)
         {
-            double length = moved.magnitude;
-            if (elapsedSeconds <= 0.0 || length <= 0.0 || shipSpeed <= limit / 2.0 || length <= limit * elapsedSeconds)
+            if (passingSpeed <= 0.0 || shipSpeed <= limit / 2.0 || passingSpeed <= limit)
                 return moved;
-            return moved * (limit * elapsedSeconds / length);
+            return moved * (limit / passingSpeed);
         }
 
         /// <summary>

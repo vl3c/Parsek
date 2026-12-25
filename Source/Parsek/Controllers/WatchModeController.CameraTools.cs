@@ -19,12 +19,13 @@ namespace Parsek
 
         private bool toolsOn;
         private CameraToolsMode toolsMode;
-        // A camera standing in the world: the ship's centre (stationary) or the mod's anchor
-        // (ground path) from the planet's centre at the last picture.
+        // A camera standing in the world: the ship's centre as the hold last read it (stationary)
+        // or the mod's anchor at the last picture (ground path), from the planet's centre.
         private bool toolsStandingHeld;
         private CelestialBody toolsBody;
         private Vector3d toolsFromPlanet;
         private double toolsHeldUT;
+        private double toolsElapsedBefore;
         // Where a stationary camera hangs under the mod's anchor, as a double and as it was last
         // set. A float that far from the ship drops part of every frame's step, always to the same
         // side, so the place is never read back from the camera unless something else moved it.
@@ -184,8 +185,8 @@ namespace Parsek
             }
             double ut = Planetarium.GetUniversalTime();
             double elapsed = ut - toolsHeldUT;
-            Vector3d drift = mode == CameraToolsMode.Stationary ? CameraToolsDrift(drone, ut, elapsed) : Vector3d.zero;
-            Vector3d held = CameraToolsRules.StandingPoint(toolsBody.position, toolsFromPlanet, drift);
+            Vector3d drift = mode == CameraToolsMode.Stationary ? CameraToolsDriftVelocity(drone, ut, elapsed) : Vector3d.zero;
+            Vector3d held = CameraToolsRules.StandingPoint(toolsBody.position, toolsFromPlanet, drift * elapsed);
             if (mode == CameraToolsMode.GroundPath)
             {
                 Transform anchor = cameraTools.Anchor;
@@ -194,7 +195,10 @@ namespace Parsek
             }
             Vector3d centre = drone.CoM;
             double moved = (centre - held).magnitude;
-            if (CameraToolsRules.IsJump(moved, Math.Max(drone.obt_speed, drone.srfSpeed), elapsed))
+            // As the warp slows down the ship may have moved for the time of the frame before.
+            double flown = Math.Max(elapsed, toolsElapsedBefore);
+            toolsElapsedBefore = elapsed;
+            if (CameraToolsRules.IsJump(moved, Math.Max(drone.obt_speed, drone.srfSpeed), flown))
             {
                 ReplaceCameraToolsAfterJump(drone, moved);
                 return;
@@ -202,12 +206,17 @@ namespace Parsek
             // The camera is moved here and the mod is told the ship did not move, because its own
             // step is limited per physics tick.
             Transform camera = FlightCamera.fetch.transform;
-            Vector3 step = CameraToolsRules.StandingStep(centre - held, cameraTools.SpeedLimit, drone.srfSpeed, elapsed);
+            Vector3d passing = (toolsBody.inverseRotation ? drone.srf_velocity : drone.obt_velocity) - drift;
+            Vector3 step = CameraToolsRules.StandingStep(centre - held, cameraTools.SpeedLimit, drone.srfSpeed, passing.magnitude);
             toolsCameraPlace = CameraToolsRules.KeptPlace(toolsCameraPlace, toolsCameraSet, camera.localPosition)
                 - (Vector3d)cameraTools.Anchor.InverseTransformVector(step);
             toolsCameraSet = toolsCameraPlace;
             camera.localPosition = toolsCameraSet;
             cameraTools.LastShipCentre = centre;
+            // Read with the planet in the same moment: an origin shift before the picture moves one
+            // of them alone.
+            toolsFromPlanet = centre - toolsBody.position;
+            toolsHeldUT = ut;
         }
 
         /// <summary>
@@ -226,7 +235,7 @@ namespace Parsek
 
         /// <summary>The mod's "maintain velocity": the camera flies on as the ship flew when it
         /// was put there. An orbital velocity loses the scene's turn in the rotating frame.</summary>
-        private Vector3d CameraToolsDrift(Vessel drone, double ut, double elapsed)
+        private Vector3d CameraToolsDriftVelocity(Vessel drone, double ut, double elapsed)
         {
             if (elapsed <= 0.0 || !cameraTools.KeepsVelocity) return Vector3d.zero;
             bool orbit = cameraTools.UsesOrbit;
@@ -235,7 +244,7 @@ namespace Parsek
                 : cameraTools.StartVelocity;
             if ((orbit || IsInOrbitForTheMod(drone.situation)) && toolsBody.inverseRotation)
                 velocity -= toolsBody.getRFrmVel(drone.CoM);
-            return velocity * elapsed;
+            return velocity;
         }
 
         // The mod starts from the orbital velocity in these situations, else from the surface one.
@@ -319,12 +328,17 @@ namespace Parsek
             }
             if (CameraToolsRules.StandsInTheWorld(toolsMode))
             {
-                Vector3d held = toolsMode == CameraToolsMode.Stationary ? cameraTools.LastShipCentre : anchor.position;
-                toolsBody = drone.mainBody;
-                toolsFromPlanet = held - toolsBody.position;
-                toolsHeldUT = Planetarium.GetUniversalTime();
-                if (!toolsStandingHeld) toolsCameraPlace = toolsCameraSet = camera.localPosition;
-                toolsStandingHeld = true;
+                bool stationary = toolsMode == CameraToolsMode.Stationary;
+                if (!stationary || !toolsStandingHeld || toolsBody != drone.mainBody)
+                {
+                    Vector3d held = stationary ? cameraTools.LastShipCentre : anchor.position;
+                    toolsBody = drone.mainBody;
+                    toolsFromPlanet = held - toolsBody.position;
+                    toolsHeldUT = Planetarium.GetUniversalTime();
+                    toolsCameraPlace = toolsCameraSet = camera.localPosition;
+                    toolsElapsedBefore = 0.0;
+                    toolsStandingHeld = true;
+                }
                 if (!toolsPlaceKnown)
                 {
                     toolsPlaceKnown = true;

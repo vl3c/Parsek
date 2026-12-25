@@ -7,6 +7,8 @@ id = "CAM-3-camera-tools-path-and-next-lap"
 # `agent/project-thread-sqcpa4`, todo CAMERA-TOOLS-IN-WATCH; docs/dev/design-far-watch.md 7.10).
 # NOT YET GREEN: 2026-12-25_0223 PARSEK-FAIL(expectation), the standing camera strayed 21.6 m by
 # float rounding while the ship flew 340 km away; its place is kept as a double since then.
+# 2026-12-25_0258 PARSEK-FAIL(expectation), 7.3 m in the frame where the warp ended: the mod's speed
+# limit is read from the ship's speed since then.
 #
 # THE HOST. FW-30's, with its flight and its times (its header has the geometry): the coast row
 # of a Kerbal X looping alone every 300 s, the player's ship the debris on the pad.
