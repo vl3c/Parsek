@@ -289,6 +289,16 @@ namespace Parsek
                     continue;
                 }
 
+                // A ship held docked on the live station is no ship on the map: the station has its own
+                // icon there, and the marker would come and go with the zone that draws the mesh.
+                if (isMapView && state.dockedHold != null)
+                {
+                    summary.LoopHidden++;
+                    decOutcome = MapRenderTrace.MarkerOutcome.SkippedLoopHidden;
+                    EmitMarkerDecision();
+                    continue;
+                }
+
                 // ---- Slice (iii): per-instance overlap markers riding the ONE shared polyline ----
                 // For an OVERLAPPING looped mission rendered via the trajectory polyline (the
                 // maintainer's sub-2km hop with ZERO orbit), draw N markers - one per live overlap

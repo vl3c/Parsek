@@ -559,10 +559,7 @@ namespace Parsek
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
                 if (!StationNextLock.FocusFor(mission, trip).IsSet)
-                {
-                    StationLoopCancel.ForgetRouteBackingNext(mission);
-                    StationLockMemo.Forget(StationNextLock.MemoKey(mission.Id));
-                }
+                    StationNextLock.Forget(mission, 0);
                 // Read again further down, by a flight that is timed to a moon of its target.
                 StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
                 // The Logistics read side holds a route while its station is moved or gone. The unit is
@@ -676,7 +673,7 @@ namespace Parsek
                 }
                 AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo);
                 stationApproach = AddLaterApproach(
-                    stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
+                    stationApproach, launch, mission, tree, memberWindowByIndex, committed);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
                     stationApproach = AddStartStation(
                         stationApproach, request.Trip, request.OriginLock.AsRecorded, mission, tree, memberWindowByIndex, committed);

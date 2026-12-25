@@ -66,8 +66,12 @@ Not released yet.
   launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
-- **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
+- **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
   planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
+  to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight to another planet flown much faster than usual now meets both planets** at its
+  transfer windows. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **Loops and routes leave out whole turns round the Sun:** they fly only the last part of a turn,
@@ -135,7 +139,7 @@ Not released yet.
 - **A looped ship that docks with your station now also meets it on the map** and in the Tracking
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **A ship that undocks from a station is now recorded beside that station,** also when you stay
-  with the ship. New recordings only. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
+  with the ship. Older recordings replay that way too. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
@@ -365,6 +369,8 @@ Not released yet.
   park around the Sun; a docking after a long orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped or route ship that docks with your station now stays on its port until it undocks,**
+  instead of vanishing while docked. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A looped ship or route ship that leaves a station no longer jumps** a few km, a minute and a
   half after the undock. (LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP)
 - **A route that flies back to its first station now comes in beside it,** not 6 km off until just
@@ -626,7 +632,7 @@ Not released yet.
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A supply route on to another station waits docked at the one before it** until that lines up,
-  from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
+  from the ground too, at every station of its trip and on the way back. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a supply route flies no longer delivers its last cargo again:** the ship on

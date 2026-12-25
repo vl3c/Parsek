@@ -81,6 +81,7 @@ namespace Parsek
             state.coastLeadSeconds = 0.0;
             state.circling = null;
             state.shadowSections = false;
+            state.dockedHold = null;
             state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
@@ -446,6 +447,11 @@ namespace Parsek
                 {
                     if (sections[s].referenceFrame != ReferenceFrame.Relative)
                         continue;
+                    // Another mission's station the loop keeps no time with: the ship is drawn on its own
+                    // body-fixed samples there, which stay with the coast before and after them.
+                    if (t.ParentAnchorRecordingId == null
+                        && ForeignAnchorSection.IsForeignAnchored(sections[s], t.LoopAnchorVesselId))
+                        MapLockedStation(sections[s].anchorVesselId, built, map);
                     string anchorId = NormalizeTurnBackAnchorId(sections[s].anchorRecordingId);
                     if (anchorId.Length == 0 || map.ContainsKey(anchorId))
                         continue;
@@ -473,7 +479,7 @@ namespace Parsek
         /// names) and its station ladder's start station. The unit launches when such a station
         /// stands where the recording had it in space, so a stretch recorded beside it is drawn
         /// where it was in space, like the coast before it, and not over the ground it flew over.
-        /// An anchor that is only a live vessel (no plan) stays unmapped: never turned.
+        /// A loop's live anchor (<see cref="IPlaybackTrajectory.LoopAnchorVesselId"/>) stays unmapped: never turned.
         /// </summary>
         private static void MapLockedStations(
             LoopTurnBackBodies built, int[] members, IReadOnlyList<IPlaybackTrajectory> trajectories,

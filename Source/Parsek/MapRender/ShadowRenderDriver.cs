@@ -292,12 +292,14 @@ namespace Parsek.MapRender
         /// are read on two clocks. The orbits are compared by
         /// the rule the seed joined their recorded pieces by, never the spans or epochs: a ship that stands through a
         /// wait gets a new clock at every refresh, where a dropped seed throws its icon off for a frame.
+        /// A vessel that had no clock (<paramref name="shiftBefore"/> NaN: it was placed by its samples in between)
+        /// takes one now, which is a clock that moved.
         /// </summary>
         internal static bool DropStockConicSeedOfAnotherClock(
             uint pid, int currentFrame, OrbitSegment applied, double shiftBefore, double shiftNow)
         {
             if (!seedByPid.TryGetValue(pid, out StockConicSeed s)
-                || !(System.Math.Abs(shiftNow - shiftBefore) > SeedClockMovedSeconds)
+                || System.Math.Abs(shiftNow - shiftBefore) <= SeedClockMovedSeconds
                 || (s.Seg.aimedClockSeconds == applied.aimedClockSeconds
                     && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied)))
                 return false;

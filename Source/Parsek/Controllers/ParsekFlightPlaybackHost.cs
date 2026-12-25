@@ -3090,6 +3090,8 @@ namespace Parsek
         internal static Quaternion ResolveAnchorResolverBodyWorldRotation(TrajectoryPoint point)
         {
             CelestialBody body = ParsekFlight.FindBodyForAnchorResolver(point.bodyName);
+            if (body != null && ParsekFlight.PlaybackBodyRotationForTesting != null)
+                return ParsekFlight.PlaybackBodyRotationForTesting(body);
             return body != null && body.bodyTransform != null
                 ? body.bodyTransform.rotation
                 : Quaternion.identity;

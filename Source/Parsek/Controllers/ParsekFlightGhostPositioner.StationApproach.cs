@@ -204,6 +204,19 @@ namespace Parsek
             return ParsekFlight.IsFiniteVector3d(position);
         }
 
+        /// <summary>Where a held ship stands: the live station's pose applied to its last recorded offset.</summary>
+        private bool TryResolveDockedHoldPosition(
+            LoopStationApproachPlan plan, IPlaybackTrajectory carrier, out Vector3d position)
+        {
+            position = Vector3d.zero;
+            if (!GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d offset, out Quaternion offsetRot)
+                || !TryResolveStationApproachPose(
+                    plan.StationPid, plan.StationGuid, out Vector3d stationPos, out Quaternion stationRot))
+                return false;
+            LoopStationAnchor.ResolveLiveAnchoredPose(stationPos, stationRot, offset, offsetRot, out position, out _);
+            return true;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private bool MeasureStationCore(
             uint stationPid, string stationGuid, GhostPlaybackState state, ref StationApproachMeasure measure)

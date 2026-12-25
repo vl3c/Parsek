@@ -285,6 +285,9 @@ namespace Parsek.Logistics
                 node.AddValue("backingCadenceSeconds", route.BackingCadenceSeconds.ToString("R", ic));
                 node.AddValue("backingPhaseAnchorUT", route.BackingPhaseAnchorUT.ToString("R", ic));
             }
+            // Sparse (additive key): absent on a route of 1.0.5 or one still finishing its run.
+            if (route.RunsTodaysTiming)
+                node.AddValue("runsTodaysTiming", route.RunsTodaysTiming.ToString());
             // Sparse place in a launch list (additive keys): a save without them keeps its cursors.
             if (route.HasCountedLaunch)
             {
@@ -537,6 +540,7 @@ namespace Parsek.Logistics
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
+            TryParseBool(node.GetValue("runsTodaysTiming"), out route.RunsTodaysTiming);
             TryParseDoubleWithDefault(node.GetValue("launchesCheckedUT"), inv, ic, double.NaN,
                 out route.LaunchesCheckedUT);
             foreach (ConfigNode held in node.GetNodes(HeldLaunchNode))

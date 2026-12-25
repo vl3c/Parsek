@@ -194,6 +194,9 @@ namespace Parsek.Tests.LoopRules
             return moons.Count == 1 ? f.World.Bodies.OrbitPeriod(moons[0]) : Math.Abs(f.World[body].rotationPeriod);
         }
 
+        /// <summary>Ends the line of a part left out that is the last of the way to a station.</summary>
+        internal const string UpToTheDock = ", up to the dock";
+
         /// <summary>Every rule the launches break, one line each with the worst launch.</summary>
         internal static List<RuleBreak> Judge(LoopFlight f, AuditResult audit)
         {
@@ -235,7 +238,8 @@ namespace Parsek.Tests.LoopRules
                 if (l.OutOfOrder)
                     Break(LoopRule.Parts, PartSeconds, string.Format(ic, "launch {0} goes back in the recording", l.Cycle));
                 foreach (var m in l.Missing.Where(m => m.To - m.From > PartSeconds))
-                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}", l.Cycle, m.To - m.From, m.From));
+                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}{3}", l.Cycle, m.To - m.From, m.From,
+                        audit.Rows.Any(r => r.Event.Kind == LoopEventKind.Dock && Math.Abs(r.Event.UT - m.To) < 1.0) ? UpToTheDock : ""));
                 foreach (var m in l.Unplaced.Where(m => m.To - m.From > PartSeconds))
                     Break(LoopRule.Seen, 1, string.Format(ic, "launch {0} has no place for {1:F1} s from {2:F1}: {3}", l.Cycle, m.To - m.From, m.From, m.Why));
                 if (l.WorstJumpMeters > JumpMeters)
@@ -348,8 +352,10 @@ namespace Parsek.Tests.LoopRules
         {
             foreach (Recording r in f.Unit.MemberIndices.Select(i => f.Committed[i]))
                 foreach (OrbitSegment s in r.OrbitSegments ?? new List<OrbitSegment>())
-                    if (s.bodyName == w.Body && w.ReplayUT >= s.startUT - 60.0 && w.ReplayUT <= s.endUT + 60.0 && s.eccentricity < 1.0)
-                        return Period(f.World, s.semiMajorAxis, s.bodyName);
+                    if (s.bodyName == w.Body && w.ReplayUT >= s.startUT - 60.0 && w.ReplayUT <= s.endUT + 60.0)
+                        // An open path has no lap: "the flight time stays within 20% of the flown one".
+                        return s.eccentricity < 1.0 ? Period(f.World, s.semiMajorAxis, s.bodyName)
+                            : OwnerAnswers.FlightTimeShare * r.OrbitSegments.Where(x => x.bodyName == w.Body).Sum(x => x.endUT - x.startUT);
             return StopSeconds;
         }
     }

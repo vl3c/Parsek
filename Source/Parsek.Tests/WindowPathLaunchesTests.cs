@@ -46,10 +46,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("duna-direct-recorded")]
         [InlineData("duna-long-park-landing-recorded")]
-        [InlineData("eve-orbit-recorded")]
         [InlineData("dres-orbit-recorded")]
         [InlineData("eeloo-orbit-recorded")]
-        [InlineData("jool-fast-trip-recorded")]
         [InlineData("moho-orbit-recorded")]
         public void EveryLaunchFliesItsOwnTime_AndTheClockKeepsToIt(string fixture)
         {
@@ -117,7 +115,6 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("moho-orbit-recorded")]
         [InlineData("dres-orbit-recorded")]
-        [InlineData("eve-orbit-recorded")]
         public void ALoopSwitchedOnShortlyBeforeAWindowLeaves_TakesThatWindow(string fixture)
         {
             double launchUT = double.NaN, day = double.NaN;

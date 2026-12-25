@@ -3849,15 +3849,15 @@
   },
   "StationApproach": {
    "levels": {
-    "INFO": 8,
-    "VERBOSE": 7
+    "INFO": 10,
+    "VERBOSE": 8
    },
    "modules": {
-    "Controllers": 2,
-    "Ghost": 6,
+    "Controllers": 3,
+    "Ghost": 8,
     "Missions": 7
    },
-   "sites": 15
+   "sites": 18
   },
   "StockPoolReference": {
    "levels": {
@@ -4455,7 +4455,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13196,
+  "sites": 13199,
   "tags": 379
  }
 }

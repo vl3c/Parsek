@@ -614,6 +614,12 @@ namespace Parsek
             return ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift) ? shift : 0.0;
         }
 
+        /// <summary>The clock the vessel's last conic was put on, NaN for a vessel that has none now. One that was
+        /// Placed since lost its clock (<see cref="MarkGhostVesselPlaced"/>) but can still have that conic's seed, as
+        /// when circling ends and the next orbit is applied in the same frame. Pure.</summary>
+        internal static double StoredEpochShift(uint vesselPid)
+            => ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift) ? shift : double.NaN;
+
         /// <summary>
         /// Per-pid: the epoch a loop-shifted ghost's orbit was given with the shift already in it
         /// (recorded epoch + shift). Such an orbit is read at the live clock; a drive that read it at
@@ -687,6 +693,7 @@ namespace Parsek
         /// at loop time, and stock's <c>Orbit.UpdateFromUT</c> turns the place by <c>Planetarium.ZupAtT</c> of the
         /// time it is given while the body's frame rotates: the icon stands off its orbit by the body's turn over
         /// the whole shift. True when a seed was dropped; nothing changes otherwise, and the live clock is not read.
+        /// <paramref name="shiftBefore"/> is the vessel's <see cref="StoredEpochShift"/>.
         /// </summary>
         internal static bool ReplaceSeedOfAnotherClock(
             uint vesselPid, int frame, Orbit orbit, OrbitSegment applied, CelestialBody body,

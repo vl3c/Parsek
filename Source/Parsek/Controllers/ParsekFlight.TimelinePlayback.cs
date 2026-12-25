@@ -562,7 +562,8 @@ namespace Parsek
             RecordingTree focusTree,
             string focusedRecordingId,
             ReFlySessionMarker marker,
-            bool drawCoastArc = true)
+            bool drawCoastArc = true,
+            Func<Recording, double, (Vector3d pos, Quaternion rot)?> liveAnchorPose = null)
         {
             return new RelativeAnchorResolverContext(
                 focusTree,
@@ -574,7 +575,7 @@ namespace Parsek
                 bodyWorldRotationResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalCheckpointAnchorPose,
                 tryResolveLiveAnchorTransform: TryGetLiveAnchorTransformDelegate(),
-                tryResolveLiveLaunchMatchedAnchorPose: LiveLaunchMatchedAnchorFor(focusedRecordingId),
+                tryResolveLiveLaunchMatchedAnchorPose: liveAnchorPose ?? LiveLaunchMatchedAnchorFor(focusedRecordingId),
                 coastArcBodies: drawCoastArc ? CoastArcBodies : null);
         }
 
@@ -594,6 +595,25 @@ namespace Parsek
             return (anchor, ut) => anchor != null && Array.IndexOf(asRecorded, anchor.VesselPersistentId) >= 0
                 ? null : TryResolveLiveLaunchMatchedAnchorPoseForResolver(anchor, ut);
         }
+
+        /// <summary>Whether the loop that draws <paramref name="focusedRecordingId"/> flies beside the recorded
+        /// <paramref name="anchor"/>, its real vessel being elsewhere (<see cref="LiveLaunchMatchedAnchorFor"/>).</summary>
+        internal static bool IsReadAsRecorded(string focusedRecordingId, Recording anchor)
+        {
+            uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(
+                ShipRowId.Recorded(focusedRecordingId), RecordingStore.CommittedRecordings);
+            return asRecorded != null && anchor != null && Array.IndexOf(asRecorded, anchor.VesselPersistentId) >= 0;
+        }
+
+        /// <summary>Whether the loop or route that draws <paramref name="focusedRecordingId"/> has its ship at the live
+        /// <paramref name="station"/> on the launch under way now
+        /// (<see cref="GhostPlaybackLogic.LoopUnitSet.VisitsLiveStation"/>); null when no loop or route draws it. Each ship
+        /// of a flight with several under way is asked for its own launch.</summary>
+        internal static bool? VisitsLiveStation(
+            GhostPlaybackLogic.LoopUnitSet units, string focusedRecordingId, Recording station, double stretchStartUT)
+            => units == null || station == null ? null : units.VisitsLiveStation(
+                focusedRecordingId, station.VesselPersistentId, station.RecordedVesselGuid, stretchStartUT,
+                Planetarium.GetUniversalTime(), PlaybackRows.All);
 
         // Logistics route live-anchor bind (Step 1): resolves the LIVE pose of an
         // anchor recording's own launch-matched live vessel for the relative
