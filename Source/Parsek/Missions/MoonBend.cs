@@ -183,6 +183,8 @@ namespace Parsek
             if (!TryWriteSegment(
                     aim, planetName, aim.ExtraSeconds, changesAt, EndUT, out segment))
                 return false;
+            // One orbit read on two clocks: readers that join equal orbits have to keep the pieces apart.
+            segment.aimedClockSeconds = aim.ExtraSeconds;
             into.Add(segment);
             return true;
         }

@@ -130,11 +130,7 @@ namespace Parsek
                     return false;
             }
             reason = "the station the flight goes on to is not in its place";
-            StationLockFocus on = StationNextLock.FocusFor(request.Mission, trip);
-            // A route is told its next station only round the body of the one before.
-            int later = trip.NextStationIndex;
-            if (!on.IsSet && !trip.ReturnFocus.IsSet && later >= 0)
-                on = trip.FocusAt(trip.Stops[later].DockUT);
+            StationLockFocus on = FocusAfterTheFirst(request);
             if (ReadLaterStation(request.Mission, on, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies, out next))
             {
                 if (!AddTourStop(stops, stations, next, on, next.LeadSeconds, geometry))
@@ -162,6 +158,16 @@ namespace Parsek
             }
             reason = null;
             return true;
+        }
+
+        // The station the flight goes on to from the first it docks with. A route is told it only round the body of the
+        // one before.
+        private static StationLockFocus FocusAfterTheFirst(in LaunchPlanRequest request)
+        {
+            StationLockFocus on = StationNextLock.FocusFor(request.Mission, request.Trip);
+            int later = request.Trip?.NextStationIndex ?? -1;
+            return !on.IsSet && later >= 0 && !request.Trip.ReturnFocus.IsSet
+                ? request.Trip.FocusAt(request.Trip.Stops[later].DockUT) : on;
         }
 
         private static bool AddTourStop(

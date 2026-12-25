@@ -5,7 +5,8 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>What the planet's end of a flight to its moon stands on, and so when and how far turned it can be
-    /// flown: the turning ground, or a station that goes round by itself.</summary>
+    /// flown: the turning ground, a station that goes round by itself, or a station that the flight meets over the
+    /// recorded ground.</summary>
     internal struct PlanetTie
     {
         /// <summary>The planet turns the path by this much a second (radians); 0 at a station, whose orbit stands
@@ -15,11 +16,22 @@ namespace Parsek
         public double LapSeconds;
         /// <summary>How far the live station is ahead of the recorded one (seconds of its lap).</summary>
         public double BiasSeconds;
+        /// <summary>For a flight that comes to the station from the ground, or goes down from it: when the station
+        /// passes over the recorded ground as it did. Null for every other end.</summary>
+        public StationOverhead Passes;
 
         internal static PlanetTie Ground(double daySeconds) => new PlanetTie { TurnRate = 2.0 * Math.PI / daySeconds };
 
         internal static PlanetTie Station(double lapSeconds, double biasSeconds)
             => new PlanetTie { LapSeconds = lapSeconds, BiasSeconds = biasSeconds };
+
+        /// <summary>A station that has to stand over the recorded ground: the planet turns the path there too, and the
+        /// station comes by once per lap of it over that ground.</summary>
+        internal static PlanetTie StationOverGround(StationOverhead passes, double daySeconds)
+            => new PlanetTie
+            {
+                TurnRate = 2.0 * Math.PI / daySeconds, LapSeconds = passes.PeriodSeconds, BiasSeconds = passes.BiasSeconds, Passes = passes,
+            };
 
         internal bool IsStation => LapSeconds > 0.0;
 
@@ -35,11 +47,11 @@ namespace Parsek
 
         /// <summary>How the path at this end of the flight is turned about <paramref name="planetName"/>. Pure.</summary>
         internal LoopPathTurn PathTurnAt(string planetName)
-            => !IsStation ? LoopPathTurn.WithGround
+            => !IsStation || Passes != null ? LoopPathTurn.WithGround
                 : new LoopPathTurn(new Dictionary<string, double>(StringComparer.Ordinal) { [planetName] = 0.0 });
 
         public override string ToString()
-            => IsStation ? "station lap=" + LapSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s" : "ground";
+            => Passes != null ? "station over the ground [" + Passes + "]" : IsStation ? "station lap=" + LapSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s" : "ground";
     }
 
     // One of the two ways between a planet and its moon: out from where the flight starts to the moon, or home
@@ -135,7 +147,8 @@ namespace Parsek
         /// <summary>What a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded changes on this
         /// way; false when it cannot be flown. Pure.</summary>
         internal bool TryFly(double offsetSeconds, out FlownWay flown)
-            => lowOrbit != null ? TryFlyFromLowOrbit(offsetSeconds, out flown) : TryFlyStraight(offsetSeconds, out flown);
+            => tie.Passes != null ? TryFlyOverGround(offsetSeconds, out flown)
+                : lowOrbit != null ? TryFlyFromLowOrbit(offsetSeconds, out flown) : TryFlyStraight(offsetSeconds, out flown);
 
         // The planet's end after its own changes, which come before the moon on the way out and after it at home.
         private double EndOffset(double offsetSeconds, double seconds) => isHome ? offsetSeconds + seconds : offsetSeconds - seconds;
@@ -158,7 +171,10 @@ namespace Parsek
         /// comes to its place there, negative before it: 0 as launched, not once the station was moved.</summary>
         internal double LateAtStation(double offsetSeconds, in FlownWay flown)
         {
-            double left = tie.SecondsToPlace(EndOffset(offsetSeconds, flown.Seconds));
+            double end = EndOffset(offsetSeconds, flown.Seconds);
+            if (tie.Passes != null)
+                return tie.Passes.LeftoverOrNaN(end);
+            double left = tie.SecondsToPlace(end);
             return left <= 0.5 * tie.LapSeconds ? -left : tie.LapSeconds - left;
         }
 
@@ -179,6 +195,45 @@ namespace Parsek
                 flown.Way = way;
                 return !(seconds > SameTimeSeconds) || lowOrbit.TryMake(seconds, ahead + tie.TurnRate * seconds, out flown.Wait);
             }
+            return false;
+        }
+
+        // The planet's end is flown over the ground, so it stands on one of the station's passes there. From the pass
+        // nearest in time to the moon on, each asks for one turn of the path and leaves so long for it: the low orbit
+        // takes the turn and as many laps as fit, the coast takes the rest.
+        private bool TryFlyOverGround(double offsetSeconds, out FlownWay flown)
+        {
+            flown = default;
+            int away = isHome ? 1 : -1;
+            double nearest = (offsetSeconds - away * mostExtraSeconds + tie.BiasSeconds) / tie.LapSeconds;
+            long step = (long)(isHome ? Math.Ceiling(nearest) : Math.Floor(nearest));
+            for (int i = 0; i <= MostExtraLaps; i++, step += away)
+            {
+                if (!tie.Passes.TryReadExactPass(step, out double end))
+                    continue;
+                double left = away * (end - offsetSeconds);
+                if (lowOrbit == null)
+                {
+                    if (TryCoast(offsetSeconds, left, SideTurn(offsetSeconds, left), out flown.Way, out _))
+                        return true;
+                    continue;
+                }
+                double turn = away * (TieTurn(end) - moon.TurnRadians(offsetSeconds)) % TwoPi, lap = TwoPi / Math.Abs(lowOrbit.Rate);
+                double wait = lowOrbit.SecondsFor(turn, 0.0);
+                if (lap - wait < SameTimeSeconds)
+                    wait = 0.0;
+                double laps = Math.Max(0.0, Math.Round((left - wait) / lap));
+                foreach (double seconds in new[] { wait + laps * lap, wait + (laps + (left > wait + laps * lap ? 1.0 : -1.0)) * lap })
+                {
+                    double extra = left - seconds;
+                    flown.Way = default;
+                    if (seconds < 0.0 || (Math.Abs(extra) >= SameTimeSeconds && !TryCoast(offsetSeconds, extra, 0.0, out flown.Way, out _)))
+                        continue;
+                    if (!(seconds > SameTimeSeconds) || lowOrbit.TryMake(seconds, turn, out flown.Wait))
+                        return true;
+                }
+            }
+            flown = default;
             return false;
         }
 
@@ -257,7 +312,7 @@ namespace Parsek
             };
             return (extraSeconds == 0.0 || mostExtraSeconds > 0.0)
                 && (waitSeconds == 0.0 || (lowOrbit != null
-                    && lowOrbit.TryMake(waitSeconds, Ahead(offsetSeconds) + tie.TurnRate * waitSeconds, out flown.Wait)));
+                    && lowOrbit.TryMake(waitSeconds, Ahead(offsetSeconds) + tie.TurnRate * (waitSeconds + extraSeconds), out flown.Wait)));
         }
 
         /// <summary>Adds what <paramref name="flown"/> changes on this way, in the order it is flown.</summary>

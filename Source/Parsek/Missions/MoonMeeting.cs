@@ -4,6 +4,10 @@ using System.Globalization;
 
 namespace Parsek
 {
+    /// <summary>Where a flight between a planet and its moon docks first: with the station round the moon, or with one
+    /// round the planet on the way out or after the way home.</summary>
+    internal enum MoonDock { AtTheMoon, WayOut, WayHome }
+
     // The launches of a flight between a planet and a station round one of its own moons (rules file section 6,
     // plan-route-catch-up-hop.md section 11).
     //
@@ -19,6 +23,9 @@ namespace Parsek
     // moon is then (MoonTurn, any time is one), and the station passes the meeting point as it would on a flight
     // over a planet that turns as slowly as the moon goes round (StationOverhead), once per lap of the station.
     // What the way out and the way home have to change for the planet's end to fit follows from it (MoonWay).
+    //
+    // A flight from the ground that docks round the planet first leaves on a pass of that station over the launch
+    // site (StationOverhead): the whole climb is flown over the ground, and the wait after the dock does the rest.
     //
     // A flight that leaves nothing at the planet changes nothing: it leaves when it has to arrive.
     // Nothing here names a body or knows a route. Pure.
@@ -37,14 +44,17 @@ namespace Parsek
             public readonly MoonWay.FlownWay Out, Home;
             /// <summary>What its ships are aimed by.</summary>
             public readonly MoonLaunch Aim;
+            internal override double NextLeftoverSeconds { get; }
 
             internal MetLaunch(
                 MoonMeeting meeting, double arrivesAfterSeconds, in MoonWay.FlownWay way, in MoonWay.FlownWay home,
                 double leftoverSeconds, PathChange[] changes)
                 : base(arrivesAfterSeconds - way.Seconds, arrivesAfterSeconds, way.Wait,
-                    meeting.DocksAtHome ? meeting.homeWay.LateAtStation(arrivesAfterSeconds, home) : leftoverSeconds, changes,
+                    meeting.DocksAt == MoonDock.WayHome ? meeting.homeWay.LateAtStation(arrivesAfterSeconds, home)
+                        : meeting.DocksAt == MoonDock.WayOut ? meeting.OutWay.LateAtStation(arrivesAfterSeconds, way) : leftoverSeconds, changes,
                     new LoopPathLaunch(arrivesAfterSeconds - way.Seconds, meeting.atTheMoonUT, changes, meeting.BodyAt))
             {
+                NextLeftoverSeconds = meeting.nextDocksAt == MoonDock.WayHome ? meeting.homeWay.LateAtStation(arrivesAfterSeconds, home) : leftoverSeconds;
                 Out = way;
                 Home = home;
                 Aim = new MoonLaunch(arrivesAfterSeconds, way.Way, home.Way);
@@ -84,8 +94,10 @@ namespace Parsek
 
         internal MoonTurn Moon => moon;
 
-        /// <summary>The station it docks with is the one its way home ends at.</summary>
-        internal bool DocksAtHome { get; private set; }
+        /// <summary>Where the station is that it docks with first.</summary>
+        internal MoonDock DocksAt { get; private set; }
+        // The same for the station it goes on to.
+        private MoonDock nextDocksAt;
 
         /// <summary>False for a flight that meets no station there.</summary>
         internal bool MeetsAtTheMoon => met is StationOverhead;
@@ -120,7 +132,7 @@ namespace Parsek
         /// </summary>
         internal static MoonMeeting TryBuild(
             MoonTurn moon, StationOverhead station, in MoonTrip trip, MoonWay outWay, MoonWay homeWay, out string reason,
-            LowOrbitCompanions companions = null, bool docksAtHome = false)
+            LowOrbitCompanions companions = null, MoonDock docksAt = MoonDock.AtTheMoon, MoonDock nextDocksAt = MoonDock.AtTheMoon)
         {
             reason = null;
             if (moon == null || (station != null && !moon.AnyTime))
@@ -130,7 +142,7 @@ namespace Parsek
             }
             var meeting = new MoonMeeting(moon, station ?? (ITurnedLaunchGrid)moon, trip, outWay, homeWay, companions)
             {
-                DocksAtHome = docksAtHome,
+                DocksAt = docksAt, nextDocksAt = nextDocksAt,
             };
             int good = 0, asked = 0;
             long probed = moon.StepsPerSearch ?? StepsProbed;
@@ -146,9 +158,11 @@ namespace Parsek
 
         private string BodyAt(double ut) => trip.BodyAt(ut);
 
-        // The whole path goes round with the moon by then, and so does what is flown round it.
+        // Up to a station on the way out the path is turned with the ground. From then on it goes round with the moon,
+        // and so does what is flown round that.
         internal override double TurnedSecondsAtStation(Launch launch)
-            => !MeetsAtTheMoon || DocksAtHome ? double.NaN
+            => DocksAt == MoonDock.WayOut ? launch.LeavesAfterSeconds
+                : !MeetsAtTheMoon || DocksAt == MoonDock.WayHome ? double.NaN
                 : moon.TurnRadians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * moon.MoonDaySeconds;
 
         internal override double LastWaitBefore(double ut)

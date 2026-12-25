@@ -329,6 +329,8 @@ namespace Parsek.Tests
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", true)]
+        [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", false)]
+        [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", true)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
@@ -378,10 +380,10 @@ namespace Parsek.Tests
             // Every delivery on the timeline that holds, made twice, must red the lane.
             int back = !steps.Any(s => s.Cmd.StartsWith("InvokeRewind", StringComparison.Ordinal)) ? 0 : all.LastIndexOf("name='" + RouteStore.CommittedRoutes[0].Name + "' status=Active completed=1 skipped=0", StringComparison.Ordinal);
             Assert.True(back >= 0);
-            foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* FIRED full cycle [^\n]*\n"))
+            foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* (?:FIRED full cycle|last dock reached) [^\n]*\n"))
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + stops + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
-                "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write|LaunchCheck|LoopRoute[(]multi|Loop units live| tour=|launch worked out|\\[StationApproach\\]|station approach plan|not timed past"))));
+                "MISSIONMARK|FIRED|last dock reached|dispatch fired|listhandles|expect res|ladder base|go-back|rewind|Delivery write|LaunchCheck|LoopRoute[(]multi|Loop units live| tour=|launch worked out|\\[StationApproach\\]|station approach plan|not timed past"))));
         }
 
         private const uint StartStation = 2710512000u, FarStation = 2710513000u;
