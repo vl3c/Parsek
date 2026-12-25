@@ -5,12 +5,13 @@
 
 IR-16 and IR-18 dock at Duna at other times, because the way in is now turned to the station: 109898760.57, 129133625.21
 and 148876221.49 (were 109897597.92, 129131967.94 and 148874018.0). OPM-3 is re-timed for the same reason
-(`2026-12-24-sarnus-route.md`). All three owe a new flight.
+(`2026-12-24-sarnus-route.md`). IR-18 and OPM-3 owe a new flight.
 
 IR-16 `2026-12-25_0211` (d035daccf1) was red on a fault of the game: loaded onto the station two minutes before the dock,
 the ship was drawn 9 km off to the end. The guiding asked for the ship's place while its model was still being built and
 took that for a station that is gone. Fixed: a ship without a model is not asked, and the station counts as gone only when
 it is (`StationApproachPlanTests.Reanchored_AFrameWithoutAPose_DoesNotLoseTheStation`).
+Green on the fix, `2026-12-25_0233` (b4e1ba0e54, 648 s), the ship 7.5 m from the station just before the dock.
 
 FFL-35 and FFL-36 watch the edges from the ship on the pad, jump from there, and load onto the station 300 s before each
 dock: a `TimeJump` keeps every loaded ship where it stands, so a station the player sits on would fall out of step.

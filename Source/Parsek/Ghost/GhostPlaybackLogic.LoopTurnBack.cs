@@ -136,7 +136,7 @@ namespace Parsek
             double afterUT = double.NegativeInfinity, double beforeUT = double.PositiveInfinity, string turnsInTheAirOf = null)
         {
             traj = UnwrapForTurnBack(traj);
-            if (traj == null || into == null || !(traj.EndUT > afterUT))
+            if (traj == null || into == null || !(traj.EndUT > afterUT) || !(traj.StartUT < beforeUT))
                 return;
 
             List<TrackSection> sections = traj.TrackSections;

@@ -109,7 +109,7 @@ namespace Parsek
                 new MoonBends.Limits(
                     MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period),
                     part == MoonPart.StaysWithStation ? StationEdgeStep : MoonBends.MaxEdgeStep),
-                PlaceOnLap, out reason, moonPartTurns: part != MoonPart.StaysWithStation);
+                PlaceOnLap, out reason, ways: new MoonBends.Ways { MoonPartStays = part == MoonPart.StaysWithStation });
         }
 
         /// <summary>

@@ -96,7 +96,7 @@ namespace Parsek
             if (passes != null && passes.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds)
             {
                 if (TryReadShipsBesideTheStay(request, standsUT, out LowOrbitCompanions companions, out reason))
-                    return new GroundWaitLaunch(start, passes, source.BodyRotationOf(body).Value.RotationPeriod, standsUT, companions);
+                    return new GroundWaitLaunch(start, passes, body, standsUT, companions);
                 refusal = LaunchRefusals.OtherShipInOrbit;
                 return null;
             }
