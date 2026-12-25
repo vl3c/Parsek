@@ -1160,10 +1160,7 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 | Fix | What to fly | Proof in KSP.log |
 | --- | --- | --- |
-| DOCK-MARK-SURVIVES-UNDONE-DOCK | lane DKN-8, first flight (stock-minimal, 2 to 3 min) | `OnLoad PlainRewind: ... vessel='DKN Tug' is no longer superseded by`, then `Tracking-station handoff spawned ... "DKN Tug"` |
 | CUT-BRINGS-BACK-REMOVED-PARTS | lane EVA-25 written, owes its first flight (stock-minimal, about 5 min): on `eva2-lko-descent` engineer Bill goes out unrecorded, the recording starts on him, he takes two panels off the Kerbal X, and the ship falls through 70 km, where the commit cuts its recording. The earlier hand recipe (record the ship, then Bill goes out) would not show the fix: a ship recorded before the EVA writes the lost part as `Decoupled`, not `InventoryPartRemoved` (read from the code, `ForeignInventoryTransfer.Evaluate`) | `Seeded 1 removed part(s) at the cut` naming the second panel, and on the replay `[GhostPartEvents] apply family=InventoryPartRemoved` for it on both halves' ghosts |
-| SAME-FRAME-SEPARATION-DROPPED | lane DKN-9, first flight (stock-minimal, 2 to 3 min) | `Feeding 1 unprocessed decouple capture(s) to coalescer (CreateSplitBranch:Undock)`, four recordings |
-| SPAWN-BELOW-ZERO-ALTITUDE | lane TSS-4, first flight (stock-minimal, 2 to 3 min) | `Clamped altitude for LANDED spawn ... (Basin Lander)` with a negative `pqsTerrain`, the lander settles LANDED |
 | MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
 | WATCH-MODE-EASE-SNAPS-ROLL | lane FW-40, first flight (stock-minimal, 2 to 3 min) | `Watch camera roll ease started: ... context=soi-turn farWatch=True` with `upStepDeg` under 3 |
 | ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
@@ -1779,10 +1776,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet [FILED 2026-11-23; OPEN: RFX-1's second flight]
+## ~~LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet~~ DONE 2026-12-25 (filed 2026-11-23)
 
-- Lane RFX-1 (stock-minimal, about 75 seconds) runs the category `LiveGhostReentryFx` on a looped descent that comes down to the landed pod it was flown with; the cell watches the ghost itself. Proof: `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LiveGhostReentryFx scene=FLIGHT` with `hotLit` above 0 in its summary line.
-- First flight `2026-12-25_1420` red (skipped, `ghosts=0`): the ghost was 107 km from the pod, and beyond 50 km (`GhostFlight.LoopSimplifiedMeters`) an unwatched ghost is not drawn, while the cell looked for a drawn one to watch. It now watches a ghost the distance hides (`FindGhostHiddenByDistance`).
+- Shown by lane RFX-1, `2026-12-25_1513`: `LiveGhostReentryFx summary scene=FLIGHT ... hot=29 hotLit=29 hotUnlit=0`, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0`.
+- Its first flight (`2026-12-25_1420`) skipped with `ghosts=0`: the ghost was 107 km from the pod, and beyond 50 km (`GhostFlight.LoopSimplifiedMeters`) an unwatched ghost is not drawn. The cell now watches a ghost the distance hides (`FindGhostHiddenByDistance`).
 
 ---
 
@@ -1947,9 +1944,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## TODO - Missions feature completion milestones [OPEN: one lane owes its flight]
+## ~~TODO - Missions feature completion milestones~~ DONE 2026-12-25
 
-- Several satellites released at once: lane SAT-1 (stock-minimal, about 5 minutes) owes its first flight. Proof: 5 recordings on one stage press, `MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end`, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5`, and four `Ghost: Kerbal X Probe` map vessels in the loop.
+- Several satellites released at once: lane SAT-1, `2026-12-25_1510` (five recordings from one stage press, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5 bad=0`, all five ships on the map in the loop). What the loop then does with satellites that end early is todo LOOP-RELEASED-SATELLITES-LEAVE-EARLY.
 - Loops that start on a moon's surface are flown and green (FFL-7 `2026-12-24_1110` and others).
 
 
