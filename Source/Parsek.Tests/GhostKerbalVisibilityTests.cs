@@ -23,6 +23,19 @@ namespace Parsek.Tests
             Assert.Equal(expected, GhostKerbalVisibility.IsKerbalPartName(name));
         }
 
+        // catches: the glow cell blind to a looped ghost (RFX-1's first flight saw ghosts=0 while
+        // the engine drew one): the loop path never sets positionedThisFrame
+        [Theory]
+        [InlineData(true, -1L, false, true)]
+        [InlineData(false, -1L, false, false)]
+        [InlineData(false, 0L, false, true)]
+        [InlineData(false, 3L, false, true)]
+        [InlineData(false, 0L, true, false)]
+        public void ReentryCell_CountsAPlacedGhost(bool positioned, long cycle, bool retired, bool expected)
+        {
+            Assert.Equal(expected, LiveGhostReentryFx.IsPlaced(positioned, cycle, retired));
+        }
+
         [Fact]
         public void ClassifyFrame_OnceTwiceMissing()
         {
