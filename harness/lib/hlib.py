@@ -145,7 +145,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
-# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69 (todo
+# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
 # USI-FOUNDRIES-PARTS).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
@@ -1565,7 +1565,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:942"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3112"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3173"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS

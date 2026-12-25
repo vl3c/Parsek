@@ -31,6 +31,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-ground-orbit-mun-station", "planet-to-own-moon", () => S(Pad(), Low("Kerbin", 100e3), At("M", "Mun", 20e3)));
             Add("kerbin-duna-orbit-ike-station", "planet-to-far-moon", () => S(Pad(), Low("Duna", 80e3, 2), At("I", "Ike", 20e3)));
             Add("kerbin-ground-sun-station", "fits-no-rule", () => S(Pad(), At("S", "Sun", 16e9)));
+            Add("kerbin-sun-station-and-back", "fits-no-rule", () => S(Pad(), At("S", "Sun", 16e9), Down("Kerbin")));
 
             // From a station or a base.
             Add("kerbin-station-landing", "orbit-to-landing", () => S(At("K", "Kerbin", 150e3), Pad()));

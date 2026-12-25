@@ -118,6 +118,18 @@ namespace Parsek.Tests
             Assert.Null(d.MissingOnGhost.Single(r => r.Key == "model/b").NonVisual);
         }
 
+        /// <summary>OPT's a.8m.cockpit has a Ladder renderer and no mesh to go with it: nothing to draw.</summary>
+        [Fact]
+        public void ARendererWithoutAMesh_IsNonVisual()
+        {
+            var ladder = Rec("model/Ladder");
+            ladder.Mesh = null;
+            var d = PartParityStructure.Diff(
+                new List<PartParityRendererRecord> { Rec("model/a"), ladder },
+                new List<PartParityRendererRecord> { Rec("model/a") });
+            Assert.Equal(PartParityStructure.NonVisualNoMesh, d.MissingOnGhost.Single().NonVisual);
+        }
+
         [Fact]
         public void IdenticalSides_PairEverythingAndListNothing()
         {

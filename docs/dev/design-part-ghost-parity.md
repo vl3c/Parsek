@@ -79,7 +79,7 @@ ever record it `died-settling`. It needs a ground context, a later axis (9.1).
 Hidden parts (`TechHidden`, `category = none`, ReStock's deprecated parts) are captured and tagged
 `hidden` (an old craft can still fly them). Ground-anchored parts other than the clamps, wheels and
 landing legs (which extend or settle in free fall) exist in orbit, so they are captured and tagged
-`context-dependent`; the ground-only modules are a subset of `ContextDependentModules`. The prefab's module list includes each module's base types up to `PartModule`, so a mod's subclass of a ground-only module (ReStock's `ModuleRestockLaunchClamp : LaunchClamp`) is excluded too.
+`context-dependent`; the ground-only modules are a subset of `ContextDependentModules`. Firespitter's own wheel module, `FSwheel`, is in that list too: it hangs the wheel the full suspension distance down in the air. The prefab's module list includes each module's base types up to `PartModule`, so a mod's subclass of a ground-only module (ReStock's `ModuleRestockLaunchClamp : LaunchClamp`) is excluded too.
 
 Per part the manifest records: `name`, `title`, `partUrl`, `modelUrls` (every MODEL node's `model` /
 `mesh` from `partConfig`), `source` (first path segment of the first model url: `Squad`,
@@ -651,7 +651,7 @@ hand-checked sample, a re-pin needs no flight):
 | --- | --- |
 | view `fail` | either largest shape blob (real-only or ghost-only, tolerance applied) exceeds 0.2 % of the projected box area (`SHAPE_BLOB_FAIL_PCT`) or 64 px (`SHAPE_BLOB_FAIL_PX`), or the largest colour blob exceeds 256 px (`COLOR_BLOB_FAIL_PX`, re-pinned from 64 after the 2026-11-21 reading runs: one-pixel texture-seam lines on identical parts reach 68-200 px, every diagnosed colour defect was 2000 px or more); "exceeds" is strict, and a percentage the C# side wrote as null is not judged |
 | view `warn` | the same lines at a quarter (`WARN_FRACTION`) |
-| case `fail` | the worst view, raised to `fail` by a RENDERED entry in `structure.missingOnGhost` / `extraOnGhost` that is not non-visual (each entry's `nonVisual`: `depth-mask` for a depth-only shader, `fx` for a `Waterfall/` shader, both left out of the ghost by design; a sidecar without the key falls back to its path: a `Waterfall` segment or a leaf name containing `mask`), A case tagged `context-dependent` (wheels, suspension, legs, ground parts) caps a picture `fail` at `warn` with `context-pose`, since its orbital pose (suspension at full droop) is not the landed pose the ghost keeps by design (owner ruling 2026-11-22: no suspension modelling, and ReStock depth masks stay skipped on the ghost); a part whose real side carries a depth mask the ghost skips is judged like any other part, since the capture repairs the real mask to its depth-only look first (4.2 step 0; the `depth-mask` cap of 2026-11-22 was dropped once the repair flew, Appendix C); a structural or skin failure still fails. or by the skin proof's `skin-mismatch` (`partparity.skin_flags`, the exact rule of `PartParitySkinRules.GhostFlags`: a skin module with real != ghost case-insensitively, a null on one side only counting as a difference); a B9 case's unread ghost is `skin-not-modelled:b9`, a `warn`. The row also re-derives every part case's skin flags and reds `INVALID(parity-instrument)` when they differ from the sidecar's own `flags` |
+| case `fail` | the worst view, raised to `fail` by a RENDERED entry in `structure.missingOnGhost` / `extraOnGhost` that is not non-visual (each entry's `nonVisual`: `depth-mask` for a depth-only shader, `fx` for a `Waterfall/` shader, both left out of the ghost by design, and `no-mesh` for a renderer whose model gives it no mesh, which draws nothing; a sidecar without the key falls back to its path: a `Waterfall` segment or a leaf name containing `mask`), A case tagged `context-dependent` (wheels, suspension, legs, ground parts) caps a picture `fail` at `warn` with `context-pose`, since its orbital pose (suspension at full droop) is not the landed pose the ghost keeps by design (owner ruling 2026-11-22: no suspension modelling, and ReStock depth masks stay skipped on the ghost); a part whose real side carries a depth mask the ghost skips is judged like any other part, since the capture repairs the real mask to its depth-only look first (4.2 step 0; the `depth-mask` cap of 2026-11-22 was dropped once the repair flew, Appendix C); a structural or skin failure still fails. or by the skin proof's `skin-mismatch` (`partparity.skin_flags`, the exact rule of `PartParitySkinRules.GhostFlags`: a skin module with real != ghost case-insensitively, a null on one side only counting as a difference); a B9 case's unread ghost is `skin-not-modelled:b9`, a `warn`. The row also re-derives every part case's skin flags and reds `INVALID(parity-instrument)` when they differ from the sidecar's own `flags` |
 | case `error` | a setup fault (`TestCommandPartParitySweep.IsSetupFault`: any status but `ok` and `still-animating`), the skin proof's `requested != real` (`skin-not-applied`), a real depth mask the capture could not repair (`depth-mask-unrepaired`, 4.2 step 0), or a non-fault case with no measured view; `still-animating` is judged on its measures |
 
 The control cases are not judged as parts: the C# judge's recorded outcomes are the controls'
@@ -1946,7 +1946,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
-    `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`), on a route whose ghost outcome is
+    `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
+    propellers, 15 parts, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -1968,7 +1969,8 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   or smoke, so its ghost carries no exhaust info and its route reads `no-info` while its blades and
   disc turn. A `plume` case where neither side drew anything at a reached state (the
   `fx-no-real-effect` stand-down's rule), whose real part emitted no particle, and whose FX
-  structure lists nothing missing on the ghost is not applicable on such a route: the same two
+  structure lists nothing missing on the ghost, stock's hidden flameout sparks apart
+  (`fx_exhaustSparks_flameout`: they show when an engine dies), is not applicable on such a route: the same two
   flags are dropped and the report-only `no-exhaust:<route>` is added. An effect the real part
   holds and does not show here (a plume that needs vacuum) is listed as missing, so its flag stands.
 - Press proof (a writer contradiction, design decision of S4): on a case whose setup is not a
@@ -2380,6 +2382,8 @@ Out of P8, each an exclusion reason (`PartParityFxRules.ExclusionReasons`, mirro
   never leak into a heat or plume picture; R1 shows it at vessel scale.
 - `fx-ablator-char`: `ModuleAblator`'s char (8 / 12 parts), driven by reentry heating (R1).
 - `fx-needs-air` (orbit runs): an air-breathing module; its cases run in the air context (E.2).
+- `fx-needs-water` (orbit runs): an engine or RCS that burns sea water (`IntakeLqd`); its cases run
+  in the air run too, held under the sea ("Sea water" in E.2).
 - `fx-throttle-locked`: `burn-low` of a throttle-locked engine (every solid booster).
 - `fx-no-light`: the plate case of a `ModuleLight` part whose prefab has no `Light` component
   (ReStock's `telescopicLadderBay`, since 2026-11-23); read live, so the config part lists keep it.
@@ -2748,6 +2752,25 @@ label of PP-5 / PP-6 needs spec steps only (F7's lane half, after F6). Decisions
   at `engineAccelerationSpeed` (decompiled `ModuleEngines.UpdateThrottle`): 0.12 /s is 38 s, but the
   Goliath's 0.06 /s is 77 s full and 57 s low, so 45 s would always end its two cases
   `state-timeout`. Every stock orbit engine keeps the 45 s floor.
+
+Sea water (2026-12-25, lane PP-77, todo USI-FOUNDRIES-PARTS). An engine or RCS with a `PROPELLANT`
+named `IntakeLqd` (Community Resource Pack; the USI mini-sub) plans in the `air` context as well, so
+it shares the pad host and the air controls, but `SpawnHeld` puts it in the sea: at the first point
+east of the pad whose sea floor is deeper than 10 m plus 300 m (`FindWaterEastM`, the dust run's
+search), 40 m apart, held 5 m under (`SeaHoldAltitudeM`). USITools' `ModuleAquaticEngine` shuts such
+an engine down on every physics step its vessel does not touch water (decompiled), so neither the
+orbit nor the band can light it. The case spawns 30 m over the water, because a spawn below sea level
+takes the splashed path, and its load ranges are widened like a dust slot's (stock packs a splashed
+vessel 350 m from the active one). A part's own state decides nothing here: the propellant does.
+
+Propeller discs (2026-12-25, PP-77). A Firespitter propeller with `useRotorDiscSwap = 1` hides its
+blades and shows a disc once its share of full speed passes `rotorDiscFadeInStart`, which is
+`-ln(1 - fadeInStart) * spinUpTime / engineAccelerationSpeed` after ignition (10.5 s for FTT's
+ducted fans). The burn settled at 5.6 to 6.6 s, so the real structure was read on the blades, its
+pictures were taken on the ring, and the event ghost, posed at its last event plus 4 s, fell on
+either side. Such a case burns until 2 s past the swap (`DiscSwapSeconds`, in `MinBurnSeconds`; a
+swap over 30 s is not waited for), and its event ghost is posed no earlier than the real part's own
+time. A disc on one side and blades on the other stays a fail.
 
 Acceptance (2026-11-23, stock-minimal, throwaway spec, one flight
 `2026-11-23_1014_PPS-10a-fx-f7-air-stock`, PASS attempt 1, DLL sha256 prefix 5059a943; evidence
@@ -3339,7 +3362,8 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
     settings byte for byte; `partparity.control_set` reads a missing `fx` as `none`.
   - The orbit FX run plans the `alone` and `plate` cases, the air FX run the `air` plume cases
     (`PartParityFxRules.KeySelected`). An air-breathing engine is detected by a `PROPELLANT`
-    named `IntakeAir`; `fx-needs-air` is listed by an orbit run only (`ExclusionApplies`).
+    named `IntakeAir` or `IntakeAtm` (`AirPropellants`; the second is Community Resource Pack's);
+    `fx-needs-air` is listed by an orbit run only (`ExclusionApplies`).
     `fx-reentry-camera` and `fx-blackbody` are in the reason table but no part writes them.
   - Each FX option carries two indices: `ModuleIndex`, the prefab index the same-word
     tiebreak and the case id read (`turbojet--default--burn-low-m2--air`), and
@@ -3349,7 +3373,8 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
     key 0), the prefab index for heat and lamps. F3 matches recorded events and builds keys
     from `RecorderKeyIndex`, never from `ModuleIndex`.
   - `ChooseRcsInput` ranks by the nozzles at half the strongest or more, then the smallest
-    spread and the largest mean over EVERY nozzle that fires (above 0.01), so a weak extra
+    spread and the largest mean over EVERY nozzle that fires (above stock's deadband, 0.05 of the input:
+    `ModuleRCS.CalculateThrust`), so a weak extra
     nozzle counts against a direction. E0 U2 saw the spike's rule predict 3 nozzles on stock
     `RCSblock.01.small` where stock fired none; the rule does not explain that case, so F3's
     press check (`rcs-input-mismatch`) stays the authority.
