@@ -260,6 +260,7 @@ namespace Parsek
             loopShiftedEdgeSpentPids.Remove(ghostPid);
             nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitAimedClock.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
@@ -498,6 +499,7 @@ namespace Parsek
             loopShiftedEdgeSpentPids.Clear();
             nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitAimedClock.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
@@ -939,6 +941,7 @@ namespace Parsek
             loopShiftedEdgeSpentPids.Remove(ghostPid);
             nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitAimedClock.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
@@ -1540,6 +1543,7 @@ namespace Parsek
                         "Map orbit and its clock changed together: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",
                         logContext, body.name, shiftBefore, loopEpochShiftSeconds), 1.0);
             ghostOrbitEpochShift[vessel.persistentId] = loopEpochShiftSeconds;
+            ghostOrbitAimedClock[vessel.persistentId] = segment.aimedClockSeconds;
 
             // Store orbit segment time bounds for arc clipping (GhostOrbitArcPatch) + the
             // line-toggle Postfix, shifted into the LIVE frame for loop replay so the live-clock
