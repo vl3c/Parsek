@@ -150,6 +150,9 @@ meaning = "A logistics route between recorded vessels, with stops and proofs."
 [glossary.GhostPlaybackLogic]
 meaning = "The pure decision half of ghost playback: what to show, when, from which section."
 
+[glossary.LoopUnit]
+meaning = "One loop as the playback reads it: the recordings that play on one clock, when each launch goes, and what every launch waits for, turns and leaves out."
+
 [glossary.EffectiveState]
 meaning = "The one place that resolves which recordings and ledger rows are in effect after supersedes and chains."
 
