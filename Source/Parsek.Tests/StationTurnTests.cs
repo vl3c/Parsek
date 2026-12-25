@@ -301,7 +301,7 @@ namespace Parsek.Tests
             LaunchSideTurn turn = LaunchSideTurn.AtStation(30.0, 500.0, "Duna", 65517.859, null);
             Assert.True(turn.IsArrival);
             Assert.False(turn.PiecesTurnTheirSamples);
-            Assert.True(LaunchSideTurn.AtArrival(30.0, 500.0, "Duna", 65517.859).PiecesTurnTheirSamples);
+            Assert.True(LaunchSideTurn.AtArrival(30.0, 500.0, "Duna", _ => 65517.859).PiecesTurnTheirSamples);
 
             var clock = new LaunchCutClock(new[] { 100.0 }, new[] { 40.0 }, 400.0);
             Assert.Null(clock.TurnsAlone);

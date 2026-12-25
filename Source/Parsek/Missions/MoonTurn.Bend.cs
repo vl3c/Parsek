@@ -84,7 +84,7 @@ namespace Parsek
                 : new LoopPathTurn(shares, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
             turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
-                moonReachMeters, new MoonBends.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
+                moonReachMeters, new MoonBend.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
                 turn.PlaceOnLap, out reason, ways: ways);
             if (turn.bends == null)
                 return null;
@@ -137,6 +137,12 @@ namespace Parsek
 
         private MoonBend.Aim[] AimAll(in MoonLaunch launch)
         {
+            if (tour != null)
+            {
+                double pathTurn = TurnRadians(launch.OffsetSeconds) % TwoPi;
+                return tour.MeetsStations && !MayMeet(launch.OffsetSeconds, pathTurn, tour.PriceAt(launch.OffsetSeconds)) ? null
+                    : tour.AimAll(bends, launch.OffsetSeconds, pathTurn);
+            }
             var result = new MoonBend.Aim[bends.All.Count];
             for (int i = 0; i < result.Length; i++)
                 if (!TryAimOne(bends.All[i], launch.OffsetSeconds, launch.Of(bends.All[i].Leg), out result[i]))
