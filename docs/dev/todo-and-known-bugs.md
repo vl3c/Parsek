@@ -193,7 +193,7 @@ Owner, 2026-12-24: "should we record kerbal transfers on the ship so that kerbal
 - Fix: the two stock folders come from the dev install, as on every other copy, and every other file is a real copy; nothing is linked to Steam any more. For every copy, provisioning refuses a junction that leads out of the harness's own folder before it writes anything, VERIFY fails on any junction or hard link that does, and `run.py` refuses to fly such a copy (`lib/outsidelinks.py`, `design-autotest-stack-setup.md` "No copy leads out of the umbrella").
 - The dev install shared 804 mod files with Steam through hard links as well (ReStock, Waterfall and five more, most likely made by CKAN). They were replaced by its own copies on 2026-12-24; the Steam files kept their size, date and checksum.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58, PP-59 and PP-60 flown once 2026-12-25, their findings fixed and the repeats owed; PP-61 not flown yet]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58, PP-59 and PP-60 flown 2026-12-25, their findings fixed; PP-59 green again, repeats of PP-58 and PP-60 owed; PP-61 not flown yet]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -218,7 +218,7 @@ Known limits from the same pictures, left as they are:
 - The lens of Ven's docking port lamps stays dark on the real part while the light shines, and lights on the ghost (cause under PP-59).
 - SXT's electric fan needs air, so it never lit in the orbit lane; PP-61 is its lane.
 
-PP-59 (`2026-12-25_0347`: 237 states, 221 pass, 4 warn, 11 fail, 1 error; 117 motions, 104 pass, 7 fail, 6 error; the picture of every warn and fail was read). Fixed from it, repeat owed:
+PP-59 (`2026-12-25_0347`: 237 states, 221 pass, 4 warn, 11 fail, 1 error; 117 motions, 104 pass, 7 fail, 6 error; the picture of every warn and fail was read). Fixed from it, seen right in the repeat:
 
 - Ven's toroidal aerospike stood without its shroud: its rule switches off the stock model's `Fairing`, and the ghost matched names without their case, so Ven's own `fairing` went too. Stock compares exactly.
 - `SXTRotatingMk2Ring` made one turn and stopped: a clip that ends where it began had since become a deploy of its own, which took the ring from the loop.
@@ -232,8 +232,9 @@ Known limits from PP-59's pictures, left as they are:
 - The head of Ven's orbital scanner turns all the time; the ghost's stands at another angle of the turn.
 - The fold of SXT's folding wing is not recorded, only its flap.
 - Four landing legs differ by the give of their foot, which depends on the load.
+- Ven's bare aerospike shows faint orange lines on its rim that the ghost lacks.
 
-Not Parsek's, or not a fault: `SXTSolarPanelHex` is a fixed panel, `MEMDescentMod` names a fairing its model lacks, and the timings of `SXTmk2cargoadapter` and the airlock's shade are the sweep's (a bay spawned closed at clip time 1 opens in one frame; a quarter-second clip gives two pictures). The ten control surface timings are the sweep's too: the test craft held the surface level with the centre of mass, where stock's deploy side flips each frame (deflection 0, -1.5, -4, -1.5, 1, .. 10). PR 3699 fixes that in the sweep.
+Not Parsek's, or not a fault: `SXTSolarPanelHex` is a fixed panel, `MEMDescentMod` names a fairing its model lacks, and the timings of `SXTmk2cargoadapter` and the airlock's shade are the sweep's (a bay spawned closed at clip time 1 opens in one frame; a quarter-second clip gives two pictures). The ten control surface timings are the sweep's too: the test craft held the surface level with the centre of mass, where stock's deploy side flips each frame (deflection 0, -1.5, -4, -1.5, 1, .. 10). PR 3699 fixed that in the sweep.
 
 PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INVALID by the same `ctl-wrong-skin`; the picture of every warn and fail was read). Nothing to fix. Known limits, left as they are:
 
@@ -244,7 +245,7 @@ PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INV
 
 Open:
 
-- The first flight of PP-61, the repeats of PP-58, PP-59 and PP-60, and what their pictures show. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well, so its replay changes too: compare its pictures.
+- The first flight of PP-61, the repeats of PP-58 and PP-60, and what their pictures show. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well, so its replay changes too: compare its pictures.
 - `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts. Built with Firespitter's own wings, not here.
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 

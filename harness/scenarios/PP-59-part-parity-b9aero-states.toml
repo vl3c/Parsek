@@ -15,7 +15,7 @@ tier = "operator"
 # WHAT GETS NO CASE, and prints no line saying so: the mods' own modules (B9 Animation Modules,
 # Firespitter's FS* modules), because PartParityStateRules plans stock families only. PP-60 and
 # PP-61 photograph the ones that move with a running engine, and the B9AeroParts batch after the
-# sweep checks every one of them on a ghost (4 cells; the split is regexed until the first flight).
+# sweep checks every one of them on a ghost (4 cells).
 #
 # SIZING. About 170 parts have such a module; 2.2 to 4 s per state case and about 4.5 s per
 # motion case. A run step stops itself after its `maxSeconds` and the next one resumes; a step
@@ -34,10 +34,10 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0. (8)
 # Tier: operator. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-24, never flown.
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, then photographed live through its motion, over two resumable source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-25 (2026-12-25_0431 PASS, 1093 s).
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, then photographed live through its motion, over two resumable source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-b9aero"
-tags = ["part-parity", "ghost-visual", "modded-b9aero", "pending-flight", "PP-59"]
+tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-59"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -95,7 +95,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp59mo elapsed=[0-9.]+s label=pp59mo done=(true|false) ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=B9AeroParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=B9AeroParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
