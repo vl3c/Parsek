@@ -124,7 +124,6 @@ namespace Parsek.Tests.LoopRules
 
         // An old recording has no place beside the station: nothing is guessed, and the ship is gone while docked.
         [Theory]
-        [InlineData("depot-route-recorded", true)]
         [InlineData("bdock-recorded", false)]
         public void WithNoRecordedPlace_NothingIsHeld(string name, bool route)
         {

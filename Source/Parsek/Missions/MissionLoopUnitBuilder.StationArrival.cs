@@ -228,7 +228,10 @@ namespace Parsek
             {
                 approaches = LaterApproach(
                     request.TargetStation, 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
-                GuideOntoTheStation(approaches, request);
+                if (approaches != null)
+                    GuideOntoTheStation(
+                        approaches, (IStationGeometrySource)request.Bodies, request.TargetStation.Match.PassUT, request.Committed[approaches.CarrierIndex],
+                        request.MemberWindowByIndex[approaches.CarrierIndex].StartUT, request.Mission.Name);
             }
             MissionTrip trip = launch.ReaimSchedule?.MoonLaunch?.Station != null
                 ? request.Trip ?? request.ReadTrip?.FromFirstStation() : null;
@@ -237,20 +240,20 @@ namespace Parsek
                     approaches, trip, false, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
         }
 
-        private static void GuideOntoTheStation(LoopStationApproachPlan approach, in LaunchPlanRequest request)
+        private static void GuideOntoTheStation(
+            LoopStationApproachPlan approach, IStationGeometrySource geometry, double passUT, Recording carrier, double windowStartUT, string name)
         {
-            if (approach == null || approach.Mode != StationApproachMode.TimingOnly || approach.AsRecorded)
+            if (!StationApproachGuide.Guides(approach))
                 return;
-            StationLockResult read = request.TargetStation;
-            var geometry = (IStationGeometrySource)request.Bodies;
-            StationLiveOrbit live = geometry.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
+            bool besideAtTheEnd = approach.IsTurnedRound;
+            StationLiveOrbit live = geometry.ReadStationOrbit(approach.StationPid, approach.StationGuid);
             bool guided = live.Found && StationApproachGuide.TryApply(
-                approach, request.Committed[approach.CarrierIndex], request.MemberWindowByIndex[approach.CarrierIndex].StartUT,
-                live.Elements, read.Match.PassUT, geometry.BodyRotationOf);
+                approach, carrier, windowStartUT, live.Elements, passUT, geometry.BodyRotationOf);
             if (!SuppressLogging)
-                ParsekLog.InfoRateLimited(LoopStationAnchor.Tag, "guide|" + request.Mission.Id + "|" + guided,
-                    $"MissionLoopUnit: mission='{request.Mission.Name}' was recorded without the station beside the ship: " +
-                    (guided ? "guided along its orbit, " + approach.Describe() : "its own path does not say where it was, timing only"),
+                ParsekLog.InfoRateLimited(LoopStationAnchor.Tag, "guide|" + name + "|" + approach.CarrierRecordingId + "|" + guided,
+                    $"MissionLoopUnit: '{name}' was recorded {(besideAtTheEnd ? "with the station beside the ship for its last seconds alone" : "without the station beside the ship")}: " +
+                    (guided ? "guided along its orbit, " + approach.Describe()
+                        : "its own path does not say where it was, " + (besideAtTheEnd ? "nothing before them" : "timing only")),
                     60.0);
         }
     }

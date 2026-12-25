@@ -379,7 +379,7 @@ the moon plays its time there in full, and stays timed to its station.
 | Fixture | Before | Now |
 |---|---|---|
 | `minmus-station-recorded`, loop | missed Minmus' edge by 0.06 to 0.23 of its space | launches 1062057.7, 2139876.2, 3217694.6, waits 1325, 1295 and 1266 s, no step at the edge |
-| `interbody-route-recorded`, Mun route | launch 96298494 | launches 87672398 and 87814081, each in its own window |
+| `interbody-route-recorded`, Mun route | launch 96298494 | launches 87628487 and 87719622, each in its own window (87672398 and 87814081 before the approach was turned round, 2026-12-25) |
 
 | `kerbin-station-mun-station` (made up), route | Kerbin and Mun stations not timed together | launches 133698.5, 164799.3, 195900.2, waits 542, 1083 and 1625 s |
 | `mun-station-kerbin-station` (made up), route | the same | launches 241003.9, 379471.5, 517939.0, coasts 290, 580 and 871 s longer, burns 4 to 12 m/s |
@@ -404,4 +404,4 @@ flight (`mun-station-mun-base-and-back`, `kerbin-station-kerbin-base-and-back`),
 **Not built.** A station round the planet between two visits to the moon, and one on the way to
 the moon. From a station round the moon to its planet and back to it, and between two stations round
 one moon with a landing in between. A base on a moon whose ground turns by itself after the station (Minmus).
-The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.
+The recorded dock of the Mun route was up to 1.2 km off until 2026-12-25: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.

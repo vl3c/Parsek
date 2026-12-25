@@ -62,7 +62,7 @@ namespace Parsek
                 return false;
             return plan.IsReanchored
                 ? LoopStationAnchor.TryInterpolateRelativeOffset(
-                    plan.ReanchoredFrames, plan.DockUT, out offset, out rotation)
+                    plan.BesideFrames ?? plan.ReanchoredFrames, plan.DockUT, out offset, out rotation)
                 : LoopStationAnchor.TryInterpolateRunOffset(
                     carrier?.TrackSections, plan.SectionIndex, plan.RunLastSectionIndex, plan.DockUT,
                     out offset, out rotation);
@@ -83,7 +83,8 @@ namespace Parsek
                 SectionIndex = plan.SectionIndex,
                 LastSectionIndex = plan.RunLastSectionIndex,
                 DockUT = plan.DockUT,
-                ReanchoredFrames = plan.ReanchoredFrames,
+                ReanchoredFrames = plan.BesideFrames ?? plan.ReanchoredFrames,
+                IsTurnedRound = plan.IsTurnedRound,
             };
     }
 }

@@ -4,6 +4,8 @@
 
 Flights at e1794d4bf, 2026-12-24: **LSD-14 green** (2026-12-24_2322, 281 s: the hold in a round trip) and **IR-17 green** (2026-12-24_2326, 200 s: two deliveries with the ship held on the port). **LSD-1 red by its new map check alone** (2026-12-24_2330): the dock (2.94 m) and the hold were right. The check wanted no ghost map vessel after the dock; the docked ship keeps one with its icon hidden, and the flight's probe, left in its own orbit, keeps its icon (`DockedHoldTests.Lane_Lsd1_TheMapKeepsOnlyTheProbeLeftInOrbit`). Corrected, and **green** at 9752f671f (2026-12-25_0004, 292 s).
 
+**Older flights come in to the live station (2026-12-25, point 6 of the todo).** Five lanes changed with it, all dry-checked, flights owed: LSD-13, LSD-15 and LSD-19 now want a live approach, a dock under 10 m and (LSD-13) the ship held on the port, where they took the timing alone before; IR-5 and IR-18 have new times, since the Mun route now comes in beside its station (docks 87715966.41, 87805824.82 and, on every eighth run, 88397607.48). LP-8's comments follow IR-5. IR-16 keeps its times and now ends on the port of its Duna station.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | LSD-24-looped-ship-docked-and-leaving | operator by the calibration discipline (stock-minimal, `minmus-station-recorded`; tag `flown`) | **GREEN 2026-12-24_2359 at 9752f671f** (274 s; todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH). The looped flight to the station round Minmus, watched from it: `docked hold start` at 2.97 m from the port, held 40 s, `docked hold end`, `station leave turned round: ... stretch=279579.93..279595.09` and `station leave drawn beside the live station`. | D14 minmus, sandbox, scene-flight |

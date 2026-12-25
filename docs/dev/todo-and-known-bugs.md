@@ -498,7 +498,15 @@ Not this bug, checked 2026-12-24: the 0.026 spheres at Pol are the test bodies (
 
 Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
-## LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH: a ship the player keeps flying is recorded on its own path when it leaves a station, and the station relative to it [FILED 2026-12-24 from the owner's answer of 12-24 11:17; recorder, loops and supply routes, medium; points 1 to 3 FIXED 2026-12-24, points 4 and 5 OPEN]
+## TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK: an older flight comes in to a station of a later stop in its last seconds alone [FILED 2026-12-25 from the review of LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH point 6, by reading; loops and supply routes, low; OPEN]
+
+- Only the first dock's approach gets an aimed coast or the way along the station's orbit (`MissionLoopUnitBuilder.AddLaterApproach` gives neither). At a later dock of a flight recorded the old way round, a station that is some km from its recorded place is reached in the last 8 to 28 s. No recorded flight shows it: at the second docks of the fixtures the ship comes in to 1 to 4 m.
+- The same where the docking recording starts at the approach, so that there is no coast to aim (`minmus-station-recorded` closes its last kilometre in 20 s).
+- Also by reading: a flight that lands on a moon and docks in orbit round it turns its aim by where the moon runs ahead of its mean place (`MoonMeeting.TurnRadians`), and the path there is drawn without that. Nothing at the Mun; up to some 400 m at Minmus, whose orbit is tilted.
+
+---
+
+## LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH: a ship the player keeps flying is recorded on its own path when it leaves a station, and the station relative to it [FILED 2026-12-24 from the owner's answer of 12-24 11:17; recorder, loops and supply routes, medium; points 1 to 3 FIXED 2026-12-24, point 6 2026-12-25, points 4 and 5 OPEN]
 
 - What the player sees: a loop or route ship comes in beside the real station, but leaves on its recorded path, off by whatever the real station is off (up to some km).
 - Cause: inside one flight a recording may be stored relative only to one with a lower `TreeOrder` (`AnchorDetector.IsRecordingAnchorDAGOrderEligible`), and an undock added the half the player kept first (`ParsekFlightSplitBrancher.CreateSplitBranch`). So it was right only when the player stayed with the station. Wrong in `bdock-relative-recorded`, `duna-two-stations-recorded` (leaving Station II) and `minmus-station-recorded`.
@@ -511,9 +519,15 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
   - Log: `[StationApproach] station leave turned round:` or `station leave drawn as recorded: ... reason=` when a recording is first drawn, `[StationApproach] station leave drawn beside the live station:` while it is.
   - Flown green: LSD-24 (`minmus-station-recorded`), LSD-1, LSD-14 and IR-17 (2026-12-24 and 25). To fly from `main`: LSD-2, LSD-7, LSD-10, LSD-13, LSD-18, FFL-1. The routes of these flights end at their last dock; the loops of `bdock-relative-recorded` (LSD-1, whose flight ends a second after the undock) and `minmus-station-recorded` show it.
 - ~~(3) Docked~~: fixed. From the dock to the undock the docking recording's own ghost stands on the real station at its last recorded offset, engines off, for loops and routes alike; the merged ghost stays hidden. `Missions/StationDockedHoldBuilder.cs` says how long (over every piece the ship is docked in) and which recording is the ship afterwards, `Ghost/GhostPlaybackEngine.StationDockedHold.cs` holds it and hands over, also the watch. Design: `parsek-ghost-trajectory-rendering-design.md` 7.10.1, "Docked". Tests: `LoopRules/DockedHoldTests`, `StationApproachPlanTests.DockedHold.cs`. Not flown yet. What is left:
-  - Flights from before 12-11 have no place beside the station (timing only): the ship is still gone while docked, and the log says so once per launch.
+  - A flight with no place beside the station at all (timing only): the ship is still gone while docked, and the log says so once per launch. Older flights that hold the station relative to the ship are turned round and stand on the port too (point 6).
   - Not on the map, in the Tracking Station or at the Space Center: the real station has its own icon there.
   - A loop launch that runs late skips its last seconds at the dock and so jumps onto the port (5 km in `kerbin-ground-station-stretched`, 1.2 km and 250 m in two more made-up flights); before, it vanished that far out. The clock's part is step 2 of the loop plan.
+- ~~(6) Coming in, flights already recorded~~: FIXED 2026-12-25 on replay, the recordings never change. A flight whose station belongs to its own tree, recorded before the station joined the tree first, holds the ship on its own path and the station relative to it for the last seconds before the dock (7.8 s in `depot-route-ground-stop-derived`, 28 s in `interbody-route-recorded`). `Missions/StationApproachInversion.cs` turns those samples round, and the plan becomes `LiveApproach` (`IsTurnedRound`): the ship's own path goes over to them, and it docks and stands on the port. The samples are few, so what comes before must already lead there:
+  - round the planet it launches from: the aimed coast (`StationApproachCoast`), as for any other flight;
+  - round a moon: the launch aimed at the moon kept the moon's coasts alone, so the ship slid 7 km sideways in its last 20 s at the Mun. `AimedApproach.After` flies the aim at the moon first and the aim at the station after it;
+  - round another planet, or on a schedule that changes the laps of every launch: guided along the station's orbit (`StationApproachGuide`), then led onto the turned samples (`LoopStationAnchor.TryResolveAlongOrbit`). At Duna it slid 6 to 9 km in 20 s before.
+  - Tests: `StationApproachInversionTests` runs seven loops and routes to three docks each and holds the distance to the station and the speed of the way in. Log: `station approach plan: mode=LiveApproach ... reanchoredFrom=station recording ... turned round from ...`, or `approach drawn as recorded: ... reason=`. Lanes re-timed or re-pinned, flights owed: LSD-13, LSD-15, LSD-19, IR-5, IR-18.
+  - Left as it is: `minmus-station-recorded` closes its last kilometre in 20 s, because its docking recording starts 1.9 s before the approach and so has no coast to aim.
 - (4) A station with neither crew nor a command part gets no recording of its own at the undock (`ParsekFlight.ShouldRecordAsOwnBranch`), so there is nothing in the flight to record the leaving ship against, and it stays on its own path.
 - (5) Not seen, by reading: a mission trimmed so that it starts at the undock has two members with the same start, and `MissionLoopUnitBuilder` then takes the one with the lower committed index as the owner, whose orbits the parking-lap correction reads. That can be the station (it could be before too, when the player stayed with it).
 
@@ -698,11 +712,11 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING: a looped ship docks up to 1.2 km beside its Mun station [FILED 2026-12-24; loops and routes, low]
+## ~~MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING~~: a looped ship docks up to 1.2 km beside its Mun station [FILED 2026-12-24, FIXED 2026-12-25 (1.0.6), IR-5 and IR-18 owe a flight; loops and routes, low]
 
 - Seen in the computed flights of `interbody-route-recorded` (tree `02382fcd`): the ship arrives on time to a second, and at the dock its ghost is 1.16 km from the real station.
 - Cause: the flight is recorded the old way round, the station relative to the ship, so there is no approach to draw beside the real station (`StationApproachMode.TimingOnly`). The path is turned rigidly, and the real station is not exactly where the recording left it.
-- Goes away when old recordings are turned round on playback (the second half of PR 3668's work); the approach is then drawn relative to the station. Rows `OldApproach` of `SituationMatrixTests` and `ReplayProbeTests` hold the gap until then.
+- Fix: the approach is turned round on replay and the last orbits round the Mun are aimed at the station (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, point 6). The ship closes in from about 100 m and docks 3.1 m from the station's centre, as recorded. The Mun route's docks moved to 87715966.41 and 87805824.82.
 
 ---
 
