@@ -40,7 +40,7 @@ namespace Parsek
 
         // The most laps of the moon a ship waits docked for that. Each pass of the moon's path is a new chance: the coast to
         // the moon can be aimed for a little earlier or later than the pass itself.
-        private const int MostLapsForAPlace = 20;
+        internal const int MostLapsForAPlace = 20;
 
         private OrbitWaitArrivalAim(IWaitedFor moon, LowOrbitWait orbit, in BodyRotation planet, string shipRecordingId,
             OrbitSegment? stayOrbit = null, Func<double, double, double> waitAtTheEdge = null,
