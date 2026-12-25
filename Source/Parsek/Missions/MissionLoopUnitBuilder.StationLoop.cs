@@ -40,7 +40,7 @@ namespace Parsek
             refusal = null;
             read = read?.FromFirstStation();
             if (read == null || !read.DestinationFocus.IsSet && !read.ReturnFocus.IsSet
-                || !read.StartFocus.IsSet && !read.StartOnGround && !WaitsForNext(read))
+                || !read.StartFocus.IsSet && !read.StartOnGround && !WaitsForNext(read) && !GoesOnPastTheGround(read))
                 return null;
             refusal = read.Problem != null ? LaunchRefusals.TripNotRead
                 : copiesOverlap ? LaunchRefusals.CopiesOverlap : null;
@@ -60,7 +60,7 @@ namespace Parsek
                 || destination.State != StationLockState.Locked)
                 return false;
             if (trip != null && !trip.StartFocus.IsSet)
-                return StationOverhead.IsGroundLaunchToStation(focused.Constraints, focused.LaunchBodyName, out _);
+                return !GoesOnPastTheGround(trip) && StationOverhead.IsGroundLaunchToStation(focused.Constraints, focused.LaunchBodyName, out _);
             for (int i = 0; i < (focused.Constraints?.Count ?? 0); i++)
                 if (focused.Constraints[i].Kind != ConstraintKind.VesselOrbital)
                     return false;
@@ -231,6 +231,10 @@ namespace Parsek
         /// <summary>Whether <paramref name="trip"/> flies on from its destination to a third station, past no
         /// stop on the ground. Pure.</summary>
         internal static bool WaitsForNext(MissionTrip trip) => trip.WayOnIndex >= 0;
+
+        // From the ground to one station and past a base to another: only a launch timed to a moon between them meets both.
+        private static bool GoesOnPastTheGround(MissionTrip trip)
+            => !trip.StartFocus.IsSet && !trip.StartOnGround && !WaitsForNext(trip) && trip.NextStationIndex >= 0;
 
         private static string ReadWaitAtDestination(
             in LaunchPlanRequest request, LapsBesideOtherShips beside, out StationLadderStay stay)
