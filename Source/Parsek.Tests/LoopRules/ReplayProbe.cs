@@ -235,7 +235,7 @@ namespace Parsek.Tests.LoopRules
                     GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting, out docked);
             if (held)
             {
-                unit.Launches.TryGetActiveStationLeftover(live, docked.IsLaterDock, out _, out double leftover);
+                unit.Launches.TryGetActiveStationLeftover(live, docked.LaterDock, out _, out double leftover);
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
                 loopUT = docked.DockUT;
                 return GhostPlaybackLogic.DockedHoldFrame(docked, leftover);
@@ -416,7 +416,7 @@ namespace Parsek.Tests.LoopRules
         private void CarryRound(ref ProbeGhost g, double live, LoopCircling circling, GhostPlaybackState state)
         {
             CelestialBody body = world[circling.Orbit.bodyName];
-            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling.Orbit.bodyName),
+            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling),
                 out GhostPlaybackLogic.TailPlanetTurn turn);
             if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
             {
