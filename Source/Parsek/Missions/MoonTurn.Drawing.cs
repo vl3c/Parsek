@@ -34,6 +34,8 @@ namespace Parsek
             internal List<OrbitSegment> Segments;
             // The aimed coasts alone.
             internal List<OrbitSegment> Coasts;
+            // Where they meet the recorded path at the planet's end.
+            internal List<double> JointUTs;
             // What it draws over the unrecorded holes; null for none.
             internal List<OrbitSegment> Bridges;
             internal IPlaybackTrajectory Inner;
@@ -108,8 +110,8 @@ namespace Parsek
                 surface.Trajectory = new ReaimedPieceTrajectory(recorded, new OrbitArrivalTurn.TurnedPieceSurface
                 {
                     Segments = surface.Segments,
-                    Sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, planetBody),
-                    Points = AimedCoast.Replace(recorded.Points, surface.Coasts, planetBody),
+                    Sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, planetBody, surface.JointUTs),
+                    Points = AimedCoast.Replace(recorded.Points, surface.Coasts, planetBody, surface.JointUTs),
                 }, 0.0, null) { CoastBridges = surface.Bridges };
             }
             return surface.Trajectory;
@@ -136,6 +138,7 @@ namespace Parsek
                 if (written)
                 {
                     surface.Coasts = coasts;
+                    surface.JointUTs = drawn.Bends.ConvertAll(b => bends.All[b].JointUT);
                     // A hole is drawn on its conic, which is in the list too, for the map.
                     surface.Segments = TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
                         UnrecordedCoastBridge.MergeForPlayback(recorded, drawn.Bridges), coasts, drawn.StartUT, drawn.EndUT));
