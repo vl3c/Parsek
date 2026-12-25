@@ -16,10 +16,12 @@ tier = "operator"
 # panels, jettisons, control surfaces) and no stowed one. Each case photographs the part
 # beside three ghosts: the one the recorded part events pose, the one built from the
 # deployed snapshot, and the stowed reference. Owner ruling R2: states run at the base skin
-# only.
+# only. Firespitter's moving wing, air brake and tilting engines are cases of the `module-pose`
+# family since 2026-12-24 (design D.13): seven more than the flight below planned, plus one for
+# each Airplane Plus part that carries one of their modules. PP-71 answers for them alone.
 # WHAT DOES NOT, and prints no line saying so: the packs' own modules (Firespitter's FS*
-# wheels, propellers, wings and switches, Airplane Plus' own light module, Interstellar Fuel
-# Switch), because PartParityStateRules plans stock families only.
+# wheels, propellers and switches, Airplane Plus' own light module, Interstellar Fuel
+# Switch), because PartParityStateRules plans no family for them.
 # The closing PartPacks batch checks those, one ghost of every loaded part that carries one.
 #
 # SIZING. About 215 parts have such a module; at 2.2 to 4 s per case that is 8 to 15
