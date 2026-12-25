@@ -1500,7 +1500,8 @@ namespace Parsek.Tests
                 AddCrossBodyTerminalTree("t-kx", "kx-mun");
 
                 var set = GhostMapPresence.BuildStartupTrackingStationLoopUnits(
-                    RecordingStore.CommittedRecordings);
+                    RecordingStore.CommittedRecordings, out var waitingOwners);
+                Assert.Null(waitingOwners);
 
                 Assert.Same(
                     GhostPlaybackLogic.LoopUnitSet.Empty.WithStandaloneLoopSource(RecordingStore.CommittedRecordings),
@@ -1532,7 +1533,8 @@ namespace Parsek.Tests
                 MissionStore.SetLoopEnabled(mission, true, 100.0);
 
                 var set = GhostMapPresence.BuildStartupTrackingStationLoopUnits(
-                    RecordingStore.CommittedRecordings);
+                    RecordingStore.CommittedRecordings, out var waitingOwners);
+                Assert.Null(waitingOwners);
 
                 Assert.True(set.Count >= 1);
                 Assert.True(set.TryGetUnitForMember(0, out _));

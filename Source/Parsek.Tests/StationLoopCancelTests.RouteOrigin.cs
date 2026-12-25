@@ -387,17 +387,17 @@ namespace Parsek.Tests
 
             Route route = OriginRoute();
             Mission m = OriginBackingMission(route);
-            StationLockResult read = StationOriginLock.Read(m.KnownTrip, f.Tree, f.Source);
+            StationLockResult read = StationOriginLock.Read(m.KnownTrip, f.Tree, null, f.Source);
             Assert.Equal(StationLockState.NotMatched, read.State);
             Assert.Equal(StationMeetingOrigin.OriginUndock, read.Candidate.Origin);
             Assert.Equal("u1", read.Candidate.BranchPointId);
             Assert.True(read.HaveMeeting);
             Assert.Equal(OriginName, read.StationName);
 
-            Assert.Equal(StationLockState.NotEvaluated, StationOriginLock.Read(m.KnownTrip, f.Tree, null).State);
+            Assert.Equal(StationLockState.NotEvaluated, StationOriginLock.Read(m.KnownTrip, f.Tree, null, null).State);
 
             m.KnownTrip.StartUndockUT = OriginUndockUT + 5.0;
-            StationLockResult none = StationOriginLock.Read(m.KnownTrip, f.Tree, f.Source);
+            StationLockResult none = StationOriginLock.Read(m.KnownTrip, f.Tree, null, f.Source);
             Assert.Equal(StationLockState.NoMeetingPoint, none.State);
             Assert.False(none.LiveRead);
             StationLoopCancel.ObserveRouteBackingOrigin(m, none, f.Committed);

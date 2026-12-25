@@ -207,7 +207,12 @@ namespace Parsek.Logistics
             if (route == null || probe == null) return DeliveryPlan.Empty();
             if (route.Stops == null || stopIndex < 0 || stopIndex >= route.Stops.Count)
                 return DeliveryPlan.Empty();
-            RouteStop stop = route.Stops[stopIndex];
+            return PrepareDelivery(route.Stops[stopIndex], probe, aboard);
+        }
+
+        private static DeliveryPlan PrepareDelivery(
+            RouteStop stop, IDeliveryCapacityProbe probe, Func<string, bool, double> aboard)
+        {
             if (stop == null) return DeliveryPlan.Empty();
 
             // Build resource plan
@@ -296,6 +301,16 @@ namespace Parsek.Logistics
             bool isPartial = anyResourcePartial || anyInventoryPartial;
             bool isZero = !anyResourceDelivered && !anyInventoryDelivered;
             return new DeliveryPlan(resources, inventory, isPartial, isZero);
+        }
+
+        /// <summary>
+        /// Takes the slots, volume and mass <paramref name="parts"/> will need off what
+        /// <paramref name="probe"/> reports from now on: stored parts another ship brings there first.
+        /// </summary>
+        internal static void ClaimRoomForParts(List<InventoryPayloadItem> parts, IDeliveryCapacityProbe probe)
+        {
+            if (parts != null && parts.Count > 0)
+                PrepareDelivery(new RouteStop { InventoryDeliveryManifest = parts }, probe, null);
         }
 
         /// <summary>The units <paramref name="plan"/> places, per stored-part identity hash.</summary>

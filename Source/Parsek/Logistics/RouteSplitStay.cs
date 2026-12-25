@@ -102,6 +102,80 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The start-docked origin BIND (P12) at the undock that ends <paramref name="undocked"/>:
+        /// reduces the two post-split snapshots to part-pid sets and hands the decision to
+        /// <see cref="RouteProofCapture.TryBindStartDockedOriginAtUndock"/>, which owns the binding
+        /// rule, the guid gate, the manifest re-scoping and the pickup validation.
+        ///
+        /// <para>The FIRST side is the half that keeps the recorded vessel (the focused vessel, or
+        /// the vessel nobody flies whose recording goes on). It is only a proxy for "which half the
+        /// run is flying" and it is wrong whenever the merge made the PARTNER dominant (a rover
+        /// that took fuel off another while KSP kept the other's vessel), so
+        /// <see cref="RouteProofCapture.ResolveTransportHalfAtUndock"/> picks the transport from
+        /// the run's ACTIONS with that side as the last resort.</para>
+        /// </summary>
+        internal static bool TryBindStartDockedOrigin(
+            RecordingTree tree, Recording undocked, double undockUT,
+            uint firstLivePid, string firstLiveGuid, ConfigNode firstSnapshot,
+            uint otherLivePid, string otherLiveGuid, ConfigNode otherSnapshot,
+            string logTag)
+        {
+            RouteOriginProof proof = undocked?.RouteOriginProof;
+            if (proof == null)
+                return false;
+
+            List<uint> firstPids = VesselSnapshotOps.CollectPartPersistentIds(firstSnapshot);
+            List<uint> otherPids = VesselSnapshotOps.CollectPartPersistentIds(otherSnapshot);
+
+            // THE PREVIOUS RECORDING OF THIS VESSEL
+            // (ROUTE-ORIGIN-PROOF-PICKUP-PREDATING-THE-RECORDING). This recording opened
+            // already docked, so it cannot have witnessed the load that put the cargo aboard
+            // - but the recording BEFORE it can, and its connection windows are persisted.
+            // The traversal is live because only here are the tree and its branch points in
+            // hand; the DECISION is the pure ClassifyPredecessorPickup, which sees only the
+            // window list. The walk is guid-gated and never leaves the tree; see
+            // docs/dev/research/pickup-predating-the-recording.md.
+            bool havePredecessor = RouteProofCapture.TryResolveOriginProofPredecessor(
+                tree, undocked, out Recording predecessorRec, out string predecessorReason);
+            ParsekLog.Verbose(logTag,
+                $"RouteOriginProof predecessor walk: recording={undocked.RecordingId ?? "<none>"} " +
+                $"resolved={(havePredecessor ? "1" : "0")} reason={predecessorReason} " +
+                $"predecessor={(havePredecessor ? predecessorRec.RecordingId : "<none>")} " +
+                $"predecessorWindows={(havePredecessor ? (predecessorRec.RouteConnectionWindows?.Count ?? 0) : 0)}");
+
+            bool bound = RouteProofCapture.TryBindStartDockedOriginAtUndock(
+                proof,
+                firstPids,
+                otherPids,
+                firstSnapshot,
+                undocked.VesselSnapshot,
+                otherLivePid,
+                otherLiveGuid,
+                undocked.VesselPersistentId,
+                undocked.RecordedVesselGuid,
+                undockUT,
+                undocked.RecordingId,
+                backgroundSideSnapshot: otherSnapshot,
+                recordingConnectionWindows: WindowsOfStay(tree, undocked, undockUT),
+                activeSideLiveVesselPid: firstLivePid,
+                activeSideLiveVesselGuid: firstLiveGuid,
+                predecessorConnectionWindows: havePredecessor ? predecessorRec.RouteConnectionWindows : null,
+                recordingStartUT: undocked.StartUT,
+                predecessorContext: havePredecessor ? predecessorRec.RecordingId : null);
+
+            if (bound)
+                undocked.MarkFilesDirty();
+
+            ParsekLog.Verbose(logTag,
+                $"RouteOriginProof bind attempt: parent={undocked.RecordingId ?? "<none>"} " +
+                $"bound={(bound ? "1" : "0")} bindState={proof.StartDockedOriginBindState} " +
+                $"activePid={firstLivePid.ToString(CultureInfo.InvariantCulture)} " +
+                $"backgroundPid={otherLivePid.ToString(CultureInfo.InvariantCulture)} " +
+                $"activeParts={firstPids?.Count ?? 0} backgroundParts={otherPids?.Count ?? 0}");
+            return bound;
+        }
+
+        /// <summary>
         /// The windows that witnessed the dock of the pair the undock of <paramref name="undocked"/>
         /// parts: the recording's own, else the ones of the nearest earlier leg of the stay that were
         /// open until this undock. Null when none. The start-docked origin bind reads them, because

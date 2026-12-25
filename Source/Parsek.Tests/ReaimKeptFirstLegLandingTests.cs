@@ -69,9 +69,14 @@ namespace Parsek.Tests
                 arrive = drawn.First(s => s.bodyName == target.bodyName);
             Assert.Equal(entryUT, arrive.startUT, 3);
             g.LaunchEdge = Math.Max(g.LaunchEdge, (At(legs[0], sun, exitUT)
-                - launch.orbit.getRelativePositionAtUT(exitUT + shift) - At(escape, launch, exitUT)).magnitude);
+                - launch.orbit.getRelativePositionAtUT(exitUT + shift + plan.KeptLeg.LeftOutAfter(exitUT)) - At(escape, launch, exitUT)).magnitude);
             for (int i = 1; i < legs.Count; i++)
-                g.Joins = Math.Max(g.Joins, (At(legs[i - 1], sun, legs[i].startUT) - At(legs[i], sun, legs[i].startUT)).magnitude);
+            {
+                // The two pieces of an orbit with turns left out meet at one live instant, not one recorded.
+                double stays = legs[i - 1].aimedClockSeconds != 0.0 && legs[i].aimedClockSeconds != 0.0
+                    ? legs[i].aimedClockSeconds - legs[i - 1].aimedClockSeconds : 0.0;
+                g.Joins = Math.Max(g.Joins, (At(legs[i - 1], sun, legs[i].startUT + stays) - At(legs[i], sun, legs[i].startUT)).magnitude);
+            }
             Vector3d end = At(legs.Last(), sun, entryUT + later) - target.orbit.getRelativePositionAtUT(entryUT + later + shift);
             double step = (end - At(arrive, target, entryUT)).magnitude;
             g.TargetEdge = Math.Max(g.TargetEdge, step);
@@ -102,7 +107,8 @@ namespace Parsek.Tests
                 Measure(stock, drawn, plan, shift, ref g, u.Unit.ArrivalTurnSource?.ArrivesLaterSeconds(w) ?? 0.0);
                 foreach (double ut in new[] { plan.KeptLeg.ExitUT + 1.0, plan.KeptLeg.BurnUT + 1.0, plan.RecordedArrivalUT - 2.0 })
                 {
-                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u.Unit, ut + shift, out double at, out long cycle));
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(
+                        u.Unit, ut + shift + plan.KeptLeg.LeftOutAfter(ut), out double at, out long cycle));
                     Assert.Equal(w, cycle); Assert.InRange(at - ut, -0.05, 0.05);
                 }
             }
@@ -150,7 +156,7 @@ namespace Parsek.Tests
                 string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='" + fixture + "' "));
                 output.WriteLine(built);
                 Assert.Contains(" loop=aimed reason=none ", built);
-                Assert.EndsWith(" arrival=" + why + " launch=early refusedLaunches=0/11", built);
+                Assert.EndsWith(" arrival=" + why + " launch=hour refusedLaunches=0/11", built);
                 Assert.False(ReaimPlaybackResolver.MayTurnArrival(u.Plan));
                 Assert.Equal(why, u.Plan.LandingTurnDecline);
                 Assert.Equal(windows, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
@@ -232,8 +238,9 @@ namespace Parsek.Tests
         }
 
         // moho2 dropped a stage at Moho that flew off round the Sun again. The landing turns with it and waits
-        // nowhere at Moho's edge, where it stood for up to eight days. The trip waits 5.4 turns round the Sun, flown whole.
-        // catches: a stage that leaves again, back to holding the whole landing at the edge.
+        // nowhere at Moho's edge, where it stood for up to eight days. The trip waited 5.4 turns round the Sun: five are
+        // left out, so it flies every third window and not every eighteenth.
+        // catches: a stage that leaves again, back to holding the whole landing at the edge; a wait flown whole.
         [Fact]
         public void ALandingWhoseStageFliesOffAgain_TurnsAndWaitsNowhere()
         {
@@ -243,7 +250,7 @@ namespace Parsek.Tests
                 Loaded u = ReaimKeptFirstLegTests.Load(Moho2);
                 string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='" + Moho2 + "' "));
                 Assert.EndsWith(" arrival=turned launch=early refusedLaunches=0/11", built);
-                Assert.Equal(18, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
+                Assert.Equal(3, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
                 Gaps g = MeasureAimed(stock, u, out List<double> burns, out List<double> dvs, out _, out List<double> arrives);
                 output.WriteLine(Say(g) + string.Format(IC, " burn {0:F1} dv {1:F0} arrive {2:F1}", burns.Max(), dvs.Max(), arrives.Max()));
                 Assert.True(g.LaunchEdge < 1000.0); Assert.True(g.Joins < 1000.0);
@@ -321,7 +328,7 @@ namespace Parsek.Tests
                 string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='"));
                 output.WriteLine(built);
                 foreach (string l in lines.Where(l => l.Contains("landing turn"))) output.WriteLine(l);
-                Assert.EndsWith(" arrival=turned launch=early refusedLaunches=0/11", built);
+                Assert.EndsWith(" arrival=turned launch=hour refusedLaunches=0/11", built);
                 Assert.True(u.Plan.LandingTurnEligible);
                 var turns = new double[Windows + 1];
                 Gaps g = MeasureAimed(stock, u, out _, out _, out _, out _);

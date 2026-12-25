@@ -160,13 +160,16 @@ namespace Parsek.Reaim
             /// <summary>True for a recording whose samples before the end of a cut parking orbit at the
             /// target the clock shifts back onto their orbit. Null: for none.</summary>
             public Func<Recording, bool> CutIsTakenBackFor;
+            /// <summary>True for a section recorded against the real station the flight docks with, which is
+            /// drawn against that station and not against a recorded orbit. Null: for none.</summary>
+            public Func<TrackSection, bool> IsBesideItsStation;
         }
 
         /// <summary>
         /// Null when the looped landing may be turned, else the FIRST failing reason in this fixed
         /// order: no transfer member; a transfer not about the system root; a solar parking
         /// departure (the parking path keeps today's look); the vessel line (the transfer member
-        /// and its later pieces of the same vessel) not ending Landed or Splashed on the target nor in
+        /// and its later pieces of the same vessel) not ending Landed, Splashed or docked at a base on the target nor in
         /// orbit there after an air pass (<see cref="LineEndsInOrbitAfterAirPass"/>); a
         /// destination station; Drop mode; a loop anchor on any member; no plain single-period
         /// rotation hold of the target's day at the recorded SOI entry; the descent trigger; for the
@@ -427,14 +430,15 @@ namespace Parsek.Reaim
         // holds only body-fixed data over the section, so the anchor-local fallback is placed on a
         // pose the planet carries.
         private static bool RelativeSectionsAreBodyFixed(Recording rider, double arr,
-            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
+            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, Func<TrackSection, bool> placedOtherwise = null)
         {
             if (rider.TrackSections == null)
                 return true;
             for (int t = 0; t < rider.TrackSections.Count; t++)
             {
                 TrackSection sec = rider.TrackSections[t];
-                if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative)
+                if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative
+                    || placedOtherwise?.Invoke(sec) == true)
                     continue;
                 if (!RelativeSectionIsBodyFixed(sec, rider, members, riders))
                     return false;
@@ -581,13 +585,35 @@ namespace Parsek.Reaim
         }
 
         /// <summary>True when the line's last piece (the latest data) ends Landed or Splashed on
-        /// <paramref name="target"/>. Pure.</summary>
+        /// <paramref name="target"/>, or docks there with a base (<see cref="EndsDockedAtABase"/>). Pure.</summary>
         internal static bool LineEndsOnTargetSurface(Recording tm, IReadOnlyList<Recording> pieces, string target)
         {
             Recording last = LastOfLine(tm, pieces);
+            if (last.TerminalStateValue == TerminalState.Docked)
+                return EndsDockedAtABase(last, target);
             if (last.TerminalStateValue != TerminalState.Landed && last.TerminalStateValue != TerminalState.Splashed)
                 return false;
             return string.Equals(EndBodyOf(last), target, StringComparison.Ordinal);
+        }
+
+        // A run that ends at a dock is never Landed. Docked while landed, or while still coming down (the
+        // environments under an orbit) straight onto the port, it met a vessel on the ground: a station in
+        // orbit is met in one of the in-space environments.
+        private static bool EndsDockedAtABase(Recording rec, string target)
+        {
+            if (rec.TrackSections == null || rec.TrackSections.Count == 0)
+                return false;
+            TrackSection end = rec.TrackSections[0];
+            for (int t = 1; t < rec.TrackSections.Count; t++)
+                if (rec.TrackSections[t].endUT >= end.endUT)
+                    end = rec.TrackSections[t];
+            // Coasting after that section, it was back in orbit when it docked.
+            for (int o = 0; rec.OrbitSegments != null && o < rec.OrbitSegments.Count; o++)
+                if (rec.OrbitSegments[o].endUT > end.endUT)
+                    return false;
+            return end.environment != SegmentEnvironment.ExoBallistic
+                && end.environment != SegmentEnvironment.ExoPropulsive
+                && IsRecordedOver(end, target);
         }
 
         // The line's last piece: the latest data.
@@ -658,13 +684,24 @@ namespace Parsek.Reaim
         /// descent trigger uses, so the span clock never clamps a turned hold. Pure.</summary>
         private static bool HasRoomForATargetDay(in LandingEligibilityInputs i)
         {
-            double tLaunch = double.IsNaN(i.LaunchHoldPeriodSeconds) || double.IsInfinity(i.LaunchHoldPeriodSeconds)
+            double launchWait = LaunchWaitSeconds(i);
+            return !double.IsNaN(RoomToWaitSeconds(i))
+                && i.CompressedSpanSeconds + i.TargetRotationPeriodSeconds + launchWait <= i.CadenceSeconds;
+        }
+
+        private static double LaunchWaitSeconds(in LandingEligibilityInputs i)
+            => double.IsNaN(i.LaunchHoldPeriodSeconds) || double.IsInfinity(i.LaunchHoldPeriodSeconds)
                 || i.LaunchHoldPeriodSeconds <= 0.0
                 ? 0.0 : i.LaunchHoldPeriodSeconds;
+
+        /// <summary>How long a launch may wait at the target before the next one needs the ghost; NaN when that cannot be
+        /// read. Pure.</summary>
+        internal static double RoomToWaitSeconds(in LandingEligibilityInputs i)
+        {
             if (double.IsNaN(i.CompressedSpanSeconds) || double.IsNaN(i.CadenceSeconds)
                 || double.IsInfinity(i.CadenceSeconds) || i.CadenceSeconds <= 0.0)
-                return false;
-            return i.CompressedSpanSeconds + i.TargetRotationPeriodSeconds + tLaunch <= i.CadenceSeconds;
+                return double.NaN;
+            return i.CadenceSeconds - i.CompressedSpanSeconds - LaunchWaitSeconds(i);
         }
 
         internal static bool IsMoonOf(string body, string target, Func<string, string> referenceBodyOf)

@@ -30,10 +30,11 @@ tier = "operator"
 #   - the unit build's plan line: `[StationApproach] MissionLoopUnit: ... tree=8c677bba...
 #     station approach plan: mode=TimingOnly station=3620499050 ... dock=8949.27 ...`;
 #   - the carrier's lead stretch starts (`stretch None->Lead ... mode=TimingOnly`);
-#   - the dock line: the ghost is under 15 km from the live station at the dock, as in LSD-19.
-#     It was under 1000 m while the loop waited for the station's recorded place; the turned
-#     flight arrives where the ground is right, and this station's orbit is 15 km higher at one
-#     end than at the other;
+#   - the coast before the dock is aimed at the place the station has at that launch (`coast to
+#     the station: ... aimed from ut=`). The turned flight arrives where the ground is right, and
+#     this station's orbit is 15 km higher at one end than at the other;
+#   - the dock line: the ghost is under 1 km from the live station at the dock (under 15 km
+#     before the coast was aimed);
 #   - the after-dock hide (Verbose, rate limited) of a member after the dock.
 # The leftover, the applied skew, the dock origin word (skewed-clock when the leftover is
 # positive, window-end otherwise) and every number are read from the flight.
@@ -61,7 +62,7 @@ tier = "operator"
 #   8 tier: operator by the calibration discipline until the first green flight.
 #   9 run tools/flight_efficiency.py on the first green flight.
 # =====================================================================================
-description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), timing only: on bdock-recorded in flight, loop tree 2 (whose recorded approach to tree 1's station is all Absolute) and fly one cycle through the dock: the docking ship is drawn on its recorded path at a skewed clock and must be under 15 km from the live station at the dock, then it disappears and the recordings after the dock stay undrawn while the live station exists."
+description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), timing only: on bdock-recorded in flight, loop tree 2 (whose recorded approach to tree 1's station is all Absolute) and fly one cycle through the dock: the docking ship is drawn on its recorded path at a skewed clock and must be under 1 km from the live station at the dock, then it disappears and the recordings after the dock stay undrawn while the live station exists."
 instanceProfile = "stock-minimal"
 tags = ["LSD2", "missions", "loop", "docking", "station", "flown"]
 
@@ -108,7 +109,8 @@ count = { min = 22, max = 22 }
 required = [
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] MissionLoopUnit: mission='[^']*' tree=8c677bba0ec04e558c6ebec4ad8c3c9f station approach plan: mode=TimingOnly station=3620499050 [^\\r\\n]* dock=8949\\.27 ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch None->Lead member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=TimingOnly ",
-  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=TimingOnly origin=(skewed-clock|window-end) dockUT=8949\\.27 [^\\r\\n]* ghostToStation=(?:[0-9]{1,4}|1[0-4][0-9]{3})\\.[0-9]{2}m ",
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=TimingOnly origin=(skewed-clock|window-end) dockUT=8949\\.27 [^\\r\\n]* ghostToStation=[0-9]{1,3}\\.[0-9]{2}m ",
+  "\\[StationApproach\\] coast to the station: rec=[0-9a-f]+ launched [0-9.]+s after the recorded flight, station [0-9]+m from its recorded place: aimed from ut=[0-9.]+ in [1-9][0-9]* coast\\(s\\), [0-9.]+m/s, ",
   "\\[Parsek\\]\\[VERBOSE\\]\\[StationApproach\\] after-dock hide: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ loopUT=[0-9.]+ station pid=3620499050 is live",
   # ABSORBED from LSD-0-station-meeting-reading (lane review 2026-12-22):
   "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] StationMeeting: mission='[^']*' tree=8c677bba0ec04e558c6ebec4ad8c3c9f source=(dock|relative|relative-owner) station=3620499050 [^\\r\\n]* meeting=Kerbin@[0-9.]+ [^\\r\\n]* class=(Match|Moved|Gone|NotAnOrbit|OtherBody) ",

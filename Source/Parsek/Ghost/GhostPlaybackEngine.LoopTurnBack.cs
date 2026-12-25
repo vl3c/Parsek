@@ -72,6 +72,7 @@ namespace Parsek
             coastLeadScopeSeconds = 0.0;
             circlingScope = null;
             shadowSectionsScope = false;
+            dockedHoldScope = null;
             launchCutScopeShiftSeconds = 0.0;
             launchCutScope = null;
 
@@ -103,6 +104,7 @@ namespace Parsek
             coastLeadScopeSeconds = 0.0;
             circlingScope = null;
             shadowSectionsScope = false;
+            dockedHoldScope = null;
             launchCutScopeShiftSeconds = 0.0;
             launchCutScope = null;
         }
@@ -130,7 +132,7 @@ namespace Parsek
         {
             GhostPlaybackLogic.TryGetCirclingOrbit(
                 unit, traj, liveUT, loopUT, out circlingScope, approachLeadSeconds);
-            shadowSectionsScope = GhostPlaybackLogic.HasCircledAwayFromStation(unit, liveUT, loopUT);
+            shadowSectionsScope = GhostPlaybackLogic.DrawsFromOwnSamples(unit, traj, liveUT, loopUT);
             if (primary != null)
             {
                 primary.circling = circlingScope;
@@ -199,6 +201,7 @@ namespace Parsek
             state.coastLeadSeconds = coastLeadScopeSeconds;
             state.circling = circlingScope;
             state.shadowSections = shadowSectionsScope;
+            state.dockedHold = dockedHoldScope;
             if (launchCutScopeShiftSeconds != 0.0)
                 state.bodyFixedShiftSeconds = launchCutScopeShiftSeconds;
             state.launchCut = launchCutScope;

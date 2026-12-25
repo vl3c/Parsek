@@ -26,7 +26,7 @@ namespace Parsek.Tests
 
         private static KeyValuePair<string, double> Ground(string body, double ut) => new KeyValuePair<string, double>(body, ut);
 
-        private List<TourAim> Launches(TourPlan plan, List<OrbitSegment> flown, int count, double stepsPerLap = TourSearch.StepsPerLap)
+        private List<TourAim> Launches(TourPlan plan, List<OrbitSegment> flown, int count, double stepsPerLap = TourGrid.StepsPerLap)
         {
             var search = new TourSearch(plan, bodies, stepsPerLap);
             var found = new List<TourAim>();
@@ -129,6 +129,46 @@ namespace Parsek.Tests
                 Assert.InRange(LargestJump(launch, start, end), 0.0, 20.0);
                 Assert.Equal(aim.AnchorUT[2] + launch.Timing.Cuts.Where(c => c.StartUT > plan.Pieces[2].EntryUT).Sum(c => -c.LengthSeconds)
                     + end - plan.Pieces[2].EntryUT, launch.LaunchUT + launch.Timing.EffectiveSpanSeconds, 2);
+            }
+        }
+
+        // So fast that the ship would leave the Sun for good: aimed anew it is as fast, and leaves with the ground in place at the window after each arrival.
+        [Fact]
+        public void AnOpenPathRoundTheSun_IsFlownAgainAtEveryWindow()
+        {
+            string[] way = { "Kerbin", "Jool" };
+            const double Trip = 9e6;
+            double leaves = Enumerable.Range(0, 300).Select(i => 2e7 + i * 4e4).OrderBy(t => TourForge.Burnt(bodies, way, new[] { t, t + Trip })).First();
+            List<OrbitSegment> flown = TourForge.Fly(bodies, way, new[] { leaves, leaves + Trip });
+            Assert.Contains(flown, s => s.bodyName == "Sun" && s.eccentricity > 1.0);
+            TourPlan plan = Plan(flown, Ground("Kerbin", flown[0].startUT));
+            Assert.True(plan.IsDirect && plan.FliesAnOpenArc);
+            double window = TourGrid.Synodic(bodies.Find("Kerbin").LapSeconds, bodies.Find("Jool").LapSeconds), last = double.NaN;
+            foreach (TourAim aim in Launches(plan, flown, 4))
+            {
+                Assert.True(TourSearch.Fits(aim), aim.CornerDeg + " degrees, " + aim.SpeedMisfit + " m/s");
+                Assert.InRange((aim.AnchorUT[1] - aim.AnchorUT[0]) / plan.Arcs[0].Seconds, 0.8, 1.2);
+                Assert.InRange(double.IsNaN(last) ? window : aim.AnchorUT[0] - last, 0.7 * window, 1.3 * window);
+                last = aim.AnchorUT[0];
+            }
+        }
+
+        // So fast a trip can bring the landing place round at no time of one window: the loop then waits for the next.
+        [Fact]
+        public void AWindowWithNoLaunchAtAll_IsNotTheEndOfTheLoop()
+        {
+            string[] way = { "Kerbin", "Moho" };
+            const double Trip = 5.3e5;
+            double window = TourGrid.Synodic(bodies.Find("Kerbin").LapSeconds, bodies.Find("Moho").LapSeconds);
+            double leaves = Enumerable.Range(0, 1000).Select(i => 2e7 + i * window / 1000).OrderBy(t => TourForge.Burnt(bodies, way, new[] { t, t + Trip })).First();
+            List<OrbitSegment> flown = TourForge.Fly(bodies, way, new[] { leaves, leaves + Trip });
+            double end = flown[flown.Count - 1].endUT;
+            var search = new TourSearch(Plan(flown, Ground("Moho", end)), bodies);
+            foreach (double windows in new[] { 2.31, 2.52, 2.73 })
+            {
+                double from = end + windows * window;
+                TourAim aim = search.Next(from, search.WaitSeconds(Year));
+                Assert.InRange(aim?.AnchorUT[0] ?? double.NaN, from, from + 3.0 * window);
             }
         }
 
@@ -341,7 +381,8 @@ namespace Parsek.Tests
         {
             List<OrbitSegment> flown = TourForge.Fly(bodies, new[] { "Kerbin", "Eeloo" }, new[] { leave * Day, (leave + 1110.48) * Day });
             TourPlan plan = Plan(flown);
-            var search = new TourSearch(plan, bodies);
+            // The examples are long waits, which the flown time would not allow.
+            var search = new TourSearch(plan, bodies, shares: TourSearch.AnyTime);
             TourAim aim = search.Next(from * Day, search.WaitSeconds(Year));
             TourLaunch launch = TourLaunch.Build(plan, aim, bodies);
             Assert.NotEqual(Vector3d.zero, aim.Hinge[0]);
@@ -372,6 +413,37 @@ namespace Parsek.Tests
                 Assert.InRange(aim.AnchorUT[0] - best, after * Day, (after + 2.0) * Day);
                 Assert.InRange(search.Aimer.GroundLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0]), -1e-3, 1e-3);
             }
+        }
+
+        // Ground touched after the laps holds the time the ship leaves; a day more for it is whole laps more, too.
+        [Fact]
+        public void LapsBeforeTheGround_AreWhole_AlsoWhenTheGroundComesRightTooEarly()
+        {
+            List<OrbitSegment> flown = TourForge.EveThenDuna(bodies);
+            int enters = flown.FindIndex(x => x.bodyName == "Eve");
+            double at = flown[enters + 1].startUT, length = 3.3 * ReaimLoiterCompressor.OrbitalPeriod(4e7, bodies.Find("Eve").Mu);
+            for (int i = enters + 1; i < flown.Count; i++)
+            {
+                OrbitSegment later = flown[i];
+                later.startUT += length;
+                later.endUT += length;
+                later.epoch += length;
+                flown[i] = later;
+            }
+            flown.Insert(enters + 1, new OrbitSegment { bodyName = "Eve", semiMajorAxis = 4e7, eccentricity = 0.05, startUT = at, endUT = at + length, epoch = at });
+            TourPlan plan = TourPlan.Read(flown, new[] { Ground("Kerbin", flown[0].startUT), Ground("Eve", at + length + 100.0) }, bodies,
+                flown[0].startUT, flown[flown.Count - 1].endUT, out string reason, null, null, (from, until, standing) => true);
+            Assert.Null(reason);
+            var search = new TourSearch(plan, bodies);
+            int least = 0;
+            foreach (int n in new[] { 0, 2, 8 })
+            {
+                TourAim aim = search.Next(2e7 + n * 2.3e8, search.WaitSeconds(Year));
+                double laps = (aim.AnchorUT[2] - aim.AnchorUT[1] - plan.RecordedGap(1)) / plan.Arcs[1].Stay.LapSeconds;
+                least += laps < 0.0 ? 1 : 0;
+                Assert.True(Math.Abs(laps - Math.Round(laps)) < 1e-4, n + ": " + laps + " laps more");
+            }
+            Assert.Equal(1, least);
         }
 
         [Fact]
@@ -429,13 +501,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheYearsToWait_AreTwenty_AndThirtyForAPlanetAsSlowAsEeloo()
+        public void TheYearsToWait_AreTwenty_AndThirtyBetweenPlanetsThatSeldomLineUp()
         {
             TourPlan duna = Plan(TourForge.StraightToDuna(bodies));
             Assert.Equal(20.0 * Year, new TourSearch(duna, bodies).WaitSeconds(Year));
             TourPlan eeloo = Plan(TourForge.Fly(bodies, new[] { "Kerbin", "Eve", "Eeloo" },
                 new[] { 16326.54 * Day, 16431.15 * Day, 17577.38 * Day }));
-            Assert.Equal(30.0 * Year, new TourSearch(eeloo, bodies).WaitSeconds(Year));
+            Assert.Equal(20.0 * Year, new TourSearch(eeloo, bodies).WaitSeconds(Year));
+            TourPlan overJool = Plan(TourForge.Fly(bodies, new[] { "Kerbin", "Jool", "Eeloo" }, new[] { 500.0 * Day, 1700.0 * Day, 5200.0 * Day }));
+            Assert.Equal(30.0 * Year, new TourSearch(overJool, bodies).WaitSeconds(Year));
         }
     }
 }

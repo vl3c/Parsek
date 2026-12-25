@@ -56,7 +56,7 @@ namespace Parsek
             IPlaybackTrajectory traj, OrbitSegment segment, double replayOffsetSeconds,
             LoopTurnBack turnBack = default(LoopTurnBack))
         {
-            LoopTurnBack line = turnBack.For(segment.startUT);
+            LoopTurnBack line = turnBack.For(segment);
             replayOffsetSeconds += line.ReplayOffsetSeconds - turnBack.ReplayOffsetSeconds;
             turnBack = line;
             if (!LoopTurnBack.IsUsableOffset(replayOffsetSeconds) || turnBack.ConicsTurned)

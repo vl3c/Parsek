@@ -61,6 +61,10 @@ namespace Parsek.Reaim
                 if (reason == null && ShouldSolveLandingTurn(plan))
                 {
                     landing = DecideLandingWindow(plan, window, null, targetBody, true, shell);
+                    // As between planets: a window that cannot arrive later waits at the edge for its station, without a jump.
+                    bool waitsForTheStation = plan.ArrivalStationPid != 0u;
+                    if (waitsForTheStation && landing.TurnsTheWayIn)
+                        landing = default(LandingAim.Window);
                     string notLater = null;
                     double ownTurnDeg = arrivalTurnDeg;
                     if (landing.ArrivesLater)
@@ -68,7 +72,9 @@ namespace Parsek.Reaim
                         aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
                             targetBody, burnUT, flight, ref shell, ref landing, ref arrivalTurnDeg,
                             out arrivesLaterSeconds, out cornerDeg, out notLater);
-                        if (!aimed)
+                        if (!aimed && waitsForTheStation)
+                            landing = default(LandingAim.Window);
+                        else if (!aimed)
                             landing.TurnTheWayIn(plan.LandingHold, window);
                     }
                     if (landing.TurnsTheWayIn)
@@ -94,11 +100,11 @@ namespace Parsek.Reaim
                     thrustTurnDeg = TrajectoryMath.ComputeQuaternionAngleDegrees(Quaternion.identity, thrustTurn);
                 }
             }
-            if (reason == null && KeptFirstLeg.BendsTooFar(burnTurn, flight.RecordedBurnTurnDeg))
+            if (reason == null && !plan.KeptLeg.EndsWithoutABurn && KeptFirstLeg.BendsTooFar(burnTurn, flight.RecordedBurnTurnDeg))
                 reason = KeptFirstLeg.ReasonBurnTurn;
             if (reason == null)
             {
-                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg);
+                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg, window);
                 if (assembled == null || assembled.Count == 0)
                     reason = KeptFirstLeg.ReasonAssemble;
             }
@@ -159,7 +165,8 @@ namespace Parsek.Reaim
                     out Vector3d exitPos, out Vector3d exitVel, out detail))
                 return false;
             double toLive = liveBurnUT - leg.BurnUT;
-            double exitUT = leg.ExitUT + toLive;
+            // Whole turns are left out of the stay, so this launch passes the edge that much nearer to its burn.
+            double exitUT = leg.ExitUT + toLive + leg.LeftOutAfter(leg.ExitUT);
             Vector3d planetPos = launchBody.orbit.getRelativePositionAtUT(exitUT).xzy;
             Vector3d planetVel = launchBody.orbit.getOrbitalVelocityAtUT(exitUT).xzy;
             if (!TryKeptLegTurn(
@@ -181,8 +188,8 @@ namespace Parsek.Reaim
                         return false;
                     vel += OrbitArrivalTurn.RotateAboutPole(kickAfter - kickBefore, psi);
                 }
-                orbits[i] = StockConic(pos, vel, sun, at + toLive);
-                double until = leg.Orbits[i].endUT + toLive;
+                orbits[i] = StockConic(pos, vel, sun, at + toLive + leg.LeftOutAfter(at));
+                double until = leg.Orbits[i].endUT + toLive + leg.LeftOutAfter(leg.Orbits[i].endUT);
                 pos = orbits[i].getRelativePositionAtUT(until).xzy;
                 vel = orbits[i].getOrbitalVelocityAtUT(until).xzy;
             }
@@ -247,25 +254,21 @@ namespace Parsek.Reaim
                 memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT));
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
-                toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg);
+                toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg,
+                arrivalAxis: ArrivalAxisInSpace(plan, targetBody), latestFoldSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT, mayLeave: plan.MayLeaveTheSun);
         }
 
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc
         // (or two), the arrival turned to meet it, or as recorded when it may not turn.
         private static List<OrbitSegment> AssembleKeptLeg(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
-            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg)
+            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg, long window)
         {
             double shift = plan.KeptLeg.BurnUT - liveBurnUT;
             var kept = new List<OrbitSegment>(flight.Orbits.Length);
             for (int i = 0; i < flight.Orbits.Length; i++)
-            {
-                OrbitSegment s = AsRecorded(ReaimSegmentAssembler.ShiftInTime(
-                    ReaimOrbitSegmentConverter.ToSegment(flight.Orbits[i], plan.CommonAncestor), shift), plan.KeptLeg.Orbits[i]);
-                s.startUT = plan.KeptLeg.Orbits[i].startUT;
-                s.endUT = plan.KeptLeg.Orbits[i].endUT;
-                kept.Add(s);
-            }
+                AddKeptOrbit(kept, plan.KeptLeg, i,
+                    ReaimOrbitSegmentConverter.ToSegment(flight.Orbits[i], plan.CommonAncestor), flight.Orbits[i].period, shift);
             OrbitSegment? secondArc = SecondArcSegment(shell, plan.CommonAncestor, shift);
             if (secondArc.HasValue)
                 secondArc = AsRecorded(secondArc.Value, plan.HeliocentricLeg);
@@ -275,8 +278,37 @@ namespace Parsek.Reaim
                     ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
                 plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
                 secondArc, shell.Shell.FoldUT + shift,
-                keptFirstLeg: kept);
+                keptFirstLeg: kept, window: window);
         }
+
+        // One orbit of the first leg in recorded time. The loop clock jumps over its whole turns, and those are
+        // turns of the RECORDED orbit: a launch from a planet on a stretched orbit leaves with another speed, so its
+        // own orbit takes another time round. The part before the cut and the part after it are then the same path
+        // read on two clocks. Where the two agree (a planet on a round orbit) it stays one piece. They meet where the
+        // cut starts, the last instant flown before it: the map puts the next piece on when the ship passes that end.
+        private static void AddKeptOrbit(
+            List<OrbitSegment> kept, KeptFirstLeg leg, int index, OrbitSegment live, double livePeriod, double shift)
+        {
+            OrbitSegment recorded = leg.Orbits[index];
+            double after = leg.LeftOutAfter(recorded.endUT), cut = leg.LeftOutAfter(recorded.startUT) - after;
+            OrbitSegment last = AsRecorded(ReaimSegmentAssembler.ShiftInTime(live, shift - after), recorded);
+            last.startUT = recorded.startUT;
+            last.endUT = recorded.endUT;
+            if (cut > 0.0 && Math.Abs(cut - Math.Round(cut / livePeriod) * livePeriod) > SameClockSeconds)
+            {
+                OrbitSegment first = AsRecorded(ReaimSegmentAssembler.ShiftInTime(live, shift - after - cut), recorded);
+                first.startUT = recorded.startUT;
+                first.endUT = last.startUT = leg.CutOf(index).StartUT;
+                // Readers that join pieces of one orbit tell the two clocks apart by this.
+                last.aimedClockSeconds = after - shift;
+                first.aimedClockSeconds = after + cut - shift;
+                kept.Add(first);
+            }
+            kept.Add(last);
+        }
+
+        // A thousandth of a second is ten metres of a ship's way round the Sun.
+        private const double SameClockSeconds = 1e-3;
 
         // The attitude is stored against the path, so it stays right on a turned or solved orbit.
         private static OrbitSegment AsRecorded(OrbitSegment drawn, in OrbitSegment recorded)

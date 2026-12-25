@@ -22,6 +22,9 @@ namespace Parsek.Reaim
         /// <summary>No wait: the path round the Sun arrives when the landing place has come round, and the way
         /// in is turned to meet it.</summary>
         ArrivesLater = 5,
+        /// <summary>The ship goes in as its path came, and waits for its moon in the orbit round the planet that
+        /// it flew on the way.</summary>
+        WaitsInOrbit = 6,
     }
 
     /// <summary>
@@ -41,23 +44,6 @@ namespace Parsek.Reaim
         /// owner's (open).</summary>
         internal const double MaxAimExtraMetersPerSecond = 100.0;
 
-        /// <summary>What a trip costs at one end: from (or into) a circular orbit just over the ground of a
-        /// body, given the speed relative to it far away. A flight aimed from a burn round the Sun starts at no
-        /// body (<paramref name="mu"/> or <paramref name="radius"/> not positive): the change of speed itself.</summary>
-        internal static double BurnMetersPerSecond(double vInfinity, double mu, double radius)
-        {
-            if (!(mu > 0.0) || !(radius > 0.0))
-                return vInfinity;
-            return Math.Sqrt(vInfinity * vInfinity + 2.0 * mu / radius) - Math.Sqrt(mu / radius);
-        }
-
-        /// <summary>One end of a trip, for <see cref="BurnMetersPerSecond"/>.</summary>
-        internal struct End
-        {
-            public double Mu;
-            public double Radius;
-        }
-
         /// <summary>
         /// How much more the window's path costs when it arrives <paramref name="laterSeconds"/> later, so
         /// that the landing place has come round by itself: both paths from the ship's start to the target's
@@ -65,7 +51,7 @@ namespace Parsek.Reaim
         /// </summary>
         internal static double ExtraCostOfArrivingLater(
             in OrbitArrivalTurn.ShellInputs i, Func<double, Vector3d> targetVelocityAtUT,
-            double laterSeconds, End launch, End target)
+            double laterSeconds, TripCost.End launch, TripCost.End target)
         {
             if (laterSeconds == 0.0)
                 return 0.0;
@@ -80,15 +66,13 @@ namespace Parsek.Reaim
         }
 
         private static bool TryCost(in OrbitArrivalTurn.ShellInputs i, double tof, Vector3d targetPos,
-            Vector3d targetVel, End launch, End target, out double cost)
+            Vector3d targetVel, TripCost.End launch, TripCost.End target, out double cost)
         {
             cost = double.PositiveInfinity;
-            if (i.Solver == null || !(tof > 0.0)
-                || !i.Solver.Solve(i.Mu, i.R1, targetPos, tof, i.Prograde,
-                    Vector3d.Cross(i.R1, i.LaunchVelocity), out Vector3d v1, out Vector3d v2))
+            if (i.Solver == null || !(tof > 0.0))
                 return false;
-            cost = BurnMetersPerSecond((v1 - i.LaunchVelocity).magnitude, launch.Mu, launch.Radius)
-                + BurnMetersPerSecond((v2 - targetVel).magnitude, target.Mu, target.Radius);
+            cost = TripCost.MetersPerSecond(i.Solver, i.Mu, i.R1, i.LaunchVelocity, targetPos, targetVel, tof,
+                Vector3d.Cross(i.R1, i.LaunchVelocity).normalized, launch, target, i.Prograde);
             return !double.IsNaN(cost) && !double.IsInfinity(cost);
         }
 
@@ -120,7 +104,7 @@ namespace Parsek.Reaim
             /// differently: refused when that wait is another one (it went past a whole day of the target)
             /// and too dear.</summary>
             internal bool TrySettle(double waitSeconds, in OrbitArrivalTurn.ShellInputs inputs,
-                Func<double, Vector3d> targetVelocityAtUT, End launch, End target, out string why)
+                Func<double, Vector3d> targetVelocityAtUT, TripCost.End launch, TripCost.End target, out string why)
             {
                 double cost = ExtraCostOfArrivingLater(inputs, targetVelocityAtUT, waitSeconds, launch, target);
                 why = cost <= MaxAimExtraMetersPerSecond ? null : ReasonTooDear;
@@ -148,7 +132,7 @@ namespace Parsek.Reaim
         /// (not turned: it has none).
         /// </summary>
         internal static Window DecideWindow(in LandingTurnHold.Terms hold, long window, bool met, double metPsiDeg,
-            in OrbitArrivalTurn.ShellInputs inputs, Func<double, Vector3d> targetVelocityAtUT, End launch, End target)
+            in OrbitArrivalTurn.ShellInputs inputs, Func<double, Vector3d> targetVelocityAtUT, TripCost.End launch, TripCost.End target)
         {
             var w = new Window { PsiDeg = double.NaN, WaitSeconds = double.NaN, AimCost = double.NaN };
             if (!hold.Usable)
@@ -169,8 +153,8 @@ namespace Parsek.Reaim
 
         /// <summary>The angle left between the path's direction at the edge and the turned way in, in
         /// degrees; NaN when there is no solved path.</summary>
-        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf)
-            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAboutPole(entryVel, psiDeg), arrivalVinf);
+        internal static double CornerDegrees(Vector3d entryVel, double psiDeg, Vector3d arrivalVinf, Vector3d axis = default(Vector3d))
+            => OrbitDepartureTurn.AngleDeg(OrbitArrivalTurn.RotateAbout(axis, entryVel, psiDeg), arrivalVinf);
 
         /// <summary>The words of <see cref="FormatLine"/>'s <c>way=</c>.</summary>
         internal static string Name(LandingWay way)
@@ -182,6 +166,7 @@ namespace Parsek.Reaim
                 case LandingWay.JumpsFromCentre: return "turned-way-in-centre-leg";
                 case LandingWay.KeepsRecordedPath: return "turned-way-in-recorded-leg";
                 case LandingWay.ArrivesLater: return "arrives-later";
+                case LandingWay.WaitsInOrbit: return "orbit-wait";
                 default: return "edge-wait";
             }
         }

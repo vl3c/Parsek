@@ -191,7 +191,8 @@ namespace Parsek
                 return false;
             }
 
-            loopUT = spanLoopUT;
+            loopUT = IsHeldOnStation(unit, recordingIndex, currentUT, spanLoopUT, inInterCycleTail, out double heldAtUT)
+                ? heldAtUT : spanLoopUT;
             betweenLaunches = inInterCycleTail;
             if (memberHasFall && inInterCycleTail)
             {
@@ -465,7 +466,7 @@ namespace Parsek
             // and the hide of the members after the dock while the live station exists. A unit
             // with no StationApproach plan returns a None frame and leaves the decision alone.
             LoopStationApproachFrame approachFrame = ApplyStationApproachBeforeHide(
-                i, traj, unit, ctx, unitCycle, spanLoopUT, ref decision);
+                i, traj, unit, ctx, unitCycle, ref spanLoopUT, ref decision);
 
             // (3) Not in THIS member's window (the shared clock is outside [StartUT, EndUT]), or in
             // the inter-cycle tail-wait (cadence greater than span): hide / destroy THIS member's ghost.
@@ -502,8 +503,11 @@ namespace Parsek
                     : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
                         unit, ctx.currentUT, spanLoopUT, traj);
             SetCoastLeadScope(state, coastLead);
+            // A docked ship held on the live station's port stands there while the clock waits.
+            if (state != null)
+                state.dockedHold = dockedHoldScope;
             // Between the two parts of a departure burn the ship is carried round the circling orbit.
-            if (!descentMember)
+            if (!descentMember && dockedHoldScope == null)
                 SetCirclingScope(state, traj, unit, ctx.currentUT,
                     approachFrame.IsActive ? approachFrame.PositionUT : spanLoopUT,
                     approachFrame.IsActive ? approachFrame.CoastLeadSeconds : double.NaN);
@@ -578,7 +582,7 @@ namespace Parsek
             {
                 approachFrame.KnobShiftSeconds = bodyFixedShift;
                 bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
-                launchCut = null;
+                launchCut = launchCut?.TurnsAlone;
             }
             if (state != null)
             {
@@ -610,7 +614,7 @@ namespace Parsek
             bool rendered;
             try
             {
-                rendered = RenderInRangeGhost(i, traj, f, renderCtx, suppressVisualFx,
+                rendered = RenderInRangeGhost(i, traj, f, renderCtx, suppressVisualFx || dockedHoldScope != null,
                     hasPointData,
                     allowEarlyDestroyedDebrisCompletion: false,
                     ref state, ref ghostActive);
@@ -621,7 +625,7 @@ namespace Parsek
                     EndStationApproachDraw();
             }
             if (approachDraw)
-                ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, approachFrame, state);
+                ObserveStationApproachAfterRender(i, traj, unit, ctx, spanLoopUT, approachFrame, state, rendered);
             if (rendered)
             {
                 if (state != null)
@@ -636,6 +640,7 @@ namespace Parsek
                     state.launchCut = launchCut;
                     state.startStationPhase = startStation;
                 }
+                ReleaseDockedHoldTo(i, unit);
             }
 
             // (7) BOUNDARY-OVERLAP secondary (docs/dev/plan-launch-boundary-overlap.md 3.1/3.3): when this member
@@ -1547,7 +1552,8 @@ namespace Parsek
                         // could hand off to (or stay on) a member that is not actually rendered.
                         double mStart = unit.MemberStartUT(idx, member.StartUT);
                         double mEnd = unit.MemberEndUT(idx, member.EndUT);
-                        if (!GhostPlaybackLogic.IsLoopUTInMemberWindow(spanLoopUT, mStart, mEnd))
+                        if (!GhostPlaybackLogic.IsLoopUTInMemberWindow(spanLoopUT, mStart, mEnd)
+                            && !IsInDockedHold(unit, idx, currentUT, spanLoopUT))
                             continue;
                         // A member the station approach rule hides (after the dock while the live
                         // station exists, or a docked-early carrier) is not drawn: not live either.
@@ -1579,10 +1585,11 @@ namespace Parsek
                 && trajectories[watchedIndex] != null && !isInInterCycleTail)
             {
                 var w = trajectories[watchedIndex];
-                watchedIsRendering = GhostPlaybackLogic.IsLoopUTInMemberWindow(
+                watchedIsRendering = (GhostPlaybackLogic.IsLoopUTInMemberWindow(
                     spanLoopUT,
                     unit.MemberStartUT(watchedIndex, w.StartUT),
                     unit.MemberEndUT(watchedIndex, w.EndUT))
+                        || IsInDockedHold(unit, watchedIndex, currentUT, spanLoopUT))
                     && !IsUnitMemberHiddenByStationApproach(unit, watchedIndex, currentUT, spanLoopUT);
             }
 
@@ -1758,18 +1765,29 @@ namespace Parsek
             double spanLoopUT, double currentUT, bool isInInterCycleTail, int watchedIndex)
         {
             int[] members = unit.MemberIndices;
+            // The ship leaves the station under a new launch guid, so its own piece is named by the plan.
+            LoopStationApproachPlan held = isInInterCycleTail ? null : unit.StationApproachOf(watchedIndex);
+            if (held != null && held.DockedHoldNextIndex >= 0 && held.DockedHoldNextIndex < trajectories.Count
+                && spanLoopUT >= held.DockedHoldEndUT
+                && IsLiveMember(unit, trajectories, held.DockedHoldNextIndex, spanLoopUT, currentUT))
+                return held.DockedHoldNextIndex;
             if (ResolveWatchedBranchContinuation == null || isInInterCycleTail || members == null
                 || watchedIndex < 0 || Array.IndexOf(members, watchedIndex) < 0)
                 return -1;
 
             return ResolveWatchedBranchContinuation(watchedIndex, idx =>
-                idx >= 0 && idx < trajectories.Count && trajectories[idx] != null
-                && Array.IndexOf(members, idx) >= 0
+                IsLiveMember(unit, trajectories, idx, spanLoopUT, currentUT));
+        }
+
+        private bool IsLiveMember(
+            GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<IPlaybackTrajectory> trajectories, int idx,
+            double spanLoopUT, double currentUT)
+            => idx >= 0 && idx < trajectories.Count && trajectories[idx] != null
+                && Array.IndexOf(unit.MemberIndices, idx) >= 0
                 && GhostPlaybackLogic.IsLoopUTInMemberWindow(
                     spanLoopUT,
                     unit.MemberStartUT(idx, trajectories[idx].StartUT),
                     unit.MemberEndUT(idx, trajectories[idx].EndUT))
-                && !IsUnitMemberHiddenByStationApproach(unit, idx, currentUT, spanLoopUT));
-        }
+                && !IsUnitMemberHiddenByStationApproach(unit, idx, currentUT, spanLoopUT);
     }
 }

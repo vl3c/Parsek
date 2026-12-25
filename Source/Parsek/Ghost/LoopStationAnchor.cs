@@ -127,12 +127,18 @@ namespace Parsek
         internal List<TrajectoryPoint> ReanchoredFrames;
         /// <summary>What the run was recorded against, for the log (re-anchored plans only).</summary>
         internal string ReanchoredFrom;
+        /// <summary>The frames are along the station's own orbit (<see cref="OrbitAxes"/>), not its hull, for a
+        /// recording that has no station beside the ship: <see cref="StationApproachGuide"/>.
+        /// They carry a place and no attitude.</summary>
+        internal bool FramesAlongOrbit;
 
-        /// <summary>The dock the ship's leg on from the timed station ends at (the next station, or
-        /// back at the start station). Its time error is that dock's own
+        /// <summary>Which dock after the timed station's this is: 1 for the one the ship's leg on from there
+        /// ends at (the next station, or back at the start station), 2 and up for those after it, 0 for the
+        /// timed station itself. Its time error is that dock's own
         /// (<see cref="MissionRelaunchSchedule.TryGetLaterStationLeftoverSeconds"/>), and a launch
         /// that does not meet it draws it as recorded.</summary>
-        internal bool IsLaterDock;
+        internal int LaterDock;
+        internal bool IsLaterDock => LaterDock > 0;
 
         /// <summary>The start station of a loop whose launches wait for it: the ship docks there first, or
         /// begins docked there (then no member flies to it, and the plan only hides what is the station's).
@@ -143,6 +149,10 @@ namespace Parsek
         /// run is timed to the recorded one and drawn with recorded ghosts alone. No member is carried onto a
         /// live vessel, none is hidden for one, and the station's own recorded pieces are drawn.</summary>
         internal bool AsRecorded;
+
+        /// <summary>The coasts before the approach, aimed for each launch at the place the station has
+        /// then; null when they are flown as recorded.</summary>
+        internal IStationCoast Coast;
 
         /// <summary>The unit's approach at the ship's next dock with a live-read station, in
         /// recorded order; null on the last one. A dock ends the recording that flies to it, so
@@ -185,9 +195,17 @@ namespace Parsek
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
         /// <summary>The members after the dock left undrawn while the live station exists: the docked
-        /// pair and the pieces that are the station. The ship is drawn again once it undocks
-        /// (<c>StationApproachPlanBuilder.CollectAfterDockMembers</c>).</summary>
+        /// pair and the pieces that are the station, which would show it twice. While docked the ship is
+        /// the carrier's ghost, held on the live station (<see cref="DockedHoldEndUT"/>); it is drawn
+        /// again once it undocks (<c>StationApproachPlanBuilder.CollectAfterDockMembers</c>).</summary>
         internal int[] HiddenAfterDockMembers = Array.Empty<int>();
+
+        /// <summary>The docked hold (StationDockedHoldBuilder): the recorded instant up to which the
+        /// carrier stands on the live station's port after its dock, NaN for none.</summary>
+        internal double DockedHoldEndUT = double.NaN;
+        /// <summary>The committed index of the ship's own piece that starts where the hold ends; -1
+        /// when none does (the hold then includes its end instant).</summary>
+        internal int DockedHoldNextIndex = -1;
 
         internal bool IsHiddenAfterDock(int committedIndex)
         {
@@ -239,10 +257,14 @@ namespace Parsek
                 ?? DifferInstant("sectionStart", SectionStartUT, other.SectionStartUT)
                 ?? DifferInstant("sectionEnd", SectionEndUT, other.SectionEndUT)
                 ?? Differ("reanchored", IsReanchored == other.IsReanchored, IsReanchored, other.IsReanchored)
+                ?? Differ("framesAlongOrbit", FramesAlongOrbit == other.FramesAlongOrbit, FramesAlongOrbit, other.FramesAlongOrbit)
                 ?? (!IsReanchored ? null
                     : Differ("reanchoredFrames", ReanchoredFrames.Count == other.ReanchoredFrames.Count,
                         ReanchoredFrames.Count.ToString(ic), other.ReanchoredFrames.Count.ToString(ic))
-                    ?? DifferText("reanchoredFrom", ReanchoredFrom, other.ReanchoredFrom));
+                    ?? DifferText("reanchoredFrom", ReanchoredFrom, other.ReanchoredFrom))
+                ?? DifferInstant("dockedHoldEnd", DockedHoldEndUT, other.DockedHoldEndUT)
+                ?? Differ("dockedHoldNext", DockedHoldNextIndex >= 0 == other.DockedHoldNextIndex >= 0,
+                    DockedHoldNextIndex, other.DockedHoldNextIndex);
         }
 
         private static string Differ<T>(string name, bool same, T before, T after)
@@ -303,7 +325,9 @@ namespace Parsek
                 + (IsReanchored
                     ? " reanchoredFrom=" + (ReanchoredFrom ?? "?")
                         + " reanchoredFrames=" + ReanchoredFrames.Count.ToString(CultureInfo.InvariantCulture)
-                    : "");
+                    : "")
+                + " dockedHold=" + (double.IsNaN(DockedHoldEndUT) ? "none"
+                    : Fmt(DockUT) + ".." + Fmt(DockedHoldEndUT) + " next=#" + DockedHoldNextIndex.ToString(ic));
         }
 
         private static string Fmt(double v)
@@ -358,6 +382,8 @@ namespace Parsek
         /// <summary>The plan's <see cref="LoopStationApproachPlan.ReanchoredFrames"/> (null on a
         /// plan whose run is anchored to the station itself).</summary>
         internal List<TrajectoryPoint> ReanchoredFrames;
+        /// <summary>The plan's <see cref="LoopStationApproachPlan.FramesAlongOrbit"/>.</summary>
+        internal bool FramesAlongOrbit;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
 
@@ -673,6 +699,7 @@ namespace Parsek
             frame.LastSectionIndex = plan.RunLastSectionIndex;
             frame.DockUT = plan.DockUT;
             frame.ReanchoredFrames = plan.ReanchoredFrames;
+            frame.FramesAlongOrbit = plan.FramesAlongOrbit;
 
             double lead = e - a;
             double l = 0.0;

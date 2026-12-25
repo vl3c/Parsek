@@ -519,6 +519,10 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   at `dockUT` and the merged-child chain begins (a make-before-break *member* swap). v1 renders this via
   the span-clock member sequencing + the presence lifecycle; the unified *docked-stretch* presence
   across two trees is deferred (§17 cross-tree dock).
+- **The first instant of a piece:** a recording starts at its branch point and its first sample follows a
+  physics tick or more later. A traced first phase at most 0.5 s ahead owns that gap
+  (`ChainSampler.TrySampleTracedLeadIn`): there is no prior intent to hold, and a hidden one would leave the
+  ghost to the stock line of its end orbit for those frames (todo MAP-LINE-FLASH-AT-A-DOCK).
 - **Undock / EVA split** (one vessel → N at `splitUT`): the parent chain ends, each child begins a
   faithful member chain at `splitUT`. EVA is the same seam (a kerbal becomes its own vessel, rendered as
   a faithful `TracedPath`/`SuppressedMarker` member). Claw grab/release is the generic couple/decouple
@@ -1015,7 +1019,10 @@ or `TracedPathTreatment`.
 - The decision is a SUPERSET of the line-hide, so no marker gap; the line Postfix sets
   `drawIcons=NONE` whenever the TracedPath owns, so no double marker.
 - The marker rides the line via `GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline`
-  when a leg drew, else the trajectory head. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
+  when a leg drew, else the trajectory head. Line, icon and marker of a loop's or route's member all
+  read `GhostPlaybackLogic.DrawnRecording`, never the committed recording: it holds the launch's aimed
+  path and its stretches beside a real station (`BesideStationPaths`), so a surface that skips it
+  leaves the others. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
   disjunct is the KEPT PERMANENT no-conic / suppressed-icon fallback (see the polyline entry).
 - A flight map vessel the no-segment arm keeps past its recorded segments is parked on its
   end orbit (`ParkRetainedGhostOnTerminalOrbit`: the end spawn's orbit applied, every segment
