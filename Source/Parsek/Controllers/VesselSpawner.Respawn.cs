@@ -219,6 +219,18 @@ namespace Parsek
             }
         }
 
+        /// <summary>True, with a warning, for the row of a further ship of a looped flight
+        /// (<see cref="PlaybackRows"/>): it shows the recorded flight again and never becomes a vessel.
+        /// Every caller keeps it out; this is the last door.</summary>
+        internal static bool RefusesShipRow(Recording rec, string logContext)
+        {
+            if (rec?.ShipRowOf == null)
+                return false;
+            ParsekLog.WarnRateLimited("Spawner", "ship-row-" + rec.RecordingId,
+                "Spawn refused for " + logContext + ": " + rec.RecordingId + " is a further ship of a looped flight", 60.0);
+            return true;
+        }
+
         internal static uint RespawnValidatedRecording(
             Recording rec,
             string logContext,
@@ -227,6 +239,9 @@ namespace Parsek
             double currentUT = double.NaN,
             bool allowExistingSourceDuplicate = false)
         {
+            if (RefusesShipRow(rec, logContext))
+                return 0;
+
             if (TryAdoptExistingSourceVesselForSpawn(
                 rec,
                 "Spawner",

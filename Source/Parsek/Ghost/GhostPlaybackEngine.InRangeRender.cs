@@ -55,8 +55,10 @@ namespace Parsek
             string recordingId = traj.RecordingId;
             // Defend against future trajectory/flag pairing drift.
             if (string.IsNullOrWhiteSpace(recordingId)
-                || !string.Equals(recordingId, flags.recordingId, StringComparison.Ordinal)
-                || string.Equals(recordingId, originRecordingId, StringComparison.Ordinal)
+                || !string.Equals(recordingId, flags.recordingId, StringComparison.Ordinal))
+                return false;
+            recordingId = ShipRowId.Recorded(recordingId);
+            if (string.Equals(recordingId, originRecordingId, StringComparison.Ordinal)
                 || string.Equals(recordingId, marker.ActiveReFlyRecordingId, StringComparison.Ordinal))
             {
                 return false;

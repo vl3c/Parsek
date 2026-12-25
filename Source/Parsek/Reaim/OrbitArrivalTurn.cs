@@ -387,6 +387,9 @@ namespace Parsek.Reaim
             /// landing whose way in is turned to its landing place (<see cref="LandingAim"/>). Null: it turns
             /// to meet the leg's own arrival bearing.</summary>
             public double? FixedPsiDeg;
+            /// <summary>What the arrival turns about: the normal of the tilted orbit of the station it is timed to
+            /// (.xzy frame); zero for the target's pole.</summary>
+            public Vector3d ArrivalAxis;
             /// <summary>Gravitational parameter of the common parent (the Sun).</summary>
             public double Mu;
             /// <summary>Launch body centre at departure (parent-relative).</summary>
@@ -516,6 +519,25 @@ namespace Parsek.Reaim
             return true;
         }
 
+        /// <summary><see cref="RotateAboutPole"/> about <paramref name="axis"/>, a unit vector of the same .xzy frame;
+        /// zero is the pole. Pure.</summary>
+        internal static Vector3d RotateAbout(Vector3d axis, Vector3d v, double deg)
+            => axis == Vector3d.zero ? RotateAboutPole(v, deg)
+                : TrajectoryMath.AxisTurn.About(axis.xzy, deg).Rotate(v.xzy).xzy;
+
+        /// <summary><see cref="TryBearing(Vector3d, out double, out double)"/> about <paramref name="axis"/>: how far
+        /// round it a direction points, from a mark of the axis's own, and how far off its plane. Pure.</summary>
+        internal static bool TryBearing(Vector3d axis, Vector3d v, out double bearingDeg, out double latitudeDeg)
+        {
+            if (axis == Vector3d.zero)
+                return TryBearing(v, out bearingDeg, out latitudeDeg);
+            Vector3d n = axis.xzy, from = v.xzy;
+            var mark = Vector3d.Cross(Math.Abs(n.x) < 0.5 ? new Vector3d(1.0, 0.0, 0.0) : new Vector3d(0.0, 1.0, 0.0), n).normalized;
+            return TryBearing(
+                new Vector3d(Vector3d.Dot(from, mark), Vector3d.Dot(from, n), Vector3d.Dot(from, Vector3d.Cross(n, mark))),
+                out bearingDeg, out latitudeDeg);
+        }
+
         internal static double Wrap180(double deg)
         {
             double d = deg % 360.0;
@@ -602,7 +624,7 @@ namespace Parsek.Reaim
             if (i.Solver == null || !(i.TofSeconds > 0.0) || !(i.Mu > 0.0))
                 return Decline(r, ReasonSolver, "inputs");
             double entryRadius = i.EntryPos.magnitude;
-            if (!TryBearing(i.EntryVel, out double entryVelBearing, out _)
+            if (!TryBearing(i.ArrivalAxis, i.EntryVel, out double entryVelBearing, out _)
                 || !(entryRadius > 0.0) || double.IsNaN(entryRadius) || double.IsInfinity(entryRadius))
                 return Decline(r, ReasonEntryState, "degenerate recorded entry");
 
@@ -614,7 +636,7 @@ namespace Parsek.Reaim
             v2Drawn = v2c;
             if (i.ToCentre)
                 return SolvedToCentre(r, i, v1c, v2c, centreConic);
-            if (!TryBearing(v2c - i.TargetVel, out double centreBearing, out double centreLat))
+            if (!TryBearing(i.ArrivalAxis, v2c - i.TargetVel, out double centreBearing, out double centreLat))
                 return Decline(r, ReasonVinfLatitude, "polar centre v-infinity");
             r.CentreVinfLatitudeDeg = centreLat;
             if (!i.FixedPsiDeg.HasValue && Math.Abs(centreLat) > MaxVinfLatitudeDeg)
@@ -630,11 +652,11 @@ namespace Parsek.Reaim
             for (int pass = 0; pass < ShellPasses; pass++)
             {
                 psiBuilt = psi;
-                r2 = i.TargetPos + RotateAboutPole(i.EntryPos, psiBuilt);
+                r2 = i.TargetPos + RotateAbout(i.ArrivalAxis, i.EntryPos, psiBuilt);
                 if (!SolveLeg(i, r2, out v1, out v2, out conic, out string passDetail))
                     return Decline(r, ReasonSolver,
                         "pass " + pass.ToString(CultureInfo.InvariantCulture) + " " + passDetail);
-                if (!TryBearing(v2 - i.TargetVel, out double b, out _))
+                if (!TryBearing(i.ArrivalAxis, v2 - i.TargetVel, out double b, out _))
                     return Decline(r, ReasonSolver, "polar shell v-infinity");
                 double next = ArrivalPsi(i, b, entryVelBearing);
                 r.LastStepDeg = Math.Abs(Wrap180(next - psiBuilt));

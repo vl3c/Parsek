@@ -1246,7 +1246,7 @@ namespace Parsek
         internal bool TryResolveLoopRiderPlaybackUTForWatch(
             int recordingIndex, double currentUT, long copyCycle, out double loopUT)
             => engine.TryResolveLoopRiderPlaybackUT(
-                recordingIndex, RecordingStore.CommittedRecordings, currentUT,
+                recordingIndex, PlaybackRows.All, currentUT,
                 ParsekSettings.Current?.autoLoopIntervalSeconds ?? LoopTiming.DefaultLoopIntervalSeconds,
                 copyCycle, out loopUT, out _);
         internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
@@ -1342,6 +1342,7 @@ namespace Parsek
             }
 
             Instance = this;
+            PlaybackRows.Clear();
             Log("Parsek Flight loaded.");
 
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
@@ -2105,7 +2106,7 @@ namespace Parsek
         internal FarWatchEntryInputs BuildFarWatchEntryInputs(int recordingIndex, bool alreadyActive, bool follow)
         {
             Vessel active = FlightGlobals.ActiveVessel;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool ghostResolvable = recordingIndex >= 0 && recordingIndex < committed.Count
                 && committed[recordingIndex] != null
                 && engine != null && engine.ghostStates.ContainsKey(recordingIndex);
@@ -3153,9 +3154,12 @@ namespace Parsek
         /// </summary>
         private void OnCommittedRecordingRemoving(int index, Recording removed)
         {
-            ParsekLog.Verbose("Flight",
-                $"Committed recording #{index} ('{removed?.VesselName}', id={removed?.RecordingId}) " +
-                "removing - destroying its ghost state");
+            // The rows of further ships come and go by the hundred, in one line of PlaybackRows.Publish.
+            if (removed?.ShipRowOf == null)
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording #{index} ('{removed?.VesselName}', id={removed?.RecordingId}) " +
+                    "removing - destroying its ghost state");
+            watchMode.OnShipRowLeaving(index, removed);
             PlaybackHost.DestroyAllOverlapGhosts(index);
             engine.DestroyGhost(index, reason: "committed-recording-removed");
             GhostMapPresence.HandleCommittedRecordingRemoving(index);
@@ -3183,11 +3187,12 @@ namespace Parsek
             loggedOrbitRotationSegments.Clear();
             if (removed != null)
                 policy.RemovePendingSpawn(removed.RecordingId);
-            ParsekLog.Verbose("Flight",
-                $"Committed recording #{index} removed" +
-                (absorbedInto != null ? $" (merged into id={absorbedInto.RecordingId})" : "") +
-                $" - reindexed engine, held, map and watch state " +
-                $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
+            if (removed?.ShipRowOf == null)
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording #{index} removed" +
+                    (absorbedInto != null ? $" (merged into id={absorbedInto.RecordingId})" : "") +
+                    $" - reindexed engine, held, map and watch state " +
+                    $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
         }
 
         /// <summary>
@@ -3208,9 +3213,10 @@ namespace Parsek
             mapMarkers?.ClearMapMarkerCache();
             loggedOrbitSegments.Clear();
             loggedOrbitRotationSegments.Clear();
-            ParsekLog.Verbose("Flight",
-                $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
-                $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
+            if (!PlaybackRows.IsShipRow(index))
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
+                    $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
         }
 
         private const double PadFailureDurationThresholdSeconds = 10.0;
@@ -3347,7 +3353,7 @@ namespace Parsek
             if (d == FarWatchWatchRequest.RefusedNotRewatchMission)
             {
                 // The mission-only rule (design-mission-rewatch.md 2): one line per refused press.
-                var committedForLog = RecordingStore.CommittedRecordings;
+                IReadOnlyList<Recording> committedForLog = PlaybackRows.All;
                 string name = index >= 0 && index < committedForLog.Count && committedForLog[index] != null
                     ? committedForLog[index].VesselName : "(none)";
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3367,7 +3373,7 @@ namespace Parsek
         {
             hover = null;
             recordingId = null;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool inList = index >= 0 && index < committed.Count && committed[index] != null;
             if (inList)
                 recordingId = committed[index].RecordingId;
@@ -3904,7 +3910,7 @@ namespace Parsek
             onShipBody = false;
             if (farWatch == null)
                 return FarWatchWatchRequest.RefusedNoReading;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool resolvable = index >= 0 && index < committed.Count && committed[index] != null
                 && engine != null && engine.ghostStates.ContainsKey(index);
             onShipBody = resolvable && IsGhostOnShipBody(index);

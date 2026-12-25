@@ -238,6 +238,39 @@ namespace Parsek.Tests
             Assert.InRange(GhostPlaybackLogic.NextLoopLaunchUT(moved, 20000.0) - GhostPlaybackLogic.NextLoopLaunchUT(unit, 20000.0), -120.0, 120.0);
         }
 
+        // A further ship of a loop is built from its own rows, under the ids of that ship, and only what it draws
+        // has a row. It has to know its stations as the recorded flight does.
+        // catches: a ship's build taking every stored recording of the flight for one a later attempt replaced.
+        [Theory]
+        [InlineData(Pad)]
+        [InlineData(Pair)]
+        [InlineData(Trio)]
+        public void AFurtherShip_KnowsItsStationsAsTheRecordedFlightDoes(string flight)
+        {
+            F.Loaded f = Load(flight);
+            Mission m = Loop(f, flight);
+            GhostPlaybackLogic.LoopUnit unit = Unit(f, m);
+            Change(f, unit.StationApproach.StationPid, "raised");
+            lines.Clear();
+            GhostPlaybackLogic.LoopUnit recorded = Unit(f, m);
+            List<string> known = Known();
+            Assert.Contains(known, l => l.Contains("(from=recording "));
+
+            var rows = recorded.MemberIndices.ToDictionary(i => f.Committed[i].RecordingId, i => f.Committed[i].CreateShipRow(1));
+            RecordingTree tree = f.Tree.ForShip(1, r => rows.TryGetValue(r.RecordingId, out Recording row) ? row : r.CreateShipRow(1));
+            var all = new List<Recording>(f.Committed);
+            all.AddRange(rows.Values);
+            ParsekLog.ResetRateLimitsForTesting();
+            lines.Clear();
+            GhostPlaybackLogic.LoopUnit ship = Assert.Single(MissionLoopUnitBuilder.Build(
+                new List<Mission> { m.ForShip(1) }, new[] { tree }, all, 30.0, f.Source).UnitsByOwner.Values);
+            Assert.Equal(known, Known());
+            Assert.Equal(Launches(recorded), Launches(ship));
+
+            List<string> Known() => lines.Where(l => l.Contains("the loop flies to the recorded one ("))
+                .Select(l => l.Substring(l.IndexOf("(from=", StringComparison.Ordinal))).OrderBy(l => l, StringComparer.Ordinal).ToList();
+        }
+
         // catches: a station moved in the middle of a run moving the ship, or starting another run.
         [Theory]
         [InlineData(Pad, 0u, 0.3)]

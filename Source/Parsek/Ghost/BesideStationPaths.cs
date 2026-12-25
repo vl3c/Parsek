@@ -104,17 +104,18 @@ namespace Parsek
 
         private readonly IStationGeometrySource source;
         private readonly IReadOnlyList<RecordingTree> trees;
-        private readonly IReadOnlyList<Recording> committed;
+        // By row index: the committed ones, then those of the further ships of a flight (PlaybackRows).
+        private readonly IReadOnlyList<Recording> rows;
         private readonly Dictionary<string, Pieces> piecesById = new Dictionary<string, Pieces>(StringComparer.Ordinal);
         private readonly Dictionary<(string id, long cycle), Path> paths = new Dictionary<(string id, long cycle), Path>();
         private readonly LoopTurnBackBodiesCache turnBodies = new LoopTurnBackBodiesCache();
 
         internal BesideStationPaths(
-            IStationGeometrySource source, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> committed)
+            IStationGeometrySource source, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows)
         {
             this.source = source;
             this.trees = trees;
-            this.committed = committed;
+            this.rows = rows;
         }
 
         /// <summary>
@@ -204,6 +205,8 @@ namespace Parsek
                 LogKey = ParsekLog.ComposeKey(LoopStationAnchor.Tag, "map-beside|" + rec.RecordingId),
             };
             piecesById[rec.RecordingId ?? ""] = found;
+            // The rows of a further ship share the recording's samples; its tree knows the recording alone.
+            rec = rec.ShipRowOf ?? rec;
             RecordingTree tree = TreeOf(rec.RecordingId);
             // A part that fell off is drawn on its own samples, whatever it fell from.
             if (tree == null || rec.TrackSections == null || source == null
@@ -321,7 +324,7 @@ namespace Parsek
                 now.Visits = before.Value.Visits;
                 return now;
             }
-            LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, then, atUT, committed, units, turnBodies);
+            LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, then, atUT, rows, units, turnBodies);
             double knob = copy ? GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(index, atUT, units)
                 : GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(index, then, atUT, units);
             now.Turn = piece.TurnedRound ? turnBack.ShiftFor(bodyName, knob)
@@ -332,7 +335,7 @@ namespace Parsek
             now.HeadUT = atUT;
             if (piece.Station != null)
                 now.Visits = units.VisitsLiveStation(rec.RecordingId, piece.Station.VesselPersistentId,
-                    piece.Station.RecordedVesselGuid, piece.StretchStartUT, then, committed);
+                    piece.Station.RecordedVesselGuid, piece.StretchStartUT, then, rows);
             return now;
         }
 

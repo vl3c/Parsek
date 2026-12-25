@@ -235,11 +235,36 @@ namespace Parsek
                     || (frame.LoopUT >= insert.AtUT - CoastLeadAgreeSeconds && frame.CoastLeadSeconds != 0.0));
         }
 
-        /// <summary><see cref="HasCircledAwayFromStation(in LoopUnit, double, double)"/> for a member or the debris on its clock.</summary>
-        internal static bool HasCircledAwayFromStation(
+        /// <summary>
+        /// True where a stretch recorded relative to a station is drawn from the ship's own body-fixed samples, turned
+        /// like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>): the ship circled away from that
+        /// station (<see cref="HasCircledAwayFromStation"/>), came to it on an arrival timed to another one, or flies to or
+        /// from one that was moved or lost, so the real one stands somewhere else. Pure over the unit.
+        /// </summary>
+        internal static bool DrawsFromOwnSamples(
+            in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT)
+            => HasCircledAwayFromStation(unit, currentUT, loopUT) || IsBesideAnUntimedStation(unit, traj, loopUT);
+
+        /// <summary><see cref="DrawsFromOwnSamples(in LoopUnit, IPlaybackTrajectory, double, double)"/> for a member or
+        /// the debris on its clock.</summary>
+        internal static bool DrawsFromOwnSamples(
             int committedIndex, IPlaybackTrajectory traj, double currentUT, double loopUT, LoopUnitSet units)
             => TryGetUnitOrParentUnit(committedIndex, traj, units, out LoopUnit unit)
-                && HasCircledAwayFromStation(unit, currentUT, loopUT);
+                && DrawsFromOwnSamples(unit, traj, currentUT, loopUT);
+
+        private static bool IsBesideAnUntimedStation(in LoopUnit unit, IPlaybackTrajectory traj, double loopUT)
+        {
+            if (!unit.ReaimPlan.HasValue)
+                return false;
+            bool arrived = loopUT >= unit.ReaimPlan.Value.RecordedArrivalUT;
+            if (arrived ? unit.ReaimPlan.Value.ArrivalStationPid == 0
+                : unit.MoonLaunch?.Station?.AsRecorded != true || !(loopUT < unit.ReaimPlan.Value.RecordedDepartureUT))
+                return false;
+            List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
+            int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
+            return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
+                && !(arrived && unit.ReaimPlan.Value.IsBesideTheArrivalStation(sections[s]));
+        }
 
         /// <summary>
         /// True when member <paramref name="memberIndex"/> is the start station's own recorded piece
@@ -290,9 +315,9 @@ namespace Parsek
 
         private static uint CommittedVesselPid(int index)
         {
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
-            return committed != null && index >= 0 && index < committed.Count && committed[index] != null
-                ? committed[index].VesselPersistentId : 0u;
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            return rows != null && index >= 0 && index < rows.Count && rows[index] != null
+                ? rows[index].VesselPersistentId : 0u;
         }
     }
 }

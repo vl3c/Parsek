@@ -256,17 +256,17 @@
   "Anchor": {
    "levels": {
     "INFO": 15,
-    "VERBOSE": 21,
+    "VERBOSE": 22,
     "WARN": 14
    },
    "modules": {
-    "Controllers": 10,
+    "Controllers": 11,
     "Ghost": 3,
     "Recording": 35,
     "Rendering": 1,
     "Rewind": 1
    },
-   "sites": 50
+   "sites": 51
   },
   "AutoHireReservation": {
    "levels": {
@@ -357,16 +357,16 @@
   "CameraFollow": {
    "levels": {
     "ERROR": 2,
-    "INFO": 146,
+    "INFO": 147,
     "VERBOSE": 65,
     "WARN": 31
    },
    "modules": {
-    "Controllers": 228,
+    "Controllers": 229,
     "Ghost": 13,
     "Patches": 3
    },
-   "sites": 244
+   "sites": 245
   },
   "CameraTools": {
    "levels": {
@@ -1787,15 +1787,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 256,
+    "VERBOSE": 257,
     "WARN": 24
    },
    "modules": {
-    "Ghost": 285,
+    "Ghost": 286,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 287
+   "sites": 288
   },
   "GhostWarpFx": {
    "levels": {
@@ -3018,18 +3018,18 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 61,
+    "INFO": 66,
     "VERBOSE": 21,
-    "WARN": 3
+    "WARN": 4
    },
    "modules": {
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 47,
+    "Missions": 53,
     "Reaim": 22
    },
-   "sites": 85
+   "sites": 91
   },
   "ReaimArrival": {
    "levels": {
@@ -3717,6 +3717,15 @@
    },
    "sites": 37
   },
+  "ShipRows": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Recording": 1
+   },
+   "sites": 1
+  },
   "Snapshot": {
    "levels": {
     "VERBOSE": 2,
@@ -3784,15 +3793,15 @@
     "ERROR": 14,
     "INFO": 66,
     "VERBOSE": 88,
-    "WARN": 53
+    "WARN": 54
    },
    "modules": {
-    "Controllers": 170,
+    "Controllers": 171,
     "Core": 18,
     "Ghost": 8,
     "Recording": 25
    },
-   "sites": 221
+   "sites": 222
   },
   "SplashFx": {
    "levels": {
@@ -3852,15 +3861,15 @@
   },
   "StationApproach": {
    "levels": {
-    "INFO": 10,
+    "INFO": 11,
     "VERBOSE": 8
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 8,
-    "Missions": 7
+    "Missions": 8
    },
-   "sites": 18
+   "sites": 19
   },
   "StockPoolReference": {
    "levels": {
@@ -4108,12 +4117,12 @@
     "ERROR": 180,
     "INFO": 478,
     "VERBOSE": 50,
-    "WARN": 443
+    "WARN": 444
    },
    "modules": {
-    "TestCommands": 1151
+    "TestCommands": 1152
    },
-   "sites": 1151
+   "sites": 1152
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4458,7 +4467,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13207,
-  "tags": 379
+  "sites": 13220,
+  "tags": 380
  }
 }

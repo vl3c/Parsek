@@ -127,6 +127,10 @@ namespace Parsek
         internal List<TrajectoryPoint> ReanchoredFrames;
         /// <summary>What the run was recorded against, for the log (re-anchored plans only).</summary>
         internal string ReanchoredFrom;
+        /// <summary>The frames are along the station's own orbit (<see cref="OrbitAxes"/>), not its hull, for a
+        /// recording that has no station beside the ship: <see cref="StationApproachGuide"/>.
+        /// They carry a place and no attitude.</summary>
+        internal bool FramesAlongOrbit;
 
         /// <summary>Which dock after the timed station's this is: 1 for the one the ship's leg on from there
         /// ends at (the next station, or back at the start station), 2 and up for those after it, 0 for the
@@ -182,6 +186,23 @@ namespace Parsek
             var copy = (LoopStationApproachPlan)first.MemberwiseClone();
             copy.AsRecorded = recorded;
             copy.Next = next;
+            return copy;
+        }
+
+        /// <summary>The approaches from <paramref name="first"/> on for rows that stand
+        /// <paramref name="by"/> places later (<c>LoopUnit.WithRowsMoved</c>). Pure.</summary>
+        internal static LoopStationApproachPlan WithRowsMoved(LoopStationApproachPlan first, int by)
+        {
+            if (first == null)
+                return null;
+            var copy = (LoopStationApproachPlan)first.MemberwiseClone();
+            if (first.CarrierIndex >= 0)
+                copy.CarrierIndex += by;
+            if (first.DockedHoldNextIndex >= 0)
+                copy.DockedHoldNextIndex += by;
+            if (first.HiddenAfterDockMembers != null)
+                copy.HiddenAfterDockMembers = Array.ConvertAll(first.HiddenAfterDockMembers, i => i + by);
+            copy.Next = WithRowsMoved(first.Next, by);
             return copy;
         }
 
@@ -253,6 +274,7 @@ namespace Parsek
                 ?? DifferInstant("sectionStart", SectionStartUT, other.SectionStartUT)
                 ?? DifferInstant("sectionEnd", SectionEndUT, other.SectionEndUT)
                 ?? Differ("reanchored", IsReanchored == other.IsReanchored, IsReanchored, other.IsReanchored)
+                ?? Differ("framesAlongOrbit", FramesAlongOrbit == other.FramesAlongOrbit, FramesAlongOrbit, other.FramesAlongOrbit)
                 ?? (!IsReanchored ? null
                     : Differ("reanchoredFrames", ReanchoredFrames.Count == other.ReanchoredFrames.Count,
                         ReanchoredFrames.Count.ToString(ic), other.ReanchoredFrames.Count.ToString(ic))
@@ -377,6 +399,8 @@ namespace Parsek
         /// <summary>The plan's <see cref="LoopStationApproachPlan.ReanchoredFrames"/> (null on a
         /// plan whose run is anchored to the station itself).</summary>
         internal List<TrajectoryPoint> ReanchoredFrames;
+        /// <summary>The plan's <see cref="LoopStationApproachPlan.FramesAlongOrbit"/>.</summary>
+        internal bool FramesAlongOrbit;
 
         internal bool IsActive => Stretch != StationApproachStretch.None;
 
@@ -692,6 +716,7 @@ namespace Parsek
             frame.LastSectionIndex = plan.RunLastSectionIndex;
             frame.DockUT = plan.DockUT;
             frame.ReanchoredFrames = plan.ReanchoredFrames;
+            frame.FramesAlongOrbit = plan.FramesAlongOrbit;
 
             double lead = e - a;
             double l = 0.0;

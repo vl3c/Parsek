@@ -570,6 +570,7 @@ namespace Parsek.Reaim
             TurnedBodies bodies, double psiDeg, double bodyFixedTurnDeg, string groundTailBody = null,
             LaunchTurnAxis launchTurnAxis = null, double fromUT = double.NegativeInfinity)
         {
+            launchTurnAxis = launchTurnAxis ?? bodies.Axis;
             var result = new TurnedPieceSurface { Axis = launchTurnAxis };
             var segs = new List<OrbitSegment>(segments != null ? segments.Count : 0);
             if (segments != null)

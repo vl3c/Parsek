@@ -429,6 +429,8 @@ namespace Parsek.Tests
             // it toward the live station plus the re-anchored offset (no rotation in this world).
             internal readonly List<LoopStationApproachFrame> ReanchoredDraws = new List<LoopStationApproachFrame>();
             internal Vector3d OrdinaryPosition;
+            // The station is there, its pose could not be read this frame.
+            internal bool PoseNotReadYet;
 
             public bool TryBlendReanchoredStationApproach(int index, IPlaybackTrajectory traj, GhostPlaybackState state,
                 in LoopStationApproachFrame frame, out StationApproachMeasure measure)
@@ -440,7 +442,7 @@ namespace Parsek.Tests
                 };
                 if (!frame.IsReanchored)
                     return false;
-                if (!StationLive)
+                if (!StationLive || PoseNotReadYet)
                 {
                     DrawnPosition = OrdinaryPosition;
                     return true;

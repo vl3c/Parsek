@@ -2012,6 +2012,16 @@ namespace Parsek
             // transient seed-vs-covering mismatch at a segment boundary skips one frame and re-measures.
             if (intendedSeed.HasValue && !AreSameConicElements(intendedSeed.Value, covering))
                 return FaithfulParitySample.Skip("reaimed-or-foreign-seed");
+            // In the frame a marker is placed the Director has no seed yet, and a window that turns its launch
+            // orbits has put the marker on the turned one: that is what it is measured against then.
+            if (!intendedSeed.HasValue && GhostMapPresence.TryGetOwnLegOfTheLaunch(
+                    recordingIndex, rec, currentUT, lookupUT, out OrbitSegment? own))
+            {
+                if (!own.HasValue || !TrajectoryMath.HasUsableOrbitSegmentElements(own.Value)
+                    || !string.Equals(own.Value.bodyName, covering.bodyName, System.StringComparison.Ordinal))
+                    return FaithfulParitySample.Skip("reaimed-or-foreign-seed");
+                covering = own.Value;
+            }
 
             // RENDERED sampling clock: derived from the live orbit's OWN epoch convention (the same
             // state-inspection discipline as the synthesized lens's epoch gate, warp-immune - never a

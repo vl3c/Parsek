@@ -694,7 +694,7 @@ namespace Parsek
             ship = active;
             shipName = active.vesselName;
             ghostIndex = recordingIndex;
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             ghostRecordingId = recordingIndex < committed.Count ? committed[recordingIndex].RecordingId : null;
             followGhost = follow;
             endReason = FarWatchEndReason.None;
@@ -896,7 +896,8 @@ namespace Parsek
                 return;
             if (pendingWatchEntryIndex < 0 || !pendingWatchEntryReady)
                 return;
-            int idx = pendingWatchEntryIndex;
+            // The rows may have shifted since the start (a commit, another ship's row): by id.
+            int idx = ResolveGhostIndex(PlaybackRows.All);
             pendingWatchEntryIndex = -1;
             pendingWatchEntryReady = false;
             host.EnterWatchModeForFarWatch(idx);
@@ -1480,7 +1481,7 @@ namespace Parsek
 
         private void TickFollow()
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             // A direct far start enters watch mode after this tick's write (UpdateFollowingEntry).
             if (pendingWatchEntryIndex < 0 && !RekeyToWatchedRecording(committed))
                 return;
