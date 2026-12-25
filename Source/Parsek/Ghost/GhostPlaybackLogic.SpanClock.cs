@@ -2014,9 +2014,12 @@ namespace Parsek
             MissionRelaunchSchedule schedule, int memberIndex, long launchCycle,
             double currentUT, double launchUT, double loopUT, double spanStartUT)
         {
-            if ((schedule.Landing != null && schedule.Landing.Stands(memberIndex)) || schedule.PathTurn?.StandsAt(loopUT) == true)
+            if (schedule.Landing != null && schedule.Landing.Stands(memberIndex))
                 return 0.0;
-            return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
+            double late = ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT);
+            if (schedule.TryGetPathShiftSeconds(memberIndex, loopUT, launchCycle, late, out double shift))
+                return shift;
+            return late
                 + schedule.StayCutSecondsBefore(loopUT)
                 - schedule.GroundRestoredSeconds(memberIndex, loopUT, launchCycle);
         }

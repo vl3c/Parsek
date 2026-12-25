@@ -24,9 +24,11 @@ namespace Parsek
                 return false;
             if (toStation == null)
             {
-                bool turned = unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out offsetSeconds);
-                aim = moon;
-                return turned;
+                if (!unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch))
+                    return false;
+                aim = moon.Of(launch);
+                offsetSeconds = launch.OffsetSeconds;
+                return true;
             }
             aim = StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
             return aim != null;

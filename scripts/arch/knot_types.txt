@@ -160,6 +160,7 @@ KerbalsWindowUI                         core
 KscActionExpectationClassifier          core
 KscActionReconciler                     core
 KspStatePatcher                         core
+LadderLaunch                            cut 1
 LapsBesideOtherShips                    cut 1
 LaunchIndex                             core
 LaunchPlan                              cut 1
@@ -210,6 +211,7 @@ LoopUnit                                cut 1
 LoopUnitSet                             core
 LostSwitchLinkRepair                    cut 3
 LostSwitchLinkRepairContext             cut 3
+LowLaunch                               cut 1
 LowOrbitLaunch                          cut 1
 LowOrbitMeeting                         cut 1
 ManualFolderFoldBack                    cut 3
@@ -222,6 +224,7 @@ MarkerValidator                         core
 MergeDialog                             core
 MergeJournalOrchestrator                core
 MergeStateClassification                core
+MetLaunch                               cut 1
 Milestone                               core
 MilestoneStore                          core
 MilestonesModule                        core
@@ -259,7 +262,9 @@ ModProgressKeeper                       cut 3
 MoonMeeting                             cut 1
 MoonStationLock                         core
 MoonTurn                                cut 1
+MoonWay                                 cut 1
 NoSaveSceneExit                         cut 3
+OneLaunch                               cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitWaitArrivalAim                     cut 1
