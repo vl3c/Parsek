@@ -41,6 +41,7 @@
       isBoundarySeam=False
       maxAltitude=0
       minAltitude=0
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Active
@@ -190,6 +191,7 @@
       isBoundarySeam=False
       maxAltitude=0
       minAltitude=0
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Active
@@ -318,6 +320,7 @@
       isBoundarySeam=False
       maxAltitude=0
       minAltitude=0
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Active
@@ -445,6 +448,7 @@
       isBoundarySeam=False
       maxAltitude=0
       minAltitude=0
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Active
@@ -573,6 +577,7 @@
       isBoundarySeam=False
       maxAltitude=0
       minAltitude=0
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Active
@@ -722,6 +727,7 @@
       isBoundarySeam=False
       maxAltitude=0
       minAltitude=0
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Active

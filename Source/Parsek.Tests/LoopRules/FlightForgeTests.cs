@@ -124,8 +124,10 @@ namespace Parsek.Tests.LoopRules
             ReaimMissionPlan c = Classify(f.Committed, f.Tree);
             line += ", classify " + (c.Supported ? "yes" : "no (" + c.Reason + ")");
             if ((entry.Sections.Contains("planet-to-planet") || entry.Sections.Contains("station-to-planet") || entry.Sections.Contains("planet-to-far-moon"))
-                // One that goes on or comes back is planet-to-planet only as far as its route goes.
-                && !entry.Sections.Contains("moon-to-planet") && !entry.Sections.Contains("fits-no-rule"))
+                // One that goes on or comes back is planet-to-planet only as far as its route goes, and one past another
+                // planet on the way has two arcs round the Sun.
+                && !entry.Sections.Contains("moon-to-planet") && !entry.Sections.Contains("fits-no-rule")
+                && !entry.Stops().Any(s => s.Kind == StopKind.FlyBy && ((Parsek.Reaim.ITourBodies)world.Bodies).Find(s.Body).Parent == "Sun"))
                 Assert.True(c.Supported, "classify: " + c.Reason);
 
             LoopFlight route = LoopFlight.FromStore(world, name).AsRoute();
