@@ -101,7 +101,7 @@ namespace Parsek
             emission = GhostFxCurve.Read(node, "emission");
             energy = GhostFxCurve.Read(node, "energy");
             speed = GhostFxCurve.Read(node, "speed");
-            if (GhostVisualBuilder.TryParseVector3(node.GetValue("localScale"), out Vector3 scale))
+            if (RealChuteGhostSpecReader.TryParseVector3(node.GetValue("localScale"), out Vector3 scale))
                 localScale = scale;
         }
 

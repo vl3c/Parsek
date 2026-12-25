@@ -506,7 +506,8 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Done: Far Future Technologies' six pulsed engines (flash, plume, moving nozzle and lasers run the mod's own pulses from the recorded throttle), the bell and throttle glow of its `ModuleColorAnimator`, the lamps of its antimatter tanks, reactors and fusion engines. Contract and known gaps: `mod-compatibility-notes.md`, "Far Future Technologies".
 - PP-54 flown 2026-12-25 (run 2026-12-25_0159): 53 pictures pass, 3 warn, none fail, and all three warned parts look the same as their replays. Four of the five `NerteaParts` cells were red on the test's own reading of the mods (a black flare counted as lit, a fan sampled once a whole turn, a tank with no lamps, a bell and a clip that do nothing in the mod either); the cells are corrected, the replays needed no change.
 - PP-54 green (run 2026-12-25_0310, 52 pass, 4 warn, none fail, 5 of 5 cells). PP-53 green (run 2026-12-25_0313, 391 pass, 41 warn, none fail). PP-55 flown (run 2026-12-25_0318, 71 pass, 3 warn, 4 fail, 28 cases not lit). The Harrier's fails were a real fault (EFFECT-NODE-SCALE-IGNORED, fixed); the Orion's are its plate caught at another moment of its stroke. The 28 are the nine engines that need a charge or a running reactor before they light; the sweep now prepares them (`PartParityFxEngineCharge`).
-- Left: fly PP-55 again and PP-56, look at every picture that warns or fails, fix it or write it down.
+- PP-56 green (run 2026-12-25_0343, 4 pass, 2 warn, none fail). Every warned part of PP-53, PP-54 and PP-56 looks like its replay: the flag names a B9 look that changes no mesh, but for the smallest Kerbal Atomics engine's thin rods (not Parsek's, see the notes) and the fan of a SpaceDust processor caught elsewhere in its turn.
+- Left: fly PP-55 again and look at every picture that warns or fails.
 
 ---
 
