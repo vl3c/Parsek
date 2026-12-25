@@ -296,6 +296,12 @@ namespace Parsek.Tests.LoopRules
                 foreach (MissionTripStop stop in trip.Stops)
                 {
                     AddStation(f, probe, line, events, LoopEventKind.Dock, stop.DockUT, stop.StationPid, stop.StationGuid, stop.OnGround);
+                    // Off to somewhere else and back to the same station.
+                    foreach (KeyValuePair<double, double> away in stop.Away)
+                    {
+                        AddStation(f, probe, line, events, LoopEventKind.Undock, away.Key, stop.StationPid, stop.StationGuid, stop.OnGround);
+                        AddStation(f, probe, line, events, LoopEventKind.Dock, away.Value, stop.StationPid, stop.StationGuid, stop.OnGround);
+                    }
                     AddStation(f, probe, line, events, LoopEventKind.Undock, stop.UndockUT, stop.StationPid, stop.StationGuid, stop.OnGround);
                 }
             }

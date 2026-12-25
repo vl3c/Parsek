@@ -631,7 +631,7 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>What a flight between planets is drawn against at the real stations it is timed to: its dock
+        /// <summary>What a flight between planets is drawn against at the real stations it is timed to: its docks
         /// round the target, and its stay at the one it starts from. Null for none.</summary>
         private static LoopStationApproachPlan ApproachesBetweenPlanets(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -653,6 +653,8 @@ namespace Parsek
                     else
                         approaches.Next = next;
                 }
+                // Everything after the first stay there is turned as far as the station goes round.
+                approaches = AddDocksBack(approaches, request.TargetStation, request.TargetStation.Dock.UT, request, launch.LoiterCuts);
             }
             MoonLaunchTiming timing = launch.ReaimSchedule?.MoonLaunch;
             MissionTrip trip = TripFromItsStation(request, timing);
