@@ -123,7 +123,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - Still at the edge of the other planet, or not timed:
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
-  - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
+  - a third station at the other planet (the second one is met: LOOP-TWO-STATIONS-THERE), and a station on a tilted or stretched orbit round the moon the flight starts at;
   - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
 - FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is green, `2026-12-25_0400`, after a first flight that was red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). FFL-38 is green on its first flight, `2026-12-25_0511`, and FFL-37 on its second, `2026-12-25_0519`. Owed: a new flight of IR-18.
 
@@ -162,13 +162,24 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## ~~LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station~~ [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; BUILT 2026-12-24, lane FFL-39 not flown yet]
+## ~~LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station~~ [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; BUILT 2026-12-24, lane FFL-39 green 2026-12-25]
 
 - Fix: it meets the station as every other flight does, then stays docked until the moon stands where the turned way to it leads (`OrbitWaitArrivalAim.TryReadDocked`, `GhostPlaybackLogic.SecondWait.cs`; `docs/parsek-missions-design.md` 7.5 "From the station on to a moon there"). Measured on ten made-up flights, 12 launches each (`StationThenItsMoonTests`): the dock, the way into the moon's space and the landing fit within 3 m.
 - On a station orbit stretched by 0.1 to 1.5% the ship is 5 to 35 km off the real station just after the undock, however long it waited (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS); round, it is beside it. The docked pair goes round at the pace of the real station (`LowOrbitWait.ReadShare`), not of the circle through its place.
 - Left with the earlier timing, with one log line: a station tilted by more than 2 degrees or stretched by more than 2%, one that goes round too slowly, two moons, a moon passed before the dock, the ground of a moon that turns by itself (Gilly), a flight that also goes through the planet's air or lands there.
 - A supply route holds while that station is moved or gone, and the run under way keeps its times: without the recorded station in its place the clock lost the docked wait at once and the moon's cargo was handed over up to a lap of the moon early (`RouteStationAwayTests`).
 - A second dock at the station on the way back from the moon comes within 7 km by itself, because the two stand to each other as recorded from the undock on; the last stretch is ROUTE-LATER-STATIONS-NOT-TIMED.
+- Known limit: a station round the planet and one round its moon in the same flight (Duna, then Ike; `ike-station-recorded`). The one round the moon is met and the first one is missed by up to 1,120 km: it needs a wait docked at each of them.
+
+---
+
+## ~~LOOP-TWO-STATIONS-THERE: a looped flight that docks with two stations round another planet misses the second~~ [FILED and BUILT 2026-12-25; mission loops and supply routes, medium; lane FFL-42 not flown yet]
+
+- What the player saw: every launch docked with the real first station and then, 1,020 to 1,100 km from the second one, with nothing (`duna-two-stations-recorded`).
+- Fix: the ship stays docked at the first station until the second one stands where the flown way on leads, the same second wait as for a moon (`Missions/NextStationAim.cs`, `Reaim/StationMetNext.cs`, `OrbitWaitArrivalAim.TryReadDocked`; `docs/parsek-missions-design.md` 7.5 "From the station on to a second station there"). Both docks fit within 3 m on nine made-up flights, 12 launches each (`TwoStationsThereTests`), and on the recorded one. Example 72 of the simulator, in its Today's game too.
+- Two stations that go round nearly together come by each other seldom: at the recorded pair (340 m apart in height, both a little stretched) a launch waits docked for 23 to 68 days.
+- Left with the first station alone, with one log line: a second station tilted by more than about 2 degrees or stretched by more than about 2.5%, a first one tilted by more than 2 degrees or stretched by more than 2%, two on one orbit (or a wait too long for the next launch), a flight that comes back to the first one after the second, or that also comes down to the planet's ground. A third station is flown to as recorded.
+- A supply route holds while either station is moved or gone, and the run under way keeps its times (`RouteStationAwayTests`); a loop goes on with a ghost of it.
 
 ---
 
@@ -576,7 +587,7 @@ Tests: `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversNothin
 - A route's run ends at its last dock, so the ship's line ends `Docked` and not `Landed`, and the way in was not aimed at the ground: it waited at the edge (40,900 s at Duna, 1.14 million s at Moho) and entered one sphere off.
 - Fix: `OrbitArrivalTurn.LineEndsOnTargetSurface` takes a line that ends docked there on the ground, or while still coming down onto the port, for a landing. Docked in orbit it stays none.
 - Tests: `LandingTurnTests.Eligibility_ADockWithABase_IsALanding`, the `-base` route rows of `ForgedMatrixTests` at Duna and Moho.
-- Flown: the supply route to a base on Duna's ground (FFL-24), green on its first flight (`2026-12-24_2236`); owes a new flight since each window flies its own path (new times, dry run green).
+- Flown: the supply route to a base on Duna's ground (FFL-24), green on its first flight (`2026-12-24_2236`), and again on main with the times of windows that each fly their own path (`2026-12-25_1034`).
 
 ## ~~LP-8-ICON-JUMP-AFTER-TS-LOAD~~: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631), FIXED 2026-12-24 (1.0.6), LP-8 green `2026-12-24_0754`; map, loops, low]
 

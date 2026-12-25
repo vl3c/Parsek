@@ -96,7 +96,8 @@ namespace Parsek
         private LaunchSideTurn wayIn, wayOn;
 
         /// <summary>This arrival with everything flown from <paramref name="fromUT"/> on round the target turned
-        /// <paramref name="extraDegrees"/> further: the ship waits there in the orbit it flies, for its moon. Round the
+        /// <paramref name="extraDegrees"/> further: the ship waits there in the orbit it flies, for its moon or for the
+        /// next station. Round the
         /// moons it is turned as before. The turn itself for no degrees.</summary>
         internal LaunchSideTurn WithWayOn(double fromUT, double extraDegrees)
         {
@@ -105,6 +106,7 @@ namespace Parsek
             wayOn = new LaunchSideTurn(Degrees + extraDegrees, EndUT, planet, planetDaySeconds, moon, moonDaySeconds)
             {
                 StartUT = fromUT, atArrival = atArrival.MoonsTurnedLess(extraDegrees), dayOf = dayOf, wayIn = this,
+                isTimedToAStation = isTimedToAStation,
             };
             return this;
         }
