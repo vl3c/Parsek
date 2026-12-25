@@ -321,7 +321,14 @@ namespace Parsek
                 reason = "the flight was at that moon before it left the station";
                 return null;
             }
-            return AimFromTheStation(request, unit, aim, pieces, stay, undockUT, lap, holdSeconds, firstShiftSeconds, out reason);
+            OrbitWaitArrivalAim docked =
+                AimFromTheStation(request, unit, aim, pieces, stay, undockUT, lap, holdSeconds, firstShiftSeconds, out reason);
+            if (docked == null || !toStation)
+                return docked;
+            LaunchPlanRequest moonAlone = request;
+            moonAlone.StationAtTheMoon = default(StationLockResult);
+            OrbitWaitArrivalAim alone = AimFromTheStation(moonAlone, unit, touched, lap, holdSeconds, firstShiftSeconds, out reason);
+            return alone == null ? null : docked.OrElse(alone);
         }
 
         // The wait docked there up to undockUT for `aim`, whichever that is.

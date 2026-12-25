@@ -53,8 +53,24 @@ namespace Parsek
             this.moon = moon;
             this.orbit = orbit;
             this.planet = planet;
-            LongestWaitSeconds = MeetsAPlace ? MostLapsForAPlace * moon.LapSeconds
+            searchedSeconds = MeetsAPlace ? MostLapsForAPlace * moon.LapSeconds
                 : IsDocked ? LongestDockedWait(moon, orbit) : moon.LapSeconds;
+        }
+
+        // The waits looked at.
+        private readonly double searchedSeconds;
+
+        // The wait for the moon alone, for a window that finds none for the place there too.
+        private OrbitWaitArrivalAim alone;
+
+        /// <summary>This aim, with <paramref name="moonAlone"/>, the same wait for the moon alone, in the windows that have no
+        /// way to both. A slightly tilted station cannot be left about half a round from its recorded place, and the part at
+        /// the moon is not turned for a station there, so now and then every pass is closed.</summary>
+        internal OrbitWaitArrivalAim OrElse(OrbitWaitArrivalAim moonAlone)
+        {
+            alone = moonAlone;
+            answers.Clear();
+            return this;
         }
 
         // The most times the ship lets the moon's path go by before it leaves the station. More would hold a ship for weeks.
@@ -229,7 +245,7 @@ namespace Parsek
             => pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).WaitSeconds;
 
         /// <summary>The most any window waits (<see cref="For"/>).</summary>
-        internal double LongestWaitSeconds { get; }
+        internal double LongestWaitSeconds => Math.Max(searchedSeconds, alone?.LongestWaitSeconds ?? 0.0);
 
         /// <summary>How fast the orbit is read while the clock waits (<see cref="LowOrbitWait.ReadShare"/>).</summary>
         internal double ReadShare => orbit.ReadShare;
@@ -241,6 +257,8 @@ namespace Parsek
         private sealed class Answer
         {
             internal bool Found, InReach;
+            // What was waited for, whose aim the ships fly.
+            internal IWaitedFor Moon;
             internal double WaitSeconds, FurtherDeg;
             // The shift of the arrival the moon is asked with.
             internal double MoonShiftSeconds;
@@ -273,7 +291,8 @@ namespace Parsek
                 return known;
             if (answers.Count >= AnswersKept)
                 answers.Clear();
-            var found = new Answer { MoonShiftSeconds = arrivalShiftSeconds };
+            double shift = arrivalShiftSeconds;
+            var found = new Answer { MoonShiftSeconds = arrivalShiftSeconds, Moon = moon };
             // The moon goes on through the wait at the edge too.
             arrivalShiftSeconds += waitAtTheEdge?.Invoke(arrivalShiftSeconds, pathDeg) ?? 0.0;
             double lap = 2.0 * Math.PI / Math.Abs(orbit.Rate), gained = LapsGainedOn(moon, orbit.Rate);
@@ -282,10 +301,10 @@ namespace Parsek
             if (gained < 1.0)
                 lap *= Math.Max(1.0, Math.Floor(0.5 * moon.LapSeconds / gained / lap));
             double over = double.PositiveInfinity;
-            for (long laps = 0; laps * lap < LongestWaitSeconds && !found.InReach; laps++)
+            for (long laps = 0; laps * lap < searchedSeconds && !found.InReach; laps++)
             {
                 if (!TryWaitAfter(laps * lap, arrivalShiftSeconds, pathDeg, out double seconds, out double furtherDeg)
-                    || !(seconds < LongestWaitSeconds))
+                    || !(seconds < searchedSeconds))
                     continue;
                 if (MeetsAPlace && !TryMoveOntoThePlace(arrivalShiftSeconds, ref seconds, ref furtherDeg))
                     continue;
@@ -293,9 +312,10 @@ namespace Parsek
                 IMoonWindowAim atMoon = moon.InWindow(moonShift);
                 bool inReach = atMoon.Meets(farDeg);
                 // Where none is in reach the first one flies its burn all the same; with a place to meet too there are many to
-                // choose from, and the least burn is taken.
-                double cost = !inReach && MeetsAPlace ? (atMoon as MoonArrivalCoasts)?.OverTheLimit(farDeg) ?? double.PositiveInfinity : 0.0;
-                if ((!inReach && ((found.Found && !(cost < over)) || !atMoon.Reaches(farDeg)))
+                // choose from, and the least burn is taken, at worst with a sharper corner at the moon's edge than Reaches allows.
+                double cost = inReach || !MeetsAPlace ? 0.0
+                    : ((atMoon as MoonArrivalCoasts)?.OverTheLimit(farDeg) ?? double.PositiveInfinity) + (atMoon.Reaches(farDeg) ? 0.0 : CostPastTheCorner);
+                if ((!inReach && !(MeetsAPlace ? cost < over : !found.Found && atMoon.Reaches(farDeg)))
                     || !orbit.TryMake(seconds, furtherDeg * Degree, out LadderCircling circling))
                     continue;
                 OrbitSegment circle = circling.Orbit;
@@ -310,8 +330,13 @@ namespace Parsek
                 found.FurtherDeg = furtherDeg;
                 found.Circle = new List<OrbitSegment> { circle };
             }
+            if (!found.Found && alone != null)
+                found = alone.For(shift, pathDeg);
             return answers[key] = found;
         }
+
+        // More than any burn or corner is over its limit by.
+        private const double CostPastTheCorner = 1e6;
 
         private bool MeetsAPlace => place.PeriodSeconds > 0.0;
 
@@ -321,7 +346,7 @@ namespace Parsek
         {
             seconds -= Math.IEEERemainder(arrivalShiftSeconds + seconds + place.AheadSeconds, place.PeriodSeconds);
             furtherDeg = Math.IEEERemainder(orbit.TurnAfter(seconds) / Degree, 360.0);
-            return seconds > 0.0 && seconds < LongestWaitSeconds;
+            return seconds > 0.0 && seconds < searchedSeconds;
         }
 
         // The wait within a lap of `earliest` whole laps after which the ship leaves where the path to the moon then
@@ -442,8 +467,9 @@ namespace Parsek
             public TurnedBodies BodiesAt(string planet, double pathDeg)
             {
                 double further = WayOnExtraDegrees(pathDeg, out _);
+                IWaitedFor waitedFor = pathDeg == 0.0 ? owner.moon : owner.For(shift, pathDeg).Moon;
                 return new TurnedBodies(planet, owner.moon.MoonName,
-                    Math.IEEERemainder(further + owner.moon.MoonExtraDegrees(pathDeg + further), 360.0));
+                    Math.IEEERemainder(further + waitedFor.MoonExtraDegrees(pathDeg + further), 360.0));
             }
 
             public List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg)
@@ -456,7 +482,7 @@ namespace Parsek
         }
 
         private IMoonWindowAim AtTheMoon(Answer answer, double arrivalShiftSeconds)
-            => moon.InWindow(answer?.MoonShiftSeconds ?? arrivalShiftSeconds);
+            => (answer?.Moon ?? moon).InWindow(answer?.MoonShiftSeconds ?? arrivalShiftSeconds);
 
         private List<OrbitSegment> PutInto(
             List<OrbitSegment> turned, string recordingId, double arrivalShiftSeconds, double pathDeg)
