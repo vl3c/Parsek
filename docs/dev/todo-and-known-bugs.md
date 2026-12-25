@@ -1843,9 +1843,26 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ABANDONED-STAGE-LANES-OWED: one lane for the abandoned-stage work owes its flight [FILED 2026-11-21; OPEN: ASR-10's first flight]
+## ~~STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED: a stage stock lands keeps the predicted crash when the flight that dropped it is discarded~~ FIXED 2026-12-25 (filed the same day from ASR-10's first flight; recording, low; LIVE-PROVEN by ASR-10 `2026-12-25_1547`)
 
-- Left: fly ASR-10 (stock-minimal, about 3 to 4 minutes): a stage committed as a predicted crash whose chutes open after the commit and which stock lands in physics range must end Landed. Proof: `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' ... newTerminal=Landed`.
+- Seen (`2026-12-25_1416_ASR-10-stock-lands-a-predicted-crash`): the booster was committed in flight as a predicted crash at UT 43.4, its chutes were opened after the commit, and the rest of the flight was dropped. The save still said Destroyed (predicted), and the crash check logged nothing after the commit. The lane also stopped at UT 290 with the booster still 250 m up; its second flight (`2026-12-25_1516`, with the fix) showed the check running every 10 s and waiting for the landing, so the lane now waits to UT 430.
+- Cause: the pass the commit wakes skips a stage of the live flight's own tree (`OwnedElsewhere`) and schedules no later look at it. Dropping the flight ends that ownership but moves no committed list, so nothing woke the next pass until a new commit or a scene change.
+- Fix: `PredictedCrashReconcilerHost` keeps the owners it last saw (the live tree, the tree in the merge dialog, a running Re-Fly) and runs a pass when one of them comes or goes (`LiveOwnerChanged`, log line `Live owner changed:`).
+- Tests: `PredictedCrashPassDueTests.AnOwnerComingOrGoing_WakesAPass` / `TheHost_ChecksTheOwnersBeforeTheRule`, `PredictedCrashReconcilerTests.EvaluatePass_AnOwnedStageSchedulesNothing_UntilTheOwnerIsGone`.
+
+---
+
+## DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED: a craft predicted to touch down could be recorded as destroyed after the flight that docked with it is discarded [FILED 2026-12-25 from the review of STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED; from the code, not seen in a flight; recording, low]
+
+- While the live flight holds the dock, `PredictedCrashReconcilerHost.IsMergePartnerOfLiveTree` keeps the crash and touchdown checks off the partner. Discarding the flight drops that evidence. When the partner was the vessel the dock merged away, no vessel carries its launch guid any more, and with a `StockHeldVesselUT` the touchdown check ends in `StockDeleted` (Destroyed, crew dead) although the craft is part of the docked ship.
+- It could happen before at the next commit or FLIGHT entry; since the owner trigger it can come about 2.5 s after the discard.
+- To do first: check in the decompiled dock code which of the two vessels keeps its `Vessel.id`, then show it with a test or a lane.
+
+---
+
+## ~~ABANDONED-STAGE-LANES-OWED: the abandoned-stage work's lanes owe their flights~~ [FILED 2026-11-21; CLOSED 2026-12-25]
+
+- The last one, ASR-10, is green (`2026-12-25_1547`): `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' predictedCrashUT=43.414 nowUT=397.766 ... newTerminal=Landed`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

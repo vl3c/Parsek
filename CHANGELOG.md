@@ -287,6 +287,8 @@ Not released yet.
   (CUT-BRINGS-BACK-REMOVED-PARTS)
 - **A ghost's map icon no longer sweeps round the planet** when its path crosses longitude 180.
   (DATE-LINE-LONGITUDE-AVERAGED)
+- **A dropped stage that lands safely is no longer kept as crashed** when you then discard the rest
+  of that flight. (STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED)
 - **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
   it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
 - **When your ship and another ship of the flight break up in the same moment,** each piece is
