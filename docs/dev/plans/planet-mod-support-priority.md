@@ -136,6 +136,11 @@ Downloads are CKAN lifetime totals (section 5).
 - Faults of the mod itself, not Parsek's: Vant lists seven warp limits where stock reads eight, so stock's fastest
   warp fails there; Crokslev's place on its orbit does not follow the patch for Outer Planets Mod (it edits a key the body does not
   write); KiKi's sphere of influence is written under a name Kopernicus does not read, so the game works it out.
+  Release 1.1.1 names the rock textures of Flake, Havous and Kal without the ` [Diffuse]` at the end, so Kopernicus
+  (release 242 and later) shows its "Missing Textures" window at the main menu. Up to Kopernicus 257 it stays open in every
+  later scene and locks the controls while the pointer is over it; its Close button ends it. The authors have the
+  right names since April 2026, not released yet; Kopernicus closes the window on a scene change since 2026-12-08, not
+  released either. The test install carries the right names (`harness/provision/gamedata/ParsekTestMinorPlanetsTextures`).
 - The mod's own page says stock's maneuver tool does not work with it.
 - What still breaks in a loop or a route at its bodies has the same causes as elsewhere, each named with its owner in
   `MinorPlanetsMatrixTests`: stations at another planet, waits at a sphere's edge, rare launches, and planets on very

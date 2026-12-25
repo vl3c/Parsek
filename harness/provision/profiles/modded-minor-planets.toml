@@ -3,7 +3,8 @@ name = "modded-minor-planets"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-minor-planets"   # created by CLONE
 
-# modded-minor-planets = modded-planets PLUS Minor Planets Expansion (PINNED in pins.toml), the
+# modded-minor-planets = modded-planets PLUS Minor Planets Expansion (PINNED in pins.toml) and the
+# right names of three of its textures (gamedata/ParsekTestMinorPlanetsTextures), the
 # install that shows whether Parsek works round its 15 small bodies (todo
 # PLANET-MOD-SUPPORT-PRIORITY, plan docs/dev/plans/planet-mod-support-priority.md rank 1; owner
 # request 2026-12-24). The mod needs Outer Planets Mod, Kopernicus and KSPCommunityFixes, all on
@@ -86,6 +87,12 @@ name = "MinorPlanetsExpansion"
 required = true
 pin = "minorplanetsexpansion"
 reason = "Owner request 2026-12-24: Minor Planets Expansion 1.1.1 (GameData/MPE), pinned in pins.toml; lanes OPM-10 to OPM-13."
+
+[[optionalMods]]
+name = "ParsekTestMinorPlanetsTextures"
+required = true
+repoFolder = "gamedata/ParsekTestMinorPlanetsTextures"
+reason = "Rock texture names the mod's release 1.1.1 has wrong: without them Kopernicus' window about missing textures locks the controls under the mouse pointer (OPM-13, 2026-12-25_0138); see the folder's README."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

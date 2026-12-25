@@ -546,12 +546,15 @@ and third draw with. Zips 0.46 GB, about 0.96 GB unpacked. `test_provlib.PartPac
 port base 50380. Lanes PP-62 to PP-65.
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
-one pinned optional mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
+one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
 0.33 GB; configs and textures, no plugin), and its own `instanceDir`
 (`automation/modded-minor-planets`); every other key is modded-planets', which
 `test_provlib.ModdedMinorPlanetsProfileTests` asserts key for key. It is a profile of its own because
 the mod adds 15 bodies to every save flown on it, five of them on other orbits when Outer Planets Mod
-is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 to OPM-13.
+is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 to OPM-13. It also takes the
+repository folder `ParsekTestMinorPlanetsTextures` (2026-12-25), three wrong texture names of release 1.1.1 put
+right: without it Kopernicus' "Missing Textures" window stays open in flight and locks the controls under the
+pointer, which refused OPM-13's warp (`2026-12-25_0138`, INVALID driver-gate). Take it out with a newer pin.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
