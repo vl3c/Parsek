@@ -25,6 +25,11 @@ namespace Parsek
         private CelestialBody toolsBody;
         private Vector3d toolsFromPlanet;
         private double toolsHeldUT;
+        // Where a stationary camera hangs under the mod's anchor, as a double and as it was last
+        // set. A float that far from the ship drops part of every frame's step, always to the same
+        // side, so the place is never read back from the camera unless something else moved it.
+        private Vector3d toolsCameraPlace;
+        private Vector3 toolsCameraSet;
         // The camera from the ship when it was put there, for the next lap or the next ship.
         private bool toolsPlaceKnown;
         private Vector3 toolsPlaceFromShip;
@@ -197,7 +202,11 @@ namespace Parsek
             // The camera is moved here and the mod is told the ship did not move, because its own
             // step is limited per physics tick.
             Transform camera = FlightCamera.fetch.transform;
-            camera.position -= (Vector3)CameraToolsRules.StandingStep(centre - held, cameraTools.SpeedLimit, drone.srfSpeed, elapsed);
+            Vector3 step = CameraToolsRules.StandingStep(centre - held, cameraTools.SpeedLimit, drone.srfSpeed, elapsed);
+            toolsCameraPlace = CameraToolsRules.KeptPlace(toolsCameraPlace, toolsCameraSet, camera.localPosition)
+                - (Vector3d)cameraTools.Anchor.InverseTransformVector(step);
+            toolsCameraSet = toolsCameraPlace;
+            camera.localPosition = toolsCameraSet;
             cameraTools.LastShipCentre = centre;
         }
 
@@ -314,6 +323,7 @@ namespace Parsek
                 toolsBody = drone.mainBody;
                 toolsFromPlanet = held - toolsBody.position;
                 toolsHeldUT = Planetarium.GetUniversalTime();
+                if (!toolsStandingHeld) toolsCameraPlace = toolsCameraSet = camera.localPosition;
                 toolsStandingHeld = true;
                 if (!toolsPlaceKnown)
                 {

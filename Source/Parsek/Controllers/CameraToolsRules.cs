@@ -63,5 +63,15 @@ namespace Parsek
         {
             return planetNow + fromPlanet + drift;
         }
+
+        /// <summary>
+        /// The place a camera is held at, after a frame in which the mod or the player may have
+        /// moved it: what it was moved by since it was set is added, so the double never takes over
+        /// the camera's own float rounding.
+        /// </summary>
+        internal static Vector3d KeptPlace(Vector3d kept, Vector3 set, Vector3 now)
+        {
+            return kept + ((Vector3d)now - (Vector3d)set);
+        }
     }
 }

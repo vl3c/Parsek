@@ -5,7 +5,8 @@ id = "CAM-3-camera-tools-path-and-next-lap"
 # CAMERA UNDER 10x WARP, A FLY-BY CAMERA THAT GOES ALONG TO THE NEXT COPY OF A LOOP, AND THE
 # HAND-BACK TO A NEAR WATCH WITH THE MOD ON. AUTHORED 2026-12-24 (branch
 # `agent/project-thread-sqcpa4`, todo CAMERA-TOOLS-IN-WATCH; docs/dev/design-far-watch.md 7.10).
-# NEVER FLOWN.
+# NOT YET GREEN: 2026-12-25_0223 PARSEK-FAIL(expectation), the standing camera strayed 21.6 m by
+# float rounding while the ship flew 340 km away; its place is kept as a double since then.
 #
 # THE HOST. FW-30's, with its flight and its times (its header has the geometry): the coast row
 # of a Kerbal X looping alone every 300 s, the player's ship the debris on the pad.
@@ -22,7 +23,7 @@ id = "CAM-3-camera-tools-path-and-next-lap"
 # 7 exact counts. 8 tier operator (modded install). 9 flight_efficiency.py owed. No mouse, no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (authored 2026-12-24, todo CAMERA-TOOLS-IN-WATCH). Camera Tools Continued in a distant watch on FW-30's overlap loop: a path of two keys flown by the watched ship, the chase camera under 10x warp, a fly-by camera placed again at the next copy of the loop after W, and the mod off when the watch hands back to a near one."
+description = "NOT YET GREEN (authored 2026-12-24, todo CAMERA-TOOLS-IN-WATCH). Camera Tools Continued in a distant watch on FW-30's overlap loop: a path of two keys flown by the watched ship, the chase camera under 10x warp, a fly-by camera placed again at the next copy of the loop after W, and the mod off when the watch hands back to a near one."
 instanceProfile = "modded-parts"
 tags = ["CAM-3", "camera-tools", "far-watch", "loop-playback", "watch-camera", "modded-parts", "kerbin"]
 

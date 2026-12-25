@@ -153,6 +153,39 @@ namespace Parsek.Tests
             Assert.Equal(4, moved.x, 6);
         }
 
+        /// <summary>CAM-3, run 2026-12-25_0223: the camera strayed 21.6 m while the ship flew
+        /// 340 km away, because every frame's step was taken off a float. 9,000 frames at 37.7 m.</summary>
+        [Fact]
+        public void StandingCamera_DoesNotStrayOverALongFlight()
+        {
+            var start = new Vector3(3100.7f, -812.3f, 95.1f);
+            Vector3d step = new Vector3d(37.7123, 1.0457, -0.3319);
+            Vector3d kept = start;
+            Vector3 set = start;
+            Vector3 readBack = start;
+            const int frames = 9000;
+            for (int i = 0; i < frames; i++)
+            {
+                kept = CameraToolsRules.KeptPlace(kept, set, set) - step;
+                set = kept;
+                readBack -= (Vector3)step;
+            }
+            Vector3d place = (Vector3d)start - step * frames;
+            Assert.True(((Vector3d)set - place).magnitude < 0.05, "strayed " + ((Vector3d)set - place).magnitude);
+            Assert.True(((Vector3d)readBack - place).magnitude > 2, "the float alone holds: this test shows nothing");
+        }
+
+        [Fact]
+        public void KeptPlace_GoesWithACameraThePlayerMoved()
+        {
+            Vector3d kept = new Vector3d(1000.00001, 2, 3);
+            Vector3 set = kept;
+            Vector3d moved = CameraToolsRules.KeptPlace(kept, set, set + new Vector3(0, 5, -1));
+            Assert.Equal(1000.00001, moved.x, 9);
+            Assert.Equal(7, moved.y, 6);
+            Assert.Equal(2, moved.z, 6);
+        }
+
         /// <summary>The mod's own limit is 2500 m/s per 0.02 s tick, which a frame of two ticks
         /// exceeds in orbit; by the time that passed it is not reached.</summary>
         [Theory]
