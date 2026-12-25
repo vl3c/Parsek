@@ -138,7 +138,7 @@ namespace Parsek
             }
 
             data.Found = true;
-            data.EffectsNode = match.GetNode("EFFECTS");
+            data.EffectsNode = EngineFxBuilder.ReadEffectsNode(match);
 
             ExtractModuleEffectNames(match, data);
 

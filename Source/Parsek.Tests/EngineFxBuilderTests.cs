@@ -37,6 +37,133 @@ namespace Parsek.Tests
             Assert.Equal(expected, PristinePartFxResolver.IsTransientLegacyFx(lowerName, inRunningOrPower));
         }
 
+        // The shape of Universal Storage's advanced micro satellite: one EFFECTS node per engine.
+        private static ConfigNode PartWithThreeEffectsNodes()
+        {
+            return ConfigNode.Parse(@"PART
+{
+    name = threeEngines
+    EFFECTS
+    {
+        liquidFuelRunning
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                modelName = Squad/FX/Monoprop_small
+                transformName = FXExhaustFlame
+            }
+        }
+        flameout
+        {
+            PREFAB_PARTICLE
+            {
+                prefabName = first
+            }
+            AUDIO
+            {
+                clip = first
+            }
+        }
+    }
+    EFFECTS
+    {
+        monopropFuelRunning
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                modelName = Squad/FX/Monoprop_small
+                transformName = monoFXExhaustFlame
+            }
+        }
+        flameout
+        {
+            PREFAB_PARTICLE
+            {
+                prefabName = second
+            }
+        }
+    }
+    EFFECTS
+    {
+        IonPlume
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                modelName = Squad/FX/IonPlume
+                transformName = xenonFXExhaustFlame
+            }
+        }
+    }
+}").GetNode("PART");
+        }
+
+        [Fact]
+        public void ReadEffectsNode_SeveralNodes_GivesTheGroupsOfAll()
+        {
+            ConfigNode part = PartWithThreeEffectsNodes();
+            string before = part.ToString();
+
+            ConfigNode effects = EngineFxBuilder.ReadEffectsNode(part);
+
+            Assert.Equal(
+                new[] { "liquidFuelRunning", "flameout", "monopropFuelRunning", "IonPlume" },
+                Array.ConvertAll(effects.GetNodes(), g => g.name));
+            Assert.Equal("xenonFXExhaustFlame",
+                effects.GetNode("IonPlume").GetNode("MODEL_MULTI_PARTICLE").GetValue("transformName"));
+            Assert.Equal(before, part.ToString());
+        }
+
+        [Fact]
+        public void ReadEffectsNode_AnEffectGivenTwice_KeepsTheLaterOneAsStockDoes()
+        {
+            ConfigNode flameout = EngineFxBuilder.ReadEffectsNode(PartWithThreeEffectsNodes()).GetNode("flameout");
+
+            Assert.Equal("second", Assert.Single(flameout.GetNodes("PREFAB_PARTICLE")).GetValue("prefabName"));
+            Assert.Equal("first", Assert.Single(flameout.GetNodes("AUDIO")).GetValue("clip"));
+        }
+
+        [Fact]
+        public void ReadEffectsNode_EffectsWithNamesOfTheirOwn_StayApart()
+        {
+            ConfigNode part = ConfigNode.Parse(@"PART
+{
+    EFFECTS
+    {
+        running
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                name = left
+            }
+        }
+    }
+    EFFECTS
+    {
+        running
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                name = right
+            }
+        }
+    }
+}").GetNode("PART");
+
+            Assert.Equal(2, EngineFxBuilder.ReadEffectsNode(part).GetNode("running").CountNodes);
+        }
+
+        [Fact]
+        public void ReadEffectsNode_OneNodeOrNone_ReadsAsBefore()
+        {
+            var part = new ConfigNode("PART");
+            Assert.Null(EngineFxBuilder.ReadEffectsNode(null));
+            Assert.Null(EngineFxBuilder.ReadEffectsNode(part));
+
+            var effects = new ConfigNode("EFFECTS");
+            part.AddNode(effects);
+            Assert.Same(effects, EngineFxBuilder.ReadEffectsNode(part));
+        }
+
         [Fact]
         public void FilterEffectGroups_MatchingModuleGroups_ReturnsOnlySelectedGroups()
         {
