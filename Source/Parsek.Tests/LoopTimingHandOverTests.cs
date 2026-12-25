@@ -147,11 +147,14 @@ namespace Parsek.Tests
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
 
+        public static IEnumerable<object[]> ReleasedLaunches()
+            => ReleasedFixtures().SelectMany(f => new[] { 0, 1, 6 }.Select(k => new[] { f[0], k }));
+
         // The save is first loaded at every part of the older clock: before its first launch, just before and
         // after a launch, along the run, at its end, along the wait after it, and years later.
         [Theory]
-        [MemberData(nameof(ReleasedFixtures))]
-        public void TheRunUnderWay_IsFinishedAsStarted_ThenTheTrueWindowsFollow_NoneTwiceAndNoneLost(string fixture)
+        [MemberData(nameof(ReleasedLaunches))]
+        public void TheRunUnderWay_IsFinishedAsStarted_ThenTheTrueWindowsFollow_NoneTwiceAndNoneLost(string fixture, int k)
         {
             var bad = new List<string>();
             int handed = 0, finished = 0;
@@ -161,10 +164,11 @@ namespace Parsek.Tests
                     continue;
                 List<double> oldLaunches = Launches(old, old.SpanEndUT, 8);
                 double cadence = old.CadenceSeconds, run = old.SpanEndUT - old.SpanStartUT;
-                var loads = new List<double> { oldLaunches[0] - 5000.0, 0.5 * (old.SpanEndUT + oldLaunches[0]) };
-                foreach (int k in new[] { 0, 1, 6 })
-                    foreach (double at in new[] { -50.0, 50.0, 0.01 * run, 0.3 * run, 0.7 * run, 0.98 * run, 0.8 * cadence, cadence - 90000.0 })
-                        loads.Add(oldLaunches[k] + at);
+                var loads = new List<double>();
+                if (k == 0)
+                    loads.AddRange(new[] { oldLaunches[0] - 5000.0, 0.5 * (old.SpanEndUT + oldLaunches[0]) });
+                foreach (double at in new[] { -50.0, 50.0, 0.01 * run, 0.3 * run, 0.7 * run, 0.98 * run, 0.8 * cadence, cadence - 90000.0 })
+                    loads.Add(oldLaunches[k] + at);
                 foreach (double loadUT in loads.Where(l => l > old.SpanEndUT))
                 {
                     string at = f.Name + " load=" + loadUT.ToString("F0", IC) + " (launch+"
@@ -220,7 +224,7 @@ namespace Parsek.Tests
                         bad.Add(at + " counts down to " + named.ToString("F0", IC) + " not " + expected.ToString("F0", IC));
                 }
             }
-            output.WriteLine(fixture + " handed over " + handed.ToString(IC) + ", with a run under way " + finished.ToString(IC));
+            output.WriteLine(fixture + " launch " + k.ToString(IC) + " handed over " + handed.ToString(IC) + ", with a run under way " + finished.ToString(IC));
             Assert.True(bad.Count == 0, bad.Count.ToString(IC) + ":\n" + string.Join("\n", bad.Take(40)));
         }
 

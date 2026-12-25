@@ -1354,6 +1354,8 @@ namespace Parsek
                         // says why here, once per build.
                         if (!plan.OrbitArrivalTurnEligible)
                         {
+                            // The inputs name the hold they are asked with: a flight to several moons is
+                            // asked with one of its own first.
                             Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs InputsWith(ArrivalHoldPlanner.ArrivalHoldResult hold)
                                 => LandingTurnInputs(
                                     plan, turnDestSet, transitedBodyRotationMode, bodyInfo, hold, launch.LoiterCuts,
@@ -1365,15 +1367,38 @@ namespace Parsek
                             ArrivalHoldPlanner.ArrivalHoldResult turnHold =
                                 HoldForTheStationAlone(request,
                                     HoldToTurnWith(launch, InputsWith(launch.ArrivalHold), turnDestSet, arrivalShift, bodyInfo));
-                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs = InputsWith(turnHold);
-                            landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
-                            AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, turnHold,
-                                descentEngage, bodyInfo, launch.RetimedForUT);
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs AskedWith(ArrivalHoldPlanner.ArrivalHoldResult hold)
+                            {
+                                Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs inputs = InputsWith(hold);
+                                inputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
+                                AskForCompanions(ref inputs, committed, plan, launch.LoiterCuts, hold,
+                                    descentEngage, bodyInfo, launch.RetimedForUT);
+                                return inputs;
+                            }
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs = AskedWith(turnHold);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             ClockOfTheTurn turnClock = default(ClockOfTheTurn);
+                            bool meetsSeveralMoons = false;
+                            if (!request.Settings.FollowsEarlierRules && launch.ReaimSchedule?.MoonLaunch?.LaunchMoon == null
+                                && TryHoldForSeveralMoons(landingInputs, bodyInfo, out ArrivalHoldPlanner.ArrivalHoldResult moonsHold))
+                            {
+                                Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs moonsInputs = AskedWith(moonsHold);
+                                var moonsOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
+                                meetsSeveralMoons = DecideMoonsArrival(moonsInputs, launch.ArrivalHold, arrivalShift, launch.CadenceSeconds,
+                                    memberIndices, committed, bodyInfo, memberWindowByIndex, moonsOutcome, ref plan, out turnClock) == null;
+                                if (meetsSeveralMoons)
+                                {
+                                    turnHold = moonsHold;
+                                    landingInputs = moonsInputs;
+                                    landingInputs.TargetRotationPeriodSeconds = moonsHold.AlignPeriodSeconds;
+                                    riderOutcome = moonsOutcome;
+                                }
+                            }
                             string arrivalAmber = null;
                             string landingDecline = request.Settings.FollowsEarlierRules
                                 ? DeclineEarlierRun
+                                : meetsSeveralMoons
+                                ? null
                                 : IsHeldForOneMoon(turnHold)
                                 ? DecideMoonArrival(
                                     landingInputs, turnHold, request, turnDestSet, riderOutcome,

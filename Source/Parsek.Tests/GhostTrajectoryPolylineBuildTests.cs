@@ -4063,6 +4063,34 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Lane FFL-25's second launch: the way home from Minmus, aimed anew, is an ellipse whose low point is 460 km
+        /// under Kerbin's ground, left by a burn long before it gets there. No sample follows it, so its orbit draws it;
+        /// left out, the map kept the ship at Minmus. The same ellipse as recorded, or flown to the ground, stays out.
+        /// </summary>
+        [Fact]
+        public void CoastAimedForALaunch_IsDrawnByItsOrbit_WhileItsSpanStaysAbove()
+        {
+            const double Sma = 23233607.0;
+            var home = new OrbitSegment
+            {
+                startUT = 306412.0, endUT = 330000.0, bodyName = "Kerbin", semiMajorAxis = Sma, eccentricity = 0.9940,
+                epoch = 306412.0, meanAnomalyAtEpoch = Math.PI, isAimedCoast = true,
+            };
+            Assert.True(GhostTrajectoryPolylineRenderer.IsOrbitSegmentBelowSurface(home, KerbinSurface));
+            Assert.Equal((306412.0, 330000.0), Assert.Single(GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                new List<OrbitSegment> { home }, KerbinSurface)));
+            Assert.Equal(306412.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                new List<OrbitSegment> { home }, 300000.0, 400000.0, KerbinSurface));
+
+            OrbitSegment recorded = home;
+            recorded.isAimedCoast = false;
+            Assert.True(GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(recorded, KerbinSurface));
+            OrbitSegment toTheGround = home;
+            toTheGround.endUT = home.startUT + Math.PI * Math.Sqrt(Sma * Sma * Sma / 3.5316e12);
+            Assert.True(GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(toTheGround, KerbinSurface));
+        }
+
+        /// <summary>
         /// The rule that no later orbit is drawn ahead of a looped ship holds for the hyperbola the map draws
         /// as an orbit too: the line stops where it begins, unless the ship is on it.
         /// </summary>

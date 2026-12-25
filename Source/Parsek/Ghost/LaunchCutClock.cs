@@ -24,6 +24,8 @@ namespace Parsek
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
         private readonly LaunchTurnAxis axis;
+        private TurnedBodies atArrival; // those of a turn made AtArrival, their days by dayOf
+        private Func<string, double> dayOf;
         // Set on a flight from a moon of a moon only: the moon that one goes round, and how much further both are turned.
         private string outerMoon;
         private double outerDaySeconds, outerExtraDegrees, moonExtraDegrees;
@@ -55,7 +57,15 @@ namespace Parsek
             this.axis = axis;
         }
 
-        /// <summary>This turn on a flight that starts or ends at a moon of <paramref name="moonOfThePlanet"/>: what was
+        /// <summary>The turn of the orbits round the target, and round the moons of it the flight ends at, from
+        /// <paramref name="arrivalUT"/> on, each about its body's pole by its own angle
+        /// (<see cref="TurnedBodies.DegreesOn"/>). Pure.</summary>
+        internal static LaunchSideTurn AtArrival(
+            double degrees, double arrivalUT, in TurnedBodies turned, Func<string, double> daySecondsOf)
+            => new LaunchSideTurn(degrees, double.PositiveInfinity, turned.Planet, daySecondsOf(turned.Planet), turned.Moon, 0.0)
+                { StartUT = arrivalUT, atArrival = turned, dayOf = daySecondsOf };
+
+        /// <summary>This turn on a flight that starts at a moon of <paramref name="moonOfThePlanet"/>: what was
         /// flown round either is turned by so many degrees more than round the planet.</summary>
         internal LaunchSideTurn Past(
             string moonOfThePlanet, double daySeconds, double extraDegrees, double extraDegreesAtTheStart)
@@ -75,21 +85,12 @@ namespace Parsek
             return this;
         }
 
-        /// <summary>The turn of the orbits round <paramref name="target"/>, and round the
-        /// <paramref name="moon"/> of it the flight ends at (null for none), from
-        /// <paramref name="arrivalUT"/> on, each about its body's pole; the moon's
-        /// <paramref name="moonExtraDegrees"/> further. Pure.</summary>
-        internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds,
-            string moon = null, double moonDaySeconds = 0.0, double moonExtraDegrees = 0.0)
-            => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, moon, moonDaySeconds)
-                { StartUT = arrivalUT, moonExtraDegrees = moonExtraDegrees };
-
         /// <summary>The same for an arrival timed to a station round <paramref name="target"/>: about the pole, or
         /// about the normal of the station's tilted orbit (<paramref name="axis"/>). Pure.</summary>
         internal static LaunchSideTurn AtStation(
             double degrees, double arrivalUT, string target, double targetDaySeconds, LaunchTurnAxis axis)
             => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, null, 0.0, axis)
-                { StartUT = arrivalUT, isTimedToAStation = true };
+                { StartUT = arrivalUT, isTimedToAStation = true, atArrival = target, dayOf = _ => targetDaySeconds };
 
         // The turn before and after a wait in an orbit on the way, on an arrival that has one (WithWayOn).
         private LaunchSideTurn wayIn, wayOn;
@@ -103,12 +104,7 @@ namespace Parsek
                 return this;
             wayOn = new LaunchSideTurn(Degrees + extraDegrees, EndUT, planet, planetDaySeconds, moon, moonDaySeconds)
             {
-                StartUT = fromUT,
-                moonExtraDegrees = moonExtraDegrees - extraDegrees,
-                outerMoon = outerMoon,
-                outerDaySeconds = outerDaySeconds,
-                outerExtraDegrees = outerExtraDegrees - extraDegrees,
-                wayIn = this,
+                StartUT = fromUT, atArrival = atArrival.MoonsTurnedLess(extraDegrees), dayOf = dayOf, wayIn = this,
             };
             return this;
         }
@@ -191,6 +187,9 @@ namespace Parsek
         {
             if (Tilts)
                 return 0.0;
+            if (IsArrival)
+                return atArrival.Covers(bodyName)
+                    ? -atArrival.DegreesOn(bodyName, Degrees) / 360.0 * dayOf(bodyName) : 0.0;
             if (string.Equals(bodyName, planet, StringComparison.Ordinal))
                 return -Degrees / 360.0 * planetDaySeconds;
             if (string.Equals(bodyName, moon, StringComparison.Ordinal))
