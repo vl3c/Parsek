@@ -584,7 +584,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## STATION-GROUND-STATION: a flight from one station by the ground to another round the same body jumped up to 987 km [FILED and BUILT 2026-12-24 (1.0.6), found by the forged flight matrix; mission loops and supply routes, medium; lane FFL-41 written, not flown]
+## STATION-GROUND-STATION: a flight from one station by the ground to another round the same body jumped up to 987 km [FILED and BUILT 2026-12-24 (1.0.6), found by the forged flight matrix; mission loops and supply routes, medium; lane FFL-41 flown once, red on MAP-LINE-DARK-AFTER-A-BURN, owes a flight]
 
 - What the player saw: the loop was timed by nothing (`more-than-two-stations-to-meet`) and missed Station B by up to 1,220 km; the route waited for whole turns of the ground and jumped 170 to 987 km as it left Station A, and round Duna it missed B by 1,237 km.
 - Built: row `ground-between-stations` of the launch table (`MissionLoopUnitBuilder.GroundBetweenStations.cs`). A launch stands on a pass of Station A over the recorded ground, so all of the flight up to the climb is flown over that ground and the landing is exact. After the climb the ship goes on round its first round, level orbit until B is in place (`LowOrbitLaunch` with a start station).
@@ -600,7 +600,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## LONGER-LOW-ORBIT: a flight from the ground to a high, stretched or tilted station waits in the low orbit it flew [FILED and BUILT 2026-12-24 (1.0.6), owner 10:57Z "Yes, at any point"; loops and supply routes; lane FFL-40 written, not flown]
+## LONGER-LOW-ORBIT: a flight from the ground to a high, stretched or tilted station waits in the low orbit it flew [FILED and BUILT 2026-12-24 (1.0.6), owner 10:57Z "Yes, at any point"; loops and supply routes; lane FFL-40 green 2026-12-25]
 
 - Built: `LowOrbitLaunch`, row `longer-low-orbit` of the launch table (`MissionLoopUnitBuilder.LowOrbit.cs`). The ship leaves its first round, level orbit up to a lap later than recorded, when the station is in place; from there the path is turned by one angle, and a landing after it waits for its ground (`LandingAfterLaps`). Taken only where it arrives sooner by more than a lap.
 - Shared with a station round a moon (MOON-TURN, `MoonMeeting`): `LowOrbitMeeting`, `LowOrbitWait`, `LowOrbitCompanions`, `LoopPathTurn.From` and the ladder chain that keeps the launches. The last coast is aimed at the station too (`StationApproachCoast`).
@@ -972,6 +972,14 @@ The ship also stands still at the target through every burn of a launch that doe
 - Test: `LoopDefectPinsTests.ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap`; the `Seen` rows of `SituationMatrixTests`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~MAP-LINE-DARK-AFTER-A-BURN~~: a ghost's orbit line and icon come back up to half a second after every burn [FILED and FIXED 2026-12-25 from lane FFL-41 `2026-12-25_0028`, PR 3734 (1.0.6); map, every ghost, low]
+
+FFL-41 went red on three `line-blink`, one at each 20 s burn between two orbits. Over a burn the ghost stands on its flown points and has no applied orbit, so its orbit line is out by design and the flown path is drawn. The reseed on the crossing frame (LOOP-MAP-LINE-DARK-AT-JOIN) reads applied orbits only, so at the end of a burn it never asked: the next orbit was applied by the half-second timer, and until then neither line showed. For every ghost, at any warp, in flight and in the Tracking Station (a quarter of a second there).
+
+Fix: a state-vector update notes when the ghost's next orbit starts (`GhostMapPresence.NoteNextConicStart`) and `AnyGhostHeadReachedItsNextConic` asks for the reseed on that frame, once. Test `GhostMapObservabilityTests.AnyGhostHeadReachedItsNextConic_AfterABurn_FiresOnceAtItsStart`. The lane passes its burns at 10x: at 1000x a burn is one frame, and one rightly dark frame reads as a blink.
 
 ---
 

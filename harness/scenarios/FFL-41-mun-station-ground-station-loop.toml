@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-41-mun-station-ground-station-loop"
 # =====================================================================================
 # A LOOPED FLIGHT LEAVES STATION A ROUND THE MUN, LANDS, CLIMBS AND DOCKS WITH THE REAL STATION B, TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-24. First flight 2026-12-25_0028: every row green but three `line-blink`. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 3 and 5; todo STATION-GROUND-STATION): each launch leaves Station A when
 # that passes over the recorded ground, so all of the flight up to the climb is flown over it and the landing is on its
@@ -23,10 +23,14 @@ id = "FFL-41-mun-station-ground-station-loop"
 # 2614.0 s and for 1092.1 s, of a lap of 3263.8 s; the dock is at +14755.4 and at +13233.5. The stations, the landing and
 # the lift-off are missed by under 1 m, and the largest step of the drawn ship is under 5 m.
 #
+# THE BURNS are passed at 10x (2026-12-25_0028): at 1000x a 20 s burn is one frame, in which the orbit line is rightly out,
+# and one dark frame reads as a `line-blink`. On launch 0 the map is open over the first.
+#
 # WHAT IT PROVES:
 #   1. The launch is planned from station to station by the ground, by the two real stations.
 #   2. On launch 0 the ship leaves Station A at 1x with the map open, and no `icon-teleport`, `line-blink` or
 #      `loop-seam-teleport` is raised (allowedAnomalies is empty).
+#      The line comes back on the frame a burn ends, not half a second later (todo MAP-LINE-DARK-AFTER-A-BURN).
 #   3. On both launches the far watch goes with it over the landing, the stay and the lift-off. No line tells where a ghost
 #      stands on the ground; a landing out of place is a camera that jumps, as on FFL-8 and LP-7.
 #   4. On both launches it goes into the wait and leaves it, in the flight scene and on the map, at 1x with the map open.
@@ -41,10 +45,10 @@ id = "FFL-41-mun-station-ground-station-loop"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FFL-2 docks at the same station as a route, with no landing and no wait; FFL-40 waits and does not land.
 #   2 explicit-UT waits only.                  3 dwells at 1x: 29 s at Station A, 12 s into a wait, 16 s out of it, 50 s
-#     to a dock. The landing at 10x, as on FFL-8.
+#     to a dock. The landing (as on FFL-8) and the burns at 10x.
 #   4 the rest of 28,000 game s at 100x (the waits) and 1000x (FFL-2 does so on this station). 5 no burn.
 #   6 fail fast: retry "none", deterministic.  7 windows: exact recording count.
-#   8 tier operator; expected wall about 480 s. 9 flight_efficiency.py owed.
+#   8 tier operator; expected wall about 500 s. 9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-mun-station-ground-station-one-lap) from a station round the Mun down to the ground and up to another station, looped: on two launches running it lands on its place, waits a part of a lap in its low orbit after the climb, and docks at the live second station while the player watches from it (todo STATION-GROUND-STATION)."
@@ -71,7 +75,13 @@ steps = [
   # "Warp to...": launch 0. The ship leaves Station A at 1x, on the map.
   { cmd = "StartLoopPlayback", args = { tree = "8025d26b48849978ff5083b461fd5744" }, label = "s0", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+14}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Launch 0: the three burns up to the low orbit (+50 to +70, +1497.3 to +1517.3, +4761 to +4781), at 10x.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1480}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1530}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4745}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4795}", maxRate = "10" }, expect = "OK", budget = 120 },
   # Launch 0: beside the ship from 52 s before its landing (+6192.3) over its stay to 12 s after its lift-off (+6258.4).
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6140}", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "start", tree = "8025d26b48849978ff5083b461fd5744", mode = "follow" }, expect = "OK", budget = 120 },
@@ -94,6 +104,12 @@ steps = [
   { cmd = "MissionMark", args = { label = "ffl41-docked0" }, expect = "OK" },
   # "Warp to...": launch 1, which waits less than half as long.
   { cmd = "StartLoopPlayback", args = { tree = "8025d26b48849978ff5083b461fd5744" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: the three burns up to the low orbit (+50 to +70, +1497.3 to +1517.3, +4761 to +4781), at 10x.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1480}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1530}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4745}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4795}", maxRate = "10" }, expect = "OK", budget = 120 },
   # Launch 1: beside the ship from 52 s before its landing (+6192.3) over its stay to 12 s after its lift-off (+6258.4).
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6140}", maxRate = "1000" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "start", tree = "8025d26b48849978ff5083b461fd5744", mode = "follow" }, expect = "OK", budget = 120 },
@@ -143,6 +159,7 @@ required = [
   "MissionLoopUnit: mission='[^']*' tree=8025d26b48849978ff5083b461fd5744 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=112891\\.32 ",
   "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#8 ",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "Map orbit reseed forced by a head at the start of its next conic: ",
   # LAUNCH 0: the landing and the lift-off on the watched ship, the wait, its end between the two marks round it, the dock.
   "(?s)MISSIONMARK label=ffl41-on (?:(?!MISSIONMARK label=ffl41-landed0 ).)*?member #7->#8 at loopUT=10694[2-9]\\.[\\s\\S]*?member #8->#9 at loopUT=1070(?:0[89]|1[0-9])\\.",
   "(?s)MISSIONMARK label=ffl41-landed0 (?:(?!MISSIONMARK label=ffl41-waits0 ).)*?circling starts: scene=flight rec=8ce0a47e[0-9a-f]{24} holdUT=110503\\.68 ",

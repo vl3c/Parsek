@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-40-low-orbit-high-station-loop"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD WAITS IN ITS LOW ORBIT AND DOCKS WITH THE REAL STATION 2,000 KM UP, TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-24. GREEN on its first flight 2026-12-25_0021. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 2; todo LONGER-LOW-ORBIT, owner 2026-12-24 10:57Z "Yes, at any
 # point"): a flight that flew a low, round, level orbit first may leave it at any point of a lap. A station this
@@ -44,7 +44,7 @@ id = "FFL-40-low-orbit-high-station-loop"
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-ground-orbit-high-station) from the pad by a low orbit to a station 2,000 km up, looped: on two launches running the ship waits a part of a lap in its low orbit, leaves it with no step, and docks at the live station while the player watches from it (todo LONGER-LOW-ORBIT)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-40", "forged-flight", "player-loop", "loop-playback", "ground-launch", "low-orbit", "station", "docking", "kerbin", "map-render", "pending-flight"]
+tags = ["FFL-40", "forged-flight", "player-loop", "loop-playback", "ground-launch", "low-orbit", "station", "docking", "kerbin", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

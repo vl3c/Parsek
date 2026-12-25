@@ -258,6 +258,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Remove(ghostPid);
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
+            nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
@@ -495,6 +496,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Clear();
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
+            nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
@@ -935,6 +937,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Remove(ghostPid);
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
+            nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);

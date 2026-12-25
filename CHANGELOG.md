@@ -36,6 +36,8 @@ Not released yet.
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped or route ship no longer blinks away for a frame** a few seconds after it undocks from
   your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
+- **A ship's orbit line on the map is back at once when a replayed burn ends,** no longer up to half
+  a second later. (MAP-LINE-DARK-AFTER-A-BURN)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
