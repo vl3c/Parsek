@@ -237,6 +237,10 @@ namespace Parsek
         // Early or late by no more than the station may be.
         internal bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
 
+        /// <summary>How many seconds a launch moves for each second the station is off: the turned place goes on
+        /// meanwhile, far for a slow station round a moon with a short month.</summary>
+        internal double CatchUp => StationRate / (StationRate - turnRate);
+
         /// <summary>The launch near step <paramref name="step"/> at which the station stands right on the turned
         /// place: a slightly stretched orbit passes it some seconds off the even steps. False when it passes too far
         /// off. Pure.</summary>
@@ -250,7 +254,7 @@ namespace Parsek
                     return false;
                 if (Math.Abs(leftover) <= PassSettledSeconds)
                     return true;
-                offsetSeconds -= leftover * (StationRate / (StationRate - turnRate));
+                offsetSeconds -= leftover * CatchUp;
             }
             return false;
         }

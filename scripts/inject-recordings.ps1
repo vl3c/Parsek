@@ -172,8 +172,8 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     }
 }
 
-# The one preset family: forged-<flight> and forged-opm-<flight> name a made-up flight of the test
-# project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs).
+# The one preset family: forged-<flight>, forged-opm-<flight> and forged-mpe-<flight> name a made-up flight of the test
+# project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs, LoopRules/MinorPlanetsFlights.cs).
 $isForged = $Preset -cmatch '^forged-[a-z0-9-]+$'
 if ($isForged) {
     $injectFilter = "InjectForgedFlight"

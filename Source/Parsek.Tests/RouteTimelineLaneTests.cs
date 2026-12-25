@@ -311,6 +311,8 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("OPM-13-zore-stations-supply-route.toml", false)]
+        [InlineData("OPM-13-zore-stations-supply-route.toml", true)]
         [InlineData("FFL-57-mun-station-minmus-station-route.toml", false)]
         [InlineData("FFL-57-mun-station-minmus-station-route.toml", true)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
