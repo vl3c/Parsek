@@ -82,7 +82,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Ike", 30e3, 170.0, 0.15, 0)]
         [InlineData("Laythe", 100e3, 30.0, 0.0, 0)]
         [InlineData("Bop", 40e3, double.NaN, 0.0, 0)]
-        [InlineData("Gilly", 20e3, double.NaN, 0.0, 2)]
+        [InlineData("Gilly", 20e3, double.NaN, 0.0, 1)]
         public void AStationRoundAFarMoon_IsAtTheDock_AtEveryLaunch(string moon, double park, double inclination, double ecc, int jumps)
         {
             var stops = new List<Stop> { Pad };

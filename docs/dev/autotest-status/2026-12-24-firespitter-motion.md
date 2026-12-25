@@ -19,7 +19,7 @@ The red parts of PP-30, none of them a fault of the replay (todo PP-30-RED-PARTS
 - `m2x.chinelong`, `m2x.chineshort` (5 setup faults): skin not applied. Mk2 Expansion ships two parts under each name, so the real part never takes the skin.
 - `opt.vtol.egg`, `opt.vtol.heli1`, `opt.vtol.rudder1` (3 setup faults): `depth-mask-unrepaired`. The pack names a depth mask its model does not have.
 
-The two changes to the sweep need a flight of PP-30 to show: expected then are 1 fail (`opt.vtol.hc1`), 8 warns and the same 8 setup faults.
+The two changes to the sweep are proven by the repeat of PP-30 (run `2026-12-25_2017` at `2ab201134d`, 615 s): 1026 cases, 1010 pass, 7 warn (the seven gears), 1 fail (`opt.vtol.hc1`) and the same 8 setup faults. `fscopterrotortail` passes in it with nothing changed on the part, as a flicker would.
 
 Both new differences look like two faces in one place that flicker, as on the two linear aerospikes, whose numbers change from flight to flight; neither part has a module of this family. Read from the pictures, not proven.
 
