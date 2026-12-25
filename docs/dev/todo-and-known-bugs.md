@@ -362,7 +362,7 @@ Tests: `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversNothin
 - A route's run ends at its last dock, so the ship's line ends `Docked` and not `Landed`, and the way in was not aimed at the ground: it waited at the edge (40,900 s at Duna, 1.14 million s at Moho) and entered one sphere off.
 - Fix: `OrbitArrivalTurn.LineEndsOnTargetSurface` takes a line that ends docked there on the ground, or while still coming down onto the port, for a landing. Docked in orbit it stays none.
 - Tests: `LandingTurnTests.Eligibility_ADockWithABase_IsALanding`, the `-base` route rows of `ForgedMatrixTests` at Duna and Moho.
-- Flown: the supply route to a base on Duna's ground (FFL-24), green on its first flight (`2026-12-24_2236`).
+- Flown: the supply route to a base on Duna's ground (FFL-24), green on its first flight (`2026-12-24_2236`); owes a new flight since each window flies its own path (new times, dry run green).
 
 ## ~~LP-8-ICON-JUMP-AFTER-TS-LOAD~~: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631), FIXED 2026-12-24 (1.0.6), LP-8 green `2026-12-24_0754`; map, loops, low]
 
@@ -467,12 +467,12 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## ~~ROUTE-LOW-STATION-READS-AS-GROUND~~: a supply route to a station in a very low orbit round an airless body is not timed to it [FILED 2026-12-24 from `mun-low-two-stations` (Mun, 20 km) and `slate-station-long-stay`; FIXED 2026-12-24 (1.0.6), lane FFL-2 not flown yet; supply routes and mission loops, medium]
+## ~~ROUTE-LOW-STATION-READS-AS-GROUND~~: a supply route to a station in a very low orbit round an airless body is not timed to it [FILED 2026-12-24 from `mun-low-two-stations` (Mun, 20 km) and `slate-station-long-stay`; FIXED 2026-12-24 (1.0.6), lane FFL-2 green; supply routes and mission loops, medium]
 
 - What the player saw: with the station 20 km over the Mun the ship docked 19 km beside it. At 40 km the same flight docked exactly.
 - Cause: a stay under the approach height carries the label Approach, which counted as ground. The turn of the body became a second thing to wait for, and the station ladder wants the station alone (`no station ladder: constraints=2`).
 - Fix: Approach only names a height over a body without air. It belongs to the ground only on the way up from it (the recording began below orbit) or down to it (it is falling when it ends), also when the piece on the surface is cut off and not looped (`GhostPlaybackLogic.ReadGroundEnds`), or where another recording of the mission touches that ground. The scheduler (`MissionPeriodicity.IsOnlyPassedLow`) and the playback (`BuildLoopTurnBackBodies`) read the same rule, so a mission waits for the ground of the bodies its samples are kept on and of no other. One exception, as before: at a planet reached from another planet the arrival still waits at the edge of its sphere for the ground, so a low burn there replays over the recorded ground and every orbit turns by the same angle (`MissionPeriodicity.IsPlanetReachedRoundTheSun`, `GhostPlaybackLogic.UnitGroundTarget`). This also closed the moon trips Laythe to Vall to Tylo and Vall to Tylo (`vall-tylo-recorded`), and REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND.
-- Lanes: FFL-2 was turned round before its first flight (two exact docks). V43M pins two constraints now instead of three and needs a new flight.
+- Lanes: FFL-2 was turned round before its first flight (two exact docks) and is green (`2026-12-24_1149`, `_1439`). V43M pins two constraints now instead of three and needs a new flight.
 
 ---
 
