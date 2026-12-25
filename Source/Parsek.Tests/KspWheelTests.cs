@@ -309,7 +309,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheStockCopyModule_IsReadOnKspWheelPartsOnly()
+        public void TheStockCopyModule_IsReadOnKspWheelParts()
         {
             ConfigNode Copy(params string[] flags) => With(Module("FXModuleConstrainPosition", flags),
                 "CONSTRAINFX", "moversName", "Road", "targetName", "Drive");
@@ -321,8 +321,6 @@ namespace Parsek.Tests
             Assert.True(rotationOnly.Single().allMovers);
             // Stock copies both when the part says nothing.
             Assert.Equal(2, Read(Module("KSPWheelBase"), Copy()).Count);
-            List<GhostVisualBuilder.TransformConstraintSpec> stock = Read(Module("ModuleWheelBase"), Copy());
-            Assert.True(stock == null || stock.Count == 0);
         }
 
         // ConstraintData's own table: (main axis, turn axis) to the offset it adds.

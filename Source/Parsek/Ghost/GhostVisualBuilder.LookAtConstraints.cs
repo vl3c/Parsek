@@ -37,13 +37,11 @@ namespace Parsek
         /// look-at throws and is never added, a copy with a missing transform never moves).
         /// Stock FXModuleConstrainPosition (decompiled <c>Track</c>): each CONSTRAINFX puts every
         /// transform named moversName at the world position (matchPosition) and in the world rotation
-        /// (matchRotation) of targetName; both default to true.
+        /// (matchRotation) of targetName; both default to true. The road wheels of a KSPWheel part follow one
+        /// rolling wheel this way.
         /// ModuleAdvancedLookAtConstraint (Bluedog's engine actuators): a look-at per CONSTRAINLOOKFX; its
         /// axisConstrained form, which no part uses, is not modelled and is dropped.
-        /// Stock FXModuleConstrainPosition copies a target's rotation and position to every mover
-        /// (<c>CONSTRAINFX</c>; both unless its two flags say otherwise). It is read on KSPWheel parts only,
-        /// whose road wheels follow one rolling wheel through it: on a stock part the ghost poses what it
-        /// would copy by other means. KSPWheelConstraints: <see cref="AddKspWheelConstraints"/>.
+        /// KSPWheelConstraints: <see cref="AddKspWheelConstraints"/>.
         /// </summary>
         internal static List<TransformConstraintSpec> ParseTransformConstraints(ConfigNode partConfig)
         {
@@ -90,19 +88,6 @@ namespace Parsek
                 if (moduleName == KspWheelSpec.ConstraintsModuleName)
                 {
                     AddKspWheelConstraints(specs, modules[m]);
-                    continue;
-                }
-                if (moduleName == "FXModuleConstrainPosition" && KspWheelSpec.HasBase(partConfig))
-                {
-                    foreach (ConfigNode copy in modules[m].GetNodes("CONSTRAINFX"))
-                    {
-                        if (IsTrueText(modules[m].GetValue("matchRotation") ?? "True"))
-                            AddConstraintSpec(specs, GhostTransformConstraintKind.CopyRotation,
-                                copy.GetValue("moversName"), copy.GetValue("targetName"), false, true);
-                        if (IsTrueText(modules[m].GetValue("matchPosition") ?? "True"))
-                            AddConstraintSpec(specs, GhostTransformConstraintKind.CopyPosition,
-                                copy.GetValue("moversName"), copy.GetValue("targetName"), false, true);
-                    }
                     continue;
                 }
                 if (moduleName != ReStockConstraintsModuleName) continue;
