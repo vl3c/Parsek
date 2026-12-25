@@ -22,7 +22,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS~~: a looped flight whose probes come off the carrier round the Sun missed every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool) and FIXED 2026-12-25 (1.0.6); mission loops, high; lane FFL-97, its flight on the final launch times owed]
+## ~~LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS~~: a looped flight whose probes come off the carrier round the Sun missed every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool) and FIXED 2026-12-25 (1.0.6); mission loops, high; LIVE-PROVEN by FFL-97 `2026-12-25_1938`]
 
 - What the player saw: a launch every 3.67 million seconds whatever the planets did, a jump at the edge of Kerbin's space (17 to 314 spheres of Kerbin) and of Jool's, and no probe at its moon: Laythe 1.7 to 14.5 of its spheres away, Vall 7 to 35, Bop 46 to 206, Pol 221 to 344. One probe alone failed like all four together.
 - Cause: no launch method took the flight. For one probe the slingshot method handed it on as a plain trip between two planets, whose method joins only rows of one chain and one launch; for four it refused several ships round the Sun.
@@ -33,7 +33,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Left as recorded, each with one log line: ships that split up round the Sun and dock again (`ships-part-and-dock-again`), a ship let go where the first ship does not go (`parts-where-the-first-ship-does-not-go`), a supply route with several such ships (`two-ships-fly-round-the-sun`). A pass of a moon after which the ship leaves the planet for the Sun is not aimed at that moon.
 - The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
 
-## ~~MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT~~: a ghost on an orbit whose low point is inside the planet can lose its map line and icon for good after the line has faded out once [FILED and FIXED 2026-12-25 (1.0.6) from FFL-97 `2026-12-25_1825`; map, medium; the lane's next flight owed]
+## ~~MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT~~: a ghost on an orbit whose low point is inside the planet can lose its map line and icon for good after the line has faded out once [FILED and FIXED 2026-12-25 (1.0.6) from FFL-97 `2026-12-25_1825`; map, medium; LIVE-PROVEN by FFL-97 `2026-12-25_1938`]
 
 - What the player sees: neither the line nor the icon of the ghost, although the map looks at its planet. In the flight the Pol probe on its third launch stayed so from 20:37:06 to the end of its recording at 20:38:54, with the camera 400,000 km from Jool. Its coast (sma -94,275 km, ecc 1.0069) has its low point about 650 km from Jool's centre, and ends long before it.
 - Cause, older than the probes (the rule of #3551 with the fade of the map icons' step 6): stock fades an orbit line in and out by the camera's distance over the semi-major axis (0.03 to 25), and draws nothing at opacity 0. A conic under the ground may show its line only when the arc clip runs, which needs an opacity above 0, so at 0 the ghost is taken off its conic and put on a carrier orbit (`lineRule=held-faded-out`). There our own patch reckoned the fade by the planet's RADIUS: 67 radii away, above 25, so the opacity stayed at 0 and nothing put the ghost back. Its own orbit gives 4.2. The line had faded out during the pass of Pol, whose orbit there has a semi-major axis of 100 m.
