@@ -25,11 +25,12 @@ tier = "operator"
 # x about 20 s, 4 to 5 min. 6 every step expects OK. 7 one cell, six cases. 8 tier operator (a
 # measurement a person reads). 9 flight_efficiency.py after the first green flight.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_0245, 253 s, commit af58acd2b): fireMs 0.50 / 0.55 / 0.55 for
+# one ghost at 60 / 500 / 2000 m, 2.59 / 2.15 / 2.00 for four; cpuMs 0.35 to 0.39 and 1.06 to 1.53.
 # =====================================================================================
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): frame time of the mod Firefly's flames, sparks and smoke on 1 and 4 ghosts at 60, 500 and 2000 m against the same ghosts with no fire."
+description = "LIVE-PROVEN 2026-12-25 (todo FIREFLY-ON-GHOSTS): frame time of the mod Firefly's flames, sparks and smoke on 1 and 4 ghosts at 60, 500 and 2000 m against the same ghosts with no fire."
 instanceProfile = "modded-bluedog"
-tags = ["ingame-batch", "ghost-fx", "reentry-fx", "performance", "modded-bluedog", "pending-flight"]
+tags = ["ingame-batch", "ghost-fx", "reentry-fx", "performance", "modded-bluedog", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -56,8 +57,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  # INTERIM: total= exact, the split regexed until the first flight (1 / 0 predicted).
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FireflyGhostCost scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=FireflyGhostCost scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[ReentryFx\\] Ghosts draw Firefly's own flames \\(.*\\): particleSystems=[1-9][0-9]* ",
   "\\[FireflyGhost\\] Firefly ghost cost: burning=1 dist=60m .* drawn=1 particles=[1-9]",
   "\\[FireflyGhost\\] Firefly ghost cost: burning=1 dist=2000m .* drawn=1 particles=[1-9]",

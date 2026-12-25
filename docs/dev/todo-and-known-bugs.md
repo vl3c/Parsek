@@ -22,14 +22,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## FIREFLY-ON-GHOSTS: ghosts burn with Firefly's own flames, sparks, debris and smoke [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-n7cza3`; owner request and ruling the same day; FLIGHTS OWED: PP-74 to PP-76]
+## FIREFLY-ON-GHOSTS: ghosts burn with Firefly's own flames, sparks, debris and smoke [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-n7cza3`; owner request and ruling the same day; FLIGHT OWED: PP-74]
 
 - Owner, 2026-12-24: build "Flames, sparks and smoke", and "lets build it and see how it behaves, i like the long smoke trails; we can remove effects depending on speed of warp if needed; we're limited to 100x max in atmo anyway". Replaces the ruling of 2026-12-02 (stock-style flames on ghosts with Firefly) wherever Firefly is usable; the stock-style fire stays the fallback.
 - Built: `GhostAeroFxRenderer.Firefly.cs` draws the installed Firefly 1.0.6's material and particle prefabs on the ghost's meshes, bound by reflection (`FireflyCompat.cs`), with its numbers in `GhostFireflyFx.cs`. `design-part-ghost-parity.md` "Firefly's flames on ghosts" has the design, `mod-compatibility-notes.md` the player's view.
 - Found on the way: Firefly's flame shapes (`atmofx_envelope` meshes its patches and some part mods add to shuttle and Apollo parts) would show as a second hull on a ghost, because Firefly hides them on real vessels only. They are hidden on ghosts now.
 - PP-73 flew green 2026-12-25 (a real ship beside its ghost, the smoke's life, the flame shapes): flames, sparks and smoke match in the picture.
-- Owed: PP-74 (FXC-1's reentry with Firefly, also at 100x), PP-75 (the Apollo parts beside their ghosts), PP-76 (the cost), all on `modded-bluedog`.
-- Open until the flights are read: the cost of four burning ghosts with full trails, and whether anything should be dropped at 50x to 100x (the owner allows it if needed).
+- PP-76 flew green: one burning ghost costs about 0.5 ms a frame, four with full trails 2.0 to 2.6 ms, on the owner's PC. PP-75 flew green: no flame shape shows on the 75 Apollo parts.
+- Owed: PP-74 (FXC-1's reentry with Firefly, also at 100x) on `modded-bluedog`; from it, whether anything should be dropped at 50x to 100x (the owner allows it if needed).
 
 ---
 
@@ -38,6 +38,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What the player sees: during a replayed reentry the cabin windows of Bluedog's Apollo pod are lit bright white (`firefly-apollo-entry.png`). The same with stock-style flames, since the glow is older than Firefly's flames.
 - Cause: the ghost's heat glow raises `_EmissiveColor`, and the pod's emissive map is its windows. Stock heats a hull through another property. Pods whose cabin light is a colour changer are left alone already (`DecideReentryGlowMaterial`).
 - Proposed: glow such a material by its tint alone.
+
+---
+
+## GHOST-STOWED-LAMP-LENS-LIT: the lens of a folded lamp shines on its ghost [FILED 2026-12-25 from PP-75; ghost visuals, low; OPEN]
+
+- What the player sees: Bluedog's Apollo EVA floodlight, folded and off, has a dark lens; its ghost's lens is white. Deployed it matches (PP-35).
+- Cause: the part's one clip turns the arm and also drives the lens colour. A clip that moves transforms is left to the pose sampling (`skippedMovesTransforms=1`, `colorsWritten=0`), so the folded lens colour is never written and the ghost keeps the model's own. Not from Firefly.
+- Proposed: write the colours of such a clip at rest too, and move them with the pose.
 
 ---
 

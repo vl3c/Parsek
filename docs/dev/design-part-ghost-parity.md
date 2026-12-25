@@ -5255,8 +5255,8 @@ As built:
   `NearGhostWarpKeepTests`, `NearGhostWatchClockTests` (two ghosts side by side up to 9500 m/s at 40,
   60 and 120 fps), `GhostFireReachTimingTests`.
 
-Firefly's flames on ghosts (built 2026-12-24, todo FIREFLY-ON-GHOSTS; PP-73 green 2026-12-25,
-lanes PP-74 to PP-76 owed). Owner, 2026-12-24, on the card "Build Firefly's flames for ghosts?": "Flames, sparks and smoke",
+Firefly's flames on ghosts (built 2026-12-24, todo FIREFLY-ON-GHOSTS; PP-73, PP-75 and
+PP-76 green 2026-12-25, PP-74 owed). Owner, 2026-12-24, on the card "Build Firefly's flames for ghosts?": "Flames, sparks and smoke",
 the full version, and in words: "lets build it and see how it behaves, i like the long smoke trails; we
 can remove effects depending on speed of warp if needed; we're limited to 100x max in atmo anyway". It
 replaces the ruling of 2026-12-02 (stock-style flames on ghosts while Firefly draws the real ship)
@@ -5283,7 +5283,8 @@ As built:
 - Smoke and sparks live in a frame that travels with the ghost and never turns. Firefly itself runs
   them in the world and adds the vessel's speed against the active one, which holds only while nothing
   but the origin moves; a ghost also moves by warp, by jumps and by origin shifts. The picture is the
-  same and no particle is moved by hand. They run on out of sight (Firefly's prefabs pause there, which
+  same but for one thing: a fast real ship also leaves smoke ahead of itself (PP-74), a ghost only behind,
+  and no particle is moved by hand. They run on out of sight (Firefly's prefabs pause there, which
   suits smoke that stays where it was laid): paused under the map, the old trail would come back on a
   ghost that has long landed. After the fire the smoke goes on following the ghost until the
   last puff is gone; a jump in time, a loop starting over or a hidden ghost drops it at once.
@@ -5293,6 +5294,8 @@ As built:
 - Flame shapes (`atmofx_envelope`), which Firefly hides on a real vessel: a ghost was built from the
   part prefab with them on, a second hull on the shuttles and Bluedog's Apollo. They are hidden on
   every ghost and only the flames use them.
+- Cost, measured by PP-76 (`2026-12-25_0245`, modded-bluedog, ghosts of 94 meshes, full trails): one burning
+  ghost 0.50 to 0.55 ms a frame, four 2.00 to 2.59 ms, no more than the stock-style fire in GFR-1.
 - Warp. Nothing is dropped with speed yet; the owner allows it if the flights ask for it. PP-74's third
   leg watches an entry at 100x, the most the atmosphere allows.
 - Tests: `GhostFireflyFxTests` (the numbers, the refusal of a changed Firefly, the picture measure), the

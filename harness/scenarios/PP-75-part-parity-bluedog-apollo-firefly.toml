@@ -19,10 +19,11 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST: PP-34's answers hold.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo FIREFLY-ON-GHOSTS): part ghost parity of Bluedog Design Bureau's Apollo parts, stowed, with Firefly installed: the flame shapes some of them carry for Firefly must not show as a second hull on their ghosts (part verdicts report-only)."
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_0252, 165 s, commit af58acd2b): 75 cases, 72 pass, no silhouette
+# difference; 1 colour fail (todo GHOST-STOWED-LAMP-LENS-LIT) and 2 setup faults that PP-34 has too.
+description = "LIVE-PROVEN 2026-12-25 (todo FIREFLY-ON-GHOSTS): part ghost parity of Bluedog Design Bureau's Apollo parts, stowed, with Firefly installed: the flame shapes some of them carry for Firefly must not show as a second hull on their ghosts (part verdicts report-only)."
 instanceProfile = "modded-bluedog"
-tags = ["part-parity", "ghost-visual", "modded-bluedog", "pending-flight", "PP-75"]
+tags = ["part-parity", "ghost-visual", "modded-bluedog", "flown", "PP-75"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
