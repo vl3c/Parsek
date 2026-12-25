@@ -11,7 +11,7 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// A loop flies the true transfer windows only where it has room to come up to a day of its launch planet early and
     /// still wait at its target. The wait is for what the flight meets there: a moon to come round, not the planet to turn.
-    /// Each flight stays so long at its end that just the seconds a case names are left before the next window.
+    /// Each flight stays so long at its end that just the seconds a case names are left before the next window, or the one after it.
     /// </summary>
     [Collection("Sequential")]
     public class RoomToWaitTests : IDisposable
@@ -52,19 +52,19 @@ namespace Parsek.Tests.LoopRules
         private static double Synodic(LoopFlight l) => TransferWindowMath.SynodicPeriodSeconds(
             l.World.Bodies.OrbitPeriod(l.Unit.ReaimPlan.Value.LaunchBody), l.World.Bodies.OrbitPeriod(l.Unit.ReaimPlan.Value.TargetBody));
 
-        private static double Left(LoopFlight l)
-            => Synodic(l) - (l.Unit.SpanEndUT - l.Unit.SpanStartUT) + (l.Unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>())
+        private static double Left(LoopFlight l, int windows)
+            => windows * Synodic(l) - (l.Unit.SpanEndUT - l.Unit.SpanStartUT) + (l.Unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>())
                 .Where(c => c.EndUT <= l.Unit.ReaimPlan.Value.RecordedArrivalUT).Sum(c => c.LengthSeconds);
 
-        private LoopFlight Leaving(string flight, double leftSeconds, Func<LoopWorld> make)
+        private LoopFlight Leaving(string flight, double leftSeconds, Func<LoopWorld> make, int windows = 1)
         {
             // The laps of a short stay are not all in the flight, so the second length is still off by a part of one.
             double stay = 5000.0;
             LoopFlight l = Staying(stay);
             for (int i = 0; i < 2; i++)
-                l = Staying(stay += Left(l) - leftSeconds);
-            Assert.Equal(leftSeconds, Left(l), 1);
-            foreach (string s in log.Where(s => s.Contains(" windows") || s.Contains("TRUE WINDOWS") || s.Contains("ARRIVAL HOLD")))
+                l = Staying(stay += Left(l, windows) - leftSeconds);
+            Assert.Equal(leftSeconds, Left(l, windows), 1);
+            foreach (string s in log.Where(s => s.Contains(" windows") || s.Contains(" ground launch ") || s.Contains("TRUE WINDOWS") || s.Contains("ARRIVAL HOLD")))
                 output.WriteLine(s);
             return l;
 
@@ -89,7 +89,8 @@ namespace Parsek.Tests.LoopRules
 
         private void Flies(LoopFlight l, bool trueWindows, int everyNth = 1)
         {
-            Assert.Equal(trueWindows, log.Any(s => s.Contains("flies the TRUE WINDOWS")));
+            Assert.Equal(trueWindows, log.Any(s => s.Contains("TIMED to its ground")));
+            Assert.Equal(!trueWindows, log.Any(s => s.Contains(" keeps whole days: reason=no-room")));
             Assert.Equal(everyNth, (int)Math.Round(l.Unit.CadenceSeconds / Synodic(l)));
             if (everyNth == 1)
                 Assert.Equal(trueWindows, Math.Abs(l.Unit.CadenceSeconds - Synodic(l)) < 0.01);
@@ -98,7 +99,7 @@ namespace Parsek.Tests.LoopRules
         // catches: the room of a flight to a moon asked for by the planet's day. Gilly goes round Eve in 4.8 days of Eve: the
         // loop took the true windows, had no room there for a launch day and a lap, and launched every second window.
         [Theory]
-        [InlineData(GillyLap - 15000.0, false, 2)] // whole days leave 9,673 s more
+        [InlineData(GillyLap - 15000.0, true, 2)] // no room every window either way
         [InlineData(GillyLap - 5000.0, false, 1)]
         [InlineData(GillyLap + 5000.0, false, 1)]
         [InlineData(GillyLap + KerbinDay - 500.0, false, 1)]
@@ -133,6 +134,18 @@ namespace Parsek.Tests.LoopRules
         [InlineData(VallLap + 34800.0 + 500.0, true)]
         public void AFlightToTwoMoons_IsAskedForTheTimeThatBringsBothBack(double left, bool trueWindows)
             => Flies(Leaving("Laythe and Vall", left, () => LoopWorld.Stock()), trueWindows);
+
+        // catches: the wait asked for as if every flight had one window. This one lasts between one and two: it flew by the hour
+        // with no room to wait, and met neither moon.
+        [Theory]
+        [InlineData(VallLap + 34800.0 - 5000.0, false)]
+        [InlineData(VallLap + 34800.0 + 500.0, true)]
+        public void ALongerFlightToTwoMoons_IsAskedForItToo(double left, bool trueWindows)
+        {
+            LoopFlight l = Leaving("Laythe and Vall", left, () => LoopWorld.Stock(), 2);
+            Flies(l, trueWindows, 2);
+            Assert.Equal(VallLap, l.Unit.ArrivalAlignPeriodSeconds, 0);
+        }
 
         // A station at the target is waited for alone: 136,733 s and 3,115 s round.
         [Theory]

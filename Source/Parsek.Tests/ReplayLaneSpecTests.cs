@@ -480,8 +480,7 @@ namespace Parsek.Tests
         // The lanes whose mission holds three moments of launch 0 (the edge it leaves, the edge it arrives at, the end)
         // work each out as the unit's anchor, the recorded offset without the cut laps, and the window's own seconds.
         // The two edges are held as far from the edge as the recorded moment is, also where the clock stands at one.
-        // The third knows nothing of the wait at the target, so the lane has always held that much earlier in the
-        // flight there.
+        // The third is after the wait at the target, whose seconds are in its number too.
         // catches: seconds of another window, or of a loop on its even step.
         [Theory]
         [InlineData("V2-loop-arrival-dwell.toml")]
@@ -503,7 +502,7 @@ namespace Parsek.Tests
                 {
                     double recorded = m.Unit.SpanStartUT + Param(key + "OffsetSeconds");
                     double even = m.Unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(recorded, m.Unit.LoiterCuts) - m.Unit.SpanStartUT;
-                    double shown = double.IsNaN(at) ? m.LiveAt(0, recorded - m.Unit.ArrivalHoldSeconds) : m.LiveAt(0, at) - (at - recorded);
+                    double shown = double.IsNaN(at) ? m.LiveAt(0, recorded) : m.LiveAt(0, at) - (at - recorded);
                     double off = shown - even - Param(key + "sLaterSeconds");
                     if (Math.Abs(off) > 0.01)
                         wrong.Append("\n" + key + "sLaterSeconds is " + (shown - even).ToString("F3", IC));
