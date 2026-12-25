@@ -43,14 +43,10 @@ namespace Parsek
 
         /// <summary>
         /// The wait of the active window as a <see cref="LoopInsert"/> that holds the clock, for the map's
-        /// bounds (<see cref="TryWidenCoastHoldBounds"/>). False on a unit or window that does not arrive
-        /// later.
+        /// bounds (<see cref="TryWidenCoastHoldBounds"/>), when its ship flies on to <paramref name="recordedUT"/>:
+        /// the unit's arrival, or <see cref="LoopUnit.OrbitWaitUT"/>. False on a unit or window that does not
+        /// arrive later.
         /// </summary>
-        internal static bool TryGetAimedArrivalHold(in LoopUnit unit, double currentUT, out LoopInsert hold)
-            => TryGetHoldFlownOnTo(unit, currentUT, unit.AimedArrivalUT, out hold);
-
-        /// <summary>The same for the wait whose ship flies on to <paramref name="recordedUT"/>: the unit's arrival,
-        /// or <see cref="LoopUnit.OrbitWaitUT"/>.</summary>
         internal static bool TryGetHoldFlownOnTo(
             in LoopUnit unit, double currentUT, double recordedUT, out LoopInsert hold)
         {

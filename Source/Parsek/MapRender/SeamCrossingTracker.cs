@@ -119,7 +119,7 @@ namespace Parsek.MapRender
 
         /// <summary>
         /// <paramref name="s"/> on its loop's own clock where that clock stands while the ship flies on to
-        /// its target (<see cref="GhostPlaybackLogic.TryGetAimedArrivalHold"/>): the head is where the clock
+        /// its target (<see cref="GhostPlaybackLogic.TryGetHoldFlownOnTo"/>): the head is where the clock
         /// stands and the rest is the lead. A map vessel's offset leaves the lead out, so the head read from
         /// it runs on past the arrival for the whole stand and falls back after it, as a restart would.
         /// Every other launch is unchanged. Pure.

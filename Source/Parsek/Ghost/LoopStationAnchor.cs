@@ -189,9 +189,17 @@ namespace Parsek
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
         /// <summary>The members after the dock left undrawn while the live station exists: the docked
-        /// pair and the pieces that are the station. The ship is drawn again once it undocks
-        /// (<c>StationApproachPlanBuilder.CollectAfterDockMembers</c>).</summary>
+        /// pair and the pieces that are the station, which would show it twice. While docked the ship is
+        /// the carrier's ghost, held on the live station (<see cref="DockedHoldEndUT"/>); it is drawn
+        /// again once it undocks (<c>StationApproachPlanBuilder.CollectAfterDockMembers</c>).</summary>
         internal int[] HiddenAfterDockMembers = Array.Empty<int>();
+
+        /// <summary>The docked hold (StationDockedHoldBuilder): the recorded instant up to which the
+        /// carrier stands on the live station's port after its dock, NaN for none.</summary>
+        internal double DockedHoldEndUT = double.NaN;
+        /// <summary>The committed index of the ship's own piece that starts where the hold ends; -1
+        /// when none does (the hold then includes its end instant).</summary>
+        internal int DockedHoldNextIndex = -1;
 
         internal bool IsHiddenAfterDock(int committedIndex)
         {
@@ -246,7 +254,10 @@ namespace Parsek
                 ?? (!IsReanchored ? null
                     : Differ("reanchoredFrames", ReanchoredFrames.Count == other.ReanchoredFrames.Count,
                         ReanchoredFrames.Count.ToString(ic), other.ReanchoredFrames.Count.ToString(ic))
-                    ?? DifferText("reanchoredFrom", ReanchoredFrom, other.ReanchoredFrom));
+                    ?? DifferText("reanchoredFrom", ReanchoredFrom, other.ReanchoredFrom))
+                ?? DifferInstant("dockedHoldEnd", DockedHoldEndUT, other.DockedHoldEndUT)
+                ?? Differ("dockedHoldNext", DockedHoldNextIndex >= 0 == other.DockedHoldNextIndex >= 0,
+                    DockedHoldNextIndex, other.DockedHoldNextIndex);
         }
 
         private static string Differ<T>(string name, bool same, T before, T after)
@@ -307,7 +318,9 @@ namespace Parsek
                 + (IsReanchored
                     ? " reanchoredFrom=" + (ReanchoredFrom ?? "?")
                         + " reanchoredFrames=" + ReanchoredFrames.Count.ToString(CultureInfo.InvariantCulture)
-                    : "");
+                    : "")
+                + " dockedHold=" + (double.IsNaN(DockedHoldEndUT) ? "none"
+                    : Fmt(DockUT) + ".." + Fmt(DockedHoldEndUT) + " next=#" + DockedHoldNextIndex.ToString(ic));
         }
 
         private static string Fmt(double v)

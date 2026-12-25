@@ -59,13 +59,17 @@ namespace Parsek
         /// caller that names none (the ghost CommNet node, which stands for the real flight on the live
         /// clock and never for a loop copy) reads the recorded place. A ship that circles between its burns
         /// (<see cref="LoopCircling"/>) is where the orbit has carried it, or with
-        /// <paramref name="beforeCircling"/> where it was recorded.
+        /// <paramref name="beforeCircling"/> where it was recorded. A ship held docked
+        /// (<see cref="GhostPlaybackState.dockedHold"/>) is on the live station's port, which its recorded
+        /// dock spot need not be near.
         /// </summary>
         internal bool TryResolvePlaybackWorldPosition(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null,
             bool beforeCircling = false)
         {
+            if (state?.dockedHold != null && TryResolveDockedHoldPosition(state.dockedHold, traj, out worldPos))
+                return true;
             LoopCircling circling = ResolveQueryCircling(index, traj, playbackUT, out bool shadowSections);
             if (circling != null && !beforeCircling)
                 return TryResolveCirclingWorldPosition(
@@ -121,6 +125,12 @@ namespace Parsek
                 if (sectionIdx >= 0)
                 {
                     var section = traj.TrackSections[sectionIdx];
+                    if (!shadowSections
+                        && TryGetStationLeaveTarget(traj, playbackUT, out RelativeSectionPlaybackTarget leaving)
+                        && TryResolveRelativeWorldPosition(
+                            leaving.Section.frames, playbackUT, leaving, traj.RecordingFormatVersion, out worldPos,
+                            WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut)))
+                        return true;
                     if (section.referenceFrame == ReferenceFrame.Relative)
                     {
                         var target = new RelativeSectionPlaybackTarget(
