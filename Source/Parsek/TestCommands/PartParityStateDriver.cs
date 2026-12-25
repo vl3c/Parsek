@@ -1391,7 +1391,8 @@ namespace Parsek.TestCommands
                     ? PartParityPoseDriver.GhostRunSeconds(evGhost.State, subjectPid, run.Option.Pose)
                     : ClampedClip(evGhost.State, subjectPid, run.Option?.ModuleIndex ?? 0);
                 List<double> primes = run.FourRows
-                    ? PartParityStateWave.EventRoutePrimeUTs(run.SeedUT, eventUTs, clip, run.SunTracker)
+                    ? PartParityStateWave.EventRoutePrimeUTs(run.SeedUT, eventUTs, clip, run.SunTracker,
+                        wc.Fx?.Option != null && wc.Fx.Option.DiscSwapSeconds > 0.0 ? Planetarium.GetUniversalTime() : double.NaN)
                     : new List<double> { run.SeedUT };
                 Place(evGhost, partT);
                 wc.SeedEvents = events.Count;
