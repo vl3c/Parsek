@@ -440,7 +440,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. To a station round the moon, and home from one: each time that station fits, once per lap of it; the ship waits the rest, less than a lap, in the low orbit it flew, or without one flies its coast up to 5% longer or shorter (below). A base on the ground is no station: it is timed as the ground it stands on (2026-12-24). Stations round the planet are timed too, at the start, at the end and, coming up from the ground or going down to it, on the way (12-25). | Same, one ship at a time. |
+| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. To a station round the moon, and home from one: each time that station fits, once per lap of it; the ship waits the rest, less than a lap, in the low orbit it flew, or without one flies its coast up to 5% longer or shorter (below). A base on the ground is no station: it is timed as the ground it stands on (2026-12-24). Stations round the planet are timed too, at the start, at the end and, coming up from the ground, going down to it or between two visits to the moon, on the way (12-25). | Same, one ship at a time. |
 | **Decided** | Same as routes, without circling (12-23 21:04). Built, stations included. | Turn the whole path to where the moon is now (12-23 17:08). A low, round orbit may be left at any point of the lap (12-24 10:57). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Without a low orbit the coast takes up to 5% longer or shorter (12-24 10:57). Built, stations at both ends included. |
 
 For Minmus see `planet-to-tilted-moon`.
@@ -466,7 +466,15 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   is fixed first, as always. Then the launch takes the last pass that leaves time for it, or up to 8 passes before that. The ship circles after the dock in the low orbit it flew
   until it stands at the point the turned path starts from, and the coast takes the rest, up to 5%. No fuel but a small burn on the way. Home is the same the other way round.
   A second station round the planet before the moon is not timed yet.
-- A loop or route from a moon's ground that docks round the planet and then flies back to the moon is not timed yet: it keeps the interval the player set.
+- A flight that meets a station round the moon and the moon's own ground (12-25). The Mun takes its ground along; Minmus and Gilly turn under the
+  ship. There the station is met first, and the ship then goes round until the ground fits, or the other way round after a start on that ground: less than a lap from a level orbit,
+  from a tilted or stretched one as long as it takes, as in `orbit-to-landing` (section 5): at most 5 degrees off the recorded
+  direction. A launch that would wait longer than four turns of the moon is left out, from a level orbit too: a station that all but stands over one place would wait for years. When it flew no other orbit after the undock, it waits in the station's.
+- A flight from a moon to a station round its planet and back to that moon (12-25): the ship docks at each lap of the station, and each way is turned to where the
+  moon is when the ship leaves it, or comes back. What is left of a lap is waited beside the station in the low orbit flown there, or each coast is flown up to 5% longer or shorter with a small
+  burn. A moon's ground that turns under the ship (Minmus, Gilly) is waited for in the low orbit round the moon, after the launch and before the landing. With no such orbit the part of
+  the flight at the moon turns with that ground, and the ship passes the edge of the moon's space at an angle; a launch where that is more than some 44 degrees is left out.
+  From a base on Minmus a ship leaves every 12 to 50 days, from the Mun every 3 to 6. A second station, on either side, is not timed yet: such a loop keeps the interval the player set.
 - The low orbit has to be flown, round and level: no launch gets an orbit that was not flown.
 - A dropped stage still in orbit goes round with the ship during the wait. One that comes down on the planet after the wait would miss its
   place, so it is not drawn on a launch that waits. A ship that was left in orbit goes on alone, without a wait.

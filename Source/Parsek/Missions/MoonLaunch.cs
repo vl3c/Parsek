@@ -35,13 +35,17 @@ namespace Parsek
 
         /// <summary>How much later than recorded it is at the moon.</summary>
         public readonly double OffsetSeconds;
+        /// <summary>How much later still it comes back to the moon from its planet; 0 for a flight that does not. There
+        /// <see cref="MoonLeg.Home"/> is flown first.</summary>
+        public readonly double LaterSeconds;
         public readonly Way Out;
         public readonly Way Home;
 
         /// <summary>The time is rounded: the schedule and the drawing name a launch that is only turned by times
         /// that differ in the last digits.</summary>
-        internal MoonLaunch(double offsetSeconds, Way way = default, Way home = default)
+        internal MoonLaunch(double offsetSeconds, Way way = default, Way home = default, double laterSeconds = 0.0)
         {
+            LaterSeconds = Math.Round(laterSeconds, 3);
             OffsetSeconds = Math.Round(offsetSeconds, 3);
             Out = way;
             Home = home;
@@ -49,12 +53,15 @@ namespace Parsek
 
         internal Way Of(MoonLeg leg) => leg == MoonLeg.Out ? Out : leg == MoonLeg.Home ? Home : default;
 
+        /// <summary>How much later than recorded it is at the moon's end of <paramref name="leg"/>.</summary>
+        internal double OffsetOf(MoonLeg leg) => leg == MoonLeg.Out ? OffsetSeconds + LaterSeconds : OffsetSeconds;
+
         public bool Equals(MoonLaunch other)
-            => OffsetSeconds.Equals(other.OffsetSeconds) && Out.Equals(other.Out) && Home.Equals(other.Home);
+            => OffsetSeconds.Equals(other.OffsetSeconds) && LaterSeconds.Equals(other.LaterSeconds) && Out.Equals(other.Out) && Home.Equals(other.Home);
 
         public override bool Equals(object other) => other is MoonLaunch launch && Equals(launch);
 
-        public override int GetHashCode() => OffsetSeconds.GetHashCode() ^ (Out.GetHashCode() * 31) ^ (Home.GetHashCode() * 961);
+        public override int GetHashCode() => OffsetSeconds.GetHashCode() ^ (LaterSeconds.GetHashCode() * 7) ^ (Out.GetHashCode() * 31) ^ (Home.GetHashCode() * 961);
     }
 
     /// <summary>Which part of a flight between a planet and its moon a coast is: the way to the moon first

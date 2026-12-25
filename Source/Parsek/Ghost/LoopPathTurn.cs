@@ -60,12 +60,35 @@ namespace Parsek
         // The clock stands at the instant while a ship waits, and it is there with the turn of before still.
         private const double SameInstantSeconds = 1e-6;
 
+        /// <summary>A turn that changes this much before a recorded instant has changed at it.</summary>
+        internal const double JustBeforeSeconds = 2.0 * SameInstantSeconds;
+
         /// <summary>The turn of a sample recorded at <paramref name="ut"/>, or of an orbit flown from then on (the
         /// one the ship waits on begins at the instant itself). Pure.</summary>
         internal LoopPathTurn At(double ut)
         {
             int part = PartAt(ut);
-            return part < 0 ? before : part > 0 ? after : this;
+            return part < 0 ? before.At(ut) : part > 0 ? after.At(ut) : this;
+        }
+
+        /// <summary>Which part of the path, counted from its first, a sample recorded at <paramref name="ut"/> is on: each
+        /// end of a turn may change again (a flight that comes back to its moon). Pure.</summary>
+        internal int IndexAt(double ut)
+        {
+            int part = PartAt(ut), first = before?.PartCount ?? 0;
+            return part < 0 ? before.IndexAt(ut) : part == 0 ? first : first + 1 + after.IndexAt(ut);
+        }
+
+        private int PartCount => 1 + (before?.PartCount ?? 0) + (after?.PartCount ?? 0);
+
+        /// <summary>This turn for what never flies past the part it is on at <paramref name="ut"/>. Pure.</summary>
+        internal LoopPathTurn Until(double ut)
+        {
+            int part = PartAt(ut);
+            if (part <= 0)
+                return part < 0 ? before.Until(ut) : WithoutAfter;
+            LoopPathTurn last = after.Until(ut);
+            return ReferenceEquals(last, after) ? this : new LoopPathTurn(this, fromUT, before, untilUT, last);
         }
 
         /// <summary>-1 before the first instant the turn changes at, 1 after the second, 0 between. Pure.</summary>
@@ -80,9 +103,6 @@ namespace Parsek
 
         /// <summary>True for a turn that is another one before the flight's first way or after its last.</summary>
         internal bool Changes => before != null || after != null;
-
-        /// <summary>The turn before the first instant; this one when it does not change.</summary>
-        internal LoopPathTurn Before => before ?? this;
 
         /// <summary>This turn for what never flies the last part.</summary>
         internal LoopPathTurn WithoutAfter { get; }

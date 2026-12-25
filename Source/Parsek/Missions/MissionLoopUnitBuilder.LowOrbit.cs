@@ -197,7 +197,7 @@ namespace Parsek
                         reason = $"'{committed[m].VesselName}' flies on beside the ship at both of its waits [{wait}] [{landing.Wait}]";
                         return false;
                     }
-                    companions.AddGoesOn(m, committed[m].RecordingId, new LowOrbitCompanions.Left { FromUT = wait.LeaveUT });
+                    companions.AddGoesOn(m, committed[m].RecordingId, new LowOrbitCompanions.Left { FromUT = wait.LeaveUT, TurnsAtUT = wait.LeaveUT });
                 }
             }
             var stages = new HashSet<Recording>(riders);

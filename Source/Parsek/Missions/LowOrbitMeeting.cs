@@ -8,9 +8,10 @@ namespace Parsek
     // its way to bring the ends together follows from it: it goes round the low orbit it flew for a part of a lap
     // more, takes a coast a little longer or shorter, or stands on the ground.
     //
-    // They stand on no even grid. Four kinds: MoonMeeting (a flight between a planet and its moon),
-    // LowOrbitLaunch (from the ground to a station round the same planet), GroundWaitLaunch (the wait on the
-    // ground between two such stations) and SameStationLaunch (down to the ground and back to one). Pure.
+    // They stand on no even grid. Five kinds: MoonMeeting (a flight between a planet and its moon), MoonRoundTrip
+    // (from a moon to a station of its planet and back), LowOrbitLaunch (from the ground to a station round the same
+    // planet), GroundWaitLaunch (the wait on the ground between two such stations) and SameStationLaunch (down to the
+    // ground and back to one). Pure.
     internal abstract class LowOrbitMeeting : ITurnedLaunchGrid
     {
         /// <summary>One launch: when it leaves, what it changes on its way, and what is left. Immutable.</summary>
@@ -57,6 +58,9 @@ namespace Parsek
             /// <summary>The wait before a landing after its station; 0 for none.</summary>
             internal virtual double LandingSeconds => 0.0;
 
+            /// <summary>What its ships are aimed at a moon by; null for a flight to none.</summary>
+            internal virtual MoonLaunch? OfTheMoon => null;
+
             /// <summary>True when a stage it drops comes down beside its place, or hangs on its way.</summary>
             internal virtual bool LeavesStagesOut => Wait != null;
 
@@ -85,6 +89,9 @@ namespace Parsek
 
         /// <summary>What flies beside the ship while it waits.</summary>
         internal LowOrbitCompanions Companions { get; }
+
+        /// <summary>The moon the path is turned to; null for a flight to none.</summary>
+        internal virtual MoonTurn Moon => null;
 
         /// <summary>What a landing after the station does with the ground; null for a flight that has none to wait
         /// for.</summary>
