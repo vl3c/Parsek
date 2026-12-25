@@ -36,6 +36,10 @@ namespace Parsek
         /// <summary>Which part of the flight it is.</summary>
         public MoonLeg Leg;
 
+        /// <summary>The path at the moon's end of this coast turns with the moon's ground, whatever the rest of it
+        /// does.</summary>
+        public bool EndsWithGround;
+
         /// <summary>The recorded instant on the coast the clock changes at when it is flown longer or shorter than
         /// recorded; not a number for one that is not.</summary>
         public double HoldUT = double.NaN;

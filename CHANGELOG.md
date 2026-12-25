@@ -139,22 +139,24 @@ Not released yet.
   their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
-- **Loops and routes between planets leave from and dock with the real stations at both ends,** and
-  wait docked there for a moon or a second station. (LOOP-STATIONS-OF-TWO-PLANETS)
+- **Loops and routes between planets leave from and dock with the real stations at both ends,** wait
+  docked for a moon or second station, and dock there too. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Looped flights between planets no longer jump where they leave, arrive, brake or land.** A few
   still jump once, where they enter or leave a planet or moon. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped landings on other planets come down on their spot without waiting far out,** on moons
   like Gilly too. A few still wait, or fly every second window. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes that dock at a station on the ground keep their launch time,** and one on
   another planet is reached without a wait in space. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
-- **Looped flights with gravity assists, burns round the Sun or a trip there and back** now meet
-  every planet that bent their way. Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Loops and routes past planets or moons, with burns round the Sun or there and back,** meet each
+  of them and their station. Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **Looped flights that visit several moons meet each of them,** and dock at stations round them.
   Mun and then Minmus: a launch every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **Looped flights from a moon, a moon of a moon, or straight from the ground of Moho or Eeloo** now
   meet the planet they fly to. (REAIM-MOON-LAUNCH)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
+- **Loops and routes from the ground of Minmus or the Mun to a Kerbin station and back** meet both
+  now, and so do those to a Minmus station and then the ground there. (MOON-TURN)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew. (LONGER-LOW-ORBIT)
 - **Loops and routes leave out whole turns round the Sun,** so they launch more often.

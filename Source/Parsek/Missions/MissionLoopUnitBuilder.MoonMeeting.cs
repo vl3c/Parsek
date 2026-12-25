@@ -13,7 +13,7 @@ namespace Parsek
         /// <paramref name="reason"/> in words. A flight to several moons whose stations time it meets every one of
         /// them; <paramref name="next"/> is the reading of the one it flies on to. Pure apart from the reads of the bodies and the station.
         /// </summary>
-        internal static MoonMeeting ReadMoonMeeting(
+        internal static LowOrbitMeeting ReadMoonMeeting(
             in LaunchPlanRequest request, out MoonTrip trip, out PhaseConstraint station, out StationLockResult next, out string refusal,
             out string reason)
         {
@@ -47,6 +47,12 @@ namespace Parsek
             }
             else
                 AddNextStation(request, stations, out next);
+            if (!several && trip.ComesBackToTheMoon && stations.Count == 1 && !stations[0].IsStart && CountStopsInSpace(request.Trip) <= 1
+                && trip.BodyAt(stations[0].Lock.Meeting.UT) == planetName)
+            {
+                station = stations[0].Timing;
+                return ReadMoonRoundTrip(request, trip, pieces, stations[0], riders, out refusal, out reason);
+            }
             StationEnd met = stations.Find(e => several ? e.IsDestination : e.Lock.Meeting.BodyName == moonName);
             // Each way is tied to the planet where the flight touches it: at a station of its own, or on its ground.
             double outUT = trip.CrossingUTs[0], homeUT = trip.HomeUT;
@@ -60,7 +66,7 @@ namespace Parsek
                 return null;
             }
             MoonTurn moon = TurnBothWays(
-                request, trip, pieces, geometry, from, back, stops, out MoonWay outWay, out MoonWay homeWay, out refusal, out reason);
+                request, trip, pieces, geometry, from, back, several ? null : met, stops, out MoonWay outWay, out MoonWay homeWay, out refusal, out reason);
             if (moon == null)
                 return null;
             refusal = LaunchRefusals.FliesOnBeside;
@@ -138,7 +144,7 @@ namespace Parsek
         // round it, or its ground. Null with the reason when one of them cannot be flown.
         private static MoonTurn TurnBothWays(
             in LaunchPlanRequest request, in MoonTrip trip, List<MoonTrip.Piece> pieces, IStationGeometrySource geometry,
-            StationEnd from, StationEnd back, IReadOnlyList<MoonTour.StationStop> stops, out MoonWay outWay, out MoonWay homeWay, out string refusal, out string reason)
+            StationEnd from, StationEnd back, StationEnd met, IReadOnlyList<MoonTour.StationStop> stops, out MoonWay outWay, out MoonWay homeWay, out string refusal, out string reason)
         {
             outWay = homeWay = null;
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
@@ -185,15 +191,50 @@ namespace Parsek
                 reason = "no low orbit was flown at the planet";
                 return null;
             }
-            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops,
-                ways.OutStretches || ways.HomeStretches ? ways : (MoonBends.Ways?)null);
+            MoonBends.Ways? aimed = ways.OutStretches || ways.HomeStretches ? ways : (MoonBends.Ways?)null;
+            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed);
+            // The moon's ground turns by itself: before its station or after it the ship waits for that ground in the low
+            // orbit it flew there, so the way there and back asks for the moon alone.
+            LowOrbitWait upOrbit = null, downOrbit = null;
+            PlanetTie moonGround = default;
+            if (met != null && trip.TouchesMoon && moon?.AnyTime != true
+                && TryReadMoonGround(trip, pieces, request, met.Lock.Meeting.UT, out upOrbit, out downOrbit, out moonGround))
+            {
+                turned.TouchesMoon = false;
+                moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed);
+            }
             if (moon == null)
                 return null;
             refusal = LaunchRefusals.EndsDoNotMeet;
             if ((leaves && (outWay = MoonWay.TryBuild(false, outTie, moon, outOrbit, out reason)) == null)
-                || (lands && (homeWay = MoonWay.TryBuild(true, homeTie, moon, homeOrbit, out reason)) == null))
+                || (lands && (homeWay = MoonWay.TryBuild(true, homeTie, moon, homeOrbit, out reason)) == null)
+                || (upOrbit != null && (outWay = MoonWay.TryBuild(false, moonGround, moon, upOrbit, out reason)) == null)
+                || (downOrbit != null && (homeWay = MoonWay.TryBuild(true, moonGround, moon, downOrbit, out reason)) == null))
                 return null;
             return moon;
+        }
+
+        // The low orbit round the moon in which a flight waits for the moon's ground: after it leaves that ground, where
+        // it starts there, or before it goes down to it, where it ends there. The one end is then no way of the planet's.
+        // False for a flight that meets that ground on both sides of its station, or comes back from it.
+        private static bool TryReadMoonGround(
+            in MoonTrip trip, List<MoonTrip.Piece> pieces, in LaunchPlanRequest request, double dockUT,
+            out LowOrbitWait upOrbit, out LowOrbitWait downOrbit, out PlanetTie ground)
+        {
+            upOrbit = downOrbit = null;
+            ground = default;
+            TrajectoryMath.BoundaryFrame.BodyRotation? moon = ((IStationGeometrySource)request.Bodies).BodyRotationOf(trip.MoonName);
+            bool before = MeetsGround(pieces, trip.MoonName, double.NegativeInfinity, dockUT, request.Committed);
+            bool after = MeetsGround(pieces, trip.MoonName, dockUT, double.PositiveInfinity, request.Committed);
+            if (!moon.HasValue || !moon.Value.Rotates || before == after)
+                return false;
+            ground = PlanetTie.Ground(moon.Value.RotationPeriod);
+            // The wait is on the ground's side of every way between the planet and the moon: what is flown before one is not turned with that ground.
+            if (before && trip.ShipCrossings[0].To == trip.PlanetName)
+                upOrbit = OrbitOfTheLander(pieces, moon.Value, request, double.NegativeInfinity, Math.Min(dockUT, trip.CrossingUTs[0]));
+            else if (after && double.IsNaN(trip.HomeUT))
+                downOrbit = OrbitOfTheLander(pieces, moon.Value, request, Math.Max(dockUT, trip.LastCrossingUT), double.PositiveInfinity);
+            return upOrbit != null || downOrbit != null;
         }
 
         // What the planet's end stands on: `end`, its station, else the ground; the station over the ground when the
@@ -302,9 +343,8 @@ namespace Parsek
             return found == 1 && stationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(stationLock.Candidate);
         }
 
-        // What else is up when the ship waits, or changes its coast. False with the reason when some of it cannot be
-        // drawn then: a ship that comes down on the planet afterwards, not on the way home, would come down beside
-        // its place, and one that does more than go round its orbit or stand has nowhere to be while the clock does.
+        // What else is up when the ship waits, or changes its coast. The planet's ground fits the path up to the way out
+        // and from the way home on, and the moon's own ground the same way where the ship waits for that.
         private static bool TryReadCompanions(
             in MoonTrip trip, MoonWay outWay, MoonWay homeWay, in LaunchPlanRequest request, IReadOnlyList<Recording> riders,
             out LowOrbitCompanions companions, out string reason)
@@ -314,34 +354,52 @@ namespace Parsek
             if (outWay == null && homeWay == null)
                 return true;
             IReadOnlyList<Recording> committed = request.Committed;
+            string planetName = trip.PlanetName, moonName = trip.MoonName;
+            double fromUT = outWay?.TurnsAtUT ?? double.NegativeInfinity, untilUT = homeWay?.TurnsAtUT ?? double.PositiveInfinity;
+            bool isUp = outWay?.LowOrbit?.BodyName == moonName, isDown = homeWay?.LowOrbit?.BodyName == moonName;
+            double moonFromUT = isUp ? fromUT : double.NegativeInfinity, moonUntilUT = isDown ? untilUT : double.PositiveInfinity;
+            return TryReadCompanions(new[] { outWay, homeWay }, rec => MeetsGround(rec, planetName, fromUT, untilUT, committed) ? planetName
+                : (isUp || isDown) && MeetsGround(rec, moonName, moonFromUT, moonUntilUT, committed) ? moonName : null,
+                planetName, request, riders, out companions, out reason);
+        }
+
+        // The same for any ways, `comesDownOn` being the body a recording comes down on while its ground does not fit the
+        // path. False with the reason when some of it cannot be drawn then: a ship that comes down there would come down
+        // beside its place, and one that does more than go round its orbit or stand has nowhere to be while the clock does.
+        private static bool TryReadCompanions(
+            MoonWay[] ways, Func<Recording, string> comesDownOn, string planetName, in LaunchPlanRequest request, IReadOnlyList<Recording> riders,
+            out LowOrbitCompanions companions, out string reason)
+        {
+            companions = new LowOrbitCompanions();
+            reason = null;
+            IReadOnlyList<Recording> committed = request.Committed;
             HashSet<int> hidden = HiddenAtTheStation(request);
             var vessels = new Dictionary<string, List<int>>(StringComparer.Ordinal);
-            // The planet's ground fits the path up to the way out and from the way home on.
-            double fromUT = outWay?.TurnsAtUT ?? double.NegativeInfinity, untilUT = homeWay?.TurnsAtUT ?? double.PositiveInfinity;
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in request.MemberWindowByIndex)
             {
                 Recording rec = committed[member.Key];
                 if (hidden.Contains(member.Key))
                     continue;
-                if (MeetsGround(rec, trip.PlanetName, fromUT, untilUT, committed))
+                string down = comesDownOn(rec);
+                if (down != null)
                 {
-                    reason = $"'{rec.VesselName}' comes down on {trip.PlanetName} between the way out and the way home";
+                    reason = $"'{rec.VesselName}' comes down on {down} between the way out and the way home";
                     return false;
                 }
                 AddRow(vessels, rec, member.Key);
             }
-            foreach (MoonWay way in new[] { outWay, homeWay })
+            foreach (MoonWay way in ways)
             {
                 if (way == null)
                     continue;
-                double changeUT = way.ChangesFromUT;
+                double changeUT = way.ChangesFromUT, longest = Math.Max(LongestBesideSeconds, way.LowOrbit?.LongestOverGround(way.Tie.TurnRate) ?? 0.0);
                 foreach (List<int> rows in vessels.Values)
                 {
                     if (!IsUpAcross(rows, changeUT, request) || way.Flies(committed[rows[0]].VesselPersistentId))
                         continue;
                     bool stands = StandsOnTheGround(rows, changeUT, committed);
-                    if (!stands && !GoesOnAlone(rows, changeUT, LongestBesideSeconds, way.LowOrbit?.MaxGapMeters
-                            ?? LandingWait.MaxGapShare * request.Bodies.Radius(trip.PlanetName), request.Tree, committed, request.Bodies))
+                    if (!stands && !GoesOnAlone(rows, changeUT, longest, way.LowOrbit?.MaxGapMeters
+                            ?? LandingWait.MaxGapShare * request.Bodies.Radius(planetName), request.Tree, committed, request.Bodies))
                     {
                         reason = $"'{committed[rows[0]].VesselName}' flies on beside the ship [{way}]";
                         return false;
@@ -351,12 +409,12 @@ namespace Parsek
                             companions.AddStands(m, changeUT);
                         else
                             companions.AddGoesOn(m, committed[m].RecordingId,
-                                new LowOrbitCompanions.Left { FromUT = changeUT, OnTheWayHome = way == homeWay });
+                                new LowOrbitCompanions.Left { FromUT = changeUT, TurnsAtUT = way.TurnsAtUT });
                 }
             }
             var stages = new HashSet<Recording>(riders);
             for (int i = 0; i < committed.Count; i++)
-                if (stages.Contains(committed[i]) && MeetsGround(committed[i], trip.PlanetName, fromUT, untilUT, committed))
+                if (stages.Contains(committed[i]) && comesDownOn(committed[i]) != null)
                     companions.AddComesDown(i);
             return true;
         }
@@ -430,7 +488,7 @@ namespace Parsek
             bool chainGoesOn = request.Settings.KeepsLaunchChain;
             if (chainGoesOn && mission.RouteLadderBaseDeferred)
                 return LaunchRefusals.BaseDeferred;
-            MoonMeeting meeting = ReadMoonMeeting(
+            LowOrbitMeeting meeting = ReadMoonMeeting(
                 request, out MoonTrip trip, out PhaseConstraint station, out StationLockResult next, out string refusal,
                 out string reason);
             // The schedule takes no docked time out: that would let the moon go on under what is flown
@@ -478,7 +536,7 @@ namespace Parsek
                     {
                         var ic = CultureInfo.InvariantCulture;
                         ParsekLog.InfoRateLimited("Mission", "moon-meeting-applied|" + mission.Id + "|" + mission.RouteLadderBase,
-                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} {(!meeting.MeetsAtTheMoon && !trip.VisitsSeveralMoons ? "meets " + trip.MoonName + " by its station round " + trip.PlanetName : "meets its station round " + string.Join(" and ", trip.Moons ?? new[] { trip.MoonName }))}: " +
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} {(meeting is MoonRoundTrip ? $"leaves {trip.MoonName} for its station round {trip.PlanetName} and comes back" : !((MoonMeeting)meeting).MeetsAtTheMoon && !trip.VisitsSeveralMoons ? "meets " + trip.MoonName + " by its station round " + trip.PlanetName : "meets its station round " + string.Join(" and ", trip.Moons ?? new[] { trip.MoonName }))}: " +
                             $"[{meeting}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
                             $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s", 60.0);
                     }

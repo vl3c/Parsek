@@ -115,6 +115,7 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["Hale station to Ovok station", () => [OR("Hale", 5), OR("Ovok", 8)], "opm"],
     ["Two stations at another planet", null],
     ["KSC, two Duna stations", () => [ksc(), DS(), OR("Duna", 300)]],
+    ["KSC, Duna station, Ike station", () => [ksc(), DS(), OR("Ike", 20)]],
   ];
 // ---- what the owner still has to decide: [question, recommended answer, the examples that show it]. Empty: all is answered
 const ASK = [

@@ -24,6 +24,7 @@ namespace Parsek
                 GroundDaySeconds = clock.Place.PeriodSeconds,
                 GroundKeepsItsDirection = clock.Place.KeepsItsDirection,
                 GroundAheadSeconds = clock.Place.AheadSeconds,
+                GroundDegreesOf = clock.Place.DegreesOf,
                 ClockDegreesOf = clock.DegreesOf,
                 PathDegreesOf = clock.PathDegreesOf,
                 WaitSecondsOf = clock.WaitSecondsOf,

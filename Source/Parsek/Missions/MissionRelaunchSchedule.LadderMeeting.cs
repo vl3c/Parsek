@@ -11,7 +11,7 @@ namespace Parsek
     {
         private LowOrbitMeeting LadderMeeting => ladder?.Overhead as LowOrbitMeeting;
 
-        private MoonTurn LadderMoon => ladder?.Overhead as MoonTurn ?? (LadderMeeting as MoonMeeting)?.Moon;
+        private MoonTurn LadderMoon => ladder?.Overhead as MoonTurn ?? LadderMeeting?.Moon;
 
         /// <summary>True when what its launches circle on is the low orbit the ship flew, left later.</summary>
         internal bool WaitsInFlownOrbit => LadderMeeting != null;
@@ -37,7 +37,7 @@ namespace Parsek
                 : LadderMeeting.Landing?.PlaysOn(recordingId) == true ? PathTurn.WithoutAfter : PathTurn;
 
         private LoopPathTurn PathTurnOf(in LowOrbitCompanions.Left left)
-            => left.OnTheWayHome ? PathTurn.WithoutAfter : PathTurn.Before;
+            => PathTurn.Until(left.TurnsAtUT);
 
         /// <summary>How launch <paramref name="cycle"/> brings the parts of its path together, with its head at
         /// recorded time <paramref name="ut"/> and <paramref name="lateSeconds"/> later than its launch alone makes

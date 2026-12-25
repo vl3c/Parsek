@@ -42,8 +42,7 @@ namespace Parsek
         internal sealed class MetLaunch : Launch
         {
             public readonly MoonWay.FlownWay Out, Home;
-            /// <summary>What its ships are aimed by.</summary>
-            public readonly MoonLaunch Aim;
+            internal override MoonLaunch? OfTheMoon { get; }
             internal override double NextLeftoverSeconds { get; }
 
             internal MetLaunch(
@@ -57,10 +56,10 @@ namespace Parsek
                 NextLeftoverSeconds = meeting.nextDocksAt == MoonDock.WayHome ? meeting.homeWay.LateAtStation(arrivesAfterSeconds, home) : leftoverSeconds;
                 Out = way;
                 Home = home;
-                Aim = new MoonLaunch(arrivesAfterSeconds, way.Way, home.Way);
+                OfTheMoon = new MoonLaunch(arrivesAfterSeconds, way.Way, home.Way);
             }
 
-            internal override bool LeavesStagesOut => Out.Changes;
+            internal override bool LeavesStagesOut => Out.Changes || Home.Changes;
 
             internal override LadderCircling WaitAt(double ut)
                 => Home.Wait != null && Home.Wait.AtUT == ut ? Home.Wait : base.WaitAt(ut);
@@ -92,7 +91,7 @@ namespace Parsek
         // A recorded instant between the two ways.
         private readonly double atTheMoonUT;
 
-        internal MoonTurn Moon => moon;
+        internal override MoonTurn Moon => moon;
 
         /// <summary>Where the station is that it docks with first.</summary>
         internal MoonDock DocksAt { get; private set; }
@@ -202,7 +201,7 @@ namespace Parsek
             if ((OutWay != null && !OutWay.TryFly(arrives, out way)) || (homeWay != null && !homeWay.TryFly(arrives, out home)))
                 return false;
             MetLaunch found = Make(arrives, way, home, leftover);
-            if (moon.Bends != null ? !moon.TryAim(found.Aim, out _) : double.IsNaN(moon.LeftoverOrNaN(arrives)))
+            if (moon.Bends != null ? !moon.TryAim(found.OfTheMoon.Value, out _) : double.IsNaN(moon.LeftoverOrNaN(arrives)))
                 return false;
             launch = found;
             return true;
