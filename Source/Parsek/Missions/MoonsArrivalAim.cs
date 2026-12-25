@@ -265,10 +265,6 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>Whether that window finds station <paramref name="station"/> in place.</summary>
-        internal bool Meets(int station, double arrivalShiftSeconds)
-            => Of(arrivalShiftSeconds).Way?.Stations.Contains(station) == true;
-
         /// <summary>The stations by their pid, with their numbers; null for a flight with none.</summary>
         internal Dictionary<uint, int> StationPids;
 
