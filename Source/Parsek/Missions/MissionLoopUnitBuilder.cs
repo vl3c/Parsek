@@ -505,7 +505,14 @@ namespace Parsek
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
                     !timing.EarlierRules);
-                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip))
+                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip)
+                    && !(trip.StartFocus.IsSet && ReadGroundBetweenStations(new LaunchPlanRequest
+                    {
+                        Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
+                        MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, DockedCuts = dockedCuts,
+                        Bodies = bodyInfo, Extraction = extraction, StationLock = stationLock,
+                        OriginLock = StationOriginLock.Read(trip, tree, timingWindows, bodyInfo as IStationGeometrySource),
+                    }, out _, out _) != null))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
                     trip = null;
@@ -554,10 +561,7 @@ namespace Parsek
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
                 if (!StationNextLock.FocusFor(mission, trip).IsSet)
-                {
-                    StationLoopCancel.ForgetRouteBackingNext(mission);
-                    StationLockMemo.Forget(StationNextLock.MemoKey(mission.Id));
-                }
+                    StationNextLock.Forget(mission, 0);
                 // Read again further down, by a flight that is timed to a moon of its target.
                 StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
                 // The Logistics read side holds a route while its station is moved or gone. The unit is
@@ -669,9 +673,9 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
-                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo);
+                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule);
                 stationApproach = AddLaterApproach(
-                    stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
+                    stationApproach, launch, mission, tree, memberWindowByIndex, committed);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
                     stationApproach = AddStartStation(
                         stationApproach, request.Trip, request.OriginLock.AsRecorded, mission, tree, memberWindowByIndex, committed);
@@ -681,7 +685,7 @@ namespace Parsek
             //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
             if (launch.Reaim.HasValue)
                 launch.Reaim = StampDepartureTurn(request, launch);
-            EngageMoonTurn(mission.Name, committed, launch);
+            EngageMoonTurn(request, launch);
             ChooseWindowPaths(request, launch);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional

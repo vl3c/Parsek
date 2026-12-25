@@ -261,9 +261,9 @@ namespace Parsek
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
                 EarlierRun = earlierRun;
                 this.windowPathMemberId = windowPathMemberId;
-                PathClock = relaunchSchedule == null && MoonLaunch == null && reaimPlan.HasValue
+                PathClock = relaunchSchedule == null && (MoonLaunch == null || MoonLaunch.Ground != null) && reaimPlan.HasValue
                     && reaimSchedule.HasValue && reaimSchedule.Value.Paths != null
-                    ? new WindowPathLaunches(reaimSchedule.Value.Paths) : null;
+                    ? new WindowPathLaunches(reaimSchedule.Value.Paths, MoonLaunch) : null;
                 LeavesOutBases = leavesOutBases;
                 Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule, spanStartUT, spanEndUT)
                     : PathClock != null ? PathClock
@@ -346,6 +346,10 @@ namespace Parsek
             /// <summary>True when a launch flies orbits of its own between planets: aimed for its window, or for its
             /// launch of a tour.</summary>
             internal bool FliesAimedOrbits => IsReaim || DrawsEachLaunch;
+
+            /// <summary>True when the way differs from launch to launch, in length too: a window's own path, or
+            /// a tour's. The clock may then stand for a time that the plan does not give as a number.</summary>
+            internal bool FliesOwnPaths => PathClock != null || DrawsEachLaunch;
 
             /// <summary>The body those orbits go round, null on a unit with none.</summary>
             internal string AimedRootBody => DrawsEachLaunch ? RelaunchSchedule.AimedRootBody
@@ -2000,7 +2004,7 @@ namespace Parsek
             MissionRelaunchSchedule schedule, int memberIndex, long launchCycle,
             double currentUT, double launchUT, double loopUT, double spanStartUT)
         {
-            if (schedule.Landing != null && schedule.Landing.Stands(memberIndex))
+            if ((schedule.Landing != null && schedule.Landing.Stands(memberIndex)) || schedule.PathTurn?.StandsAt(loopUT) == true)
                 return 0.0;
             return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
                 + schedule.StayCutSecondsBefore(loopUT)

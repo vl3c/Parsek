@@ -28,6 +28,7 @@ namespace Parsek.Tests.LoopRules
         {
             world.Dispose();
             LoopFlight.ResetProduct();
+            Parsek.Reaim.GroundLaunch.OffForTesting = false;
             ParsekLog.ResetTestOverrides();
         }
 
@@ -40,6 +41,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("jool-pol-recorded")]
         public void HeldBeforeLeavingHome_TheReadPlaceIsTheDrawnOne(string fixture)
         {
+            Parsek.Reaim.GroundLaunch.OffForTesting = true; // a start whose launch hour cannot turn it still waits there
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
             List<AuditWait> waits = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits)

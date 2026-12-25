@@ -10,7 +10,7 @@ namespace Parsek
     /// in a watch that is the player's unattended ship or the camera drone, never the ghost on
     /// screen. Its per-frame step reads its keys, shows its window and draws its lines, so the
     /// step is skipped (<c>TrajectoriesWatchPatch</c>), what is already on screen is hidden with
-    /// the mod's own code and its toolbar button is greyed. The player's choices are never
+    /// the mod's own code and its toolbar button is off. The player's choices are never
     /// written: the mod saves its settings when its window is destroyed, which a scene change in
     /// a watch does. The first step after the watch therefore shows everything again.
     /// Shapes read from the mod's source, version 2.4.5.6 (docs/dev/mod-compatibility-notes.md,

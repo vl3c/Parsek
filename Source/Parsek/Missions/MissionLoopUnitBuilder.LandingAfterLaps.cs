@@ -358,7 +358,7 @@ namespace Parsek
                     && (shipIds.Contains(rec.RecordingId ?? "") || windows[m].StartUT >= wait.HoldUT - 1.0))
                     landing.Add(m, new GroundStretch
                     {
-                        FromUT = wait.HoldUT + 0.5 * LandingWait.HoldBeforeEndSeconds,
+                        FromUT = wait.HoldUT + LandingAfterLaps.StretchFromHoldSeconds,
                         ToUT = double.PositiveInfinity,
                         TurnsConics = true,
                     });

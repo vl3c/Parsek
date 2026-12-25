@@ -11,7 +11,7 @@ control; the cabin's own instruments are stock's 3D props.
 
 SURFACE CHANGE 2026-12-24, Trajectories in a watch (owner request, todo TRAJECTORIES-OFF-IN-WATCH,
 `docs/dev/mod-compatibility-notes.md` "Trajectories"): only with that mod. While a watch or a rewatch
-runs, the mod's own toolbar button is in stock's greyed state and its lines, window and navball marks
+runs, the mod's own toolbar button takes no click (same icon) and its lines, window and navball marks
 are hidden. Nothing drawn by Parsek, no text.
 
 SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,
