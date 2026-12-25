@@ -188,7 +188,13 @@ namespace Parsek.Tests
         private void To(double ut, double rate)
         {
             Assert.True(ut > Now, "a warp back: " + ut.ToString("R", IC) + " from " + Now.ToString("R", IC));
-            if (RouteStore.CommittedRoutes.Count > 0)
+            if (RouteStore.CommittedRoutes.Count > 0 && Drawn != null && rate <= 1.0)
+                for (double at = Now; at < ut; at += 1.0)
+                {
+                    W.TickTo(at, Math.Min(ut, at + 1.0), 1.0, rate, Env);
+                    Drawn.Look(Math.Min(ut, at + 1.0), scene);
+                }
+            else if (RouteStore.CommittedRoutes.Count > 0)
                 W.TickTo(Now, ut, Math.Max(1.0, rate * (rate > 50000.0 ? 0.2 : 0.02)), rate, Env); // a slow frame at the top rate, for the test's own time
             for (double at = Now; tracing && Near != null && at < ut; at += 2.0)
                 foreach (string line in Near(at))
