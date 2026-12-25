@@ -35,6 +35,11 @@ namespace Parsek.Tests
             "Load classified:", "TryActivate:", "LoopRoute:", "Delivery write:",
             "\\[FarWatch\\] ghost deviation",
         };
+        // Lines only the running game writes and no flown lane pins yet: the game's own source must hold the words.
+        private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
+        {
+            { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
+        };
         private static readonly string[] FlownLanes =
         {
             "V20M-jool-kerbin-player-loop.toml", "V20T-jool-kerbin-ts-arrival.toml", "V3S-duna-sun-burn-landing-loop.toml",
@@ -351,7 +356,12 @@ namespace Parsek.Tests
             string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec).Select(AnyTree));
             string all = string.Join("\n", lines);
             foreach (string p in want)
-                if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))
+                if (NewFlightLines.TryGetValue(p, out string source))
+                {
+                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p))
+                        missing.Add("the game does not write " + p);
+                }
+                else if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))
                 {
                     string raw = AnyTree(p.Replace("\\", "\\\\"));
                     if (!proven.Contains("\"" + raw + "\"")) missing.Add("no flown lane pins " + p);
