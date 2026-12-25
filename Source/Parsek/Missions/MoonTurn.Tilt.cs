@@ -84,7 +84,7 @@ namespace Parsek
                     continue;
                 overGround.TurnPlace(ref p.latitude, ref p.longitude);
                 p.rotation = TrajectoryMath.PureMultiply(overGround.BodyLocalRotation(), p.rotation);
-                (result = result ?? new List<TrajectoryPoint>(samples))[i] = p;
+                (result = result ?? new TiltedSamples(samples))[i] = p;
             }
             return result ?? samples;
         }

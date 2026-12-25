@@ -383,7 +383,7 @@ namespace Parsek.Tests.LoopRules
             // Recorded the wrong way round, it is drawn from the turned sections the positioner makes.
             positioner.LiveAnchorPoseForTesting = (r, ut) => InPlace(r) && world.TryFindStation(r.VesselPersistentId, r.RecordedVesselGuid, out _)
                 ? (Vector3d.zero, Quaternion.identity) : ((Vector3d, Quaternion)?)null;
-            if (positioner.TryGetStationLeaveTarget(rec, g.ReplayUT, out RelativeSectionPlaybackTarget leaving))
+            if (positioner.TryGetStationLeaveTarget(ReaimedTrajectory.DrawnSourceAt(drawn, g.ReplayUT), g.ReplayUT, out RelativeSectionPlaybackTarget leaving))
             {
                 s = leaving.SectionIndex;
                 sections = positioner.SectionsOf(rec, ref s);
