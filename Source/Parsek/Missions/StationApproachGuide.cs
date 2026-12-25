@@ -22,11 +22,15 @@ namespace Parsek
         private const double LapShare = 0.375;
 
         private const int Samples = 120;
+        private const double ManySeconds = 3600.0;
 
         /// <summary>Whether a plan is one to guide: it has no place beside the station, or for the last seconds only.</summary>
-        internal static bool Guides(LoopStationApproachPlan plan)
+        /// <param name="besideFromUT">Of a station round the Sun: when the ship is drawn beside it from
+        /// (<see cref="Reaim.TourStationVisit"/>). What was recorded in that space leads to where the station was then, so every
+        /// such approach is guided. NaN for any other station.</param>
+        internal static bool Guides(LoopStationApproachPlan plan, double besideFromUT = double.NaN)
             => plan != null && !plan.AsRecorded && !plan.FramesAlongOrbit
-                && (plan.Mode == StationApproachMode.TimingOnly || plan.IsTurnedRound);
+                && (!double.IsNaN(besideFromUT) || plan.Mode == StationApproachMode.TimingOnly || plan.IsTurnedRound);
 
         /// <summary>Gives such a plan its frames along the station's orbit.
         /// False, with the plan untouched, when the ship's own path does not say where it was.</summary>
@@ -34,9 +38,9 @@ namespace Parsek
         /// of the dock (NaN: when it is nearest to it).</param>
         internal static bool TryApply(
             LoopStationApproachPlan plan, Recording carrier, double windowStartUT, in OrbitSegment station, double passUT,
-            Func<string, BodyRotation?> bodies)
+            Func<string, BodyRotation?> bodies, double besideFromUT = double.NaN)
         {
-            if (!Guides(plan) || carrier == null
+            if (!Guides(plan, besideFromUT) || carrier == null
                 || !StationMeetingPointMath.TryShipAt(carrier, plan.DockUT, bodies, out StationMeetingPoint dock)
                 || dock.BodyName != station.bodyName || !(bodies(dock.BodyName) is BodyRotation planet)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(station, planet.GravParameter, out TwoBodyOrbit orbit))
@@ -47,12 +51,14 @@ namespace Parsek
                     return false;
                 passUT = StationOrbitMatch.PassUTNearest(orbit, at, plan.DockUT);
             }
+            if (!double.IsNaN(besideFromUT))
+                passUT = StationOrbitMatch.RefinePassUT(orbit, dock.Inertial, passUT);
             // The lap by the place of the dock, which is recorded: the live orbit's own changes from one reading to
             // the next, and the plan would read as another approach each time.
             double radius = dock.Inertial.magnitude;
             double lap = 2.0 * Math.PI * Math.Sqrt(radius * radius * radius / planet.GravParameter);
-            double from = Math.Max(plan.DockUT - LapShare * lap, windowStartUT);
-            List<TrajectoryPoint> frames = ReadFrames(carrier, orbit, from, plan.DockUT, passUT, dock, bodies);
+            double from = Math.Max(double.IsNaN(besideFromUT) ? plan.DockUT - LapShare * lap : besideFromUT, windowStartUT);
+            List<TrajectoryPoint> frames = ReadFrames(carrier, orbit, from, plan.DockUT, passUT, dock, bodies, !double.IsNaN(besideFromUT));
             if (frames.Count < 2
                 || !LoopStationAnchor.ComputeReanchoredStretches(
                     frames[0].ut, windowStartUT, plan.DockUT, out double meetingUT, out double handOverEndUT))
@@ -61,10 +67,11 @@ namespace Parsek
             plan.RampStartUT = Math.Max(windowStartUT, plan.RampStartUT - (plan.MeetingUT - meetingUT));
             plan.MeetingUT = meetingUT;
             plan.HandOverEndUT = handOverEndUT;
-            if (plan.IsTurnedRound)
+            if (plan.SectionIndex >= 0)
             {
                 // The ship is drawn on its own path, and no section of it is the station's any more.
-                plan.BesideFrames = plan.ReanchoredFrames;
+                plan.BesideFrames = plan.IsReanchored ? plan.ReanchoredFrames
+                    : LoopStationAnchor.CollectRunFrames(carrier.TrackSections, plan.SectionIndex, plan.RunLastSectionIndex);
                 plan.ReanchoredFrom = "its own path, then " + plan.ReanchoredFrom;
                 plan.IsTurnedRound = false;
                 plan.SectionIndex = plan.LastSectionIndex = -1;
@@ -81,13 +88,14 @@ namespace Parsek
         // ship was at the station there: the frames end on it.
         private static List<TrajectoryPoint> ReadFrames(
             Recording ship, in TwoBodyOrbit station, double fromUT, double dockUT, double passUT,
-            in StationMeetingPoint dock, Func<string, BodyRotation?> bodies)
+            in StationMeetingPoint dock, Func<string, BodyRotation?> bodies, bool closerAtTheDock)
         {
             var frames = new List<TrajectoryPoint>();
             Vector3d atDock = Vector3d.zero;
             for (int k = 0; k <= Samples; k++)
             {
-                double ut = dockUT - (dockUT - fromUT) * k / Samples;
+                // Round the Sun: hours before the dock the ship drifts in, at the end it brakes: there the samples are close together.
+                double before = dockUT - fromUT, ut = dockUT - (closerAtTheDock && before > ManySeconds ? Math.Pow(1.0 + before, (double)k / Samples) - 1.0 : before * k / Samples);
                 if (!StationMeetingPointMath.TryShipAt(ship, ut, bodies, out StationMeetingPoint at) || at.BodyName != dock.BodyName)
                     break;
                 station.GetStateAtUT(passUT + (ut - dockUT), out Vector3d position, out Vector3d velocity);

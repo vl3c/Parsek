@@ -161,6 +161,8 @@ Not released yet.
   now, and so do those to a Minmus station and then the ground there. (MOON-TURN)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew. (LONGER-LOW-ORBIT)
+- **Loops and routes dock with a station round the Sun** on every launch: on the way, at the end or
+  at the start. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **Loops and routes leave out whole turns round the Sun,** so they launch more often.
   (REAIM-SUN-STAY-CUT)
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
