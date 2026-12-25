@@ -383,13 +383,13 @@ namespace Parsek.Reaim
                 ? times[i - 1] + plan.LeastGap(i - 1) - TourAimer.StayRoundsSeconds : double.NegativeInfinity;
 
         // Of two pieces with laps between them one has its own time and the other is whole laps from it: the one with the
-        // ground, else the first.
+        // ground or the station, else the first.
         private bool Follows(int i)
         {
-            bool HasGround(int piece) => plan.Pieces[piece].Ties.Exists(tie => tie.Ground);
+            bool HasItsTime(int piece) => plan.Pieces[piece].Ties.Exists(tie => tie.IsExact);
             if (i > 0 && plan.IsInOrbit(i - 1))
-                return !HasGround(i);
-            return i < plan.Arcs.Count && plan.IsInOrbit(i) && HasGround(i + 1);
+                return !HasItsTime(i);
+            return i < plan.Arcs.Count && plan.IsInOrbit(i) && HasItsTime(i + 1);
         }
 
         // Makes stay a whole laps longer or shorter than recorded: those nearest to the time it is given, or of the laps
@@ -404,7 +404,7 @@ namespace Parsek.Reaim
             int moves = Follows(a) ? a : a + 1;
             double lap = 0.0, fewest = double.PositiveInfinity;
             foreach (TourTie tie in plan.Pieces[moves].Ties)
-                if (!tie.Ground)
+                if (!tie.IsExact)
                     lap = Math.Max(lap, aimer.Bodies.Find(tie.Body).LapSeconds);
             long either = (long)Math.Ceiling(0.5 * lap / stay.LapSeconds);
             double At(long laps) => moves == a ? times[a + 1] - recorded - laps * stay.LapSeconds : times[a] + recorded + laps * stay.LapSeconds;
@@ -466,7 +466,7 @@ namespace Parsek.Reaim
             foreach (TourTie tie in piece.Ties)
             {
                 TourBody body = aimer.Bodies.Find(tie.Body);
-                if (tie.Ground)
+                if (tie.IsExact)
                 {
                     ground = ground ?? tie;
                     continue;
@@ -478,8 +478,8 @@ namespace Parsek.Reaim
             int count;
             if (ground.HasValue)
             {
-                double day = aimer.Bodies.Find(ground.Value.Body).DaySeconds;
-                first = aimer.GroundLagDeg(i, ground.Value, anchorUT, turnDeg) / 360.0 * day;
+                double day = ground.Value.ComesBackSeconds(aimer.Bodies.Find(ground.Value.Body));
+                first = aimer.ExactLagDeg(i, ground.Value, anchorUT, turnDeg) / 360.0 * day;
                 by = Math.Abs(day);
                 count = (int)(0.5 * lap / by);
             }
@@ -514,7 +514,7 @@ namespace Parsek.Reaim
 
         // True for a moon that alone says when its piece is flown: no ground, no other moon, no laps from another piece's time.
         private bool IsItsOnlyTie(int i, TourTie tie)
-            => plan.Pieces[i].Ties.TrueForAll(other => !other.Ground && other.Body == tie.Body) && !Follows(i);
+            => plan.Pieces[i].Ties.TrueForAll(other => !other.IsExact && other.Body == tie.Body) && !Follows(i);
 
         // Ends with the edge-to-edge aim with every ground exactly in place; null after each part of the work, and only
         // null when that cannot be reached. The turn of a
@@ -537,13 +537,12 @@ namespace Parsek.Reaim
                 for (int i = 0; i < n; i++)
                     foreach (TourTie tie in plan.Pieces[i].Ties)
                     {
-                        if (!tie.Ground && !IsItsOnlyTie(i, tie))
+                        if (!tie.IsExact && !IsItsOnlyTie(i, tie))
                             continue;
-                        double lag = tie.Ground ? aimer.GroundLagDeg(i, tie, times[i], aim.TurnDeg[i])
+                        double lag = tie.IsExact ? aimer.ExactLagDeg(i, tie, times[i], aim.TurnDeg[i])
                             : aimer.MoonLagDeg(i, tie, times[i], aim.TurnDeg[i]);
                         exact &= Math.Abs(lag) <= GroundExactDeg;
-                        TourBody body = aimer.Bodies.Find(tie.Body);
-                        double day = tie.Ground ? body.DaySeconds : body.LapSeconds;
+                        double day = tie.ComesBackSeconds(aimer.Bodies.Find(tie.Body));
                         double move = lag / 360.0 * day;
                         if (pass > 0 && times[i] != lastTime[i])
                         {

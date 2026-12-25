@@ -22,15 +22,13 @@ namespace Parsek
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
                 return false;
-            if (toStation == null)
+            IStationCoastLaunch toDock = toStation == null ? null : StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
+            if (unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch))
             {
-                if (!unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch))
-                    return false;
                 aim = moon.Of(launch);
                 offsetSeconds = launch.OffsetSeconds;
-                return true;
             }
-            aim = StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
+            aim = toDock?.After(aim) ?? aim;
             return aim != null;
         }
 
@@ -51,11 +49,9 @@ namespace Parsek
                 && StationCoastLaunch(unit, toStation, cycle, out _)?.OnTime == true;
         }
 
-        // The coasts to a real station; a unit aimed at a moon keeps the moon's.
+        // The coasts to a real station; a unit aimed at a moon on the way flies the moon's before them.
         private static IStationCoast StationCoastOf(in LoopUnit unit)
         {
-            if (unit.Launches.AimsItsCoasts)
-                return null;
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                 if (plan.Coast != null && !plan.AsRecorded)
                     return plan.Coast;

@@ -51,7 +51,7 @@ The tree restore (`.TreeRestore`: its coroutines and the statics `ParsekScenario
 
 `Recording/PlaybackRows.cs` - the rows a scene draws ghosts by (design `docs/dev/plans/plan-ships-at-every-window.md`).
 
-- `PlaybackRows.All` is the committed list followed by the rows of the further ships of looped flights between planets. While no flight has several ships it is the committed list object itself.
+- `PlaybackRows.All` is the committed list followed by the rows of the further ships of looped flights between planets, a supply route's included. While no flight has several ships it is the committed list object itself.
 - A row of a further ship is a shallow clone (`Recording.CreateShipRow`) under ids of its own (`#ship<j>` on the recording, chain, branch point and tree id): state kept by row index, recording id or chain id stays apart for every ship, and the flight data is shared.
 - Such a row is never saved, listed, spawned, scored, superseded or recorded into. A reader that asks what happened in the career, searches an id, spawns, writes or saves keeps `RecordingStore.CommittedRecordings` and gets the recorded id with `ShipRowId.Recorded`.
 - A commit moves these rows up by one. Rows that move, come or go are announced one by one through the committed list's own notifications (`CommittedRecordingInserted` / `Removing` / `Removed`), so index-keyed state follows them. A cache that keeps a row index keys on `PlaybackRows.ShipRowsKey` beside `RecordingStore.StateVersion`, which these rows do not move.

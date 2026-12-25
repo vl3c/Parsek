@@ -753,6 +753,7 @@ reason = "the station hold of supply routes (looped station dock step 7): the st
 [type.fields]
 byRouteBacking = "save: runtime only, never saved; the last station reading of each route backing mission (step 7), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRouteBackingOrigin = "save: runtime only, never saved; the last ORIGIN station reading of each route backing mission (a route that starts docked at an orbital station), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
+byRouteBackingFirst = "save: runtime only, never saved; the last reading of the station each route backing mission goes up to before it leaves for another planet, read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRouteBackingNext = "save: runtime only, never saved; the last reading of the station each route backing mission flies on to from its destination, read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRoute = "save: runtime only, never saved; each loop route's station hold state for the one-shot paused / resumed messages (ObserveRouteHold); every OnLoad clears it through ResetForLoad, so the first route tick after a load seeds it without a message"
 readingsEpoch = "process: change counter bumped by every clear of the readings (ResetForLoad, ResetForTesting); a route's loop-unit cache keys on it, so it never goes back"
@@ -766,9 +767,11 @@ runs = "save: runtime only, never saved; what each station loop flew at its last
 
 [[type]]
 name = "Parsek.MissionLoopUnitBuilder"
-reason = "the builder's logging switch, and the tour launches found so far"
+reason = "the builder's logging switch, and the tour launches and their stations found so far"
 [type.fields]
 tourLaunches = "process: keyed by a digest of the flight, its start and its interval; dropped as a whole past 64"
+toursFlown = "process: the launches of each flight whatever its stations do since, keyed by a digest of the flight alone; dropped as a whole past 64"
+tourStations = "process: the last reading of each dock, keyed by mission and recorded time and replaced when the station moves; dropped as a whole past 64"
 SuppressLogging = "scoped: the Missions window and RouteOrchestrator.ResolveLoopUnit set and restore it around one build"
 
 [[type]]

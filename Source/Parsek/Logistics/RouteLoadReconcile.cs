@@ -618,6 +618,7 @@ namespace Parsek.Logistics
                 kept.WindowAnchorCycleIndex = earlierClockOnly || respacedAtTheTick ? -1 : saved.WindowAnchorCycleIndex;
                 // The save's warp catch-up seed request goes with the save's cursors.
                 kept.CursorSeedPending = saved.CursorSeedPending;
+                kept.CursorSeedFromUT = saved.CursorSeedFromUT;
                 // Which ships of the save had left, and which were held, goes with them too.
                 kept.CopyLaunchChecksFrom(saved);
                 // Broken at the save, so its cursors stood still there and the time owes nothing;
@@ -630,6 +631,9 @@ namespace Parsek.Logistics
                 kept.BackingCadenceSeconds = saved.BackingCadenceSeconds;
                 kept.BackingPhaseAnchorUT = saved.BackingPhaseAnchorUT;
                 kept.BackingLaunches = saved.BackingLaunches;
+                kept.ShipsFromUT = saved.ShipsFromUT;
+                kept.OpenRuns = saved.OpenRuns == null ? null : new List<OpenRouteRun>(saved.OpenRuns);
+                kept.DroppedRunIds = saved.DroppedRunIds == null ? null : new List<string>(saved.DroppedRunIds);
                 kept.CountedLaunch = saved.CountedLaunch;
                 kept.CountedLaunchUT = saved.CountedLaunchUT;
                 kept.CountedDock = saved.CountedDock;

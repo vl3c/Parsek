@@ -670,6 +670,26 @@ namespace Parsek
             }
         }
 
+        /// <summary>Records every dock one build of a supply route past other planets read, in place of the last
+        /// build's: its launches hang on all of them.</summary>
+        internal static void RememberDocks(string missionId, List<StationLockResult> docks)
+        {
+            if (!string.IsNullOrEmpty(missionId))
+                RememberFlown(DocksKey(missionId), docks, null);
+        }
+
+        private static string DocksKey(string missionId) => missionId + "|docks";
+
+        /// <summary>Appends the token of each of those docks; nothing for a route without them.</summary>
+        internal static void AppendDocks(System.Text.StringBuilder sb, string missionId, IStationGeometrySource source)
+        {
+            if (string.IsNullOrEmpty(missionId) || !flownByMission.TryGetValue(DocksKey(missionId), out Flown read) || read.Keys.Count == 0)
+                return;
+            sb.Append("@DK:");
+            foreach (string key in read.Keys)
+                sb.Append(SignatureToken(key, source)).Append(',');
+        }
+
         /// <summary>Appends the rebuild token of a loop's stations: each one's own while it is where the
         /// recordings left it, and <c>pid=R</c> while it is not, wherever it went: the loop is then built from
         /// the recording alone.</summary>
@@ -709,6 +729,17 @@ namespace Parsek
             token = SignatureToken(key, source);
             Entry e = byMission[key];
             return !ReferenceEquals(token, e.GoneToken) && e.CachedClass == StationOrbitClass.Match;
+        }
+
+        /// <summary>The key of the station a supply route goes up to from the ground before it leaves for another
+        /// planet. Pure.</summary>
+        internal static string FirstKey(string missionId) => (missionId ?? "") + "|first";
+
+        /// <summary>The token of that station; nothing for a route without one.</summary>
+        internal static string FirstSignatureToken(string missionId, IStationGeometrySource source)
+        {
+            string token = SignatureToken(FirstKey(missionId), source);
+            return token == "-" ? string.Empty : "@SF:" + token;
         }
 
         /// <summary>Drops what is kept under a key, for a station the mission no longer reads. False when

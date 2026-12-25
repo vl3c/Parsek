@@ -1,4 +1,5 @@
 ActivePartPollSink                      core
+AfterAMoon                              core
 AimedApproach                           core
 AnchorCandidateBuilder                  core
 AnchorCorrectionInterval                core
@@ -260,6 +261,7 @@ MissionVesselNaming                     core
 MissionVesselRowBuilder                 core
 MissionsWindowUI                        core
 ModPartModulePoll                       core
+ModPartPoses                            core
 ModProgressKeeper                       cut 3
 MoonMeeting                             cut 1
 MoonStationLock                         core
@@ -430,7 +432,7 @@ RouteHistoryBuilder                     core
 RouteIds                                cut 4
 RouteIntervalSwitch                     core
 RouteLadderChain                        cut 4
-RouteLaunchGate                         cut 4
+RouteLaunchGate                         core
 RouteLegibility                         core
 RouteLoadReconcile                      core
 RouteLoopClock                          cut 4
@@ -486,6 +488,7 @@ SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipInTheAir                            cut 4
+ShipLaunches                            cut 1
 ShipPlan                                core
 ShipUnits                               cut 1
 SidecarVersionResolution                core
@@ -501,6 +504,8 @@ SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
 StationApproachCoast                    core
+StationApproachGuide                    cut 1
+StationApproachInversion                core
 StationApproachPlanBuilder              core
 StationDockedHoldBuilder                core
 StationLadder                           cut 1

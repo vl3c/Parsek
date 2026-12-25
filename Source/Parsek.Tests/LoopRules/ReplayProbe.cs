@@ -146,11 +146,21 @@ namespace Parsek.Tests.LoopRules
         private static ProbeGhost Unasked(int i, double ut, long cycle)
             => new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Reason = NoPlaceAsked };
 
+        // A member's window and its first own sample: worked out from all its sections, and the same at every instant.
+        private (double Start, double End, double FirstOwnSample) TimesOf(int i)
+        {
+            if (!memberTimes.TryGetValue(i, out (double, double, double) times))
+                memberTimes[i] = times = (unit.MemberStartUT(i, committed[i].StartUT), unit.MemberEndUT(i, committed[i].EndUT),
+                    GhostPlaybackEngine.ResolveGhostActivationStartUT(recorded[i]));
+            return times;
+        }
+
+        private readonly Dictionary<int, (double, double, double)> memberTimes = new Dictionary<int, (double, double, double)>();
+
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
         {
-            Recording rec = committed[i];
-            double start = unit.MemberStartUT(i, rec.StartUT), end = unit.MemberEndUT(i, rec.EndUT);
+            (double start, double end, double firstOwnSample) = TimesOf(i);
             if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
             {
                 Overlapping(i, live, start, end, shown);
@@ -177,7 +187,7 @@ namespace Parsek.Tests.LoopRules
                 shown.Add(NextCopy(i, live, nextUT, nextCycle));
 
             LoopStationApproachFrame approach = BeforeHide(i, live, ref loopUT, ref decision, out bool held);
-            if (decision != Render || loopUT < GhostPlaybackEngine.ResolveGhostActivationStartUT(recorded[i]))
+            if (decision != Render || loopUT < firstOwnSample)
                 return;
             ProbeGhost g = Running(i, live, loopUT, cycle, descent, approach);
             g.Held = held;
@@ -471,7 +481,7 @@ namespace Parsek.Tests.LoopRules
                 return;
             // What the engine draws from: a turned piece of the ship hands out its own sections.
             IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(Trajectory(g.Member, live), frame.PositionUT);
-            if (!frame.FramesAlongOrbit
+            if (!frame.IsBesideNoSection
                 && !GhostPlaybackEngine.TryResolveStationApproachTarget(drawn, frame, frame.PositionUT, false, out _))
                 return;
             List<TrackSection> sections = drawn.TrackSections;
@@ -489,17 +499,15 @@ namespace Parsek.Tests.LoopRules
             g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
             Vector3d station = world.StationPos(pid, live) - origin;
-            Vector3d onStation;
             if (frame.FramesAlongOrbit)
             {
                 Vector3d speed = world.StationPos(pid, live + 0.5) - world.BodyPos(g.Body, live + 0.5)
                     - world.StationPos(pid, live - 0.5) + world.BodyPos(g.Body, live - 0.5);
-                if (!OrbitAxes.TryOutOf(station, speed, offset, out Vector3d inPlace))
+                if (!LoopStationAnchor.TryResolveAlongOrbit(
+                        frame, station, speed, AttitudeOf(pid, live), Quaternion.identity, out offset, out rot))
                     return;
-                onStation = (station + inPlace).xzy;
             }
-            else
-                LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out onStation, out _);
+            LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out Vector3d onStation, out _);
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }
 

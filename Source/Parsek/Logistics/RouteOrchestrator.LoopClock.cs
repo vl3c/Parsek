@@ -240,16 +240,20 @@ namespace Parsek.Logistics
                 return false;
 
             // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step, one on
-            // a path of its own up to a fifth of a window.
+            // a path of its own up to a fifth of a window, and the further ships of a flight not quite on it, or
+            // from later on.
             long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence)
-                + (unit.MoonLaunch != null || unit.PathClock != null ? 0 : 1));
-            while (unit.Launches.LaunchUT(k) <= nowUT)
+                + (unit.MoonLaunch != null || unit.PathClock != null || unit.Ships != null ? 0 : 1));
+            while (unit.Launches.LaunchUT(k) <= nowUT || !RouteLoopClock.HasShip(unit, k))
                 k++;
 
             // Advance to the next DELIVERABLE window under the residual modulo. An unset
-            // anchor (-1) means the next crossing adopts and delivers (D3), so k stands as-is.
+            // anchor (-1) means the next crossing adopts and delivers (D3): with several ships that is the dock
+            // of one already on its way, else k stands as-is.
             int nResidual = RouteLoopClock.ResolveResidualCadence(
                 RouteWindowBasis.ReaimWindows, route.CadenceMultiplier);
+            if (nResidual > 1 && windowAnchor < 0)
+                windowAnchor = AnchorToCome(route, unit);
             if (nResidual > 1 && windowAnchor >= 0)
             {
                 long m = (k - windowAnchor) % nResidual;
@@ -257,12 +261,15 @@ namespace Parsek.Logistics
                     m += nResidual;
                 if (m != 0)
                     k += nResidual - m;
+                while (!RouteLoopClock.HasShip(unit, k))
+                    k += nResidual;
             }
 
             window = k;
             launchUT = unit.Launches.LaunchUT(k);
-            earlySeconds = unit.MoonLaunch != null
-                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : unit.PhaseAnchorForCycle(k) + k * cadence - launchUT;
+            GhostPlaybackLogic.LoopUnit ship = RouteLoopClock.UnitOfLaunch(unit, k, out long own);
+            earlySeconds = ship.MoonLaunch != null
+                ? ship.MoonLaunch.WindowAt(own).WaitSeconds : ship.PhaseAnchorForCycle(own) + own * ship.CadenceSeconds - launchUT;
             return launchUT > nowUT;
         }
 
@@ -311,7 +318,8 @@ namespace Parsek.Logistics
         /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps of that launch,
         /// or plus the time a re-aimed ship launches before its window (it waits that time out
-        /// on the way) and what that window's own path takes longer or shorter to a dock at the target. The plain run length for every other route and
+        /// on the way) and what that window's own path takes longer or shorter to a dock at the target, or what the
+        /// clock of a flight from a moon or a station says. The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
@@ -325,10 +333,19 @@ namespace Parsek.Logistics
             if (unit.HasValue)
                 unit = CountdownClock(route, unit.Value, nowUT, out windowAnchor);
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
-                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out long window, out _, out double earlySeconds))
+                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT,
+                    out long window, out double launchUT, out double earlySeconds))
+            {
+                GhostPlaybackLogic.LoopUnit ship = RouteLoopClock.UnitOfLaunch(unit.Value, window, out long own);
+                // One that starts at a station or a moon, or goes up to a station first, leaves waits out and adds
+                // others: its clock says when the run ends.
+                double endUT = ship.MoonLaunch != null && ship.MoonLaunch.Ground == null ? ship.Launches.EndUT(own) : double.NaN;
+                if (endUT > launchUT)
+                    return endUT - launchUT;
                 return route.RunSeconds + earlySeconds
-                    + (unit.Value.PathClock != null && route.RecordedDockUT >= unit.Value.AimedArrivalUT
-                        ? unit.Value.PathClock.AtTargetLaterSeconds(window, route.RecordedDockUT) : 0.0);
+                    + (ship.PathClock != null && route.RecordedDockUT >= ship.AimedArrivalUT
+                        ? ship.PathClock.AtTargetLaterSeconds(own, route.RecordedDockUT) : 0.0);
+            }
             return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 
@@ -501,7 +518,7 @@ namespace Parsek.Logistics
             GhostPlaybackLogic.LoopUnit unit;
             try
             {
-                built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                built = MissionLoopUnitBuilder.TryBuildFlightForSelection(
                     mission, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful,
                     out unit, supersedes);
             }
@@ -514,6 +531,21 @@ namespace Parsek.Logistics
                 MissionCrossTreeDock.SuppressLogging = prevCrossTreeSuppress;
             }
 
+            bool stationMoved = RouteStationOrbitGate.TryGetHold(route, mission.Id, out string moved, out _, out _);
+            GhostPlaybackLogic.LoopUnit? shaped = stationMoved ? route.CachedLoopUnit : built ? unit : (GhostPlaybackLogic.LoopUnit?)null;
+            string inputs = shaped.HasValue
+                ? InputsInPlace(missionList, shaped.Value, trees, committed, autoLoopIntervalSeconds, tbrMode, forceFaithful, supersedes) + "|" + topologySignature
+                : null;
+            if (stationMoved && KeepsClockInPlace(route.CachedLoopUnit, route.LoopUnitInputsInPlace, inputs))
+            {
+                unit = route.CachedLoopUnit.Value;
+                built = true;
+                ParsekLog.VerboseRateLimited(Tag, "loop-unit-station-moved-" + route.Id,
+                    $"ResolveLoopUnit: route {ShortIdForLog(route)} keeps the clock it had: {moved} " +
+                    $"at ut={currentUT.ToString("R", IC)}");
+            }
+            else
+                route.LoopUnitInputsInPlace = stationMoved ? null : inputs;
             route.CachedLoopUnit = built ? unit : (GhostPlaybackLogic.LoopUnit?)null;
             route.LoopUnitBuilderSignature = builderSignature;
             route.LoopUnitTopologySignature = topologySignature;
@@ -528,6 +560,47 @@ namespace Parsek.Logistics
                 $"reason={rebuildReason} built={(built ? "1" : "0")} " +
                 $"tree={route.BackingMissionTreeId ?? "<null>"} at ut={currentUT.ToString("R", IC)}");
             return route.CachedLoopUnit;
+        }
+
+        /// <summary>
+        /// While a station of a route to another planet is off its orbit the route holds, and the loop built then
+        /// is timed without that station: without the start station every window's path is another, its docks up
+        /// to a month earlier, and a dock still ahead would read as passed and its run as lost. So the route
+        /// keeps the clock it had, whatever else shaped it being the same, until the station is back. Pure.
+        /// </summary>
+        internal static bool KeepsClockInPlace(GhostPlaybackLogic.LoopUnit? cached, string inputsInPlace, string inputs)
+            => cached.HasValue && cached.Value.IsReaim && inputsInPlace != null
+                && string.Equals(inputsInPlace, inputs, StringComparison.Ordinal);
+
+        /// <summary>
+        /// What the clock of <paramref name="unit"/> was built from, apart from where the stations and planets are and
+        /// from two things that change without changing it: "every N loops" (it only picks among the launches of a flight
+        /// between planets) and flights committed since, which stand behind the unit's own rows in the list.
+        /// </summary>
+        private static string InputsInPlace(
+            List<Mission> missionList, GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<RecordingTree> trees,
+            IReadOnlyList<Recording> committed, double autoLoopIntervalSeconds, TransitedBodyRotationMode rotationMode,
+            bool forceFaithful, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            Mission mission = missionList[0];
+            int rows = unit.OwnerIndex + 1;
+            for (int i = 0; unit.MemberIndices != null && i < unit.MemberIndices.Length; i++)
+                rows = Math.Max(rows, unit.MemberIndices[i] + 1);
+            var upToTheUnit = new List<Recording>(rows);
+            for (int i = 0; i < rows && i < committed.Count; i++)
+                upToTheUnit.Add(committed[i]);
+            double interval = mission.LoopIntervalSeconds;
+            mission.LoopIntervalSeconds = 0.0;
+            try
+            {
+                return MissionLoopUnitBuilder.BuildSignature(
+                    missionList, trees, upToTheUnit, autoLoopIntervalSeconds, null, rotationMode, forceFaithful,
+                    supersedes, EffectiveState.CurrentSupersedeStateVersion());
+            }
+            finally
+            {
+                mission.LoopIntervalSeconds = interval;
+            }
         }
     }
 }

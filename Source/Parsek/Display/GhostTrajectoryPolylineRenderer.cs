@@ -2336,9 +2336,10 @@ namespace Parsek.Display
                         out TurnedBodies launchTurnBody);
 
                     // A ship that circles stands at an instant of its recorded burn but is off it: the
-                    // circling orbit is its line, so the leg that holds the head is not drawn.
-                    bool circles = GhostPlaybackLogic.TryGetCirclingOrbit(
-                        recordingIndex, rec, currentUT, headUT, loopUnits, out _);
+                    // circling orbit is its line, so the leg that holds the head is not drawn. The same for
+                    // one that waits docked on the station's orbit through a stay recorded in samples.
+                    bool circles = GhostPlaybackLogic.FliesOffItsSamples(
+                        recordingIndex, rec, currentUT, headUT, loopUnits);
 
                     for (int li = 0; li < set.legs.Length && !circles; li++)
                     {
@@ -5069,7 +5070,7 @@ namespace Parsek.Display
             {
                 headLegHoldsScratch.Clear();
                 if (IsDescentTriggerMember(recordingIndex, loopUnits)) return;
-                if (GhostPlaybackLogic.TryGetCirclingOrbit(recordingIndex, rec, currentUT, headUT, loopUnits, out _))
+                if (GhostPlaybackLogic.FliesOffItsSamples(recordingIndex, rec, currentUT, headUT, loopUnits))
                     return; // its head leg is not drawn
                 // A looped chain's driver is its active member; its siblings are renderHidden (their
                 // legs do not draw), so only a non-loop chain hands the head leg to another member.

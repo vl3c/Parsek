@@ -3,7 +3,7 @@ id = "OPM-3-kerbin-ground-sarnus-station-supply-route"
 tier = "operator"
 # =====================================================================================
 # OUTER PLANETS: A SUPPLY ROUTE FROM KERBIN'S LAUNCH PAD TO A STATION ROUND SARNUS DELIVERS TWICE.
-# 2026-12-25 RE-TIMED, RE-FLIGHT OWED (route-and-loop-rules.md, section 9): the ship comes in turned to where the station
+# 2026-12-25 RE-TIMED TWICE, RE-FLIGHT OWED (a ship at every window, plan-ships-at-every-window.md; and route-and-loop-rules.md, section 9): the ship comes in turned to where the station
 # is, without a wait at the edge of Sarnus's space. The docks were 94709881.79 and 142446805.56.
 # AUTHORED 2026-12-24, FLOWN 2026-12-25: `2026-12-25_0040` (fcb143487, 345 s), launch, docks and tanks as computed. It read
 # red on one pattern of this file alone (`mode=Tight`, a word the game never writes for a looped flight); with `mode=Loose` the logged line fits. OPM-2 proved a route round one moon of the mod; this one crosses the Sun.
@@ -26,8 +26,11 @@ tier = "operator"
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
 #                     first launch and dock       second launch and dock
-#   launch            49325970.14                 96868776.80 (jumped over)
-#   dock              94711683.67                 142450749.94
+#   launch            49325970.14                 58873230.32 (jumped over)
+#   dock              94711683.67                 104451301.71
+#   The flight is longer than four windows of 9.5 million s, so five ships fly it, one at every window (since 2026-12-25;
+#   before, the second ship left at the fifth window and docked at 142450749.94). Launches 2 to 4, and the first ship's
+#   next one, leave before the second dock.
 #   Each window flies its own path (rule G7), and the launch is the hour at which Kerbin's ground points the ship
 #   along it: the anchor 49386811.15 less 60841.01 s. No wait at either edge.
 #   TO PIN AGAIN when launches from the ground move: this table, the four stops at each launch and dock below, and
@@ -48,7 +51,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no lane flies a route to a planet of the mod.   2 explicit-UT waits only.
 #   3 dwells: 40 s at 1x at the launch, 97 s to each dock.
-#   4 99 million game s by three jumps, 1,000 by warp. 5 no burn, no coast.
+#   4 61 million game s by three jumps, 1,000 by warp. 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
 #   8 tier operator; measured wall 345 s.
 #   9 flight_efficiency.py owed.
@@ -99,15 +102,15 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "opm3-between" }, expect = "OK" },
-  # One jump over the second launch, 96868776.8, to 10 min before its dock, 142450749.9.
-  { cmd = "TimeJump", args = { ut = "142450149" }, expect = "OK", budget = 300 },
+  # One jump to 10 min before the dock of the second ship, 104451301.7. It left at 58873230.3, inside the first jump.
+  { cmd = "TimeJump", args = { ut = "104450701" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "opm3-second" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "opm3-second", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "opm3-at-station2" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "142450652", maxRate = "1000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "142450754", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "104451204", maxRate = "1000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "104451306", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "opm3-docked2" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2", expect = "OK" },
@@ -130,19 +133,21 @@ required = [
   "routecommand complete action=create tree=1aa8a01a77f4efd306ef261ad5ed774e route=[^ \\r\\n]+ name='OPM3 Sarnus Run' status=Paused ",
   "routecommand complete action=activate route=[^ \\r\\n]+ name='OPM3 Sarnus Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   # A new path for the window, and the arrival at Sarnus is timed to the live station.
+  # A ship at every window: the unit is built once more when the route says from when the further ships count.
+  "MissionLoopUnit: mission='OPM3 Sarnus Run' longer than its windows: every 5 windows \\([0-9]+s each\\) flies ships=5 one each 1 window\\(s\\) ",
   "MissionLoopUnit: mission='[^']*' ENGAGED re-aim Kerbin->Sarnus via Sun; [^\\r\\n]* phaseAnchor=49386811\\.[0-9]+ cadence=47713742\\.[0-9]+ ",
   "MissionLoopUnit: mission='[^']*' ARRIVAL HOLD dest=Sarnus kind=station pid=2710512000 Talign=12296\\.99[0-9]*s hold=190[123]\\.[0-9]+s [^\\r\\n]*mode=Loose\\)",
   # No wait at Kerbin's edge: the hour of the launch turns the way out.
   "ground launch Kerbin->Sarnus TIMED to its ground: ground launch: planet=Kerbin day=21549\\.[0-9]+s ",
   "ground launch turn ELIGIBLE \\(Kerbin\\): window 0 turn=63\\.6[0-9]+deg [^\\r\\n]*phaseAnchor=49325970\\.[0-9]+ ",
   # THE LAUNCH, seen from the pad.
-  "(?s)MISSIONMARK label=opm3-pad (?:(?!MISSIONMARK ).)*?Loop units live at UT=493259(?:69|7[0-2])\\.[0-9]{2} scene=Flight: live=1 beforeFirstInstance=0",
+  "(?s)MISSIONMARK label=opm3-pad (?:(?!MISSIONMARK ).)*?Loop units live at UT=493259(?:69|7[0-2])\\.[0-9]{2} scene=Flight: live=1 beforeFirstInstance=4",
   "(?s)MISSIONMARK label=opm3-at-station (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='OPM3 Sarnus Run' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
   # THE DOCKS.
   "(?s)MISSIONMARK label=opm3-at-station (?:(?!MISSIONMARK label=opm3-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=9471168[2-5](?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=opm3-at-station (?:(?!MISSIONMARK label=opm3-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station S pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
   "(?s)MISSIONMARK label=opm3-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='OPM3 Sarnus Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=opm3-at-station2 (?:(?!MISSIONMARK label=opm3-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=1424507(?:4[89]|5[01])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=opm3-at-station2 (?:(?!MISSIONMARK label=opm3-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=10445130[0-3](?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=opm3-at-station2 (?:(?!MISSIONMARK label=opm3-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station S pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
   "(?s)MISSIONMARK label=opm3-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='OPM3 Sarnus Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
 ]

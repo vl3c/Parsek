@@ -7348,7 +7348,7 @@ PARTPARITY_BURST_DUST_RUNS_NOT_BUILT_REASON = "burst-dust-runs-not-built"
 # only on a motion run.
 PARTPARITY_MOTION_VALUES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy",
+    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy", "module-pose",
 )
 PARTPARITY_MOTION_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_MOTION_VALUES + ("light",)
 PARTPARITY_MOTION_ALL_TOKEN = "all"

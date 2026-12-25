@@ -211,7 +211,7 @@ namespace Parsek.Logistics
         {
             if (route == null)
                 return false;
-            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue)
+            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue || HasOpenRuns(route))
                 return true;
             if (route.Stops == null || route.Stops.Count < 2)
                 return false;
@@ -314,12 +314,14 @@ namespace Parsek.Logistics
         {
             if (!route.IsLoopRoute)
                 return;
+            DropOpenRuns(route);
             route.LastObservedLoopCycleIndex = -1;
             route.LoopAnchorUT = currentUT;
             // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
             // the unit's.
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
+            route.ShipsFromUT = double.NaN;
             route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the
             // route-level cycle cursor, else a multi-stop route restarted after a
@@ -337,6 +339,7 @@ namespace Parsek.Logistics
             // is really owed. A seed request left by an earlier anchor-keeping reset must not
             // survive it, or the seed would skip the runs between the press and the next tick.
             route.CursorSeedPending = false;
+            route.CursorSeedFromUT = double.NaN;
             // An interval that waited for a run on an earlier timing (RouteIntervalSwitch) holds from here:
             // this restart drops that run, and no run of the new count is under way.
             if (RouteIntervalSwitch.IntervalIsStale(route))
@@ -365,7 +368,7 @@ namespace Parsek.Logistics
         {
             if (route.Stops != null && route.Stops.Count > 1)
                 return;
-            string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
+            string cycleId = NextCycleId(route);
             var events = RouteEventLog.RowsForCycle(route.Id, cycleId);
             for (int i = 0; i < events.Count; i++)
             {

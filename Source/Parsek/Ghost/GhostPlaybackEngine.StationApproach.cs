@@ -512,7 +512,7 @@ namespace Parsek
             if (pieceIndex < 0)
                 return false;
             TrackSection piece = traj.TrackSections[pieceIndex];
-            if (piece.referenceFrame != ReferenceFrame.Relative)
+            if (piece.referenceFrame != (frame.IsTurnedRound ? ReferenceFrame.Absolute : ReferenceFrame.Relative))
                 return false;
             target = new RelativeSectionPlaybackTarget(traj.RecordingId, pieceIndex, piece);
             return true;
@@ -562,8 +562,9 @@ namespace Parsek
         /// frames. Inside the approach where the ordinary draw finds no section (the run's last
         /// piece may end up to 1 s before the dock, two pieces may have a gap of up to 1 s) the
         /// blend still runs from the ghost's last drawn pose, so a final frame stays on the live
-        /// port. True when the ship was drawn (the ordinary draw, or the blend onto a live
-        /// station).
+        /// port. A run turned round (<see cref="LoopStationApproachFrame.IsTurnedRound"/>) is recorded
+        /// on the ship's own path, so that is the pose the blend starts from. True when the ship was
+        /// drawn (the ordinary draw, or the blend onto a live station).
         /// </summary>
         private bool TryPositionReanchoredStationApproach(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT,
@@ -579,6 +580,11 @@ namespace Parsek
             finally
             {
                 stationApproachDrawActive = true;
+            }
+            if (!drawn && stationApproachDrawFrame.IsTurnedRound && traj.Points != null && traj.Points.Count >= 2)
+            {
+                positioner.InterpolateAndPosition(index, traj, state, playbackUT, suppressFx);
+                drawn = true;
             }
             var sap = positioner as IStationApproachPositioner;
             if (sap != null
@@ -600,9 +606,9 @@ namespace Parsek
             return drawn;
         }
 
-        // Frames along the station's orbit belong to no section of the recording: the ship is drawn on its own path first,
+        // Frames that belong to no section of the recording: the ship is drawn on its own path first,
         // whatever that is there (samples or a coast), and is taken towards the live station from it.
-        private void GuideAlongTheOrbit(
+        private void TakeToTheStation(
             int i, IPlaybackTrajectory traj, GhostPlaybackState state, in LoopStationApproachFrame frame)
         {
             if (!(positioner is IStationApproachPositioner sap)
@@ -626,8 +632,8 @@ namespace Parsek
             if (plan == null
                 || !stationApproachRuntime.TryGetValue(StationApproachKey(traj, plan), out StationApproachRuntime rt))
                 return;
-            if (rendered && frame.FramesAlongOrbit && frame.IsLiveStretch && !rt.StationLost)
-                GuideAlongTheOrbit(i, traj, state, frame);
+            if (rendered && frame.IsBesideNoSection && frame.IsLiveStretch && !rt.StationLost)
+                TakeToTheStation(i, traj, state, frame);
 
             bool measured = false;
             StationApproachMeasure measure = default;
@@ -826,7 +832,10 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
             long unitCycle, double spanLoopUT, GhostPlaybackState state, out LoopStationApproachFrame frame)
         {
-            var decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+            LoopStationApproachPlan plan = unit.StationApproachOf(i);
+            var decision = plan != null && spanLoopUT > plan.DockUT && spanLoopUT < plan.DockedHoldEndUT
+                ? GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow
+                : GhostPlaybackLogic.UnitMemberRenderDecision.Render;
             frame = ApplyStationApproachBeforeHide(i, traj, unit, ctx, unitCycle, ref spanLoopUT, ref decision);
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || !frame.IsActive)
                 return false;

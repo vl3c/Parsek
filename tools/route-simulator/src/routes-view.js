@@ -744,6 +744,11 @@ function whyOld(R, c, tot, more) {
     const k = c / time[0],
       start = `${time[1]} every ${dur(time[0])}.`,
       day = l0.X.g && F && l0.X.o.T;
+    // a flight that lasts several windows and does not use them all (oldShips)
+    if (R.fleet && R.fleet.every > 1) {
+      const used = `only ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used`;
+      return `${start} One flight takes ${dur(tot)}. At most ${MOST} ships are under way at once, so ${used}.`;
+    }
     if (more) return start + more;
     // a launch day that is long beside the window (runsOld rounds to it)
     if (day > 0.1 * time[0] && Math.abs(k - Math.round(k)) > 0.06)

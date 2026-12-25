@@ -27,7 +27,7 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   orbits stands almost upright when they are half a lap apart. The bend counts as a corner and as speed
   that does not fit, like an edge. It is up to about 6 degrees on the way to Moho, else 0 to 4.
 - **What ties a piece to a time**: the ground it takes off from or lands on (the planet's, or a moon's
-  own), the moons it goes to or passes, later the stations it docks with. Turned by `psi`, each has to stand
+  own), the moons it goes to or passes, the stations it leaves or docks with ("Docks" below). Turned by `psi`, each has to stand
   `psi` further round than it did. For ground that is `t = tRecorded + psi / 360 * day`, whole days
   free, the day negative on a body that spins backwards. A moon is read at its real place at `t`, because
   some moon orbits are stretched or tilted. The ground is exact or the launch is not offered; what a moon
@@ -65,8 +65,36 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
 
 The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
 stays in its piece, though its recording goes on. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
-at once (coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
-loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+at once (coverage case 3, line 9), a dock that "Docks" below leaves out, a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+
+### Docks
+
+A station the flight leaves, or docks with round a planet, is a tie like the ground: exact, or the launch is not offered.
+`MissionLoopUnitBuilder.TourStations.cs` reads it with the readers the flights between two planets have
+(`StationsAsFlown.DocksOf`, `TryReadStartStation`, `StationLap`), so which station counts is the same rule everywhere: a loop meets
+the real one while it is on its orbit and else goes on with a ghost of it, a route holds.
+
+- **The turn is about the station's own axis when the pole will not do.** Turned about the planet's pole, the way in follows a level
+  station; one on a tilted orbit it would miss. The whole piece is then turned about the normal of the station's orbit
+  (`TourPiece.Axis`): the station stands `psi` further round its own orbit at `t = tRecorded + psi / 360 * lap`, laps free. What this
+  tips the way in and out by is a corner at the edges, counted like any other.
+- **Every dock and every undock is a tie of its own**, so nothing between two of them is played shorter: the laps a ship flies between
+  two docks with one station stay as recorded. Laps the ship flies docked are the station's own and bring it back to where the
+  ship leaves it, so a wait at a station for the way home is a stay like any other (`TourPlan.StayIn`, `BetweenDocks`,
+  `DockedWith`). A base on the ground needs no tie of its own: the ground of the landing holds it.
+- **A route that goes on to a second station** holds while either is off its orbit and is timed anew when either is pushed
+  (`HoldByEveryDock`, `StationLockMemo.RememberDocks`): the route's own readings are of its destination alone.
+- **The last stretch** before each dock and the first after an undock are drawn against the live station
+  (`ApproachesOfTheTour`, `GuideOntoTheStation`), as in every other loop.
+- **A station that is pushed** changes the launches after the run under way, never that run: launches that have left are kept by
+  flight, whatever the stations do since (`toursFlown`, `TourLaunches`), and the search goes on after them. After a load the
+  launches are searched again from the start of the loop, so a run under way at the save is drawn as if the station had
+  always been where it is now.
+- **A station a visit nudged** is read anew when its old reading would put it elsewhere at the last launch the search may offer
+  (`Steady`): launches are years apart, and a lap changed by a millionth adds up to a third of a turn in 30 years.
+- **Left out**, each with one log line, and played as before: docked time taken out by a route's Trim; a station together with a
+  landing or another station in one piece, or one on a tilted orbit together with a moon (`a-station-and-more-in-one-piece`); a
+  station round the Sun (`a-station-round-no-planet`) or round a moon of a planet on the way.
 
 ## 2. The search, once per launch
 
@@ -147,6 +175,10 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
   pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
   along: lander, stage and ship keep their places to each other.
+- What was recorded relative to another ship of the flight, such as the last minutes of a lander that comes back to its waiting
+  mother ship, is drawn from the ship's own ground-fixed samples (`GhostPlaybackLogic.IsBesideAShipOfItsTour`), which take the
+  turn. The other ship's recorded pose does not when that ship was recorded as an orbit: the lander was drawn up to hundreds
+  of km away. A station the launch is timed to is the real one and stands where it is (`MissionRelaunchSchedule.StationsMet`).
 - A predicted path that ends on the ground takes its part's turn like every other orbit, and not the turn with the ground
   that a loop elsewhere gives it (`LoopTurnBack.ConicsTurned`).
 - The two halves of an arc round a cut or a wait are one orbit at two times. The map must not join them
@@ -178,7 +210,7 @@ code for a single transfer window runs. Readers ask one of three questions:
 | Are the body-fixed samples shifted by the launch's own turns? | `TakesLaunchCut`, `LaunchCutForCycle` |
 
 - **Who takes it**: the row `tour` of `MissionLoopUnitBuilder.LaunchMethods`, before the whole periods, which would time such a
-  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open, one that meets a station, a
+  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open, one with a dock it cannot time ("Docks"), a
   run that finishes on earlier rules and a "faithful" loop; those go on to the rows after it, as before.
 - **The launches found are shared** by every scene and window of the session, by flight, start and interval
   (`tourLaunches`). They are not saved: after a load they are searched again from the start of the loop, one after the other.
@@ -203,7 +235,9 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfItsLowOrbit`,
    `TourReplayTests.PastTheMun_EveryWindowHasALaunchThatMeetsIt`).
 
-After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); docks and routes.
+8. Docks, for loops and routes (`TourDockTests`, `ForgedMatrixTests`), lanes `FFL-91` to `FFL-93`.
+
+After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); the docks left out in "Docks".
 
 ## 5. Measured
 
@@ -225,7 +259,9 @@ the test on real conics (`TourForge`); flown at their recorded times they fit to
 | Kerbin, Jool, a planet like Sarnus | every 11 to 30 years | 0.3 to 3 s |
 
 The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them; the very first
-step of a search with four planets takes 60 to 100 ms, once per launch.
+step of a search with four planets takes 60 to 100 ms, once per launch. The times of this section were measured before
+2026-12-25; since then the arcs are solved by `UvLambert.SolveFast` (the same conics as `Solve` to a part in 1e8, in the
+range of one turn from the first step), and the tests that mostly search take a third of their time (17 s to 5 s).
 
 Asked again shortly before the recorded time (3 and 40 days), 2 of 2,094 searches past other planets passed the recorded
 launch by for a later one that fits as well. On the loop's own clock none of 2,472 launches to Dres, Jool and Eeloo jumps

@@ -85,7 +85,10 @@ namespace Parsek.Logistics
                 {
                     mission = RouteBackingMission.BuildMission(r, currentUT);
                     if (mission != null)
+                    {
                         mission.WaitsForLaunch = RouteLaunchGate.ShowsNoShip(r, currentUT);
+                        RouteLaunchGate.HoldsBack(r, mission, currentUT);
+                    }
                 }
                 catch (Exception ex)
                 {

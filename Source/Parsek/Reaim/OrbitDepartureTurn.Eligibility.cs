@@ -127,6 +127,9 @@ namespace Parsek.Reaim
             /// (<see cref="GroundLaunch"/>): nothing waits before the exit, so the length of the planet's day and the
             /// coast to wait on are not asked about.</summary>
             public bool LaunchTimeTurns;
+            /// <summary>The recordings of a stay at the first station that has no orbit of its own
+            /// (<see cref="ClimbStayOrbit"/>); null for none.</summary>
+            public ICollection<string> DockedStayRecordings;
             public string CommonAncestor;
             public double RecordedSoiExitUT;
             public double RecordedArrivalUT;

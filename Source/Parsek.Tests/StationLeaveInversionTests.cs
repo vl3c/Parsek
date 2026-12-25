@@ -241,7 +241,7 @@ namespace Parsek.Tests
             return at;
         }
 
-        private static string Describe(IEnumerable<Recording> recordings)
+        internal static string Describe(IEnumerable<Recording> recordings)
             => string.Join("\n", recordings.Select(r => r.RecordingId + " " + string.Join(";", (r.TrackSections ?? new List<TrackSection>()).Select(
                 s => s.referenceFrame + " " + s.startUT.ToString("R") + " " + s.endUT.ToString("R") + " " + s.anchorRecordingId + " "
                     + Points(s.frames) + " " + Points(s.bodyFixedFrames)))));

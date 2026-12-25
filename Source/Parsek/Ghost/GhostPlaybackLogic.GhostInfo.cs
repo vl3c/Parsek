@@ -233,6 +233,7 @@ namespace Parsek
                 }
 
                 loopsApplied += ApplyModClipBaseline(state, pid, baseline);
+                loopsApplied += ApplyModPoseBaseline(state, pid, baseline);
 
                 // S6, applied AFTER any pose so the hide is not undone by ApplyDeployableState's
                 // own un-hide. The two are mutually exclusive on a well-formed snapshot (the

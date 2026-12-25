@@ -298,8 +298,27 @@ namespace Parsek
                 plan.ReanchoredFrames = reFrames;
                 plan.ReanchoredFrom = reFrom;
             }
+            else if (StationApproachInversion.TryBuild(
+                         tree, carrier, dock.BranchPointId, plan.StationPid, stationGuid, dockUT,
+                         out StationApproachInversion.Run turned, out string refusal))
+            {
+                plan.Mode = StationApproachMode.LiveApproach;
+                plan.SectionIndex = turned.FirstSection;
+                plan.LastSectionIndex = turned.LastSection;
+                plan.SectionStartUT = turned.StartUT;
+                plan.SectionEndUT = carrier.TrackSections[turned.LastSection].endUT;
+                plan.MeetingUT = Math.Max(turned.StartUT, win.StartUT);
+                plan.HandOverEndUT = LoopStationAnchor.ComputeHandOverEndUT(
+                    turned.Frames, plan.MeetingUT, plan.SectionEndUT, dockUT);
+                plan.ReanchoredFrames = turned.Frames;
+                plan.ReanchoredFrom = StationApproachInversion.Describe(turned);
+                plan.IsTurnedRound = true;
+            }
             else
             {
+                ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "approach-timing-only|" + carrier.RecordingId,
+                    "approach drawn as recorded: rec=" + carrier.RecordingId + " stationPid="
+                    + stationPid.ToString(System.Globalization.CultureInfo.InvariantCulture) + " reason=" + refusal, 5.0);
                 plan.Mode = StationApproachMode.TimingOnly;
                 plan.MeetingUT = dockUT;
             }
@@ -547,7 +566,7 @@ namespace Parsek
             return IsStationRecording(anchor, stationPid, stationGuid);
         }
 
-        private static bool IsStationRecording(Recording rec, uint stationPid, string stationGuid)
+        internal static bool IsStationRecording(Recording rec, uint stationPid, string stationGuid)
             => rec != null && rec.VesselPersistentId != 0u
                 && MissionPeriodicity.IsSameAnchorIdentity(
                     stationPid, stationGuid, rec.VesselPersistentId, rec.RecordedVesselGuid);

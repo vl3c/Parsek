@@ -60,6 +60,8 @@ namespace Parsek
         /// recording ends docked.</summary>
         public double UndockUT = double.NaN;
         public int Docks = 1;
+        /// <summary>Each undock of the stop with the next dock, for a ship that flew off and came back.</summary>
+        public readonly List<KeyValuePair<double, double>> Away = new List<KeyValuePair<double, double>>();
         public bool OnGround;
     }
 
@@ -81,6 +83,8 @@ namespace Parsek
         /// <summary>The dock with the start station when the drawn part flies up to it first
         /// (<see cref="FromFirstStation"/>); NaN when it begins there.</summary>
         public double StartDockUT = double.NaN;
+        /// <summary>How often it docked there in a row before that undock; 1 when the drawn part begins there.</summary>
+        public int StartDocks = 1;
         /// <summary>The recorded undock from the start station, NaN when it never undocks.</summary>
         public double StartUndockUT = double.NaN;
         public readonly List<MissionTripStop> Stops = new List<MissionTripStop>();
@@ -139,9 +143,16 @@ namespace Parsek
         /// a flight that begins docked stands for it too (<see cref="StartDockUT"/> tells them apart). Itself
         /// for every other start, for a first station on the ground and for one it never leaves. Pure.
         /// </summary>
-        internal MissionTrip FromFirstStation()
+        internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space ? LeavingTheFirstStation() : this;
+
+        /// <summary>The same for a flight that goes up from the ground to its first station: the flight on from there
+        /// begins at that station. Itself for every other start. Pure.</summary>
+        internal MissionTrip FromFirstStationAboveTheGround()
+            => Start == MissionTripStart.Ground ? LeavingTheFirstStation() : this;
+
+        private MissionTrip LeavingTheFirstStation()
         {
-            if (Start != MissionTripStart.Space || Stops.Count == 0 || Stops[0].OnGround || double.IsNaN(Stops[0].UndockUT))
+            if (Stops.Count == 0 || Stops[0].OnGround || double.IsNaN(Stops[0].UndockUT))
                 return this;
             MissionTripStop first = Stops[0];
             var trip = new MissionTrip
@@ -151,6 +162,7 @@ namespace Parsek
                 StartStationPid = first.StationPid,
                 StartStationGuid = first.StationGuid,
                 StartDockUT = first.DockUT,
+                StartDocks = first.Docks,
                 StartUndockUT = first.UndockUT,
                 Problem = Problem,
             };
@@ -254,6 +266,7 @@ namespace Parsek
                 StartStationGuid = StartStationGuid,
                 StartOnGround = StartOnGround,
                 StartDockUT = StartDockUT,
+                StartDocks = StartDocks,
                 StartUndockUT = StartUndockUT,
                 Problem = Problem,
             };
@@ -265,7 +278,7 @@ namespace Parsek
             foreach (MissionTripStop stop in Stops)
             {
                 MissionTripStop at = known.StopAt(stop.DockUT) ?? stop;
-                trip.Stops.Add(new MissionTripStop
+                var copy = new MissionTripStop
                 {
                     Station = stop.Station,
                     StationPid = at.StationPid,
@@ -274,7 +287,9 @@ namespace Parsek
                     UndockUT = stop.UndockUT,
                     Docks = stop.Docks,
                     OnGround = stop.OnGround,
-                });
+                };
+                copy.Away.AddRange(stop.Away);
+                trip.Stops.Add(copy);
             }
             return trip;
         }
