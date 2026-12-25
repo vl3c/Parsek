@@ -24,6 +24,18 @@ namespace Parsek.Tests.LoopRules
         internal static ForgeConic FromPeriapsis(double mu, double sma, double ecc, Vector3d p, Vector3d q, double periapsisUT)
             => new ForgeConic { Mu = mu, Sma = sma, Ecc = ecc, P = p, Q = q, PeriapsisUT = periapsisUT };
 
+        /// <summary>Angles in degrees, the mean anomaly in radians, as an <see cref="OrbitSegment"/> has them.</summary>
+        internal static ForgeConic FromElements(double mu, double sma, double ecc, double inc, double lan, double argPe, double meanAnomaly, double epoch)
+        {
+            Vector3d node = new Vector3d(ForgeSky.Cos(lan), ForgeSky.Sin(lan), 0.0);
+            Vector3d w = new Vector3d(ForgeSky.Sin(inc) * ForgeSky.Sin(lan), -ForgeSky.Sin(inc) * ForgeSky.Cos(lan), ForgeSky.Cos(inc));
+            Vector3d ahead = Vector3d.Cross(w, node);
+            ForgeConic c = FromPeriapsis(mu, sma, ecc, ForgeSky.Cos(argPe) * node + ForgeSky.Sin(argPe) * ahead,
+                ForgeSky.Cos(argPe) * ahead - ForgeSky.Sin(argPe) * node, 0.0);
+            c.PeriapsisUT = epoch - meanAnomaly / c.Rate;
+            return c;
+        }
+
         internal static ForgeConic Circle(double mu, double radius, Vector3d dir, Vector3d normal, double ut)
             => FromPeriapsis(mu, radius, 0.0, dir, Vector3d.Cross(normal, dir), ut);
 
@@ -145,14 +157,7 @@ namespace Parsek.Tests.LoopRules
             {
                 LoopWorldBody b = world.Row(name);
                 if (b.Parent == null) continue;
-                Vector3d node = new Vector3d(Cos(b.LanDeg), Sin(b.LanDeg), 0.0);
-                Vector3d w = new Vector3d(Sin(b.IncDeg) * Sin(b.LanDeg), -Sin(b.IncDeg) * Cos(b.LanDeg), Cos(b.IncDeg));
-                Vector3d ahead = Vector3d.Cross(w, node);
-                double mu = world.Row(b.Parent).Mu;
-                var c = ForgeConic.FromPeriapsis(mu, b.Sma, b.Ecc, Cos(b.ArgPeDeg) * node + Sin(b.ArgPeDeg) * ahead,
-                    Cos(b.ArgPeDeg) * ahead - Sin(b.ArgPeDeg) * node, 0.0);
-                c.PeriapsisUT = b.Epoch - b.MeanAnomalyAtEpoch / c.Rate;
-                orbits[name] = c;
+                orbits[name] = ForgeConic.FromElements(world.Row(b.Parent).Mu, b.Sma, b.Ecc, b.IncDeg, b.LanDeg, b.ArgPeDeg, b.MeanAnomalyAtEpoch, b.Epoch);
             }
         }
 
@@ -385,8 +390,15 @@ namespace Parsek.Tests.LoopRules
         {
             arc = default(ForgeConic);
             if (!UvLambert.Solve(mu, r1, r2, t2 - t1, true, normal, out Vector3d v1, out _)) return false;
+            return TryAim(mu, r1, v1, t1, r2, t2, 4, out arc);
+        }
+
+        /// <summary>The orbit from one place to another in a given time that is nearest to the one with the speed
+        /// <paramref name="v1"/>, found by shooting: it goes round as often as that one.</summary>
+        internal static bool TryAim(double mu, Vector3d r1, Vector3d v1, double t1, Vector3d r2, double t2, int shots, out ForgeConic arc)
+        {
             arc = ForgeConic.FromState(mu, r1, v1, t1);
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < shots; i++)
             {
                 Vector3d miss = r2 - arc.Pos(t2);
                 if (!(miss.magnitude > 1e-3)) return !double.IsNaN(miss.magnitude);
@@ -399,7 +411,10 @@ namespace Parsek.Tests.LoopRules
                 if (det == 0.0 || double.IsNaN(det)) return false;
                 Vector3d step = new Vector3d(Vector3d.Dot(miss, Vector3d.Cross(jy, jz)), Vector3d.Dot(jx, Vector3d.Cross(miss, jz)),
                     Vector3d.Dot(jx, Vector3d.Cross(jy, miss))) / det;
-                v1 += step;
+                // A whole step can overshoot on a way that goes round more than once.
+                double share = 1.0;
+                while (share > 1e-3 && !((r2 - ForgeConic.FromState(mu, r1, v1 + share * step, t1).Pos(t2)).magnitude < miss.magnitude)) share *= 0.5;
+                v1 += (share > 1e-3 ? share : 1.0) * step;
                 arc = ForgeConic.FromState(mu, r1, v1, t1);
             }
             return (r2 - arc.Pos(t2)).magnitude < 1.0;
