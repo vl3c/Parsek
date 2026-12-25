@@ -352,7 +352,9 @@ namespace Parsek.Tests
                 }
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
-                string many = new[] { "GhostNearVessel", "GhostCensus", "BLOCKED kind=WaitingForPartner", " flies ships=" }.FirstOrDefault(p.Contains); // written over and over
+                // Written over and over; the plan of a flight with several ships by the route's clock and by the scene.
+                string many = new[] { "GhostNearVessel", "GhostCensus", "BLOCKED kind=WaitingForPartner", " flies ships=" }
+                    .Concat(all.Contains(" flies ships=") ? new[] { "MissionLoopUnit: mission=", "ground launch " } : new string[0]).FirstOrDefault(p.Contains);
                 string rest = many != null ? Regex.Replace(all, "[^\n]*" + many + "[^\n]*\n", "") : all.Remove(from, to - from);
                 if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }
