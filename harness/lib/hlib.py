@@ -147,6 +147,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
 # Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69 (todo
 # USI-FOUNDRIES-PARTS).
+# modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
+# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
 # Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
@@ -155,8 +157,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural", "modded-b9aero", "modded-stations", "modded-usi",
-                                      "stock-nofixes")
+                                      "modded-procedural", "modded-nertea", "modded-b9aero",
+                                      "modded-stations", "modded-usi", "stock-nofixes")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1516,7 +1518,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1558,7 +1560,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3112"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -7343,7 +7345,7 @@ PARTPARITY_BURST_DUST_RUNS_NOT_BUILT_REASON = "burst-dust-runs-not-built"
 # only on a motion run.
 PARTPARITY_MOTION_VALUES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "parachute", "robotics", "control-surface",
+    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy",
 )
 PARTPARITY_MOTION_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_MOTION_VALUES + ("light",)
 PARTPARITY_MOTION_ALL_TOKEN = "all"
@@ -16144,6 +16146,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "tree-handle-ambiguous": "driver-arg",
     "index-arg-invalid": "driver-arg",
     "index-out-of-range": "driver-arg",
+    # EnterWatchMode / FarWatch `rec=`: no playback row has that id.
+    "rec-unknown": "driver-arg",
     "loop-arg-invalid": "driver-arg",
     "interval-arg-invalid": "driver-arg",
     # MissionConfig `unit=` (GS-12): present and not exactly `sec` / `auto`.

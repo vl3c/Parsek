@@ -26,7 +26,8 @@ namespace Parsek.InGameTests
 
         /// <summary>Runs the check on every loaded part with one of the modules. The check returns what is
         /// wrong with the part, or null.</summary>
-        internal static void OnEveryPart(string what, string[] modules, Func<Part, string> check)
+        internal static void OnEveryPart(
+            string what, string[] modules, Func<Part, string> check, string category = Category)
         {
             var wrong = new List<string>();
             int parts = 0;
@@ -40,17 +41,20 @@ namespace Parsek.InGameTests
                 if (problem != null) wrong.Add(prefab.partInfo.name + ": " + problem);
             }
             if (parts == 0) InGameAssert.Skip("no loaded part carries " + string.Join(" / ", modules));
-            ParsekLog.Info("TestRunner", $"PartPacks {what}: parts={parts} wrong={wrong.Count}");
-            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"PartPacks {what} wrong: {line}");
+            ParsekLog.Info("TestRunner", $"{category} {what}: parts={parts} wrong={wrong.Count}");
+            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"{category} {what} wrong: {line}");
             InGameAssert.IsTrue(wrong.Count == 0,
                 $"{what}: {wrong.Count} of {parts} parts are wrong, first {(wrong.Count > 0 ? wrong[0] : "")}");
         }
 
         /// <summary>The poses of all the ghost's transforms, by object.</summary>
         internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GhostPlaybackState state)
+            => Poses(state.ghost);
+
+        internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GameObject root)
         {
             var poses = new Dictionary<Transform, (Vector3, Quaternion, Vector3)>();
-            foreach (Transform t in state.ghost.GetComponentsInChildren<Transform>(true))
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                 poses[t] = (t.localPosition, t.localRotation, t.localScale);
             return poses;
         }
@@ -199,8 +203,12 @@ namespace Parsek.InGameTests
                 Recording rec = Fixture(prefab, t0);
                 AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: second);
                 int moved = 0;
+                string tracking = "none";
                 WithGhost(rec, state =>
                 {
+                    // The clip of the Voyager scan platform's second axis moves nothing: it lets that
+                    // axis turn to the planet the ship is at, which the replay sets on the state.
+                    state.lastInterpolatedBodyName = FlightGlobals.currentMainBody?.name;
                     Play(rec, state, t0 + 99.0);
                     Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
                     for (double after = 101.0; moved == 0 && after < 112.0; after += 1.0)
@@ -208,9 +216,14 @@ namespace Parsek.InGameTests
                         Play(rec, state, t0 + after);
                         moved = MovedSince(before);
                     }
+                    SunTrackingGhostInfo tracker = state.synthesizedMotionInfos?.sunTrackers?.Find(s => s.moduleIndex == second);
+                    if (tracker != null)
+                        tracking = $"{tracker.target} {GhostPlaybackLogic.DescribeSunTrackingState(state, tracker)}";
                 });
-                ParsekLog.Info("TestRunner", $"PartPacks second deployable: {part} module={second} moved={moved}");
-                InGameAssert.IsTrue(moved > 0, $"{part}: the event of its second deployable moves nothing");
+                ParsekLog.Info("TestRunner",
+                    $"PartPacks second deployable: {part} module={second} moved={moved} tracker={tracking}");
+                InGameAssert.IsTrue(moved > 0,
+                    $"{part}: the event of its second deployable moves nothing, tracker={tracking}");
             }
             if (found == 0) InGameAssert.Skip("neither Bluedog nor Tundra is installed");
         }

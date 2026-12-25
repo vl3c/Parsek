@@ -96,8 +96,9 @@ namespace Parsek.Tests
             var segments = new List<OrbitSegment>(rec.OrbitSegments);
             var positioner = new ParsekFlightGhostPositioner(null);
             var landing = new ReaimedTrajectory(rec, segments, null, 30.0, "Eve", "Eve", 1000.0);
-            // The gap before the short checkpoint: no section, no conic.
-            Assert.False(positioner.TryResolveLandingTurnSectionWorldPosition(landing, 1345.4, null, out _));
+            // An orbit is never named, the short hole before one is (SectionEndFramesTests).
+            Assert.False(positioner.TryResolveLandingTurnSectionWorldPosition(landing, 1346.0, null, out _));
+            Assert.True(positioner.TryResolveLandingTurnSectionWorldPosition(landing, 1345.4, null, out _));
             // Not a landing-turned window.
             var orbitTurn = new ReaimedTrajectory(rec, segments, null, 30.0, "Eve");
             Assert.False(positioner.TryResolveLandingTurnSectionWorldPosition(orbitTurn, 1500.0, null, out _));

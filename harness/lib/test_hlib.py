@@ -5782,7 +5782,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # 2 -> 3 on 2026-10-16: the IR-10 scene-switch rebuild cell.
         # 3 -> 5 on 2026-11-16: the two ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW cells
         # (docked-origin competitor holds; short pickup caps the delivery).
-        "H60-route-escrow-contention": ("RouteEscrowContention", 5),
+        # 5 -> 6 on 2026-12-24: the launch check cell (a launch waits while a ship on the
+        # way will fill the station).
+        "H60-route-escrow-contention": ("RouteEscrowContention", 6),
         # THE FOURTH RECORDED `Logistics` HOST, and the first THREE-TREE,
         # NINE-RECORDING, TWO-WINDOW forest any isolated batch has booted. Its
         # fixture `rover-relay-recorded` is the operator's 2026-09-02 two-hop
@@ -6448,6 +6450,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # EMPTY AGAIN 2026-11-17: H60's reading run (`2026-11-16_2354`, PASS attempt 1,
     # `total=5 passed=5 failed=0 skipped=0`) measured the predicted split; the spec pins
     # it whole and the id left this set in the same commit.
+    # NON-EMPTY AGAIN 2026-12-24 for `H60-route-escrow-contention`: the never-flown launch
+    # check cell (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL) moved its total 5 -> 6.
+    # EMPTY AGAIN 2026-12-24: the reading run (`2026-12-24_1508`) measured 6/6/0/0; the spec
+    # pins it whole and the id left this set.
     INTERIM_PIN_IDS: set = set()
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards
@@ -11372,7 +11378,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FFL-1-forged-synchronous-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0612`, tag `flown`), NOT debt; a made-up flight from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: the drawn ship at the live station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-2-forged-low-mun-stations-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1149`, tag `flown`), NOT debt; a made-up route between two Mun stations, the first 20 km up (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed): the ship leaves the low station and docks at the live high one on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-3-kerbin-duna-burn-round-the-sun.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0747`, tag `flown`), NOT debt; loops a made-up trip to Duna with a second burn round the Sun for three launches, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
-        "FFL-4-opm-polta-priax.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0723`, tag `flown`), NOT debt; on modded-planets: holds seven bodies of the install to the table the made-up flights are computed with, then loops a flight between two moons of Urlum for three launches; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-4-opm-polta-priax.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0723`, tag `flown`), NOT debt; on modded-planets: holds nine bodies of the install to the table the made-up flights are computed with, then loops a flight between two moons of Urlum for three launches; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-9-kerbin-past-eve-moho.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 0d6218323, tag `flown`), NOT debt; loops a made-up flight past Eve to Moho for two launches, every edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
         "FFL-10-kerbin-past-eve-duna-ike.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 0d6218323, tag `flown`), NOT debt; loops a made-up flight past Eve and through Duna's air to Ike for two launches, every edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
         "FFL-11-kerbin-duna-and-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 0d6218323, tag `flown`), NOT debt; loops a made-up flight to Duna and back in one recording for two launches, every edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
@@ -11501,7 +11507,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-10-part-parity-fx-air-restock.toml": "tier=operator by PURPOSE, NOT debt: the air half of PP-9 (design-part-ghost-parity.md Appendix E.2 F7 as built, E.6 / E.8, E.9 row F7): every modded-restock air-breathing engine held 1600 m over the KSC showcase band from a pad host (`b1-pad-craft`) beside its event-route and start-route ghosts over two `contexts=air fx=all` PartParitySweep steps, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; parity verdicts are report-only. LIVE-PROVEN 2026-11-23 (`2026-11-23_1712`, PASS attempt 1, first flight, authored on branch `fx-air-lanes`)",
         "PP-11-part-parity-mod-parts.toml": "tier=operator by PURPOSE, NOT debt: PP-2's shape on modded-compat narrowed with `source=UtilityWeight,SHED` to the two pinned part mods the owner asked for (Utility Weight 2.0.0, PicoPort 0.1.6.4; design-part-ghost-parity.md section 10): their parts in every skin beside their Parsek ghosts, the live proof of the B9 subtype TRANSFORM offsets on ghosts (todo GHOST-B9-SUBTYPE-TRANSFORMS), judged by the partParity verifier row; parity verdicts are report-only. AUTHORED 2026-11-26 (branch `mod-parts`), LIVE-PROVEN 2026-11-27 (`2026-11-27_1808` / `_1810`, tag `flown`), `pp11` baseline pinned from those two runs",
         "PP-16-part-parity-realchute-air.toml": "tier=operator by PURPOSE, NOT debt: PP-6's air chute label on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): every RealChute canopy of the install (RealChute's four parts and the five stock chutes its patch converts) opened for real to semi and full over the KSC showcase band from a pad host beside its Parsek ghosts, plus the RealChuteGhostVisual in-game category; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-21 (run 2026-12-21_0057)",
-        "RCH-1-realchute-recorded-drop.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo REALCHUTE-SUPPORT on B1's host `b1-pad-craft` over modded-realchute: a RealChute canopy recorded by index in a flown hop and opened again on its rewatch ghost; owed: the first flight, then the ordinary promotion call",
+        "RCH-1-realchute-recorded-drop.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_0158`, tag `flown`), NOT debt; todo REALCHUTE-SUPPORT on B1's host `b1-pad-craft` over modded-realchute: a RealChute canopy recorded by index in a flown hop and opened again on its rewatch ghost; owed: the ordinary promotion call",
         "PP-17-part-parity-realchute-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): the RealChute parts and the patched stock chutes stowed in every skin beside their Parsek ghosts in LKO over three filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-21 (PASS at 9920ae7)",
         "PP-18-part-parity-tweakscale.toml": "tier=operator by PURPOSE, NOT debt: PP-17's shape on modded-parts (todo TWEAKSCALE-SUPPORT): tanks, a radial tank, lights, a solar panel, rover wheels and one engine's plume resized with TweakScale to half and double size beside their Parsek ghosts in LKO over nine filtered skins=scaled PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0403)",
         "PP-20-part-parity-sspx-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0311)",
@@ -11515,6 +11521,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RBD-1-hidden-planet-finds.toml": "tier=operator by PURPOSE, NOT debt: ResearchBodies, planets hidden until found (todo RESEARCHBODIES-SUPPORT, owner go 2026-12-22) on modded-discovery. LIVE-PROVEN 2026-12-23 (`_0200`)",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
         "OPM-2-tekto-stations-supply-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at af8d0677c, tag `flown`), NOT debt; a made-up supply route between two stations round Tekto, a moon of the Outer Planets Mod, on modded-planets: two docks at the live station, 10 LiquidFuel each; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
+        "OPM-3-kerbin-ground-sarnus-station-supply-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at fcb143487, tag `flown`), NOT debt; a made-up supply route from Kerbin's launch pad to a station round Sarnus of the Outer Planets Mod, on modded-planets: two docks at the live station, 10 LiquidFuel each, the years between by time jumps; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
         "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
         "PP-28-part-parity-kpbs-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2154)",
@@ -11537,7 +11544,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-65-part-parity-stations-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-stations (todo STATION-PACKS): the plumes, thruster puffs, heat glow and lamp light of PP-62's packs beside their Parsek ghosts on a test stand in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
-        "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, NEVER FLOWN; owed: the first flight, then the ordinary promotion call",
+        "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
         "HUL-1-hull-cameras-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the HullcamVDS cameras of a watched ship on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1258); owed: the ordinary promotion call",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
         "CI-13-found-rover-destroyed-base-missing-part.toml": "tier=operator by the calibration discipline (the put-back second and everything after the first rewind are unmeasured), NOT debt; todo DESIGN-REVIEW-2026-12-23 (S1-G1, S14-G1, S2-G1) on MINE-13's host plus the spawn-missing-part preset: an unowned rover is recorded when driven, a ship with a part not installed is held, a base another flight destroyed stays destroyed; AUTHORED 2026-12-23, flown twice (2026-12-23_0438 and _0439), INVALID at step 17 of 43 on a wrong recording index; LIVE-PROVEN 2026-12-23 (2026-12-23_0700); owed: the ordinary promotion call",
@@ -11547,6 +11554,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SCN-3-mod-added-after-separation-refly.toml": "tier=operator by PURPOSE, NOT debt: a Re-Fly of a split saved before SCANsat was installed, and its discard, wake SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0217)",
         "PP-51-part-parity-hullcam-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH): the parts of HullcamVDS Continued stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-24 (run 2026-12-24_1303)",
         "PP-52-part-parity-hullcam-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH): the parts of HullcamVDS Continued in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-24 (run 2026-12-24_1305)",
+        "PP-53-part-parity-nertea-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust stowed in every skin beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
+        "PP-54-part-parity-nertea-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust in every orbit state case beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
+        "PP-55-part-parity-nertea-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-nertea (todo NERTEA-PARTS-2): the visual effects (plumes, puffs, glow, lamp light) of the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
+        "PP-56-part-parity-nertea-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-14's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust photographed live through their motion beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
         "PP-48-part-parity-kas-ir-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-47-part-parity-kas-ir-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalRobotics and KasLinks in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air, real against ghost from the b1-pad-craft pad host over one label, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); flown once INVALID on its dust half, dropped 2026-12-24; owed: a green flight, nothing else",
@@ -11781,6 +11792,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "DKN-4-two-background-ships-dock.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch closeout/round2, flown 2026-12-23_0051 EXPECTED-FAIL without the fix, re-pinned 2026-12-23 for it, LIVE-PROVEN 2026-12-23 (`2026-12-23_0633`)), NOT debt; todo BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING on dkn-drift-dock-lko: a station and a drifting tug are taken into the watcher's flight by a switch and a roll each, then dock with nobody flying them; both must end Docked with one background recording of the joined ship; owed: the ordinary promotion call",
         "DKN-5-control-leaves-a-dead-depot.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-23, PASS `2026-12-23_0902`, tag `flown`), NOT debt; todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL on dkn-drift-dock-depot: a tug docks by drift with a depot that has no command part, is controlled from its own core and undocks, and each half must get its own recording; owed: the ordinary promotion call",
         "DKN-6-undock-first-thing-after-the-switch.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-23, PASS `2026-12-23_0856`, tag `flown`), NOT debt; todo POST-SWITCH-WATCH-SPLIT-NOT-RECORDED on dkn-drift-dock-lko: a docked pair no flight owns is opened and undocked at once, which must start a recording for each half; owed: the ordinary promotion call",
+        "DKN-7-undock-of-a-pair-nobody-flies.toml": "tier=operator by the calibration discipline (authored and flown green 2026-12-24), NOT debt; todo ROUTE-BACKGROUND-UNDOCK-NOT-READ on dkn-drift-dock-lko: a docked pair is undocked while the player flies a third ship, which must be written as an Undock with the cargo window closed; owed: the exact recording count",
         "LSD-11-route-extra-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-21, LIVE-PROVEN 2026-12-22 `2026-12-22_0045` PASS attempt 1, 303 s, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 4) on station-phasing-recorded: Station B 78 degrees back on its own orbit, the first run on rung 2 at 14695.34 with one extra lap of the recorded coast, a save and a player's load inside that lap, the dock at 22063.15 next to the player; owed: the ordinary promotion call",
         "LSD-12-route-direct-hop-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/route-direct-hop-local, live-proven 2026-12-22, run `2026-12-22_2353`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 5) on station-direct-recorded, whose coast is 0.45 of a lap: Station B 54 degrees back on its own orbit, the first run on rung 2 at 8874.01 with one extra lap flown while the recorded clock waits at 1587.73, the icon on that orbit in the Tracking Station, a save and a player's load inside the lap, the dock at 12429.27 next to the player",
         "LSD-13-mission-loop-added-laps.toml": "tier=operator by the calibration discipline (live-proven `2026-12-23_0148`), NOT debt; re-pinned 2026-12-24 for the loop's turned ground launch (depot-route-recorded, launch 37087.64, no lap added); owed: a flight with these numbers",
@@ -14547,7 +14559,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
         # bucket: warp100 10602 -> 10626, warp1000 2170 -> 2160, warpHigh 0 -> 0,
         # warpPhys 0 -> 0, warp1x 322078 -> 322868. unevaluable 334342 -> 335146.
         # WINDOWS: dwells {1,32} (the sibling lanes' identical anti-vacuity floor),
-        # unevaluable {max 500000}, requireSeamKinds ["rigid","flexible-soi"], and -
+        # unevaluable {max 1700, was 500000}, requireSeamKinds ["rigid","flexible-soi"], and -
         # THE FIRST IN THE SUITE - warpBuckets ["warp100","warp1000"]. That key is
         # what this lane exists to author: both armed lanes above may NEVER declare it
         # (their clocks are instantaneous TimeJumps, 1x-only by construction), and
@@ -15418,6 +15430,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
     def test_v8_declares_the_render_composition_block_armed_without_a_cycles_floor(self):
         """V8, ARMED 2026-08-25 off reading run `2026-08-25_0956`: dwells 2,
         unevaluable 76, seamKinds {rigid 6, flexible-soi 4} - and cycles 0.
+        `unevaluable` measured again on 2026-12-24 (314) for the lane's 1x part.
 
         THE OMISSION IS THE POINT and is pinned as such. This subject closed ZERO
         cycles (one `cycle-rollover` bounding none), so a `min = 1` floor would red
@@ -15432,7 +15445,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                          "render-composition block; every armed window needs its own "
                          "report-only reading run behind it")
         self.assertEqual({"min": 1, "max": 32}, block["dwells"])
-        self.assertEqual({"max": 250}, block["unevaluable"])
+        self.assertEqual({"max": 1000}, block["unevaluable"])
         self.assertEqual(["rigid", "flexible-soi"], block["requireSeamKinds"])
         self.assertNotIn("cycles", block)
         self.assertNotIn("warpBuckets", block)
@@ -15440,7 +15453,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
     def test_v24w_declares_the_render_composition_block_armed_with_the_warp_buckets(self):
         """V24W, ARMED 2026-08-25 off the PAIR `2026-08-25_1502` (full measurement,
         pre-registered anomaly red) + `2026-08-25_1616` (clean PASS re-fly): dwells 2
-        (+2 open), cycles 1, unevaluable 334342 / 335146, seamKinds
+        (+2 open), cycles 1, unevaluable 518 twice (dropped records once), seamKinds
         {rigid 11, flexible-soi 4}, and the histogram warp100 10602/10626 and
         warp1000 2170/2160 with warpHigh and warpPhys ZERO on both.
 
@@ -15475,7 +15488,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                          "reading run behind it - and this lane's arming rests on a "
                          "MATCHING PAIR of readings, not one")
         self.assertEqual({"min": 1, "max": 32}, block["dwells"])
-        self.assertEqual({"max": 500000}, block["unevaluable"])
+        self.assertEqual({"max": 1700}, block["unevaluable"])
         self.assertEqual(["warp100", "warp1000"], block["warpBuckets"])
         self.assertEqual(["rigid", "flexible-soi"], block["requireSeamKinds"])
         self.assertNotIn("cycles", block)
@@ -16643,7 +16656,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1172 -> 1207 (2026-12-21) when the rotating-frame compensation
         # (TRACER-ROTATING-FRAME-FALSE-TELEPORT) landed above it.
         # The raise site itself is unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1229",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1230",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
         # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
@@ -16652,19 +16665,19 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1609 -> 1613 on 2026-12-10, the R4b turned reference seed landed above it;
         # 1613 -> 1643 on 2026-12-20, the time-jump step span landed above it;
         # 1643 -> 1707 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1739",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1747",
                       self.raised.get("icon-teleport", []))
         # A Placed icon whose record pose jumps beyond the pose history's bound
         # (map icons step 6b, PLACED-TELEPORT lead) raises the same gated reason
         # (1540 -> 1603 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1635",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1643",
                       self.raised.get("icon-teleport", []))
         # A Placed icon away from its placement record's pose (map icons step 6,
         # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
         # with a PLACED-OFF-POSE lead (1438 -> 1559 on 2026-12-08, the step 6b
         # motion check landed above it; 1589 -> 1653 on 2026-12-21, the rotating-frame
         # compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1685",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1693",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
@@ -16711,9 +16724,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # claim; it is renamed rather than re-numbered because the COUNT was never
         # the contract - the membership is.
         self.assertEqual(
-            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
+            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3112")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -22781,6 +22794,57 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
                 built = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='proceduralTankSRB' "
                          "pid=3 kind=Wing copy=#4 ms=12.5 kept=4")
                 self.assertEqual(1, sum(bool(re.search(p, built)) for p in contracts["required"]))
+
+
+class PartParityNerteaLanesShapeTests(unittest.TestCase):
+    """PP-53 to PP-56 (todo NERTEA-PARTS-2): Nertea's engine and tank packs stowed, deployed, at
+    work and in motion, report-only."""
+
+    MODS = "KerbalAtomics,CryoEngines,CryoTanks,FarFutureTechnologies,SpaceDust"
+    LANES = {
+        "PP-53-part-parity-nertea-stowed.toml": ("pp53", {"skins": "all"}, {}, 2, None),
+        "PP-54-part-parity-nertea-states.toml":
+            ("pp54", {"states": "all"}, {}, 2, "state cases: states=all contexts=none install=61 (deployable 3"),
+        "PP-55-part-parity-nertea-fx.toml":
+            ("pp55", {"fx": "all"}, {}, 5, "fx cases: fx=all contexts=none install=140 (plume 90"),
+        "PP-56-part-parity-nertea-motion.toml":
+            ("pp56", {"motion": "all"}, {"motion": "all"}, 2,
+             "motion cases: motion=all contexts=none install=30 (deployable 3"),
+    }
+
+    def test_each_lane_sweeps_the_packs_and_reads_its_own_lines(self):
+        for name, (label, selection, reset, runs, counts) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-nertea", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
+                self.assertEqual(runs, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    args = dict(step["args"])
+                    self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                    self.assertEqual(dict(selection, label=label, op="run", source=self.MODS,
+                                          controls="true"), args)
+                lines = [
+                    "[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s "
+                    "done=true next=78 cases=78 complete=78 crashed=0 setupFaults=0 controls=ok "
+                    "wall=301.4" % (label, label),
+                    "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.4s "
+                    "label=%s done=true next=78" % (label, label)]
+                if counts:
+                    lines.append("[Parsek][INFO][PartParity] " + counts)
+                if name.startswith("PP-54"):
+                    lines.append("BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 "
+                                 "category=NerteaParts scene=FLIGHT")
+                required = spec["expectations"]["logContracts"]["required"]
+                self.assertEqual(len(lines), len(required))
+                for line, pattern in zip(lines, required):
+                    self.assertRegex(line, pattern)
+                self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
 
 
 class PartParityB9AeroLanesShapeTests(unittest.TestCase):

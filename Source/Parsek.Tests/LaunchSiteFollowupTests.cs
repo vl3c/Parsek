@@ -76,6 +76,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(Vessel.Situations.LANDED, "Runway", "Runway")]
         [InlineData(Vessel.Situations.PRELAUNCH, "Desert_Launch_Site", "Desert_Launch_Site")]
+        [InlineData(Vessel.Situations.LANDED, "KSC_Runway_09", "Runway")]
+        [InlineData(Vessel.Situations.FLYING, "KSC_Runway_09", null)]
         [InlineData(Vessel.Situations.LANDED, "KSC_Crawlerway", null)]
         [InlineData(Vessel.Situations.FLYING, "Runway", null)]
         [InlineData(Vessel.Situations.LANDED, "", null)]

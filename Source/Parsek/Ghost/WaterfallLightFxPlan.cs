@@ -517,6 +517,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Stock <c>FloatCurve.Load</c> (decompiled): keys written with a time and a value alone go in
+        /// through <c>AnimationCurve.AddKey(time, value)</c>, which smooths them, so two of them make a
+        /// straight line. A curve that writes any tangent is read as it is.
+        /// </summary>
+        internal static List<WaterfallCurveKey> ParseStockCurve(ConfigNode node)
+        {
+            List<WaterfallCurveKey> keys = ParseCurve(node);
+            if (keys.Count < 2) return keys;
+            foreach (string raw in node.GetValues("key"))
+                if (raw.Split(new[] { ' ', '\t', ',', ';' }, StringSplitOptions.RemoveEmptyEntries).Length >= 4) return keys;
+            var smooth = new List<WaterfallCurveKey>(keys.Count);
+            for (int i = 0; i < keys.Count; i++)
+            {
+                float before = i > 0 ? Slope(keys[i - 1], keys[i]) : Slope(keys[0], keys[1]);
+                float after = i < keys.Count - 1 ? Slope(keys[i], keys[i + 1]) : before;
+                WaterfallCurveKey key = keys[i];
+                key.inTangent = key.outTangent = 0.5f * (before + after);
+                smooth.Add(key);
+            }
+            return smooth;
+        }
+
+        private static float Slope(WaterfallCurveKey a, WaterfallCurveKey b)
+            => b.time > a.time ? (b.value - a.value) / (b.time - a.time) : 0f;
+
+        /// <summary>
         /// Waterfall <c>FastFloatCurve.Evaluate</c> (the same as a Unity AnimationCurve): clamped
         /// to the first and last key, cubic Hermite between keys with each key's tangents scaled
         /// by the segment length, an infinite tangent a step. No key is 0.

@@ -27,6 +27,7 @@ namespace Parsek
         // Set on a flight from a moon of a moon only: the moon that one goes round, and how much further both are turned.
         private string outerMoon;
         private double outerDaySeconds, outerExtraDegrees, moonExtraDegrees;
+        private bool isTimedToAStation;
         private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
@@ -71,12 +72,57 @@ namespace Parsek
             => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, moon, moonDaySeconds)
                 { StartUT = arrivalUT, moonExtraDegrees = moonExtraDegrees };
 
+        /// <summary>The same for an arrival timed to a station round <paramref name="target"/>: about the pole, or
+        /// about the normal of the station's tilted orbit (<paramref name="axis"/>). Pure.</summary>
+        internal static LaunchSideTurn AtStation(
+            double degrees, double arrivalUT, string target, double targetDaySeconds, LaunchTurnAxis axis)
+            => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, null, 0.0, axis)
+                { StartUT = arrivalUT, isTimedToAStation = true };
+
+        // The turn before and after a wait in an orbit on the way, on an arrival that has one (WithWayOn).
+        private LaunchSideTurn wayIn, wayOn;
+
+        /// <summary>This arrival with everything flown from <paramref name="fromUT"/> on round the target turned
+        /// <paramref name="extraDegrees"/> further: the ship waits there in the orbit it flies, for its moon. Round the
+        /// moons it is turned as before. The turn itself for no degrees.</summary>
+        internal LaunchSideTurn WithWayOn(double fromUT, double extraDegrees)
+        {
+            if (extraDegrees == 0.0)
+                return this;
+            wayOn = new LaunchSideTurn(Degrees + extraDegrees, EndUT, planet, planetDaySeconds, moon, moonDaySeconds)
+            {
+                StartUT = fromUT,
+                moonExtraDegrees = moonExtraDegrees - extraDegrees,
+                outerMoon = outerMoon,
+                outerDaySeconds = outerDaySeconds,
+                outerExtraDegrees = outerExtraDegrees - extraDegrees,
+                wayIn = this,
+            };
+            return this;
+        }
+
+        /// <summary>Which of the two turns of an arrival that waits in an orbit (<see cref="WithWayOn"/>) holds for what
+        /// was flown at <paramref name="recordedUT"/>; the turn itself on every other. Pure.</summary>
+        internal LaunchSideTurn At(double recordedUT)
+        {
+            LaunchSideTurn first = wayIn ?? this;
+            return first.wayOn != null && recordedUT >= first.wayOn.StartUT ? first.wayOn : first;
+        }
+
         /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour
         /// (<c>Reaim.TourLaunch</c>), in the frame stored elements live in: every body there takes it, so it asks how far
         /// round a body's ground stands by <paramref name="groundAngleDeg"/> (NaN for an unknown one). Pure.</summary>
         internal static LaunchSideTurn OfPiece(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
             Func<string, double, double> groundAngleDeg)
             => new LaunchSideTurn(turn, startUT, endUT, planet, groundAngleDeg);
+
+        /// <summary>No turn at all between two recorded instants of a tour: what is drawn stands on the ground, which a
+        /// launch may make last longer or shorter than recorded. Pure.</summary>
+        internal static LaunchSideTurn OnTheGround(double startUT, double endUT)
+            => new LaunchSideTurn(default(TrajectoryMath.AxisTurn), startUT, endUT, null, null) { Stands = true };
+
+        /// <summary>True on a turn made <see cref="OnTheGround"/>.</summary>
+        internal bool Stands { get; private set; }
 
         private LaunchSideTurn(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
             Func<string, double, double> groundAngleDeg)
@@ -95,9 +141,9 @@ namespace Parsek
         internal bool IsArrival => !double.IsNegativeInfinity(StartUT);
 
         /// <summary>True on an arrival nothing is timed for: a later piece of the ship then has its samples
-        /// turned with its orbits. One timed for a moon of the target leaves them as recorded, and they take
+        /// turned with its orbits. One timed for a moon of the target or a station round it leaves them as recorded, and they take
         /// this turn like the ship's own.</summary>
-        internal bool PiecesTurnTheirSamples => IsArrival && moon == null;
+        internal bool PiecesTurnTheirSamples => IsArrival && moon == null && !isTimedToAStation && !Stands;
 
         /// <summary>True when the turn is a rotation (about the moon's tilted orbit normal, or any one of a tour's), not a
         /// number of seconds of spin.</summary>
@@ -209,7 +255,20 @@ namespace Parsek
         /// orbit there.</summary>
         internal ArrivalCutShift ArrivalCut { get; set; }
 
-        private LaunchCutClock withoutArrivalCut;
+        private LaunchCutClock withoutArrivalCut, turnsAlone;
+
+        /// <summary>True on <see cref="TurnsAlone"/>: the shift of a frame is the one stamped beside it.</summary>
+        internal bool ShiftsNothing { get; private set; }
+
+        /// <summary>The turns of this clock without its shift, for a ship on its station approach (which has a shift of
+        /// its own); null when nothing is turned.</summary>
+        internal LaunchCutClock TurnsAlone
+            => Turn == null && ArrivalTurn == null && pieceTurns == null ? null
+                : turnsAlone ?? (turnsAlone = new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity)
+                {
+                    InertialConicBody = InertialConicBody, Turn = Turn, ArrivalTurn = ArrivalTurn,
+                    pieceTurns = pieceTurns, ShiftsNothing = true,
+                });
 
         /// <summary>This clock for committed index <paramref name="index"/>: without <see cref="ArrivalCut"/>
         /// where that leaves the recording alone, else this object.</summary>
@@ -246,7 +305,7 @@ namespace Parsek
             => pieceTurns != null
                 ? PieceTurnAt(recordedUT)
                 : Turn != null && recordedUT < Turn.EndUT ? Turn
-                : ArrivalTurn != null && recordedUT >= ArrivalTurn.StartUT ? ArrivalTurn : null;
+                : ArrivalTurn != null && recordedUT >= ArrivalTurn.StartUT ? ArrivalTurn.At(recordedUT) : null;
 
         private LaunchSideTurn PieceTurnAt(double recordedUT)
         {

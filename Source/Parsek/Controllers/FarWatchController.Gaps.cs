@@ -419,8 +419,10 @@ namespace Parsek
             if (src == FarWatchFollowSource.Trajectory)
                 NotePredictedTailFollow(index, rec, playbackUT);
             // Past the followed recording's end nothing is authored: the drone holds where it
-            // last followed the ghost, as the near watch's camera stays on the ended ghost.
+            // last followed the ghost, as the near watch's camera stays on the ended ghost. A ship held
+            // docked is on the live station all the time, and its last sample may lie before its dock.
             if (src == FarWatchFollowSource.Trajectory
+                && host.WatchedGhostStateForFarWatch(index)?.dockedHold == null
                 && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec)))
             {
                 HoldPastRecordingEnd(index, rec, playbackUT);
@@ -947,6 +949,7 @@ namespace Parsek
         // ------------------------------------------------------------------ item 31, copy not drawn
 
         private int pendingMissionCopyRoot = -1;
+        private string pendingMissionCopyId;
         private bool keepThroughNextWatchExit;
 
         /// <summary>
@@ -959,6 +962,8 @@ namespace Parsek
             if (!IsRunning || state != FarWatchState.Following || !followGhost)
                 return;
             pendingMissionCopyRoot = rootIndex;
+            var rows = PlaybackRows.All;
+            pendingMissionCopyId = rootIndex >= 0 && rootIndex < rows.Count ? rows[rootIndex]?.RecordingId : null;
             ParsekLog.Verbose(Tag, string.Format(ic, "mission copy not drawn after the hold root=#{0}; deciding next update", rootIndex));
         }
 
@@ -973,9 +978,10 @@ namespace Parsek
 
         private void UpdateMissionCopyAfterHold()
         {
-            int root = pendingMissionCopyRoot;
+            var committed = PlaybackRows.All;
+            // By id: the rows may have shifted since the hold ended.
+            int root = WatchModeController.ResolveIndexById(pendingMissionCopyRoot, pendingMissionCopyId, committed).newIndex;
             pendingMissionCopyRoot = -1;
-            var committed = RecordingStore.CommittedRecordings;
             if (root < 0 || root >= committed.Count || committed[root] == null)
                 return;
             Recording rec = committed[root];

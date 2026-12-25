@@ -985,11 +985,22 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.WindowAnchorCycleIndex):
                 case nameof(Route.ReaimWindowBasisEngaged):
                 case nameof(Route.CursorSeedPending):
+                case nameof(Route.LaunchesCheckedUT):
+                case nameof(Route.HeldLaunches):
+                case nameof(Route.NextLaunchUT):
+                case nameof(Route.NextLaunchHeld):
                 case nameof(Route.BackingCadenceSeconds):
                 case nameof(Route.BackingPhaseAnchorUT):
                 case nameof(Route.BackingLaunches):
+                case nameof(Route.CountedLaunch):
+                case nameof(Route.CountedLaunchUT):
+                case nameof(Route.CountedDock):
+                case nameof(Route.CountedUntilUT):
                 case nameof(Route.TrueWindowsFromUT):
                 case nameof(Route.HasBackingClock):
+                case nameof(Route.HasCountedLaunch):
+                case nameof(Route.RunsTodaysTiming):
+                case nameof(Route.CountsTodaysLaunches):
                 case nameof(Route.LadderBaseCycle):
                 case nameof(Route.LadderBaseUT):
                 case nameof(Route.LadderBaseRung):
@@ -1049,6 +1060,8 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LoopUnitTopologySignature):
                 case nameof(Route.LoopUnitStationReadingsEpoch):
                 case nameof(Route.PendingCirclingFuel):
+                case nameof(Route.PendingRoomClaims):
+                case nameof(Route.JudgesLaunch):
                     return RouteTrimFieldClass.Cache;
                 default:
                     return RouteTrimFieldClass.Unclassified;

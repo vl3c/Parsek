@@ -1207,6 +1207,8 @@ namespace Parsek.MapRender
                 n.AddValue("phaseAnchorUT", D(u.PhaseAnchorUT));
                 n.AddValue("isReaim", B(u.IsReaim));
                 n.AddValue("hasRelaunchSchedule", B(u.HasRelaunchSchedule));
+                if (u.WindowPaths)
+                    n.AddValue("windowPaths", B(true));
 
                 for (int m = 0; m < u.Members.Count; m++)
                 {
@@ -1917,6 +1919,8 @@ namespace Parsek.MapRender
             internal double PhaseAnchorUT;
             internal bool IsReaim;
             internal bool HasRelaunchSchedule;
+            /// <summary>Every window flies a path of its own (written only when true): launches and arrivals leave the even step.</summary>
+            internal bool WindowPaths;
             internal readonly List<PlanMemberRecord> Members = new List<PlanMemberRecord>();
             internal readonly List<PlanCutRecord> LoiterCuts = new List<PlanCutRecord>();
             internal double ArrivalHoldSeconds;

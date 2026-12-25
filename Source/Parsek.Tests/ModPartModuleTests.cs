@@ -101,7 +101,8 @@ namespace Parsek.Tests
                     Assert.True(row.deployedTime == 0f || row.deployedTime == 1f, row.moduleName);
                     Assert.Equal(1f, row.deployedTime + row.StowedTime);
                 }
-                if (row.family == ModPartStateFamily.Light)
+                // A fusion reactor's lamps have a builder of their own.
+                if (row.family == ModPartStateFamily.Light && !ModPartModuleTable.IsFusionReactor(row.moduleName))
                     Assert.True(row.shaderProperty != null && (row.transformName != null || row.lamps != null), row.moduleName);
             }
             Assert.False(ModPartModuleTable.Covers("ModuleAnimateGeneric"));
@@ -117,6 +118,23 @@ namespace Parsek.Tests
         {
             Assert.Equal(stowed, Row(module).StowedTime);
             Assert.Equal(deployed, Row(module).deployedTime);
+        }
+
+        // The clip starts at the press; the harvester's fan with it, and it stops dead.
+        [Fact]
+        public void SpaceDust_PlaysItsClipFromThePress_AndOnlyTheHarvesterHasAFan()
+        {
+            foreach (string name in new[] { "ModuleSpaceDustHarvester", "ModuleSpaceDustScanner", "ModuleSpaceDustTelescope" })
+            {
+                Assert.True(Row(name).startMarked && Row(name).ownClip, name);
+                Assert.StartsWith("Enable", Row(name).pressEvent);
+            }
+            ModClipRow fan = Assert.Single(Row("ModuleSpaceDustHarvester").clips);
+            Assert.Equal(ModClipKind.DeployLoop, fan.kind);
+            Assert.Equal("LoopAnimationName", fan.clipField);
+            Assert.True(fan.startsWithDeploy);
+            Assert.Equal(0f, fan.returnSpeed);
+            Assert.Null(Row("ModuleSpaceDustScanner").clips);
         }
 
         [Fact]
@@ -157,6 +175,8 @@ namespace Parsek.Tests
         [InlineData("ModuleCurvedSolarPanel", "EXTENDING", (int)ModPartStateRead.NoOpinion)]
         [InlineData("ModuleCurvedSolarPanel", "RETRACTING", (int)ModPartStateRead.NoOpinion)]
         [InlineData("ModuleCurvedSolarPanel", "BROKEN", (int)ModPartStateRead.NoOpinion)]
+        [InlineData("ModuleSpaceDustHarvester", "True", (int)ModPartStateRead.On)]
+        [InlineData("ModuleSpaceDustScanner", "False", (int)ModPartStateRead.Off)]
         public void StateTexts_MapToTheTwoEnds_AndTravelIsNoOpinion(string module, string raw, int expected)
             => Assert.Equal((ModPartStateRead)expected, Row(module).Classify(raw));
 
@@ -797,6 +817,9 @@ namespace Parsek.Tests
         [InlineData("ModuleAdjustableLeg", true)]
         [InlineData("DMModuleScienceAnimate", true)]
         [InlineData("DMBathymetry", true)]
+        [InlineData("FusionReactor", true)]
+        [InlineData("ModuleColorAnimator", true)]
+        [InlineData("ModulePulseEngineAnimator", true)]
         [InlineData("DMSeismicSensor", false)]
         [InlineData("ModuleAnimateGeneric", false)]
         [InlineData("ModuleActiveRadiator", false)]

@@ -339,6 +339,7 @@ namespace Parsek
                 BackgroundMap = tree.BackgroundMap,
                 RecordedVesselPids = tree.RecordedVesselPids,
                 MergePartnerCoastEvidence = tree.MergePartnerCoastEvidence,
+                Ship = tree.Ship,
             };
             foreach (KeyValuePair<string, Recording> kv in tree.Recordings)
                 if (!ReplacedIds.Contains(kv.Key))

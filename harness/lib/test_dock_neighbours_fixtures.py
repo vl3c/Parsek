@@ -1,4 +1,4 @@
-"""Fixture gates for the four `dkn-*` hosts (DKN-1 to DKN-6).
+"""Fixture gates for the four `dkn-*` hosts (DKN-1 to DKN-7).
 
 DERIVED by `harness/tools/build_dock_neighbours_fixtures.py` from the committed
 `lab-lko-sandbox` plus donor part texts (`bdock-recorded`, `miner-rover-full`), so a change

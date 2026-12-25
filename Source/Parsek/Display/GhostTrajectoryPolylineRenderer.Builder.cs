@@ -17,7 +17,8 @@ namespace Parsek.Display
         internal static long ComputeContentHash(Recording rec)
         {
             if (rec == null) return 0;
-            long hash = 0;
+            // The times of a launch that is aimed again are the recorded ones, its places are not.
+            long hash = rec.ViewPathKey;
             int pointCount = rec.Points != null ? rec.Points.Count : 0;
             int segCount = rec.OrbitSegments != null ? rec.OrbitSegments.Count : 0;
             int sectionCount = rec.TrackSections != null ? rec.TrackSections.Count : 0;
@@ -315,7 +316,7 @@ namespace Parsek.Display
                 run.Add(p);
             }
             FlushPolylineRun(run, runBody, legs);
-            StampRelativeShadowMasks(legs, rec.TrackSections);
+            StampRelativeShadowMasks(legs, rec.TrackSections, ownCoverage: rec.ParentAnchorRecordingId != null);
 
             BuildInvocationCountForTesting++;
             // Per-recording rate limit: a descent rebuilds the polyline (cache
@@ -387,10 +388,14 @@ namespace Parsek.Display
         /// (inside a Relative section's span and outside every Absolute one) with that section's
         /// anchor recording id ("" for a live loop anchor), so the loop turn-back (todo
         /// LOOP-BODY-FIXED-PHASE-MISMATCH) turns them iff the anchor is drawn turned, the flight
-        /// marker's rule for its shadow placements. A leg with no such sample keeps a null mask.
-        /// Pure.
+        /// marker's rule for its shadow placements. A moment of the ship's own path between two
+        /// stretches beside a station counts as part of them
+        /// (<see cref="StationLeaveBlend.IsDrawnByItsNeighbours"/>), unless the recording keeps its own
+        /// coverage contract (<see cref="GhostPlaybackEngine.DrawnSectionIndex"/>). A leg with no
+        /// such sample keeps a null mask. Pure.
         /// </summary>
-        internal static void StampRelativeShadowMasks(List<LegPolyline> legs, List<TrackSection> sections)
+        internal static void StampRelativeShadowMasks(
+            List<LegPolyline> legs, List<TrackSection> sections, bool ownCoverage = false)
         {
             if (legs == null || sections == null || sections.Count == 0)
                 return;
@@ -414,7 +419,7 @@ namespace Parsek.Display
                 string[] mask = null;
                 for (int i = 0; i < uts.Length; i++)
                 {
-                    string anchor = RelativeShadowAnchorAtUT(uts[i], sections);
+                    string anchor = RelativeShadowAnchorAtUT(uts[i], sections, ownCoverage);
                     if (anchor == null)
                         continue;
                     if (mask == null)
@@ -427,8 +432,8 @@ namespace Parsek.Display
         }
 
         // The anchor id of the Relative section whose shadow a sample at ut came from, or null
-        // when an Absolute section holds ut or no Relative section does.
-        private static string RelativeShadowAnchorAtUT(double ut, List<TrackSection> sections)
+        // when an Absolute section holds ut and draws it, or no Relative section does.
+        private static string RelativeShadowAnchorAtUT(double ut, List<TrackSection> sections, bool ownCoverage)
         {
             string anchor = null;
             for (int s = 0; s < sections.Count; s++)
@@ -437,7 +442,8 @@ namespace Parsek.Display
                 if (ut < section.startUT || ut > section.endUT)
                     continue;
                 if (section.referenceFrame == ReferenceFrame.Absolute)
-                    return null;
+                    return ownCoverage || !StationLeaveBlend.IsDrawnByItsNeighbours(sections, s)
+                        ? null : GhostPlaybackLogic.TurnBackAnchorKey(sections[s - 1]);
                 if (section.referenceFrame == ReferenceFrame.Relative && anchor == null)
                     anchor = GhostPlaybackLogic.TurnBackAnchorKey(section);
             }
