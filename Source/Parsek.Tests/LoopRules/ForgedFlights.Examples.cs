@@ -79,6 +79,9 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-ground-minmus-station-base-station-home", "planet-to-tilted-moon", () => S(Pad(), At("N", "Minmus", 50e3), Base("Minmus"), Stop.Again("N"), Down("Kerbin")));
             Add("kerbin-station-minmus-station-ground-and-back", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), At("N", "Minmus", 50e3), Down("Minmus"), Stop.Again("K")));
             Add("kerbin-ground-mun-station-base-station-kerbin-station", "planet-to-own-moon", () => S(Pad(), At("M", "Mun", 50e3), Base("Mun"), Stop.Again("M"), At("K", "Kerbin", 150e3)));
+            // From a station round a moon to one of the planet, and back.
+            Add("mun-station-kerbin-station-and-back", "planet-to-own-moon", () => S(At("M", "Mun", 50e3), At("K", "Kerbin", 150e3), Stop.Again("M")));
+            Add("minmus-station-kerbin-station-and-back", "planet-to-tilted-moon", () => S(At("N", "Minmus", 50e3), At("K", "Kerbin", 150e3), Stop.Again("N")));
             Add("kerbin-mun-base-and-back", "planet-to-own-moon", () => S(Pad(), Base("Mun"), Down("Kerbin")));
             Add("kerbin-duna-base-and-back", "fits-no-rule planet-to-planet", () => S(Pad(), Base("Duna"), Down("Kerbin")));
             Add("kerbin-duna-station-ike-base-duna-station", "station-to-planet", () => S(At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike"), Stop.Again("D")));

@@ -476,7 +476,8 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   moon is when the ship leaves it, or comes back. What is left of a lap is waited beside the station in the low orbit flown there, or each coast is flown up to 5% longer or shorter with a small
   burn. A moon's ground that turns under the ship (Minmus, Gilly) is waited for in the low orbit round the moon, after the launch and before the landing. With no such orbit the part of
   the flight at the moon turns with that ground, and the ship passes the edge of the moon's space at an angle; a launch where that is more than some 44 degrees is left out.
-  From a base on Minmus a ship leaves every 12 to 50 days, from the Mun every 3 to 6. A second station, on either side, is not timed yet: such a loop keeps the interval the player set.
+  From a base on Minmus a ship leaves every 12 to 50 days, from the Mun every 3 to 6. The same from a station round the moon, or back to one (12-25): the ship leaves when that station
+  stands where the way begins, and docks on a pass of the one it comes back to. The waits are the same two, and one more small burn. A second station round the planet is not timed yet: such a loop keeps the interval the player set.
 - A flight that goes down from its station round the moon to a base or the ground and comes back to that station on the same visit (12-25) docks with it both times: all that is flown
   at the Mun is turned with it as one, so the station is there again without a timing of its own. At Minmus and Gilly the ground
   turns under the station: there the ship goes on round the moon beside its station until the ground is where it was recorded (up to some 10 hours at Minmus), flies down and back, and waits once more in its last level

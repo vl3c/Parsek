@@ -51,11 +51,12 @@ namespace Parsek
             }
             else
                 AddNextStation(request, stations, out next);
-            if (!several && trip.ComesBackToTheMoon && stations.Count == 1 && !stations[0].IsStart && CountStopsInSpace(request.Trip) <= 1
-                && trip.BodyAt(stations[0].Lock.Meeting.UT) == planetName)
+            if (!several && trip.ComesBackToTheMoon && TryReadRoundTripEnds(
+                    trip, stations, request.Trip, out StationEnd dock, out StationEnd leaves, out StationEnd comesTo))
             {
-                station = stations[0].Timing;
-                return ReadMoonRoundTrip(request, trip, pieces, stations[0], riders, out refusal, out reason);
+                station = dock.Timing;
+                next = comesTo?.Lock ?? default;
+                return ReadMoonRoundTrip(request, trip, pieces, dock, leaves, comesTo, riders, out refusal, out reason);
             }
             StationEnd met = stations.Find(e => several ? e.IsDestination : e.Lock.Meeting.BodyName == moonName);
             int backThere = several || met == null ? 0 : LeaveOutDocksBackAt(met, trip, stations, request.Trip);
@@ -127,6 +128,20 @@ namespace Parsek
                 return;
             next = reading;
             stations.Add(new StationEnd { Lock = reading, Timing = timing });
+        }
+
+        // The one station of the planet a flight from its moon and back docks with, and the ones round the moon it starts at
+        // and comes back to, null for none. False for a flight that stops at any other.
+        private static bool TryReadRoundTripEnds(
+            in MoonTrip trip, List<StationEnd> stations, MissionTrip flown, out StationEnd dock, out StationEnd leaves, out StationEnd comesTo)
+        {
+            string planetName = trip.PlanetName, moonName = trip.MoonName;
+            double leavesUT = trip.CrossingUTs[0], backUT = trip.LastCrossingUT;
+            dock = stations.Find(e => !e.IsStart && e.Lock.Meeting.BodyName == planetName);
+            StationEnd from = leaves = stations.Find(e => e.IsStart && e.Lock.Meeting.BodyName == moonName && e.Lock.Meeting.UT < leavesUT);
+            StationEnd to = comesTo = stations.Find(e => !e.IsStart && e.Lock.Meeting.BodyName == moonName && e.Lock.Meeting.UT > backUT);
+            StationEnd at = dock;
+            return dock != null && stations.TrueForAll(e => e == at || e == from || e == to) && CountStopsInSpace(flown) <= (to != null ? 2 : 1);
         }
 
         // The stations the flight docks with, starts at or comes back to.

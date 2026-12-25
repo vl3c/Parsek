@@ -200,6 +200,21 @@ namespace Parsek.Tests
         private List<Edge> MostEdges(out List<int> flownBy)
         {
             List<Edge> best = MostEdges(Unit.MemberIndices, out flownBy);
+            // It may have come to the dock it leaves over an edge as well: of two ways as long, the later was found.
+            if (best.Count > 0)
+            {
+                Recording first = Committed[flownBy[0]];
+                double leavesUT = best[0].UT;
+                foreach (int start in Unit.MemberIndices.Where(i => !Committed[i].IsDebris && Committed[i].StartUT < first.StartUT).OrderBy(i => Committed[i].StartUT))
+                {
+                    List<Edge> toIt = MostEdges(new[] { start }, out List<int> rows);
+                    if (toIt.Count == 0 || toIt[toIt.Count - 1].UT >= leavesUT || !LeftAStationOf(rows, first))
+                        continue;
+                    best.InsertRange(0, toIt);
+                    flownBy = rows.Concat(flownBy).ToList();
+                    break;
+                }
+            }
             // A ship that docked on the way goes on as a recording of its own after the undock, also past docks round one body.
             var flown = new List<int>(flownBy);
             for (int again = 0; again < 8; again++)
