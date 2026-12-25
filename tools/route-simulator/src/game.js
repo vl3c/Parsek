@@ -22,7 +22,6 @@ const FAULTS = [
     "The station lies level here. In the game a tilted one gets fewer launches: a Minmus station tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days.",
   ],
   [["KSC straight down to Moho base"], "", "Known fault of the game: the path does not lead into Moho's space the way the ship came down in your flight, so there it jumps and turns sharply."],
-  [["KSC, Laythe station, Vall station, Tylo station"], "", "Known fault of the game: the ship passes all three stations at some distance."],
 ];
 // Why the game makes no supply route of a flight.
 const REFUSED = {
