@@ -33,10 +33,10 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo NERTEA-PARTS-2): part ghost parity of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust on modded-nertea: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# Green 2026-12-25 (run 2026-12-25_0310).
+description = "(todo NERTEA-PARTS-2) part ghost parity of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust on modded-nertea: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-nertea"
-tags = ["part-parity", "ghost-visual", "modded-nertea", "pending-flight", "PP-54"]
+tags = ["part-parity", "ghost-visual", "modded-nertea", "PP-54"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -87,7 +87,7 @@ required = [
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # Every mod is installed, so no cell should skip; the split is pinned from the green flight.
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=NerteaParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=NerteaParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

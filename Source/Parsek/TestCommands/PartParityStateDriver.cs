@@ -460,9 +460,12 @@ namespace Parsek.TestCommands
         }
 
         internal static void AddCharge(ConfigNode part, double amount = LightChargeAmount)
+            => AddResource(part, "ElectricCharge", amount);
+
+        internal static void AddResource(ConfigNode part, string name, double amount)
         {
             ConfigNode r = part.AddNode("RESOURCE");
-            r.AddValue("name", "ElectricCharge");
+            r.AddValue("name", name);
             r.AddValue("amount", amount.ToString("R", Ic));
             r.AddValue("maxAmount", amount.ToString("R", Ic));
             r.AddValue("flowState", "True");

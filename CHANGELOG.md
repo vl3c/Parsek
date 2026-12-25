@@ -56,6 +56,10 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **A looped flight to a far planet now sends a ship at every transfer window,** so several of its
+  ships can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
+- **Loops and routes between planets leave the real station they start from** and dock with the real
+  one at the other planet, without a wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
@@ -200,6 +204,8 @@ Not released yet.
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
 - **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
   lights, and SpaceDust's scoops and telescopes open and close. (NERTEA-PARTS-2)
+- **Engine flames that a part mod makes larger or smaller now replay at that size,** such as those
+  of Cryogenic Engines' methane engines. (EFFECT-NODE-SCALE-IGNORED)
 - **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**

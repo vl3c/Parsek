@@ -132,7 +132,7 @@ namespace Parsek
         {
             GhostPlaybackLogic.TryGetCirclingOrbit(
                 unit, traj, liveUT, loopUT, out circlingScope, approachLeadSeconds);
-            shadowSectionsScope = GhostPlaybackLogic.HasCircledAwayFromStation(unit, liveUT, loopUT);
+            shadowSectionsScope = GhostPlaybackLogic.DrawsFromOwnSamples(unit, traj, liveUT, loopUT);
             if (primary != null)
             {
                 primary.circling = circlingScope;
@@ -171,7 +171,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, double loopUT, long cycle,
             bool secondGhost = false)
         {
-            launchCutScope = unit.LaunchCutForCycle(cycle)?.ForIndex(i);
+            launchCutScope = unit.LaunchCutForCycle(cycle, i);
             double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i);
             launchCutScopeShiftSeconds = shift;
             if (shift != 0.0 && ParsekLog.IsVerboseEnabled)

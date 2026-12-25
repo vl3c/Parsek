@@ -68,7 +68,7 @@ namespace Parsek
         /// <paramref name="anchorRecordingId"/> was turned round with. It is recorded relative to that ship and stays where
         /// it was recorded, whatever the ship's real vessel does: the turned ship is bound to the real station.</summary>
         internal bool IsStationOfTurnedLeave(string recordingId, string anchorRecordingId)
-            => string.Equals(StationLeaveFor(anchorRecordingId)?.Station.RecordingId, recordingId, StringComparison.Ordinal);
+            => string.Equals(StationLeaveFor(anchorRecordingId)?.Station.RecordingId, ShipRowId.Recorded(recordingId), StringComparison.Ordinal);
 
         private static readonly Func<(string id, StationLeaveStretch stretch, double ut), string> FormatStationLeaveUse =
             s => "station leave drawn beside the live station: rec=" + ShortRecordingId(s.id)
@@ -78,8 +78,10 @@ namespace Parsek
                 + " stretch=" + s.stretch.StartUT.ToString("F2", CultureInfo.InvariantCulture)
                 + ".." + s.stretch.EndUT.ToString("F2", CultureInfo.InvariantCulture);
 
+        // One answer for every ship of a flight: it is read from the recording.
         private StationLeaveStretch StationLeaveFor(string recordingId)
         {
+            recordingId = ShipRowId.Recorded(recordingId);
             if (stationLeavesVersion != RecordingStore.StateVersion)
             {
                 stationLeaves.Clear();
