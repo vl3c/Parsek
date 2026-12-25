@@ -1,0 +1,193 @@
+schema = 1
+id = "OPM-4-jool-station-sarnus-station-supply-route"
+tier = "operator"
+# =====================================================================================
+# OUTER PLANETS: A SUPPLY ROUTE FROM A STATION ROUND JOOL TO A STATION ROUND SARNUS LEAVES THE REAL ONE AND DOCKS WITH
+# THE REAL OTHER, TWICE.
+# AUTHORED 2026-12-25, LIVE-PROVEN THE SAME DAY ON ITS FIRST FLIGHT: `2026-12-25_0530` (d01029f77b, 414 s).
+#
+# RULES (docs/dev/route-and-loop-rules.md, sections 8 and 9; todo LOOP-STATIONS-OF-TWO-PLANETS): the ship undocks less
+# than one lap of its station from the window, when that station stands where the turned way out begins; it comes to
+# Sarnus up to one lap of the other station later, its way in turned to where that one is.
+#
+# THE FLIGHT IS MADE UP. `jool-station-sarnus-station` of `OuterPlanetsFlights`: docked 1500 km over Jool, Sarnus, dock
+# at 1500 km, 10 LiquidFuel moved. The preset `forged-opm-jool-station-sarnus-station` (`LoopRules/ForgedSave.cs`)
+# writes it into `gloops-airshow` and stands both stations in the save, pids 2710512000 (J, Jool) and 2710513000
+# (S, Sarnus), 660 of 720 LiquidFuel each. The player's ship is the host's own capsule on the pad, pid 2871960053.
+#
+# THE DRIVE: make and start the route on the pad; a jump to 10 min before the first undock, a save, the same save loaded
+# at the station round Jool, the ship seen leaving; back to the pad the same way, a jump to 10 min before the dock and
+# the dock seen from the station round Sarnus; the same dock of the second run, one jump over its undock.
+#   Years go by `TimeJump`, never from a station: a jump keeps the loaded ship in its place, so a station jumped
+#   beside would no longer be where its route meets it. The dry flight refuses such a step.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
+#                     first undock and dock       second undock and dock
+#   undock            303353502.43                479021392.86 (jumped over)
+#   dock              358245210.67                533904989.09
+#   The way out is turned by -135.4 and 136.4 degrees, the way in by -112.9 and 166.5; 0.01 m off at both docks. The first
+#   ship also stands 8,711 s before Sarnus's edge (`why=steeper-path`), the open rest of plan-one-launch-planner.md
+#   step 5 at this pair (`OuterPlanetsMatrixTests`); the second does not.
+#   TO PIN AGAIN when these launches move: this table, the stops at each undock and dock below, and the UTs and
+#   angles in the patterns `Loop units live`, `departure turn engaged`, `landing place` and `runUT=`.
+#
+# WHAT IT PROVES: 1. the ship leaves the real station (`[GhostNearVessel] sample`, within 500 m). 2. The drawn ship
+# reaches the live station at Sarnus twice (`dock reached ... ghostToStation=` under 100 m). 3. Jumps over years, and a
+# save and load on the way, keep the run. 4. 10 LiquidFuel go from the one tank to the other each time.
+#
+# A RED MEANS: at `TIMED to the station` or `landing turn ELIGIBLE`, a station was not read in the game as it is without
+# it; no `sample`, the ship leaves another place; at `dock reached`, it is drawn off the live station; no FIRED or two of
+# them, the jump lost or doubled a run. FFL-34 is the same trip in the stock system: green there and red here is the
+# mod's bodies.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane flies a route from a station of one planet to a planet of the mod.   2 explicit-UT waits only.
+#   3 dwells: 70 s at 1x at the undock, 102 s to each dock.
+#   4 351 million game s by three jumps, 1,600 by warp. 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; measured wall 414 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up flight (preset forged-opm-jool-station-sarnus-station) from a station round Jool to a station round Sarnus, a planet of the Outer Planets Mod, run as a supply route: the ship is seen leaving the real station and docks at the real one round Sarnus on two launches running, 10 LiquidFuel each time, the years between by time jumps."
+instanceProfile = "modded-planets"
+tags = ["OPM-4", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "logistics", "route", "station", "docking", "inter-body", "re-aim", "time-jump", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "forged-opm-jool-station-sarnus-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2871960053" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "f2c43d7b6c278e99259df426c1fd7ff4", name = "OPM4 Sarnus Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "OPM4 Sarnus Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "opm4-active" }, expect = "OK" },
+  # The first undock, 303353502.43, beside the station at Jool.
+  { cmd = "TimeJump", args = { ut = "303352902" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "opm4-start" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "opm4-start", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "opm4-at-jool" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "303353460", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "303353530", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "opm4-left" }, expect = "OK" },
+  # Back to the pad: a jump beside a station would move it on its orbit.
+  { cmd = "SaveGame", args = { name = "opm4-left" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "opm4-left", focusPid = "2871960053" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "opm4-under-way" }, expect = "OK" },
+  # Its dock, 358245210.67, beside the station at Sarnus.
+  { cmd = "TimeJump", args = { ut = "358244610" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "opm4-dock" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "opm4-dock", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "opm4-at-sarnus" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "358245113", maxRate = "1000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "358245215", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "opm4-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:650", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # One jump over the second undock, 479021392.86, to 10 min before its dock, 533904989.09.
+  { cmd = "SaveGame", args = { name = "opm4-between" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "opm4-between", focusPid = "2871960053" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "opm4-between" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "533904389" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "opm4-second" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "opm4-second", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "opm4-at-sarnus2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "533904891", maxRate = "1000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "533904993", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "opm4-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:640", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["jool", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=f2c43d7b6c278e99259df426c1fd7ff4 route=[^ \\r\\n]+ name='OPM4 Sarnus Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='OPM4 Sarnus Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # What times it: the station it leaves, and the one it goes to.
+  "station launch Jool->Sarnus TIMED to the station: station launch: station=2710512000 ",
+  "docks with station=2710513000 at Sarnus: the arrival is timed to it",
+  "landing turn ELIGIBLE \\(Jool->Sarnus\\)[^\\r\\n]* station=2710513000 ",
+  "departure turn engaged member=[0-9a-f]{32} window=0 psiD=-135\\.[0-9]+ [^\\r\\n]*station=Forged Station J ",
+  "departure turn engaged member=[0-9a-f]{32} window=1 psiD=136\\.[0-9]+ [^\\r\\n]*station=Forged Station J ",
+  "landing place: member=[0-9a-f]{32} window=0 way=[a-z-]+ psi=-112\\.[0-9]+ ",
+  "landing place: member=[0-9a-f]{32} window=1 way=arrives-later psi=166\\.[0-9]+ wait=0\\.0 ",
+  "station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=182561938\\.21 ",
+  # The ship leaves the real station.
+  "(?s)MISSIONMARK label=opm4-at-jool (?:(?!MISSIONMARK ).)*?Loop units live at UT=3033535(?:0[1-5])\\.[0-9]{2} scene=Flight: live=1 beforeFirstInstance=0",
+  "(?s)MISSIONMARK label=opm4-at-jool (?:(?!MISSIONMARK label=opm4-left ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710512000 ",
+  # THE DOCKS.
+  "(?s)MISSIONMARK label=opm4-at-sarnus (?:(?!MISSIONMARK label=opm4-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=35824521[0-2](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=opm4-at-sarnus (?:(?!MISSIONMARK label=opm4-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station S pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=opm4-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='OPM4 Sarnus Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=opm4-at-sarnus2 (?:(?!MISSIONMARK label=opm4-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=5339049(?:8[89]|9[01])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=opm4-at-sarnus2 (?:(?!MISSIONMARK label=opm4-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station S pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=opm4-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='OPM4 Sarnus Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=opm4-at-sarnus (?:(?!MISSIONMARK label=opm4-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=182561938\\.21 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=opm4-at-sarnus2 (?:(?!MISSIONMARK label=opm4-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=182561938\\.21 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "timejump refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "station launch Jool->Sarnus station=[0-9]+ keeps today's look",
+  "landing turn not eligible reason=",
+  "departure turn declined: member=",
+  "reaim window fell back faithful",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  # No delivery inside a jump: the ship docks beside the player.
+  "(?s)MISSIONMARK label=opm4-active (?:(?!MISSIONMARK label=opm4-at-sarnus ).)*FIRED full cycle",
+  "(?s)MISSIONMARK label=opm4-between (?:(?!MISSIONMARK label=opm4-at-sarnus2 ).)*FIRED full cycle",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+# Seven loads of at most 300 s, three jumps, six short warps.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -37,6 +37,133 @@ namespace Parsek.Tests
             Assert.Equal(expected, PristinePartFxResolver.IsTransientLegacyFx(lowerName, inRunningOrPower));
         }
 
+        // The shape of Universal Storage's advanced micro satellite: one EFFECTS node per engine.
+        private static ConfigNode PartWithThreeEffectsNodes()
+        {
+            return ConfigNode.Parse(@"PART
+{
+    name = threeEngines
+    EFFECTS
+    {
+        liquidFuelRunning
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                modelName = Squad/FX/Monoprop_small
+                transformName = FXExhaustFlame
+            }
+        }
+        flameout
+        {
+            PREFAB_PARTICLE
+            {
+                prefabName = first
+            }
+            AUDIO
+            {
+                clip = first
+            }
+        }
+    }
+    EFFECTS
+    {
+        monopropFuelRunning
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                modelName = Squad/FX/Monoprop_small
+                transformName = monoFXExhaustFlame
+            }
+        }
+        flameout
+        {
+            PREFAB_PARTICLE
+            {
+                prefabName = second
+            }
+        }
+    }
+    EFFECTS
+    {
+        IonPlume
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                modelName = Squad/FX/IonPlume
+                transformName = xenonFXExhaustFlame
+            }
+        }
+    }
+}").GetNode("PART");
+        }
+
+        [Fact]
+        public void ReadEffectsNode_SeveralNodes_GivesTheGroupsOfAll()
+        {
+            ConfigNode part = PartWithThreeEffectsNodes();
+            string before = part.ToString();
+
+            ConfigNode effects = PristinePartFxResolver.ReadEffectsNode(part);
+
+            Assert.Equal(
+                new[] { "liquidFuelRunning", "flameout", "monopropFuelRunning", "IonPlume" },
+                Array.ConvertAll(effects.GetNodes(), g => g.name));
+            Assert.Equal("xenonFXExhaustFlame",
+                effects.GetNode("IonPlume").GetNode("MODEL_MULTI_PARTICLE").GetValue("transformName"));
+            Assert.Equal(before, part.ToString());
+        }
+
+        [Fact]
+        public void ReadEffectsNode_AnEffectGivenTwice_KeepsTheLaterOneAsStockDoes()
+        {
+            ConfigNode flameout = PristinePartFxResolver.ReadEffectsNode(PartWithThreeEffectsNodes()).GetNode("flameout");
+
+            Assert.Equal("second", Assert.Single(flameout.GetNodes("PREFAB_PARTICLE")).GetValue("prefabName"));
+            Assert.Equal("first", Assert.Single(flameout.GetNodes("AUDIO")).GetValue("clip"));
+        }
+
+        [Fact]
+        public void ReadEffectsNode_EffectsWithNamesOfTheirOwn_StayApart()
+        {
+            ConfigNode part = ConfigNode.Parse(@"PART
+{
+    EFFECTS
+    {
+        running
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                name = left
+            }
+        }
+    }
+    EFFECTS
+    {
+        running
+        {
+            MODEL_MULTI_PARTICLE
+            {
+                name = right
+            }
+        }
+    }
+}").GetNode("PART");
+
+            Assert.Equal(2, PristinePartFxResolver.ReadEffectsNode(part).GetNode("running").CountNodes);
+        }
+
+        [Fact]
+        public void ReadEffectsNode_OneNodeOrNone_ReadsAsBefore()
+        {
+            var part = new ConfigNode("PART");
+            Assert.Null(PristinePartFxResolver.ReadEffectsNode(null));
+            Assert.Null(PristinePartFxResolver.ReadEffectsNode(part));
+
+            var effects = new ConfigNode("EFFECTS");
+            part.AddNode(effects);
+            Assert.Same(effects, PristinePartFxResolver.ReadEffectsNode(part));
+        }
+
         [Fact]
         public void FilterEffectGroups_MatchingModuleGroups_ReturnsOnlySelectedGroups()
         {
@@ -138,7 +265,7 @@ namespace Parsek.Tests
             var modelNode = new ConfigNode("MODEL_PARTICLE");
             modelNode.AddValue("transformName", "thrustTransform");
             modelNode.AddValue("modelName", "customModel");
-            modelNode.AddValue("localOffset", "1,2,3");
+            modelNode.AddValue("localPosition", "1,2,3");
             modelNode.AddValue("localRotation", "10,20,30");
 
             bool parsed = EngineFxBuilder.TryReadModelFxConfigEntry(
@@ -154,6 +281,23 @@ namespace Parsek.Tests
             AssertVector3Close(new Vector3(1f, 2f, 3f), entry.localPos);
             Assert.Equal("10,20,30", entry.rawLocalRotation);
             Assert.Equal("?", entry.groupName);
+        }
+
+        // Ven's LV-T15 writes PREFAB_PARTICLE's key on its MODEL_MULTI_PARTICLE nodes: PP-60 read
+        // the ghost's flame 0.69 m below the real one.
+        [Theory]
+        [InlineData("MODEL_MULTI_PARTICLE", 0f)]
+        [InlineData("MODEL_PARTICLE", 0f)]
+        [InlineData("MODEL_MULTI_SHURIKEN_PERSIST", 0f)]
+        [InlineData("MODEL_MULTI_PARTICLE_PERSIST", 0.9f)]
+        public void ModelFx_IgnoresLocalOffset_AsStockDoes(string type, float expected)
+        {
+            var node = new ConfigNode(type);
+            node.AddValue("transformName", "thrustTransform");
+            node.AddValue("localOffset", "0, 0, 0.9");
+            Assert.True(EngineFxBuilder.TryReadModelFxConfigEntry(type, node, "running",
+                out EngineFxBuilder.ModelFxConfigEntry entry));
+            AssertVector3Close(new Vector3(0f, 0f, expected), entry.localPos);
         }
 
         [Theory]

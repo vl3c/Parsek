@@ -377,20 +377,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void HasLitThrustDrivenFx_NeedsPowerAndAThrustRule()
+        public void HasLitAirDrivenFx_NeedsPowerAndAThrustRule()
         {
             var info = new EngineGhostInfo { partPersistentId = 1, usesThrustFraction = true };
             var state = new GhostPlaybackState
             {
                 engineInfos = new Dictionary<ulong, EngineGhostInfo> { { 256UL, info } }
             };
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(null));
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(new GhostPlaybackState()));
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(state));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(null));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(new GhostPlaybackState()));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(state));
             info.currentPower = 0.5f;
-            Assert.True(GhostPlaybackLogic.HasLitThrustDrivenFx(state));
+            Assert.True(GhostPlaybackLogic.HasLitAirDrivenFx(state));
             info.usesThrustFraction = false;
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(state));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(state));
         }
 
         [Fact]
@@ -506,7 +506,7 @@ namespace Parsek.Tests
         public void Wiring_RulesReplaceTheBoostAndTheRatio()
         {
             string builder = GhostSource("EngineFxBuilder.cs");
-            Assert.Contains("if (!TryAddModelFxRule(fxInstance, info, engine, groupName, fxCurves))\n" +
+            Assert.Contains(": !TryAddModelFxRule(fxInstance, info, engine, groupName, fxCurves))\n" +
                 "                                    GhostVisualBuilder.ApplyGhostEngineFxSizeBoost(", builder);
             Assert.Contains("if (!isStockAsset || !TryAddPrefabFxRule(fxInstance, info, engine, groupName, fxCurves))\n" +
                 "                            GhostVisualBuilder.ApplyGhostEngineFxSizeBoost(", builder);
