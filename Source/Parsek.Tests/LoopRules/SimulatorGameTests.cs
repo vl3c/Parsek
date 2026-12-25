@@ -12,7 +12,8 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// "Today's game" of the supply route simulator shows what the game does with its numbered examples:
     /// <c>tools/route-simulator/src/game.json</c>, written here from the game's own code. A change of timing changes it, so the PR
-    /// that makes the change writes it again: run this class with <c>PARSEK_SIMULATOR_GAME_WRITE=1</c>, then build.py there.
+    /// that makes the change writes it again: run this class with <c>PARSEK_SIMULATOR_GAME_WRITE=1</c>, <see cref="SimulatorTripsTests"/>
+    /// as it says, then build.py there.
     /// </summary>
     [Collection("Sequential")]
     public class SimulatorGameTests : IDisposable
@@ -29,7 +30,7 @@ namespace Parsek.Tests.LoopRules
             => SimulatorGame.Examples().SelectMany(e => new[] { (e, false), (e, true) }).Where((_, k) => k % Parts == part);
 
         // A line for each example and way of replaying it, so that a change of one shows as one.
-        private static readonly Regex Line = new Regex("^\"(?<key>[^\"]+)\":(?<json>.*?),?\r?$", RegexOptions.Multiline);
+        internal static readonly Regex Line = new Regex("^\"(?<key>[^\"]+)\":(?<json>.*?),?\r?$", RegexOptions.Multiline);
 
         private static SortedDictionary<string, string> Read()
         {
@@ -60,7 +61,7 @@ namespace Parsek.Tests.LoopRules
             }
             if (Writes)
                 File.WriteAllText(GameFile, "{\n" + string.Join(",\n", page.Where(l => Keys().Contains(l.Key)).Select(l => "\"" + l.Key + "\":" + l.Value)) + "\n}\n", new UTF8Encoding(false));
-            Assert.True(stale.Count == 0, "run this class with PARSEK_SIMULATOR_GAME_WRITE=1, then tools/route-simulator/build.py:\n" + string.Join("\n", stale));
+            Assert.True(stale.Count == 0, "run this class with PARSEK_SIMULATOR_GAME_WRITE=1 and " + nameof(SimulatorTripsTests) + " as it says, then tools/route-simulator/build.py:\n" + string.Join("\n", stale));
         }
 
         // catches: an example that was renamed or taken away and still stands in the file, or one that never came in.
@@ -91,11 +92,11 @@ namespace Parsek.Tests.LoopRules
                 ut + " not in " + string.Join(", ", game.Select(t => t.Starts.ToString("F1") + " to " + t.Delivers.ToString("F1")))));
         }
 
-        private static readonly Regex Number = new Regex(@"-?\d+(\.\d+)?"), Key = new Regex("\"(from|stops|flown|parts|ships|starts|launches)\":");
+        private static readonly Regex Number = new Regex(@"-?\d+(\.\d+)?"), Key = new Regex("\"(from|stops|flown|parts|ships|starts|launches|refused|none)\":");
 
         // The words the same, and the numbers but for the rounding of another machine: a place to 0.01 degrees or km, a time to 5 s,
         // the number of ships exactly. The game's text has the first launches only, and may lack the parts of the later ones.
-        private static bool Same(string page, string game)
+        internal static bool Same(string page, string game)
         {
             string[] a = Key.Split(page), b = Key.Split(game);
             if (a.Length != b.Length)

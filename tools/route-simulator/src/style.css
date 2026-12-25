@@ -751,8 +751,18 @@ select:focus-visible {
   white-space: normal;
   min-width: 150px;
 }
-#rcmp {
-  margin-top: 26px;
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  align-items: start;
+  margin-top: 18px;
+}
+.more p.lk {
+  margin: 0;
+}
+#rcmp[open] {
+  flex-basis: 100%;
 }
 #rcmp summary {
   font-weight: 700;
@@ -890,4 +900,101 @@ select:focus-visible {
   #rorb text {
     font-size: 20px;
   }
+}
+#vT .sf {
+  margin: 0;
+}
+/* as many graphs beside each other as the window has room for */
+#tall {
+  padding-inline: max(2vw, 16px);
+}
+#tall > * {
+  max-width: none;
+}
+#tall h3 {
+  margin: 30px 0 10px;
+}
+.tg {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+  gap: 12px 30px;
+}
+.tg figure {
+  margin: 0;
+  min-height: 86px;
+  cursor: pointer;
+}
+.tg .go {
+  font:
+    700 15px/1.2 Overpass,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.tg figure:hover .go {
+  text-decoration: underline;
+}
+.tg em {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--b);
+  float: right;
+  padding-top: 5px;
+}
+.tg svg text {
+  font-size: 13px;
+}
+.tg svg .tn {
+  font-weight: 700;
+}
+.tg svg .tc {
+  font-weight: 700;
+}
+.tg svg .rare {
+  fill: var(--b);
+}
+.tg svg .tq,
+.tg svg .te {
+  fill: var(--soft);
+}
+.tg svg .te {
+  font-size: 11px;
+}
+/* the route builder is kept low, so that the map under it is in sight when the page opens */
+.cfg {
+  padding-block: 20px;
+}
+body > .band:first-child {
+  padding-top: 26px;
+}
+#rst #radd {
+  justify-self: start;
+}
+.cfg #rst {
+  margin-top: 0;
+}
+#rst li {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 20px;
+  align-content: start;
+}
+#rst li > * {
+  grid-column: 1 / -1;
+}
+#rst li > label.l {
+  grid-column: auto;
+}
+#rst li > label.l:nth-of-type(odd):last-of-type {
+  grid-column: 1 / -1;
+}
+#res {
+  padding-top: 26px;
+}
+#res .name {
+  margin-bottom: 12px;
 }
