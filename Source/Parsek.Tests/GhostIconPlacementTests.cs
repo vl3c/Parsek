@@ -728,24 +728,24 @@ namespace Parsek.Tests
         public void PlacedOpacity_IsStocksStep()
         {
             // Inside the band and under 1: rises 0.25 per second, capped.
-            Assert.Equal(0.525f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.5f, 5f, 1f, 10f, 0.1f), 1e-5f);
-            Assert.Equal(1f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.99f, 5f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0.525f, StockLineOpacity.NextStep(0.5f, 5f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(1f, StockLineOpacity.NextStep(0.99f, 5f, 1f, 10f, 0.1f), 1e-5f);
             // Outside the band: falls, floored.
-            Assert.Equal(0.475f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.5f, 20f, 1f, 10f, 0.1f), 1e-5f);
-            Assert.Equal(0f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.01f, 0.5f, 1f, 10f, 0.1f), 1e-5f);
-            Assert.Equal(0f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0f, 0.5f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0.475f, StockLineOpacity.NextStep(0.5f, 20f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0f, StockLineOpacity.NextStep(0.01f, 0.5f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0f, StockLineOpacity.NextStep(0f, 0.5f, 1f, 10f, 0.1f), 1e-5f);
             // On the band's edge: outside (stock's strict compare).
-            Assert.Equal(0.475f, GhostIconPlacedFadePatch.ComputePlacedOpacity(0.5f, 1f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0.475f, StockLineOpacity.NextStep(0.5f, 1f, 1f, 10f, 0.1f), 1e-5f);
             // At 1 inside the band stock steps down, and back up the next frame.
-            Assert.Equal(0.975f, GhostIconPlacedFadePatch.ComputePlacedOpacity(1f, 5f, 1f, 10f, 0.1f), 1e-5f);
+            Assert.Equal(0.975f, StockLineOpacity.NextStep(1f, 5f, 1f, 10f, 0.1f), 1e-5f);
         }
 
         [Fact]
         public void PlacedFade_ReadsThePlanetRadius()
         {
             // Kerbin's radius at the stock scale (1/6000): a camera 1000 scaled units out.
-            Assert.Equal(10f, GhostIconPlacedFadePatch.ComputeCamVsRadiusRatio(1000.0, 600_000.0, 1.0 / 6000.0), 1e-4f);
-            Assert.Equal(0f, GhostIconPlacedFadePatch.ComputeCamVsRadiusRatio(double.NaN, 600_000.0, 1.0 / 6000.0));
+            Assert.Equal(10f, StockLineOpacity.CamVsLengthRatio(1000.0, 600_000.0, 1.0 / 6000.0), 1e-4f);
+            Assert.Equal(0f, StockLineOpacity.CamVsLengthRatio(double.NaN, 600_000.0, 1.0 / 6000.0));
             Assert.True(GhostIconPlacedFadePatch.ShouldRefade(true, false, 3f));
             Assert.False(GhostIconPlacedFadePatch.ShouldRefade(true, true, 3f));
             Assert.False(GhostIconPlacedFadePatch.ShouldRefade(true, false, 0f));
@@ -759,7 +759,9 @@ namespace Parsek.Tests
         /// conic, and the ghost's fade decides when it is faded out), so they are run together here.
         /// The first row is FFL-97 `2026-12-25_1825`: a coast past Pol whose low point is inside
         /// Jool, the map 400,000 km from Jool; by the planet's radius the ghost was off its conic
-        /// for good.
+        /// for good. A line that comes back is never held for a first frame (`2026-12-25_1857`: the
+        /// opacity of the orbit round Pol, 0, read on the first frame on Jool's took the line and the
+        /// icon off the orbit for one frame).
         /// </summary>
         [Theory]
         [InlineData(400e6, -94_275_088.0, 6_000_000.0, true)]
@@ -778,25 +780,45 @@ namespace Parsek.Tests
             const double scale = 1.0 / 6000.0;
             float opacity = 0f;
             int changes = 0;
-            GhostStockLineRule last = GhostStockLineRule.HeldFadedOut;
+            GhostStockLineRule last = stockShows
+                ? GhostStockLineRule.Clipped : GhostStockLineRule.HeldFadedOut;
             for (int i = 0; i < 300; i++)
             {
+                float atDraw = StockLineOpacity.PredictOpacityAtDraw(opacity, isFocused: false,
+                    renderable: true, cameraMeters * scale, sma, scale, lower, upper, frame);
                 GhostStockLineRule rule = GhostIconPlacement.ResolveLineRule(
-                    true, lowPointAboveSurface: false, clipThisFrame: true, lineFadedOut: opacity <= 0f);
+                    true, lowPointAboveSurface: false, clipThisFrame: true, lineFadedOut: atDraw <= 0f);
                 if (rule != last)
                     changes++;
                 last = rule;
                 double length = rule == GhostStockLineRule.HeldFadedOut
                     ? GhostIconPlacedFadePatch.ResolveFadeLength(rule, true, sma, radius)
                     : sma;
-                opacity = GhostIconPlacedFadePatch.ComputePlacedOpacity(opacity,
-                    GhostIconPlacedFadePatch.ComputeCamVsRadiusRatio(cameraMeters * scale, length, scale),
+                opacity = StockLineOpacity.NextStep(opacity,
+                    StockLineOpacity.CamVsLengthRatio(cameraMeters * scale, length, scale),
                     lower, upper, frame);
             }
 
             Assert.Equal(stockShows ? GhostStockLineRule.Clipped : GhostStockLineRule.HeldFadedOut, last);
-            Assert.Equal(stockShows ? 1 : 0, changes);
+            Assert.Equal(0, changes);
             Assert.True(stockShows ? opacity > 0.9f : opacity == 0f);
+        }
+
+        [Fact]
+        public void TheOpacityAtTheDraw_IsStocksNextStep()
+        {
+            const double scale = 1.0 / 6000.0;
+            float At(float opacity, bool focused, bool renderable, double cameraMeters, float dt) =>
+                StockLineOpacity.PredictOpacityAtDraw(opacity, focused, renderable,
+                    cameraMeters * scale, -94_275_088.0, scale, 0.03f, 25f, dt);
+
+            Assert.Equal(0.005f, At(0f, false, true, 400e6, 0.02f), 1e-6f);
+            // The last step of a line going out: stock draws nothing on that frame.
+            Assert.Equal(0f, At(0.004f, false, true, 2500e6, 0.02f));
+            // A map looking at another planet, and a paused game: it stays out.
+            Assert.Equal(0f, At(0f, false, false, 400e6, 0.02f));
+            Assert.Equal(0f, At(0f, false, true, 400e6, 0f));
+            Assert.Equal(1f, At(0f, true, false, 2500e6, 0.02f));
         }
 
         [Fact]
@@ -1025,7 +1047,7 @@ namespace Parsek.Tests
             Assert.Contains("if (outPoints == null || outPoints.Length < 2)", sampler);
             Assert.Contains("sampleBufferLength: renderer.OrbitPoints?.Length ?? 0", pass);
             Assert.Contains("|| sampleBufferLength < 2)", patch);
-            Assert.Contains("lineFadedOut: clip && StockLineOpacity.TryRead(renderer, out float opacity) && opacity <= 0f", pass);
+            Assert.Contains("lineFadedOut: clip && StockLineOpacity.TryPredictAtDraw(renderer, orbit, out float opacity) && opacity <= 0f", pass);
         }
 
         /// <summary>

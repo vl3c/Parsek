@@ -95,7 +95,7 @@ namespace Parsek.Patches
     /// ascent seeds an orbit whose axis says nothing about where the ghost is). The Prefix keeps the
     /// opacity stock starts from; the Postfix, for a Placed ghost that is not focused and whose orbit
     /// stock judged renderable, recomputes the ratio from the body radius and re-runs stock's own
-    /// opacity step from the kept value (<see cref="ComputePlacedOpacity"/>). Every other renderer
+    /// opacity step from the kept value (<see cref="StockLineOpacity.NextStep"/>). Every other renderer
     /// keeps stock's result.
     ///
     /// A ghost that is Placed only because its line had faded out (<see
@@ -107,32 +107,6 @@ namespace Parsek.Patches
     [HarmonyPatch(typeof(OrbitRendererBase), "SplineOpacityUpdate")]
     internal static class GhostIconPlacedFadePatch
     {
-        /// <summary>
-        /// PURE: stock's <c>SplineOpacityUpdate</c> opacity step, verbatim (decompiled KSP 1.12.5):
-        /// strictly inside (lower, upper) with the opacity under 1, it rises by 0.25 per second,
-        /// capped at 1; otherwise a positive opacity falls by 0.25 per second, floored at 0.
-        /// </summary>
-        internal static float ComputePlacedOpacity(
-            float opacity, float ratio, float lower, float upper, float deltaTime)
-        {
-            if (ratio > lower && ratio < upper && opacity < 1f)
-                return Math.Min(1f, opacity + 0.25f * deltaTime);
-            if (opacity > 0f)
-                return Math.Max(0f, opacity - 0.25f * deltaTime);
-            return opacity;
-        }
-
-        /// <summary>
-        /// PURE: stock's <c>getCamVsSmaRatio</c> for a length: the map camera distance over the
-        /// length in scaled space, 0 for a NaN.
-        /// </summary>
-        internal static float ComputeCamVsRadiusRatio(
-            double cameraDistance, double radius, double inverseScaleFactor)
-        {
-            double ratio = cameraDistance / (Math.Abs(radius) * inverseScaleFactor);
-            return double.IsNaN(ratio) ? 0f : (float)ratio;
-        }
-
         /// <summary>
         /// PURE: the length a Placed ghost's fade is measured by: the semi-major axis of the conic
         /// kept aside when the faded line alone holds the ghost off it, so that the line comes and
@@ -184,11 +158,11 @@ namespace Parsek.Patches
                 if (body == null || MapView.MapCamera == null)
                     return;
                 bool held = GhostIconPlacedWriter.TryGetHeldSemiMajorAxis(pid, out double heldSma);
-                float ratio = ComputeCamVsRadiusRatio(
+                float ratio = StockLineOpacity.CamVsLengthRatio(
                     MapView.MapCamera.Distance, ResolveFadeLength(lineRule, held, heldSma, body.Radius),
                     ScaledSpace.InverseScaleFactor);
                 ___CamVsSmaRatio = ratio;
-                ___lineOpacity = ComputePlacedOpacity(__state, ratio,
+                ___lineOpacity = StockLineOpacity.NextStep(__state, ratio,
                     __instance.lowerCamVsSmaRatio, __instance.upperCamVsSmaRatio, Time.deltaTime);
             }
             finally
