@@ -1266,7 +1266,7 @@ Install `modded-stations`, lanes PP-62 (stowed), PP-63 (deployed, then the in-ga
 - Planetside: `ModulePETTurbine` is a row of `ModPartModuleTable`: unfolding, breaking, and a rotor that turns while the real one's speed is above 0.01. The head faces the way it was saved (`PoseWindTurbineHead`).
 - Universal Storage 2: `USAnimateGeneric` (both clips, each to the part's own opening limit), `USSimpleScience`, `USAdvancedScience` (one clip per sample) and `USDecouple` (from the moment its clip runs; the flag follows after a wait) are rows. A clip plays on every animation of the shapes the part shows (`everyAnimation`). `USMeshSwitch`, `USSolarSwitch`, `USModuleGreeble` and the experiments' own details are rules of `GhostMeshSwitches`.
 - The picture sweeps press the packs' own modules by the button their row names (family `mod-deploy`, from NERTEA-PARTS-2).
-- Known gaps: the wind's strength is not recorded, so a rotor turns at one rate, and a head does not follow a turn of the wind; the roll-out array itself stays rolled up (its panel is a module the mod adds at run time); a returned sample stays drawn; the two micro satellites have a stock antenna, so their doors and instruments are not recorded beside it; HabTech2's `ModuleB9DisableTransform` (two end caps) is to be looked at in PP-62, as is `ACDSmall`, whose clip is set to play by itself when the part loads.
+- Known gaps: the wind's strength is not recorded, so a rotor turns at one rate, and a head does not follow a turn of the wind; the roll-out array itself stays rolled up (its panel is a module the mod adds at run time); a returned sample stays drawn; the two micro satellites have a stock antenna, so their doors and instruments are not recorded beside it; the life support wedge's containers, on a door reversed halfway, jump to the bag's place in the clip (the bag's clip is longer; `ClipFraction` places a clip by the direction it runs).
 - Tests: `StationPackModuleTests`; in game `StationParts` (6 cells).
 
 First flight, PP-63 (run `2026-12-25_0204`, 135 cases: 115 pass, 7 warn, 4 fail, 9 not opened; `StationParts` 5 of 6), every picture looked at:
@@ -1285,7 +1285,14 @@ First flight, PP-64 (run `2026-12-25_0216`, 102 cases: 68 pass, 7 warn, 15 fail,
 - The locks of the ISS trusses and the triple radiator move nothing, so there is no motion to time: left out as `no-pose`.
 - Left as they are, the films match frame for frame: the accelerometer wedge (both doors) and the single radiator warn because the real part is photographed every 0.4 to 2 s and a cable's wriggle or a latch that opens and closes between two pictures is not seen there.
 
-**Next:** fly PP-63 and PP-64 again with the fixes, read PP-62 and PP-65, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
+PP-62 (run `2026-12-25_0230`, 768 cases: 756 pass, 11 warn, 1 fail), every warn and fail looked at, nothing to fix:
+
+- `USRadialTanks` (fail): the mod lists four of the model's six tanks in its switch, so the food and the water tank always stand inside the oxygen tank, on the real part and the ghost alike; which of the three labels wins a pixel is chance.
+- `Benjee10.MMSEV.wheelLinear`: suspension droop, as on the shuttle's gear. `USDoubleProbeCore`: a strip a pixel wide.
+- Nine warns are HabTech2 parts whose length or shutter switch also changes a module (`skin-not-modelled:b9`); the pictures match.
+- `ht2_BEAM`, `ht2_truss_Z1_v2` and `ACDSmall`, which were to be looked at here, pass.
+
+**Next:** fly PP-63 and PP-64 again with the fixes, read PP-65, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
 
 ## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: one flight, PP-35]
 
