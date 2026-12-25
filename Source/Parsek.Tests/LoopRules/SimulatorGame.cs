@@ -185,6 +185,10 @@ namespace Parsek.Tests.LoopRules
             {
                 if (Film.When(Launch.Cycle, recorded, out double first, out double last))
                     return (first, last);
+                // The film ends a recording up to 0.15 s early, and rounding decides whether it still has this instant.
+                const double Earlier = 0.4;
+                if (Film.When(Launch.Cycle, recorded - Earlier, out first, out last))
+                    return (first + Earlier, last + Earlier);
                 // Docked beside the real station it has no recording of its own: then the undock is when the audit saw it leave.
                 AuditRow row = Film.Result.Rows.Find(r => r.Launch == Launch.Cycle && r.Event.Kind == LoopEventKind.Undock
                     && Math.Abs(r.Event.UT - recorded) < 1.0 && !double.IsNaN(r.LiveUT));
