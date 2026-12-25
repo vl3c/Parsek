@@ -153,15 +153,17 @@ parts, must be there, so a station without a tank can still supply parts. Only t
 itself did to it, a push while docked or a station flown back onto the ship, is part of the flight and never holds a route. Only what happens after the recordings
 counts: more than about 500 m in low orbit (more in higher ones), 2 m/s (12-10, 12-12) or 2% of its speed. No number of its own is needed for a recorded push: the ship is
 drawn relative to the real station, and the coast before the approach is made to reach the orbit the station has now. A large recorded push (a ship that raises
-the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17; not built: today the orbit at the dock
-is compared, so a flight that pushed its station by more than 2 m/s holds its route from the start (the one recorded case passes at 1.91 m/s; the first
-station of `station-stay-recorded` reads 544 m off by the flight's own doing).
+the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17. BUILT 2026-12-24, for loops and routes (`StationLeftOrbit.cs`,
+`StationApproachCoast.cs`), no lane flown with a large push yet. A coast is aimed when that changes the ship's speed by at most 100 m/s (the small rule of 11:15); beyond
+that the ship slides over to the station in the last two kilometres, as before.
 
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the
-player's own pushes. A station without crew or command part gets no piece after the undock; then the last orbit of the docked pair counts. The coast has to
-be fitted first: today the ship slides from its recorded path to the live station between 2,300 m and 200 m whatever the distance, so 500 m
-off is about 37 m/s of slide, and a push of 10 m/s in low orbit (up to 12.5 km off) about 940 m/s.
+player's own pushes. When the undock is recorded and the station gets no piece of its own after it, the last orbit of the docked pair counts, and the 2% share of G8
+is left out, because the push of the undock is not in that orbit. A station with no crew and no command part gets no recorded undock at all: what follows in that
+recording is the ship's own flight home, so such a station is judged by the orbit it had at the dock. The coast had to be fitted first: a slide from the recorded path to the live station
+between 2,300 m and 200 m is about 37 m/s for 500 m, and about 940 m/s for a push of 10 m/s in low orbit (up to 12.5 km off).
+In all 23 recorded docks in orbit whose station is in the save, the station nobody touched is still on the orbit it was left on (`StationLeftOrbitTests`).
 
 Worked out from that, case by case:
 
@@ -180,7 +182,8 @@ Worked out from that, case by case:
 In the sections below, what a loop does about a station (wait, line up, leave the real one) counts only while the real one is in place. What this replaces:
 the loop that stops while its station is moved or gone, with its message (12-10 and 12-12).
 
-**Today** (BUILT 2026-12-24, no lane flown yet): a loop times its launches to the real station and docks with it. The docked pair is hidden while the real station
+**Today** (BUILT 2026-12-24, no lane flown yet): a loop times its launches to the real station and docks with it. For loops and routes, the coast before the dock is aimed for each launch
+at the place its station has then, so the ship arrives on time and where the station is. The docked pair is hidden while the real station
 stands there, and the ship is drawn again after its undock. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
 orbit, and docks at the recorded place; nothing stops and there is no message. No loop draws a ghost of a station from another mission before the dock; only the
 docked pair is in the recording of the ship. Routes do what the table says, and no ship leaves for a full station.
@@ -404,9 +407,9 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits until A and B line up as in the flight, then flies it from the real A to the real B (BUILT 2026-12-24, no lane flown yet). When they line up less than once a Kerbin year, only B is timed. When the player moved A or B, or lost it, the loop goes on at the same launches, to the recorded place of that station, drawn with recorded ghosts there. A flight that begins in space, docks with A and flies on to B, as one does whose rows the player left alone, is timed the same: it docks with the real A first, and nothing the recording has of A or of the docked pair is drawn beside the real one. From a base it leaves whenever B passes, with the flight turned. An interval the player set shorter than the flight asks for ships side by side: such a loop is timed as before (no station when both come from other missions). After its undock from B the ship is drawn again. | Leaves the real A, then circles until B is in place. At most 2% extra speed. In loops and routes the ship flies beside the real A after the undock and is on its own path about 100 seconds later, without a step (BUILT 2026-12-24). |
+| **Today** | Waits until A and B line up as in the flight, then flies it from the real A to the real B (BUILT 2026-12-24, no lane flown yet). When they can take more than 20 Kerbin years to line up: the first line-up of the next 20 years, else the closest launch of them, with the real A in place. When the player moved A or B, or lost it, the loop goes on at the same launches, to the recorded place of that station, drawn with recorded ghosts there. A flight that begins in space, docks with A and flies on to B, as one does whose rows the player left alone, is timed the same: it docks with the real A first, and nothing the recording has of A or of the docked pair is drawn beside the real one. From a base it leaves whenever B passes, with the flight turned. An interval the player set shorter than the flight asks for ships side by side: such a loop is timed as before (no station when both come from other missions). After its undock from B the ship is drawn again. | Leaves the real A, then circles until B is in place. At most 2% extra speed. In loops and routes the ship flies beside the real A after the undock and is on its own path about 100 seconds later, without a step (BUILT 2026-12-24). |
 | **Decided** | Wait until A and B line up as in the flight, then turn the flown path. The ship leaves the real A and docks at the real B, no circling (12-23 19:15). With a ghost for one of them only the other is timed, with two ghosts it can leave at any time (12-24 11:16). Not built. | Circle until B is in place, up to 2% extra fuel, for every such route (12-23 11:31). Built. |
-| **Decided** | Same. | When they never line up within 20 years (about 1 pair in 2,000, or heights within 5 m of each other): the closest launch of those years, with the real A in place (12-24 11:15, replaces "only B is timed" of 12-23 19:15). |
+| **Decided** | Same. | When they never line up within 20 years (about 1 pair in 2,000, or heights within 5 m of each other): the closest launch of those years, with the real A in place (12-24 11:15, replaces "only B is timed" of 12-23 19:15). Built for loops 2026-12-24. |
 | **Decided** | | A gives by the cargo: every kind that was taken there must be there, stored parts too, tank or not. Only the extra fuel of the circling is left out when A has no tank for it (12-24 11:09). Built. |
 | **Open** | | Turn the whole path and wait docked where that docks sooner than circling (examples 10, 11, 26 and 27: 1.4 instead of 1.9 hours, 2.8 for 3.0, 1.6 for 2.8, 3.5 for 5.2, for less fuel). Follows from line 1 of "Where a wait goes". |
 
@@ -414,7 +417,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Once A and B are waited for (`station-to-station`; not when only B is timed): whole laps docked at B, and of the coast after it, until C is in place, then docks with the real C (BUILT 2026-12-24, no lane flown yet). As recorded when no wait brings C, when the ship docks elsewhere before C, and when it goes back to A. When C is gone or moved the waits stay, to its recorded place. A flight from the ground over A to B waits docked at A in the same way. | Waits docked, or circles, until the next station is in place: at the first station a run meets, whether it started on the ground or at a station. Later stations are flown to as recorded. So is the next one when the run comes back later to a station it was at. On the way back to A it comes in beside the real A (BUILT 2026-12-24). |
+| **Today** | Once A and B are waited for (`station-to-station`), also on the closest launch of a pair that never lines up: whole laps docked at B, and of the coast after it, until C is in place, then docks with the real C (BUILT 2026-12-24, no lane flown yet). As recorded when no wait brings C, when the ship docks elsewhere before C, and when it goes back to A. When C is gone or moved the waits stay, to its recorded place. A flight from the ground over A to B waits docked at A in the same way. | Waits docked, or circles, until the next station is in place: at the first station a run meets, whether it started on the ground or at a station. Later stations are flown to as recorded. So is the next one when the run comes back later to a station it was at. On the way back to A it comes in beside the real A (BUILT 2026-12-24). |
 | **Decided** | Same as routes, without circling (12-23 21:04). Built, except a flight that comes back to A after C. | Waits docked at B until C is in place (12-20 14:43). |
 
 ## 5. `orbit-to-landing`: from an orbit to a landing on the same body

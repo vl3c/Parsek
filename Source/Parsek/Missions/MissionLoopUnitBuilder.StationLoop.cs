@@ -70,8 +70,8 @@ namespace Parsek
         /// The launches of a loop between two orbiting stations: it leaves the real start station,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
         /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>).
-        /// Counted from the loop's own switch-on. Refused when the two never line up or too rarely: the
-        /// destination alone then times it. Every refusal is logged with its reason.
+        /// Counted from the loop's own switch-on. When the two never line up or too rarely, it flies the
+        /// closest launch of 20 years. Every refusal is logged with its reason: the destination alone then times it.
         /// </summary>
         private static string TimeLoopByBothStations(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -106,8 +106,7 @@ namespace Parsek
                             $"kept={sched.CommittedLaunchesKept.ToString(ic)}" + (wayOn != null ? " next=" + wayOn : ""), 60.0);
                     return null;
                 }
-                refusal = reason != null && reason.StartsWith(StationLadder.LoopNeverLinesUp, StringComparison.Ordinal)
-                    ? LaunchRefusals.StationsNeverLineUp : LaunchRefusals.NoSchedule;
+                refusal = LaunchRefusals.NoSchedule;
             }
             if (!SuppressLogging)
                 ParsekLog.InfoRateLimited("Mission", "station-loop-skip|" + mission.Id + "|" + refusal,

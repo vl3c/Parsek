@@ -50,7 +50,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Loop, "mun-station-mun-base").Meets(),
             Row(Situations.StationToStation, Route, "mun-station-mun-base").Meets(),
             Row(Situations.MoonToMoon, Loop, "mun-station-minmus-station").Gap(S7, Dock(1.52e5), EdgeJump(26), Jump(4.16e5)),
-            Row(Situations.MoonToMoon, Route, "mun-station-minmus-station").Gap(S7, Dock(47.7), EdgeJump(0.931), Rare(430), Parts(19.8), Jump(4.31e5)),
+            Row(Situations.MoonToMoon, Route, "mun-station-minmus-station").Gap(S7, EdgeJump(0.931), Rare(430), Jump(4.31e5)),
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-base-kerbin-station").Gap(S5Moon, Dock(1.45e6), EdgeJump(27.8), Seen(5), Jump(1.48e6)),
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-base-kerbin-station").Gap(S5Moon, Dock(1.49e6), EdgeJump(40.6), Jump(1.5e6)),
             Row(Situations.MoonToPlanet, Loop, "minmus-station-duna-station").Gap(S5Real, EdgeJump(1), Seen(15), Jump(7.6e5)),
