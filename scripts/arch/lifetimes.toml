@@ -76,6 +76,18 @@ reason = "named as a test seam"
 # are carried across one LoadGame are `load-transition` (the helper clears them too).
 
 [[type]]
+name = "Parsek.PlaybackRows"
+reason = "the rows of further ships of looped flights"
+[type.fields]
+ships = "scene: the rows of further ships the flight scene plays; Clear forgets them when the flight scene loads and a cleared committed list publishes none"
+
+[[type]]
+name = "Parsek.ShipRowId"
+reason = "the ids of the rows of further ships"
+[type.fields]
+recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
+
+[[type]]
 name = "Parsek.RecordingStore"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
@@ -1111,6 +1123,9 @@ CirclingBodyForTesting = "test-hook: a body's constants in place of the live gam
 CirclingMemberPidForTesting = "test-hook: a loop member's recorded vessel pid; only ResetForTesting writes it in production"
 splashBoxByPartName = "process: prefab drag cube box per part name for the ghost water splash, read once per name (prefab drag cubes never change after the game loads)"
 sceneStationHideLogKeys = "process: composed rate-limit keys of the scene station hide line, one per member index, built once (a log key, no state)"
+lastFrameUnit = "process: the loop clock's last question and answer, compared by every setting the clock reads before it is given again (a pure function kept, no state)"
+lastFrameUT = "process: the loop clock's last question and answer, compared by every setting the clock reads before it is given again (a pure function kept, no state)"
+lastFrame = "process: the loop clock's last question and answer, compared by every setting the clock reads before it is given again (a pure function kept, no state)"
 
 [[type]]
 name = "Parsek.GhostVisualBuilder"

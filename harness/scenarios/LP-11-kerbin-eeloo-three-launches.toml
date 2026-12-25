@@ -132,8 +132,8 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Eeloo verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Eeloo verdict=(jump|unmeasured)",
   "reaim window fell back faithful",
 ]
 

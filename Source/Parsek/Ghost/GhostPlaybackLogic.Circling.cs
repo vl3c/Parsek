@@ -331,9 +331,9 @@ namespace Parsek
 
         private static uint CommittedVesselPid(int index)
         {
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
-            return committed != null && index >= 0 && index < committed.Count && committed[index] != null
-                ? committed[index].VesselPersistentId : 0u;
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            return rows != null && index >= 0 && index < rows.Count && rows[index] != null
+                ? rows[index].VesselPersistentId : 0u;
         }
     }
 }

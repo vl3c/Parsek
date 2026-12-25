@@ -1,5 +1,3 @@
-// [ERS-exempt] The watch keys on the watched slot's index in the raw committed list
-// (as WatchModeController.cs); its recorded seats are read by that index.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -215,9 +213,9 @@ namespace Parsek
         private List<CrewSeating> WatchedCrewSeatings(GhostPlaybackState state, out double playbackUT)
         {
             playbackUT = 0;
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
-            Recording rec = watchedRecordingIndex >= 0 && watchedRecordingIndex < committed.Count
-                ? committed[watchedRecordingIndex] : null;
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            Recording rec = watchedRecordingIndex >= 0 && watchedRecordingIndex < rows.Count
+                ? rows[watchedRecordingIndex] : null;
             if (rec == null || rec.CrewSeatings == null) return null;
             playbackUT = ResolveWatchPlaybackUT(rec, state, CurrentUTNow(), watchedRecordingIndex);
             return rec.CrewSeatings;

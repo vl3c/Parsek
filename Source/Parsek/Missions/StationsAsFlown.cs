@@ -440,9 +440,11 @@ namespace Parsek
             return false;
         }
 
-        // A flight of this tree that a later attempt replaced; the build's tree holds only those that count.
+        // A flight of this tree that a later attempt replaced; the build's tree holds only those that count, a
+        // further ship's under its own ids. A ship's row repeats its recording, which is in the list too.
         private bool IsReplaced(Recording rec)
-            => string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal) && !tree.Recordings.ContainsKey(rec.RecordingId ?? "");
+            => rec.ShipRowOf != null
+                || (string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal) && !tree.TryGetNamed(rec.RecordingId, out _));
 
         private static void AddOrbits(Recording rec, HashSet<Recording> read, List<OrbitSegment> into)
         {

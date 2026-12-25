@@ -1230,6 +1230,17 @@ namespace Parsek
             return evt != null && evt.Flags.isMidChain && evt.PastEffectiveEnd;
         }
 
+        /// <summary>
+        /// Whether a completion reaches the spawn branch. The row of a further ship of a looped
+        /// flight (<see cref="PlaybackRows"/>) never does, whatever its flags say: only the recorded
+        /// flight leaves a vessel, holds a spawn or is written to.
+        /// </summary>
+        internal static bool MayCompletionSpawn(PlaybackCompletedEvent evt)
+        {
+            return evt != null && evt.Flags.needsSpawn && evt.PastEffectiveEnd && !evt.Flags.isMidChain
+                && !((evt.Trajectory as Recording)?.ShipRowOf != null);
+        }
+
         private void HandlePlaybackCompleted(PlaybackCompletedEvent evt)
         {
             if (TryHoldCompletionForContinuationCoast(evt))
@@ -1247,7 +1258,7 @@ namespace Parsek
                 // Auto-follow watch mode to next chain segment
                 if (isWatched)
                 {
-                    var committed = RecordingStore.CommittedRecordings;
+                    var committed = PlaybackRows.All;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
                         int nextTarget = host.FindNextWatchTargetFromPolicy(evt.Index, committed[evt.Index]);
@@ -1297,7 +1308,7 @@ namespace Parsek
 
             // Spawn vessel if needed
             bool spawned = false;
-            if (evt.Flags.needsSpawn && evt.PastEffectiveEnd && !evt.Flags.isMidChain)
+            if (MayCompletionSpawn(evt))
             {
                 bool isWarp = IsWarpActiveOverrideForTesting != null
                     ? IsWarpActiveOverrideForTesting()
@@ -1452,7 +1463,7 @@ namespace Parsek
                 if (isWatched && !spawned && !evt.Flags.needsSpawn)
                 {
                     // Try to find a continuation (tree branch or chain) to auto-follow
-                    var committed = RecordingStore.CommittedRecordings;
+                    var committed = PlaybackRows.All;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
                         int nextTarget = FindNextWatchTargetOnCompletion(evt.Index, committed[evt.Index]);
@@ -2833,7 +2844,7 @@ namespace Parsek
         /// <summary>
         /// Live-state adapter for the pure chain-next resolver in
         /// <see cref="GhostPlaybackLogic.ResolveChainNextSlotIndex"/>. Reads
-        /// the current <see cref="RecordingStore.CommittedRecordings"/> and
+        /// the current <see cref="PlaybackRows.All"/> and
         /// <see cref="ParsekScenario.RecordingSupersedes"/> and delegates the
         /// lookup. Behaviour is fully covered by
         /// <c>ResolveChainNextSlotIndexTests</c> against the pure helper.
@@ -2842,7 +2853,7 @@ namespace Parsek
         {
             return GhostPlaybackLogic.ResolveChainNextSlotIndex(
                 slotIndex,
-                RecordingStore.CommittedRecordings,
+                PlaybackRows.All,
                 ParsekScenario.Instance?.RecordingSupersedes);
         }
     }

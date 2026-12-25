@@ -25,6 +25,12 @@ namespace Parsek
             return string.Join(", ", parts);
         }
 
+        /// <summary>The line a ghost's first frame at the Space Center writes.</summary>
+        internal static string FormatEnteredRange(int row, Recording rec, double targetUT, long cycle) =>
+            string.Format(CultureInfo.InvariantCulture,
+                "Ghost #{0} \"{1}\" entered range: targetUT={2:F1} recUT=[{3:F1},{4:F1}] cycle={5} loop={6} terminal={7}",
+                row, rec.VesselName, targetUT, rec.StartUT, rec.EndUT, cycle, rec.LoopPlayback, rec.TerminalStateValue);
+
         private static int CompareAutoLoopQueueCandidates(AutoLoopQueueCandidate a, AutoLoopQueueCandidate b)
         {
             int cmp = a.PlaybackStartUT.CompareTo(b.PlaybackStartUT);

@@ -521,7 +521,8 @@ namespace Parsek.MapRender
 
         // Read on the frame the change is drawn on, a step in the ship's speed at the edge (an aimed coast has
         // one) counts as a gap that grows with the time since: what is no jump at the instant one drawn orbit
-        // hands over to the other is none. A clock that stood between the two frames leaves no such instant.
+        // hands over to the other is none. A clock that stood between the two frames leaves no such instant: one of
+        // them then has a lead. A launch that arrives later has none at the edge it leaves by, only never quite 0.
         private Crossing MeasureReaimed(GhostTrack st, in Sample s, int change)
         {
             if (IsReadAtMoonEdge(st.Drawn, s, st.Legs[change].startUT))
@@ -529,7 +530,7 @@ namespace Parsek.MapRender
             Crossing c = Measure(st, st.Drawn, s, change, s.HeadUT, atSeam: false);
             if (c.Verdict != VerdictJump || !st.Drawn.Seed.HasValue || !s.Seed.HasValue
                 || Math.Abs(st.Drawn.Shift - s.Shift) > 1.0
-                || s.ArrivesLater || s.LeadSeconds != 0.0 || st.Drawn.LeadSeconds != 0.0
+                || Math.Abs(s.LeadSeconds) > 1.0 || Math.Abs(st.Drawn.LeadSeconds) > 1.0
                 || Math.Abs(st.Drawn.Seed.Value.endUT - s.Seed.Value.startUT) > TrajectoryMath.EdgeHoleSeconds)
                 return c;
             Crossing there = Measure(st, st.Drawn, s, change, s.Seed.Value.startUT, atSeam: true);
