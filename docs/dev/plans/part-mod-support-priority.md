@@ -48,10 +48,13 @@ Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech 
 Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
 Science, Kerbal Planetary Base Systems, Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV,
 Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
-Firespitter, Interstellar Fuel Switch (the packs from TweakScale on part by part, not in a
-whole flight). Handled in
-code but not flown: RealChute landings of abandoned stages and the recording of RealChute
-canopies (rank 3, built 2026-12-20), the classic TweakScale, StageRecovery, Firefly.
+Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
+Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
+Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies
+and Universal Storage 2 (the packs from TweakScale on part by part, not in a whole flight). Also
+flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
+to PP-76). Handled in code but not flown: RealChute landings of abandoned stages (lane ASR-11), the
+classic TweakScale, StageRecovery.
 
 ## 3. The ranked list
 
@@ -192,7 +195,8 @@ Owner, 2026-12-24: start work on the two rows of part packs and parts with modul
 Far Future Technologies, Kerbal Atomics, Cryo Engines and Cryo Tanks. Trajectories, Chatterer, PlanetShine
 and Lonapse are supported: the owner plays with them and tested them in game (README). Everything else on
 the three lists waits for a later version, except Minor Planets Expansion (planet plan, rank 1), which was
-started the same day.
+started the same day and is done (2026-12-25). Trajectories is off while a replay is watched (TRJ-1).
+Firespitter's own flaps, slats, air brake and tilting engines move on replays (todo FIRESPITTER-WINGS).
 
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
