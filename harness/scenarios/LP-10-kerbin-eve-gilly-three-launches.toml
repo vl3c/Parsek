@@ -1,6 +1,6 @@
 schema = 1
 id = "LP-10-kerbin-eve-gilly-three-launches"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN 2026-12-24_2256
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. The launches are
 # 26,915,266.7, 55,683,749.4 and 84,710,825.1. Every stop stands at the same moment of the flight
@@ -41,7 +41,7 @@ id = "LP-10-kerbin-eve-gilly-three-launches"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-24_2256 (see the top of this file). Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
 instanceProfile = "stock-minimal"
 tags = ["LP-10", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "eve", "gilly", "map-render", "flown"]
 

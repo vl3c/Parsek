@@ -563,6 +563,8 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingNext(mission);
                     StationLockMemo.Forget(StationNextLock.MemoKey(mission.Id));
                 }
+                // Read again further down, by a flight that is timed to a moon of its target.
+                StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
                 // The Logistics read side holds a route while its station is moved or gone. The unit is
                 // built all the same: the route's loop clock consumes its dock crossings as held runs.
                 StationLoopCancel.ObserveRouteBacking(mission, stationLock, committed);
@@ -600,7 +602,7 @@ namespace Parsek
                     Bodies = bodyInfo,
                     RotationMode = transitedBodyRotationMode,
                     ForceFaithful = forceFaithful,
-                    Extraction = extraction,
+                    Extraction = settings.FollowsEarlierRules ? extraction.ForAnEarlierRun() : extraction,
                     DepartureExtraction = departureExtraction,
                     Periods = MissionPeriodicity.Solve(
                         extraction.Constraints, extraction.Support, extraction.UT0, referenceUT, bodyInfo),
@@ -1749,6 +1751,9 @@ namespace Parsek
                                 sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource))
                                     .Append("@SO:").Append(StationLockMemo.SignatureToken(
                                         StationOriginLock.MemoKey(m.Id), stationSource));
+                            // The station docked with round a moon of the target (MoonStationLock).
+                            sb.Append("@SM:").Append(StationLockMemo.SignatureToken(
+                                MoonStationLock.MemoKey(m.Id), stationSource));
                             sb.Append('@');
                             // A route's launch chain base (lock plan 4.6 item 5), with or without a
                             // station: the unit rebuilds when the base is set, cleared or deferred, and

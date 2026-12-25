@@ -69,6 +69,11 @@ namespace Parsek.Reaim
                 {
                     h = Mix(h, plan.LandingHold.GroundDaySeconds);
                     h = Mix(h, plan.LandingHold.FirstArrivalShiftSeconds);
+                    if (plan.LandingHold.GroundKeepsItsDirection)
+                    {
+                        h = Mix(h, true);
+                        h = Mix(h, plan.LandingHold.GroundAheadSeconds);
+                    }
                 }
             }
 
