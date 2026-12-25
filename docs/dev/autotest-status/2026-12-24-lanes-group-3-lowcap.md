@@ -1,12 +1,14 @@
 # LCO-2: a looped flight that brakes low over Dres in one burn, circles and lands
 
+Its stops are at the launch dates of the windows' own paths (rule G7).
+
 Written 2026-12-24 for the flight that todo REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK still owes; not flown yet. The new
 preset `low-capture-landing` is a computed flight, because no recorded one brakes that low in under 120 s: LCO-1's flight
 up to its 6.5 turns, then a deorbit burn, a descent and a stay, committed through the product's own commit into four rows
 (the capture burn and the parking orbit in one).
 
-With the clock back on the capture burn (the code before the fix, tried headless) both required lines are gone, two
-forbidden ones appear, and the ship jumps 2,833 km at the deorbit burn and 297 km at the top of the descent.
+With the clock back on the capture burn (the code before the fix, tried headless) both required lines are gone, one
+forbidden one appears, and the ship jumps 2,833 km at the deorbit burn and 297 km at the top of the descent.
 
 Not proven by the lane: the last 7 km and the touchdown. No committed flight tells the height of the ground on Dres, so the
 watch ends above its highest hills, straight over the landing place.

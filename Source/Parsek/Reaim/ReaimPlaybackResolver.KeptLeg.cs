@@ -98,7 +98,7 @@ namespace Parsek.Reaim
                 reason = KeptFirstLeg.ReasonBurnTurn;
             if (reason == null)
             {
-                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg);
+                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg, window);
                 if (assembled == null || assembled.Count == 0)
                     reason = KeptFirstLeg.ReasonAssemble;
             }
@@ -248,14 +248,15 @@ namespace Parsek.Reaim
                 memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT));
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
-                toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg);
+                toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg,
+                latestFoldSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT, mayLeave: plan.MayLeaveTheSun);
         }
 
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc
         // (or two), the arrival turned to meet it, or as recorded when it may not turn.
         private static List<OrbitSegment> AssembleKeptLeg(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
-            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg)
+            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg, long window)
         {
             double shift = plan.KeptLeg.BurnUT - liveBurnUT;
             var kept = new List<OrbitSegment>(flight.Orbits.Length);
@@ -271,7 +272,7 @@ namespace Parsek.Reaim
                     ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
                 plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
                 secondArc, shell.Shell.FoldUT + shift,
-                keptFirstLeg: kept);
+                keptFirstLeg: kept, window: window);
         }
 
         // One orbit of the first leg in recorded time. The loop clock jumps over its whole turns, and those are

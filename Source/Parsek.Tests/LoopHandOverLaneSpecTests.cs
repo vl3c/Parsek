@@ -121,7 +121,7 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.LoopUnit older = unit.EarlierRun.Unit;
                 double olderSecond = MissionsWindowUI.ComputeNextRelaunchUT(older, first + 26.0);
                 Assert.Contains(forbidden, p => Regex.IsMatch(Relaunch(olderSecond), p));
-                Assert.InRange(second - first, 28298387.0, 28298388.0); // the older clock: 39284602 s
+                Assert.InRange(second - first, 28298362.0, 28298364.0); // the older clock: 39284602 s
                 Assert.True(olderSecond > second);
             }
         }

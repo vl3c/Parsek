@@ -199,7 +199,7 @@ namespace Parsek
                 return false;
             if (bends != null)
             {
-                bool met = TryAim(offsetSeconds, out _);
+                bool met = TryAim(new MoonLaunch(offsetSeconds), out _);
                 leftoverSeconds = met ? 0.0 : double.NaN;
                 missMeters = met ? 0.0 : double.PositiveInfinity;
                 return true;

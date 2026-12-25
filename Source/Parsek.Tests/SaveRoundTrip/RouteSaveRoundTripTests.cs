@@ -60,6 +60,10 @@ namespace Parsek.Tests.SaveRoundTrip
                         "TrueWindowsFromUT")
                     .NotPersisted("lives from a run's gate to its dispatch, inside one tick",
                         "PendingCirclingFuel")
+                    .NotPersisted("set while a launch is checked, inside one tick",
+                        "PendingRoomClaims", "JudgesLaunch")
+                    .NotPersisted("looked at again by the next tick",
+                        "NextLaunchUT", "NextLaunchHeld")
                     .NotPersisted("read again from the loop unit at the first cursor stamp after a load",
                         "BackingLaunches")
                     .Fill("BackingLaunches", () => new EvenLaunches())
@@ -82,6 +86,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 // Inside the cached loop unit only; an interface has nothing to fill.
                 new FieldSpec(typeof(StationLadderInput)).Fill("Overhead", () => null),
                 new FieldSpec(typeof(StationLadderStrict)).Fill("Passes", () => null),
+                new FieldSpec(typeof(LoopStationApproachPlan)).Fill("Coast", () => null),
                 new FieldSpec(typeof(Parsek.Reaim.ReaimMissionPlan)).Fill("MoonAim", () => null),
                 // The cached loop unit's launches, runtime state as the unit is.
                 new FieldSpec(typeof(GhostPlaybackLogic.LoopUnit)).Fill("Launches", () => new EvenLaunches()),

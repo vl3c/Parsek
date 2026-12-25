@@ -41,6 +41,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             KeptFirstLeg.OffForTesting = KeptFirstLeg.FlyWholeStayForTesting = false;
+            GroundLaunch.OffForTesting = false;
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
@@ -548,30 +549,37 @@ namespace Parsek.Tests
             stage.OrbitSegments[0] = fall;
         }
 
-        // From the ground the whole flight up to the edge turns with Kerbin itself: it launches up to a day early
-        // and waits at the edge. Earlier rows and the stage it dropped go with it.
-        // catches: a piece left behind by the early launch, a wait that moves the departure, the jump at the edge.
-        [Fact]
-        public void AFlightFromTheGround_LaunchesEarly_AndEveryPieceTurnsWithIt()
+        // From the ground the whole flight up to the edge turns with Kerbin itself: the launch hour turns it, with no
+        // wait; a start that cannot do that launches up to a day early and waits at the edge. Earlier rows and the stage
+        // it dropped go with it.
+        // catches: a piece left behind by the launch, a wait that moves the departure, the jump at the edge.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFlightFromTheGround_LaunchesWhereItsGroundPoints_AndEveryPieceTurnsWithIt(bool hour)
         {
             using (var stock = new StockReaimBodies())
             {
+                GroundLaunch.OffForTesting = !hour;
                 Listen();
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load("duna3-landing-stock", EndsRoundDuna);
-                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=early refusedLaunches=0/11"));
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=" + (hour ? "hour" : "early") + " refusedLaunches=0/11"));
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 ReaimMissionPlan plan = u.Plan;
                 Assert.False(plan.DepartureTurnInPlace);
-                Assert.True(unit.LaunchHoldEngaged);
+                Assert.Equal(!hour, unit.LaunchHoldEngaged);
                 CelestialBody sun = stock["Sun"], kerbin = stock["Kerbin"], duna = stock["Duna"];
                 double exitUT = plan.RecordedSoiExitUT, burnUT = plan.RecordedDepartureUT, entryUT = plan.RecordedArrivalUT, day = kerbin.rotationPeriod;
-                Assert.Equal(exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, plan.DepartureTurnHoldUT, 6);
-                // Every launch on its exact best day, not on whole Kerbin days that drift off it.
+                double edgeUT = exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds;
+                if (!hour)
+                    Assert.Equal(edgeUT, plan.DepartureTurnHoldUT, 6);
+                // Every window on its exact best day, not on whole Kerbin days that drift off it.
                 var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
                 double synodic = TransferWindowMath.SynodicPeriodSeconds(bodies.OrbitPeriod("Kerbin"), bodies.OrbitPeriod("Duna"));
                 Assert.Equal(synodic, u.Schedule.SynodicPeriodSeconds, 3);
                 double best = (u.Schedule.DepartureUTForWindow(0) - burnUT) / synodic;
-                Assert.InRange(best - Math.Round(best), -1e-9, 1e-9);
+                double off = hour ? 0.5 * day / synodic : 1e-9; // the hour moves the launch and the way out together
+                Assert.InRange(best - Math.Round(best), -off, off);
                 double worst = 0.0;
                 var waits = new List<string>();
                 for (long k = 0; k <= Windows; k++)
@@ -579,11 +587,11 @@ namespace Parsek.Tests
                     Assert.True(Ask(u, k, out List<OrbitSegment> drawn, out ReaimPlaybackResolver.WindowDecision d), "window " + k);
                     double psi = d.DepartureTurnDeg, shift = burnUT - u.Schedule.DepartureUTForWindow(k);
                     Assert.NotEqual(0.0, psi);
-                    Assert.Equal(psi, unit.ArrivalTurnSource.LaunchTurnDegrees(k), 9);
+                    Assert.Equal(psi, hour ? unit.MoonLaunch.WindowAt(k).TurnDegrees : unit.ArrivalTurnSource.LaunchTurnDegrees(k), hour ? 6 : 9);
                     double advance = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT, k,
                         unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource);
-                    Assert.InRange(advance, 0.0, day);
-                    waits.Add((advance / 3600.0).ToString("F1", IC));
+                    Assert.InRange(advance, 0.0, hour ? 0.0 : day);
+                    waits.Add(((hour ? unit.MoonLaunch.WindowAt(k).LaunchOffsetSeconds : advance) / 3600.0).ToString("F1", IC));
                     double liftoff = unit.LaunchUTForCycle(k) - advance;
                     double Live(double ut) => liftoff + ut - unit.SpanStartUT;
                     Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, Live(unit.SpanStartUT + 500.0), out double at, out long cycle));
@@ -595,7 +603,7 @@ namespace Parsek.Tests
                     }
                     int asked = 0;
                     for (int i = 0; i < u.Committed.Count; i++)
-                        asked += CheckSamples(u, i, "Kerbin", plan.DepartureTurnHoldUT, Live, k, psi, day);
+                        asked += CheckSamples(u, i, "Kerbin", edgeUT, Live, k, psi, day);
                     Assert.True(asked > 30, asked.ToString(IC));
                     Assert.Equal(new[] { "683c99abe14442dd8269951245f6e66f", "df77e350f78143209bd507497cd4dce2" },
                         CheckTurnedPieces(u, k, Live(unit.SpanStartUT + 500.0), kerbin, psi).OrderBy(id => id, StringComparer.Ordinal));
@@ -607,7 +615,7 @@ namespace Parsek.Tests
                         worst = Math.Max(worst, (At(legs[i - 1], sun, legs[i].startUT) - At(legs[i], sun, legs[i].startUT)).magnitude);
                     worst = Math.Max(worst, (At(legs.Last(), sun, entryUT) - duna.orbit.getRelativePositionAtUT(entryUT - shift) - At(arrive, duna, entryUT)).magnitude);
                 }
-                output.WriteLine("largest gap " + worst.ToString("F1", IC) + " m; lifts off early by " + string.Join(" ", waits) + " h");
+                output.WriteLine("largest gap " + worst.ToString("F1", IC) + " m; lifts off off the even step by " + string.Join(" ", waits) + " h");
                 Assert.True(worst < 1000.0, worst.ToString("R", IC));
             }
         }
@@ -816,20 +824,21 @@ namespace Parsek.Tests
         }
 
         // Flight LH-3, 2026-12-24: the probe left round Kerbin jumped 2,554 km on the map as the ship's turn round the Sun
-        // was left out. Every piece that does not ride the leg goes on from where it is.
+        // was left out, and 2,157 km as laps round Duna were. It goes on from where it is over every cut of the clock.
         [Theory]
-        [InlineData("duna-park-recorded", 1)]
+        [InlineData("duna-park-recorded", 2)]
         [InlineData("moho2-landing-stock", 0)]
         [InlineData("duna-slow-trip-recorded", 0)]
-        public void WhatTheShipLeftBehind_GoesOnOverTheCut(string fixture, int leastPieces)
+        [InlineData("duna-long-park-landing-recorded", 0)]
+        public void WhatTheShipLeftBehind_GoesOnOverEveryCut(string fixture, int leastPieces)
         {
             using (var stock = new StockReaimBodies())
             {
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
-                KeptFirstLeg.LeftOutTurns cut = Assert.Single(u.Plan.KeptLeg.Cuts);
                 Recording t = u.Committed[u.TransferMemberIndex];
                 ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
                 int seen = 0;
+                foreach (GhostPlaybackLogic.LoopCut cut in u.Unit.LoiterCuts)
                 foreach (Recording piece in u.Committed.Where(r => r != t && r.OrbitSegments != null))
                 {
                     if (!piece.OrbitSegments.Any(s => s.startUT < cut.StartUT && s.endUT > cut.StartUT)
@@ -852,7 +861,7 @@ namespace Parsek.Tests
                         }
                     }
                 }
-                output.WriteLine(fixture + " pieces over the cut: " + seen);
+                output.WriteLine(fixture + " cuts " + u.Unit.LoiterCuts.Count + ", pieces over them: " + seen);
                 Assert.True(seen >= leastPieces);
             }
         }
@@ -931,6 +940,7 @@ namespace Parsek.Tests
             double turn = Period(14e9);
             KeptFirstLeg leg = LegOf(2.5 * turn, 3.0 * turn, (0.0, 2.5 * turn, 14e9));
             KeptFirstLeg.LeftOutTurns cut = Assert.Single(leg.Cuts);
+            var cuts = new[] { cut };
             OrbitSegment Piece(double from, double to, double a) => new OrbitSegment
                 { bodyName = "Kerbin", startUT = from, endUT = to, semiMajorAxis = a, epoch = from, meanAnomalyAtEpoch = 1.0 };
             var orbits = new List<OrbitSegment>
@@ -946,7 +956,7 @@ namespace Parsek.Tests
             };
             List<OrbitSegment> segments = orbits;
             List<TrackSection> flown = sections;
-            leg.RunOnOverTheCuts(ref segments, ref flown);
+            LeftBehindShips.RunOnOverTheCuts(cuts, ref segments, ref flown);
             foreach (List<OrbitSegment> list in new[] { segments, flown.Where(s => s.checkpoints != null).SelectMany(s => s.checkpoints).ToList() })
             {
                 Assert.Equal(new[] { (-1e5, cut.StartUT), (cut.StartUT, cut.EndUT + 1e5), (cut.EndUT + 1e5, cut.EndUT + 2e5), (cut.EndUT + 2e5, cut.EndUT + 3e5) },
@@ -961,7 +971,7 @@ namespace Parsek.Tests
             // A ship that lands, or changes its orbit, in the time left out has nothing to go on with.
             List<OrbitSegment> other = new List<OrbitSegment> { Piece(-1e5, cut.StartUT + 1e6, 1584504.0), Piece(cut.StartUT + 1e6, cut.EndUT + 1e6, 1.7e6) }, same = other;
             List<TrackSection> none = null;
-            leg.RunOnOverTheCuts(ref other, ref none);
+            LeftBehindShips.RunOnOverTheCuts(cuts, ref other, ref none);
             Assert.Same(same, other);
             Assert.Null(none);
         }

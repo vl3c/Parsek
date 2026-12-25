@@ -26,11 +26,30 @@ namespace Parsek
         /// after it, when no turn has to fit the moon any more.</summary>
         public double LastCrossingUT => CrossingUTs[CrossingUTs.Length - 1];
 
+        /// <summary>When the first ship is on its way home, after the last one came to the moon; not a number when
+        /// none comes back.</summary>
+        public double HomeUT
+        {
+            get
+            {
+                double home = double.NaN;
+                for (int i = ShipCrossings.Length - 1; i >= 0 && ShipCrossings[i].Into == PlanetName; i--)
+                    home = ShipCrossings[i].UT;
+                return home;
+            }
+        }
+
+        /// <summary>The body the flight is at, by its first ship there and its first ship back. Pure.</summary>
+        internal string BodyAt(double ut)
+            => ut < CrossingUTs[0] ? (ShipCrossings[0].Into == MoonName ? PlanetName : MoonName) : ut >= HomeUT ? PlanetName : MoonName;
+
         /// <summary>A ship passes the edge of the moon's space.</summary>
         internal struct Crossing
         {
             public uint Ship;
             public double UT;
+            /// <summary>The body whose space it comes into.</summary>
+            public string Into;
         }
 
         /// <summary>A recording the flight draws, and the part of it that is drawn.</summary>
@@ -182,7 +201,7 @@ namespace Parsek
                     continue;
                 }
                 if (last >= first)
-                    crossings.Add(new Crossing { Ship = next.Ship, UT = next.StartUT });
+                    crossings.Add(new Crossing { Ship = next.Ship, UT = next.StartUT, Into = next.Body });
                 into.Add(next);
             }
         }
@@ -237,7 +256,7 @@ namespace Parsek
                 if (before >= 0
                     ? !string.Equals(stretches[before].Body, at.Body, StringComparison.Ordinal)
                     : !joins)
-                    crossings.Add(new Crossing { Ship = at.Ship, UT = at.StartUT });
+                    crossings.Add(new Crossing { Ship = at.Ship, UT = at.StartUT, Into = at.Body });
             }
         }
 

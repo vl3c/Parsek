@@ -26,6 +26,9 @@ namespace Parsek.Reaim
 
         public OrbitSegment ParkingOrbit;     // S0 tail: last launch-body orbit before the heliocentric leg
         public OrbitSegment HeliocentricLeg;  // S2: the common-ancestor-bodied transfer coast
+        /// <summary>The recorded transfer went so fast that it would have left the Sun. Only then may a window's own
+        /// path do that; otherwise such a path is a sign of a window that does not line up.</summary>
+        internal bool MayLeaveTheSun => HeliocentricLeg.eccentricity >= 1.0;
         public OrbitSegment ArrivalLeg;       // S3: first target-body orbit after S2
 
         public double RecordedDepartureUT;     // transfer-run start: the launch-body SOI exit for a direct
@@ -53,6 +56,10 @@ namespace Parsek.Reaim
         // plan-reaim-two-arc-trips.md): the Sun orbits before that burn, flown as recorded.
         // RecordedDepartureUT is then the burn. Null on every other plan.
         public KeptFirstLeg KeptLeg;
+
+        // The laps and turns the unit's clock leaves out, stamped by MissionLoopUnitBuilder with the piece digests; only
+        // the ships left behind read them (LeftBehindShips).
+        public IReadOnlyList<KeptFirstLeg.LeftOutTurns> ClockCuts;
 
         // Set by MissionLoopUnitBuilder when the flight round the common ancestor is in more than one recording
         // (TryReadCutTransfer): the recordings that share it. Null on every other plan.
@@ -105,10 +112,21 @@ namespace Parsek.Reaim
         // leads to.
         internal IMoonAim MoonAim;
 
-        /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
-        internal TurnedBodies ArrivalBodiesAt(double psiDeg)
-            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg),
+        /// <summary>The bodies whose orbits window <paramref name="window"/>, whose arrival is turned by
+        /// <paramref name="psiDeg"/>, turns.</summary>
+        internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)
+            => new TurnedBodies(TargetBody, ArrivalMoon,
+                MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(LandingHold.ArrivalShiftSeconds(window), psiDeg),
                 ArrivalOuterMoon);
+
+        /// <summary>How much further window <paramref name="window"/>, whose arrival is turned by <paramref name="psiDeg"/>,
+        /// turns the way on from an orbit it waits in, and from when (<see cref="IMoonAim.WayOnExtraDegrees"/>).</summary>
+        internal double WayOnExtraDegreesAt(long window, double psiDeg, out double fromUT)
+        {
+            fromUT = double.NaN;
+            return MoonAim == null ? 0.0
+                : MoonAim.WayOnExtraDegrees(LandingHold.ArrivalShiftSeconds(window), psiDeg, out fromUT);
+        }
 
         /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at
         /// <paramref name="launchMoon"/> that moon, and the one it goes round itself.</summary>

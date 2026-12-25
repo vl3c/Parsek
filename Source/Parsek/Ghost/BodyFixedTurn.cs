@@ -63,6 +63,14 @@ namespace Parsek
             lonDeg = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, Seconds, body);
         }
 
+        /// <summary>The recorded place that <see cref="TurnPlace"/> draws at this one. Pure.</summary>
+        internal void TurnPlaceBack(ref double latDeg, ref double lonDeg, CelestialBody body)
+        {
+            lonDeg = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, -Seconds, body);
+            if (TryGetTilt(out TrajectoryMath.AxisTurn turn))
+                turn.Inverse().TurnPlace(ref latDeg, ref lonDeg);
+        }
+
         /// <summary>The world place of a recorded one, turned.</summary>
         internal Vector3d WorldPosition(CelestialBody body, double latDeg, double lonDeg, double altitude)
         {

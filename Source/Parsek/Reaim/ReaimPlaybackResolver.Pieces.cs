@@ -119,7 +119,7 @@ namespace Parsek.Reaim
 
             bool launch = set.Use == LaterPieceUse.Launch;
             // From a moon, what the piece flew round that moon turns by the same angle.
-            TurnedBodies turnBodies = launch ? plan.LaunchBodies(launchMoon) : plan.ArrivalBodiesAt(psi);
+            TurnedBodies turnBodies = launch ? plan.LaunchBodies(launchMoon) : plan.ArrivalBodiesAt(window, psi);
             if (!launch)
                 piece = AimedAtItsMoon(plan, piece, window, psi);
             string label = launch ? "launch piece" : "later piece";
@@ -169,10 +169,10 @@ namespace Parsek.Reaim
                     surface.Sections = surface.Sections ?? sections;
                 if (!ReferenceEquals(points, piece.Points))
                     surface.Points = surface.Points ?? points;
-                if (launch && plan.KeptLeg != null && plan.KeptLeg.Cuts.Count > 0)
+                if (launch && plan.ClockCuts != null && plan.ClockCuts.Count > 0)
                 {
                     List<TrackSection> flown = surface.Sections ?? piece.TrackSections;
-                    plan.KeptLeg.RunOnOverTheCuts(ref surface.Segments, ref flown);
+                    LeftBehindShips.RunOnOverTheCuts(plan.ClockCuts, ref surface.Segments, ref flown);
                     if (!ReferenceEquals(flown, piece.TrackSections))
                         surface.Sections = flown;
                 }

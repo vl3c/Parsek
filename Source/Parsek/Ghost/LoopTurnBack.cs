@@ -194,8 +194,8 @@ namespace Parsek
         public bool TurnsWithGround => PathTurn != null;
         /// <summary>How the replay's path turns at each body (<see cref="LoopTurnBackBodies.PathTurn"/>).</summary>
         public LoopPathTurn PathTurn;
-        /// <summary>The wait of the launch in its low orbit, which parts the two turns of a
-        /// <see cref="PathTurn"/>; the default for every other launch.</summary>
+        /// <summary>The launch, when it waits on the way or its <see cref="PathTurn"/> changes there; the default
+        /// for every other one.</summary>
         internal LoopPathTurn.Wait PathWait;
         /// <summary>True on a launch of a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>): its conics are drawn in
         /// space, turned with their part of the flight (<see cref="InSpace"/>), and never with the ground.</summary>
@@ -237,34 +237,45 @@ namespace Parsek
         }
 
         /// <summary>This placement for a line of the same launch flown at <paramref name="recordedUT"/>, seen while
-        /// the ship is somewhere else: the ship is late by its wait on what follows it, and not on what came
+        /// the ship is somewhere else: the ship is late by its waits on what follows them, and not on what came
         /// before. The placement itself for a launch that does not wait. Pure.</summary>
         internal LoopTurnBack For(double recordedUT)
         {
-            if (PathTurn == null || !(PathWait.Seconds > 0.0) || double.IsNaN(recordedUT))
+            if (double.IsNaN(recordedUT))
                 return this;
-            bool over = PathTurn.IsPastWait(recordedUT);
-            double flown = over ? PathWait.Seconds : 0.0;
+            if (PathTurn == null || PathWait.Launch == null)
+            {
+                LoopTurnBack leg = this;
+                leg.LaunchTurn = LaunchTurn?.At(recordedUT);
+                return leg;
+            }
+            double flown = PathWait.Launch.LateAt(recordedUT);
             LoopTurnBack line = this;
             line.ReplayOffsetSeconds += flown - PathWait.FlownSeconds;
-            // The wait is the knob's while it lasts, and for good on a ship that goes on alone beside it.
-            line.KnobShiftSeconds -= PathWait.IsOver && PathTurn.ChangesAtAWait ? 0.0 : PathWait.FlownSeconds;
+            line.KnobShiftSeconds = PathWait.Launch.KnobSeconds(PathTurn, recordedUT, line.ReplayOffsetSeconds);
             line.PathWait.FlownSeconds = flown;
-            line.PathWait.IsOver = over;
             line.DrawnUT = recordedUT;
             return line;
         }
 
+        // An orbit that begins where the launch changes is flown after the change.
+        private const double IntoOrbitSeconds = 1e-3;
+
+        /// <summary><see cref="For(double)"/> of an orbit, which is flown just after the instant it begins at: the
+        /// second piece of a coast that is flown longer turns with where it goes to. Pure.</summary>
+        internal LoopTurnBack For(in OrbitSegment segment)
+            => For(Math.Min(segment.startUT + IntoOrbitSeconds, 0.5 * (segment.startUT + segment.endUT)));
+
         /// <summary>A recorded orbit as the launch flies it at the drawn time: turned with its part of a tour, as
         /// recorded on every other placement. Pure.</summary>
         internal OrbitSegment InSpace(OrbitSegment recorded)
-            => ConicsTurned && LaunchTurn != null ? LaunchTurn.Whole.Turn(recorded) : recorded;
+            => ConicsTurned && LaunchTurn != null && !LaunchTurn.Stands ? LaunchTurn.Whole.Turn(recorded) : recorded;
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
 
-        /// <summary><paramref name="drawnUT"/> is asked for by a flight that waits in a low orbit: left out, all
-        /// of it reads as after the wait (<see cref="LoopPathTurn.From"/>).</summary>
+        /// <summary><paramref name="drawnUT"/> is asked for by a flight whose turn changes on the way: left out, all
+        /// of it reads as on the part at the moon (<see cref="LoopPathTurn.Between"/>).</summary>
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies, double drawnUT = double.NaN)
         {
             ReplayOffsetSeconds = replayOffsetSeconds;
@@ -279,6 +290,20 @@ namespace Parsek
         /// orbit. Pure.</summary>
         internal LoopPathTurn ConicTurn(in OrbitSegment segment)
             => PathTurn?.At(DrawnUT > segment.startUT && DrawnUT <= segment.endUT ? DrawnUT : segment.startUT) ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
+
+        /// <summary>
+        /// This placement for the orbits on both sides of a leg that begins at <paramref name="legStartUT"/>:
+        /// on a way down that turns with the ground the orbit before the leg (from
+        /// <paramref name="beforeStartUT"/>) turns too. The ship left that orbit where the wait ended, over
+        /// the place the leg was flown from, not where the recording left it. Pure.
+        /// </summary>
+        internal LoopTurnBack ForSeamsOf(double legStartUT, double beforeStartUT)
+        {
+            LoopTurnBack seams = this;
+            if (legStartUT >= ConicsTurnFromUT && beforeStartUT < ConicsTurnFromUT)
+                seams.ConicsTurnFromUT = beforeStartUT;
+            return seams;
+        }
 
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();
@@ -343,7 +368,8 @@ namespace Parsek
         // Only a sample turned back to its recorded place in space takes the window's turn: a body the
         // flight stood on has turned under it (LaunchSideTurn).
         private BodyFixedTurn WithLaunchSideTurn(double shift, LoopTurnBackBodies drawn, string bodyName)
-            => LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
+            => LaunchTurn != null && LaunchTurn.Stands ? 0.0
+                : LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
                 && drawn.IsOrbitOnly(bodyName)
                     ? new BodyFixedTurn(shift + LaunchTurn.ShiftSecondsFor(bodyName), LaunchTurn, DrawnUT, bodyName)
                     : shift;
@@ -375,13 +401,13 @@ namespace Parsek
         /// the clock stops: the ship's body-fixed samples are drawn <see cref="BodyFixedShiftFor"/> back
         /// from the ground's turn, an orbit the whole replay offset. None where the samples are drawn as
         /// they stood in space; one value for the whole wait, since shift and offset grow by the same
-        /// seconds. Pure.
+        /// seconds. None for an orbit that is where it is flown already. Pure.
         /// </summary>
-        internal BodyFixedTurn CirclingOrbitTurn(string bodyName)
+        internal BodyFixedTurn CirclingOrbitTurn(LoopCircling circling)
         {
-            if (!IsActive)
+            if (!IsActive || circling.InSpace)
                 return default(BodyFixedTurn);
-            BodyFixedTurn samples = BodyFixedShiftFor(bodyName);
+            BodyFixedTurn samples = BodyFixedShiftFor(circling.Orbit.bodyName);
             return samples.WithSeconds(samples.Seconds - ReplayOffsetSeconds);
         }
 

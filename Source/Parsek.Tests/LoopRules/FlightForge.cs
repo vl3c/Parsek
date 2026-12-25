@@ -26,7 +26,8 @@ namespace Parsek.Tests.LoopRules
             => new Stop { Kind = StopKind.Ground, Name = "Base", Body = body, Lat = lat, Lon = lon, WaitSeconds = 60.0, Altitude = 70.0 };
 
         /// <summary>An orbit the ship flies on the way, at least <paramref name="laps"/> laps of it. NaN tilt: the plane it
-        /// comes in on (from the ground: due east).</summary>
+        /// comes in on (from the ground: due east). A tilt is for an orbit it climbs into, or changes to from another one round
+        /// the same body.</summary>
         internal static Stop Orbit(string body, double altitude, double laps = 1.0, double inc = double.NaN, double ecc = 0.0)
             => new Stop { Kind = StopKind.Orbit, Body = body, Altitude = altitude, Laps = laps, IncDeg = inc, Ecc = ecc };
 
@@ -309,6 +310,7 @@ namespace Parsek.Tests.LoopRules
             {
                 case StopKind.Orbit:
                     ToOrbit(rp, s.Ecc);
+                    if (!double.IsNaN(s.IncDeg) && Math.Abs(s.IncDeg - TiltDeg) > 0.01) ToTilt(s.IncDeg);
                     least = now + s.Laps * conic.Period;
                     break;
                 case StopKind.Station when known == null: ToNewStation(s, rp); break;
@@ -351,6 +353,22 @@ namespace Parsek.Tests.LoopRules
                 t += 0.5 * conic.Period;
             }
             Burn(t, new ForgeConic { Mu = conic.Mu, Sma = rp / (1.0 - ecc) });
+        }
+
+        private double TiltDeg => Vector3d.Angle(conic.W, new Vector3d(0.0, 0.0, 1.0));
+
+        // Burns out of the plane of a round orbit where that one next crosses the equator.
+        private void ToTilt(double incDeg)
+        {
+            double lap = conic.Period, t = now + 60.0, step = lap / 720.0;
+            while (conic.Pos(t).z * conic.Pos(t + step).z > 0.0) t += step;
+            for (double half = 0.5 * step; half > 1e-6; half *= 0.5)
+                if (conic.Pos(t).z * conic.Pos(t + half).z > 0.0) t += half;
+            Coast(t);
+            conic.State(t, out Vector3d r, out Vector3d v);
+            Vector3d normal = ForgeSky.TiltedNormalThrough(r, incDeg, v.z > 0.0);
+            ForgeConic level = ForgeConic.Circle(conic.Mu, r.magnitude, r / r.magnitude, normal, t);
+            SetOrbit(level, (level.Vel(t) - v).magnitude);
         }
 
         /// <summary>The ship climbs or drops to the station's lowest point; the station is put where they meet.</summary>

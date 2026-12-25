@@ -1621,7 +1621,7 @@ namespace Parsek
                     5.0);
                 positioner.PositionFromOrbit(index, traj, state, loopUT);
             }
-            else
+            else if (parentAnchored || !TryPositionBesideLeftStation(index, traj, state, loopUT, suppressFx))
             {
                 positioner.PositionLoop(index, traj, state, loopUT, suppressFx);
             }
