@@ -1766,8 +1766,9 @@ namespace Parsek
             flightCamera.camPitch = pitch * Mathf.Deg2Rad;
             flightCamera.camHdg = heading * Mathf.Deg2Rad;
 
-            if (flightCamera.transform?.parent != null && state.cameraPivot != null)
-                flightCamera.transform.parent.position = state.cameraPivot.position;
+            Transform cameraParent = WatchCameraParent(flightCamera);
+            if (cameraParent != null && state.cameraPivot != null)
+                cameraParent.position = state.cameraPivot.position;
 
             if (!string.IsNullOrEmpty(logContext))
                 LogAppliedWatchCameraTransfer(
@@ -1927,6 +1928,9 @@ namespace Parsek
 
             ShowUnattendedFlightWarningIfNeeded();
             ReleaseShipHullCamera("watch-entry");
+            // A step to another ship in a far watch keeps it: the drone stays the active vessel.
+            if (!CameraDroneIdentity.Exists)
+                ReleaseCameraTools("watch-entry");
 
             // If already watching a different recording, exit first (switch case -- preserve camera state)
             bool switching = watchedRecordingIndex >= 0 && watchedRecordingIndex != index;
@@ -3195,6 +3199,7 @@ namespace Parsek
             var state = FindWatchedGhostState();
             if (state == null) return;
 
+            if (TryLeaveCameraTools()) return;
             if (TryStepMountedCamera(state)) return;
 
             WatchCameraMode nextMode = currentCameraMode == WatchCameraMode.Free
@@ -3850,8 +3855,9 @@ namespace Parsek
             ResumeModeEaseAfterTransfer(easeCarry);
             rollEase = rollCarry;
             RememberCurrentWatchCameraState();
-            if (FlightCamera.fetch?.transform?.parent != null && gs.cameraPivot != null)
-                FlightCamera.fetch.transform.parent.position = gs.cameraPivot.position;
+            Transform cameraParent = WatchCameraParent(FlightCamera.fetch);
+            if (cameraParent != null && gs.cameraPivot != null)
+                cameraParent.position = gs.cameraPivot.position;
             InputLockManager.SetControlLock(WatchModeLockMask, WatchModeLockId);
             ParsekLog.Verbose("CameraFollow",
                 $"InputLockManager control lock \"{WatchModeLockId}\" re-set after transfer");
@@ -4012,7 +4018,7 @@ namespace Parsek
 
             FlightCamera flightCamera = GetFlightCameraSafe();
             Transform cameraTransform = flightCamera != null ? flightCamera.transform : null;
-            Transform cameraParent = cameraTransform != null ? cameraTransform.parent : null;
+            Transform cameraParent = cameraTransform != null ? WatchCameraParent(flightCamera) : null;
             string cameraInfraReason = ClassifyWatchCameraInfrastructure(
                 flightCamera != null,
                 cameraTransform != null,
@@ -4857,7 +4863,7 @@ namespace Parsek
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private void PlaceOverlapCameraAnchor(string anchorName, Vector3 position, bool keepCameraPlace = false)
         {
-            Transform cameraParent = FlightCamera.fetch != null ? FlightCamera.fetch.transform.parent : null;
+            Transform cameraParent = WatchCameraParent(FlightCamera.fetch);
             if (keepCameraPlace && cameraParent != null)
                 position = cameraParent.position;
             // The new anchor takes the camera before the old one is destroyed, so the camera is
@@ -5030,6 +5036,8 @@ namespace Parsek
         private void LogWatchTargetMismatch(GhostPlaybackState state)
         {
             if (FlightCamera.fetch == null || state == null) return;
+            // Camera Tools clears stock's target while its camera stands still.
+            if (toolsOn) return;
 
             Transform expectedTarget = GetWatchTarget(state.cameraPivot) ?? state.ghost?.transform;
             Transform actualTarget = FlightCamera.fetch.Target;

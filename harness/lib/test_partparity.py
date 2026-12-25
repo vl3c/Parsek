@@ -1439,7 +1439,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
                 self.assertNotIn('"%s"' % word, rules)
         self.assertEqual(("alone", "stacked", "fgv"), pp.ORBIT_CONTEXTS)
         self.assertEqual(("alone", "stacked", "air", "fgv"), pp.KNOWN_CONTEXTS)
-        self.assertEqual(12, len(pp.FAMILIES))
+        self.assertEqual(13, len(pp.FAMILIES))
         self.assertIn("p8-heat", pp.STATE_EXCLUSION_REASONS)
         self.assertIn("p8-fx", pp.STATE_EXCLUSION_REASONS)
         self.assertTrue(set(pp.FX_FAMILIES) - {"light"} <= set(pp.FX_FAMILIES) - set(pp.FAMILIES))

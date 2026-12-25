@@ -58,6 +58,13 @@ namespace Parsek
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return;
             BindModPartStowedObjects(partNode, modelRoot, modelNode, cloneMap, persistentId, partName, deployable, row);
+            int holder = ModPartModulePoll.ClipHolder(
+                ModPartModulePoll.ModuleNames(prefab), FlightRecorder.StockPosesDeploy(prefab));
+            if (holder >= 0 && row.clips == null)
+            {
+                module = prefab.Modules[holder];
+                ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out row);
+            }
             if (!row.startMarked && row.clips == null) return;
 
             var materials = new HashSet<Material>(
@@ -95,7 +102,7 @@ namespace Parsek
                 info.onlyWhileDeployed = clip.onlyWhileDeployed;
                 info.limit = ModPartModulePoll.ResolveClipLimit(module, clip);
                 info.seconds = ResolveModPartClipSeconds(samples.seconds, clip.speedField, clip.speed, module);
-                info.returnSeconds = clip.returnSpeed > 0f ? samples.seconds / clip.returnSpeed : info.seconds;
+                info.returnSeconds = GhostPlaybackLogic.ModClipReturnSeconds(clip, samples.seconds, info.seconds);
                 info.deployDelay = clip.startsWithDeploy || deployable == null ? 0.0 : deployable.clipLengthSeconds;
                 info.writtenPosition = clip.kind == ModClipKind.Held ? double.NaN : 0.0;
                 clips.Add(info);
