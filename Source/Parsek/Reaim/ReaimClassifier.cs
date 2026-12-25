@@ -121,7 +121,7 @@ namespace Parsek.Reaim
 
         /// <summary>A stretch flown beside that station while the real one stands where the window needs it.</summary>
         internal bool IsBesideTheArrivalStation(TrackSection section)
-            => !ArrivalStationAsRecorded && (section.anchorVesselId == ArrivalStationPid
+            => ArrivalStationPid != 0 && !ArrivalStationAsRecorded && (section.anchorVesselId == ArrivalStationPid
                 || (section.anchorRecordingId != null && ArrivalStationRecordings.Contains(section.anchorRecordingId)));
 
         // What such an arrival turns about when that orbit is tilted: its normal; null for the target's pole.
