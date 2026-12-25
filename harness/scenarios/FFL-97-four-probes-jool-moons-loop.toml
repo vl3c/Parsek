@@ -2,11 +2,12 @@ schema = 1
 id = "FFL-97-four-probes-jool-moons-loop"
 tier = "operator"
 # =====================================================================================
-# A LOOPED FLIGHT WHOSE CARRIER LETS FOUR PROBES GO ROUND THE SUN, TO FOUR MOONS OF JOOL: EVERY EDGE THE RECORD COVERS, ON TWO
+# A LOOPED FLIGHT WHOSE CARRIER LETS FOUR PROBES GO ROUND THE SUN, TO FOUR MOONS OF JOOL: EVERY EDGE THE RECORD COVERS, ON THREE
 # LAUNCHES RUNNING.
-# AUTHORED 2026-12-25 on the fix of the todo below (branch `agent/project-thread-y77uz7`, 930a4597ea).
-# FIRST FLIGHT `2026-12-25_1648`, red on one pattern: every edge clean but the Pol probe's way out of Pol, on both launches
-# `verdict=unmeasured why=not-drawn-after-seam`. No jump: that way dips into Jool, so Parsek shows its line only cut to the
+# AUTHORED 2026-12-25 on the fix of the todo below (branch `agent/project-thread-y77uz7`, 930a4597ea);
+# launch times and the third launch from b5c8340065, which lets a probe go on wherever its moon sends it.
+# FIRST FLIGHT `2026-12-25_1648` (930a4597ea, two launches), red on one pattern: every edge clean but the Pol probe's way out of
+# Pol, on both launches `verdict=unmeasured why=not-drawn-after-seam`. No jump: that way dipped into Jool, so Parsek shows its line only cut to the
 # flown part, and stock had faded it out for a map looking at Kerbin (`lineRule=held-faded-out`). The map now looks at Jool there.
 #
 # TODO: LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS. Before the fix no launch method took this flight and every probe passed
@@ -20,7 +21,7 @@ tier = "operator"
 # record are those of a flight the owner flew. The preset `forged-carrier-four-probes-jool-moons` (`LoopRules/ForgedSave.cs`)
 # writes it into `pad-runway-pair` through the product's own writers.
 #
-# WHAT IT PROVES, on launch 0 and 1, the player on the pad:
+# WHAT IT PROVES, on launches 0 to 2 (3.3 Kerbin years apart), the player on the pad:
 #   1. no step at the edge of Kerbin (the carrier);
 #   2. no step where the probes for Laythe and Pol come to Jool;
 #   3. no step at both edges of Laythe, Vall, Pol and Bop, each read on that probe's own recording. Inside a moon's space the
@@ -35,13 +36,13 @@ tier = "operator"
 # lines the code writes, and prints the new stops when they move.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
-#   1 reuse: no recording has this shape; one boot, two launches.
-#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 44 stops.
+#   1 reuse: no recording has this shape; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 66 stops.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; 589 s on the first flight.
+#   7 windows: exact recording count.          8 tier: operator; 589 s for two launches.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "A made-up flight (preset forged-carrier-four-probes-jool-moons) whose carrier lets four probes go round the Sun, each to a close pass by another moon of Jool, looped for two launches running: every probe meets its own moon, with no step at any edge its record covers (todo LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)."
+description = "A made-up flight (preset forged-carrier-four-probes-jool-moons) whose carrier lets four probes go round the Sun, each to a close pass by another moon of Jool, looped for three launches running: every probe meets its own moon, with no step at any edge its record covers (todo LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)."
 instanceProfile = "stock-minimal"
 tags = ["FFL-97", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "several-ships", "kerbin", "sun", "jool", "laythe", "vall", "pol", "bop", "map-render", "reading-run"]
 
@@ -68,60 +69,60 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+240258}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+240486}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+240498}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0, Pol probe: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26528555}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26528567}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26528795}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26528807}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0, Vall probe: 60 s before the edge Jool to Vall, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26655865}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26655877}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26656105}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26656117}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0, Vall probe: 60 s before the edge Vall to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26656659}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26656671}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26656899}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26656911}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0, Laythe probe: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26727653}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26727665}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26727893}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26727905}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21425271}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21425283}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21425511}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21425523}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0, Vall probe: 60 s before the edge Jool to Vall, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21691947}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21691959}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21692187}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21692199}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0, Vall probe: 60 s before the edge Vall to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21692741}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21692753}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21692981}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21692993}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0, Pol probe: 60 s before the edge Sun to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21730027}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21730039}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21730267}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21730279}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0, Laythe probe: 60 s before the edge Jool to Laythe, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22636860}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22636872}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22637100}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22637112}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0, Laythe probe: 60 s before the edge Laythe to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22637765}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22637777}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22638005}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22638017}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0, Pol probe: 60 s before the edge Jool to Pol, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27662118}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27662130}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27662358}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27662370}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22863590}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22863602}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22863830}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22863842}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0, Pol probe: 60 s before the edge Pol to Jool, then 180 s after it.
-  # Its way on dips into Jool, and stock fades that line out for a map that looks at Kerbin: nothing to measure then.
+  # When its way on dips into Jool, stock fades that line out for a map that looks at Kerbin: nothing to measure then.
   { cmd = "MapCamera", args = { focus = "Jool", pitch = "90", heading = "0", distance = "400000000" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27662892}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27662904}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27663132}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27663144}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22864364}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22864376}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22864604}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22864616}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl97-launch0-pol-probe-past-pol" }, expect = "OK" },
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
-  # Launch 0, Laythe probe: 60 s before the edge Jool to Laythe, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27939241}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27939253}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27939481}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27939493}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0, Laythe probe: 60 s before the edge Laythe to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27940146}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27940158}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27940386}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27940398}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0, Bop probe: 60 s before the edge Jool to Bop, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+28024600}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+28024612}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+28024840}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+28024852}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23023240}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23023252}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23023480}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23023492}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0, Bop probe: 60 s before the edge Bop to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+28025166}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+28025178}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+28025406}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+28025418}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23023806}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23023818}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23024046}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23024058}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "74c4a379a626af66032f3af2b57a49d9" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1, carrier: 60 s before the edge Kerbin to Sun, then 180 s after it.
@@ -129,60 +130,121 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+240258}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+240486}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+240498}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 1, Vall probe: 60 s before the edge Jool to Vall, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22039021}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22039033}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22039261}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22039273}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 1, Vall probe: 60 s before the edge Vall to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22039815}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22039827}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22040055}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22040067}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Pol probe: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22169247}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22169259}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22169487}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22169499}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22577669}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22577681}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22577909}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22577921}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1, Vall probe: 60 s before the edge Jool to Vall, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22765335}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22765347}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22765575}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22765587}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1, Vall probe: 60 s before the edge Vall to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22766129}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22766141}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22766369}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22766381}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Laythe probe: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22217251}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22217263}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22217491}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22217503}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22960691}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22960703}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22960931}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22960943}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Pol probe: 60 s before the edge Jool to Pol, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23302810}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23302822}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23303050}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23303062}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23711231}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23711243}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23711471}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23711483}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Pol probe: 60 s before the edge Pol to Jool, then 180 s after it.
-  # Its way on dips into Jool, and stock fades that line out for a map that looks at Kerbin: nothing to measure then.
+  # When its way on dips into Jool, stock fades that line out for a map that looks at Kerbin: nothing to measure then.
   { cmd = "MapCamera", args = { focus = "Jool", pitch = "90", heading = "0", distance = "400000000" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23303584}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23303596}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23303824}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23303836}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23712006}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23712018}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23712246}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23712258}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl97-launch1-pol-probe-past-pol" }, expect = "OK" },
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
   # Launch 1, Laythe probe: 60 s before the edge Jool to Laythe, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23428839}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23428851}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23429079}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23429091}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24172279}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24172291}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24172519}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24172531}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Laythe probe: 60 s before the edge Laythe to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23429744}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23429756}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23429984}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23429996}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24173184}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24173196}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24173424}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24173436}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Bop probe: 60 s before the edge Jool to Bop, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23559030}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23559042}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23559270}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23559282}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24207913}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24207925}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24208153}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24208165}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Bop probe: 60 s before the edge Bop to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23559596}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23559608}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23559836}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23559848}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24208479}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24208491}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+24208719}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+24208731}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "74c4a379a626af66032f3af2b57a49d9" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2, carrier: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+240246}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+240258}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+240486}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+240498}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Vall probe: 60 s before the edge Jool to Vall, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22749691}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22749703}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22749931}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22749943}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Vall probe: 60 s before the edge Vall to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22750485}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22750497}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22750725}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22750737}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Laythe probe: 60 s before the edge Sun to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22931706}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22931718}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22931946}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+22931958}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Pol probe: 60 s before the edge Sun to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+23092342}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+23092354}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+23092582}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+23092594}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Bop probe: 60 s before the edge Jool to Bop, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24012579}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24012591}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24012819}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24012831}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Bop probe: 60 s before the edge Bop to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24013145}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24013157}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24013385}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24013397}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Laythe probe: 60 s before the edge Jool to Laythe, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24143294}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24143306}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24143534}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24143546}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Laythe probe: 60 s before the edge Laythe to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24144200}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24144212}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24144440}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24144452}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Pol probe: 60 s before the edge Jool to Pol, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24225905}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24225917}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24226145}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24226157}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2, Pol probe: 60 s before the edge Pol to Jool, then 180 s after it.
+  # When its way on dips into Jool, stock fades that line out for a map that looks at Kerbin: nothing to measure then.
+  { cmd = "MapCamera", args = { focus = "Jool", pitch = "90", heading = "0", distance = "400000000" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24226679}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24226691}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+24226919}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+24226931}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl97-launch2-pol-probe-past-pol" }, expect = "OK" },
+  { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -217,21 +279,25 @@ required = [
   "launch worked out: mission=\\S+ ship=2 launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",
   "launch worked out: mission=\\S+ ship=3 launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",
   "launch worked out: mission=\\S+ ship=4 launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",
+  "launch worked out: mission=\\S+ launch=2 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Jool ",
+  "launch worked out: mission=\\S+ ship=2 launch=2 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",
+  "launch worked out: mission=\\S+ ship=3 launch=2 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",
+  "launch worked out: mission=\\S+ ship=4 launch=2 at=[0-9.]+ plays=[0-9]+ clean=1 way=\\(parting\\)-Jool ",
   "seam-crossing pid=\\d+ recId=5f766a4c3912d90e4705502b2b16dd3e cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
-  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]0 from=Sun to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]0 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=0504d86061a6393a66efddac96c88dca cycle=[uo]0 from=Jool to=Vall verdict=clean ",
   "seam-crossing pid=\\d+ recId=0504d86061a6393a66efddac96c88dca cycle=[uo]0 from=Vall to=Jool verdict=clean ",
-  "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]0 from=Sun to=Jool verdict=clean ",
-  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]0 from=Jool to=Pol verdict=clean ",
-  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]0 from=Pol to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]0 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]0 from=Jool to=Laythe verdict=clean ",
   "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]0 from=Laythe to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]0 from=Jool to=Pol verdict=clean ",
+  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]0 from=Pol to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=f370726e680253940d13471e129e99f0 cycle=[uo]0 from=Jool to=Bop verdict=clean ",
   "seam-crossing pid=\\d+ recId=f370726e680253940d13471e129e99f0 cycle=[uo]0 from=Bop to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=5f766a4c3912d90e4705502b2b16dd3e cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]1 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=0504d86061a6393a66efddac96c88dca cycle=[uo]1 from=Jool to=Vall verdict=clean ",
   "seam-crossing pid=\\d+ recId=0504d86061a6393a66efddac96c88dca cycle=[uo]1 from=Vall to=Jool verdict=clean ",
-  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]1 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]1 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]1 from=Jool to=Pol verdict=clean ",
   "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]1 from=Pol to=Jool verdict=clean ",
@@ -239,6 +305,17 @@ required = [
   "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]1 from=Laythe to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=f370726e680253940d13471e129e99f0 cycle=[uo]1 from=Jool to=Bop verdict=clean ",
   "seam-crossing pid=\\d+ recId=f370726e680253940d13471e129e99f0 cycle=[uo]1 from=Bop to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=5f766a4c3912d90e4705502b2b16dd3e cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=0504d86061a6393a66efddac96c88dca cycle=[uo]2 from=Jool to=Vall verdict=clean ",
+  "seam-crossing pid=\\d+ recId=0504d86061a6393a66efddac96c88dca cycle=[uo]2 from=Vall to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]2 from=Sun to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]2 from=Sun to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=f370726e680253940d13471e129e99f0 cycle=[uo]2 from=Jool to=Bop verdict=clean ",
+  "seam-crossing pid=\\d+ recId=f370726e680253940d13471e129e99f0 cycle=[uo]2 from=Bop to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]2 from=Jool to=Laythe verdict=clean ",
+  "seam-crossing pid=\\d+ recId=1f910b91b46b370060c3d243721eb84c cycle=[uo]2 from=Laythe to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]2 from=Jool to=Pol verdict=clean ",
+  "seam-crossing pid=\\d+ recId=d96b49bf2bf3701c12b9eb99f85461e8 cycle=[uo]2 from=Pol to=Jool verdict=clean ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
