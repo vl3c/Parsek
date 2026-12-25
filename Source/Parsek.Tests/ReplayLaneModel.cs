@@ -96,6 +96,10 @@ namespace Parsek.Tests
         internal readonly List<ReplayLaneModel> FurtherShips = new List<ReplayLaneModel>();
         private readonly int ship;
 
+        /// <summary>The same save with <paramref name="unit"/> playing in it, on the rows published now.</summary>
+        /// <param name="number">Tells its census from those of the units beside it.</param>
+        internal ReplayLaneModel PlayedBy(int number, GhostPlaybackLogic.LoopUnit unit) => new ReplayLaneModel(this, number, unit);
+
         private ReplayLaneModel(ReplayLaneModel of, int ship, GhostPlaybackLogic.LoopUnit unit)
         {
             this.ship = ship;

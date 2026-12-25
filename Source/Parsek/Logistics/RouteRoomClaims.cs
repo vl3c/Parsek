@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Parsek.Logistics
 {
     /// <summary>A launch that did not leave: every stop it serves would be full, or the start station has too
-    /// little for it. Kept until the next launch is checked, so that no ship is drawn for this one.</summary>
+    /// little for it. Kept until its ship's next launch is checked, so that no ship is drawn for this one.</summary>
     internal struct HeldLaunch
     {
         internal double LaunchUT;
@@ -14,6 +14,9 @@ namespace Parsek.Logistics
         internal bool Counted;
         /// <summary>A later launch has been checked, so this one no longer says what the scenes draw.</summary>
         internal bool Passed;
+        /// <summary>No hold: the route pauses after a run that is on its way already, so this ship was not
+        /// sent. Its run is not counted.</summary>
+        internal bool NotSent;
     }
 
     /// <summary>

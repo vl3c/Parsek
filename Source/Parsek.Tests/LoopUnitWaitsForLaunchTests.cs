@@ -86,7 +86,7 @@ namespace Parsek.Tests
         {
             var built = Build(flies, waits);
             Assert.Equal(2, built.Count);
-            Assert.Null(MissionLoopUnitBuilder.WaitingOwners(built, new[] { flies, waits }));
+            Assert.Null(MissionLoopUnitBuilder.WaitingOwners(built, new[] { flies, waits }, 0.0));
             Assert.Same(built, Publish(built, null, flies, waits));
             Assert.Same(built, built.LiveAt(Now, null));
             Assert.Same(built, built.LeavingOut(new List<int>()));

@@ -20,15 +20,6 @@ namespace Parsek.Logistics
         /// of game time, and a ship is drawn from its first moment.</summary>
         internal const double LaunchLookAheadSeconds = 2.0;
 
-        // How far a held launch may have moved when its first dock passes (a clock change on the way),
-        // and the share of the run length that caps it on a short run.
-        private const double HeldLaunchMatchSeconds = 60.0;
-        private const double HeldLaunchMatchSpanShare = 0.25;
-
-        /// <summary>The id of the run the route dispatches next, or has under way.</summary>
-        internal static string NextCycleId(Route route) =>
-            "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
-
         /// <summary>The run whose own reservations do not count against the check being made: none for a
         /// launch, whose route may have an earlier run under way that still has to load.</summary>
         internal static string RunIdOfCheck(Route route) => route.JudgesLaunch ? "launching" : NextCycleId(route);
@@ -81,8 +72,16 @@ namespace Parsek.Logistics
             {
                 HeldLaunch h = entry;
                 h.Passed = newestUT > h.LaunchUT + tolerance;
-                if (h.LaunchUT <= ut && TryFindCycle(unit, h.LaunchUT, tolerance, out long cycle)
-                    && (h.Counted ? !h.Passed : FirstStopAhead(route, unit, cycle) >= 0))
+                if (!(h.LaunchUT <= ut) || !TryFindCycle(unit, h.LaunchUT, tolerance, out long cycle))
+                    continue;
+                bool ahead = !h.Counted && FirstStopAhead(route, unit, cycle) >= 0;
+                if (unit.Ships != null)
+                {
+                    // Not drawn until its ship's next launch, wherever the cursors are.
+                    h.Counted = !ahead;
+                    ahead |= !(unit.Launches.LaunchUT(cycle + unit.Ships.Count) <= ut);
+                }
+                if (ahead || (h.Counted && !h.Passed))
                     kept.Add(h);
             }
             if (kept.Count > 0)
@@ -139,11 +138,18 @@ namespace Parsek.Logistics
                 // Nothing has left yet. The first launch need not be number 0: a list that goes on after a
                 // break keeps its numbers, and the ones before its first have no time.
                 newest = Math.Max(0L, NewestLaunchAt(run.Unit, upToUT));
-                while (newest > 0L && run.Unit.Launches.LaunchUT(newest - 1L) >= after)
-                    newest--;
+                for (long before = newest - 1L; before >= 0L; before--)
+                {
+                    if (!RouteLoopClock.HasShip(run.Unit, before))
+                        continue;
+                    if (!(run.Unit.Launches.LaunchUT(before) >= after))
+                        break;
+                    newest = before;
+                }
             }
-            // The launch after the newest one may have left early, so it is passed too; two more are enough.
-            for (cycle = newest; cycle <= newest + 3L; cycle++)
+            // The launch after the newest one may have left early, so it is passed too; two more are enough,
+            // and as many as there are ships where some numbers have none yet.
+            for (cycle = newest; cycle <= newest + 3L + (run.Unit.Ships?.Count ?? 0); cycle++)
             {
                 launchUT = run.Unit.Launches.LaunchUT(cycle);
                 if (launchUT >= after)
@@ -206,10 +212,20 @@ namespace Parsek.Logistics
             double launchUT = run.LaunchUT;
             route.LaunchesCheckedUT = launchUT;
             route.NextLaunchUT = double.NaN;
-            bool lastWasHeld = route.HeldLaunches != null;
-            PassHeldLaunches(route);
+            bool lastWasHeld = route.HeldLaunches != null
+                && (run.Unit.Ships == null || !route.HeldLaunches[route.HeldLaunches.Count - 1].Passed);
+            PassHeldLaunches(run, cycle);
             if (!IsStillToFly(run, cycle))
                 return;
+            ForgetHeldLaunch(run, launchUT);
+            if (KeepsForTheLastRun(run, cycle, launchUT))
+            {
+                HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, NotSent = true });
+                ParsekLog.Info(Tag, $"LaunchCheck: route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} not sent: " +
+                    $"the route pauses after a run on its way launchUT={launchUT.ToString("R", IC)} " +
+                    $"at ut={currentUT.ToString("R", IC)}");
+                return;
+            }
 
             RouteDispatchEvaluator.EligibilityResult hold = JudgeLaunch(run, cycle, launchUT, env, out int ships);
             string about = $"LaunchCheck: route {ShortIdForLog(route)} loopCycle={cycle.ToString(IC)} ";
@@ -250,9 +266,56 @@ namespace Parsek.Logistics
                 }
                 return;
             }
-            (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(
-                new HeldLaunch { LaunchUT = launchUT, Hold = hold });
+            HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, Hold = hold });
             route.RecordHold(told.Kind, told.Reason, told.Shortfall, currentUT);
+        }
+
+        // A launch held before that has moved past the clock since is checked again: the new answer stands.
+        private static void ForgetHeldLaunch(LoopRouteRun run, double launchUT)
+        {
+            List<HeldLaunch> held = run.Route.HeldLaunches;
+            double tolerance = HeldLaunchTolerance(run.Unit);
+            if (held?.RemoveAll(h => !h.Counted && Math.Abs(h.LaunchUT - launchUT) <= tolerance) > 0 && held.Count == 0)
+                run.Route.HeldLaunches = null;
+        }
+
+        private static void HoldLaunch(Route route, HeldLaunch held) =>
+            (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(held);
+
+        // "Send once" and a pause after this run end with the first ship to dock, so with one on its way no
+        // further one leaves.
+        private static bool KeepsForTheLastRun(LoopRouteRun run, long cycle, double launchUT)
+        {
+            if (run.Unit.Ships == null || !run.Route.PauseAfterCurrentCycle)
+                return false;
+            var own = new List<ShipInTheAir>();
+            AddShipsInTheAir(run, cycle, launchUT, own);
+            return own.Count > 0;
+        }
+
+        /// <summary>
+        /// False for a run that brings nothing and is not counted: its number has no ship
+        /// (<see cref="RouteLoopClock.HasShip"/>), or its ship was not sent (<see cref="HeldLaunch.NotSent"/>).
+        /// </summary>
+        private static bool FliesLaunch(LoopRouteRun run, long cycle, double runUT)
+        {
+            bool ship = RouteLoopClock.HasShip(run.Unit, cycle);
+            if (ship)
+            {
+                List<HeldLaunch> held = run.Route.HeldLaunches;
+                double launchUT = run.Unit.Launches.LaunchUT(cycle);
+                double tolerance = HeldLaunchTolerance(run.Unit);
+                int index = held?.FindIndex(h => h.NotSent && Math.Abs(h.LaunchUT - launchUT) <= tolerance) ?? -1;
+                if (index < 0)
+                    return true;
+                HeldLaunch notSent = held[index];
+                notSent.Counted = true;
+                held[index] = notSent;
+            }
+            ParsekLog.VerboseRateLimited(Tag, "no-ship-" + run.Route.Id,
+                $"LoopRoute: route {ShortIdForLog(run.Route)} loopCycle={cycle.ToString(IC)} brings nothing: " +
+                (ship ? "its ship was not sent" : "no ship flies it") + $", runUT={runUT.ToString("R", IC)}", 5.0);
+            return false;
         }
 
         /// <summary>What a held launch shows as its reason: its own, unless the run has one that is told before
@@ -269,13 +332,16 @@ namespace Parsek.Logistics
         }
 
         // The next launch is being checked: the held ones before it are not the newest any more, and those
-        // whose dock has passed are done.
-        private static void PassHeldLaunches(Route route)
+        // whose dock has passed are done, with several ships under way once their own ship launches again.
+        private static void PassHeldLaunches(LoopRouteRun run, long cycle)
         {
+            Route route = run.Route;
             List<HeldLaunch> held = route.HeldLaunches;
             if (held == null)
                 return;
-            held.RemoveAll(h => h.Counted);
+            double doneUT = run.Unit.Ships == null ? double.PositiveInfinity
+                : run.Unit.Launches.LaunchUT(cycle - run.Unit.Ships.Count) + HeldLaunchTolerance(run.Unit);
+            held.RemoveAll(h => h.Counted && h.LaunchUT <= doneUT);
             for (int i = 0; i < held.Count; i++)
             {
                 HeldLaunch h = held[i];
@@ -346,8 +412,8 @@ namespace Parsek.Logistics
                 return;
             try
             {
-                route.NextLaunchHeld = IsStillToFly(run, cycle)
-                    && !JudgeLaunch(run, cycle, launchUT, env, out _).Eligible;
+                route.NextLaunchHeld = IsStillToFly(run, cycle) && (KeepsForTheLastRun(run, cycle, launchUT)
+                    || !JudgeLaunch(run, cycle, launchUT, env, out _).Eligible);
                 route.NextLaunchUT = launchUT;
             }
             catch (Exception ex)
@@ -379,7 +445,7 @@ namespace Parsek.Logistics
                 hold = taken.Hold;
                 run.LaterShipLeft = held[held.Count - 1].Passed;
                 taken.Counted = true;
-                if (taken.Passed)
+                if (taken.Passed && run.Unit.Ships == null)
                     held.RemoveAt(index);
                 else
                     held[index] = taken;
@@ -404,7 +470,7 @@ namespace Parsek.Logistics
         }
 
         private static double HeldLaunchTolerance(GhostPlaybackLogic.LoopUnit unit) =>
-            Math.Min(HeldLaunchMatchSeconds, HeldLaunchMatchSpanShare * (unit.SpanEndUT - unit.SpanStartUT));
+            MissionLoopUnitBuilder.HeldLaunchTolerance(unit);
 
         private static bool IsHeldLaunch(Route route, in GhostPlaybackLogic.LoopUnit unit, double launchUT)
         {
@@ -416,14 +482,50 @@ namespace Parsek.Logistics
         // False for a run the cursors have passed and for one "every Nth window" flies empty.
         private static bool IsStillToFly(LoopRouteRun run, long cycle)
         {
-            return FirstStopAhead(run, cycle) >= 0
-                && (run.NResidual <= 1 || run.Route.WindowAnchorCycleIndex < 0
-                    || RouteLoopClock.IsDeliverableWindow(cycle, run.Route.WindowAnchorCycleIndex, run.NResidual));
+            if (FirstStopAhead(run, cycle) < 0)
+                return false;
+            // A run between its stops was counted when it began, whatever the interval has become.
+            if (run.NResidual <= 1 || IndexOfOpenRun(run.Route, cycle) >= 0)
+                return true;
+            long anchor = run.Route.WindowAnchorCycleIndex >= 0
+                ? run.Route.WindowAnchorCycleIndex : AnchorToCome(run.Route, run.Unit);
+            return anchor < 0 || RouteLoopClock.IsDeliverableWindow(cycle, anchor, run.NResidual);
+        }
+
+        // With no window counted yet, the next run to dock starts the count of "every Nth window"
+        // (FlySingleStopWindow, FlyMultiStopWindow): the first number ahead that a ship flies and that was sent.
+        // A flight with one ship has no second one in the air before that dock.
+        private static long AnchorToCome(Route route, in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (unit.Ships == null || route.Stops == null || route.Stops.Count == 0)
+                return -1L;
+            long cycle = route.LastObservedLoopCycleIndex;
+            if (route.Stops.Count > 1)
+            {
+                int first = FirstStopInSpan(route, unit);
+                if (first < 0)
+                    return -1L;
+                cycle = route.Stops[first].LastFiredCycleIndex;
+            }
+            cycle = Math.Max(cycle, -1L) + 1L;
+            long last = cycle + unit.Ships.Count + (route.HeldLaunches?.Count ?? 0);
+            double tolerance = HeldLaunchTolerance(unit);
+            for (; cycle <= last; cycle++)
+            {
+                if (!RouteLoopClock.HasShip(unit, cycle))
+                    continue;
+                double launchUT = unit.Launches.LaunchUT(cycle);
+                if (route.HeldLaunches == null
+                    || !route.HeldLaunches.Exists(h => h.NotSent && Math.Abs(h.LaunchUT - launchUT) <= tolerance))
+                    return cycle;
+            }
+            return -1L;
         }
 
         private static int FirstStopAhead(LoopRouteRun run, long cycle) => FirstStopAhead(run.Route, run.Unit, cycle);
 
-        // The first stop, in dock order, that cycle has not fired yet; -1 when it is done.
+        // The first stop, in dock order, that cycle has not fired yet; -1 when it is done, or did not begin at
+        // the first stop when it passed there.
         private static int FirstStopAhead(Route route, in GhostPlaybackLogic.LoopUnit unit, long cycle)
         {
             if (route.Stops == null || route.Stops.Count == 0)
@@ -436,7 +538,7 @@ namespace Parsek.Logistics
                     && RouteLoopClock.IsDockUTInSpan(unit, route.Stops[i].RecordedDockUT)
                     && (first < 0 || route.Stops[i].RecordedDockUT < route.Stops[first].RecordedDockUT))
                     first = i;
-            return first;
+            return first == FirstStopInSpan(route, unit) || IndexOfOpenRun(route, cycle) >= 0 ? first : -1;
         }
 
         /// <summary>One ship that has left and has a dock ahead of it. Each run of a route is one, so
@@ -448,7 +550,9 @@ namespace Parsek.Logistics
             internal double LaunchUT;
             internal int FirstStop;
             /// <summary>Its first cargo has moved: its rows say what is aboard, and it is never held.</summary>
-            internal bool Dispatched;
+            internal bool Dispatched => CycleId != null;
+            /// <summary>The id of its rows; null before it has any.</summary>
+            internal string CycleId;
             /// <summary>Launch plus the recorded way to that stop: what orders the ships, no more.</summary>
             internal double NextDockUT;
         }
@@ -479,12 +583,14 @@ namespace Parsek.Logistics
             long newest = NewestLaunchAt(run.Unit, leftBy);
             if (newest < 0)
                 return;
-            long underWay = IsLoopCycleUnderWay(route) ? HighestFiredCycle(route) : -1L;
+            // An armed pause lets the runs under way be the last, or else the next one.
+            bool openOnly = route.PauseAfterCurrentCycle && HasOpenRuns(route);
             for (long cycle = Math.Max(0L, newest - MaxShipsInTheAirPerRoute + 1); cycle <= newest + 1; cycle++)
             {
                 int stop = FirstStopAhead(run, cycle);
                 double launchUT = run.Unit.Launches.LaunchUT(cycle);
-                if (stop < 0 || !(launchUT <= leftBy + LaunchToleranceSeconds)
+                int open = IndexOfOpenRun(route, cycle);
+                if (stop < 0 || (openOnly && open < 0) || !(launchUT <= leftBy + LaunchToleranceSeconds)
                     || run.Unit.Launches.EndUT(cycle) < ut - 1.0)
                     continue;
                 if (cycle != withoutCycle && IsStillToFly(run, cycle) && !IsHeldLaunch(route, run.Unit, launchUT))
@@ -494,11 +600,10 @@ namespace Parsek.Logistics
                         Cycle = cycle,
                         LaunchUT = launchUT,
                         FirstStop = stop,
-                        Dispatched = cycle == underWay,
+                        CycleId = open < 0 ? null : route.OpenRuns[open].CycleId,
                         NextDockUT = launchUT + route.Stops[stop].RecordedDockUT - run.Unit.SpanStartUT,
                     });
-                // An armed pause, and a reset that waits for the run under way, let this run be the last.
-                if (route.PauseAfterCurrentCycle || route.CursorSeedPending)
+                if (route.PauseAfterCurrentCycle && !openOnly)
                     break;
             }
         }
@@ -553,9 +658,8 @@ namespace Parsek.Logistics
             ShipInTheAir ship, IRouteRuntimeEnvironment env, RouteRoomClaims claims)
         {
             Route route = ship.Run.Route;
-            string cycleId = NextCycleId(route);
             RouteRunCargo cargo = ship.Dispatched
-                ? RouteRunCargo.FromRows(route, cycleId, RouteEventLog.RowsForCycle(route.Id, cycleId))
+                ? RouteRunCargo.FromRows(route, ship.CycleId, RouteEventLog.RowsForCycle(route.Id, ship.CycleId))
                 : RouteRunCargo.NewRun(route);
             return RouteRunRoomReader.Forecast(
                 route, cargo, ship.Dispatched ? ship.FirstStop : 0, env, "under-way", claims);

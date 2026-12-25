@@ -876,7 +876,7 @@ namespace Parsek.MapRender
                 return;
             // A unit whose ship did not leave is drawn by no scene: the manifest holds neither its plan
             // nor its clock until a launch leaves.
-            List<int> waitingOwners = MissionLoopUnitBuilder.WaitingOwners(units, missions);
+            List<int> waitingOwners = MissionLoopUnitBuilder.WaitingOwners(units, missions, nowUT);
             if (waitingOwners != null)
             {
                 units = units.LeavingOut(waitingOwners);

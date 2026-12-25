@@ -82,7 +82,7 @@ namespace Parsek
             if (isLoop && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
             {
                 // The window before its own next one is another ship's of the same flight.
-                bool ok = WindowsPerLaunch(mission, unit) > 1
+                bool ok = WindowsPerLaunch(unit) > 1
                     ? BuildOnce(finishing, out unit, out memberArray) : Build(finishing, out unit, out memberArray);
                 if (!ok)
                     return false;
@@ -115,7 +115,7 @@ namespace Parsek
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
             if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
-                || (mission.HasEarlierClock && IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)))
+                || IsSavedClock(mission, unit))
                 return true;
             if (!BuildUnseen(UnitTiming.Earlier(), out GhostPlaybackLogic.LoopUnit earlier))
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
@@ -246,7 +246,7 @@ namespace Parsek
         private static double FromItsNextOwnWindow(
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, double launchUT, double overUT)
         {
-            int windows = WindowsPerLaunch(mission, unit);
+            int windows = WindowsPerLaunch(unit);
             if (windows <= 1 || double.IsNaN(launchUT))
                 return overUT;
             double window = unit.CadenceSeconds / windows;
@@ -411,6 +411,8 @@ namespace Parsek
         // its signature byte-identical.
         private static void AppendTimingStart(StringBuilder sb, Mission m)
         {
+            if (!double.IsNaN(m.RouteShipsFromUT))
+                sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
                 return;
             var ic = CultureInfo.InvariantCulture;
