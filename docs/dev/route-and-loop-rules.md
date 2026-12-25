@@ -237,7 +237,10 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   loops and trips from one planet to another overlap at all.
 - **G7. The flight time stays near the recorded one** (decided 12-24 11:04). Of each window the cheapest path is taken that takes within 20% of the flown time.
   It may cost as much more than the cheapest path of its window as the recorded flight did, and always 10% of the trip; when it would cost
-  more, the path nearest to the flown time that stays within that. On top of that a ship that lands comes up to one
+  more, the path nearest to the flown time that stays within that. Where no path of the window stays within that, it is the cheapest within 20% of the flown time again:
+  a price that cannot be kept is no reason to leave the flown time too (a long trip that starts again soon after it ends has only days to leave in; follows from the rule, 12-24).
+  Such a window can cost clearly more than a path that is further off the flown time would (up to about half more, 2,900 m/s in place of 2,000 in a tight case from Dres to Eeloo).
+  Only where none of those can be flown at all may the time be further off. On top of that a ship that lands comes up to one
   day of the target later, so that its place is under it, and one that goes on to a moon up to one lap of the moon later. So a flight that was fast on purpose stays fast, and a normal one flies the cheapest path or one close to it.
   Where the cheapest of these paths comes in on a side the recorded way in cannot be turned to, the ship takes the cheapest that comes in on
   the right one, within the same time and price (a flight from a small tilted planet to Kerbin; the stock planets hardly need it).

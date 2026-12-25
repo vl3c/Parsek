@@ -13,7 +13,8 @@ namespace Parsek.Reaim
         NearTheRecordedTime = 1,
         /// <summary>That one is too dear: the path nearest to the recorded flight time that is not.</summary>
         NearestAffordable = 2,
-        /// <summary>The window has no room for an affordable one: the cheapest there is room for.</summary>
+        /// <summary>The window has no room for an affordable one: the cheapest there is room for, within a fifth of
+        /// the recorded flight time where one of those can be flown at all.</summary>
         CheapestInRoom = 3,
     }
 
@@ -226,17 +227,19 @@ namespace Parsek.Reaim
             int longest = Steps(Terms.MaxLaterSeconds, timeStep);
             var room = new Search(this, nominal, Terms.RecordedFlightSeconds, Terms.StepSeconds, timeStep, true, side);
 
-            Point best = room.Cheapest(-mostEarlier, mostLater, -near, Math.Min(near, longest));
+            Point nearTime = room.Cheapest(-mostEarlier, mostLater, -near, Math.Min(near, longest));
             path.Kind = WindowPathKind.NearTheRecordedTime;
-            path.Cheapest = Math.Min(path.Cheapest, best.Cost); // two searches of whole steps meet within a percent or two
-            if (best.Cost <= path.Allowed)
-                return best;
-            best = NearestAffordable(room, mostEarlier, mostLater, near, longest, path.Allowed);
+            path.Cheapest = Math.Min(path.Cheapest, nearTime.Cost); // two searches of whole steps meet within a percent or two
+            if (nearTime.Cost <= path.Allowed)
+                return nearTime;
+            Point best = NearestAffordable(room, mostEarlier, mostLater, near, longest, path.Allowed);
             path.Kind = WindowPathKind.NearestAffordable;
             if (!double.IsPositiveInfinity(best.Cost))
                 return best;
+            // No path keeps to the price, so none is worth leaving the flown time for.
             path.Kind = WindowPathKind.CheapestInRoom;
-            return room.Cheapest(-mostEarlier, mostLater, -TimeStepsPerFlight / 2, longest);
+            return !double.IsPositiveInfinity(nearTime.Cost) ? nearTime
+                : room.Cheapest(-mostEarlier, mostLater, -TimeStepsPerFlight / 2, longest);
         }
 
         private double CostOf(in Point point, double nominal, ArrivalSide side)
