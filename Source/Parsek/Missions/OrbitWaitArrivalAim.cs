@@ -281,6 +281,7 @@ namespace Parsek
             // Whole laps, after which the ship is back at its place.
             if (gained < 1.0)
                 lap *= Math.Max(1.0, Math.Floor(0.5 * moon.LapSeconds / gained / lap));
+            double over = double.PositiveInfinity;
             for (long laps = 0; laps * lap < LongestWaitSeconds && !found.InReach; laps++)
             {
                 if (!TryWaitAfter(laps * lap, arrivalShiftSeconds, pathDeg, out double seconds, out double furtherDeg)
@@ -291,7 +292,10 @@ namespace Parsek
                 double farDeg = pathDeg + furtherDeg, moonShift = MeetsAPlace ? arrivalShiftSeconds + seconds : arrivalShiftSeconds;
                 IMoonWindowAim atMoon = moon.InWindow(moonShift);
                 bool inReach = atMoon.Meets(farDeg);
-                if ((!inReach && (found.Found || !atMoon.Reaches(farDeg)))
+                // Where none is in reach the first one flies its burn all the same; with a place to meet too there are many to
+                // choose from, and the least burn is taken.
+                double cost = !inReach && MeetsAPlace ? (atMoon as MoonArrivalCoasts)?.OverTheLimit(farDeg) ?? double.PositiveInfinity : 0.0;
+                if ((!inReach && ((found.Found && !(cost < over)) || !atMoon.Reaches(farDeg)))
                     || !orbit.TryMake(seconds, furtherDeg * Degree, out LadderCircling circling))
                     continue;
                 OrbitSegment circle = circling.Orbit;
@@ -299,6 +303,7 @@ namespace Parsek
                 circle.endUT = orbit.LeaveUT;
                 found.Found = true;
                 found.InReach = inReach;
+                over = cost;
                 found.WaitSeconds = seconds;
                 if (MeetsAPlace)
                     found.MoonShiftSeconds = moonShift;
