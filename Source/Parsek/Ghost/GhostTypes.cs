@@ -1377,6 +1377,10 @@ namespace Parsek
         // True while an isolation frame keeps the sheath off; the next drive that does not
         // isolate offers it again.
         public bool fireHiddenForIsolation;
+        // Firefly's entry strength before the planet's multiplier, smoothed (GhostFireflyFx).
+        public float fireflyStrength;
+        // Counts the times this ghost started its flight over: smoke of the last run is dropped.
+        public int fireRestarts;
     }
 
     /// <summary>
