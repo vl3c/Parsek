@@ -19,7 +19,7 @@ namespace Parsek
     /// (<see cref="AtArrival"/>): nothing waits for the target to spin there, so a recorded ground-fixed sample drawn at its recorded
     /// place in space has to take the turn its orbits took.</para>
     /// </summary>
-    internal sealed class LaunchSideTurn
+    internal sealed class LaunchSideTurn : ITiltedTurn
     {
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
@@ -34,7 +34,7 @@ namespace Parsek
 
         internal double Degrees { get; }
         /// <summary>The turn of a tour's part in the frame stored elements live in; none on any other turn.</summary>
-        internal TrajectoryMath.AxisTurn Whole { get; }
+        public TrajectoryMath.AxisTurn Whole { get; }
         /// <summary>The recorded instant the turn begins: the arrival at the target on a turn made
         /// <see cref="AtArrival"/>, else the start of the flight.</summary>
         internal double StartUT { get; private set; } = double.NegativeInfinity;
@@ -157,11 +157,11 @@ namespace Parsek
 
         /// <summary>True when the turn is a rotation (about the moon's tilted orbit normal, or any one of a tour's), not a
         /// number of seconds of spin.</summary>
-        internal bool Tilts => axis != null || groundAngleDeg != null;
+        public bool Tilts => axis != null || groundAngleDeg != null;
 
         /// <summary>The turn of a sample on <paramref name="bodyName"/> in that body's own frame as it stands
         /// at <paramref name="ut"/>; false on any other body and on a turn about the pole. Pure.</summary>
-        internal bool TiltOf(string bodyName, double ut, out TrajectoryMath.AxisTurn turn)
+        public bool TiltOf(string bodyName, double ut, out TrajectoryMath.AxisTurn turn)
         {
             turn = default(TrajectoryMath.AxisTurn);
             if (groundAngleDeg != null)

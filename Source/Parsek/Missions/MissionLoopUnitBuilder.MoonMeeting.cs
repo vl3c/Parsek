@@ -76,6 +76,7 @@ namespace Parsek
             StationOverhead passes = null;
             if (met != null && !several && (passes = PassesAtTheMoon(request, met, moon, moonName, geometry, out reason)) == null)
                 return null;
+            TurnIntoTheStationsOrbit(request, trip, pieces, geometry, from, back, met, ref moon, ref outWay, ref homeWay, ref passes);
             // The station it docks with: the one round the moon, unless the flight only starts there.
             // One it docks with on the way there comes before both.
             StationEnd first = from != null && !from.IsStart ? from : back != null && (met == null || met.IsStart) ? back : met;
@@ -97,6 +98,34 @@ namespace Parsek
             // The part of a tour at the start station's moon turns with that station: it is drawn beside it as it stands.
             meeting.StartStation = several ? null : stations.Find(e => e.IsStart)?.Timing;
             return meeting;
+        }
+
+        // A station on a tilted orbit is off the turned path on most of its laps: the part of the flight there is turned into
+        // its orbit then, and the coasts are aimed at that. The ground of a moon cannot be turned so. What was read stays
+        // where that is not needed or does not work.
+        private static void TurnIntoTheStationsOrbit(
+            in LaunchPlanRequest request, in MoonTrip trip, List<MoonTrip.Piece> pieces, IStationGeometrySource geometry,
+            StationEnd from, StationEnd back, StationEnd met, ref MoonTurn moon, ref MoonWay outWay, ref MoonWay homeWay, ref StationOverhead passes)
+        {
+            if (passes == null || trip.TouchesMoon || !passes.TryAllowTurnIntoOrbit())
+                return;
+            MoonTurn into = TurnBothWays(
+                request, trip, pieces, geometry, from, back, met, null, out MoonWay outInto, out MoonWay homeInto, out _, out string stays, passes.TiltAt);
+            StationOverhead there = into == null ? null : PassesAtTheMoon(request, met, into, trip.MoonName, geometry, out stays);
+            bool turns = there != null && there.TryAllowTurnIntoOrbit();
+            if (turns)
+            {
+                moon = into;
+                outWay = outInto;
+                homeWay = homeInto;
+                passes = there;
+            }
+            else
+                passes = PassesAtTheMoon(request, met, moon, trip.MoonName, geometry, out _);
+            if (!SuppressLogging)
+                ParsekLog.VerboseRateLimited("Mission", "moon-tilt|" + request.Mission.Id,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' the part at {trip.MoonName} is " + (turns
+                        ? "turned into the orbit of the station there" : "turned about the pole alone: " + stays) + $" [{passes}]", 60.0);
         }
 
         // The station the flight goes on to from the one it docks with first, when it does not come back to its start.
@@ -144,7 +173,8 @@ namespace Parsek
         // round it, or its ground. Null with the reason when one of them cannot be flown.
         private static MoonTurn TurnBothWays(
             in LaunchPlanRequest request, in MoonTrip trip, List<MoonTrip.Piece> pieces, IStationGeometrySource geometry,
-            StationEnd from, StationEnd back, StationEnd met, IReadOnlyList<MoonTour.StationStop> stops, out MoonWay outWay, out MoonWay homeWay, out string refusal, out string reason)
+            StationEnd from, StationEnd back, StationEnd met, IReadOnlyList<MoonTour.StationStop> stops, out MoonWay outWay, out MoonWay homeWay, out string refusal, out string reason,
+            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null)
         {
             outWay = homeWay = null;
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
@@ -191,8 +221,8 @@ namespace Parsek
                 reason = "no low orbit was flown at the planet";
                 return null;
             }
-            MoonBends.Ways? aimed = ways.OutStretches || ways.HomeStretches ? ways : (MoonBends.Ways?)null;
-            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed);
+            MoonBends.Ways? aimed = ways.OutStretches || ways.HomeStretches || tilt != null ? ways : (MoonBends.Ways?)null;
+            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops, aimed, tilt);
             // The moon's ground turns by itself: before its station or after it the ship waits for that ground in the low
             // orbit it flew there, so the way there and back asks for the moon alone.
             LowOrbitWait upOrbit = null, downOrbit = null;

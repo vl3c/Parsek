@@ -116,13 +116,16 @@ namespace Parsek
         /// edge, on a path turned by <paramref name="pathTurnRadians"/> whose part at the moon is turned by
         /// <paramref name="moonSideTurnRadians"/>. False when there is none, or when it would dip lower over
         /// the planet than the recorded one, within <see cref="ClearRadius"/> of it. <paramref name="way"/> is how
-        /// the coast itself and the planet's side of it differ from that.
+        /// the coast itself and the planet's side of it differ from that, <paramref name="tilt"/> how the part at the moon
+        /// is turned besides, before all of that (<see cref="StationOverhead.TiltAt"/>).
         /// </summary>
         internal bool TryAim(
             double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
-            out Aim aim, MoonLaunch.Way way = default)
+            out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null)
         {
             aim = default;
+            Vector3d edgePosition = tilt?.Rotate(this.edgePosition) ?? this.edgePosition;
+            Vector3d edgeVelocity = tilt?.Rotate(this.edgeVelocity) ?? this.edgeVelocity;
             Vector3d jointPosition = Turn(this.jointPosition, way.PlanetSideTurn), jointVelocity = Turn(this.jointVelocity, way.PlanetSideTurn);
             aim.ExtraSeconds = way.ExtraSeconds;
             double sideTurn = moonSideTurnRadians - pathTurnRadians;

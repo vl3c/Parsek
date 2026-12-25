@@ -432,6 +432,22 @@ namespace Parsek.Tests
             Assert.InRange((seen - want).magnitude, 0.0, 1e-12);
         }
 
+        // catches: a way laid along the wrong half of a plane, and the turn between opposite planes, which has no shortest one.
+        [Theory]
+        [InlineData(0.0, 1.0, 0.0, -1.0, 0.0, 0.0)]
+        [InlineData(0.0, 0.6, 0.8, -1.0, 0.0, 0.0)]
+        [InlineData(1.0, 0.0, 0.0, 0.0, 0.0, 1.0)]
+        [InlineData(1.0, 0.0, 0.0, 0.0, -1.0, 0.0)]
+        [InlineData(-1.0, 0.0, 0.0, 0.0, 1.0, 0.0)]
+        public void OneOrbitLaidOntoAnother_KeepsPlaceAndWay(double px, double py, double pz, double vx, double vy, double vz)
+        {
+            Vector3d position = new Vector3d(2, 0, 0), velocity = new Vector3d(0.1, 1, 0);
+            Vector3d to = new Vector3d(px, py, pz), way = new Vector3d(vx, vy, vz);
+            TrajectoryMath.AxisTurn onto = TrajectoryMath.AxisTurn.Onto(position, velocity, to * 3.0, way);
+            Assert.InRange((onto.Rotate(position) - to * 2.0).magnitude, 0.0, 1e-9);
+            Assert.InRange((onto.Rotate(velocity) - (way + to * 0.1)).magnitude, 0.0, 1e-9);
+        }
+
         private static bool BuildCommitted(MoonLaunchFixture.Chain c, string id, out GhostPlaybackLogic.LoopUnit unit)
         {
             Recording rec = MoonLaunchFixture.BuildRecording(c, id);

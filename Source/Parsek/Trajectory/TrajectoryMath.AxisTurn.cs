@@ -33,6 +33,19 @@ namespace Parsek
                 return new AxisTurn { w = Vector3d.Dot(a, half), x = c.x, y = c.y, z = c.z };
             }
 
+            /// <summary>The turn that points <paramref name="position"/> along <paramref name="toPosition"/> and lays the
+            /// plane it moves in by <paramref name="velocity"/> into that of <paramref name="toPosition"/> and
+            /// <paramref name="toVelocity"/>.</summary>
+            internal static AxisTurn Onto(Vector3d position, Vector3d velocity, Vector3d toPosition, Vector3d toVelocity)
+            {
+                Vector3d normal = Vector3d.Cross(position, velocity).normalized, toNormal = Vector3d.Cross(toPosition, toVelocity).normalized;
+                // Opposite planes have no smallest turn between them: over by the place it stands at.
+                AxisTurn plane = Vector3d.Dot(normal, toNormal) > -1.0 + 1e-9 ? Shortest(normal, toNormal) : About(position.normalized, 180.0);
+                Vector3d there = plane.Rotate(position);
+                return About(toNormal, Math.Atan2(Vector3d.Dot(Vector3d.Cross(there, toPosition), toNormal), Vector3d.Dot(there, toPosition)) / Deg)
+                    .After(plane);
+            }
+
             /// <summary>The same turn said in a frame that stands <paramref name="degrees"/> further round the
             /// pole: a body's own frame, for its rotation angle.</summary>
             internal AxisTurn InFrameAt(double degrees)

@@ -185,10 +185,12 @@ namespace Parsek
 
         // ------------------------------------------------------------------ one launch
 
-        IStationCoastLaunch IStationCoast.ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds)
-            => ForLaunch(offsetSeconds, turnedSeconds, leftoverSeconds);
+        IStationCoastLaunch IStationCoast.ForLaunch(
+            double offsetSeconds, double turnedSeconds, double leftoverSeconds, IAimedLaunch onTheWay)
+            => ForLaunch(offsetSeconds, turnedSeconds, leftoverSeconds, onTheWay);
 
-        internal AimedApproach ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds)
+        internal AimedApproach ForLaunch(
+            double offsetSeconds, double turnedSeconds, double leftoverSeconds, IAimedLaunch onTheWay = null)
         {
             if (double.IsNaN(offsetSeconds) || double.IsNaN(turnedSeconds) || double.IsNaN(leftoverSeconds))
                 return null;
@@ -197,7 +199,8 @@ namespace Parsek
             {
                 if (launches.Count >= LaunchesKept)
                     launches.Clear();
-                launch = new AimedApproach(this, offsetSeconds, body.Rotates ? 2.0 * Math.PI * (turnedSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
+                launch = new AimedApproach(this, offsetSeconds, body.Rotates ? 2.0 * Math.PI * (turnedSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds,
+                    onTheWay?.TiltAt(body.BodyName));
                 launch.Solve();
                 launches[key] = launch;
                 launch.Log();
@@ -209,6 +212,8 @@ namespace Parsek
         {
             private readonly StationApproachCoast owner;
             private readonly double offset, turn;
+            // The path it is aimed from already has its part here turned into the station's orbit.
+            private readonly TrajectoryMath.AxisTurn? tilt;
             private double passUT;
             internal readonly double Leftover;
             internal List<OrbitSegment> Aimed;
@@ -219,8 +224,9 @@ namespace Parsek
             private List<OrbitSegment> recordedSegments, segments;
             private IPlaybackTrajectory inner, trajectory;
 
-            internal AimedApproach(StationApproachCoast owner, double offset, double turn, double leftover)
+            internal AimedApproach(StationApproachCoast owner, double offset, double turn, double leftover, TrajectoryMath.AxisTurn? tilt)
             {
+                this.tilt = tilt;
                 this.owner = owner;
                 this.offset = offset;
                 this.turn = turn;
@@ -233,18 +239,20 @@ namespace Parsek
                 return new Vector3d(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
             }
 
+            private Vector3d Tilted(Vector3d v) => tilt?.Rotate(v) ?? v;
+
             // How far the station stands from its recorded place when the ship is drawn at recorded time ut,
             // about the unturned planet.
             private Vector3d Shift(double ut)
                 => Turned(owner.station.GetPositionAtUT(passUT + (ut - owner.meeting.UT)), -turn)
-                    - owner.stationThen.GetPositionAtUT(ut) - owner.thenOffset;
+                    - Tilted(owner.stationThen.GetPositionAtUT(ut) + owner.thenOffset);
 
             private Vector3d ShiftRate(double ut) => (Shift(ut + 0.5) - Shift(ut - 0.5));
 
             internal void Solve()
             {
                 if (!StationOrbitMatch.TryNearestPoint(
-                        owner.station, Turned(owner.meeting.Inertial, turn), out double at, out _, out _))
+                        owner.station, Turned(Tilted(owner.meeting.Inertial), turn), out double at, out _, out _))
                     return;
                 double pass = StationOrbitMatch.PassUTNearest(owner.station, at, owner.meeting.UT);
                 // First to the place the station has at that very second. The approach's own clock cannot
@@ -303,6 +311,10 @@ namespace Parsek
                     double start = i == first ? startUT : coast.StartUT;
                     coast.First.GetStateAtUT(start, out Vector3d p0, out Vector3d v0);
                     coast.Last.GetStateAtUT(coast.EndUT, out Vector3d p1, out Vector3d v1);
+                    p0 = Tilted(p0);
+                    v0 = Tilted(v0);
+                    p1 = Tilted(p1);
+                    v1 = Tilted(v1);
                     if (i > first)
                     {
                         p0 += Shift(start);
@@ -434,10 +446,13 @@ namespace Parsek
                         Segments = now,
                         Sections = Place(recorded.TrackSections),
                         Points = Place(recorded.Points, recorded.TrackSections),
-                    }, 0.0, null) { CoastBridges = (recorded as Reaim.ReaimedPieceTrajectory)?.CoastBridges };
+                    }, 0.0, new TurnedBodies { Tilts = Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(recorded).Tilts }) { CoastBridges = (recorded as Reaim.ReaimedPieceTrajectory)?.CoastBridges };
                 }
                 return trajectory;
             }
+
+            public TrajectoryMath.AxisTurn? TiltAt(string bodyName)
+                => string.Equals(bodyName, owner.body.BodyName, StringComparison.Ordinal) ? tilt : null;
 
             private readonly UnrecordedCoastBridgeCache bridges = new UnrecordedCoastBridgeCache();
 
@@ -502,6 +517,8 @@ namespace Parsek
                     coastsNow = coasts;
                     return true;
                 }
+
+                public TrajectoryMath.AxisTurn? TiltAt(string bodyName) => First.TiltAt(bodyName);
 
                 public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
                     => then.AimedTrajectory(First.AimedTrajectory(recorded, offsetSeconds), offsetSeconds);

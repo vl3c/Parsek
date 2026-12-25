@@ -265,7 +265,8 @@ namespace Parsek
         {
             return string.IsNullOrEmpty(source.BodyFixedRecordingId)
                 ? 0.0
-                : turnBack.AnchoredBodyFixedShiftFor(source.BodyFixedRecordingId, source.BodyFixedBodyName);
+                : turnBack.AsHandedOut(
+                    turnBack.AnchoredBodyFixedShiftFor(source.BodyFixedRecordingId, source.BodyFixedBodyName), source.BodyFixedBodyName);
         }
 
         /// <summary>

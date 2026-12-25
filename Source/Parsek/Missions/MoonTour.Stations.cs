@@ -7,8 +7,8 @@ namespace Parsek
     // The stations a flight to several moons is timed to (rules file section 7). The part of the flight at such a
     // moon turns to where its station is on that launch, as the part at a moon it lands on turns with the ground:
     // the ship leaves the station and meets it at the recorded places of a turned path, and the coasts between
-    // the moons take up the angle to the rest. A launch where that angle is too wide, or where a tilted station
-    // is not on the turned path, is left out.
+    // the moons take up the angle to the rest. Where a tilted station is off the turned path that part is turned into
+    // its orbit (MoonTurn.Tilt.cs). A launch where the angle is too wide is left out.
     internal sealed partial class MoonTour
     {
         /// <summary>One recorded meeting with a station round a moon of the flight, and the live station.</summary>
@@ -92,6 +92,27 @@ namespace Parsek
                 return ground + Near(turned - ground);
             }
 
+            /// <summary>Lets the flight's part there be turned into the station's orbit; false when that adds nothing.
+            /// Pure.</summary>
+            internal bool TryAllowTurnIntoOrbit()
+            {
+                bool any = false;
+                foreach (ITurnedLaunchGrid pass in passes)
+                    any |= (pass as ITurnsIntoOrbit)?.TryAllowTurnIntoOrbit() == true;
+                return any;
+            }
+
+            /// <summary>How that part is turned besides <paramref name="angleRadians"/> about the pole
+            /// (<see cref="ITurnsIntoOrbit.TiltAt"/>). The turn that lays one meeting on the station lays every other with it on
+            /// it too: they are on one orbit. Pure.</summary>
+            internal TrajectoryMath.AxisTurn? TiltAt(double offsetSeconds, double angleRadians)
+            {
+                foreach (ITurnedLaunchGrid pass in passes)
+                    if ((pass as ITurnsIntoOrbit)?.TiltAt(offsetSeconds, angleRadians) is TrajectoryMath.AxisTurn tilt)
+                        return tilt;
+                return null;
+            }
+
             /// <summary>Whether the station is at every one of its recorded meetings then. Pure.</summary>
             internal bool IsMet(double offsetSeconds)
             {
@@ -143,6 +164,9 @@ namespace Parsek
                 }
             }
             MeetsStations = stops.Count > 0;
+            // A tilted station's orbit does not turn with the path: the part there is turned into it.
+            foreach (VisitedMoon moon in Moons)
+                moon.TurnsIntoOrbit = moon.Clock?.TryAllowTurnIntoOrbit() == true;
             return true;
         }
 

@@ -209,10 +209,12 @@ namespace Parsek
             };
 
         // The launches on which the moon of `trip` is on the turned path, or can be aimed at. With `aimedWays` its
-        // ships are aimed whatever the moon does: the planet's end asks for more.
+        // ships are aimed whatever the moon does: the planet's end asks for more, or the part at the moon is turned into the orbit
+        // of its station (`tilt`).
         private static MoonTurn TurnToMoon(
             in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
-            IReadOnlyList<MoonTour.StationStop> stops = null, MoonBends.Ways? aimedWays = null)
+            IReadOnlyList<MoonTour.StationStop> stops = null, MoonBends.Ways? aimedWays = null,
+            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -254,7 +256,8 @@ namespace Parsek
                 TrajectoryMath.BoundaryFrame.BodyRotation? moon = geometry.BodyRotationOf(trip.MoonName);
                 MoonTurn aimed = MoonTurn.TryBuildAimed(
                     trip, pieces, moonOrbit, planet.Value,
-                    moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed, aimedWays ?? default);
+                    moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed, aimedWays ?? default,
+                    moon ?? default, tilt);
                 turned = aimed ?? turned;
                 reason = turned != null ? null : reason != null ? reason + "; " + notAimed : notAimed;
             }

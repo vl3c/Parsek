@@ -457,6 +457,13 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - A loop from a station round the planet to the moon and back to the same station is timed to that station twice, when it leaves and when
   it docks. A supply route does the same when it brings its cargo to a base on the moon and comes back to that station.
 - When the station a ship is on its way to is moved, that ship flies on to the place it left for; the next launches go where the station is now.
+- A station round the moon on a tilted orbit (12-25): that orbit keeps its direction among the stars and does not turn with the path. So the part
+  of the flight at the moon, with the dock, is turned about the orbit's own axis onto the station (G5), and the coasts there and back are aimed at where that part
+  now begins and ends. Only on a launch where the turn about the pole alone would miss the station by more than the limits; those limits, the one of
+  section 16 for the burn and the 44 degrees at the edge of the moon's space are as before. Example flights, hours between launches at a tilt of 0, 1, 3, 5, 10, 30
+  and 60 degrees: launch site to a Mun station 10, 8 to 10, 8, 9, 8, 11 and 39 (before: 10, 32, 39, 67 and 133 up to 10 degrees); to a Minmus station 49 up to 10 degrees, then 65 and 140
+  (before: 49, 79, 153, 299, 299). Up to 10 degrees the burn on the way is at most 50 m/s to Minmus, as on a level orbit, and 52 to the Mun. From some 30 degrees on the corner at the edge leaves launches out.
+  Not for a flight that touches that moon's ground too (Open below).
 - Without a low orbit only the coast changes, by at most 5% of its time and with a burn within the limit of section 16. It turns the
   path up to 20 degrees to its launch site, or brings it to its station some minutes sooner or later. A launch that neither fits is left out, so from a Mun station to a
   Kerbin station a ship leaves every 6 Kerbin days in the example flown here, not at every lap.
@@ -481,11 +488,16 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - A second ship of the mission that lands on the planet later, or flies on beside the waiting one, keeps the old launches: only the moon back in place fits then.
 - One ship at a time, for loops too: the next launch is the first fitting one after the flight has ended.
 
+**Open** (found 12-25, not asked yet): two flights with a tilted station still launch seldom. 1. A station round a moon and then that moon's ground (launch site, Minmus station, Minmus base):
+every 50 hours level, 79 at 1 degree, 153 at 2 and 3, 299 at 5 and more. The ground turns about the pole and the station does not, so the turn into the station's orbit would have to be taken back
+in the low orbit before the landing. 2. A flight that starts at a station round the planet itself on an orbit tilted by more than some 2 degrees: there is no level low orbit to wait in at that end
+(Kerbin station to Mun station, both tilted: 98 hours at 5 degrees; to a Minmus station 299).
+
 ## 7. `moon-to-moon`: between two moons of one planet
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Any number of moons of one planet, from its ground, an orbit round it or a moon: launches each time two of them (or the ground and one of them) stand to each other as recorded, with the whole path turned to where they are and one burn on the way to each moon that is not exactly there. One ship at a time (12-24). A base on a moon's ground is met exactly. After a flight from another planet: `planet-to-far-moon` (12-24). Stations do not time a loop: at one that is not in its place the ship still docks beside it, or jumps to it as it leaves, until the ghost station is built (section 3). | Every station and base is met where it is: the part of the flight at a moon turns to where its station is, and the burns between the moons take up the difference, so a launch is offered only when all of them fit. From the planet's ground the rest is waited out in the low orbit it flew, less than one lap. Between two stations on level orbits every 1 to 4 months, with a base at one end every 6 to 15 days. A flight that starts at a station on an orbit tilted by more than a few degrees finds few launches. Two stations round one moon, or a station and the ground of the same moon, still wait for the recorded places (12-24). |
+| **Today** | Any number of moons of one planet, from its ground, an orbit round it or a moon: launches each time two of them (or the ground and one of them) stand to each other as recorded, with the whole path turned to where they are and one burn on the way to each moon that is not exactly there. One ship at a time (12-24). A base on a moon's ground is met exactly. After a flight from another planet: `planet-to-far-moon` (12-24). Stations do not time a loop: at one that is not in its place the ship still docks beside it, or jumps to it as it leaves, until the ghost station is built (section 3). | Every station and base is met where it is: the part of the flight at a moon turns to where its station is, and the burns between the moons take up the difference, so a launch is offered only when all of them fit. From the planet's ground the rest is waited out in the low orbit it flew, less than one lap. Between two stations, on level orbits or tilted by up to some 10 degrees, every 1 to 4 months, with a base at one end every 6 to 15 days. A station on a tilted orbit is met by turning the part of the flight there into its orbit (12-25, section 6); above 30 degrees or so launches get few. Two stations round one moon, or a station and the ground of the same moon, still wait for the recorded places (12-24). |
 | **Decided** | A new path is aimed between the two moons, as between planets: a tour such as Laythe to Bop can launch often, and the path between the moons bends a little to meet them (12-23 21:05, replacing the ruling of 11-07). Built 12-24. | The same (12-23 21:05). Built 12-24 with stations and bases. Circling at either end may cost 2% (12-23 14:00). Not built. |
 
 ## 8. `planet-to-planet`: from one planet to another
@@ -612,7 +624,7 @@ degrees per window (1.1 years); it is within 15 degrees every 13 years on averag
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Leaves when the moon stands over the launch site as recorded, for Minmus every 6 hours. The whole flight is turned, and one burn on the way meets the moon where it is. Several ships at once from orbit (Bop, Pol): each lap of the moon, as recorded. To a station round the moon, and home from one: each time that station fits, with the rest waited out in the low orbit or on a longer or shorter coast (section 6). A station round the planet is timed too. | Same. |
+| **Today** | Leaves when the moon stands over the launch site as recorded, for Minmus every 6 hours. The whole flight is turned, and one burn on the way meets the moon where it is. Several ships at once from orbit (Bop, Pol): each lap of the moon, as recorded. To a station round the moon, and home from one: each time that station fits, with the rest waited out in the low orbit or on a longer or shorter coast, also on a tilted orbit (section 6). A station round the planet is timed too. | Same. |
 | **Decided** | Same as routes (12-23 21:04). Built, to a station too. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Built, stations included. |
 | **Decided** | Same as routes. | Gilly, Bop and Pol the same way, with one burn on the way: "mid-flight correction burn?" (12-23 21:52). Built. |
 

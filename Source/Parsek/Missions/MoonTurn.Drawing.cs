@@ -40,6 +40,8 @@ namespace Parsek
             internal List<OrbitSegment> Bridges;
             internal IPlaybackTrajectory Inner;
             internal IPlaybackTrajectory Trajectory;
+            // What turns its part at a moon into the orbit of a station there; null for nothing.
+            internal IReadOnlyDictionary<string, ITiltedTurn> Tilts;
         }
 
         // The launch says more than when it left: how long it stretches its coasts.
@@ -62,8 +64,21 @@ namespace Parsek
             public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
                 => moon.AimedTrajectory(recorded, launch);
 
-            // The samples it moves lie on its coasts, which the map draws from their orbits.
-            public Recording DrawnRecording(Recording recorded, double offsetSeconds) => recorded;
+            // The samples it moves lie on its coasts, which the map draws from their orbits, but for a part at a moon
+            // that is turned into the orbit of the station there.
+            public Recording DrawnRecording(Recording recorded, double offsetSeconds)
+            {
+                IPlaybackTrajectory aimed = recorded == null || recorded.ViewPathKey != 0 || moon.TiltsOf(launch) == null
+                    ? recorded : moon.AimedTrajectory(recorded, launch);
+                return ReferenceEquals(aimed, recorded) ? recorded : recorded.CreateReadViewWithPath(
+                    aimed.Points, aimed.OrbitSegments, aimed.TrackSections, bridges, BitConverter.DoubleToInt64Bits(launch.OffsetSeconds) | 1L);
+            }
+
+            private readonly UnrecordedCoastBridgeCache bridges = new UnrecordedCoastBridgeCache();
+
+            public TrajectoryMath.AxisTurn? TiltAt(string bodyName)
+                => bodyName != null && moon.TiltsOf(launch) is IReadOnlyDictionary<string, ITiltedTurn> tilts
+                    && tilts.TryGetValue(bodyName, out ITiltedTurn tilt) ? tilt.Whole : (TrajectoryMath.AxisTurn?)null;
         }
 
         private readonly Dictionary<MoonLaunch, OneLaunch> launches = new Dictionary<MoonLaunch, OneLaunch>();
@@ -94,7 +109,7 @@ namespace Parsek
             AimedSurface surface = SurfaceOf(recordingId, recorded, launch);
             segments = surface?.Segments;
             coasts = surface?.Coasts;
-            return segments != null;
+            return segments != null && (coasts.Count > 0 || !ReferenceEquals(segments, surface.Recorded));
         }
 
         /// <summary><paramref name="recorded"/> as that launch draws it, or itself. Pure.</summary>
@@ -102,25 +117,35 @@ namespace Parsek
         {
             AimedSurface surface = recorded == null ? null
                 : SurfaceOf(recorded.RecordingId, recorded.OrbitSegments, launch);
-            if (surface?.Segments == null)
+            if (surface?.Coasts == null)
                 return recorded;
             if (!ReferenceEquals(surface.Inner, recorded))
             {
                 surface.Inner = recorded;
-                surface.Trajectory = new ReaimedPieceTrajectory(recorded, new OrbitArrivalTurn.TurnedPieceSurface
+                List<TrackSection> sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, planetBody, surface.JointUTs);
+                List<TrajectoryPoint> points = AimedCoast.Replace(recorded.Points, surface.Coasts, planetBody, surface.JointUTs);
+                if (surface.Tilts != null)
                 {
-                    Segments = surface.Segments,
-                    Sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, planetBody, surface.JointUTs),
-                    Points = AimedCoast.Replace(recorded.Points, surface.Coasts, planetBody, surface.JointUTs),
-                }, 0.0, null) { CoastBridges = surface.Bridges };
+                    points = Tilted(points ?? recorded.Points, recorded.TrackSections, surface.Tilts);
+                    sections = Tilted(sections ?? recorded.TrackSections, surface.Tilts);
+                }
+                bool asRecorded = ReferenceEquals(surface.Segments, recorded.OrbitSegments) && surface.Coasts.Count == 0
+                    && ReferenceEquals(sections, recorded.TrackSections) && ReferenceEquals(points, recorded.Points);
+                surface.Trajectory = asRecorded ? recorded : new ReaimedPieceTrajectory(recorded, new OrbitArrivalTurn.TurnedPieceSurface
+                {
+                    Segments = surface.Segments, Sections = sections, Points = points,
+                }, 0.0, new TurnedBodies { Tilts = surface.Tilts }) { CoastBridges = surface.Bridges
+                    ?? (surface.JointUTs.Count == 0 ? Tilted(CoastBridgePlayback.Bridges(recorded), surface.Tilts) : null) };
             }
             return surface.Trajectory;
         }
 
         private AimedSurface SurfaceOf(string recordingId, List<OrbitSegment> recorded, in MoonLaunch launch)
         {
-            if (bends == null || recordingId == null || !Finite(launch.OffsetSeconds)
-                || !bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn))
+            if (bends == null || recordingId == null || !Finite(launch.OffsetSeconds))
+                return null;
+            IReadOnlyDictionary<string, ITiltedTurn> tilt = TiltsOf(launch);
+            if (!bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn) && tilt == null)
                 return null;
             var key = new SurfaceKey(recordingId, launch);
             if (surfaces.TryGetValue(key, out AimedSurface surface)
@@ -129,7 +154,15 @@ namespace Parsek
             if (surfaces.Count >= SurfacesKept)
                 surfaces.Clear();
             surface = new AimedSurface { Recorded = recorded };
-            if (TryAim(launch, out MoonBend.Aim[] aimed))
+            if (TryAim(launch, out MoonBend.Aim[] aimed) && drawn == null)
+            {
+                // A ship that stays round the moon, or a later piece of one: no coast of its own.
+                surface.Coasts = new List<OrbitSegment>();
+                surface.JointUTs = new List<double>();
+                surface.Tilts = tilt;
+                surface.Segments = Tilted(recorded, tilt);
+            }
+            else if (aimed != null)
             {
                 var coasts = new List<OrbitSegment>();
                 bool written = true;
@@ -142,13 +175,19 @@ namespace Parsek
                     // A hole is drawn on its conic, which is in the list too, for the map.
                     surface.Segments = TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
                         UnrecordedCoastBridge.MergeForPlayback(recorded, drawn.Bridges), coasts, drawn.StartUT, drawn.EndUT));
+                    surface.Tilts = tilt;
                     for (int i = 0; drawn.Bridges != null && i < drawn.Bridges.Count; i++)
                     {
                         OrbitSegment hole = drawn.Bridges[i];
                         surface.Bridges = surface.Bridges ?? new List<OrbitSegment>();
                         surface.Bridges.AddRange(AimedCoast.Replace(new[] { hole }, coasts, hole.startUT, hole.endUT));
                     }
-                    LogAimed(recordingId, launch.OffsetSeconds, drawn, aimed);
+                    if (tilt != null)
+                    {
+                        surface.Segments = Tilted(surface.Segments, tilt);
+                        surface.Bridges = Tilted(surface.Bridges, tilt);
+                    }
+                    LogAimed(recordingId, launch.OffsetSeconds, drawn, aimed, tilt != null);
                 }
             }
             surfaces[key] = surface;
@@ -182,7 +221,7 @@ namespace Parsek
 
         private const double SamePieceSeconds = 1e-3;
 
-        private void LogAimed(string recordingId, double offsetSeconds, MoonBends.Drawn drawn, MoonBend.Aim[] aimed)
+        private void LogAimed(string recordingId, double offsetSeconds, MoonBends.Drawn drawn, MoonBend.Aim[] aimed, bool tilted)
         {
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             var parts = new List<string>();
@@ -193,7 +232,7 @@ namespace Parsek
                     (aimed[b].ExtraSeconds == 0.0 ? "" : $" extra={aimed[b].ExtraSeconds.ToString("F1", ic)}s"));
             ParsekLog.InfoRateLimited("Mission", "moon-aimed|" + recordingId + "|" + offsetSeconds.ToString("F0", ic),
                 $"MoonTurn: rec={recordingId} launched {offsetSeconds.ToString("F1", ic)}s after the recorded flight is aimed again: " +
-                string.Join("; ", parts.ToArray()), 60.0);
+                string.Join("; ", parts.ToArray()) + (tilted ? "; the part at the moon is turned into the station's orbit" : ""), 60.0);
         }
     }
 }

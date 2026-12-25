@@ -145,6 +145,9 @@ namespace Parsek
                 MissLimitMeters = double.PositiveInfinity,
             };
             foreach (MoonTour.VisitedMoon moon in moons.Moons)
+                if (moon.TurnsIntoOrbit)
+                    turn.Tilts(moon.Body, moon.TiltAt);
+            foreach (MoonTour.VisitedMoon moon in moons.Moons)
                 turn.MissLimitMeters = Math.Min(turn.MissLimitMeters, MissShareOfReach * moon.ReachMeters);
             turn.PathTurn = shares.Count + turns.Count == 0 ? LoopPathTurn.WithGround
                 : new LoopPathTurn(shares, followed != null ? turn.OverMeanTurn : (Func<double, double>)null, turns);
