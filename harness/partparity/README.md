@@ -65,6 +65,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | no, never flown |
 | PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | no, never flown |
 | PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | no, never flown |
+| PP-73 | modded-bluedog | screenshots only (Firefly's flames, a real ship beside its ghost) | yes, 2026-12-25 |
+| PP-74 | modded-bluedog | screenshots only (FXC-1's reentry with Firefly) | yes, 2026-12-25 |
+| PP-75 | modded-bluedog | `pp75` (Bluedog's Apollo parts with Firefly installed, stowed, base skin) | yes, 2026-12-25 |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 

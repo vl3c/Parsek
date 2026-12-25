@@ -181,6 +181,9 @@ namespace Parsek
         public float Mach;
         /// <summary>The unsmoothed scalar, clamped 0..1.</summary>
         public float RawFx;
+        /// <summary>The scalar as stock keeps it, down to -0.2 in thin air: Firefly's strength starts below 0.</summary>
+        public float RawScalar;
+        public string Body;
     }
 
     /// <summary>
