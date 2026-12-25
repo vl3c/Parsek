@@ -2496,9 +2496,10 @@ namespace Parsek
         /// lives on whichever clock its epoch convention implies. Production is unconditionally on the
         /// director epoch-bake path (epoch = seg.epoch + loopShift, propagated at the LIVE clock), so
         /// the seam instant maps to <c>recordedSeamUT + loopShift</c>. The legacy raw-epoch path reads
-        /// the recorded clock directly. A conic matching NEITHER convention is the RE-AIMED case - the
-        /// producer's own synthesized arc - and the director still drives it at the live clock, so it
-        /// falls back to the baked mapping rather than skipping. That fallback is load-bearing: gating
+        /// the recorded clock directly. The epoch both are told by is the recorded leg's, and for a re-aimed
+        /// unit the seed's own, as its arc starts at its own departure. A conic matching NEITHER convention
+        /// is one the director still drives at the live clock, so it falls back to the baked mapping rather
+        /// than skipping. That fallback is load-bearing: gating
         /// on the epoch convention here (as the faithful parity lens does) would blind this instrument
         /// to precisely the members the defect lives in. The resolved convention is reported on the
         /// line so a reader never has to guess which mapping was used. A re-aimed arc on the raw epoch (the
@@ -2666,12 +2667,13 @@ namespace Parsek
             out double seamUT, out double destinationSeamUT, out string clockConvention, out string seedKind)
         {
             // Map the recorded seam instant onto the clock the RENDERED conic is read on. See the
-            // CLOCK paragraph above: the re-aimed (neither-convention) case deliberately falls through
-            // to the live mapping instead of skipping.
+            // CLOCK paragraph above: the neither-convention case deliberately falls through to the live
+            // mapping instead of skipping. A re-aimed arc has its own epoch, not the recorded leg's.
             destinationSeamUT = double.NaN;
             OrbitSegment covering = legs[coveringIndex];
+            double storedEpoch = seedMayBeReaimed && intendedSeed.HasValue ? intendedSeed.Value.epoch : covering.epoch;
             seamUT = ResolveSeamUTOnRenderedClock(
-                renderedEpoch, covering.epoch, shift, recordedSeamUT, out clockConvention);
+                renderedEpoch, storedEpoch, shift, recordedSeamUT, out clockConvention);
             // A re-aimed leg that is solved to arrive later is flown on, on the same clock, for that long; one
             // that is there earlier ends that much before the recorded instant.
             double arrivesLater = loopUnit.HasValue

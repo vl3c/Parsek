@@ -127,7 +127,8 @@ namespace Parsek.Tests
                 PathsOf(m);
                 Recording ship = m.Committed[m.Unit.TransferMemberIndex];
                 double arrivesUT = m.Unit.AimedArrivalUT;
-                int longer = 0, shorter = 0, read = 0, raw = 0;
+                int longer = 0, shorter = 0, read = 0;
+                double worst = 0.0;
                 for (long k = 0; k < Launches; k++)
                 {
                     double leaves = m.LiveAt(k, m.Unit.ReaimPlan.Value.RecordedDepartureUT), arrives = m.LiveAt(k, arrivesUT);
@@ -157,15 +158,19 @@ namespace Parsek.Tests
                             Assert.True(notRead == null, where + ": " + notRead);
                             // The planet is read when the ship gets there, and the ship at the end of its own arc.
                             Assert.InRange(liveSeamUT - arrives, -1.0, 1.0);
-                            // An orbit on neither the recorded leg's epoch nor that moved by the shift is on the live clock.
-                            bool onTheRecordedClock = epochShift == 0.0 && Math.Abs(seed.epoch - legs[covering].epoch) <= 0.5;
-                            raw += onTheRecordedClock ? 1 : 0;
-                            Assert.InRange(seamUT - (onTheRecordedClock ? 0.0 : shift) - (arrivesUT + later), -1.0, 1.0);
+                            Assert.InRange(seamUT - epochShift - (arrivesUT + later), -1.0, 1.0);
+                            string target = legs[next].bodyName;
+                            Vector3d end = new Orbit(seed.inclination, seed.eccentricity, seed.semiMajorAxis, seed.longitudeOfAscendingNode,
+                                seed.argumentOfPeriapsis, seed.meanAnomalyAtEpoch, seed.epoch + epochShift, m.World["Sun"]).getRelativePositionAtUT(seamUT);
+                            double spheres = (end + m.World.BodyPos("Sun", liveSeamUT) - m.World.BodyPos(target, liveSeamUT)).magnitude
+                                / m.World.Bodies.SoiRadius(target);
+                            worst = Math.Max(worst, spheres);
+                            Assert.True(spheres <= 1.005, where + $": {spheres.ToString("F3", IC)} spheres from {target}, epoch moved by {epochShift.ToString("F0", IC)}");
                         }
                         read++;
                     }
                 }
-                output.WriteLine($"{fixture} longer {longer} shorter {shorter} read {read} raw {raw}");
+                output.WriteLine($"{fixture} longer {longer} shorter {shorter} read {read} worst {worst.ToString("F4", IC)}");
                 Assert.True(longer + shorter > 0 && read >= 3 * Launches);
             }
         }

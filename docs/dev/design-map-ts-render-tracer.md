@@ -1010,9 +1010,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     later as the path was solved for (`Sample.ArrivesLater`). `seam-endpoint` adds the same term
     (`GhostPlaybackLogic.ArrivesLaterSecondsAt`), measures a trip shorter than recorded too, and while
     the clock stands looks the drawn leg up at the instant it stands at, as the lead is not in the
-    map's shift (`MapRenderProbe.ResolveSeamLookupUT`, V4 `2026-12-25_1349`). A re-aimed arc on the raw
-    epoch, the first frame of a new map orbit, has its end read on the recorded clock and the
-    destination on the live one (`ResolveSeamInstants`, LCO-2 `2026-12-25_1351`).
+    map's shift (`MapRenderProbe.ResolveSeamLookupUT`, V4 `2026-12-25_1349`). A re-aimed arc still on
+    its own unshifted epoch, the first frame of a new map orbit, has its end read on the recorded clock
+    and the destination on the live one (`ResolveSeamInstants`, LCO-2 `2026-12-25_1351`).
   - A flight goes on when the recorded clock has not run back and either its offset from the live clock
     is the same, whatever the launch token, or the loop's own token is (a hold moves the offset). An
     `r` token counts restarts per map vessel, so it names no launch on another one. Ghosts that left the
