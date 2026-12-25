@@ -86,12 +86,13 @@ namespace Parsek.Tests.LoopRules
 
         internal ReplayProbe(LoopFlight flight) : this(flight.World, flight.Units, flight.Committed) { }
 
-        internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed)
+        /// <param name="ship">Which of several units it draws; null for the only one.</param>
+        internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed, GhostPlaybackLogic.LoopUnit? ship = null)
         {
             this.world = world;
             this.units = units;
             this.committed = committed;
-            unit = units.UnitsByOwner.Values.Single();
+            unit = ship ?? units.UnitsByOwner.Values.Single();
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
             positioner = NewPositioner(units, out host);
             marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
