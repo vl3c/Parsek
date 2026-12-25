@@ -227,6 +227,12 @@ namespace Parsek
             v2 = Vector3d.zero;
             if (!TryArc(mu, r1, r2, tof, prograde, planeNormal, out double r1m, out double r2m, out double A))
                 return false;
+            // Near half a lap 1 + cos cancels to nothing, and the arc ends kilometres beside r2 round the Sun: the cross product
+            // keeps what is left of it. Two orbits in one plane are joined there at their cheapest.
+            const double NearHalfALap = 0.01; // 1 + cos of the angle flown
+            double half = r1m * r2m - Vector3d.Dot(r1, r2);
+            if (half > (2.0 - NearHalfALap) * r1m * r2m)
+                A = Math.Sign(A) * Vector3d.Cross(r1, r2).magnitude / Math.Sqrt(half);
             double sqrtMu = Math.Sqrt(mu), wanted = sqrtMu * tof;
             double z = 0.0, lo = double.NegativeInfinity, hi = Fallback.BracketUpperZ, down = 1.0;
             for (int i = 0; i < Fallback.MaxBracketIterations; i++)

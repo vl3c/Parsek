@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
@@ -108,6 +110,68 @@ namespace Parsek.Tests
                         Assert.InRange(wentOver, 0.0, step + 1.0 - Math.Min(0.0, later));
                 }
                 Assert.True(anyDiffers, "every window flies the recorded time: nothing was tested");
+            }
+        }
+
+        // catches: the map check of a looped arrival (MapRenderProbe.ComputeSeamEndpointGeometry) that reads nothing from
+        // a window that flies longer or shorter than recorded: the leg looked up past its end while the loop time
+        // stands (V4 2026-12-25_1349, evaluated=0), and a shorter leg refused because it ends before the recorded one.
+        [Theory]
+        [InlineData("duna-direct-recorded")]
+        [InlineData("dres-orbit-recorded")]
+        [InlineData("moho-orbit-recorded")]
+        public void TheMapCheckOfTheArrival_ReadsEveryLaunch_AllTheWay(string fixture)
+        {
+            using (var m = new ReplayLaneModel(fixture))
+            {
+                PathsOf(m);
+                Recording ship = m.Committed[m.Unit.TransferMemberIndex];
+                double arrivesUT = m.Unit.AimedArrivalUT;
+                int longer = 0, shorter = 0, read = 0;
+                double worst = 0.0;
+                for (long k = 0; k < Launches; k++)
+                {
+                    double leaves = m.LiveAt(k, m.Unit.ReaimPlan.Value.RecordedDepartureUT), arrives = m.LiveAt(k, arrivesUT);
+                    double later = m.Unit.PathClock.ArrivesLaterSeconds(k);
+                    longer += later > 1.0 ? 1 : 0;
+                    shorter += later < -1.0 ? 1 : 0;
+                    foreach (double at in new[] { leaves + 10.0, 0.5 * (leaves + arrives), arrives - Math.Max(0.5 * later, 100.0), arrives - 100.0, arrives - 0.5 })
+                    {
+                        double loopUT = Head(m, at, out long active);
+                        Assert.Equal(k, active);
+                        double shift = GhostMapPresence.ResolveMapLoopEpochShift(m.Unit.TransferMemberIndex, ship,
+                            GhostMapPresence.TrackingStationGhostSource.Segment, at, loopUT, m.Units);
+                        OrbitSegment seed = m.Drawn(ship, k).Last(l => l.startUT <= loopUT && loopUT <= l.endUT && l.bodyName == "Sun");
+                        // The first of the two arcs of a window that bends on the way does not lead to the target.
+                        if (seed.endUT < arrivesUT + Math.Min(0.0, later) - 1.0)
+                            continue;
+                        string where = $"{fixture} launch {k} later={later.ToString("F0", IC)} at arrival {(at - arrives).ToString("F1", IC)}";
+                        List<OrbitSegment> legs = MapRenderProbe.DrawnLegs(ship);
+                        int covering = MapRenderProbe.FindCoveringOrbitSegmentIndex(legs, MapRenderProbe.ResolveSeamLookupUT(m.Unit, at, shift));
+                        Assert.True(covering >= 0 && legs[covering].bodyName == "Sun", where + ": no leg");
+                        int next = MapRenderProbe.FindCrossBodySuccessorIndex(legs, covering, "Sun");
+                        // A new map orbit carries the epoch of the recorded clock for one frame (LCO-2 2026-12-25_1351).
+                        foreach (double epochShift in new[] { shift, 0.0 })
+                        {
+                            string notRead = MapRenderProbe.ResolveSeamInstants(seed.epoch + epochShift, legs, covering, next, legs[next].startUT,
+                                shift, at, seed, m.Unit, true, out double seamUT, out double liveSeamUT, out _, out _);
+                            Assert.True(notRead == null, where + ": " + notRead);
+                            // The planet is read when the ship gets there, and the ship at the end of its own arc.
+                            Assert.InRange(liveSeamUT - arrives, -1.0, 1.0);
+                            Assert.InRange(seamUT - epochShift - (arrivesUT + later), -1.0, 1.0);
+                            string target = legs[next].bodyName;
+                            Vector3d end = new Orbit(seed.inclination, seed.eccentricity, seed.semiMajorAxis, seed.longitudeOfAscendingNode,
+                                seed.argumentOfPeriapsis, seed.meanAnomalyAtEpoch, seed.epoch + epochShift, m.World["Sun"]).getRelativePositionAtUT(seamUT);
+                            double spheres = (end + m.World.BodyPos("Sun", liveSeamUT) - m.World.BodyPos(target, liveSeamUT)).magnitude
+                                / m.World.Bodies.SoiRadius(target);
+                            worst = Math.Max(worst, spheres);
+                            Assert.True(spheres <= 1.005, where + $": {spheres.ToString("F3", IC)} spheres from {target}, epoch moved by {epochShift.ToString("F0", IC)}");
+                        }
+                        read++;
+                    }
+                }
+                output.WriteLine($"{fixture} longer {longer} shorter {shorter} read {read} worst {worst.ToString("F4", IC)}");
+                Assert.True(longer + shorter > 0 && read >= 3 * Launches);
             }
         }
 

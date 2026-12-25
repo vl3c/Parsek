@@ -65,6 +65,9 @@ namespace Parsek.Reaim
 
         public string HomeName => from.HomeName;
 
+        /// <summary>Adds a station that goes round the root like a planet (<see cref="TourStation.Body"/>).</summary>
+        internal void Add(TourBody station) => known[station.Name] = station;
+
         /// <summary>The year the waits are counted in: a lap of the home world, or of the planet it is a moon of, round the
         /// root. NaN when there is none.</summary>
         internal double HomeYearSeconds()

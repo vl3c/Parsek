@@ -28,6 +28,10 @@ namespace Parsek
             List<MoonTrip.Piece> pieces = DrawnPieces(request.MemberWindowByIndex, request.Committed, riders);
             if (!MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason))
                 return null;
+            // A planet met from a station round the Sun needs a new path every time (TimeByTour), not a wait for the same line-up.
+            reason = "the station goes round the Sun";
+            if (!GoesRoundABody(trip.PlanetName, request.Bodies))
+                return null;
             string moonName = trip.MoonName, planetName = trip.PlanetName;
             // The stations of a flight to several moons are met together by its one arrival (MoonTour.Stations.cs).
             bool several = trip.VisitsSeveralMoons;
