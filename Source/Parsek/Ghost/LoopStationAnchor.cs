@@ -151,8 +151,8 @@ namespace Parsek
         internal int LaterDock;
         internal bool IsLaterDock => LaterDock > 0;
 
-        /// <summary>The start station of a loop whose launches wait for it: the ship docks there first, or
-        /// begins docked there (then no member flies to it, and the plan only hides what is the station's).
+        /// <summary>The start station of a loop whose launches wait for it: the ship docks there first, or comes back
+        /// to it, or begins docked there (then no member flies to it, and the plan only hides what is the station's).
         /// The launches stand on its laps, so its time error is 0.</summary>
         internal bool IsStartDock;
 

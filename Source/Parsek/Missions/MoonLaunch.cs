@@ -35,8 +35,9 @@ namespace Parsek
 
         /// <summary>How much later than recorded it is at the moon.</summary>
         public readonly double OffsetSeconds;
-        /// <summary>How much later still it comes back to the moon from its planet; 0 for a flight that does not. There
-        /// <see cref="MoonLeg.Home"/> is flown first.</summary>
+        /// <summary>How much later still it is at the moon at the end of its way out than at the start of its way home: what
+        /// it waits at the planet, where it comes back to the moon and <see cref="MoonLeg.Home"/> is flown first, or, negative,
+        /// what it waits on one visit to the moon (<see cref="MoonMeeting.GroundVisit"/>). 0 for any other flight.</summary>
         public readonly double LaterSeconds;
         public readonly Way Out;
         public readonly Way Home;

@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM A STATION ROUND THE MUN DOWN TO A BASE, BACK UP TO THE SAME STATION AND HOME TO KERBIN'S GROUND, TWO
 # LAUNCHES RUNNING.
-# AUTHORED 2026-12-25 (todo MOON-TURN), not flown yet. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-25 (todo MOON-TURN). Flown dry by `ReplayLaneSpecTests`. GREEN 2026-12-25 on its first flight (`2026-12-25_2101`, 495 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): everything flown at the Mun is turned with it as one, so the station is
 # there in time at each dock on the one visit; the way home ends on Kerbin's ground by a coast up to 5% longer or shorter with

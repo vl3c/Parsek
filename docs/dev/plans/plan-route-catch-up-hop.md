@@ -385,8 +385,14 @@ On a moon whose ground turns against its planet `OrbitOfTheLander` looks for a l
 
 **Back at the moon's station on one visit** (2026-12-25). From a station round the moon down to its ground and back up to it, with a way out before or a way home after: each dock used to be a station of its own, and
 a third one refuses the flight. `LeaveOutDocksBackAt` takes the docks out that come after the timed one with no change of body in between: the moon's turn carries the station's orbit and the ground alike, so the second dock is exact when the first
-one is. `AddDocksBackHere` gives each its approach to the live station, also when the timed dock is itself the second one (after a station round the planet: `LaterDockLock`, `timedDock` 1). Refused, with the old timing kept, where the moon's ground turns under the station (the wait for that ground lies between the two docks), and
-where the flight touches the planet's ground between two visits.
+one is. `AddDocksBackHere` gives each its approach to the live station, also when the timed dock is itself the second one (after a station round the planet: `LaterDockLock`, `timedDock` 1). Refused, with the old timing kept, where the flight touches the planet's ground between two visits.
+
+**Down to a ground that turns under the station, and on from there** (2026-12-25, `MoonMeeting.GroundVisit`, read by `MissionLoopUnitBuilder.ReadGroundVisit`). Three clocks on one visit: the station with the moon, the moon's ground, and the moon
+again on the way home. The arrival D1 is the pass of the station as before; `Down` waits until the ground fits (X = D1 + down) and `Up` until the moon does (D3 = X + up), each a `MoonWay` tied to the moon's ground, so `MoonLaunch` carries
+`LaterSeconds` = D1 - D3 and both ways are aimed from their own offset. `Down` is flown in the station's own orbit when the ship docks there again (`OrbitOfTheStation`): whatever it waits, the station waits beside it, and
+the later dock is as exact as the first (`WaitsBesideItsStation`). Else it is the lander's last level orbit. `Up` is the last level orbit after the ground and the last dock back; without one the part at the moon is turned with
+its ground up to the edge and the way home bends there. A flight that starts at the station has no `Down`: its launches are the passes of the station over the recorded ground. The docks back get their approach before the one at a
+station further on (`AddDocksBackAtTheMoon`); on a flight that started at the station as start docks, whose time error is 0.
 
 **A coast flown longer or shorter on the map** (2026-12-25). Such a coast is one orbit read on two clocks: past the wait, or the cut, the ship is that much further along at a recorded instant. The map joins
 equal orbits before it draws them, and drew both halves on the first one's clock, so past the wait the ship stood behind by the whole change (FFL-66: 186 km at the Mun's edge). `MoonBend.TryAddSegments` gives the second
