@@ -74,6 +74,26 @@ namespace Parsek.Tests.LoopRules
         /// <summary>All 17 stock bodies.</summary>
         internal static LoopWorld Stock(double zupAngleDeg = 0.0) => new LoopWorld(StockTable(), zupAngleDeg);
 
+        /// <summary>All 17 stock bodies with the digits the game computes with: the Sun's pull unrounded and the
+        /// orbits as the single-precision numbers its files hold, which the flown pins of V10, V12A and V13A give away. A window's times and orbits then agree
+        /// with a flight's as far as a lane pins them.</summary>
+        internal static LoopWorld StockAsTheGameReadsIt()
+        {
+            LoopWorldBody[] rows = StockTable();
+            foreach (LoopWorldBody r in rows)
+            {
+                r.MeanAnomalyAtEpoch = (float)r.MeanAnomalyAtEpoch;
+                if (r.Name == "Dres" || r.Name == "Eeloo") // these two hold the rest in full
+                    continue;
+                r.Ecc = (float)r.Ecc;
+                r.IncDeg = (float)r.IncDeg;
+            }
+            rows.Single(r => r.Name == "Sun").Mu = 1.1723327948324897e18;
+            rows.Single(r => r.Name == "Jool").Soi = 2455985185.0;
+            rows.Single(r => r.Name == "Eeloo").Soi = 119082942.0;
+            return new LoopWorld(rows, 0.0);
+        }
+
         /// <summary>A planet pack. Parents may stand after their moons; the one body without a parent is the root.</summary>
         internal static LoopWorld From(LoopWorldBody[] table, double zupAngleDeg = 0.0) => new LoopWorld(table, zupAngleDeg);
 

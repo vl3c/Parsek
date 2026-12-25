@@ -73,18 +73,27 @@ namespace Parsek.InGameTests
                 + $"recorded span ({span.ToString("F0", IC)}s) so a single window plays in full");
 
             // Successive windows are distinct, ascending, and spaced by the cadence (a whole synodic
-            // multiple): three consecutive departure UTs prove the transfer REGENERATES per window
+            // multiple) but for the seconds each window's own path leaves off its even step
+            // (WindowPaths): three consecutive departure UTs prove the transfer REGENERATES per window
             // rather than replaying one frozen geometry - the core congruent-window claim.
             double d0 = sched.DepartureUTForWindow(0);
             double d1 = sched.DepartureUTForWindow(1);
             double d2 = sched.DepartureUTForWindow(2);
             InGameAssert.IsTrue(d1 > d0 && d2 > d1,
                 $"consecutive re-aim windows must advance (d0={d0.ToString("F0", IC)} d1={d1.ToString("F0", IC)} d2={d2.ToString("F0", IC)})");
-            InGameAssert.IsTrue(
-                System.Math.Abs((d1 - d0) - sched.CadenceSeconds) < 1.0
-                && System.Math.Abs((d2 - d1) - sched.CadenceSeconds) < 1.0,
-                "consecutive re-aim windows must be spaced by the synodic-multiple cadence "
-                + $"(cadence={sched.CadenceSeconds.ToString("F0", IC)}s)");
+            double[] departures = { d0, d1, d2 };
+            for (int k = 0; k < departures.Length; k++)
+            {
+                double own = sched.Paths != null ? sched.Paths.DepartureOffsetSeconds(k) : 0.0;
+                InGameAssert.IsTrue(
+                    System.Math.Abs(departures[k] - own - (sched.FirstDepartureUT + k * sched.CadenceSeconds)) < 1.0,
+                    $"re-aim window {k.ToString(IC)} must leave on its synodic-multiple step but for its own path's seconds "
+                    + $"(own={own.ToString("F0", IC)}s cadence={sched.CadenceSeconds.ToString("F0", IC)}s)");
+                InGameAssert.IsTrue(
+                    System.Math.Abs(own) <= Parsek.Reaim.WindowPaths.MaxShiftWindows * sched.SynodicPeriodSeconds + 1.0,
+                    $"re-aim window {k.ToString(IC)} leaves {own.ToString("F0", IC)}s off its even step, more than "
+                    + "a path may");
+            }
 
             // (3) Destination alignment: for a landing / station destination the builder produces an
             //     arrival hold (ArrivalHoldPlanner path); for a D8 dual-constraint destination it
@@ -247,16 +256,9 @@ namespace Parsek.InGameTests
             // (3) Per-loop dual satisfaction with independent modular arithmetic (the same check
             //     the synthetic gate runs): the production per-loop dispatch's hold lands every
             //     checked loop EXACTLY on the station lattice and within the rotation tolerance.
-            double entryOffset0 = unit.PhaseAnchorUT
-                + (GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - unit.SpanStartUT)
-                - unit.ArrivalHoldAtUT;
             for (long n = 0; n < 3; n++)
             {
-                double holdN = GhostPlaybackLogic.ComputePerLoopJointArrivalHoldSeconds(
-                    unit.ArrivalHoldSeconds, n, unit.CadenceSeconds, unit.ArrivalAlignPeriodSeconds,
-                    unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    entryOffset0, unit.ArrivalJointMaxWholeHoldPeriods);
-                double delta = entryOffset0 + n * unit.CadenceSeconds + holdN;
+                InGameFixtureMath.JointHoldSeconds(unit, n, out double delta);
                 double mSta = delta % unit.ArrivalAlignPeriodSeconds;
                 if (mSta < 0.0) mSta += unit.ArrivalAlignPeriodSeconds;
                 double stationErr = System.Math.Min(mSta, unit.ArrivalAlignPeriodSeconds - mSta);

@@ -1177,6 +1177,7 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 
 - **Same-body routes:** Player-set interval. Minimum = recording duration.
 - **Inter-body routes:** Default = synodic period, phase-anchored to the original Supply Run start UT (`DispatchWindowEpochUT`). `NextDispatchUT` is always the smallest `DispatchWindowEpochUT + n * DispatchWindowPeriod` that is >= current UT and also respects the player's minimum interval. NOT BUILT THIS WAY: M5 activated inter-body dispatch through the loop clock's re-aim window basis (`RouteLoopClock`, section 0.9), not through this arithmetic, and `DispatchWindowPeriod` is never written non-zero. This bullet is retained design intent, superseded by section 0.9.
+- **Each window's own path (2026-12-24):** a route between planets leaves some days before or after the average window and flies a little longer or shorter than recorded, the same way a loop does (rule G7; `parsek-missions-design.md` 7.5, "Each window's own path"). Deliveries follow the ship: `RouteLoopClock` asks the unit's launches, so the dock, the countdown and warp catch-up read the same dates.
 - **Player interval override:** Player can increase the minimum spacing between dispatches, but v1 does not shift the transfer-window phase. A later advanced override may allow phase shifting explicitly.
 - **Gravity assist routes:** Two-body synodic approximation (intermediate flybys not tracked). Player can fine-tune by increasing minimum spacing, not by changing the phase anchor in v1.
 

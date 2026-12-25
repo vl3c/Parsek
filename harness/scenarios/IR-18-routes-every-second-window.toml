@@ -1,5 +1,12 @@
 schema = 1
 id = "IR-18-routes-every-second-window"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. The Duna route's docks
+# moved from UT 111640952.17, 131287213.58 (let go) and 150933474.99 to 109892808.48, 129117599.63
+# (let go) and 148893175.78. The Mun route's did not move. This lane had not flown before either.
+# Every stop stands at the same moment of the flight as before. UTs, run ids and readings named
+# below are the even clock's and are history.
 tier = "operator"
 # =====================================================================================
 # IR-18: TWO SUPPLY ROUTES THAT DO NOT FLY EVERY WINDOW (todo ROUTES-FINISH-1-0-6 B8, plan T5.8).
@@ -27,7 +34,7 @@ tier = "operator"
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
 #   Mun docks at 87758271.39 and 88455765.44, eight runs of 85,354 s being 682,833 s; on every loop
 #        the second would have been at 87900943.08. The ship waits a part of a lap in its low orbit first.
-#   Duna docks at 111640952.17 and 150933474.99; the window between, 131287213.58, is let go.
+#   Duna docks at 109892808.48 and 148893175.78; the window between, 129117599.63, is let go.
 #   Cargo per run 281.959 LiquidFuel and 344.617 Oxidizer to the Mun, 257.834 and 315.131 to Duna.
 #   Recordings: the fixture's 45.
 #
@@ -43,7 +50,7 @@ tier = "operator"
 #     reads, the counters exact. 8 tier operator (measured wall 885 s).
 #     9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 87758271.39 and 88455765.44); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 87758271.39 and 88455765.44); the Duna route on every second window delivers at 109892808.48, lets 129117599.63 go and delivers at 148893175.78. Tanks exact after each step."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "mun", "IR-18", "flown"]
 
@@ -110,7 +117,7 @@ steps = [
   { cmd = "RouteCommand",           args = { action = "pause", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
   # The Duna route: its first window, the one it skips, the next.
   { cmd = "WarpToUT",               args = { ut = "104000000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",               args = { ut = "111660000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "109911900", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "MissionMark",            args = { label = "ir18-duna1" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:701.659650", tolerance = "0.01" }, label = "df4", expect = "OK" },
@@ -118,7 +125,7 @@ steps = [
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "LiquidFuel", expect = "LiquidFuel:663.918172", tolerance = "0.01" }, label = "mf4", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:811.233322", tolerance = "0.01" }, label = "mo4", expect = "OK" },
   { cmd = "WarpToUT",               args = { ut = "121000000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",               args = { ut = "131320000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "129150400", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "MissionMark",            args = { label = "ir18-duna-skips" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:701.659650", tolerance = "0.01" }, label = "df5", expect = "OK" },
@@ -126,7 +133,7 @@ steps = [
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "LiquidFuel", expect = "LiquidFuel:663.918172", tolerance = "0.01" }, label = "mf5", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:811.233322", tolerance = "0.01" }, label = "mo5", expect = "OK" },
   { cmd = "WarpToUT",               args = { ut = "141000000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",               args = { ut = "150960000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "148919700", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "MissionMark",            args = { label = "ir18-duna2" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:959.493996", tolerance = "0.01" }, label = "df6", expect = "OK" },
@@ -169,11 +176,11 @@ required = [
   "(?s)MISSIONMARK label=ir18-mun2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=2 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
   # THE DUNA ROUTE: every second window.
   "LoopRoute: route 71a983a1 window-anchor ADOPTED anchor=0 \\(N=2 basis=ReaimWindows\\)",
-  "(?s)MISSIONMARK label=ir18-mun2 (?:(?!MISSIONMARK label=ir18-duna1 ).)*?LoopRoute: route 71a983a1 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=1116409(?:5[0-4])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir18-mun2 (?:(?!MISSIONMARK label=ir18-duna1 ).)*?LoopRoute: route 71a983a1 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=1098928(?:0[6-9]|10)\\.[0-9]+",
   "(?s)MISSIONMARK label=ir18-duna1 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=1 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ir18-duna1 (?:(?!MISSIONMARK label=ir18-duna-skips ).)*?LoopRoute: route 71a983a1 window 1 SKIPPED by cadence modulo \\(N=2 anchor=0 basis=ReaimWindows\\) - marker advanced, nothing emitted, runUT=1312872(?:1[2-5])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir18-duna1 (?:(?!MISSIONMARK label=ir18-duna-skips ).)*?LoopRoute: route 71a983a1 window 1 SKIPPED by cadence modulo \\(N=2 anchor=0 basis=ReaimWindows\\) - marker advanced, nothing emitted, runUT=129117(?:59[89]|60[01])\\.[0-9]+",
   "(?s)MISSIONMARK label=ir18-duna-skips (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=1 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ir18-duna-skips (?:(?!MISSIONMARK label=ir18-duna2 ).)*?LoopRoute: route 71a983a1 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=1509334(?:7[3-6])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir18-duna-skips (?:(?!MISSIONMARK label=ir18-duna2 ).)*?LoopRoute: route 71a983a1 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=1488931(?:7[4-7])\\.[0-9]+",
   "(?s)MISSIONMARK label=ir18-duna2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=71a983a16dc04d78bc2a2b90f1d184b0 name='[^']*' status=Active completed=2 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
   "(?s)MISSIONMARK label=ir18-duna2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Paused completed=2 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
 ]
