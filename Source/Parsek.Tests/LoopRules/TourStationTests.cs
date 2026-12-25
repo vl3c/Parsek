@@ -172,6 +172,30 @@ namespace Parsek.Tests.LoopRules
             Assert.True(seen.Count == 3 && seen.Values.All(n => n >= 5), string.Join(" ", seen));
         }
 
+        // catches: an aimed coast on the epoch of the recorded rest of it. The map check tells by the epoch which of two
+        // orbits is drawn, and took the frame in which the ship passes from the one to the other for a wrong line (FFL-57).
+        [Theory]
+        [InlineData("mun-station-minmus-station")]
+        [InlineData("mun-minmus-stations-and-home")]
+        public void NoAimedCoast_SharesItsEpochWithTheOrbitBesideIt(string name)
+        {
+            LoopFlight f = Play(name, true);
+            int aimed = 0;
+            foreach (LaunchTable.Launch launch in LaunchTable.First(f.Unit, 3))
+                foreach (Recording rec in f.Committed)
+                {
+                    if (!f.Unit.Launches.TryGetAimedLaunch(launch.Cycle, out MoonTurn moon, out double offset)
+                        || !moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offset, out List<OrbitSegment> drawn, out _))
+                        continue;
+                    aimed += drawn.Count(s => s.isAimedCoast);
+                    for (int i = 1; i < drawn.Count; i++)
+                        if (drawn[i].isAimedCoast || drawn[i - 1].isAimedCoast)
+                            Assert.True(Math.Abs(drawn[i].epoch - drawn[i - 1].epoch) > 60.0, string.Format(
+                                IC, "launch {0}: two orbits that meet at {1:F1} on epoch {2:F1}", launch.Cycle, drawn[i].startUT, drawn[i].epoch));
+                }
+            Assert.True(aimed >= 6, aimed + " aimed coasts");
+        }
+
         // ------------------------------------------------------------------ the station's clock
 
         private static MoonTour.StationStop StopAt(

@@ -403,6 +403,8 @@ What is left there: 11 of the 20 Jool tours come in from the far side of Jool, w
 
 **Found by lane FFL-25's first flight (`2026-12-24_1250`), fixed:** an aimed way home can point under the planet's ground when the ship burns before it gets there. The map leaves such an ellipse to the recorded samples, but none follow an aimed coast, so the ship stood at Minmus until its next recorded sample. A coast aimed for a launch is now drawn as an orbit for as long as it stays above the ground (`OrbitSegment.isAimedCoast`), for one moon and for several. The recorded ellipse keeps its old rule.
 
+**Found by lane FFL-57's first flight (`2026-12-25_0045`), fixed:** the line was right and the map check was not. Where a ship passes from one orbit to the next, the map draws the old one for that one frame, and the check knows the frame by the old orbit's epoch. An aimed coast that leaves a moon had the epoch of the recorded coast it replaces the start of, so the check took the frame for a wrong line (`parity-drift`, once at the burn). An aimed coast now has its epoch in its own middle (`MoonBend.TryWriteSegment`).
+
 **Limits, computed (fresh review 2026-12-24):** some tours stop launching for good once their moons are too far out of line even for the dearest burn: Laythe, Vall and Tylo after about 320 Kerbin years, Tylo to Vall, Bop and Pol after 138, a landing on all five moons of Jool after 168. The loop then shows no ship.
 
 What it was before:

@@ -122,11 +122,17 @@ namespace Parsek
             return IsFinite(aim.BurnMetersPerSecond) && IsFinite(aim.EdgeStep);
         }
 
-        /// <summary>The coast as an orbit segment of the recorded path (stored element frame).</summary>
+        /// <summary>The coast as an orbit segment of the recorded path (stored element frame). Its epoch is the middle
+        /// of the coast, which no neighbour has: the rest of the recorded coast keeps the epoch of the edge, and the
+        /// map check tells which of two orbits is drawn by the epoch (<c>MapRenderProbe</c>, its prior-seed frame).</summary>
         internal bool TryWriteSegment(in Aim aim, string planetName, out OrbitSegment segment)
         {
             segment = default;
             if (!TwoBodyOrbit.TryCreate(aim.Position, aim.Velocity, gravParameter, StartUT, out TwoBodyOrbit orbit))
+                return false;
+            double middleUT = 0.5 * (StartUT + EndUT);
+            orbit.GetStateAtUT(middleUT, out Vector3d position, out Vector3d velocity);
+            if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, middleUT, out orbit))
                 return false;
             segment = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, planetName, StartUT, EndUT);
             segment.isAimedCoast = true;
