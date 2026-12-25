@@ -6,8 +6,10 @@
 # EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one
 burn-round-the-sun loop kerbin-duna-burn-round-the-sun: EveryWindow=2
 burn-round-the-sun loop kerbin-jool-burn-round-the-sun: EveryWindow=7
+burn-round-the-sun loop kerbin-past-duna-vant: FlightTime=60
 burn-round-the-sun loop kerbin-return-recorded: EveryWindow=4
 burn-round-the-sun loop kerbin-sarnus-burn-round-the-sun: EveryWindow=13
+burn-round-the-sun loop kerbin-vant-burn-round-the-sun: EveryWindow=3
 burn-round-the-sun loop moho2-landing-stock: LeavingEdge=18178 EveryWindow=3
 fits-no-rule loop duna3-landing-stock: EveryWindow=2
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
@@ -33,6 +35,7 @@ moon-to-planet loop tal-orbit-kerbin-orbit: EveryWindow=14
 moon-to-planet loop tekto-ground-kerbin-orbit: EveryWindow=7
 moon-to-planet route minmus-station-bop-station: EveryWindow=4
 past-a-moon loop eve-gilly-recorded: LeavingEdge=9909 EveryWindow=2
+past-a-moon loop sarnus-past-tekto-havous: FlightTime=179 EveryWindow=6
 past-a-moon loop urlum-past-wal-kerbin: EveryWindow=14
 planet-to-far-moon loop jool-bop-recorded: EveryWindow=3
 planet-to-far-moon loop jool-laythe-bop-recorded: EveryWindow=3
@@ -53,15 +56,25 @@ planet-to-far-moon route kerbin-ground-slate-station: EveryWindow=5
 planet-to-planet loop dres-orbit-recorded: EveryWindow=2
 planet-to-planet loop eeloo-ground-kerbin-orbit: EveryWindow=4
 planet-to-planet loop eeloo-orbit-recorded: EveryWindow=5
+planet-to-planet loop geito-ground-kerbin-orbit: EveryWindow=9
 planet-to-planet loop jool-orbit-recorded: EveryWindow=3
+planet-to-planet loop kerbin-crokslev-direct-landing: EveryWindow=5
 planet-to-planet loop kerbin-dres-orbit: EveryWindow=2
 planet-to-planet loop kerbin-eeloo-orbit: EveryWindow=6
+planet-to-planet loop kerbin-geito-orbit: EveryWindow=7
 planet-to-planet loop kerbin-ground-sarnus-station: EveryWindow=5
 planet-to-planet loop kerbin-ground-urlum-station: EveryWindow=13
+planet-to-planet loop kerbin-ground-vant-station: EveryWindow=2
 planet-to-planet loop kerbin-jool-orbit: EveryWindow=4
+planet-to-planet loop kerbin-lintmikey-orbit: EveryWindow=3
 planet-to-planet loop kerbin-past-duna-dres: FlightTime=23
 planet-to-planet loop kerbin-sarnus-orbit: EveryWindow=5
+planet-to-planet loop kerbin-vant-landing: EveryWindow=2
+planet-to-planet loop lintmikey-ground-kerbin-orbit: EveryWindow=3
 planet-to-planet route kerbin-ground-sarnus-station: EveryWindow=5
 planet-to-planet route kerbin-ground-urlum-station: EveryWindow=13
+planet-to-planet route kerbin-ground-vant-station: EveryWindow=2
 station-to-planet loop kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
+station-to-planet loop kerbin-station-zore-station: LeavingEdge=16297 EveryWindow=2
 station-to-planet route kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
+station-to-planet route kerbin-station-zore-station: LeavingEdge=16297 EveryWindow=2

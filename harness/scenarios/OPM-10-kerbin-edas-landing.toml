@@ -4,6 +4,8 @@ id = "OPM-10-kerbin-edas-landing"
 # MINOR PLANETS: A LOOPED LANDING ON EDAS, A PLANET 4 KM ACROSS, MEETS IT ON THREE LAUNCHES (TODO
 # GHOST-FAST-ESCAPE-FROM-A-TINY-MOON).
 # AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0139` PASS (2e8d35846). READ IT FIRST of the lanes of Minor Planets Expansion: it reads the numbers.
+# 2026-12-25 RE-TIMED AFTER THAT FLIGHT, RE-FLIGHT OWED: a start from the ground no longer waits at Kerbin's edge, it leaves at the
+# hour at which the ground has turned (`Reaim/GroundLaunch.cs`). The launches are 30,689,770.1, 49,071,162.0 and 67,452,511.0.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
 # the recorded place. Edas pulls so little that the path past it is a straight line: the orbit that tells it is 0.89 m
@@ -63,33 +65,33 @@ steps = [
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "46675adb034a895c2f95fc4d11d2d306" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+56410}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+56422}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+56650}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+56662}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+34951}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+34963}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+35191}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35203}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: over the edge Sun to Edas at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10076921}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10076951}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10055372}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10055402}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "46675adb034a895c2f95fc4d11d2d306" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43671}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+43683}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43911}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+43923}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+34951}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+34963}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+35191}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+35203}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: over the edge Sun to Edas at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+9755104}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+9755134}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+9733585}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+9733615}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": and the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "46675adb034a895c2f95fc4d11d2d306" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+52532}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+52544}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+52772}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+52784}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+34951}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+34963}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+35191}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+35203}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: over the edge Sun to Edas at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+9237350}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+9237380}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+9215807}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+9215837}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
