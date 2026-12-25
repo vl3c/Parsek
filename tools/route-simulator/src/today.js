@@ -489,7 +489,7 @@ const GAME = {
   },
   "next-station": {
     old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
-    st: "Built for a route round one body. A looped mission waits docked at every station for the next one, and never circles.",
+    st: "Built for a route round one body. A looped mission waits docked at every station for the next one, and never circles. While docked the ship stands on the real station's port and leaves from there, for routes and looped missions (not in flights recorded without a place beside the station).",
   },
   "orbit-to-landing": {
     old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
