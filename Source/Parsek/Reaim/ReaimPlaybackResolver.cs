@@ -198,13 +198,20 @@ namespace Parsek.Reaim
             return plan.ArrivalBodiesAt(window, arrivalTurnDeg);
         }
 
-        // A flight aimed from its burn runs on the recorded clock all the way, so where the arrival hold lines
-        // the target's rotation up its samples there stand on the drawn orbits, whether the arrival turned or not.
+        // A window whose arrival did not turn draws the recorded orbits there on the recorded clock, at the target
+        // and at every moon of it. So it names the samples between them, or the ship would stand still through each
+        // burn; the positioner draws them where they join those orbits. A flight aimed from its burn has the ground
+        // lined up by its hold. A capture moved in time or an arrival turned to its site has its samples elsewhere.
         private static TurnedBodies SampledArrivalBodies(in ReaimMissionPlan plan, in CacheEntry window)
         {
             TurnedBodies turned = LandingTurnSectionsBodies(
                 plan, window.Window, window.OrbitArrivalTurnDeg, window.CaptureShiftSeconds);
-            return turned.IsNone && plan.KeptLeg != null ? plan.TargetBody : turned;
+            if (!turned.IsNone)
+                return turned;
+            if (plan.KeptLeg != null)
+                return plan.TargetBody;
+            return window.CaptureShiftSeconds == 0.0 && window.ArrivalRestitchRotationDeg == 0.0
+                && !string.IsNullOrEmpty(plan.CommonAncestor) ? TurnedBodies.Except(plan.CommonAncestor) : turned;
         }
 
         /// <summary>
@@ -446,9 +453,8 @@ namespace Parsek.Reaim
                 // also names the member's recorded post-arrival sections on the target, so the flight
                 // ghost is placed where no assembled segment covers the UT (todo
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
-                return new ReaimedTrajectory(AimedAtItsMoon(plan, inner, windowIndex, resolved.OrbitArrivalTurnDeg), resolved.Segments,
-                    retimedPartEvents, resolved.OrbitArrivalTurnDeg,
-                    plan.ArrivalBodiesAt(windowIndex, resolved.OrbitArrivalTurnDeg),
+                return new ReaimedTrajectory(AimedAtItsMoon(plan, windowIndex, inner, resolved.OrbitArrivalTurnDeg), resolved.Segments,
+                    retimedPartEvents, resolved.OrbitArrivalTurnDeg, plan.ArrivalBodiesAt(windowIndex, resolved.OrbitArrivalTurnDeg),
                     SampledArrivalBodies(plan, resolved),
                     resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
                     plan.KeptLeg != null ? plan.RecordedDepartureUT : double.NaN, resolved.ThrustTurn);
@@ -1068,7 +1074,7 @@ namespace Parsek.Reaim
                     ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT,
                     ref departureTurnDeg, ref engagedLine, ref landing, out arrivesLaterSeconds, ref cornerDeg);
                 arrivalTurned = true;
-                aimed = arrivesLaterSeconds > 0.0;
+                aimed = arrivesLaterSeconds > 0.0 && !landing.TurnsTheWayIn;
             }
 
             OrbitSegment transferSeg = ReaimOrbitSegmentConverter.ToSegment(transferOrbit, plan.CommonAncestor);
@@ -1166,9 +1172,9 @@ namespace Parsek.Reaim
             }
             AimedMoonExit exit = departureTurnDeg != 0.0 ? AimedExitOf(plan, schedule, windowIndex) : null;
             List<OrbitSegment> assembled = AssembleWindowArrival(
-                exit?.Segments(memberId, memberSegments) ?? memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
+                exit?.Segments(memberId, memberSegments) ?? memberSegments, transferSeg, plan, windowIndex, renderStartUT, renderEndUT, parkDeltaLonDeg,
                 captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg, departureTurnDeg,
-                secondArc, shell.Shell.FoldUT + shift, schedule.MoonLaunch?.LaunchMoon, window: windowIndex);
+                secondArc, shell.Shell.FoldUT + shift, schedule.MoonLaunch?.LaunchMoon);
             if (assembled == null || assembled.Count == 0)
             {
                 ParsekLog.Warn("ReaimPlayback",
@@ -1239,11 +1245,11 @@ namespace Parsek.Reaim
         /// and the call LandingTurnTests' hand-off cell makes.
         /// </summary>
         internal static List<OrbitSegment> AssembleWindowArrival(
-            IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSeg, ReaimMissionPlan plan,
+            IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSeg, ReaimMissionPlan plan, long window,
             double renderStartUT, double renderEndUT, double parkDeltaLonDeg, double captureShift,
             bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg,
             double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN,
-            string launchMoon = null, IReadOnlyList<OrbitSegment> keptFirstLeg = null, long window = 0)
+            string launchMoon = null, IReadOnlyList<OrbitSegment> keptFirstLeg = null)
             => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
                 memberSegments, transferSeg, plan.CommonAncestor,
                 plan.RecordedDepartureUT, plan.RecordedArrivalUT,

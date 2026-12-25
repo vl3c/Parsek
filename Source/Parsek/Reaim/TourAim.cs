@@ -409,7 +409,7 @@ namespace Parsek.Reaim
         {
             TourPiece p = Plan.Pieces[piece];
             aboutPoleDeg = TurnDeg(p, arriving, leaving);
-            AxisTurn aboutPole = AxisTurn.About(Pole, aboutPoleDeg);
+            AxisTurn aboutPole = p.TurnBy(aboutPoleDeg);
             if (!p.TurnsFreely || p.AtARoundOrbit)
                 return aboutPole;
             aboutPoleDeg = double.NaN;
@@ -453,7 +453,7 @@ namespace Parsek.Reaim
             return AxisTurn.About(a, DegreesAbout(a, tip.Rotate(axis), there)).After(tip);
         }
 
-        private static double DegreesAbout(Vector3d axis, Vector3d from, Vector3d to)
+        internal static double DegreesAbout(Vector3d axis, Vector3d from, Vector3d to)
             => Math.Atan2(Vector3d.Dot(axis, Vector3d.Cross(from, to)), Vector3d.Dot(from, to) - Vector3d.Dot(axis, from) * Vector3d.Dot(axis, to))
                 * 180.0 / Math.PI;
 
@@ -499,8 +499,8 @@ namespace Parsek.Reaim
 
         private static double TurnDeg(TourPiece p, Vector3d? arriving, Vector3d? leaving)
         {
-            double turnIn = arriving.HasValue ? BearingDeg(arriving.Value) - BearingDeg(p.EntryVel) : 0.0;
-            double turnOut = leaving.HasValue ? BearingDeg(leaving.Value) - BearingDeg(p.ExitVel) : 0.0;
+            double turnIn = arriving.HasValue ? p.DegreesTo(p.EntryVel, arriving.Value) : 0.0;
+            double turnOut = leaving.HasValue ? p.DegreesTo(p.ExitVel, leaving.Value) : 0.0;
             if (!leaving.HasValue)
                 return Wrap180(turnIn);
             return !arriving.HasValue ? Wrap180(turnOut) : Wrap180(turnIn + 0.5 * Wrap180(turnOut - turnIn));
@@ -522,9 +522,9 @@ namespace Parsek.Reaim
                 return SizeAndBendMisfit(piece, arriving, leaving);
             double deg = TurnDeg(p, arriving, leaving), sum = 0.0;
             if (arriving.HasValue)
-                sum += (arriving.Value - RotateZ(p.EntryVel, deg)).magnitude;
+                sum += (arriving.Value - p.Turned(p.EntryVel, deg)).magnitude;
             if (leaving.HasValue)
-                sum += (leaving.Value - RotateZ(p.ExitVel, deg)).magnitude;
+                sum += (leaving.Value - p.Turned(p.ExitVel, deg)).magnitude;
             return sum;
         }
 
@@ -556,7 +556,7 @@ namespace Parsek.Reaim
             if (Plan.LowOrbit == null || Plan.LowOrbit.WholeLaps)
                 return true;
             double ground = 2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
-            double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]) * Math.PI / 180.0;
+            double behind = ExactLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]) * Math.PI / 180.0;
             // A launch at the very time needs none.
             bool waits = Plan.LowOrbit.TryWaitOutTurn(behind, ground, StayRoundsSeconds, out double further, out aim.LowOrbit);
             aim.LowOrbitDeg = further * 180.0 / Math.PI;
@@ -569,7 +569,7 @@ namespace Parsek.Reaim
         /// </summary>
         internal double SiteOffDeg(TourAim aim, ref int laps)
         {
-            double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]);
+            double behind = ExactLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]);
             double perLap = 360.0 * Plan.LowOrbit.LapSeconds / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
             if (laps >= 0)
                 return Wrap180(behind + laps * perLap);
@@ -592,13 +592,15 @@ namespace Parsek.Reaim
             : Plan.LowOrbit.MostSeconds(2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds);
 
         /// <summary>
-        /// How far the ground of a tie is from where the turned piece needs it, degrees, positive when it has not
+        /// How far the ground or the station of a tie is from where the turned piece needs it, degrees, positive when it has not
         /// come round far enough yet.
         /// </summary>
-        internal double GroundLagDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
+        internal double ExactLagDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
         {
             TourBody body = Bodies.Find(tie.Body);
             double live = anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT);
+            if (tie.Station != null)
+                return tie.Station.LagDeg(live, turnDeg);
             return Wrap180(turnDeg - (body.GroundAngleDeg(live) - body.GroundAngleDeg(tie.RecordedUT)));
         }
 
@@ -633,7 +635,7 @@ namespace Parsek.Reaim
         {
             double worst = 0.0;
             foreach (TourTie tie in Plan.Pieces[piece].Ties)
-                if (!tie.Ground)
+                if (!tie.IsExact)
                     worst = Math.Max(worst, MoonMissDeg(piece, tie, anchorUT, turnDeg));
             return worst;
         }

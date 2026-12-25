@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Logistics;
+using Parsek.MapRender;
 using Parsek.Tests.LoopRules;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
@@ -149,7 +150,7 @@ namespace Parsek.Tests
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
                 List<string> plans = lines.ToList();
-                AuditResult seen = RuleAudit.Run(drawn, 3);
+                AuditResult seen = RuleAudit.Run(drawn, 2); // no lane stays for a third launch
                 var probe = new ReplayProbe(drawn);
                 lines.Clear();
                 lines.AddRange(plans);
@@ -189,6 +190,9 @@ namespace Parsek.Tests
                     if (RouteStore.CommittedRoutes.Count > 0 && RouteStatusPolicy.GhostDriving(RouteStore.CommittedRoutes[0].Status))
                         live = MissionLoopUnitBuilder.ResolveLiveUnits("Flight", drawn.Units, live, ut);
                 };
+                m.Show(drawn.Unit);
+                SeamCrossingTracker census = m.NewCensus();
+                dry.Crossed = ut => m.ObserveAt(census, ut).Select(c => SeamCrossingTracker.FormatCrossing(c));
                 dry.Env.Install();
                 dry.Fly(steps);
                 return string.Join("\n", lines) + "\n";
@@ -297,12 +301,16 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", false)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", true)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
         [InlineData("FFL-24-forged-duna-base-route.toml", false)]
         [InlineData("FFL-24-forged-duna-base-route.toml", true)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
+        [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", false)]
+        [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", true)]
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", false)]
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]
@@ -347,7 +355,7 @@ namespace Parsek.Tests
             foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* FIRED full cycle [^\n]*\n"))
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
-                "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
+                "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write| tour=|launch worked out|\\[StationApproach\\]|station approach plan|not timed past"))));
         }
 
         // catches: a press of "every N loops" on a running route paying its last run again, with no ship at the station

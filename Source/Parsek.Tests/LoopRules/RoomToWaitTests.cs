@@ -144,7 +144,8 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight l = Leaving("Laythe and Vall", left, () => LoopWorld.Stock(), 2);
             Flies(l, trueWindows, 2);
-            Assert.Equal(VallLap, l.Unit.ArrivalAlignPeriodSeconds, 0);
+            // With the true windows the ship is aimed at both moons, and may use all the time there is for it.
+            Assert.Equal(trueWindows ? left - 34800.0 : VallLap, l.Unit.ArrivalAlignPeriodSeconds, 0);
         }
 
         // A station at the target is waited for alone: 136,733 s and 3,115 s round.

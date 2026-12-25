@@ -187,7 +187,7 @@ namespace Parsek.Tests.LoopRules
             return longest > 0.5 * (line[line.Count - 1].To - line[0].From);
         }
 
-        // The target's day, or the way round it of the one moon the flight goes to.
+        // The target's day, or the way round it of the moon the flight goes to, the slowest one of several.
         private static double ComesRoundIn(LoopFlight f, AuditResult audit, string body)
         {
             double day = Math.Abs(f.World[body].rotationPeriod);
@@ -196,7 +196,7 @@ namespace Parsek.Tests.LoopRules
                 && audit.Events.Any(e => e.Body == body && e.Kind == LoopEventKind.Landing))
                 return Math.Max(day, Reaim.LandingTurnHold.SlowTargetDaySeconds);
             List<string> moons = audit.Events.Select(e => e.Body).Where(b => b != null && f.World.ParentOf(b) == body).Distinct().ToList();
-            return moons.Count == 1 ? f.World.Bodies.OrbitPeriod(moons[0]) : day;
+            return moons.Count > 0 ? moons.Max(m => f.World.Bodies.OrbitPeriod(m)) : day;
         }
 
         /// <summary>Ends the line of a part left out that is the last of the way to a station.</summary>
@@ -265,8 +265,8 @@ namespace Parsek.Tests.LoopRules
                         if (w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch)
                             break;
                         double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds;
-                        // A ship that came from another planet stands there until the way on to the next one is open.
-                        if (w.Where == WaitWhere.Ground && CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
+                        // A ship that came from another planet stands there, or stays docked, until the way on to the next one is open.
+                        if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
                             && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
                             break;
                         if (w.Seconds > most + 1.0)

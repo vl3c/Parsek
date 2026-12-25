@@ -138,7 +138,8 @@ namespace Parsek
         {
             // A launch leaves before its own pass, never after it.
             long first = LadderFirstStep(earliest, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
-            for (k = first; k < first + OverheadStepsPerSearch; k++)
+            long last = first + (LadderMoon?.StepsPerSearch ?? OverheadStepsPerSearch);
+            for (k = first; k < last; k++)
             {
                 ladderProbes++;
                 if (!LadderMeeting.TryReadLaunch(k, out LowOrbitMeeting.Launch found))
@@ -169,7 +170,8 @@ namespace Parsek
                 GridOriginUT = ladder.OriginGridUT0,
                 DestinationErrorSeconds = found.LeftoverSeconds,
                 ReturnErrorSeconds = double.NaN,
-                NextErrorSeconds = double.NaN,
+                // The one arrival meets a later station too, when there is one.
+                NextErrorSeconds = ladder.Strict.Length > 1 ? found.LeftoverSeconds : double.NaN,
                 Source = source,
             };
 

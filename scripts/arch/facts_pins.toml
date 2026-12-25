@@ -491,6 +491,7 @@ keys = [
     "Parsek.GameAction::SerializeInto",
     "Parsek.GameActionDisplay::GetDescriptionCore",
     "Parsek.GameStateEventDisplay::GetDisplayDescription",
+    "Parsek.GhostAeroFxRenderer::DriveFrame",
     "Parsek.GhostPlaybackEngine::LogUnitTransitionIfChanged",
     "Parsek.GhostPlaybackEngine::TryUpdateLoopSyncedDebris",
     "Parsek.GhostPlaybackEngine::UpdatePlaybackEntry",

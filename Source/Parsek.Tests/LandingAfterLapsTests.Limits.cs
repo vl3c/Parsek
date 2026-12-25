@@ -70,7 +70,7 @@ namespace Parsek.Tests
             var committed = new List<Recording> { Ship(90.0) };
             committed[0].OrbitSegments[1] = Orbit(UndockUT + 50.0, LastEnd, 800000.0, 90.0);
             Assert.Null(Keep(committed, Run(), Extraction()));
-            Assert.Contains(logLines, l => l.Contains("no changed number of laps brings its place back within 24 hours")
+            Assert.Contains(logLines, l => l.Contains("no changed number of laps brings its place back within 4 turns of the body")
                 && l.Contains("every launch flies its recorded laps"));
         }
 
@@ -305,6 +305,31 @@ namespace Parsek.Tests
                     Assert.Equal(s.Landing.WaitSeconds(t.KeptRevs - 4) > 0.0, s.LeavesOutDroppedStage(1, k));
                 }
             }
+        }
+
+        // catches: a mother ship whose recorded pieces differ by a few metres (8 m round Duna) forbidding every wait on
+        // a slow body, because they were compared over the longest wait looked for and not the longest one needed; and
+        // a wait from a tilted orbit longer than the mother ship goes on beside it.
+        [Theory]
+        [InlineData(0.0, 8.0, 1.0)]
+        [InlineData(60.0, 1.0, 1.0)]
+        [InlineData(60.0, 8.0, 0.5)]
+        public void OnASlowBody_AMotherShipOnAlmostOneOrbit_LeavesTheWait(double tilt, double metres, double ofTheWait)
+        {
+            const double slowDay = 1210000.0;
+            Recording left = Left("left", false, Orbit(UndockUT, LastEnd + 200.0, 705000.0),
+                Orbit(LastEnd + 200.0, End, 705000.0 + metres));
+            var committed = new List<Recording> { Ship(tilt), left };
+            ConstraintExtraction x = Extraction();
+            LandingWait alone = Keep(new List<Recording> { Ship(tilt) }, Run(), x, day: slowDay)?.Landing?.Wait;
+            LandingWait beside = Keep(committed, Run(), x, day: slowDay)?.Landing?.Wait;
+            Assert.NotNull(alone);
+            Assert.NotNull(beside);
+            double needed = alone.LongestNeeded();
+            output.WriteLine(FormattableString.Invariant(
+                $"needed {needed:F0} s of {alone.LongestSeconds:F0}, beside {beside.LongestSeconds:F0} s"));
+            Assert.True(needed < 0.5 * alone.LongestSeconds);
+            Assert.InRange(beside.LongestSeconds / needed, ofTheWait == 1.0 ? 0.999 : 0.0, ofTheWait * 1.001);
         }
 
         // catches: a base on the ground read as a ship the wait would leave behind, or drawn turned round the

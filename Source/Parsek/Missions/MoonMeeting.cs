@@ -10,6 +10,9 @@ namespace Parsek
     // A flight that meets no station at the moon is timed by the moon alone (MoonTurn's own steps), and its planet's
     // end by the station there.
     //
+    // A flight to several moons is met at all of its stations by the one arrival: there the moons' own steps
+    // (MoonTour.StationClock) stand for the passes of the one station.
+    //
     // Three things have to fit at once: where the flight starts or ends at the planet, the moon and the station.
     // A launch site and a moon stand to each other as recorded about once a day (MoonTurn), and the station is
     // then anywhere on its orbit. So the time at the moon alone is timed: the path there is turned to where the
@@ -111,7 +114,7 @@ namespace Parsek
 
         /// <summary>
         /// The launches that meet <paramref name="station"/> with the path of <paramref name="trip"/> turned to
-        /// <paramref name="moon"/>, whose launches must be any time then; null for a flight that meets none there. <paramref name="outWay"/> and
+        /// <paramref name="moon"/>, whose launches must be any time then; null for a flight that meets none there, and for one to several moons, whose own steps hold their stations. <paramref name="outWay"/> and
         /// <paramref name="homeWay"/> are null for a way on which the flight touches nothing of the planet.
         /// Null with <paramref name="reason"/> when no pass within reach can be flown. Pure.
         /// </summary>
@@ -130,7 +133,8 @@ namespace Parsek
                 DocksAtHome = docksAtHome,
             };
             int good = 0, asked = 0;
-            while (asked < StepsProbed && (asked < StepsWanted || good == 0))
+            long probed = moon.StepsPerSearch ?? StepsProbed;
+            while (asked < probed && (asked < StepsWanted || good == 0))
                 if (meeting.TryReadLaunch(asked++, out _))
                     good++;
             meeting.UsableShare = good / (double)asked;

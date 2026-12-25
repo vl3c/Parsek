@@ -16,9 +16,9 @@ Green on the fix, `2026-12-25_0233` (b4e1ba0e54, 648 s), the ship 7.5 m from the
 FFL-35 and FFL-36 watch the edges from the ship on the pad, jump from there, and load onto the station 300 s before each
 dock: a `TimeJump` keeps every loaded ship where it stands, so a station the player sits on would fall out of step.
 
-FFL-36 `2026-12-25_0259` (b4e1ba0e54) was red in its first launch: both edges are clean, but the ship passes 1.1 km beside
-the station at the dock (todo LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). The watch of the landing ended at once, because the
-ship comes down within 200 km of the station the player sits on: the lane is to watch it from the pad.
+FFL-36 `2026-12-25_0259` (b4e1ba0e54) was red in its first launch: both edges are clean, but the ship passed 1.1 km beside
+the station at the dock (fixed, todo LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). The watch of the landing ended at once, because
+the ship comes down within 200 km of the station the player sat on: the lane now watches it from the pad. It owes a new flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

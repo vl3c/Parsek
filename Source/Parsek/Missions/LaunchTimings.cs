@@ -323,6 +323,12 @@ namespace Parsek
             double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             leftoverSeconds = double.NaN;
+            // A flight past other planets is turned until its station is in place, so nothing is left over.
+            if (schedule.DrawsEachLaunch)
+            {
+                leftoverSeconds = 0.0;
+                return schedule.TryResolveActiveLaunch(ut, out _, out launch);
+            }
             return schedule.TryResolveActiveLaunch(ut, out _, out launch)
                 && (laterDock > 0
                     ? schedule.TryGetLaterStationLeftoverSeconds(launch, laterDock, out leftoverSeconds)
