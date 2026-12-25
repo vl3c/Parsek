@@ -2266,6 +2266,10 @@ removed" answered minutes before.
   - Patches of parts alone do not make an unknown folder a gameplay mod, because players keep small patches of
     their own; what one changes in a counted part is found by R1-20. A patch that copies or makes a part
     (`+PART`) does.
+  - The mod page fits 1280x720 at every UI scale: its list is as high as the rest of the page leaves (220 units at most),
+    and where that is under 120 the rows stand in the scroll list that then holds the whole page.
+  - A setup page that scrolls shows its answer (a refusal, what Check found) above the buttons, outside the list, so it is
+    seen wherever the list stands (`RaceSetupDialog.ToFit`).
   - The texts of R1-20 say "this game" where the game has a table of its own.
   - `content.cfg` that is gone from the shared folder together with `race.cfg` is put back with it, before it
     (`RaceSync.Heal`). One that is gone alone is not noticed; confirming the folder in Settings puts it back.
@@ -2278,7 +2282,7 @@ removed" answered minutes before.
   - Harness: `RaceSetup action=create mods=`; `raceSave op=single` and `op=craft`; lane RACE-29 on `stock-minimal`. No profile has a
     part pack without Kopernicus, so MechJeb2 is the mod whose parts fly. Points and a refused join on a second
     install are not flown (its header says why); xUnit covers the join. SITES-2, RACE-17, RACE-19 and RACE-21
-    changed. Nothing has been flown since.
+    changed. All five were green on 2026-12-24.
 - **Depends on:** R1-15, R1-17, R1-19, R1-20. **PC:** yes.
 ### R1-29 Only a flight that is not merged yet can be loaded
 

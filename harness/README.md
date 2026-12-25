@@ -4045,6 +4045,10 @@ itself and never writes to the command channel (multiplayer T-06):
   that one is Parsek's fault, not the harness's.
   `op = "single"` takes that overlay out of the run save again, so that a lane whose first
   load is refused has a game to go on from.
+  `newer` and `single` also change the last digit of `persistentTimestamp`: KSPCommunityFixes
+  loads the last save the game wrote from memory while `persistent.sfs` still has that line, so
+  without it the edit is never read. A new step that edits that file goes through
+  `raceoverlay.with_other_timestamp`.
   `op = "craft"` copies the run save's own craft into a save that `RaceSetup` made, which
   comes with none, before a `GoToEditor craft=` there (RACE-29).
 

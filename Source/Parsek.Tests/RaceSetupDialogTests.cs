@@ -899,5 +899,17 @@ namespace Parsek.Tests
             Assert.True(scan.Done);
             Assert.Empty(scan.Rows);
         }
+
+        [Theory]
+        // 1280x720 at UI scale 1, 1.5 and 2; 1920x1080 at 2.
+        [InlineData(720f, 220f)]
+        [InlineData(480f, 165f)]
+        [InlineData(360f, 0f)]
+        [InlineData(540f, 220f)]
+        [InlineData(435f, 120f)]
+        public void TheListOfModsLeavesRoomForTheRestOfItsPage(float room, float expected)
+        {
+            Assert.Equal(expected, RaceSetupDialog.ModListHeight(room));
+        }
     }
 }

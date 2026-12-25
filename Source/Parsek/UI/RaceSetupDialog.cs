@@ -271,15 +271,15 @@ namespace Parsek
                     break;
                 case RaceSetupPage.CreateGame:
                     title = "New Multiplayer Game (1/3)";
-                    parts = ToFit(CreateGamePage(), 460f);
+                    parts = ToFit(CreateGamePage(), CreateGameHeight, () => createAnswer, true);
                     break;
                 case RaceSetupPage.CreateMods:
                     title = "New Multiplayer Game (2/3)";
-                    parts = ToFit(CreateModsPage(), 460f);
+                    parts = ToFit(CreateModsPage(), ModsPageRest + (create.Mods.Count == 0 ? 20f : 120f), () => createAnswer);
                     break;
                 case RaceSetupPage.CreateRules:
                     title = "New Multiplayer Game (3/3)";
-                    parts = ToFit(CreateRulesPage(), 545f);
+                    parts = ToFit(CreateRulesPage(), 545f, () => createAnswer);
                     break;
                 case RaceSetupPage.JoinFolder:
                     title = "Join a Multiplayer Game (1/2)";
@@ -288,7 +288,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.JoinSeat:
                     title = "Join a Multiplayer Game (2/2)";
-                    parts = ToFit(JoinSeatPage(), 500f + 34f * (join.Notes().Count + (join.StillArriving ? 2 : 0)));
+                    parts = ToFit(JoinSeatPage(), 500f + 34f * (join.Notes().Count + (join.StillArriving ? 2 : 0)), () => joinAnswer);
                     break;
                 case RaceSetupPage.Continue:
                     title = "Continue a Multiplayer Game";
@@ -302,7 +302,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.ChangePlayer:
                     title = "Your Name, Color and Suit";
-                    parts = ToFit(ChangePlayerPage(), 300f);
+                    parts = ToFit(ChangePlayerPage(), 300f, () => changeAnswer);
                     break;
                 default:
                     throw new InvalidOperationException("no window for " + Page);

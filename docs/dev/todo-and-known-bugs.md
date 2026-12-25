@@ -2404,7 +2404,7 @@ Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertne
 - A kerbal in a command seat is a part of the ship and has no row in `race-content-1`: stock's kerbal parts and
   the flag count by name (`UncountedParts.IsBuiltIn`), so driving off with one no longer says the flight will not score.
 
-## MP-GAMEPLAY-MODS: the creator ticks the gameplay mods of a multiplayer game, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; not flown, not seen in game]
+## MP-GAMEPLAY-MODS: the creator ticks the gameplay mods of a multiplayer game, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; its lanes green 2026-12-24]
 
 What: a page between the two of Create (`UI/RaceSetupDialog.Create.cs`) lists the gameplay mods of this KSP with a
 checkbox each. A game with ticked mods has a content table of its own, `content.cfg` beside `race.cfg`, made from the
@@ -2428,7 +2428,13 @@ Limits: ReStock changes a few stock parts, so where a ticked mod patches one of 
 not both score with it. A `content.cfg` that alone is deleted from the shared folder is put back only when a player who has it confirms
 the folder in Settings. Physics files are read as in R1-20.
 
-Owed: the flights of RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2; the page seen on a KSP with many mods (the
+Found by the first flight of RACE-21 and fixed: the page was too tall at UI scale 1.5 on a 720 px screen. The list takes the
+height the rest of the page leaves (`RaceSetupDialog.ModListHeight`), and below 120 units its rows stand in the page's own scroll list. Its pictures showed that at UI scale 2 the reason of a refused Next was
+scrolled out of sight; a page that scrolls shows it above the buttons now.
+
+Flown green 2026-12-24: RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2.
+
+Owed: the page seen on a KSP with many mods (the
 list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points. An install without Kopernicus and
 with a part pack does not exist among the harness profiles.
 

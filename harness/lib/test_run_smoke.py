@@ -9590,7 +9590,7 @@ class RaceSaveHarnessStepTests(unittest.TestCase):
 
     SPEC = {"fixture": {"saveTemplate": "fixtures/saves/fresh-career", "race": {"sharedFolder": "empty"},
                         "snapshotSaves": ["${runSave} - Sam"]}}
-    SAVE = "GAME\n{\n\tversion = 1.12.5\n\tSCENARIO\n\t{\n\t\tname = Funding\n\t}\n\tFLIGHTSTATE\n\t{\n\t}\n}\n"
+    SAVE = "GAME\n{\n\tversion = 1.12.5\n\tpersistentTimestamp = 2026-06-12T22:09:56.1981619Z\n\tSCENARIO\n\t{\n\t\tname = Funding\n\t}\n\tFLIGHTSTATE\n\t{\n\t}\n}\n"
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="parsek harness racesave ")
@@ -9628,13 +9628,14 @@ class RaceSaveHarnessStepTests(unittest.TestCase):
         self.assertFalse(again["met"])
         self.assertEqual(hlib.HARNESS_STEP_INVALID_SUBKIND, again["subkind"])
 
-    def test_newer_adds_one_mark_and_changes_nothing_else(self):
+    def test_newer_adds_one_mark_and_changes_only_the_timestamp(self):
         self.assertTrue(self._run("newer", "${runSave}")["met"])
         with open(os.path.join(self.saves, "fresh-career", "persistent.sfs"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertEqual(1, text.count("raceLinkFormat = 99"))
         node = "".join("\t%s\n" % line for line in run.raceoverlay.NEWER_RACE_NODE)
-        self.assertEqual(self.SAVE, text.replace(node, ""))
+        # The timestamp too: KSPCommunityFixes loads a save with the old one from memory.
+        self.assertEqual(self.SAVE.replace("1981619Z", "1981610Z"), text.replace(node, ""))
         # A race save is refused, not given a second mark.
         self.assertFalse(self._run("newer", "${runSave}")["met"])
 
