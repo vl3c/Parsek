@@ -211,7 +211,8 @@ namespace Parsek.Reaim
         }
 
         private static double CornerAt(in LiveShell shell, double psiDeg)
-            => LandingAim.CornerDegrees(shell.Inputs.EntryVel, psiDeg, shell.Shell.V2 - shell.Inputs.TargetVel);
+            => LandingAim.CornerDegrees(shell.Inputs.EntryVel, psiDeg, shell.Shell.V2 - shell.Inputs.TargetVel,
+                shell.Inputs.ArrivalAxis);
 
         private static void LogLandingWindow(string memberId, long window, in ReaimMissionPlan plan,
             in LandingAim.Window landing, bool aimed, bool met, double turnDeg, double cornerDeg, in LiveShell shell, string why)

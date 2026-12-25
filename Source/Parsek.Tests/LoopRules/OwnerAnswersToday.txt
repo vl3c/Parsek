@@ -12,7 +12,7 @@ burn-round-the-sun loop moho2-landing-stock: LeavingEdge=18178 EveryWindow=3
 fits-no-rule loop duna3-landing-stock: EveryWindow=2
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
-fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=27
+fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
@@ -21,7 +21,6 @@ fits-no-rule loop kerbin-past-tylo-jool-station: EveryWindow=4
 fits-no-rule loop kerbin-past-tylo-laythe: EveryWindow=3
 fits-no-rule loop sun-orbit-duna-orbit-jool: EveryWindow=3
 fits-no-rule route kerbin-past-tylo-jool-station: EveryWindow=4
-moon-to-moon loop minmus-station-mun-station: LeavingEdge=36341
 moon-to-moon loop mun-minmus-stations-and-home: LeavingEdge=102931
 moon-to-planet loop bop-ground-kerbin-orbit: EveryWindow=2
 moon-to-planet loop bop-orbit-ike-landing: EveryWindow=2
@@ -63,5 +62,5 @@ planet-to-planet loop kerbin-past-duna-dres: FlightTime=23
 planet-to-planet loop kerbin-sarnus-orbit: EveryWindow=5
 planet-to-planet route kerbin-ground-sarnus-station: EveryWindow=5
 planet-to-planet route kerbin-ground-urlum-station: EveryWindow=13
-station-to-planet loop kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
-station-to-planet route kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
+station-to-planet loop kerbin-station-sarnus-station: EveryWindow=5
+station-to-planet route kerbin-station-sarnus-station: EveryWindow=5

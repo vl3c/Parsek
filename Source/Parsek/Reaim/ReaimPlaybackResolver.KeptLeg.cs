@@ -61,6 +61,10 @@ namespace Parsek.Reaim
                 if (reason == null && ShouldSolveLandingTurn(plan))
                 {
                     landing = DecideLandingWindow(plan, window, null, targetBody, true, shell);
+                    // As between planets: a window that cannot arrive later waits at the edge for its station, without a jump.
+                    bool waitsForTheStation = plan.ArrivalStationPid != 0u;
+                    if (waitsForTheStation && landing.TurnsTheWayIn)
+                        landing = default(LandingAim.Window);
                     string notLater = null;
                     double ownTurnDeg = arrivalTurnDeg;
                     if (landing.ArrivesLater)
@@ -68,7 +72,9 @@ namespace Parsek.Reaim
                         aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
                             targetBody, burnUT, flight, ref shell, ref landing, ref arrivalTurnDeg,
                             out arrivesLaterSeconds, out cornerDeg, out notLater);
-                        if (!aimed)
+                        if (!aimed && waitsForTheStation)
+                            landing = default(LandingAim.Window);
+                        else if (!aimed)
                             landing.TurnTheWayIn(plan.LandingHold, window);
                     }
                     if (landing.TurnsTheWayIn)
@@ -249,7 +255,7 @@ namespace Parsek.Reaim
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
                 toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg,
-                latestFoldSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT, mayLeave: plan.MayLeaveTheSun);
+                arrivalAxis: ArrivalAxisInSpace(plan, targetBody), latestFoldSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT, mayLeave: plan.MayLeaveTheSun);
         }
 
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc

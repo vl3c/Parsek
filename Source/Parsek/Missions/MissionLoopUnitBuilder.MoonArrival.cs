@@ -266,14 +266,14 @@ namespace Parsek
         // The set the playback's loop turn-back reads (GhostPlaybackLogic.CollectLoopReplayedSet).
         private static HashSet<string> SurfaceCoupledBodiesOf(
             IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed, string turnsInTheAirOf = null)
         {
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in members)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed, turnsInTheAirOf: turnsInTheAirOf);
             foreach (Recording r in riders)
                 if (OrbitArrivalTurn.RidesUnitClock(r, memberIndices))
-                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
+                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed, turnsInTheAirOf: turnsInTheAirOf);
             return coupled;
         }
     }
