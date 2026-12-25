@@ -34,6 +34,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             Reset();
+            GroundLaunch.OffForTesting = false;
             MissionLoopUnitBuilder.SuppressLogging = false;
             RecordingStore.SuppressLogging = false;
             ParsekLog.ResetTestOverrides();
@@ -41,6 +42,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
+            GroundLaunch.OffForTesting = true; // the wait before the edge, which a start whose hour cannot turn it keeps
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
             r.ResetForTesting();

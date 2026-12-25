@@ -57,17 +57,19 @@
 
 schema = 1
 id = "V3L2-duna-landing-loop"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
-# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
-# after its even step and flies a little shorter or longer than recorded. Window 0 lifts off at
-# 25,043,226.1 (was 24,289,884.0), leaves Kerbin's space at 25,150,264.4, the clock stands from
-# 29,535,546.8, Duna's edge 30,430,029.1, the deorbit row starts 30,467,845, touchdown 30,471,314,
-# span end 30,471,435. Window 1: launch 44,871,417.8, departure 44,968,357.0, the clock stands
-# from 49,353,639.4, Duna's edge 50,294,024.7, span end 50,335,430.3. Its drawn turns are psi
-# 46.610 and 113.010. Every stop stands at the same moment of the flight as before. UTs, run ids
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLOWN GREEN `2026-12-25_0056`
+# (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
+# transfer window leaves some days before or after its even step and flies a little shorter or longer
+# than recorded, and it lifts off at the hour at which Kerbin's ground has turned to point it there, so
+# the ship no longer waits at Kerbin's edge. Window 0 lifts off at 25,064,768.3
+# (24,289,884.0 on the even clock), leaves Kerbin's space at 25,154,222.7, the clock stands from
+# 29,539,505.1, Duna's edge 30,430,033.2, the deorbit row starts 30,467,849, touchdown 30,471,318,
+# span end 30,471,439. Window 1: launch 44,871,433.4, departure 44,960,887.8, the clock stands from
+# 49,346,170.2, Duna's edge 50,228,654.9, span end 50,270,061.0. The drawn turns are psi 46.633 and
+# 113.823. Every stop stands at the same moment of the flight as before. UTs, run ids
 # and readings named below are the even clock's and are history.
 tier = "nightly"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Looped re-aimed Kerbin->Duna direct landing on duna-direct-landing-recorded (W1 landings step E2, todo REAIM-LATER-PIECE-TURN): the deorbit recording after the transfer holds a Duna conic and is turned with the arrival. From a Jumping Flea on the pad, map view through window 0's approach, the entry and the park, then a far watch at Duna from before the deorbit through the touchdown with the flight tracer on, then on through window 1. Gates the landing turn ELIGIBLE line, the later-piece set switched on, the piece turned by the arrival's psi in both windows, and no map or flight anomaly from the approach to the touchdown."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLOWN GREEN 2026-12-25 (see the top of this file). Looped re-aimed Kerbin->Duna direct landing on duna-direct-landing-recorded (W1 landings step E2, todo REAIM-LATER-PIECE-TURN): the deorbit recording after the transfer holds a Duna conic and is turned with the arrival. From a Jumping Flea on the pad, map view through window 0's approach, the entry and the park, then a far watch at Duna from before the deorbit through the touchdown with the flight tracer on, then on through window 1. Gates the landing turn ELIGIBLE line, the later-piece set switched on, the piece turned by the arrival's psi in both windows, and no map or flight anomaly from the approach to the touchdown."
 instanceProfile = "stock-minimal"
 tags = ["V3L2", "reaim", "landing-turn", "later-piece", "loop-playback", "interplanetary",
         "duna", "map-render", "scene-map", "far-watch", "editor-route", "w1-landings"]
@@ -94,33 +96,33 @@ steps = [
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   # The heliocentric coast and the seam census.
-  { cmd = "WarpToUT", args = { ut = "29524230", maxRate = "100000" }, expect = "OK", budget = 300 },
-  # Both ends of the clock's stand at 50x, 300 s to each side: 29,535,546.8, where only the clock stops, and
-  # the entry into Duna's space 30,430,029.1, 894,482 s of longer flight on at 100000x (the census reads the crossing there).
-  { cmd = "WarpToUT", args = { ut = "29535248", maxRate = "10000" },  expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "29535848", maxRate = "50" },     expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "30429730", maxRate = "100000" },  expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "30430330", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "29528188", maxRate = "100000" }, expect = "OK", budget = 300 },
+  # Both ends of the clock's stand at 50x, 300 s to each side: 29,539,505.1, where only the clock stops, and
+  # the entry into Duna's space 30,430,033.2, 890,528 s of longer flight on at 100000x (the census reads the crossing there).
+  { cmd = "WarpToUT", args = { ut = "29539206", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "29539806", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30429734", maxRate = "100000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30430334", maxRate = "50" },     expect = "OK", budget = 120 },
   # The way in to the capture burn's start.
-  { cmd = "WarpToUT", args = { ut = "30461926", maxRate = "10000" },  expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "30461930", maxRate = "10000" },  expect = "OK", budget = 240 },
   # The capture's 115 s conic between two recorded stretches, slow enough to be a phase of
   # its own on the map (header, MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME).
-  { cmd = "WarpToUT", args = { ut = "30462126", maxRate = "50" },     expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "30462130", maxRate = "50" },     expect = "OK", budget = 60 },
   # The parked lap.
-  { cmd = "WarpToUT", args = { ut = "30467786", maxRate = "10000" },  expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "30467790", maxRate = "10000" },  expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "ExitMapView",                                               expect = "OK", budget = 60 },
   # Beside the ghost: deorbit burn, rails conic, entry, touchdown.
   { cmd = "FarWatch", args = { op = "start", tree = "d7c1c2982b1e4b4884034090503b8a87", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" },                        expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "30471255", maxRate = "50" },     expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "30471426", maxRate = "10" },     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "30471259", maxRate = "50" },     expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "30471430", maxRate = "10" },     expect = "OK", budget = 180 },
   { cmd = "FarWatch", args = { op = "status" },                        expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" },                          expect = "OK", budget = 120 },
   # Off before window 1's Kerbin departure; never back on.
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "false" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "50335683", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "50270314", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "FlushAndQuit",                                              expect = "OK" },
 ]
@@ -140,25 +142,26 @@ required = [
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "missionconfig applied:",
   "startloopplayback initiated:",
-  # The true windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT), NOT FLOWN: a loop switched on by this build.
-  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Duna flies the TRUE WINDOWS: every 19645697\\.2[0-9]*s",
+  # Each launch leaves at the hour that points it (no wait at Kerbin's edge), NOT FLOWN.
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch Kerbin->Duna TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s cadence=19645697\\.3s ",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch turn ELIGIBLE \\(Kerbin\\): window 0 turn=66\\.1[0-9]{2}deg launchShift=-17[56][0-9]{2}\\.[0-9]s offBest=-102[0-9]{2}\\.[0-9]s ",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing line=4 accepted=4 turned=1 .*switch=on",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)",
-  "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=47\\.23[0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
-  "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=113\\.77[0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=47\\.1[789][0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=113\\.8[67][0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
   # The departure turn (DepartureTurnLaneSyncTests holds numbers and patterns); the Kerbin edge
   # itself is not watched here (tracers off), V2 reads it on the same flight's orbits.
-  "departure turn engaged member=[\\w-]+ window=0 psiD=66\\.2[45][0-9] left=1\\.[23][0-9] advance=1758[0-9]\\.[0-9]",
-  "departure turn engaged member=[\\w-]+ window=1 psiD=111\\.[67][0-9]{2} left=0\\.5[0-9] advance=748[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=66\\.1[0-9]{2} left=1\\.[23][0-9] ground=Kerbin offBest=-102[0-9]{2}\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=1 psiD=11(1\\.9|2\\.0)[0-9]{2} left=0\\.5[0-9] ground=Kerbin offBest=-([789][0-9]|1[01][0-9])\\.[0-9]",
   # No wait at Duna: the path round the Sun arrives when the landing place has come round.
-  "landing place: member=[\\w-]+ window=0 way=arrives-later psi=46\\.6[01][0-9] wait=0\\.0 [^\\r\\n]*later=174[23][0-9]\\.",
-  "landing place: member=[\\w-]+ window=1 way=arrives-later psi=113\\.0[01][0-9] wait=0\\.0 [^\\r\\n]*later=633[23][0-9]\\.",
+  "landing place: member=[\\w-]+ window=0 way=arrives-later psi=46\\.6[234][0-9] wait=0\\.0 [^\\r\\n]*later=134[678][0-9]\\.",
+  "landing place: member=[\\w-]+ window=1 way=arrives-later psi=113\\.8[123][0-9] wait=0\\.0 [^\\r\\n]*later=54[123][0-9]\\.",
   # A landing may bend in mid-course too (T5 of plan-reaim-transfer-plane.md); Duna's corners are small,
   # so this one keeps one arc and says so.
   "transfer plane: member=[\\w-]+ window=0 legs=one reason=corners-small foldUT=NaN mid=0\\.00 arrive=0\\.3[0-9] depart=1\\.[23][0-9]",
   # The later piece, turned by the arrival's own angle in both windows, and drawn turned.
-  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=46\\.6[01]",
-  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=113\\.0[01]",
+  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=46\\.6[234]",
+  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=113\\.8[123]",
   "re-aim later piece=[0-9]+ id=3d48ea63d91b4ef484fdb9936a438474 window=0 turned with the arrival",
   "\\[MapRenderTrace\\] seam-endpoint summary evaluated=1 outsideSoi=0",
   # The edge itself, at 50x (ArrivalHoldSeamTests flies these steps).
@@ -178,6 +181,8 @@ forbidden = [
   "landing turn declined: member=[\\w-]+",
   "landing place: member=[\\w-]+ window=[01] way=(edge-wait|turned-way-in)",
   "departure turn declined: member=[\\w-]+",
+  "ground launch turn not eligible reason=",
+  "ground launch [^\\r\\n]* keeps whole days: reason=",
   "later piece not turned: ",
   "later pieces not switched on: ",
   "window=[01] window not turned: drawn as recorded",
