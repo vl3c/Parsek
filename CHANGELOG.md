@@ -80,6 +80,8 @@ Not released yet.
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
+- **A replayed ship keeps its icon on the flight map as it coasts away from a station** or a burn,
+  also after a time jump. (MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another

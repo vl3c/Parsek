@@ -1064,6 +1064,12 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
+## ~~MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES~~: in flight, a replayed ship has no map icon on a coast when its icon was made just before it, beside a station or in a burn [FILED 2026-12-25 from FFL-101 `2026-12-25_2204`; map view in flight, low; FIXED 2026-12-25, FFL-101's second flight owed]
+
+- What the player sees: a ship that has just left a station (or was in a burn when the scene loaded, or when you jumped in time) shows no icon and no orbit on the flight map while it coasts, until the next burn. The Tracking Station was right.
+- Cause: such an icon follows the recorded samples (`flightStateVectorOrbitTrajectories`). Inside a coast stored as an orbit a sample update is refused (`state-vector-from-orbital-checkpoint`) and so is the icon's place (`checkpoint-section`), and nothing in the flight map handed the ship over to its orbit; the Tracking Station does.
+- **Fixed:** `RunFlightMapStateVectorUpdatePass` puts the ship on the orbit segment that covers the coast (`TryFindCoastSegmentForStateVectorGhost`), and the segment pass draws it from then on. Tests: `StateVectorGhostCoastTests`; lane FFL-101 step 3 (the edge Kerbin to Mun after a jump).
+
 ## ~~LOOP-MAP-ICON-STEPS-WHERE-A-COAST-CHANGES-CLOCK~~: the map icon of a looped ship jumps aside for up to half a second where the second half of a longer or shorter coast begins [FILED 2026-12-25 from FFL-68 `2026-12-25_1336`; loops and supply routes, map view, low; DONE 2026-12-25, FFL-68 green]
 
 - What the player sees: with the map open at 1x, the icon stands up to thousands of km off for a moment, then is right again. The ship itself, its docks and the line after it are right.
