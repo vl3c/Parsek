@@ -483,13 +483,81 @@ namespace Parsek.Tests.Logistics
             var f = new Flown();
             ConfigNode pair = Vessel((Ship, 0), (DepotA, 500));
             RouteConnectionWindow a = f.Dock(100.0, new[] { Ship }, new[] { DepotA }, pair);
-            Assert.Same(f.Leg.RouteConnectionWindows, RouteSplitStay.WindowsOfStay(f.Tree, f.Leg, 200.0));
+            Assert.Same(f.Leg.RouteConnectionWindows, RouteSplitStay.WindowsOfStay(f.Tree, f.Leg, 200.0, out _));
             f.Board(140.0, f.Eva(120.0, pair), pair);
             Recording last = f.Leg;
-            Assert.Same(a, Assert.Single(RouteSplitStay.WindowsOfStay(f.Tree, last, 200.0)));
+            Assert.Same(a, Assert.Single(RouteSplitStay.WindowsOfStay(f.Tree, last, 200.0, out _)));
             f.Undock(200.0, Vessel((Ship, 500)), Vessel((DepotA, 0)));
-            Assert.Same(a, Assert.Single(RouteSplitStay.WindowsOfStay(f.Tree, last, 200.0)));
-            Assert.Null(RouteSplitStay.WindowsOfStay(f.Tree, f.Leg, 250.0));
+            Assert.Same(a, Assert.Single(RouteSplitStay.WindowsOfStay(f.Tree, last, 200.0, out _)));
+            Assert.Null(RouteSplitStay.WindowsOfStay(f.Tree, f.Leg, 250.0, out _));
+        }
+
+        // catches: an origin loaded before the stay was split (another session, a kerbal's trip
+        // outside) read as a delivery, because the leg at the undock saw nothing come aboard; and,
+        // the other way round, a delivery or a load given back before the undock taken for a load.
+        // The window is closed by the undock itself, or stays open when its recording is committed.
+        [Theory]
+        [InlineData(0, 500, 500, true)]
+        [InlineData(0, 200, 200, true)]
+        [InlineData(500, 100, 100, false)]
+        [InlineData(500, 500, 0, false)]
+        [InlineData(0, 500, 0, false)]
+        [InlineData(300, 300, 300, false)]
+        public void OriginOfASplitStay_IsReadOverTheWholeStay(
+            double atDock, double atSplit, double atUndock, bool isOrigin)
+        {
+            foreach (bool committed in new[] { false, true })
+            {
+                log.Clear();
+                var f = new Flown();
+                RouteConnectionWindow a = f.Dock(100.0, new[] { Ship }, new[] { DepotA },
+                    Vessel((Ship, atDock), (DepotA, 600.0 - atDock)));
+                string carrier = f.Leg.RecordingId;
+                ConfigNode split = Vessel((Ship, atSplit), (DepotA, 600.0 - atSplit));
+                f.Board(140.0, f.Eva(120.0, split), split);
+                Recording last = f.Leg;
+                last.VesselSnapshot = split;
+                last.RouteOriginProof = new RouteOriginProof
+                {
+                    StartDockedOriginBindState = StartDockedOriginBindState.PairPendingBinding,
+                    StartDockedPair = new StartDockedSeamPair
+                    {
+                        HalfA = Half(Ship, split, "Tanker"),
+                        HalfB = Half(DepotA, split, "Depot"),
+                    },
+                };
+                if (committed)
+                    f.Committed.Add(carrier);
+                ConfigNode ship = Vessel((Ship, atUndock));
+                ConfigNode depot = Vessel((DepotA, 600.0 - atUndock));
+                f.Undock(200.0, ship, depot);
+                Assert.Equal(!committed, a.IsComplete);
+
+                bool bound = RouteSplitStay.TryBindStartDockedOrigin(
+                    f.Tree, last, 200.0, ShipPid, null, ship, 7777u, null, depot, "Flight");
+
+                Assert.Equal(isOrigin, bound);
+                Assert.Equal(isOrigin, RouteAnalysisEngine.HasDockedOriginProof(last));
+                Assert.Contains(log, l => l.Contains(isOrigin
+                        ? "RouteOriginProof bound at undock:" : "RouteOriginProof bind skipped:")
+                    && l.Contains(isOrigin ? "pickup=GainFromPredecessorWindow" : "reason=SkipDeliveryWindow")
+                    && l.Contains("transportSignal=WitnessedDockWindow dockWitnessed=0")
+                    && l.Contains("predecessor=" + carrier + " predecessorPickup="
+                        + (isOrigin ? "GainFromPredecessorWindow" : "NoRise")));
+                if (isOrigin)
+                    Assert.Equal(DepotA + FlightIdOffset, last.RouteOriginProof.StartDockedOriginRootPartUId);
+            }
+        }
+
+        private static StartDockedSeamHalf Half(uint pid, ConfigNode pair, string name)
+        {
+            var pids = new List<uint> { pid };
+            return new StartDockedSeamHalf
+            {
+                RootPartUId = pid + FlightIdOffset, VesselName = name, PartPersistentIds = pids,
+                StartResources = VesselSnapshotOps.ExtractResourceManifest(pair, pids),
+                StartInventory = new List<InventoryPayloadItem>(),
+            };
         }
 
         // catches: the way back taken through the kerbal, or through one of two ships.
