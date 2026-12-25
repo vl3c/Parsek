@@ -38,8 +38,8 @@ namespace Parsek.Reaim
         /// <summary>What the ships fly between the moon and the planet's edge in place of the recorded coasts;
         /// null where the turn alone meets the moon (<see cref="MoonLaunchAim"/>).</summary>
         public AimedMoonExit Exit;
-        /// <summary>The launch stands where a station is, not where the turn it asks for leads: what is left to turn is a
-        /// bend at the planet's edge.</summary>
+        /// <summary>The launch stands where a station is, or not quite at the hour the path asks for
+        /// (<see cref="MoonLaunchTurns.BetweenTwo"/>), so what is left to turn is a bend at the planet's edge.</summary>
         public bool ExitFixed;
     }
 
@@ -87,6 +87,9 @@ namespace Parsek.Reaim
     internal sealed class MoonLaunchTurns
     {
         internal const int MaxRounds = 32;
+        /// <summary>The same where a launch between two rounds will do: each round may search every moon's arrival anew,
+        /// and one that settles does so in five or six.</summary>
+        internal const int MaxRoundsFromTheGround = 10;
         /// <summary>The launch shift is settled when a round moves it by less than this: under half a
         /// metre at the planet's edge for the Mun.</summary>
         internal const double SettledSeconds = 1e-4;
@@ -102,6 +105,7 @@ namespace Parsek.Reaim
         private readonly bool lapsOnly;
         private readonly StationLap lap;
         private readonly GroundLaunch planetGround;
+        private readonly Func<long, double, MoonTurnAnswer> solveFromTheGroundAt;
         private readonly Func<long, double> wholeShift;
         private readonly Dictionary<long, MoonWindowTurn> byWindow = new Dictionary<long, MoonWindowTurn>();
 
@@ -110,10 +114,14 @@ namespace Parsek.Reaim
         /// <param name="moonPeriodSeconds">One orbit of the moon.</param>
         /// <param name="solveAt">The departure turn a window wants for a planet departure at a live UT.</param>
         /// <param name="ground">The launch steps of a start on the ground of a turning moon, else null.</param>
+        /// <param name="solveFromTheGroundAt">For a start on the ground of the planet, whether the window solves with that
+        /// ground where it stands then; else null.</param>
         internal MoonLaunchTurns(
             Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds,
-            double moonPeriodSeconds, Func<long, double, MoonTurnAnswer> solveAt, MoonGroundSteps ground = null)
+            double moonPeriodSeconds, Func<long, double, MoonTurnAnswer> solveAt, MoonGroundSteps ground = null,
+            Func<long, double, MoonTurnAnswer> solveFromTheGroundAt = null)
         {
+            this.solveFromTheGroundAt = solveFromTheGroundAt;
             this.ground = ground;
             this.wholeDepartureUT = wholeDepartureUT;
             this.wholeOffBestSeconds = wholeOffBestSeconds;
@@ -176,7 +184,8 @@ namespace Parsek.Reaim
                     : aim != null
                     ? aim.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), wholeShift(window), SolveAt)
                     : Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, SolveAt,
-                        lap == null ? null : (Func<double, double>)lap.ClockDegrees);
+                        lap == null ? null : (Func<double, double>)lap.ClockDegrees,
+                        solveFromTheGroundAt == null ? (Func<double, MoonTurnAnswer>)null : ut => solveFromTheGroundAt(window, ut));
                 if (lap != null && !lapsOnly && turn.Decline != null)
                     turn = SettleAnywhere(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, SolveAt, lap, laps.SolvesAt);
                 if (ground != null && turn.Decline == null)
@@ -291,14 +300,18 @@ namespace Parsek.Reaim
         /// as the departure solve then asks. The turn comes back once a moon orbit; the one nearest the best
         /// day is taken. A steeply tilted orbit's exit moves the answer almost as much as it was moved by, to and
         /// fro, so from the fifth round on the next try is where the last two say the answer meets the question.
-        /// <paramref name="clockDegreesOf"/>: how much of an orbit goes by for a turn, null for the turn itself. Pure.
+        /// <paramref name="clockDegreesOf"/>: how much of an orbit goes by for a turn, null for the turn itself. Where no
+        /// launch settles, one between the last two is taken when <paramref name="solveFixedAt"/> can say what is left
+        /// there (<see cref="BetweenTwo"/>). Pure.
         /// </summary>
         internal static MoonWindowTurn Settle(
             double wholeDepartureUT, double offBestSeconds, double moonPeriodSeconds,
-            Func<double, MoonTurnAnswer> solveAt, Func<double, double> clockDegreesOf = null)
+            Func<double, MoonTurnAnswer> solveAt, Func<double, double> clockDegreesOf = null,
+            Func<double, MoonTurnAnswer> solveFixedAt = null)
         {
-            double shift = 0.0, lastShift = double.NaN, lastOff = double.NaN;
-            for (int round = 0; round < MaxRounds; round++)
+            double shift = 0.0, before = double.NaN, lastOff = double.NaN;
+            int rounds = solveFixedAt == null ? MaxRounds : MaxRoundsFromTheGround;
+            for (int round = 0; round < rounds; round++)
             {
                 MoonTurnAnswer a = solveAt(wholeDepartureUT + shift);
                 if (a.Decline != null || double.IsNaN(a.PsiDeg) || double.IsInfinity(a.PsiDeg))
@@ -311,12 +324,45 @@ namespace Parsek.Reaim
                 double off = next - shift;
                 if (Math.Abs(off) < SettledSeconds)
                     return new MoonWindowTurn { TurnDegrees = a.PsiDeg, ShiftSeconds = next };
-                double met = round < 4 ? double.NaN : shift - off * (shift - lastShift) / (off - lastOff);
-                lastShift = shift;
+                // Back where it was the round before last: it goes round these two for ever.
+                bool backAndForth = solveFixedAt != null && round > 2 && Math.Abs(next - before) < SettledSeconds;
+                double met = round < 4 || solveFixedAt != null ? double.NaN : shift - off * (shift - before) / (off - lastOff);
+                before = shift;
                 lastOff = off;
                 shift = Math.Abs(met - shift) < 0.25 * moonPeriodSeconds ? met : next;
+                if (backAndForth)
+                    break;
             }
-            return new MoonWindowTurn { Decline = MoonWindowTurn.ReasonNotSettled };
+            return solveFixedAt == null ? new MoonWindowTurn { Decline = MoonWindowTurn.ReasonNotSettled }
+                : BetweenTwo(wholeDepartureUT, before, shift, moonPeriodSeconds, solveFixedAt);
+        }
+
+        /// <summary>
+        /// The launch of a window whose rounds go back and forth between two shifts. A flight to several moons takes the
+        /// best of many arrivals, and which one that is can change with the launch: from either hour the path then asks
+        /// for the other. They are a few degrees of ground apart, so the ship leaves at whichever of the two, or the
+        /// hour halfway, bends its path least at the planet's edge. Pure.
+        /// </summary>
+        private static MoonWindowTurn BetweenTwo(
+            double wholeDepartureUT, double one, double other, double periodSeconds, Func<double, MoonTurnAnswer> solveFixedAt)
+        {
+            var best = new MoonTurnAnswer { Decline = MoonWindowTurn.ReasonNotSettled };
+            double bestShift = 0.0;
+            foreach (double shift in new[] { 0.5 * (one + other), one, other })
+            {
+                MoonTurnAnswer a = solveFixedAt(wholeDepartureUT + shift);
+                if (!GroundLaunch.IsBetter(a, best))
+                    continue;
+                best = a;
+                bestShift = shift;
+            }
+            return best.Decline != null
+                ? new MoonWindowTurn { Decline = MoonWindowTurn.ReasonNotSettled }
+                : new MoonWindowTurn
+                {
+                    TurnDegrees = OrbitArrivalTurn.Wrap180(bestShift / periodSeconds % 1.0 * 360.0),
+                    ShiftSeconds = bestShift, ExitFixed = true,
+                };
         }
     }
 }

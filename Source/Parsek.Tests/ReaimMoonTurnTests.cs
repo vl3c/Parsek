@@ -571,6 +571,20 @@ namespace Parsek.Tests
             Assert.Equal(MoonLaunchTurns.MaxRounds, n);
             Assert.NotNull(MoonLaunchTurns.Settle(5.0e6, 0.0, Orbit, ut => new MoonTurnAnswer { PsiDeg = double.NaN }).Decline);
 
+            // From the ground of a planet it leaves at the hour, of the two or halfway, that bends its path least there.
+            foreach (string bendsLeast in new[] { "halfway", "one", "none" })
+            {
+                n = 0;
+                double one = 10.0 / 360.0 * Orbit, other = 50.0 / 360.0 * Orbit, least = bendsLeast == "one" ? one : 0.5 * (one + other);
+                MoonWindowTurn between = MoonLaunchTurns.Settle(5.0e6, 0.0, Orbit, ut => new MoonTurnAnswer { PsiDeg = n++ % 2 == 0 ? 10.0 : 50.0 },
+                    solveFixedAt: ut => bendsLeast == "none" ? new MoonTurnAnswer { Decline = "x" }
+                        : new MoonTurnAnswer { BendMetersPerSecond = Math.Abs(ut - 5.0e6 - least) });
+                bool leaves = bendsLeast != "none";
+                Assert.Equal((leaves ? null : MoonWindowTurn.ReasonNotSettled, leaves), (between.Decline, between.ExitFixed));
+                Assert.Equal(leaves ? least : 0.0, between.ShiftSeconds, 3);
+                Assert.Equal(leaves ? least / Orbit * 360.0 : 0.0, between.TurnDegrees, 6);
+            }
+
             // One refused window among turned ones: its own launch is the whole orbit, counted from the
             // unit's turned first launch, and each window is solved once.
             var whole = new MoonLaunchTiming("Mun", Orbit, 19645699.0, 20000.0);
