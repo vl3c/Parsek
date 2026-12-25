@@ -194,7 +194,7 @@ Owner, 2026-12-24: "should we record kerbal transfers on the ship so that kerbal
 - Fix: the two stock folders come from the dev install, as on every other copy, and every other file is a real copy; nothing is linked to Steam any more. For every copy, provisioning refuses a junction that leads out of the harness's own folder before it writes anything, VERIFY fails on any junction or hard link that does, and `run.py` refuses to fly such a copy (`lib/outsidelinks.py`, `design-autotest-stack-setup.md` "No copy leads out of the umbrella").
 - The dev install shared 804 mod files with Steam through hard links as well (ReStock, Waterfall and five more, most likely made by CKAN). They were replaced by its own copies on 2026-12-24; the Steam files kept their size, date and checksum.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58, PP-59 and PP-60 flown 2026-12-25, their findings fixed; PP-59 and PP-60 green again, repeat of PP-58 owed; PP-61 not flown yet]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; PP-59, PP-60 and PP-61 green, repeat of PP-58 owed]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -217,7 +217,6 @@ Known limits from the same pictures, left as they are:
 - A thruster fired at under a fifth of its power (Ven's `heavyRCS`, SXT's `rcsBoonExt`) shows a faint puff on the ghost where the real one shows next to none.
 - At low throttle a flame is a few large particles, so two pictures of it never match exactly (nine burn-low warnings, the same look on both sides).
 - The lens of Ven's docking port lamps stays dark on the real part while the light shines, and lights on the ghost (cause under PP-59).
-- SXT's electric fan needs air, so it never lit in the orbit lane; PP-61 is its lane.
 - Ven's bare aerospike glows orange at two spots of its top rim, which the ghost lacks (the fails of its two burns); a tank above it hides them.
 
 The sweep's, not the ghost's: the six docking port lamps read different brightness on the plate because their light takes about three seconds to come up (0.3 a second) and the sweep takes the picture on the way (real at 0.48 to 0.81, ghost at 0.36 to 0.70, the ghost that starts lit at 1). The eight lamps without light read `plate-not-lit` on both sides, which is right.
@@ -247,9 +246,25 @@ PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INV
 - Ven's two docking ports with doors, as in PP-59.
 - The seven warnings on Ven's landing legs and on wheels are the give of the suspension, which depends on the load, and the eighth (SXT's Mk3 cargo ramp, 119 px) is a line of light on an edge.
 
+PP-61 (`2026-12-25_0526`, PASS; 56 engine cases: 13 pass, 2 warn, 37 fail, 4 error; parachutes: 10 warn, 2 error, motion 10 pass, 2 error; every picture was read). Nothing to fix on the replayed ship: SXT's propellers spin up into their disc, B9's and SXT's jets, their glow and Ven's canopies match. Fixed in the sweep and its judge:
+
+- 24 cases of the propellers and SXT's Lancer failed as "state not modelled": they have no flame or smoke, so the ghost has no exhaust info (`no-exhaust:<route>`, `design-part-ghost-parity.md` D.6).
+- The fans of B9's medium jet pod and SXT's lift fan and the propellers of SXT's NK-12M stood at another angle of their turn (`SPIN_TRANSFORMS`).
+- Ven's parachute docking port (`ParaDockingPort`) never counted as open: the sweep waited for the port's bumper clip, which is held at speed 0. It now waits for what moves; not flown yet.
+
+With the new rules the same pictures read 40 pass, 5 warn, 7 fail, 4 error. Known limits and causes of what is left:
+
+- B9's SABRE M at full power: a longer smoke trail on the ghost. SmokeScreen allows 1,000 particles over all craft and the four SABREs of the wave stood at that cap (1,041 on the real ones, 1,667 on the ghosts); alone, one SABRE at full stays under it. A real craft over the cap has thinner smoke than its replay.
+- F119 and turbojet without afterburner: a grey puff flickers at the real nozzle (about one particle of zero life at a time) and not on the ghost, which skips particles without life.
+- Ven's `size0PulseJet`: the smoke of a craft held still drifts away on the ghost (owner ruling 2026-11-24, `WorldSpaceEmitterFloorSpeed`).
+- B9's small jet pod: its fan at another angle; its meshes have no name, so the judge cannot excuse the angle.
+- F119 with afterburner: a slightly different glow inside the nozzle (about 400 px).
+
+Not measured: SXT's mini jet (`ModuleEngines.ThrustUpdate` throws on the real part in this install, so it does not run there) its nuclear ramjet (it does not light on a craft held still), and its electric fan `SXTeFan`, which needs air but is planned for the orbit lane, where it never lights.
+
 Open:
 
-- The first flight of PP-61, the repeat of PP-58, and what their pictures show. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE) and flies once more. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
+- The repeat of PP-58, and PP-61 once more for the parachute docking port. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE) and flies once more. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
 - `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts. Built with Firespitter's own wings, not here.
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
