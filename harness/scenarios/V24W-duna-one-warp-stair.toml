@@ -776,8 +776,8 @@ count = { min = 13, max = 14 }
 #     every dropped record (334342 / 335146 against 500000), 99.8 % of them seam
 #     endpoints the per-pid cap thinned and then dropped, so it could not have seen
 #     the collapse case it is there for: an instrument that stops measuring turns
-#     clauses into unevaluables wholesale. Now a section that lost records counts
-#     once per way it lost them (`rendercompose.unanswered_count`): 512
+#     clauses into unevaluables wholesale. Now lost seam endpoints count
+#     once per way they were lost (`rendercompose.unanswered_count`): 512
 #     `seam-endpoint-skipped`, 4 others and 2 for the thinned and capped endpoints.
 #     The dropped records stay in the ledger (`unevaluableReasons`).
 #     NO `min`: an unevaluable count is not a thing to require.

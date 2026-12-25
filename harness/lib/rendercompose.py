@@ -2011,15 +2011,23 @@ TRUNCATED_DECIMATED_KINDS: Tuple[str, ...] = ("seam-endpoint-decimated",)
 UNEVAL_DECIMATED = "decimated-section"
 
 
+# The one family the writer records every frame, crossing or not.
+PER_FRAME_SECTIONS: Tuple[str, ...] = (
+    "seam_endpoint", "seam_endpoint" + TRUNCATED_GLOBAL_SUFFIX)
+_PER_FRAME_DROPS = frozenset(
+    "%s-%s" % (prefix, section) for prefix in (UNEVAL_DECIMATED, UNEVAL_TRUNCATED)
+    for section in PER_FRAME_SECTIONS)
+
+
 def unanswered_count(unevaluable: Dict[str, int]) -> int:
-    """What the ``unevaluable`` window is held against: every clause that could
-    not be answered, and a section that lost records ONCE per way it lost them.
-    The ledger counts the lost records themselves, but how many there are says
-    how long the map stayed open, not how much went unanswered: a few minutes at
-    1x drop thousands, and a ceiling over those would never see an instrument
-    that stopped measuring."""
-    return sum(1 if reason.startswith((UNEVAL_DECIMATED + "-", UNEVAL_TRUNCATED + "-"))
-               else count for reason, count in unevaluable.items() if count)
+    """What the ``unevaluable`` window is held against: the whole ledger, but the
+    lost records of a family written every frame ONCE per way they were lost. How
+    many of those there are says how long the map stayed open: a few minutes at
+    1x drop thousands, and a ceiling over them would never see an instrument
+    that stopped measuring. Every other family is written on a change, so there
+    a flood of lost records IS the finding (a flicker) and counts in full."""
+    return sum(1 if reason in _PER_FRAME_DROPS else count
+               for reason, count in unevaluable.items() if count)
 
 
 def truncation_is_decimation(kind: str) -> bool:

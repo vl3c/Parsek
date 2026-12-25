@@ -2601,7 +2601,7 @@ class FacetTests(unittest.TestCase):
         self.assertEqual(2, block["planUnits"])
         self.assertEqual([], block["truncatedSections"])
 
-    def test_the_unevaluable_window_counts_a_section_that_lost_records_once(self):
+    def test_the_unevaluable_window_counts_lost_per_frame_records_once(self):
         # A flight at 1x on the map drops thousands of seam endpoints. The
         # ledger keeps their number; the window counts what went unanswered.
         block = rc.observed_composition_facets(build(variant(
@@ -2617,8 +2617,22 @@ class FacetTests(unittest.TestCase):
             "truncated-section-seam_endpoint"])
         self.assertEqual(3, block["unevaluable"])  # the fixture's own one and two
         self.assertEqual(5, rc.unanswered_count(
-            {"seam-endpoint-skipped": 4, "truncated-section-dwell": 17,
+            {"seam-endpoint-skipped": 4,
+             "truncated-section-seam_endpoint:global": 17,
              "truncated-section-all:global": 0}))
+
+    def test_a_flood_of_lost_change_records_still_breaks_the_unevaluable_window(self):
+        # These are written on a change alone: thousands of them are a flicker, and no
+        # rule reports it but this window.
+        for section in ("LINE_BRANCH", "TRANSITION", "CLOCK_EVENT",
+                        "OWNERSHIP_CHANGE:global", "ALL:global", "DWELL"):
+            with self.subTest(section=section):
+                snap = build(variant((ANCHOR_OBSERVED_END, truncated_record(
+                    section, pid=5001, kind="family-cap", dropped=5000))))
+                res = rc.evaluate_render_composition(
+                    {"renderComposition": {"gating": True, "unevaluable": {"max": 1000}}}, snap)
+                self.assertTrue(any("unevaluable 5001" in m for m in res.mismatches),
+                                res.mismatches)
 
     def test_facets_record_the_rule_census_and_the_unevaluable_ledger(self):
         block = rc.observed_composition_facets(

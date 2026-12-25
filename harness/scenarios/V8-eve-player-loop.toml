@@ -214,8 +214,8 @@ trees          = { min = 1, max = 2 }
 #     CEILING ONLY, ~3.2x the reading, the ratio this lane always had. It was 250
 #     over a reading of 76 while the lane flew over jumps alone; the map part at
 #     1x over every edge offers 7119 seam endpoints, so the family is thinned and
-#     then capped. The window counts a section that lost records once per way it
-#     lost them (`rendercompose.unanswered_count`), so the 6602 dropped ones count
+#     then capped. The window counts lost seam endpoints once per way they were
+#     lost (`rendercompose.unanswered_count`), so the 6602 dropped ones count
 #     as 2; the rest is `seam-endpoint-skipped`, which the per-ship cap of 512
 #     bounds. What the ceiling catches is the COLLAPSE case - an instrument that
 #     stops measuring turns clauses into unevaluables wholesale. NO `min`: an
