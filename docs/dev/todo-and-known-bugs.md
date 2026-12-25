@@ -22,7 +22,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25, for after 1.0.6; far watch, low; FW-40's green flight owed]
+## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25; far watch, low; LIVE-PROVEN by FW-40 `2026-12-25_1544`]
 
 Found by FW-40's first flight (`2026-12-25_1459`, bf8734a180, PARSEK-FAIL expectation). `TickSoiCameraSwing` asked `getMainBody` at the ghost's place, which was the Mun at 17:01:14.991; the recording, and with it the horizon the picture is level with, entered the Mun 0.45 s later. The roll ease armed with the turn compared Kerbin's horizon with itself (`Watch camera roll ease ended: reason=level rollDeg=0.0 ... context=soi-turn`), so the horizon then turned in one frame, the defect WATCH-MODE-EASE-SNAPS-ROLL was filed for.
 
@@ -1180,7 +1180,6 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 | SAME-FRAME-SEPARATION-DROPPED | lane DKN-9, first flight (stock-minimal, 2 to 3 min) | `Feeding 1 unprocessed decouple capture(s) to coalescer (CreateSplitBranch:Undock)`, four recordings |
 | SPAWN-BELOW-ZERO-ALTITUDE | lane TSS-4, first flight (stock-minimal, 2 to 3 min) | `Clamped altitude for LANDED spawn ... (Basin Lander)` with a negative `pqsTerrain`, the lander settles LANDED |
 | MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
-| WATCH-MODE-EASE-SNAPS-ROLL | lane FW-40, first flight (stock-minimal, 2 to 3 min) | `Watch camera roll ease started: ... context=soi-turn farWatch=True` with `upStepDeg` under 3 |
 | ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | lane RVR-31 written, owes its first flight (stock-minimal, about 2 min) | `MissionLoopUnit: mission='relay-c' ... spanDur=162.74`, `pickedUp=1 delivered=1` in one run |
 | REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | lane LCO-2 written, owes its first flight (stock-minimal, about 11 min) | `destination loiter re-timed for the landing at=<UT>, not the part over the ground of Dres before its cut` and `target parking orbit cut by`, no `drone follow target jumped kind=SameBody` |

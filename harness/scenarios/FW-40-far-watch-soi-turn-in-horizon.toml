@@ -24,17 +24,18 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) FW-5's host; not added to FW-5, which crosses with
 # the map open and re-flies for its own timing; (2) explicit-UT waits; (3) 41 s before the
 # crossing, the ghost's place there moves with the loop; (4)(5) no burn, no coast; (6) no retry; (7) FW-5's count;
-# (8) operator until flown; (9) owed.
+# (8) operator by the calibration discipline; (9) owed.
 #
-# STATUS: flown once, `2026-12-25_1459` PARSEK-FAIL (the turn began before the horizon changed; the V
-# press then in the lane chose the cabin camera). Green flight on the fix owed.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_1544`, PASS, 131 s wall). The first flight, `2026-12-25_1459`,
+# was PARSEK-FAIL (the turn began before the horizon changed; the V press then in the lane chose the
+# cabin camera).
 # =============================================================================
 schema = 1
 id = "FW-40-far-watch-soi-turn-in-horizon"
 tier = "operator"
 description = "FW-40 (todo WATCH-MODE-EASE-SNAPS-ROLL): a far watch of FW-5's looped transfer ghost, in Horizon by itself on a path that meets the ground, into the Mun's sphere of influence; at the crossing the picture must level over 2 s instead of rolling in one frame."
 instanceProfile = "stock-minimal"
-tags = ["FW-40", "far-watch", "watch-camera", "loop-playback", "cross-soi", "mun", "pending-flight"]
+tags = ["FW-40", "far-watch", "watch-camera", "loop-playback", "cross-soi", "mun", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-orbit-recorded"
