@@ -45,7 +45,7 @@ modules = [
     { name = "Rendering", headless = false, methods = 219, reachMethods = 52, directMethods = 32, instructions = 17564, reachInstructions = 7745, directInstructions = 3570 },
     { name = "Display", headless = false, methods = 395, reachMethods = 94, directMethods = 72, instructions = 35099, reachInstructions = 16981, directInstructions = 14790 },
     { name = "UI", headless = false, methods = 2467, reachMethods = 881, directMethods = 557, instructions = 138758, reachInstructions = 78378, directInstructions = 56439 },
-    { name = "Ghost", headless = false, methods = 5535, reachMethods = 1902, directMethods = 1296, instructions = 415124, reachInstructions = 235441, directInstructions = 182011 },
+    { name = "Ghost", headless = false, methods = 5535, reachMethods = 1902, directMethods = 1296, instructions = 415128, reachInstructions = 235445, directInstructions = 182015 },
     { name = "Controllers", headless = false, methods = 5615, reachMethods = 2405, directMethods = 1601, instructions = 412921, reachInstructions = 262823, directInstructions = 194394 },
     { name = "Config", headless = false, methods = 123, reachMethods = 45, directMethods = 20, instructions = 4018, reachInstructions = 2643, directInstructions = 510 },
     { name = "Patches", headless = false, methods = 1340, reachMethods = 877, directMethods = 643, instructions = 59059, reachInstructions = 46650, directInstructions = 37969 },
