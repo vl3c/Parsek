@@ -1259,7 +1259,7 @@ namespace Parsek.Display
             if (rec.IsDebris) return PolylineStaticSkipReason.Debris;
             if (rec.Points == null || rec.Points.Count == 0)
                 return PolylineStaticSkipReason.NoTrajectoryPoints;
-            if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
+            if (suppressedIds != null && suppressedIds.Contains(ShipRowId.Recorded(rec.RecordingId)))
                 return PolylineStaticSkipReason.SuppressedByChainFilter;
             return PolylineStaticSkipReason.None;
         }
@@ -2063,8 +2063,8 @@ namespace Parsek.Display
                 EnsureBodyMap(scene);
                 BodySurfaceProvider surface = ResolveBodySurface;
 
-                // [ERS-exempt] Driver walks RecordingStore.CommittedRecordings
-                // directly: atmospheric-only recordings are absent from
+                // [ERS-exempt] Driver walks the raw committed list and the rows of
+                // further ships after it (PlaybackRows) directly: atmospheric-only recordings are absent from
                 // the ghost-bearing / pending-create iterators that
                 // GhostMapPresence and ParsekPlaybackPolicy use, so the
                 // polyline must reach the raw committed list.
@@ -2087,7 +2087,7 @@ namespace Parsek.Display
                 // the CrossMemberSeamStitcher absorb APIs; source-gated) - and it WIRED the Tier-C
                 // rigid-seam-tangent evaluation at the owned descent draw. Re-examine this fence whenever
                 // the spine learns a population above.
-                var committed = RecordingStore.CommittedRecordings;
+                var committed = PlaybackRows.All;
                 int frameDrawn = 0;
                 int frameSkippedSuppressed = 0;
                 int frameSkippedHidden = 0;
@@ -2112,7 +2112,7 @@ namespace Parsek.Display
                 {
                     var rec = DrawnThisFrame(recordingIndex, committed[recordingIndex]);
                     if (rec == null) continue;
-                    if (suppressed != null && suppressed.Contains(rec.RecordingId))
+                    if (suppressed != null && suppressed.Contains(ShipRowId.Recorded(rec.RecordingId)))
                     {
                         frameSkippedSuppressed++;
                         continue;

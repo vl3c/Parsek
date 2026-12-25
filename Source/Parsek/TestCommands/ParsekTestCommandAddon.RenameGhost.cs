@@ -61,7 +61,11 @@ namespace Parsek.TestCommands
             Recording rec = null;
             Vessel ghost = null;
             if (GhostMapPresence.TryGetCommittedRecordingById(recId, out int index, out rec))
+            {
                 ghost = GhostMapPresence.FindGhostMapVesselByPid(GhostMapPresence.GetGhostVesselPidForRecording(index));
+                // A further ship is named by its recorded flight.
+                rec = rec.ShipRowOf ?? rec;
+            }
             KbApp_VesselInfo app = FindVesselInfoApp();
             SpaceTracking tracking = inTs ? FindObjectOfType<SpaceTracking>() : null;
             bool focusRoute = inTs ? tracking != null : PlanetariumCamera.fetch != null;

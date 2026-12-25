@@ -81,7 +81,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToPlanet, Route, "moho-base-kerbin-station").Gap(S5Real, EdgeJump(1)),
             Row(Situations.MoonToMoon, Loop, "minmus-station-mun-base").Gap(S7, EdgeJump(12.7)),
             Row(Situations.MoonToMoon, Route, "minmus-station-mun-base").Gap(S7, EdgeJump(12.7)),
-            Row(Situations.MoonToPlanet, Loop, "minmus-station-bop-station").Gap(S5MoonToMoon, EdgeJump(1.58)).Gap(S5Waits, EdgeWait(34500)),
+            Row(Situations.MoonToPlanet, Loop, "minmus-station-bop-station").Gap(S5MoonToMoon, EdgeJump(1.58), Jump(1.59e5)).Gap(S5Waits, EdgeWait(34500)),
             Row(Situations.MoonToPlanet, Route, "minmus-station-bop-station").Gap(S5MoonToMoon, EdgeJump(1.58)).Gap(S5Waits, EdgeWait(34500)),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-station-mun-station").Gap(LoopStations, Dock(1.48e6), Jump(1.5e6)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-station-mun-station").Gap(S5Moon, EdgeJump(0.969))
@@ -101,7 +101,7 @@ namespace Parsek.Tests.LoopRules
                 .Gap(S5Real, Dock(7.59e5), EdgeJump(1), Seen(15)).Gap(S5Waits, EdgeWait(6.03e4)).Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-station-duna-station-ike-base")
                 .Gap(S5Real, Dock(7.59e5), EdgeJump(1), Seen(15)).Gap(S5Waits, EdgeWait(6.03e4)).Gap(S5Stay, Wait(1580)),
-            Row(Situations.BurnRoundTheSun, Loop, "kerbin-ground-jool-station-eeloo-station").Gap(S6, Dock(1.8e7), EdgeJump(56), Rare(52.6), EdgeWait(7060))
+            Row(Situations.BurnRoundTheSun, Loop, "kerbin-ground-jool-station-eeloo-station").Gap(S6, Dock(1.8e7), EdgeJump(1500), Rare(52.7), EdgeWait(1e4))
                 .Gap(S5Real, Seen(15)).Gap(S5Stay, Wait(3.23e8)),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-ground-jool-station-eeloo-station").Gap(S6, Dock(1.8e7), EdgeJump(56), Rare(52.6), EdgeWait(7060))
                 .Gap(S5Real, Seen(15)).Gap(S5Stay, Wait(3.23e8)),

@@ -2086,6 +2086,72 @@ namespace Parsek
             return flags;
         }
 
+        private TrajectoryPlaybackFlags[] rowFlagsScratch;
+
+        /// <summary>
+        /// The flags of every row the engine plays: the committed recordings' own, then those of the further
+        /// ships' rows (<see cref="ShipRowFlags"/>). The same array while there are none.
+        /// </summary>
+        private TrajectoryPlaybackFlags[] AddShipRowFlags(TrajectoryPlaybackFlags[] flags, IReadOnlyList<Recording> rows)
+        {
+            if (rows.Count == flags.Length)
+                return flags;
+            if (rowFlagsScratch == null || rowFlagsScratch.Length != rows.Count)
+                rowFlagsScratch = new TrajectoryPlaybackFlags[rows.Count];
+            Array.Copy(flags, rowFlagsScratch, flags.Length);
+            for (int i = flags.Length; i < rows.Count; i++)
+            {
+                int recorded = PlaybackRows.RecordedIndexOf(i);
+                Recording row = rows[i];
+                TrajectoryPlaybackFlags of = recorded >= 0 && recorded < flags.Length ? flags[recorded] : default;
+                bool idle = recorded < 0 || GhostPlaybackLogic.IsIdleShipRow(row, i, rows, host.cachedLoopUnits);
+                rowFlagsScratch[i] = ShipRowFlags(of, row, idle, !idle && IsShipRowDoubleOfRealVessel(of, row));
+            }
+            return rowFlagsScratch;
+        }
+
+        /// <summary>
+        /// Whether a further ship's copy of a vessel is hidden because the real one stands there: the
+        /// recording's own rule, except that the station a ship docks at is hidden on that ship alone
+        /// (<see cref="GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed"/> asked with the row).
+        /// </summary>
+        private bool IsShipRowDoubleOfRealVessel(TrajectoryPlaybackFlags recorded, Recording row)
+        {
+            if (GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed(row, loopingLike: true))
+            {
+                ParsekLog.VerboseRateLimited("Anchor", BuildStep2LiveBindSuppressKey(row.RecordingId),
+                    BuildStep2LiveBindSuppressMessage(row.RecordingId, row.VesselName), 5.0);
+                return true;
+            }
+            return recorded.skipReason == GhostPlaybackSkipReason.ExternalVesselSuppressed
+                && GhostPlaybackLogic.ShouldSkipExternalVesselGhost(
+                    row.ShipRowOf, IsActiveTreeRecording(row.ShipRowOf));
+        }
+
+        /// <summary>
+        /// The flags of a further ship's row: hidden for the reasons its recording is, apart from what only
+        /// a recorded first run can have (a replay that waits for its turn, a hand-off at a chain or seat
+        /// seam, a vessel to spawn), and while the ship is not under way (<paramref name="idle"/>). A real
+        /// vessel in its place hides each ship's row by itself (<paramref name="doubleOfRealVessel"/>). Pure.
+        /// </summary>
+        internal static TrajectoryPlaybackFlags ShipRowFlags(
+            TrajectoryPlaybackFlags recorded, Recording row, bool idle, bool doubleOfRealVessel)
+        {
+            TrajectoryPlaybackFlags of = recorded;
+            of.recordingId = row.RecordingId;
+            of.needsSpawn = false;
+            of.isChainSeamSuccessor = false;
+            of.isSeatDismountSuccessor = false;
+            bool ownReason = recorded.skipReason == GhostPlaybackSkipReason.HistoricalNotReplayed
+                || recorded.skipReason == GhostPlaybackSkipReason.ExternalVesselSuppressed;
+            of.skipReason = idle ? GhostPlaybackSkipReason.BeforeActivation
+                : !ownReason && recorded.skipReason != GhostPlaybackSkipReason.None ? recorded.skipReason
+                : doubleOfRealVessel ? GhostPlaybackSkipReason.ExternalVesselSuppressed
+                : GhostPlaybackSkipReason.None;
+            of.skipGhost = of.skipReason != GhostPlaybackSkipReason.None;
+            return of;
+        }
+
         /// <summary>
         /// The aggregate line for loop-synced children that replay on their looping parent's
         /// clock instead of staying dormant as unreplayed history. Pure.
@@ -2185,6 +2251,7 @@ namespace Parsek
             if (committed.Count == 0)
             {
                 // Removes any ghost CommNet node left over from a deleted recording.
+                PlaybackRows.Publish(null);
                 DriveGhostCommNet(committed, currentUT);
                 UpdateSpawnBlockedChainTipGhosts(currentUT);
                 return;
@@ -2218,11 +2285,6 @@ namespace Parsek
                 committedStateVersion = RecordingStore.StateVersion,
             };
 
-            // Build trajectory list (Recording implements IPlaybackTrajectory)
-            cachedTrajectories.Clear();
-            for (int i = 0; i < committed.Count; i++)
-                cachedTrajectories.Add(committed[i]);
-
             // === Mission loop-unit drive (Phase D2) ===
             // Recompute the LoopUnitSet only when the inputs that shape it change. A cheap signature
             // string over the looping mission's identity/selection/cadence plus the committed list
@@ -2230,6 +2292,14 @@ namespace Parsek
             // set is pushed into the engine EVERY frame (member-index alignment is the engine's
             // contract), but Build (and its log) only fires on an actual input change.
             DriveMissionLoopUnits(committed);
+
+            // The rows the engine plays, by row index (Recording implements IPlaybackTrajectory): the
+            // committed list, then the further ships the units above fly (PlaybackRows).
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            cachedTrajectories.Clear();
+            for (int i = 0; i < rows.Count; i++)
+                cachedTrajectories.Add(rows[i]);
+            TrajectoryPlaybackFlags[] rowFlags = AddShipRowFlags(flags, rows);
 
             // === Re-aim per-window transfer substitution (Phase 3c) ===
             // For each looping mission classified as a cross-parent single-hop interplanetary transfer,
@@ -2248,7 +2318,7 @@ namespace Parsek
             CompareSeamSnapshotsAhead(committed, RecordingStore.StateVersion);
 
             // Run engine rendering
-            host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);
+            host.engine.UpdatePlayback(cachedTrajectories, rowFlags, ctx);
 
             // Deferred watch after fast-forward: enter watch mode on the FF target
             // now that the engine has positioned ghosts for the new UT.
@@ -2297,14 +2367,14 @@ namespace Parsek
             UpdateSpawnBlockedChainTipGhosts(currentUT);
 
             // Every other held ghost with an orbiting end rides its end orbit.
-            UpdateHeldOrbitGhosts(committed, currentUT);
+            UpdateHeldOrbitGhosts(PlaybackRows.All, currentUT);
 
             // Ghosts coasting past their end for a later recording of the same vessel: draw
             // each on its end orbit, or hand it (and the watch) to that recording.
             host.policy.UpdateContinuationCoasts();
             // The watched ghost a hold keeps past its end, when nothing above placed it: on its
             // end orbit or fixed to its body, so it never rides a floating-origin shift.
-            UpdateWatchedHoldGhost(committed, currentUT);
+            UpdateWatchedHoldGhost(PlaybackRows.All, currentUT);
 
             // Create deferred ghost map ProtoVessels when ghosts enter orbital segments.
             // Phase 8d.0: routed through the scene adapter; MapViewScene.DriveMapPresence delegates
@@ -2741,7 +2811,7 @@ namespace Parsek
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
-                int idx = set.TurnedIndices[k];
+                int idx = unit.RowOfPlan(set.TurnedIndices[k]);
                 if (idx < 0 || idx >= trajectories.Count || trajectories[idx] == null)
                     continue;
                 IPlaybackTrajectory inner = trajectories[idx];
@@ -2839,16 +2909,21 @@ namespace Parsek
                     $"Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
                     $"routeMissions={routeMissions.Count}");
             }
+            // Before anything reads the units: they name the further ships' rows by their place after the
+            // committed list.
+            PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
+            PlaybackRows.Refresh();
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
             // M-A7 render-composition PLAN capture (capture point 1). Called every frame so the
             // recorder always holds the live unit set for its per-frame clock sampling; the plan
             // RECORD itself is signature-deduped inside NotePlan, so it is appended once per builder
             // signature per host. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
-                "Flight", signature, builtLoopUnits, committed, unioned, routeSelectUT);
+                "Flight", signature, builtLoopUnits, rows, unioned, routeSelectUT);
             // Publish the LIVE view: a unit before its first loop instance is left out, so its
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
             host.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, committed, unioned);
+                "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, rows, unioned);
             host.engine.SetLoopUnits(host.cachedLoopUnits);
 
             // If the player is WATCHING a member of a mission loop and the new selection just
@@ -2870,10 +2945,9 @@ namespace Parsek
             else
             {
                 int watchedIdx = host.watchMode.WatchedRecordingIndex;
-                int loopIdx = host.engine.LoopClockOwnerOf(watchedIdx, committed);
+                int loopIdx = host.engine.LoopClockOwnerOf(watchedIdx, rows);
                 bool isUnitMember = host.cachedLoopUnits.IsMember(loopIdx);
-                Recording watchedRec = committed != null && loopIdx < committed.Count
-                    ? committed[loopIdx] : null;
+                Recording watchedRec = loopIdx < rows.Count ? rows[loopIdx] : null;
                 bool loopsOnItsOwn = WatchModeController.RecordingLoopsOnItsOwn(watchedRec);
                 bool wasUnitMember = watchedUnitMemberIndex == watchedIdx;
                 watchedUnitMemberIndex = isUnitMember ? watchedIdx : -1;
@@ -3060,7 +3134,7 @@ namespace Parsek
                 // unit schedules. Read off the committed list, never through this frame's
                 // cachedTrajectories, which hold the re-aimed members.
                 if (GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule(
-                        RecordingStore.CommittedRecordings,
+                        PlaybackRows.All,
                         recIdx,
                         baseIntervalSeconds,
                         out var autoSchedule,
@@ -3125,12 +3199,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Finds a committed recording by its RecordingId. Searches all committed recordings.
+        /// Finds a drawn row by its RecordingId, a committed recording or a further ship's row.
         /// Used for ghost map vessel creation (looking up chain tip recordings).
         /// </summary>
         internal static Recording FindTipRecordingById(string recordingId)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             for (int i = 0; i < committed.Count; i++)
             {
                 if (committed[i].RecordingId == recordingId)
@@ -3937,8 +4011,8 @@ namespace Parsek
                             (orbitStart - (Vector3d)state.ghost.transform.position).magnitude), 1.0);
                 return drawn;
             }
-            var committed = RecordingStore.CommittedRecordings;
-            Recording rec = index >= 0 && index < committed.Count ? committed[index] : null;
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            Recording rec = index >= 0 && index < rows.Count ? rows[index] : null;
             string source;
             double gap = double.NaN;
             bool chosen = ParsekPlaybackPolicy.TryChooseLineEndCoast(traj, rec, endUT,

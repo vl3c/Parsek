@@ -131,7 +131,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "drone follow target jumped kind=SameBody",
   "farwatch rejected reason=",
   "ghost deviation over the watch samples=0 ",

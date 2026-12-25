@@ -171,7 +171,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, double loopUT, long cycle,
             bool secondGhost = false)
         {
-            launchCutScope = unit.LaunchCutForCycle(cycle)?.ForIndex(i);
+            launchCutScope = unit.LaunchCutForCycle(cycle, i);
             double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i);
             launchCutScopeShiftSeconds = shift;
             if (shift != 0.0 && ParsekLog.IsVerboseEnabled)

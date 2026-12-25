@@ -411,6 +411,80 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(until, Again(after, now + 100.0).Unit.EarlierRun.UntilUT, 2);
         }
 
+        // A flight longer than its windows has several ships on their way, and every docking at the station shifts it a
+        // little on its orbit.
+        // catches: the further ships gone from the sky until the recorded one has arrived, or put at another place of
+        // their flight; two of them on one window after it, or a window none leaves at.
+        [Theory]
+        [InlineData(0.02, 0.35)]
+        [InlineData(0.7, 0.35)]
+        [InlineData(0.7, 0.9)]
+        public void AStationThatIsLaterOnItsOrbit_EveryShipOnItsWayFinishesItsRun(double shift, double share)
+        {
+            LoopFlight f = Fly(false, Station("K", "Kerbin", 200e3, 0.0, 0.0), Station("J", "Jool", 2e7, 0.0, 0.0));
+            Assert.InRange(f.Ships, 2, 20);
+            GhostPlaybackLogic.FlightShips ships = f.EveryShip;
+            double window = f.Unit.ReaimSchedule.Value.SynodicPeriodSeconds;
+            double now = LaunchTable.First(f.Unit, 2)[1].UT + share * window;
+            Again(f, now);
+            var before = Enumerable.Range(0, ships.Count).Select(s => OfShip(ships[s], now)).ToList();
+            List<bool> underWay = Enumerable.Range(0, ships.Count)
+                .Select(s => GhostPlaybackLogic.TryGetRunUnderWay(ships[s].At(now), now, out _, out _)).ToList();
+            Assert.True(underWay.Count(u => u) > 1, "one ship under way");
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == "Jool");
+            OrbitSegment orbit = world.StationOrbit(pid);
+            orbit.meanAnomalyAtEpoch -= shift;
+            world.AddStation(pid, null, "later", orbit);
+
+            LoopFlight after = Again(f, now);
+
+            GhostPlaybackLogic.FlightShips then = after.EveryShip;
+            Assert.Equal(ships.Count, then?.Count);
+            for (int s = 0; s < then.Count; s++)
+            {
+                output.WriteLine(FormattableString.Invariant(
+                    $"ship {s} before {before[s]} after {OfShip(then[s], now)} until {then[s].EarlierRun?.UntilUT:F0} first {then[s].Launches.LaunchUT(0):F0} number {then.LaunchOf(s, 0)}"));
+                Assert.Equal(before[s], OfShip(then[s], now));
+                Assert.Equal(underWay[s], then[s].EarlierRun != null);
+            }
+            // From then on one ship a window again, counted in the order they leave.
+            var next = Enumerable.Range(0, then.Count)
+                .SelectMany(s => Enumerable.Range(0, 6).Select(c => (UT: then[s].Launches.LaunchUT(c), Number: then.LaunchOf(s, c))))
+                .Where(l => l.UT > now).OrderBy(l => l.UT).Take(2 * then.Count).ToList();
+            Assert.InRange(next[0].UT - now, 0.0, 1.4 * window);
+            long first = next[0].Number;
+            for (int i = 0; i < next.Count; i++)
+            {
+                Assert.Equal(first + i, next[i].Number);
+                Assert.InRange((next[i].UT - next[0].UT) / window, i - 0.4, i + 0.4);
+            }
+            // Nothing changed since: the next build keeps every run and launch.
+            GhostPlaybackLogic.FlightShips kept = Again(after, now + 100.0).EveryShip;
+            for (int s = 0; s < then.Count; s++)
+            {
+                Assert.Equal(then[s].EarlierRun?.UntilUT, kept[s].EarlierRun?.UntilUT);
+                Assert.Equal(then[s].Launches.LaunchUT(0), kept[s].Launches.LaunchUT(0), 2);
+                Assert.Equal(then.LaunchOf(s, 0), kept.LaunchOf(s, 0));
+            }
+
+            // A flight is merged, which moves the rows of the further ships.
+            // catches: a run kept by its row, so that the ships jump to the new times in the middle of their flights.
+            f.Committed.Add(new Recording { RecordingId = "other", VesselName = "other" });
+            kept = Again(after, now + 200.0).EveryShip;
+            for (int s = 0; s < then.Count; s++)
+            {
+                Assert.Equal(then[s].OwnerIndex + (s > 0 ? 1 : 0), kept[s].OwnerIndex);
+                Assert.Equal(OfShip(then[s], now + 200.0), OfShip(kept[s], now + 200.0));
+                Assert.Equal(then[s].EarlierRun?.UntilUT, kept[s].EarlierRun?.UntilUT);
+                Assert.Equal(kept[s].MemberIndices, kept[s].EarlierRun?.Unit.MemberIndices ?? kept[s].MemberIndices);
+                Assert.Equal(then[s].Launches.LaunchUT(0), kept[s].Launches.LaunchUT(0), 2);
+                Assert.Equal(then.LaunchOf(s, 0), kept.LaunchOf(s, 0));
+            }
+        }
+
+        private static (bool Shown, double UT) OfShip(GhostPlaybackLogic.LoopUnit unit, double ut)
+            => GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(ut), ut, out double at, out _) ? (true, Math.Round(at, 2)) : (false, 0.0);
+
         private static string Launches(LoopFlight f)
             => string.Join(" ", LaunchTable.First(f.Unit, 5).Select(l => l.UT.ToString("F1", IC)));
 

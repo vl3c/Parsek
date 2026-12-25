@@ -1,0 +1,136 @@
+schema = 1
+id = "FFL-29-kerbin-jool-tylo-ships-at-ksc-and-ts"
+# =====================================================================================
+# THE SHIPS OF A LOOPED FLIGHT TO JOOL THAT LEAVES AT EVERY WINDOW, SEEN FROM THE SPACE CENTER AND THE TRACKING STATION.
+# AUTHORED 2026-12-24. First flight 2026-12-25_0112 red on one false alarm of the faithful map check, fixed since; flies again.
+#
+# RULES (docs/dev/route-and-loop-rules.md): a trip from one planet to another (or its moon) sends one ship at every
+# transfer window, also while earlier ships are under way. Design: docs/dev/plans/plan-ships-at-every-window.md.
+#
+# HOST: B35's `jool-tylo-recorded`: the pad, a year of parking orbit, Jool, Tylo. LP-4 flies three launches of the recorded
+# ship in the flight map. Three ships are under way at once; FFL-28 is the same rule in the flight map.
+#
+# STOPS: seconds after the recorded ship's launch `StartLoopPlayback` warps to (`${s0.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside a flight or between two windows does. `ReplayLaneSpecTests` flies these
+# steps dry over every ship the real builder makes of this fixture, puts the drawn orbits of each past the real crossing
+# census, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# WHAT IT PROVES:
+#   1. The Space Center shows ship 1 lift off from the pad while the recorded ship is on its way (a row after the recorded
+#      eight entered range).
+#   2. The Tracking Station draws both on their own orbits, and ship 1 crosses Kerbin's edge there without a step.
+#   3. Ship 2, launched while the Tracking Station is open and in time warp, appears and crosses the edge the same way.
+#   4. No row of a further ship is saved, though the game is saved in flight and at the Space Center with them.
+# A RED MEANS: a scene that builds the ships by another clock than the flight scene, or draws the recorded ship alone.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane opens the Space Center or the Tracking Station on a flight with further ships.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop in flight, 60 s of the launch, 240 s at 5x
+#     over an edge in the Tracking Station, as V20T.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 500 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Loops the recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded), which now leaves at every window, and looks at its three ships from the Space Center and the Tracking Station: each lifts off and crosses the edge without a step."
+instanceProfile = "stock-minimal"
+tags = ["FFL-29", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "ksc-scene", "tracking-station", "kerbin", "jool", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/jool-tylo-recorded"
+injectedRecordings = "none"
+# A new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "6ec68e87b782476f970a71df8c8b4685", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s0", expect = "OK", budget = 300 },
+  # The recorded ship, Kerbin to Sun: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39475}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39487}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39715}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39727}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # 30 s before ship 1 leaves the pad, to the Space Center. The loads are refused while a recorder runs.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10065185}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10065245}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The Tracking Station: ship 1 over Kerbin's edge, and a window later ship 2, launched while the scene is open.
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10104690}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10104930}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20126949}", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20127189}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "scene-flight", "scene-ksc", "scene-ts", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: a loop records nothing, and no row of a further ship is ever saved.
+count = { min = 8, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=6ec68e87b782476f970a71df8c8b4685 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Jool via Sun; ",
+  "flies ships=3 one each 1 window\\(s\\) rowsPerShip=8 firstLaunches=\\[",
+  "rows of further ships: 16 after 8 committed, came=16 went=0",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  # At the Space Center.
+  "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
+  "\\[KSCGhost\\] Ghost #([89]|1[0-5]) \"[^\"]*\" entered range: ",
+  # In the Tracking Station.
+  "loadgame trackstation route: booting to TRACKSTATION save=",
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",
+  "loadgame complete scene=TRACKSTATION [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f]+#ship1 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "loadgame complete scene=TRACKSTATION [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f]+#ship2 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "reaim window fell back faithful",
+  "keeps ONE ship",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+#ship[12] cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
