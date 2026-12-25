@@ -148,6 +148,21 @@ namespace Parsek
                 && request.TargetStation.Match.Class == StationOrbitClass.Match
                 && hold.AlignAnchorPid == request.TargetStation.Candidate.StationPid;
 
+        // The wait at the edge that suits the station and the ground both leaves the ship there for days. A flight that can
+        // be turned to the two (StationAndGround) is asked with the station's own part of it; a declined one keeps the wait.
+        private static ArrivalHoldPlanner.ArrivalHoldResult HoldForTheStationAlone(
+            in LaunchPlanRequest request, ArrivalHoldPlanner.ArrivalHoldResult hold)
+        {
+            if (!hold.IsJointHold || !hold.IsStationHold)
+                return hold;
+            ArrivalHoldPlanner.ArrivalHoldResult alone = hold;
+            alone.IsJointHold = false;
+            alone.JointSecondaryPeriodSeconds = double.NaN;
+            alone.JointSecondaryToleranceSeconds = double.NaN;
+            alone.JointMaxWholeHoldPeriods = 0;
+            return IsHeldForTheStation(request, alone) ? alone : hold;
+        }
+
         // hold: the wait for the station alone, changed to the one the launch takes when the flight comes down to the
         // target's ground after its dock (StationAndGround).
         private static string DecideStationArrival(

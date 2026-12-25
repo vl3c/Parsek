@@ -1358,7 +1358,8 @@ namespace Parsek
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
                             double arrivalShift = FirstArrivalShiftSeconds(launch, plan.RecordedArrivalUT, spanStartUT);
                             ArrivalHoldPlanner.ArrivalHoldResult turnHold =
-                                HoldToTurnWith(launch, InputsWith(launch.ArrivalHold), turnDestSet, arrivalShift, bodyInfo);
+                                HoldForTheStationAlone(request,
+                                    HoldToTurnWith(launch, InputsWith(launch.ArrivalHold), turnDestSet, arrivalShift, bodyInfo));
                             Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs = InputsWith(turnHold);
                             landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
                             AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, turnHold,
@@ -1380,7 +1381,7 @@ namespace Parsek
                             if (landingDecline == null)
                             {
                                 launch.ArrivalHold = turnHold;
-                                if (plan.ArrivalMoon != null)
+                                if (plan.ArrivalMoon != null || plan.ArrivalStationPid != 0)
                                     launch.ArrivalHold.AmberReason = null;
                                 plan.LaterPieces = AddCompanions(
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,

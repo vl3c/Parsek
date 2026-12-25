@@ -188,6 +188,35 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.WorstJump < Situations.JumpMeters, "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
         }
 
+        // The same in the landing mode the game builds every loop in; the flights above are read in the builder's default.
+        // catches: the wait the station and the ground share taken for a landing the station has no say in, so that the ship
+        // waited for days at the edge in the game alone; and the warning about a landing beside its place left standing.
+        [Theory]
+        [InlineData("Kerbin", "Duna", 0.0, 100e3, 0.0)]
+        [InlineData("Kerbin", "Duna", 0.0, 600e3, 0.0)]
+        [InlineData("Kerbin", "Duna", 15e3, 100e3, 0.0)]
+        [InlineData("Kerbin", "Eve", 0.0, 150e3, 0.0)]
+        [InlineData("Duna", "Kerbin", 0.0, 200e3, 0.0)]
+        public void DownFromAStation_InTheGamesLandingMode_MeetsTheStationAndTheGround(
+            string from, string to, double brakesAt, double altitude, double tilt)
+        {
+            var stops = new List<Stop> { from == "Kerbin" ? Stop.Ground(from, -0.0972, -74.5577) : Stop.Ground(from) };
+            if (brakesAt > 0.0)
+                stops.Add(Stop.AirBrake(to, brakesAt, 2000e3));
+            stops.Add(Station("D", to, altitude, tilt, 0.0));
+            stops.Add(Stop.Ground(to));
+            Fly(false, stops.ToArray());
+            LoopFlight game = LoopFlight.FromStore(world, "game");
+            game.Mode = ParsekSettings.LandingBodyAlignmentMode;
+            AuditResult audit = Audit(game.Loop());
+            Assert.NotEqual(0u, game.Unit.ReaimPlan.Value.ArrivalStationPid);
+            Assert.Null(game.Unit.ArrivalAmberReason);
+            Assert.InRange(audit.Worst(LoopEventKind.Dock), 0.0, 5.0);
+            Assert.InRange(audit.Worst(LoopEventKind.Landing), 0.0, 5.0);
+            Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, "jumps at an edge: " + audit.WorstEdgeFraction.ToString("F4", IC) + " spheres");
+            Assert.True(audit.WorstJump < Situations.JumpMeters, "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
+        }
+
         // As the player loops it, with nothing unticked: the mission then begins with the ship docked at the first station.
         // catches: from a station round a moon the docked stay read as a flight of its own that starts first, and the
         // whole loop was flown as recorded, out of place everywhere.
