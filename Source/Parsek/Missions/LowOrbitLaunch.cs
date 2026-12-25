@@ -25,6 +25,24 @@ namespace Parsek
         /// apart: how much later than it could a launch leaves at the most.</summary>
         internal const double AnywhereStepSeconds = 30.0;
 
+        /// <summary>One launch, with the wait before its landing.</summary>
+        internal sealed class LowLaunch : Launch
+        {
+            private readonly double landingSeconds;
+
+            internal LowLaunch(LowOrbitLaunch grid, double leaves, LadderCircling wait, double landingSeconds, PathChange[] changes)
+                : base(leaves, leaves + (wait?.Seconds ?? 0.0), wait, grid.LeftoverOf(leaves, wait?.Seconds ?? 0.0), changes,
+                    new LoopPathLaunch(leaves, grid.Landing.Wait?.HoldUT ?? double.PositiveInfinity, changes, ut => grid.LowOrbit.BodyName))
+            {
+                this.landingSeconds = landingSeconds;
+            }
+
+            internal override double LandingSeconds => landingSeconds;
+
+            internal override string Words()
+                => landingSeconds > 0.0 ? "landingWait=" + landingSeconds.ToString("F2", CultureInfo.InvariantCulture) + " " : "";
+        }
+
         // Points of the station's orbit, and starts within one day, that are looked at.
         private const int PlaceSamples = 36;
         private const int DelaySamples = 24;
@@ -41,6 +59,8 @@ namespace Parsek
         private readonly double toleranceSeconds;
         private readonly double lateLimitSeconds;
         private readonly double daySeconds;
+        // How fast the planet's ground turns (radians per second).
+        private readonly double groundRate;
 
         /// <summary>The launch <paramref name="offsetSeconds"/> behind the clock: how long after the recorded one
         /// it left, and its wait.</summary>
@@ -54,18 +74,16 @@ namespace Parsek
         internal bool Anywhere { get; }
 
         /// <summary>What a landing after the station does with the ground; empty without one.</summary>
-        internal LandingAfterLaps Landing { get; }
-
-        /// <summary>The turn of a ship that stays in orbit when the others land.</summary>
-        internal LoopPathTurn PathTurnInOrbit { get; }
+        internal override LandingAfterLaps Landing { get; }
 
         internal override double MoveSlackSeconds => 1.0;
 
         private LowOrbitLaunch(
             LowOrbitWait lowOrbit, StationOverhead passes, double toleranceSeconds, double lateLimitSeconds, double daySeconds,
             LowOrbitCompanions companions, LandingAfterLaps landing, StationOverhead start)
-            : base(lowOrbit, daySeconds, companions)
+            : base(lowOrbit, companions)
         {
+            groundRate = 2.0 * Math.PI / daySeconds;
             this.passes = passes;
             this.start = start;
             this.toleranceSeconds = toleranceSeconds;
@@ -75,10 +93,11 @@ namespace Parsek
             Anywhere = IsMetAnywhere();
             PeriodSeconds = start?.PeriodSeconds ?? (Anywhere ? AnywhereStepSeconds : passes.PeriodSeconds);
             BiasSeconds = start?.BiasSeconds ?? (Anywhere ? 0.0 : passes.BiasSeconds);
-            PathTurnInOrbit = new LoopPathTurn(
-                new Dictionary<string, double>(StringComparer.Ordinal) { { lowOrbit.BodyName, 1.0 } }, OverTheGround)
-                .From(lowOrbit.LeaveUT);
-            PathTurn = Landing.Wait == null ? PathTurnInOrbit : PathTurnInOrbit.Until(Landing.TurnsFromUT);
+            // A ship that stays in orbit when the others land keeps the turn of between (LoopPathTurn.WithoutAfter).
+            PathTurn = new LoopPathTurn(
+                    new Dictionary<string, double>(StringComparer.Ordinal) { { lowOrbit.BodyName, 1.0 } }, OverTheGround)
+                .Between(lowOrbit.LeaveUT, LoopPathTurn.WithGround,
+                    Landing.Wait != null ? Landing.TurnsFromUT : double.NaN, Landing.Wait != null ? LoopPathTurn.WithGround : null);
         }
 
         /// <summary>
@@ -121,38 +140,83 @@ namespace Parsek
             return true;
         }
 
-        protected override bool TryReadArrival(long step, out double arrives, out double leftover)
-        {
-            arrives = step * PeriodSeconds - BiasSeconds;
-            leftover = LeftoverOrNaN(arrives);
-            return leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
-        }
-
-        protected override double TurnForArrival(double arrivesAfterSeconds)
+        // How far the path has to be turned about the planet's axis for such an arrival (radians).
+        private double TurnForArrival(double arrivesAfterSeconds)
             => Anywhere ? passes.TurnToStation(arrivesAfterSeconds) : 0.0;
 
-        // Read back from the wait, so that a kept launch does not ask the station.
-        protected override double TurnInTheWait(double leavesAfterSeconds, double seconds) => LowOrbit.TurnAfter(seconds);
-
-        internal override double LeftoverOf(double leavesAfterSeconds, double waitSeconds)
+        // The time error at the station of a launch that is on its way, whatever the station reads now; not a number
+        // when the two do not meet.
+        private double LeftoverOf(double leavesAfterSeconds, double waitSeconds)
             => passes.LeftoverOrNaN(leavesAfterSeconds + waitSeconds, TurnRadians(leavesAfterSeconds, waitSeconds));
 
-        internal override long StepOf(double leavesAfterSeconds, double waitSeconds)
-            => base.StepOf(leavesAfterSeconds, start == null ? waitSeconds : 0.0);
+        private bool IsMet(double leftoverSeconds) => leftoverSeconds <= toleranceSeconds && -leftoverSeconds <= lateLimitSeconds;
+
+        internal override long StepOf(double leavesAfterSeconds, double arrivesAfterSeconds)
+            => base.StepOf(leavesAfterSeconds, start == null ? arrivesAfterSeconds : leavesAfterSeconds);
 
         internal override bool TryReadLaunch(long step, out Launch launch)
         {
-            if (start == null ? !base.TryReadLaunch(step, out launch) : !TryReadFromStation(step, out launch))
+            launch = null;
+            if (start == null ? !TryReadFromGround(step, out double leaves, out LadderCircling wait)
+                    : !TryReadFromStation(step, out leaves, out wait))
                 return false;
-            launch.LandingSeconds = LandingSeconds(launch.Wait?.Seconds ?? 0.0);
-            return !double.IsNaN(launch.LandingSeconds);
+            double landing = LandingSeconds(wait?.Seconds ?? 0.0);
+            if (double.IsNaN(landing))
+                return false;
+            launch = Make(leaves, wait, landing);
+            return true;
         }
 
-        // The launch that leaves the start station on such a pass, and waits until its other one is in place.
-        private bool TryReadFromStation(long step, out Launch launch)
+        private LowLaunch Make(double leaves, LadderCircling wait, double landingSeconds)
         {
-            launch = default;
-            if (!start.TryReadExactPass(step, out double leaves))
+            var changes = new List<PathChange>();
+            if (wait != null)
+                changes.Add(new PathChange { AtUT = wait.AtUT, Seconds = wait.Seconds });
+            if (landingSeconds > 0.0)
+                changes.Add(new PathChange { AtUT = Landing.Wait.HoldUT, Seconds = landingSeconds, LapSeconds = Landing.Wait.LapSeconds });
+            return new LowLaunch(this, leaves, wait, landingSeconds, changes.ToArray());
+        }
+
+        // The launch that arrives on such a step.
+        private bool TryReadFromGround(long step, out double leaves, out LadderCircling wait)
+        {
+            wait = null;
+            double arrives = leaves = step * PeriodSeconds - BiasSeconds;
+            if (!IsMet(LeftoverOrNaN(arrives)))
+                return false;
+            // The path has to be turned by so much more than the ground has turned by then.
+            double seconds = LowOrbit.SecondsFor(
+                (TurnForArrival(arrives) - groundRate * arrives) % (2.0 * Math.PI), groundRate);
+            if (!(seconds > LoopTurnBack.MinSeconds))
+                return true;
+            leaves = arrives - seconds;
+            return TryWait(seconds, out wait);
+        }
+
+        // Turned by what the wait itself says, so that a kept launch does not ask the station.
+        private bool TryWait(double seconds, out LadderCircling wait)
+            => LowOrbit.TryMake(seconds, LowOrbit.TurnAfter(seconds), out wait);
+
+        internal override Launch Restore(
+            double leavesAfterSeconds, LadderCircling circling, IReadOnlyList<LadderWait> later, out string problem)
+        {
+            LadderCircling wait = null;
+            problem = later?.Count > 0 ? later[0] + ": " + StationLadder.WaitPlaceGone
+                : circling != null && !TryWait(circling.Seconds, out wait) ? "the low orbit is gone" : null;
+            if (problem != null)
+                return null;
+            double landing = LandingSeconds(wait?.Seconds ?? 0.0);
+            return Make(leavesAfterSeconds, wait, double.IsNaN(landing) ? 0.0 : landing);
+        }
+
+        internal override double TurnedSecondsAtStation(Launch launch)
+            => TurnedSeconds(launch.LeavesAfterSeconds, launch.Wait?.Seconds ?? 0.0);
+
+        // The launch that leaves the start station on such a pass, and waits until its other one is in place.
+        private bool TryReadFromStation(long step, out double leaves, out LadderCircling wait)
+        {
+            wait = null;
+            if (!start.TryReadExactPass(step, out leaves))
                 return false;
             double seconds = SecondsUntilMet(leaves);
             // Leaving on the next pass it is there as soon, so it waits docked. Two stations equally high wait as long
@@ -160,12 +224,9 @@ namespace Parsek
             if (seconds >= PeriodSeconds && start.TryReadExactPass(step + 1, out double next)
                 && next + SecondsUntilMet(next) <= leaves + seconds + SameArrivalSeconds)
                 return false;
-            launch.LeavesAfterSeconds = leaves;
-            if (seconds > LoopTurnBack.MinSeconds && !TryWait(leaves, seconds, out launch.Wait))
+            if (seconds > LoopTurnBack.MinSeconds && !TryWait(seconds, out wait))
                 return false;
-            launch.ArrivesAfterSeconds = leaves + (launch.Wait?.Seconds ?? 0.0);
-            launch.LeftoverSeconds = LeftoverOf(leaves, launch.Wait?.Seconds ?? 0.0);
-            return launch.LeftoverSeconds <= toleranceSeconds && -launch.LeftoverSeconds <= lateLimitSeconds;
+            return IsMet(LeftoverOf(leaves, wait?.Seconds ?? 0.0));
         }
 
         // The shortest wait after which the station stands where the path then leads; its orbit and the ship's

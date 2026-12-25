@@ -50,6 +50,11 @@ namespace Parsek
         /// <summary>The rule that found it (<see cref="LiveStationIdentity"/>): the recorded
         /// guid, a guid linked to it, or the recorded pid; None when not found.</summary>
         public LiveStationMatch Match;
+        /// <summary>The live vessel's own id (<c>Vessel.persistentId</c>), 0 when that is not known.</summary>
+        public uint VesselPid;
+        /// <summary>Its attitude against the body's own axes when it was read (the recorder's anchor frame);
+        /// all 0 when that is not known.</summary>
+        public UnityEngine.Quaternion SurfaceAttitude;
         /// <summary>The live vessel's launch guid (<c>Vessel.id</c>), or null.</summary>
         public string LaunchGuid;
         /// <summary>The live vessel's name (<c>Vessel.vesselName</c>), or null: the station's

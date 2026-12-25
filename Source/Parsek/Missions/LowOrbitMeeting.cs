@@ -1,36 +1,76 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek
 {
-    // The launches of a flight from the ground to a station, the rest waited out in the low orbit the ship
-    // flew first (owner ruling 2026-12-24, "Yes, at any point"; rules file, sections 2 and 6): up to the wait
-    // the path turns with the ground, after it with what the ship flies to. So the arrival alone is timed, a
-    // launch and a wait later than recorded together, and what the wait has to be follows from it.
+    // The launches of a flight timed by what it meets alone, a station or a moon, whatever its other end stands
+    // on (owner ruling 2026-12-24, "Yes, at any point"; rules file, sections 2, 3 and 6). What the launch does on
+    // its way to bring the ends together follows from it: it goes round the low orbit it flew for a part of a lap
+    // more, takes a coast a little longer or shorter, or stands on the ground.
     //
-    // The steps of the grid are arrivals: a launch stands its own wait before its step. Two kinds:
-    // MoonMeeting (a station round the planet's moon) and LowOrbitLaunch (one round the planet itself). Pure.
+    // They stand on no even grid. Three kinds: MoonMeeting (a flight between a planet and its moon),
+    // LowOrbitLaunch (from the ground to a station round the same planet) and GroundWaitLaunch (the wait on the
+    // ground between two such stations). Pure.
     internal abstract class LowOrbitMeeting : ITurnedLaunchGrid
     {
-        /// <summary>One launch: when it leaves, how long it waits in the low orbit, and what is left.</summary>
-        internal struct Launch
+        /// <summary>One launch: when it leaves, what it changes on its way, and what is left. Immutable.</summary>
+        internal class Launch
         {
-            /// <summary>The launch's delay after the recorded one, and its delay past the wait.</summary>
-            public double LeavesAfterSeconds;
-            public double ArrivesAfterSeconds;
-            /// <summary>Null when it leaves the low orbit as recorded.</summary>
-            public LadderCircling Wait;
-            /// <summary>What it waits again before it lands, 0 for a flight that does not.</summary>
-            public double LandingSeconds;
-            public double LeftoverSeconds;
+            /// <summary>The launch's delay after the recorded one, and its delay at what it is timed by.</summary>
+            public readonly double LeavesAfterSeconds;
+            public readonly double ArrivesAfterSeconds;
+            /// <summary>The first wait on its way, null when it flies that part as recorded.</summary>
+            public readonly LadderCircling Wait;
+            /// <summary>How late it is at the station it docks with, else at the moon.</summary>
+            public readonly double LeftoverSeconds;
+            /// <summary>What it adds and leaves out, in the order it is flown.</summary>
+            public readonly PathChange[] Changes;
+            /// <summary>How that turns the parts of its path.</summary>
+            internal readonly LoopPathLaunch Path;
+
+            internal Launch(
+                double leavesAfterSeconds, double arrivesAfterSeconds, LadderCircling wait, double leftoverSeconds,
+                PathChange[] changes, LoopPathLaunch path)
+            {
+                LeavesAfterSeconds = leavesAfterSeconds;
+                ArrivesAfterSeconds = arrivesAfterSeconds;
+                Wait = wait;
+                LeftoverSeconds = leftoverSeconds;
+                Changes = changes;
+                Path = path;
+            }
+
+            /// <summary>The seconds it runs longer than recorded.</summary>
+            internal double ExtraSeconds
+            {
+                get
+                {
+                    double extra = 0.0;
+                    foreach (PathChange c in Changes)
+                        extra += c.Seconds;
+                    return extra;
+                }
+            }
+
+            /// <summary>The wait before a landing after its station; 0 for none.</summary>
+            internal virtual double LandingSeconds => 0.0;
+
+            /// <summary>True when a stage it drops comes down beside its place, or hangs on its way.</summary>
+            internal virtual bool LeavesStagesOut => Wait != null;
+
+            /// <summary>The wait that stands at the recorded instant <paramref name="ut"/>, null for none.</summary>
+            internal virtual LadderCircling WaitAt(double ut) => Wait != null && Wait.AtUT == ut ? Wait : null;
+
+            /// <summary>What it changes besides <see cref="Wait"/>, as it is saved; null for nothing.</summary>
+            internal virtual LadderWait[] ToWaits() => null;
+
+            /// <summary>For the log: what of it no other field says.</summary>
+            internal virtual string Words() => "";
         }
 
-        /// <summary>How fast the planet's ground turns (radians per second).</summary>
-        protected readonly double groundRate;
-
-        protected LowOrbitMeeting(LowOrbitWait lowOrbit, double planetDaySeconds, LowOrbitCompanions companions)
+        protected LowOrbitMeeting(LowOrbitWait lowOrbit, LowOrbitCompanions companions)
         {
             LowOrbit = lowOrbit;
-            groundRate = 2.0 * Math.PI / planetDaySeconds;
             Companions = companions ?? LowOrbitCompanions.None;
         }
 
@@ -38,67 +78,49 @@ namespace Parsek
         public double BiasSeconds { get; protected set; }
         public LoopPathTurn PathTurn { get; protected set; }
 
-        /// <summary>Where the ship waits; null for a flight that touches nothing of the planet.</summary>
+        /// <summary>Where the ship waits first; null for a flight that waits in no low orbit on its way out.</summary>
         internal LowOrbitWait LowOrbit { get; }
 
         /// <summary>What flies beside the ship while it waits.</summary>
         internal LowOrbitCompanions Companions { get; }
 
+        /// <summary>What a landing after the station does with the ground; null for a flight that has none to wait
+        /// for.</summary>
+        internal virtual LandingAfterLaps Landing => null;
+
+        /// <summary>The station the flight starts at, as the launches were timed to it; null with none.</summary>
+        internal PhaseConstraint? StartStation { get; set; }
+
+        /// <summary>What the flight is, for the log.</summary>
+        internal virtual string Name => "longer low orbit";
+
         /// <summary>How far an announced launch may move with a station's new reading.</summary>
         internal virtual double MoveSlackSeconds => StationLadder.CommitmentMoveSlackSeconds;
 
-        /// <summary>The arrival of step <paramref name="step"/> and the time error left at the station; false when
-        /// that one cannot be flown. Pure.</summary>
-        protected abstract bool TryReadArrival(long step, out double arrivesAfterSeconds, out double leftoverSeconds);
+        /// <summary>The launch of step <paramref name="step"/>; false when it cannot be flown. Pure.</summary>
+        internal abstract bool TryReadLaunch(long step, out Launch launch);
 
-        /// <summary>How far the path has to be turned about the planet's axis for such an arrival (radians).</summary>
-        protected abstract double TurnForArrival(double arrivesAfterSeconds);
+        /// <summary>
+        /// A launch as it was saved: it left <paramref name="leavesAfterSeconds"/> after the recorded one, waited
+        /// <paramref name="circling"/> and changed <paramref name="later"/> besides. Null with
+        /// <paramref name="problem"/> when this recording has no place for one of them any more. Pure.
+        /// </summary>
+        internal abstract Launch Restore(
+            double leavesAfterSeconds, LadderCircling circling, IReadOnlyList<LadderWait> later, out string problem);
 
-        /// <summary>How far round the ship leaves its low orbit on such a launch, seen from its recorded place
-        /// there (radians). Pure.</summary>
-        protected virtual double TurnInTheWait(double leavesAfterSeconds, double seconds)
-            => TurnToWaitFor(leavesAfterSeconds + seconds) + groundRate * seconds;
+        /// <summary>The step of a launch that left and arrived so long after the recorded one: the nearest one.
+        /// Pure.</summary>
+        internal virtual long StepOf(double leavesAfterSeconds, double arrivesAfterSeconds)
+            => (long)Math.Round((arrivesAfterSeconds + BiasSeconds) / PeriodSeconds);
 
-        /// <summary>The time error at the station of a launch that is on its way, whatever the station reads now.
-        /// Not a number when the two do not meet. Pure.</summary>
-        internal virtual double LeftoverOf(double leavesAfterSeconds, double waitSeconds)
-            => LeftoverOrNaN(leavesAfterSeconds + waitSeconds);
+        /// <summary>How far the path of such a launch is turned at its station, as the seconds the planet takes to
+        /// turn that far; not a number where the path follows a moon. Pure.</summary>
+        internal virtual double TurnedSecondsAtStation(Launch launch) => double.NaN;
 
-        /// <summary>The launch that arrives on <paramref name="step"/>; false when it cannot be flown or no wait in
-        /// the low orbit fits. Pure.</summary>
-        internal virtual bool TryReadLaunch(long step, out Launch launch)
-        {
-            launch = default;
-            if (!TryReadArrival(step, out double arrives, out double leftover))
-                return false;
-            launch.ArrivesAfterSeconds = launch.LeavesAfterSeconds = arrives;
-            launch.LeftoverSeconds = leftover;
-            if (LowOrbit == null)
-                return true;
-            double seconds = LowOrbit.SecondsFor(TurnToWaitFor(arrives), groundRate);
-            if (!(seconds > LoopTurnBack.MinSeconds))
-                return true;
-            launch.LeavesAfterSeconds = arrives - seconds;
-            return TryWait(launch.LeavesAfterSeconds, seconds, out launch.Wait);
-        }
-
-        /// <summary>The step of a launch that left <paramref name="leavesAfterSeconds"/> after the recorded one and
-        /// waited <paramref name="waitSeconds"/>: the nearest one. Pure.</summary>
-        internal virtual long StepOf(double leavesAfterSeconds, double waitSeconds)
-            => (long)Math.Round((leavesAfterSeconds + waitSeconds + BiasSeconds) / PeriodSeconds);
-
-        /// <summary>The wait of <paramref name="seconds"/> a flight that left <paramref name="leavesAfterSeconds"/>
-        /// after the recorded one flies in the low orbit. Pure.</summary>
-        internal virtual bool TryWait(double leavesAfterSeconds, double seconds, out LadderCircling wait)
-        {
-            wait = null;
-            return LowOrbit != null
-                && LowOrbit.TryMake(seconds, TurnInTheWait(leavesAfterSeconds, seconds), out wait);
-        }
-
-        // How much further the path has to be turned for such an arrival than the ground has turned by then.
-        private double TurnToWaitFor(double arrivesAfterSeconds)
-            => (TurnForArrival(arrivesAfterSeconds) - groundRate * arrivesAfterSeconds) % (2.0 * Math.PI);
+        /// <summary>The recorded instant of the last wait in a low orbit before <paramref name="ut"/>; negative
+        /// infinity for none. Pure.</summary>
+        internal virtual double LastWaitBefore(double ut)
+            => LowOrbit != null && LowOrbit.LeaveUT < ut ? LowOrbit.LeaveUT : double.NegativeInfinity;
 
         public abstract bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters);
 

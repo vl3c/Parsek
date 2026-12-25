@@ -373,7 +373,7 @@ namespace Parsek
     {
         /// <summary>What the flight after this schedule's changed laps, or its longer low orbit, does with the ground, null when it
         /// does nothing there.</summary>
-        internal LandingAfterLaps Landing => knob?.Landing ?? (LadderGrid as LowOrbitLaunch)?.Landing;
+        internal LandingAfterLaps Landing => knob?.Landing ?? LadderMeeting?.Landing;
 
         /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
         /// launch flies the recorded ones.</summary>
@@ -400,10 +400,10 @@ namespace Parsek
         /// </summary>
         internal double GroundRestoredSeconds(int member, double ut, long cycleIndex)
         {
-            if (Landing != null && Landing.TryFindStretch(member, ut, out GroundStretch stretch))
-                return TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
-                    ? ChangedSecondsBefore(timing, stretch.FromUT) : 0.0;
-            return PathTurningWaitSeconds(member, ut, cycleIndex);
+            if (Landing == null || !Landing.TryFindStretch(member, ut, out GroundStretch stretch)
+                || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
+                return 0.0;
+            return ChangedSecondsBefore(timing, stretch.FromUT);
         }
 
         /// <summary>How much later than recorded the launch <paramref name="cycleIndex"/> gets to the recorded
@@ -433,7 +433,7 @@ namespace Parsek
         internal bool LeavesOutDroppedStage(int index, long cycleIndex)
         {
             if (LadderMeeting?.Companions.ComesDown(index) == true)
-                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Circling != null;
+                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Meeting.LeavesStagesOut;
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;
