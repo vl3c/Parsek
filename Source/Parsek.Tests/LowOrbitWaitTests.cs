@@ -43,6 +43,26 @@ namespace Parsek.Tests
                 }
         }
 
+        // catches: a wait that runs off to nowhere where what the ship waits for goes round faster than the ship.
+        [Theory]
+        [InlineData(3.0, 0.0)]
+        [InlineData(1.5, 1.0)]
+        [InlineData(-1.5, 1.0)]
+        public void WhatGoesRoundFaster_IsWaitedForToo(double timesAsFast, double tilt)
+        {
+            LowOrbitWait low = Leaving(9e5, 0.0, tilt, 40.0, 0.0);
+            double rate = timesAsFast * 2.0 * Math.PI / low.LapSeconds;
+            for (double asked = 0.0; asked < 6.2; asked += 0.1)
+            {
+                double seconds = low.SecondsFor(asked, rate);
+                Assert.InRange(seconds, 0.0, 1.05 * 2.0 * Math.PI / Math.Abs(low.Rate - rate));
+                // About half a lap round, a tilted orbit has no way to the place.
+                if (tilt > 0.0 && Math.Abs(Math.IEEERemainder(asked + rate * seconds, 2.0 * Math.PI)) > Math.PI - 0.08)
+                    continue;
+                Assert.InRange(Math.Abs(Math.IEEERemainder(low.TurnAfter(seconds) - asked - rate * seconds, 2.0 * Math.PI)), 0.0, 1e-6);
+            }
+        }
+
         // Near the height at which it stands above one place the ship would wait for months.
         [Fact]
         public void HighUp_TheWaitHasNoBound()

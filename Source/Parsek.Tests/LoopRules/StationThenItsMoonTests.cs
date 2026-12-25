@@ -346,6 +346,23 @@ namespace Parsek.Tests.LoopRules
             Assert.False(RouteStationOrbitGate.TryGetHold(l.Route, l.Mission.Id, out _, out _, out _));
         }
 
+        // A flight longer than the time between two windows, with a ship on its way in each.
+        // catches: ships of one route that wait by each other's clock, or not at all.
+        [Fact]
+        public void WithAShipAtEveryWindow_EachShipWaitsForTheMoon()
+        {
+            LoopFlight l = Played(true, Pad, Stop.Orbit("Jool", 1000e3), Stop.Station("D", "Jool", 1500e3, 0.0), Stop.AtBase("Tylo Base", "Tylo"));
+            Assert.True(l.Ships > 1);
+            for (int ship = 1; ship < l.Ships; ship++)
+            {
+                LoopFlight further = l.FurtherShip(ship);
+                Assert.NotNull(further.Unit.ArrivalTurnSource?.SecondWait);
+                AuditResult audit = Audit(further, 3);
+                Assert.InRange(audit.Of(LoopEventKind.Dock).Max(r => r.MissMeters), 0.0, 5.0);
+                Assert.InRange(audit.WorstEdgeFraction, 0.0, 0.001);
+            }
+        }
+
         // catches: the next run's length told without its wait at the station.
         [Fact]
         public void TheLengthOfTheNextRun_HoldsItsWaitAtTheStation()

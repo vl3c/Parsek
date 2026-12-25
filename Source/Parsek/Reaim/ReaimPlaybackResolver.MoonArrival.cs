@@ -24,7 +24,7 @@ namespace Parsek.Reaim
         // The station such a window is timed to is in its recorded place, but its moon is not: it waits docked for that
         // one as every other window does, which a window that reads as not turned would not.
         private static bool NeedsATurnToWaitDocked(in ReaimMissionPlan plan, double turnDeg)
-            => plan.WaitsDockedForItsMoon && turnDeg == 0.0;
+            => plan.WaitsDockedAtItsStation && turnDeg == 0.0;
 
         // Only a turn that was asked for is refused; the one a window comes to by itself is not known yet.
         private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, long window, double? psiDeg, out string why)
@@ -115,7 +115,7 @@ namespace Parsek.Reaim
         private static bool NeedsAnotherWayToTheMoon(
             in ReaimMissionPlan plan, long window, in LandingAim.Window landing, bool aimed, double turnDeg)
             => plan.LandingHold.GroundTurnsByItself
-                || plan.MoonAim != null && !plan.LandingHold.WaitsInOrbit && !plan.WaitsDockedForItsMoon && (!MeetsItsMoon(plan, window, turnDeg)
+                || plan.MoonAim != null && !plan.LandingHold.WaitsInOrbit && !plan.WaitsDockedAtItsStation && (!MeetsItsMoon(plan, window, turnDeg)
                     || (landing.TurnsTheWayIn && (!aimed || plan.LandingHold.HoldSeconds(window, turnDeg) > 0.0)));
 
         /// <summary>

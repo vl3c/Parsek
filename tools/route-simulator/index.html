@@ -4176,6 +4176,17 @@ const oldMoonPast = ({ c, Y }, R) => {
   if (c.anc != "Sun" || c.m2 || Y.g || Y.b != c.k2 || !m || O[m].par != c.k2 || (l.Y.g && !locked(m)) || 2 * Y.o.T > O[m].T) return null;
   return R.P.every((p) => p.b == m || (p.b == c.k2 ? !p.g : !up(p.b).includes(c.k2))) ? { l, m, wait: 1 / (1 / Y.o.T - 1 / O[m].T) } : null;
 };
+// a flight that goes on from a station round another planet to a second one there, and to no ground or moon of that planet: the
+// ship stays docked until the second one stands to the first as in the flight. Not two on one orbit, which never come nearer,
+// nor a flight that comes back to the first
+const oldStationPast = ({ c, Y }, R) => {
+  const l = R.legs[R.cr + 1];
+  if (c.anc != "Sun" || c.m2 || Y.g || Y.b != c.k2 || !l || l.Y.b != c.k2) return null;
+  if (R.P.some((p) => up(p.b).includes(c.k2) && (p.g || p.b != c.k2)) || R.legs.some((z, i) => i > R.cr && z.Y.o == Y.o)) return null;
+  const wait = 1 / Math.abs(1 / Y.o.T - 1 / l.Y.o.T);
+  return isFinite(wait) ? { l, wait } : null;
+};
+const oldPast = (F, R) => oldMoonPast(F, R) || oldStationPast(F, R);
 // a dock with a station round another planet: the same, until that station has come round, for a flight that goes to no moon
 // there, or waits docked for it
 const oldMeetsStation = ({ c, Y }, R) =>
@@ -4214,7 +4225,7 @@ function planetTrip(R) {
     { k1, k2, syn } = F.c,
     first = R.end0 - l0.s0,
     A = oldLeavesStation(R) || oldClimbs(R),
-    past = oldMoonPast(F, R),
+    past = oldPast(F, R),
     day = k1 && !A ? rot(k1) : 0;
   return {
     syn,
@@ -4226,7 +4237,7 @@ function planetTrip(R) {
     turn: A || (F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5),
     slow: F === l0 && l0.X.g && l0.X.b == k1 && day > 1e5,
     // no wait there, no room for one
-    target: oldMeetsStation(F, R) && !oldLandsToo(F, R) ? F.Y.o.T + (past ? O[past.m].T : 0) : k2 && !oldTurnsIn(F) ? rot(k2) : 0,
+    target: oldMeetsStation(F, R) && !oldLandsToo(F, R) ? F.Y.o.T + (past ? (past.m ? O[past.m].T : past.wait) : 0) : k2 && !oldTurnsIn(F) ? rot(k2) : 0,
     lands: !!k2 && !oldTurnsIn(F) && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
   };
 }
@@ -4681,7 +4692,7 @@ function runsOld(R, N = 12) {
         sh += x;
       }
     };
-    const past = F && oldMoonPast(F, R);
+    const past = F && oldPast(F, R);
     const q = R.legs.map((l) => {
       const r = { l, x: 0, n: 0, nb: 0, due: 0 };
       if (past && l === past.l) sh += mod(-sh, past.wait);
@@ -4717,8 +4728,8 @@ function runsOld(R, N = 12) {
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
       const aim = l === F && (hold > 1 || oldTurnsIn(F)) && !(l.c.m2 && !l.Y.g);
-      // from the undock on the moon and that station stand to each other as in the flight
-      r.miss = past && R.legs.indexOf(l) > R.cr && (l.Y.o == F.Y.o || (l.Y.g && l.Y.b == past.m))
+      // from the undock on the two stand to each other as in the flight
+      r.miss = past && R.legs.indexOf(l) > R.cr && ((!past.m && l === past.l) || l.Y.o == F.Y.o || (l.Y.g && l.Y.b == past.m))
         ? 0
         : lost(l, F, l === F ? sh - hold : sh)
         ? 1e9
@@ -4880,6 +4891,7 @@ function today(R, l, i, text) {
     if (l === F && oldMeetsMoon(l, R)) text = text.replace(/ Waits far out .*$/, l.c.C2[1] ? ` Arrives up to one lap of ${the(l.c.C2[1].m)} later, when both moons are in place, with no wait.` : " Arrives up to one lap of the moon later, when the moon is in place, with no wait.");
     if (l === F && oldMeetsStation(l, R)) text = text.replace(/ Waits far out .*$/, oldLandsToo(l, R) ? " Arrives up to 24 hours later, when the real station and the landing place are both in place, with no wait." : " Arrives up to one lap of the station later, when the real one is in place, with no wait.");
     if (oldMoonPast(F, R)?.l === l) return "Stays docked until the moon is in reach of the flown way there, at most one lap of the moon.";
+    if (oldStationPast(F, R)?.l === l) return "Stays docked until the next station is where the flown way there leads.";
     if (l === l0 && oldClimbs(R)) return "Lifts off on the last pass of the station over the launch site before the window, and waits docked there.";
     if (l === F && (oldLeavesStation(R) || oldClimbs(R))) return text + " Leaves the station less than one of its laps from the window.";
     if (l === F && oldMeetsMoonStation(l, R)) text = text.replace(/ Waits far out .*$/, " Arrives up to one lap of the moon later, when the moon and the station are in place, with no wait.");
@@ -5182,6 +5194,8 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ],
     ["Urlum station to Neidon station", () => [OR("Urlum", 380), OR("Neidon", 310)], "opm"],
     ["Hale station to Ovok station", () => [OR("Hale", 5), OR("Ovok", 8)], "opm"],
+    ["Two stations at another planet", null],
+    ["KSC, two Duna stations", () => [ksc(), DS(), OR("Duna", 300)]],
   ];
 // ---- what the owner still has to decide: [question, recommended answer, the examples that show it]. Empty: all is answered
 const ASK = [

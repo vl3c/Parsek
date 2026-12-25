@@ -100,8 +100,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Loop, "eve3-landing-stock").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "interbody-route-recorded", "3daf0cff").Meets(),
             Row(Situations.PlanetToPlanet, Route, "interbody-route-recorded", "3daf0cff").Meets(),
-            Row(Situations.PlanetToPlanet, Loop, "duna-two-stations-recorded").Gap(S5Real, Dock(1.1e6)).Gap(NobodyRecorded, Parts(188)),
-            Row(Situations.PlanetToPlanet, Route, "duna-two-stations-recorded").Gap(S5Real, Dock(1.02e6)).Gap(SecondStation, Dock(1.02e6)).Gap(S5Stay, Wait(48.5)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToPlanet, Loop, "duna-two-stations-recorded").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "duna-two-stations-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-station-landing-recorded").Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToPlanet, Route, "duna-station-landing-recorded").Meets(), // ends at the station
             Row(Situations.PlanetToPlanet, Route, "duna-station-ike-recorded").Meets(), // the route ends at the station
