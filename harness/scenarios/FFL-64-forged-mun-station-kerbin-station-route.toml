@@ -3,7 +3,7 @@ id = "FFL-64-forged-mun-station-kerbin-station-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE HOME FROM A STATION ROUND THE MUN TO ONE ROUND KERBIN DOCKS ON TWO LAUNCHES.
-# AUTHORED 2026-12-24, never flown (todo MOON-TURN).
+# LIVE-PROVEN 2026-12-25_0115 PASS at 84bee4157, 672 s (todo MOON-TURN).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ship leaves when the station round the Mun is where it was
 # undocked from. It flew no low orbit on the way, so the coast home is flown up to 5 percent longer or shorter, with a
@@ -35,7 +35,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-mun-station-kerbin-station) from a station 50 km over the Mun to one 200 km over Kerbin, run as a supply route: with no low orbit to wait in, the way home is flown up to 5 percent longer, and the ship docks at the live Kerbin station on two launches running, 10 LiquidFuel each time (todo MOON-TURN)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-64", "forged-flight", "logistics", "route", "station", "docking", "return", "kerbin", "mun", "map-render", "pending-flight"]
+tags = ["FFL-64", "forged-flight", "logistics", "route", "station", "docking", "return", "kerbin", "mun", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
