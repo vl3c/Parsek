@@ -49,7 +49,7 @@ Not released yet.
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
   spacewalk its trip between two stations. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** its station
-  or landing place too; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
+  or landing place too, or wait in the orbit they flew there. (REAIM-LANDING-ARRIVAL-TURN)
 - **A loop that docks at a base on the ground keeps its launch time,** and a route flown straight
   to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
@@ -62,8 +62,8 @@ Not released yet.
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
-- **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
-  launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
+- **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
+  fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
@@ -142,6 +142,8 @@ Not released yet.
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **A ship that undocks from a station is now recorded beside that station,** also when you stay
   with the ship. Older recordings replay that way too. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
+- **A looped or route ship beside your station now has its map icon and line there too,**
+  not where the station was when you flew. (MARKER-BESIDE-A-STATION-THAT-MOVED)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**

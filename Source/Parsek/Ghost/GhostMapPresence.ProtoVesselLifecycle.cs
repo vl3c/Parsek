@@ -1731,7 +1731,7 @@ namespace Parsek
         /// Find a CelestialBody by name without LINQ allocation.
         /// Returns null if FlightGlobals.Bodies is null or name not found.
         /// </summary>
-        private static CelestialBody FindBodyByName(string bodyName)
+        internal static CelestialBody FindBodyByName(string bodyName)
         {
             if (FindBodyByNameForTesting != null)
             {

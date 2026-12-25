@@ -341,21 +341,24 @@ namespace Parsek.Tests
         [Fact]
         public void MapWindow_OfAShipThatPlaysOn_EndsLaterByTheWait()
         {
-            var inserts = new List<LoopInsert> { new LoopInsert { AtUT = 100.0, Seconds = 30.0, LapSeconds = 50.0, Holds = true } };
+            var timing = new LaunchTimingEntry
+            {
+                Inserts = new List<LoopInsert> { new LoopInsert { AtUT = 100.0, Seconds = 30.0, LapSeconds = 50.0, Holds = true } },
+            };
             foreach (double loopUT in new[] { 90.0, 100.0, 110.0 })
             {
                 double start = 80.0, end = 120.0;
-                Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(inserts, 100.0, 80.0, 120.0, loopUT, ref start, ref end));
+                Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(timing, 100.0, 80.0, 120.0, loopUT, ref start, ref end));
                 Assert.Equal(80.0, start);
                 Assert.Equal(150.0, end);
             }
             double s = 120.0, e = 160.0;
-            Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(inserts, 100.0, 120.0, 160.0, 130.0, ref s, ref e));
+            Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(timing, 100.0, 120.0, 160.0, 130.0, ref s, ref e));
             Assert.Equal(150.0, s);
             Assert.Equal(190.0, e);
             s = 40.0;
             e = 90.0;
-            Assert.False(GhostPlaybackLogic.WidenBoundsByPlayOn(inserts, 100.0, 40.0, 90.0, 60.0, ref s, ref e));
+            Assert.False(GhostPlaybackLogic.WidenBoundsByPlayOn(timing, 100.0, 40.0, 90.0, 60.0, ref s, ref e));
             Assert.Equal(90.0, e);
         }
 

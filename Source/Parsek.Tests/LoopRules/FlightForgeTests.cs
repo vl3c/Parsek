@@ -99,8 +99,11 @@ namespace Parsek.Tests.LoopRules
         // The product makes a route only of a flight that starts on the launch pad or takes its cargo on at a station and
         // brings it to another one.
         private static readonly string[] NoRouteOrigin =
-            { "mun-ground-station", "mun-station-landing", "kerbin-station-landing", "kerbin-station-duna-direct-landing",
+            { "mun-ground-station", "mun-station-landing", "mun-station-kerbin-landing", "kerbin-station-landing", "kerbin-station-duna-direct-landing",
                 "mun-ground-duna-station", "mun-orbit-duna-station-landing" };
+        // One that only comes back to the station it left delivers nothing.
+        private static readonly string[] NoRouteBack =
+            { "kerbin-station-mun-ground-and-back", "kerbin-station-mun-orbit-and-back", "kerbin-station-minmus-ground-and-back" };
 
         // Reads: the same calls the game makes for a looped mission and a supply route of a recorded flight.
         [Theory]
@@ -134,6 +137,7 @@ namespace Parsek.Tests.LoopRules
             f.AsRoute(out string refusal);
             if (f.Stations.Count == 0) Assert.StartsWith("MissingRouteProof", refusal);
             else if (NoRouteOrigin.Contains(name)) Assert.StartsWith("UndockedStartOrigin", refusal);
+            else if (NoRouteBack.Contains(name)) Assert.StartsWith("MidRecordingStartTrimUnsupported", refusal);
             else
             {
                 Assert.True(route.Refusal == null, "route: " + route.Refusal);

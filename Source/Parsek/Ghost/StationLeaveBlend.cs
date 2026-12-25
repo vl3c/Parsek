@@ -117,6 +117,38 @@ namespace Parsek
             return ut >= endUT ? 0.0 : 1.0 - LoopStationAnchor.Smoothstep((ut - startUT) / (endUT - startUT));
         }
 
+        /// <summary>Where a stretch recorded beside a live station stands (<see cref="Settle"/>).</summary>
+        internal enum Side { Beside, FarBeside, HandingOver, OwnPath }
+
+        /// <summary>
+        /// Settles the anchor of a stretch recorded beside a live station: <paramref name="position"/> and
+        /// <paramref name="rotation"/> come in as the live station's and go out as what the ship is drawn from.
+        /// It is the anchor of the ship's own path (<paramref name="ownPosition"/>) where the station is too far
+        /// from there: farther than <see cref="MaxGapMeters"/> on a plain replay (<paramref name="visits"/> null),
+        /// out of docking range for a loop or route that does not bring its ship to that very station (false),
+        /// since what comes before and after the stretch is then drawn on the ship's own path. Otherwise the live
+        /// one, going over by <paramref name="liveWeight"/>. The flight scene and the map both ask here. Pure.
+        /// </summary>
+        internal static Side Settle(
+            double liveWeight, bool? visits, Vector3d ownPosition, Quaternion ownRotation,
+            ref Vector3d position, ref Quaternion rotation, out double gapMeters)
+        {
+            gapMeters = (ownPosition - position).magnitude;
+            if (IsOutOfDockingRange(gapMeters) && (visits == false || (visits == null && gapMeters > MaxGapMeters)))
+            {
+                position = ownPosition;
+                rotation = ownRotation;
+                return Side.OwnPath;
+            }
+            if (gapMeters > MaxGapMeters)
+                return Side.FarBeside;
+            return liveWeight < 1.0 && TryApply(liveWeight, ownPosition, ownRotation, ref position, ref rotation, out _)
+                ? Side.HandingOver : Side.Beside;
+        }
+
+        /// <summary>Whether <see cref="Settle"/> asks if the launch brings its ship to the station. Pure.</summary>
+        internal static bool IsOutOfDockingRange(double gapMeters) => gapMeters > LoopStationAnchor.DockingApproachMeters;
+
         /// <summary>Moves <paramref name="position"/> and <paramref name="rotation"/> (the live station)
         /// towards the recorded pose of the ship's own path by <paramref name="liveWeight"/>. False, with both untouched, when the
         /// two are more than <see cref="MaxGapMeters"/> apart. Pure.</summary>
@@ -186,6 +218,11 @@ namespace Parsek
                 return at;
             return ut - from <= to - ut ? at - 1 : at + 1;
         }
+
+        /// <summary>Whether section <paramref name="k"/> is such a piece (<see cref="DrawnSectionAt"/>). Pure.</summary>
+        internal static bool IsDrawnByItsNeighbours(List<TrackSection> sections, int k)
+            => k > 0 && k + 1 < sections.Count && sections[k].referenceFrame == ReferenceFrame.Absolute
+                && DrawnSectionAt(sections, 0.5 * (sections[k].startUT + sections[k].endUT)) != k;
 
         /// <summary>
         /// The body-fixed samples around <paramref name="ut"/> in such a piece (<see cref="DrawnSectionAt"/>), of the
