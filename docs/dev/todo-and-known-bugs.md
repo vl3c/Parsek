@@ -200,7 +200,7 @@ Four parts Firespitter moves by code, with no animation clip: the F-86 wing (`FS
 
 Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures of every pose looked at, real part and replay match. The eighteenth case is no finding: the bomber wing extender has a `ModuleControlSurface` and no surface on its model, so nothing moves on the real part either and the sweep waits in vain. PP-30 and PP-31 fly again on this build as a regression check.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58, PP-59 and PP-60 flown 2026-12-25, their findings fixed; PP-59 and PP-60 green again, repeat of PP-58 owed; PP-61 not flown yet]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; PP-59, PP-60 and PP-61 green, repeat of PP-58 owed]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -223,7 +223,6 @@ Known limits from the same pictures, left as they are:
 - A thruster fired at under a fifth of its power (Ven's `heavyRCS`, SXT's `rcsBoonExt`) shows a faint puff on the ghost where the real one shows next to none.
 - At low throttle a flame is a few large particles, so two pictures of it never match exactly (nine burn-low warnings, the same look on both sides).
 - The lens of Ven's docking port lamps stays dark on the real part while the light shines, and lights on the ghost (cause under PP-59).
-- SXT's electric fan needs air, so it never lit in the orbit lane; PP-61 is its lane.
 - Ven's bare aerospike glows orange at two spots of its top rim, which the ghost lacks (the fails of its two burns); a tank above it hides them.
 
 The sweep's, not the ghost's: the six docking port lamps read different brightness on the plate because their light takes about three seconds to come up (0.3 a second) and the sweep takes the picture on the way (real at 0.48 to 0.81, ghost at 0.36 to 0.70, the ghost that starts lit at 1). The eight lamps without light read `plate-not-lit` on both sides, which is right.
@@ -253,9 +252,25 @@ PP-58 (`2026-12-25_0406`: 1,179 parts and skins, 1,165 pass, 8 warn, 6 fail; INV
 - Ven's two docking ports with doors, as in PP-59.
 - The seven warnings on Ven's landing legs and on wheels are the give of the suspension, which depends on the load, and the eighth (SXT's Mk3 cargo ramp, 119 px) is a line of light on an edge.
 
+PP-61 (`2026-12-25_0526`, PASS; 56 engine cases: 13 pass, 2 warn, 37 fail, 4 error; parachutes: 10 warn, 2 error, motion 10 pass, 2 error; every picture was read). Nothing to fix on the replayed ship: SXT's propellers spin up into their disc, B9's and SXT's jets, their glow and Ven's canopies match. Fixed in the sweep and its judge:
+
+- 24 cases of the propellers and SXT's Lancer failed as "state not modelled": they have no flame or smoke, so the ghost has no exhaust info (`no-exhaust:<route>`, `design-part-ghost-parity.md` D.6).
+- The fans of B9's medium jet pod and SXT's lift fan and the propellers of SXT's NK-12M stood at another angle of their turn (`SPIN_TRANSFORMS`).
+- Ven's parachute docking port (`ParaDockingPort`) never counted as open: the sweep waited for the port's bumper clip, which is held at speed 0. It now waits for what moves; not flown yet.
+
+With the new rules the same pictures read 40 pass, 5 warn, 7 fail, 4 error. Known limits and causes of what is left:
+
+- B9's SABRE M at full power: a longer smoke trail on the ghost. SmokeScreen allows 1,000 particles over all craft and the four SABREs of the wave stood at that cap (1,041 on the real ones, 1,667 on the ghosts); alone, one SABRE at full stays under it. A real craft over the cap has thinner smoke than its replay.
+- F119 and turbojet without afterburner: a grey puff flickers at the real nozzle (about one particle of zero life at a time) and not on the ghost, which skips particles without life.
+- Ven's `size0PulseJet`: the smoke of a craft held still drifts away on the ghost (owner ruling 2026-11-24, `WorldSpaceEmitterFloorSpeed`).
+- B9's small jet pod: its fan at another angle; its meshes have no name, so the judge cannot excuse the angle.
+- F119 with afterburner: a slightly different glow inside the nozzle (about 400 px).
+
+Not measured: SXT's mini jet (`ModuleEngines.ThrustUpdate` throws on the real part in this install, so it does not run there) its nuclear ramjet (it does not light on a craft held still), and its electric fan `SXTeFan`, which needs air but is planned for the orbit lane, where it never lights.
+
 Open:
 
-- The first flight of PP-61, the repeat of PP-58, and what their pictures show. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE) and flies once more. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
+- The repeat of PP-58, and PP-61 once more for the parachute docking port. PP-14 (`2026-12-25_0502`, 89 pass, 1 warn) read INVALID(parity-instrument) on the known SP-10C frame (PARTPARITY-P7-MATCHED-RENDER-TOLERANCE) and flies once more. PP-59's repeat (`2026-12-25_0431`) is green: the shroud, the ring and the wing are right, what is left is on the lists above. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well; PP-3 and PP-14 show it right.
 - `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts. Built with Firespitter's own wings, not here.
 - `SXTAlouetteI` has four solar panel modules. Those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED; not checked on this part.
 
@@ -805,7 +820,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Fixed on the way: a ship let go round Tal that leaves it after the others was taken for one that comes in to Wal from outside, so the whole flight was not aimed (`MoonTrip.ReadNear`); and the crossing census read a moon's edge at the next frame when the recorder's one-frame hole lies there, not at the edge (`SeamCrossingTracker.IsReadAtMoonEdge`).
 - BUILT, from Tal to another planet: `ReaimClassifier.ClassifyMoonLaunch` reads the start one level deeper (`MoonLaunchShape.OuterMoon`; its planet is the outer moon's), and `MoonLaunchTiming` counts from two orbits (`MoonOrbits`): a launch is whole rounds of Tal after the first one, and among those within half a round of Wal from the best way home it takes the one that finds Wal nearest its place. `tal-ground-kerbin-orbit` was 306 spheres off at Kerbin; it now meets Kerbin on every launch and leaves Tal without a step.
 - BUILT, the way out from Tal: no turn follows two rounds, so each ship is aimed twice, from Tal's edge to Wal's and from there to Urlum's (`MoonLaunchAim.Around`, plan-reaim-moon-launch.md 17), at the launch where the two course changes together cost least (up to 12.4 and 6.2 m/s). Both edges had a step (0.55 and one sphere); now none is above 3 m. The search follows every low sample down: the times that suit both moons come once per round of Tal and are shorter than its step. A second ship that leaves Tal later is aimed too.
-- Supply routes at the bodies of the mod: a route between two stations round Tekto and one round Tal are computed and dock on every launch (`tekto-two-stations`, `tal-two-stations`). Lane OPM-2 flies the one round Tekto in the game (green `2026-12-24_1412`): two docks at the live station, the cargo counted. Lane OPM-3 flies one from Kerbin's launch pad to a station round Sarnus (`2026-12-25_0040`): two docks at the computed second, the cargo counted. A route from a station at another planet docks at the real station too since LOOP-STATIONS-OF-TWO-PLANETS (`OuterPlanetsStationDockTests`; the ship was 318 to 13,177 km off); its lane, OPM-4 (Jool to Sarnus), is not written.
+- Supply routes at the bodies of the mod: a route between two stations round Tekto and one round Tal are computed and dock on every launch (`tekto-two-stations`, `tal-two-stations`). Lane OPM-2 flies the one round Tekto in the game (green `2026-12-24_1412`): two docks at the live station, the cargo counted. Lane OPM-3 flies one from Kerbin's launch pad to a station round Sarnus (`2026-12-25_0040`): two docks at the computed second, the cargo counted. A route from a station at another planet docks at the real station too since LOOP-STATIONS-OF-TWO-PLANETS (`OuterPlanetsStationDockTests`; the ship was 318 to 13,177 km off); its lane, OPM-4 (Jool to Sarnus), flies it in the game (green `2026-12-25_0530`): the ship leaves the real station, two docks at the live one, the cargo counted.
 - OPEN, a flight from Tal that also touched the ground or the air of Wal: it is not aimed and keeps the steps at both edges.
 - OPEN, a flight from a moon of one planet down to a moon of a moon of another: that end is refused (`air-or-ground-part-after-the-moon`), so it is not timed; no recorded or computed flight does it.
 - OPEN, a station round Wal met on the way out from Tal: not timed, and not refused either.
@@ -1493,7 +1508,7 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-62 and PP-63 green 2026-12-25; PP-64 and PP-65 found nothing wrong in the replay, two faults of the sweeps fixed, both to fly again; mods, ghosts, medium]
+## ~~STATION-PACKS~~: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24; PP-62 to PP-65 green and CLOSED 2026-12-25, PRs 3688, 3699 and 3749; the known gaps below stay; mods, ghosts, medium]
 
 Install `modded-stations`, lanes PP-62 (stowed), PP-63 (deployed, then the in-game cells `StationParts`), PP-64 (motion) and PP-65 (plumes, heat glow, lamps). What the configs and decompiled plugins show, and what is built:
 
@@ -1541,7 +1556,13 @@ PP-64 again with the fixes (run `2026-12-25_0412`, 98 cases: 94 pass, 4 warn, no
 
 PP-65 (run `2026-12-25_0424`, 28 cases: 22 pass, no warn, no fail, 6 not lit; `INVALID(parity-state-press)`): every thruster, plume, lamp and glow that was lit matches. The six are the three engines of `USAdvancedMicroSatWedge`: `USEngineSwitch` keeps every engine off but the one chosen in the editor, and on a bare part none is. FIXED in the sweep (`PartParityFxEngineCharge.AuthorEngineChoice`, with the engine's nozzle and tank).
 
-**Next:** fly PP-64 and PP-65 again with the two sweep fixes, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
+PP-65 again with the fix (run `2026-12-25_0510`, green, 28 cases: 24 pass, 4 fail): the micro satellite's MonoPropellant and Ion engines, at full and low throttle, showed no flame on the ghost; its LiquidFuel engine matched.
+
+- Its config carries three EFFECTS nodes, one per engine. Stock loads each of them into the part's one list (`PartLoader` calls `Part.LoadEffects` per node); the ghost read the first alone, so an engine whose effect sits in a later node had none. FIXED (`PristinePartFxResolver.ReadEffectsNode`: every EFFECTS node of the part, merged as stock merges them; engines, RCS and the Waterfall fallback read it). No other part of the four packs has more than one. Tests: `EngineFxBuilderTests`.
+
+PP-64 green (run `2026-12-25_0516`, 98 cases: 92 pass, 6 warn), the film of every warn looked at, nothing to fix: the four parts of run `2026-12-25_0412` (the accelerometer wedge with both doors) and `USACDMedium` (time measures; a cover that flicks open and shut between two pictures). The films match frame for frame.
+
+PP-65 with that fix (run `2026-12-25_0541`, green): 28 of 28 pass, the two flames among them.
 
 ## ~~SECOND-DEPLOYABLE-NOT-RECORDED~~: a part with two stock deployables records only the first [FIXED 2026-12-24 (1.0.6); PP-35 green 2026-12-25 (`2026-12-25_0308`)]
 

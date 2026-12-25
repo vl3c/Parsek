@@ -1942,8 +1942,10 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   - Spin rule (`spin-phase`, todo PARTPARITY-SPIN-PHASE). A running loop is not phase-locked to
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
-    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
-    `applied` (the ghost runs the loop; `no-info` is the flag's finding), the rule applies when the route
+    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
+    `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`), on a route whose ghost outcome is
+    `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
+    exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
     (a `/` segment of its key, as the canopy's), `scaleDeltaPct <= 1.0`, and an entry that moved
     over 1 mm also turned over 0.5 deg. The turn and the move are not bounded (the spin carries a
@@ -1959,6 +1961,13 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   `light-not-shown:<route>` is added in its place (the viewer's state-flag filter lists it). The
   KV pods (the ablator char owns the window), the `NoTunnel` service modules (the variant hides
   every emissive material) and the modded `telescopicLadderBay` (no `Light`) are the cases seen.
+- Engines without exhaust (`no-exhaust:<route>`, todo B9-SXT-VEN-PARTS). A propeller has no flame
+  or smoke, so its ghost carries no exhaust info and its route reads `no-info` while its blades and
+  disc turn. A `plume` case where neither side drew anything at a reached state (the
+  `fx-no-real-effect` stand-down's rule), whose real part emitted no particle, and whose FX
+  structure lists nothing missing on the ghost is not applicable on such a route: the same two
+  flags are dropped and the report-only `no-exhaust:<route>` is added. An effect the real part
+  holds and does not show here (a plume that needs vacuum) is listed as missing, so its flag stands.
 - Press proof (a writer contradiction, design decision of S4): on a case whose setup is not a
   fault (`ok`, `still-animating`), a state case must carry a `stateProof` with a non-null
   `action`, and any proof with a non-null `action` must read `actionResult == "invoked"` and

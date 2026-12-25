@@ -214,7 +214,8 @@ namespace Parsek.TestCommands
         /// <summary><c>ModuleParachute.deploymentState</c>, as its enum name.</summary>
         internal string ParachuteState;
 
-        /// <summary>Whether any Animation of the part still plays (the parachute's deploy clip).</summary>
+        /// <summary>Whether an Animation of the part still moves it (the parachute's deploy clip); one held
+        /// at speed 0 does not (<see cref="PartParityAnimationHold"/>).</summary>
         internal bool? AnimationPlaying;
 
         /// <summary>How many of the part's jettison modules there are, and how many read
