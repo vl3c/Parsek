@@ -164,7 +164,7 @@ namespace Parsek
             => leadSeconds != 0.0
                 && (unit.DrawsEachLaunch ? FliesAnArcAt(unit, currentUT, traj, loopUT)
                     : StandsForAimedArrival(unit, loopUT)
-                    ? traj.RecordingId == unit.AimedArrivalMemberId
+                    ? traj.RecordingId == unit.ShipThatFliesOnAt(loopUT)
                     : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(unit, traj, circling));
@@ -242,10 +242,8 @@ namespace Parsek
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
                 || !(TrajectoryMath.IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch))
                 return false;
-            double standsAtUT = unit.AimedArrivalUT - AimedArrivalStandSeconds;
-            if (unit.AimedArrivalMemberId != null && recordingId == unit.AimedArrivalMemberId
-                && standsAtUT <= segment.endUT && standsAtUT >= segment.startUT
-                && TryGetAimedArrivalHold(unit, currentUT, out LoopInsert arrival))
+            if (TryGetHoldFlownOnIn(unit, unit.AimedArrivalUT, segment, currentUT, recordingId, out LoopInsert arrival)
+                || TryGetHoldFlownOnIn(unit, unit.OrbitWaitUT, segment, currentUT, recordingId, out arrival))
                 return WidenBoundsByHolds(
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             if (unit.Launches.PlaysOnAfterWait(recordingId, out double waitUT))
@@ -273,6 +271,17 @@ namespace Parsek
             startUT -= beforeSeconds;
             endUT += afterSeconds;
             return true;
+        }
+
+        // The wait inside `segment` whose ship flies on to `arrivesUT`, when `recordingId` is that ship.
+        private static bool TryGetHoldFlownOnIn(in LoopUnit unit, double arrivesUT, in OrbitSegment segment,
+            double currentUT, string recordingId, out LoopInsert hold)
+        {
+            hold = default(LoopInsert);
+            double standsAtUT = arrivesUT - AimedArrivalStandSeconds;
+            return standsAtUT <= segment.endUT && standsAtUT >= segment.startUT
+                && recordingId != null && recordingId == unit.ShipThatFliesOnAt(standsAtUT)
+                && TryGetHoldFlownOnTo(unit, currentUT, arrivesUT, out hold);
         }
 
         /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> for a ship that plays on after the
