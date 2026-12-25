@@ -31,10 +31,10 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0. (8)
 # Tier: operator. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-24, never flown.
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: every part stowed in every skin beside its Parsek ghost in LKO over four source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-25 (2026-12-25_1406 PASS, 759 s).
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: every part stowed in every skin beside its Parsek ghost in LKO over four source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-b9aero"
-tags = ["part-parity", "ghost-visual", "modded-b9aero", "pending-flight", "PP-58"]
+tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-58"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

@@ -385,6 +385,14 @@ namespace Parsek
         public DeployClipSpan span;
     }
 
+    /// <summary>Where one transform of a deploy clip stands before the clip first plays.</summary>
+    internal struct DeployStartPose
+    {
+        public Vector3 pos;
+        public Quaternion rot;
+        public Vector3 scale;
+    }
+
     /// <summary>One material colour a deploy clip animates, at its stowed and deployed ends.</summary>
     internal struct DeployableColorState
     {
@@ -399,6 +407,15 @@ namespace Parsek
     {
         public uint partPersistentId;
         public List<DeployableTransformState> transforms;
+        /// <summary>
+        /// The model's own pose of each transform, for a clip stock stops before it is drawn once
+        /// (<see cref="GhostVisualBuilder.IsClipStoppedAtStart"/>): the part stands there from every load
+        /// until the clip first plays. Null for every other clip.
+        /// </summary>
+        public DeployStartPose[] startPoses;
+        /// <summary>True while the clip stands in <see cref="startPoses"/>: its fraction is 0 there, but
+        /// it is not in its stowed pose until something writes one.</summary>
+        public bool atStartPose;
         // S2 (deployable interpolation). The prefab animation clip's own length, read at build time
         // by GhostVisualBuilder.SampleAnimationStates and clamped by
         // GhostPlaybackLogic.ClampDeployableClipSeconds. Unreadable clip -> the 3 s default, which
