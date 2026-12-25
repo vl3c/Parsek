@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A STATION ROUND THE SUN AND HOME: BOTH EDGES OF KERBIN, THE DOCK WITH THE REAL STATION AND
 # THE UNDOCK ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-25. NOT FLOWN YET.
+# AUTHORED 2026-12-25, flown green on its first flight (`2026-12-25_1502`, 379 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, "Four cases that had no rule", case 2; docs/dev/plans/plan-slingshot-missions.md,
 # "Stations round the Sun"): the station is timed like a planet, with a new path for every window, aimed at where it is then,
@@ -36,7 +36,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-sun-station-and-back) from the pad to a station round the Sun and home, looped for two launches running: no step at the edge of Kerbin, a dock with the real station each time, and no jump as it leaves (todo FLYBY-SEAM-CENSUS-MISSES-JUMPS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-95", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "station", "docking", "there-and-back", "kerbin", "sun", "map-render", "pending-flight"]
+tags = ["FFL-95", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "station", "docking", "there-and-back", "kerbin", "sun", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
