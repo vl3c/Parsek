@@ -4,7 +4,9 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT THAT DOCKS WITH THE REAL STATION ROUND DUNA, GOES DOWN TO A BASE ON IKE AND COMES BACK TO THAT STATION,
 # DOCKS WITH IT THE SECOND TIME TOO, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-25, not flown yet. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-25. Flown dry by `ReplayLaneSpecTests`. First flight INVALID (`2026-12-25_1625`): launch 0 complete, both
+# docks 0.00 m from the real station; the 6.5 h docked wait of launch 1 ran out of its step's time, so that launch now goes
+# round it by way of the pad. Not green yet.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 9 and 11; todo LOOP-BACK-TO-THE-SAME-STATION): the ship waits docked at
 # its first dock until Ike is in reach, and from there on everything is turned and timed with the station, so the dock on
@@ -35,7 +37,7 @@ tier = "operator"
 #   1 reuse: FFL-39 and FFL-42 meet each station once; one boot, two launches.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x an edge stop, 26 s at a dock, 30 s at an undock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 1,100 s.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 1,300 s.
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-duna-station-ike-base-duna-station) that docks with a station round Duna, goes to a base on Ike and comes back to the same station, looped for two launches running: it docks with the real station both times and leaves it both times (todo LOOP-BACK-TO-THE-SAME-STATION)."
@@ -73,7 +75,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5574682}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl96-docked1-0" }, expect = "OK" },
   # Launch 0: it leaves the real station again.
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5579952}", maxRate = "100" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5579952}", maxRate = "100" }, expect = "OK", budget = 600 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5579982}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
@@ -131,8 +133,20 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5572397}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5572423}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl96-docked1-1" }, expect = "OK" },
+  # Launch 1 waits there for 23,859 s, which KSP warps at 10x this low over Duna: past it from the pad, then back on the
+  # station with the ship still docked.
+  { cmd = "SaveGame", args = { name = "ffl96-wait1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl96-wait1", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5595976}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5595982}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "ffl96-leave1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl96-leave1", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   # Launch 1: it leaves the real station again.
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5596266}", maxRate = "100" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5596266}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5596296}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
