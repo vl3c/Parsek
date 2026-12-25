@@ -65,24 +65,24 @@ function oldGround({ day, due, fits, lap = 0, lo = 0, hi = 0 }) {
     }
   return b;
 }
-// to another planet: one launch per window. W: the launch that meets the window as recorded, L: the real one. Only the first W is
-// set on a whole day of the launch planet; the next ones follow at the true windows. The pad has to stand to the turned path as
-// in the flight, so the ship leaves up to a day before W and waits far out from its planet.
-// turn: the path can be turned at the start (a ground start straight to the other planet, on a planet whose day is at most 100,000 s).
+// to another planet: one launch per window. W: the launch that meets the window as recorded, L: the real one.
+// turn: a ground start straight to the other planet, on a planet whose day is at most 100,000 s. It leaves at the hour nearest the
+// window's best one at which the pad has turned as far as the path has, so it waits nowhere.
 // slow: such a start on a planet with a longer day (Moho) leaves at the hour that suits it best, up to 0.3 of that day beside W, and
 // waits nowhere. The hour is the game's own choice, so W stands for it here.
-// Any other start, and a flight with no room for that day in its window, leaves on whole days; but none that flies only every second
-// window or fewer. lands: a landing that has no room for its wait there does that.
+// Any other start, and a ground start that would skip more windows for that (it needs up to a day more), leaves on whole days; one that
+// flies every second window or fewer keeps the true windows, leaves up to a day before W and waits far out from its planet, and so does
+// that ground start (late). lands: a landing that has no room for its wait there flies fewer windows.
 // Each window flies its own path (G7). On the round orbits of this page that is always the recorded one; on the real ones the ship leaves up to a
 // fifth of the time between two windows before or after it and takes up to 20% longer or shorter. Here it only means that a ship on whole days leaves
 // on the one nearest to its window. Without some days of room for that, and from a moon (moon), the
 // spacing itself is rounded, and drifts.
 // year: the launch planet's, target: the day of the planet it goes to, first: when the first launch may be.
 function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn, slow, target = 0, lands, moon }) {
-  const spread = slow ? 0.6 * day : 0;
-  if (slow) day = 0;
-  let k = Math.max(1, Math.ceil((span + spread + (slow ? target : 0)) / syn - 1e-9)),
-    exact = slow || k > 1 || (turn && span + day + target <= syn);
+  const spread = slow ? 0.6 * day : turn ? day : 0,
+    kFree = Math.max(1, Math.ceil((span + spread + target) / syn - 1e-9));
+  let k = Math.max(1, Math.ceil(span / syn - 1e-9)),
+    exact = k > 1;
   const need = span + target + (exact ? day : 0);
   if (lands && need > k * syn) {
     const m = [2, 3, 4].find((m) => m > k && span + target + day <= m * syn);
@@ -91,20 +91,29 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
       exact = true;
     }
   }
+  const free = slow || (turn && kFree <= k),
+    late = turn && !free,
+    hour = turn && free ? day / (1 - day / year) : 0;
+  if (free) {
+    day = 0;
+    k = kFree;
+    exact = true;
+  }
   const whole = (t) => (day ? Math.round(t / day) * day : t),
     drifts = !exact && (moon || k * syn - need < 3 * day),
     P = drifts ? whole(syn) : k * syn,
-    early = (W) => {
-      const a = !day || !(turn || k > 1) ? 0 : mod(turn ? W - (W / year) * day : W, day);
-      return day - a < 1 ? 0 : a;
+    launch = (W) => {
+      if (hour) return Math.round(W / hour) * hour;
+      const a = day && (late || k > 1) ? mod(late ? W - (W / year) * day : W, day) : 0;
+      return a && day - a >= 1 ? W - a : W;
     },
     j = Math.max(1, Math.ceil((first + 1.5 * day) / syn - 1e-9)) * syn;
   const W0 = k > 1 ? j : whole(j),
     at = (n) => (exact || drifts ? W0 + n * P : whole(j + n * P));
   let n = Math.max(0, Math.floor((due - W0) / P) - 1);
-  while (at(n) - early(at(n)) < due - 1) n++;
+  while (launch(at(n)) < due - 1) n++;
   const W = at(n);
-  return { L: W - early(W), W, exact, drifts };
+  return { L: launch(W), W: free ? launch(W) : W, exact, drifts, late };
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
@@ -621,13 +630,16 @@ function today(R, l, i, text) {
     if (l === F && oldMeetsStation(l, R)) text = text.replace(/ Waits far out .*$/, " Arrives up to one lap of the moon later, when the moon and the station are in place, with no wait.");
     if (l === F) {
       const p = l.c.turn && l.c.anc == "Sun" && l.c.k1 ? planetTrip(R) : null,
+        old = p && oldPlanet({ ...p, due: 0 }),
         days =
-          p && !oldPlanet({ ...p, due: 0 }).exact
-            ? oldPlanet({ ...p, due: 0 }).drifts
+          old && old.late
+            ? ` The flight is nearly as long as the time between two windows, so the ship leaves up to one day of ${the(l.c.k1)} early and waits far out from there.`
+            : old && !old.exact
+            ? old.drifts
               ? ` The windows are rounded to whole days of ${the(l.c.k1)}, so they drift.`
               : ` The ship leaves on the whole day of ${the(l.c.k1)} nearest to its window.`
             : p && p.turn
-              ? ` The ship leaves up to one day of ${the(l.c.k1)} early and waits far out from there for the window.`
+              ? ` The ship leaves at the hour its ground points it the right way, within half a day of ${the(l.c.k1)} of the window's best one, with no wait.`
               : p && p.slow
                 ? ` The ship leaves at the hour its ground points it the right way, up to 0.3 of a day of ${the(l.c.k1)} beside the window, with no wait.`
                 : "";

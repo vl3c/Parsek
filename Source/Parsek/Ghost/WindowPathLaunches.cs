@@ -22,7 +22,14 @@ namespace Parsek
     {
         private readonly WindowPaths paths;
 
-        internal WindowPathLaunches(WindowPaths paths) { this.paths = paths; }
+        // Set where the ship leaves at the hour its ground points it the right way: that hour is part of the offset.
+        private readonly MoonLaunchTiming hours;
+
+        internal WindowPathLaunches(WindowPaths paths, MoonLaunchTiming hours = null)
+        {
+            this.paths = paths;
+            this.hours = hours;
+        }
 
         // One launch: when it leaves, how much of that is early, how much later than the loop time's own arrival
         // the ship is at the target (negative: earlier), and what it waits there.
@@ -32,16 +39,17 @@ namespace Parsek
         }
 
         /// <summary>How far from the even step launch <paramref name="launch"/> leaves the planet.</summary>
-        internal double OffsetSeconds(long launch) => paths.DepartureOffsetSeconds(launch);
+        internal double OffsetSeconds(long launch)
+            => hours != null ? hours.LaunchOffsetSeconds(launch) : paths.DepartureOffsetSeconds(launch);
 
         private double EvenUT(long launch)
-            => unit.PhaseAnchorUT + launch * unit.CadenceSeconds + paths.DepartureOffsetSeconds(launch);
+            => unit.PhaseAnchorUT + launch * unit.CadenceSeconds + OffsetSeconds(launch);
 
         private double EarlySeconds(long launch)
         {
             if (!unit.LaunchHoldEngaged)
                 return 0.0;
-            double anchorUT = unit.PhaseAnchorUT + paths.DepartureOffsetSeconds(launch);
+            double anchorUT = unit.PhaseAnchorUT + OffsetSeconds(launch);
             double early = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(
                 anchorUT, unit.SpanStartUT, launch, unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds,
                 unit.ArrivalTurnSource);
@@ -97,7 +105,7 @@ namespace Parsek
 
         private Run RunOf(long launch, out double playedSpan)
         {
-            double arrivesLater = paths.ArrivalOffsetSeconds(launch);
+            double arrivesLater = OffsetSeconds(launch) + paths.FlightTimeChangeSeconds(launch);
             // What is lined up at the target has moved on by as much as this window arrives off its even step.
             GhostPlaybackLogic.ResolveSpanLoopHoldsAndSlack(
                 unit.SpanEndUT - unit.SpanStartUT, unit.CadenceSeconds, launch, unit.PhaseAnchorUT + arrivesLater,
