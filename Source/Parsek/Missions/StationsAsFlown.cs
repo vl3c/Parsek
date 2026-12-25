@@ -76,9 +76,18 @@ namespace Parsek
                 AddDock(trip.DestinationFocus);
                 AddUndock(trip);
                 AddDock(trip.NextFocus);
+                for (int i = trip.WayOnIndex; i >= 0 && i < trip.Stops.Count; i++)
+                    if (!trip.Stops[i].OnGround)
+                        AddDock(trip.FocusAt(trip.Stops[i].DockUT));
             }
-            else if (StationMeetingDiagnostic.TryFindStation(tree, windows, committed, 0u, out StationMeetingCandidate first))
-                Add(first);
+            else
+            {
+                // A base on the ground is no station to be timed by (StationPhaseLock.Apply picks the same dock).
+                List<StationMeetingCandidate> docks = StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed);
+                int first = docks.FindIndex(d => !StationLoopCancel.IsGroundMeeting(d));
+                if (first >= 0)
+                    Add(docks[first]);
+            }
             for (int i = 0; i < stations.Count; i++)
                 Judge(stations[i]);
         }
@@ -147,7 +156,7 @@ namespace Parsek
 
         private void AddUndock(MissionTrip trip)
         {
-            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, live.BodyRotationOf);
+            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, windows, live.BodyRotationOf);
             if (start.HaveMeeting)
                 Add(start.Candidate);
         }
@@ -157,7 +166,7 @@ namespace Parsek
         private Station Add(in StationMeetingCandidate candidate, uint pid, string guid)
         {
             if (pid == 0 || StationLoopCancel.IsGroundMeeting(candidate)
-                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, live.BodyRotationOf, out StationMeetingPoint meeting))
+                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, live.BodyRotationOf, out StationMeetingPoint meeting))
                 return null;
             Station station = Find(pid, guid);
             if (station == null)
@@ -347,15 +356,19 @@ namespace Parsek
             var orbits = new List<OrbitSegment>();
             var read = new HashSet<Recording>();
             for (int i = 0; i < committed.Count; i++)
-                if (committed[i] != null && !committed[i].IsDebris && MissionPeriodicity.IsSameAnchorIdentity(
+                if (committed[i] != null && !committed[i].IsDebris && !IsReplaced(committed[i])
+                    && MissionPeriodicity.IsSameAnchorIdentity(
                         station.Pid, station.Guid, committed[i].VesselPersistentId, committed[i].RecordedVesselGuid))
                     AddOrbits(committed[i], read, orbits);
             foreach (StationMeetingCandidate c in station.Candidates)
-            {
-                AddOrbits(c.DockedStack, read, orbits);
                 AddOrbits(c.StationRecording, read, orbits);
-            }
             orbits.Sort((a, b) => b.startUT.CompareTo(a.startUT));
+            // Then the docked pair's, from the dock on: its recording may run on as the ship's own flight home.
+            var docked = new List<OrbitSegment>();
+            foreach (StationMeetingCandidate c in station.Candidates)
+                AddOrbits(c.DockedStack, read, docked);
+            docked.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            orbits.AddRange(docked);
             for (int i = 0; i < orbits.Count && i < MaxOrbitsTried; i++)
                 if (Passes(orbits[i], station))
                 {
@@ -380,6 +393,10 @@ namespace Parsek
             from = "nothing";
             return false;
         }
+
+        // A flight of this tree that a later attempt replaced; the build's tree holds only those that count.
+        private bool IsReplaced(Recording rec)
+            => string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal) && !tree.Recordings.ContainsKey(rec.RecordingId ?? "");
 
         private static void AddOrbits(Recording rec, HashSet<Recording> read, List<OrbitSegment> into)
         {

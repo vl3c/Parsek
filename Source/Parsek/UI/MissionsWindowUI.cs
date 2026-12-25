@@ -266,8 +266,10 @@ namespace Parsek
         // Cache of the composition-over-time trees (one list of root nodes per tree id), built
         // from the same MissionStructure and dropped with missionViewCache.
         // M-MIS-8: caches for the cross-tree partner-journey affordance - the derived dock links
-        // per mission tree, and each link's journey leg ids (keyed by link id). Dropped with
-        // missionViewCache.
+        // per mission tree, each link's journey leg ids (keyed by link id), and the partner's side
+        // per foreign tree. Dropped with missionViewCache.
+        private readonly Dictionary<string, PartnerTreeView> partnerTreeCache =
+            new Dictionary<string, PartnerTreeView>(System.StringComparer.Ordinal);
         private readonly Dictionary<string, List<ForeignDockLink>> foreignLinksCache =
             new Dictionary<string, List<ForeignDockLink>>();
         private readonly Dictionary<string, List<string>> journeyLegsCache =

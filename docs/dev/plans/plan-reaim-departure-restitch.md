@@ -1,5 +1,9 @@
 # Plan: the departure restitch of looped interplanetary missions (track S, step S3)
 
+Status 2026-12-24: for a start straight from the ground the wait at the edge is replaced by the launch hour itself
+(`plan-reaim-moon-launch.md` section 19); this plan still holds for the starts that section names as keeping whole days,
+and for flights that start in orbit.
+
 Status 2026-12-22: BUILT, steps P1 to P5, and switched ON (`OrbitDepartureTurn.DepartureTurnSwitch`);
 the proving lanes of P6 are written, not flown on a build with the turn. Where the arrival turns too, the Sun leg may also bend in
 mid-course (step S8's T5, `plan-reaim-transfer-plane.md` section 5): sections 2 and 5 measure the turn

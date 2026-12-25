@@ -232,8 +232,9 @@ the ladder carries its `Passes`. For a launch `x` seconds after the recorded one
 added after A's dock counts from there: `wrap(leftover_B(x) + added, T_B)`. That is the bias of B for this launch
 (`StationLadderStrict.BiasAt`), so the search of section 7 finds the docked laps, coast laps and circling as for a run that starts
 at a station. `LadderResolveOverhead` takes the first pass of A for which such a wait exists. Orbits after the wait stay turned
-by the launch offset only. A run whose first station is not its destination, one with a stop on the ground on the way, and one
-that comes back to A keep what they had. A loop from the ground can hand in the same `StationLegOn`.
+by the launch offset only. A run whose first station is not its destination, and one with a stop on the ground on the way
+keep what they had. One that comes back to A, or flies on after B, times those docks too since 2026-12-24 (todo
+ROUTE-LATER-STATIONS-NOT-TIMED). A loop from the ground hands in the same `StationLegOn`.
 
 Not done: the leftover (up to 5.7 s on the depot route) could be made zero, because every launch instant is valid here. A run
 under way on the old windows is dropped when a save is first loaded with this rule; the next one leaves on the next pass.
@@ -349,6 +350,9 @@ chain's base and for loops by the launches of the last build (`StationLaunchComm
 build's clock, `ILaunchClock`). Only the later launches are found again, never before now. A ship that no longer meets the moved
 station flies on to where the station would have been: it is not drawn across to it. Every load forgets a loop's launches and finds them again.
 LP-13's first flight showed the fault: every jump in time moved the loaded station along its orbit, and a ship in the air with it.
+
+**Docked time.** The schedule takes no docked time out: the moon would go on under what is flown afterwards. A loop that goes on to a base on
+the moon plays its time there in full, and stays timed to its station.
 
 **Lines.** `meets its station round <moon>: [...] firstLaunch=...` and `is not timed to a station round a moon: <reason>`.
 

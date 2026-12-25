@@ -16,8 +16,8 @@ namespace Parsek
 
         /// <summary>
         /// Times and draws the launches of a tour: every part near a planet turned as a whole, the arcs round the Sun aimed
-        /// anew. Not for a flight from one planet to another and no further, and not for one that docks with a station: nothing
-        /// here brings the ship to the live one.
+        /// anew. Not for a flight from one planet to another and no further, unless a weak pass is left out of it, it flew an open path between
+        /// them, or it passes a moon on its way out and all fits at its end; and not for one that docks with a station: nothing here brings the ship to the live one.
         /// </summary>
         internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -31,7 +31,8 @@ namespace Parsek
                 request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason);
             if (tour == null)
                 return reason;
-            if (tour.Plan.IsDirect)
+            if (tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc
+                && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
                 LaunchesOf(tour, request.Mission, request.ReferenceUT), request.ReferenceUT, request.Mission.Name);
@@ -65,10 +66,19 @@ namespace Parsek
         private static void LogTour(in LaunchPlanRequest request, MissionTour tour)
         {
             var way = new List<string>();
-            foreach (TourPiece piece in tour.Plan.Pieces)
-                way.Add(piece.Planet + (piece.Ties.Count > 0 ? "*" + piece.Ties.Count.ToString(CultureInfo.InvariantCulture) : ""));
+            for (int i = 0; i < tour.Plan.Pieces.Count; i++)
+            {
+                TourPiece piece = tour.Plan.Pieces[i];
+                TourStay stay = i > 0 ? tour.Plan.Arcs[i - 1].Stay : null;
+                string ties = piece.Ties.Count > 0 ? "*" + piece.Ties.Count.ToString(CultureInfo.InvariantCulture) : "";
+                if (stay == null)
+                    way.Add(piece.Planet + ties);
+                else
+                    way[way.Count - 1] += (stay.OnTheGround ? "+stands" : "+laps") + ties;
+            }
             ParsekLog.InfoRateLimited("Mission", "tour|" + request.Mission.Id,
                 $"MissionLoopUnit: mission='{request.Mission.Name}' tree={request.Tree.Id} tour={string.Join("-", way)} " +
+                (tour.Plan.LeftOut.Count > 0 ? $"leftOut={string.Join("-", tour.Plan.LeftOut)} " : "") +
                 $"recordings={tour.Line.Count.ToString(CultureInfo.InvariantCulture)} of {request.MemberIndices.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"notBefore={request.ReferenceUT.ToString("F0", CultureInfo.InvariantCulture)}", 60.0);
         }

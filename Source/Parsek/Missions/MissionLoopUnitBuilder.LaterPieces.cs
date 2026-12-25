@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Parsek.Reaim;
 
 namespace Parsek
@@ -214,15 +215,17 @@ namespace Parsek
         /// set is switched on. Pure.
         /// </summary>
         internal static ReaimMissionPlan? StampLaterPieceDigests(
-            IReadOnlyList<Recording> committed, ReaimMissionPlan? plan, ReaimWindowPlanner.ReaimWindowSchedule? schedule)
+            IReadOnlyList<Recording> committed, ReaimMissionPlan? plan, ReaimWindowPlanner.ReaimWindowSchedule? schedule,
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts)
         {
             if (!plan.HasValue || !schedule.HasValue || committed == null)
                 return plan;
             if (!plan.Value.SubstitutesPieces)
                 return plan;
             ReaimMissionPlan stamped = plan.Value;
+            stamped.ClockCuts = cuts?.Select(c => new KeptFirstLeg.LeftOutTurns { StartUT = c.StartUT, LengthSeconds = c.LengthSeconds }).ToArray();
             stamped.LaterPieces = StampPieceDigests(committed, plan.Value.LaterPieces, plan.Value, schedule.Value);
-            stamped.LaunchPieces = StampPieceDigests(committed, plan.Value.LaunchPieces, plan.Value, schedule.Value);
+            stamped.LaunchPieces = StampPieceDigests(committed, plan.Value.LaunchPieces, stamped, schedule.Value);
             return stamped;
         }
 
@@ -240,6 +243,8 @@ namespace Parsek
                 if (piece == null)
                     continue;
                 ulong h = ReaimWindowDigest.Compute(piece.OrbitSegments, plan, schedule);
+                for (int c = 0; plan.ClockCuts != null && c < plan.ClockCuts.Count; c++)
+                    h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, plan.ClockCuts[c].StartUT), plan.ClockCuts[c].LengthSeconds);
                 digests[k] = OrbitArrivalTurn.MixPieceShape(h, piece);
             }
             return set.WithSwitch(true, digests);

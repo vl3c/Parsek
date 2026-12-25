@@ -40,7 +40,7 @@ namespace Parsek
                 return false;
             if (!TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
                 lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
-            return TryCircle(insert, lead, out circling);
+            return TryCircle(unit, insert, currentUT, lead, out circling);
         }
 
         /// <summary>The same for a member drawn on the unit's plain clock, or with the lead
@@ -52,13 +52,17 @@ namespace Parsek
             circling = null;
             return TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert insert)
                 && RidesCirclingOrbit(unit, traj, insert)
-                && TryCircle(insert, double.IsNaN(approachLeadSeconds)
+                && TryCircle(unit, insert, currentUT, double.IsNaN(approachLeadSeconds)
                     ? ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT) : approachLeadSeconds, out circling);
         }
 
-        private static bool TryCircle(in LoopInsert insert, double leadSeconds, out LoopCircling circling)
+        private static bool TryCircle(
+            in LoopUnit unit, in LoopInsert insert, double currentUT, double leadSeconds, out LoopCircling circling)
         {
-            circling = leadSeconds != 0.0 ? new LoopCircling(insert, leadSeconds) : null;
+            circling = leadSeconds != 0.0
+                ? new LoopCircling(insert, leadSeconds,
+                    unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null)
+                : null;
             return circling != null;
         }
 
@@ -81,6 +85,10 @@ namespace Parsek
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
                 && !UnitMemberOverlaps(unit)
                 && TryFindCirclingWait(unit, currentUT, double.NegativeInfinity, double.PositiveInfinity, out _);
+
+        /// <summary>True while the unit's clock stands at <paramref name="loopUT"/> and its ship circles.</summary>
+        internal static bool CirclesNow(in LoopUnit unit, double currentUT, double loopUT)
+            => TryFindCirclingWait(unit, currentUT, loopUT, out _);
 
         private static bool TryFindCirclingWait(
             in LoopUnit unit, double currentUT, double loopUT, out LoopInsert insert)
@@ -106,10 +114,12 @@ namespace Parsek
         }
 
         // Debris on the ship's clock left the ship before P and is carried round with it: it has no
-        // orbit of its own in the wait. A ship that goes on alone there keeps its own orbit, however near.
+        // orbit of its own in the wait. A ship that goes on alone there keeps its own orbit, however near; one
+        // that does so at another wait of the launch (before a landing) rides this one.
         private static bool RidesCirclingOrbit(in LoopUnit unit, IPlaybackTrajectory traj, in LoopInsert insert)
             => traj != null && (traj.LoopSyncParentIdx >= 0
-                || (!unit.Launches.PlaysOnAfterWait(traj.RecordingId, out _) && IsCirclingShip(traj, insert)));
+                || (!(unit.Launches.PlaysOnAfterWait(traj.RecordingId, out double waitUT) && waitUT == insert.AtUT)
+                    && IsCirclingShip(traj, insert)));
 
         /// <summary>
         /// Tells the ship from the other members of its unit that are recorded at P (the start
@@ -127,7 +137,7 @@ namespace Parsek
                 || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                     insert.Orbit, body.Value.Rotation.GravParameter,
                     out BallisticExtrapolator.TwoBodyOrbit orbit)
-                || !TryRecordedPlaceAt(traj, insert.AtUT, bodyName, body.Value.Rotation,
+                || !TryRecordedPlaceAt(LoopTurnBackBodies.Unwrap(traj), insert.AtUT, bodyName, body.Value.Rotation,
                     out Vector3d place, out double gapSeconds))
                 return false;
             double gravity = body.Value.Rotation.GravParameter / place.sqrMagnitude;

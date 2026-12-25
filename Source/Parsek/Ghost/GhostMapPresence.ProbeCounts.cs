@@ -30,6 +30,7 @@ namespace Parsek
             n += vesselPidToRecordingId.Count;
             n += ghostOrbitLoopShiftedPids.Count;
             n += loopShiftedEdgeSpentPids.Count;
+            n += nextConicStartUTByPid.Count;
             n += ghostOrbitEpochShift.Count;
             n += ghostOrbitLiveClockEpoch.Count;
             n += ghostIconDrivePropagation.Count;
