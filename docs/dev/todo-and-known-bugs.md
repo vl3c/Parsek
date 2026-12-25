@@ -29,7 +29,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause for all four: the slingshot method refuses several ships round the Sun (`two-ships-fly-round-the-sun`). The rule for a ship that splits up is only proposed (`route-and-loop-rules.md`, point 9 of the flights past other planets).
 - Tried and not kept, on the owner's recordings with the `direct` refusal taken out: each probe alone is then timed by the slingshot method, meets the planets' edges within 2 m, Laythe within 5.4 km and Vall within 4.2 km, but Pol is missed by 10 to 22 of its spheres and Bop by 4 to 12 (not looked into).
 - The probes coast 1.3 turns round the Sun from their last burn to Jool. The table counts the whole turn as a wait on the Laythe rows; whether it can be left out is for the fix to say.
-- Made-up flight with the same orbits and times: `LoopRules/ProbesToJool.cs` (`carrier-probe-laythe`, `-pol`, `-bop`, `-vall` and `carrier-four-probes-jool-moons`). Rows: `LetGoOnTheWay` in `ProbesToJoolMatrixTests`; the fix takes those gaps out. The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+- Made-up flight with the same orbits and times: `LoopRules/ProbesToJool.cs` (`carrier-probe-laythe`, `-pol`, `-bop`, `-vall` and `carrier-four-probes-jool-moons`); each is a save preset, `forged-<name>`. Rows: `LetGoOnTheWay` in `ProbesToJoolMatrixTests`; the fix takes those gaps out. The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+- Owed: a looped lane on that preset (every edge and every pass, two launches running). Its stops are seconds after a launch, which the fix sets, so it is written on the fixed build.
 
 ## ~~CAMERA-TOOLS-IN-WATCH~~: Camera Tools Continued films the watched ship in a Rewatch and a far watch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-sqcpa4`; owner request and decision; CAM-1 to CAM-3 green]
 
