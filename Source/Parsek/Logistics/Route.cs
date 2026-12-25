@@ -202,6 +202,18 @@ namespace Parsek.Logistics
         /// <summary>Stop due at <see cref="PendingDeliveryUT"/>, or -1 when current boundary has no stop.</summary>
         public int PendingStopIndex = -1;
 
+        /// <summary>The runs of a route with several stops that are between their first and their last, oldest
+        /// first; null when none is. Sparse in the codec (one <c>OPEN_RUN</c> node each; additive).</summary>
+        internal List<OpenRouteRun> OpenRuns;
+
+        /// <summary>The ids of runs that were under way when the loop was started over, oldest first; null when none.
+        /// The next runs take them, and so bring what those had still to bring. Sparse in the codec
+        /// (<c>droppedRun</c>; additive).</summary>
+        internal List<string> DroppedRunIds;
+
+        /// <summary>The id of the run whose window is being flown; null between windows. Never saved.</summary>
+        internal string FlyingRunId;
+
         /// <summary>What the run that is being checked and sent burns to circle
         /// (<see cref="RouteCirclingFuel"/>), units per resource; null when it does not. Set from the
         /// run's gate, which takes out what the origin has no tank for, to its dispatch. Never saved.</summary>
@@ -536,6 +548,13 @@ namespace Parsek.Logistics
         public int LoopUnitStationReadingsEpoch;
 
         /// <summary>
+        /// Runtime-only (NOT serialized): what <see cref="CachedLoopUnit"/> was built from apart from where the
+        /// bodies and stations are, when every station of the route was in place; null when one was not. While
+        /// one is off its orbit and this still holds, the route keeps that unit's clock.
+        /// </summary>
+        internal string LoopUnitInputsInPlace;
+
+        /// <summary>
         /// Recorded dock UT lifted from the leaf (dock-child) recording's
         /// <c>RouteConnectionWindow.DockUT</c>. The loop clock fires delivery
         /// when it crosses this UT within the backing-mission span each cycle
@@ -666,6 +685,13 @@ namespace Parsek.Logistics
         public bool CursorSeedPending;
 
         /// <summary>
+        /// The UT of the change that asked for the seed, NaN when only "the time before the tick" is known: the
+        /// seed waits for a run under way, and the windows between the change and the tick that ends that run
+        /// are owed. Sparse in the codec, forgotten with the seed.
+        /// </summary>
+        internal double CursorSeedFromUT = double.NaN;
+
+        /// <summary>
         /// Up to when this route's launches have been checked for room at their stops
         /// (<c>RouteOrchestrator.CheckLaunch</c>). A game time and not a cycle number, so a change of the
         /// loop clock leaves it valid. A run that left at or before it is in the air until its last dock
@@ -741,6 +767,16 @@ namespace Parsek.Logistics
         /// in a save of an earlier release or in the middle of a hand-over, say which clock its cursors count.
         /// </summary>
         internal double TrueWindowsFromUT = double.NaN;
+
+        /// <summary>
+        /// The UT from which the further ships of a flight between planets leave
+        /// (docs/dev/plans/plan-ships-at-every-window.md): set, the cursors count the launches of all its
+        /// ships, and <see cref="BackingCadenceSeconds"/> is the whole flight's. The loop anchor on a route
+        /// that starts, later on one that had one ship until then, so that none appears in the middle of a
+        /// flight it never started. NaN on every other route. Sparse in the codec (omitted when NaN;
+        /// additive key).
+        /// </summary>
+        internal double ShipsFromUT = double.NaN;
 
         /// <summary>True when the cursors count a stored clock.</summary>
         internal bool HasBackingClock =>

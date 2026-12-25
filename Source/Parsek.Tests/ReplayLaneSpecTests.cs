@@ -82,6 +82,7 @@ namespace Parsek.Tests
         {
             private readonly ReplayLaneModel m;
             private readonly SeamCrossingTracker census;
+            private readonly LoopWorldBody[] bodies;
             private readonly List<SeamCrossingTracker> shipCensus;
             private readonly List<string> log;
             private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
@@ -100,7 +101,8 @@ namespace Parsek.Tests
             private readonly LoopCirclingLog flightWaits = new LoopCirclingLog("flight"), mapWaits = new LoopCirclingLog("map");
             private readonly List<AuditRow> docks = new List<AuditRow>();
             private bool looping;
-            private double nearLines; // [GhostNearVessel] lines so far: one a frame at 60 frames a second
+            private bool besideItsStation;
+            private double nearLines; // [GhostNearVessel] lines of this flight scene so far: one a frame at 60 frames a second
 
             private void CountNearLines(double seconds, int ghosts)
             {
@@ -110,8 +112,10 @@ namespace Parsek.Tests
             }
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
-            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
+            /// <param name="bodies">The bodies of the lane's install.</param>
+            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels, LoopWorldBody[] bodies)
             {
+                this.bodies = bodies;
                 m = model;
                 this.labels = labels;
                 this.log = log;
@@ -126,11 +130,13 @@ namespace Parsek.Tests
             private void SitOn(uint station)
             {
                 docks.Clear();
-                if (!Approaches().Any(p => p.StationPid == station)) return;
+                besideItsStation = Approaches().Any(p => p.StationPid == station);
+                if (!besideItsStation) return;
                 int said = log.Count;
                 AuditResult seen = RuleAudit.Run(drawn, 3);
-                // The coasts it draws are the ones the player sees; the audit's other lines are not the lane's.
-                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station")).ToList();
+                // The coasts it draws are the ones the player sees, and the launches it searched are found for the lane too; the audit's
+                // other lines are not the lane's.
+                List<string> coasts = log.Skip(said).Where(l => l.Contains("[StationApproach] coast to the station") || l.Contains("launch worked out: ")).ToList();
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
@@ -239,6 +245,8 @@ namespace Parsek.Tests
                             MoveTo(TimeJumpManager.ApplyJumpLead(launch, now), "the warp to " + s.Label);
                             break;
                         case "TimeJump":
+                            // TimeJumpManager.ExecuteJump: a loaded ship in orbit keeps its place and its orbit is told anew.
+                            Assert.False(besideItsStation, "a jump beside a station the loop meets moves it on its orbit: " + s.Args["ut"]);
                             MoveTo(At(s.Args["ut"]), "a jump");
                             break;
                         case "WarpToUT":
@@ -264,6 +272,9 @@ namespace Parsek.Tests
                                     log.AddRange(near);
                                 }
                             }
+                            // At 1x the game draws the ship all the way, so an edge inside the stretch is read as it is crossed.
+                            for (double ut = now + 1.0; s.Args["maxRate"] == "1" && ut < to; ut += 1.0)
+                                MoveTo(ut, "a warp");
                             MoveTo(to, "a warp");
                             break;
                         case "MissionMark":
@@ -271,8 +282,8 @@ namespace Parsek.Tests
                             break;
                         case "RunTests":
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
-                            log.AddRange(BodyLines(OuterPlanetsTable.StockAndOuterPlanets()));
-                            log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=33 checked=3");
+                            log.AddRange(BodyLines(bodies));
+                            log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=" + bodies.Length.ToString(IC) + " checked=3");
                             log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(2, 1, 0, 1, s.Args["category"], "FLIGHT"));
                             break;
                         case "FarWatch":
@@ -299,6 +310,7 @@ namespace Parsek.Tests
                             atSpaceCenter = scene == "spacecenter";
                             shownThere.Clear();
                             if (saves.TryGetValue(s.Args["name"], out double saved)) now = saved;
+                            nearLines = 0.0; // the flight scene is a new one
                             break;
                     }
                 }
@@ -373,10 +385,10 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>Every LP and FFL lane, and V8, that switches a loop on. Read from the specs, so a new lane is flown here with
+        /// <summary>Every LP, FFL and OPM lane, and V8, that switches a loop on. Read from the specs, so a new lane is flown here with
         /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
         public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|V8)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
             .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
 
         [Theory]
@@ -404,7 +416,7 @@ namespace Parsek.Tests
                             .Any(t => t.GetValue("isActive") == "True") ? 1 : 0);
                     if (!spec.Contains("count = { min = " + rows.ToString(IC) + ", max = " + rows.ToString(IC) + " }"))
                         missing.Add("the save loads as " + rows + " rows");
-                    var dry = new DryFlight(m, lines, labels);
+                    var dry = new DryFlight(m, lines, labels, Table(Forged(spec)));
                     try { dry.Fly(steps); }
                     catch (Xunit.Sdk.XunitException e) { missing.Add(e.Message); }
                     try { where.AppendLine(dry.Where()); }
@@ -436,7 +448,7 @@ namespace Parsek.Tests
                         missing.Add("nothing forbids " + verdict + " for " + l);
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
-                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
+                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains(" tour=") || l.Contains("[StationApproach]") || l.Contains("station approach plan") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
         }
 
         /// <summary>The made-up flight a lane injects, or null.</summary>
@@ -460,34 +472,40 @@ namespace Parsek.Tests
             return double.Parse(seconds, IC);
         }
 
+        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsMinorPlanets(preset)
+            ? MinorPlanetsTable.StockOuterAndMinorPlanets() : OuterPlanetsTable.StockAndOuterPlanets();
+
         // The game's own format is read out of the cell that prints it.
         private static IEnumerable<string> BodyLines(LoopWorldBody[] bodies)
         {
             string cell = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", "InGameTests", "OuterPlanetsInGameTests.cs"));
             string format = Regex.Match(cell, @"""(body: name=\{0\} [^""]*)""").Groups[1].Value;
-            Assert.Contains("sma={8:R}", format);
+            Assert.Contains("sma={8:R} ecc={9:R} inc={10:R} lan={11:R} argPe={12:R} mna={13:R} epoch={14:R}", format);
             return bodies.Select((b, i) => "[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) " + string.Format(IC, format, b.Name, i,
-                b.Parent ?? "(none)", b.Radius, b.AtmosphereDepth, b.Soi, b.Mu, b.RotationPeriod, b.Sma));
+                b.Parent ?? "(none)", b.Radius, b.AtmosphereDepth, b.Soi, b.Mu, b.RotationPeriod, b.Sma,
+                b.Ecc, b.IncDeg, b.LanDeg, b.ArgPeDeg, b.MeanAnomalyAtEpoch, b.Epoch));
         }
 
-        // The first Outer Planets lane holds the install to the table every made-up flight there is computed with. A number that
+        // The first lane of a planet pack holds the install to the table every made-up flight there is computed with. A number that
         // is off by one part in a hundred thousand moves a crossing by hundreds of metres: it has to red.
-        [Fact]
-        public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable()
+        [Theory]
+        [InlineData(ForgedSave.OuterPlanetsPrefix)]
+        [InlineData(ForgedSave.MinorPlanetsPrefix)]
+        public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable(string pack)
         {
-            LoopWorldBody[] table = OuterPlanetsTable.StockAndOuterPlanets();
+            LoopWorldBody[] table = Table(pack);
             var touched = new HashSet<string>(StringComparer.Ordinal);
             string[] lanes = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-                .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && ForgedSave.IsOuterPlanets(Forged(s))).ToArray();
+                .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && Forged(s).StartsWith(pack, StringComparison.Ordinal)).ToArray();
             Assert.NotEmpty(lanes);
-            using (LoopWorld world = OuterPlanetsTable.World())
+            using (LoopWorld world = ForgedSave.World(pack))
                 foreach (string lane in lanes)
                 {
                     foreach (Recording r in ForgedSave.Flight(Forged(lane), world).Committed)
                         touched.UnionWith(r.Points.Select(p => p.bodyName).Concat(r.OrbitSegments.Select(o => o.bodyName)));
                     LoopFlight.ResetStores();
                 }
-            touched.IntersectWith(OuterPlanetsTable.Names);
+            touched.IntersectWith(OuterPlanetsTable.Names.Concat(MinorPlanetsTable.Names));
             string[] pins = lanes.SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Where(p => p.Contains("body: name=")).ToArray();
             var wrong = new List<string>();
             foreach (string name in touched)
@@ -500,7 +518,7 @@ namespace Parsek.Tests
                 }
                 bool Fits(Action<LoopWorldBody> change)
                 {
-                    LoopWorldBody[] bodies = OuterPlanetsTable.StockAndOuterPlanets();
+                    LoopWorldBody[] bodies = Table(pack);
                     change(bodies.Single(b => b.Name == name));
                     return Regex.IsMatch(string.Join("\n", BodyLines(bodies)), pin);
                 }
@@ -572,8 +590,8 @@ namespace Parsek.Tests
                     }
                     return hi;
                 }
-                Assert.True(Math.Abs(first - 87672398.27) < 0.01 && Math.Abs(Dock(first) - 87758271.39) < 0.5
-                    && Math.Abs(second - 87814080.54) < 0.01 && Math.Abs(Dock(second) - 87900943.08) < 0.5,
+                Assert.True(Math.Abs(first - 87628487.31) < 0.01 && Math.Abs(Dock(first) - 87715966.41) < 0.5
+                    && Math.Abs(second - 87719621.55) < 0.01 && Math.Abs(Dock(second) - 87805824.82) < 0.5,
                     "launches " + first.ToString("F2", IC) + " " + second.ToString("F2", IC) + ", docks " + Dock(first).ToString("F2", IC)
                     + " " + Dock(second).ToString("F2", IC));
             }

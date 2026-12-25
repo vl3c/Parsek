@@ -20,6 +20,9 @@ namespace Parsek
         HeatGlow,
         /// <summary>An engine of the mod's own that turns a rotor: ModuleSpinStarted / ModuleSpinStopped.</summary>
         Spin,
+        /// <summary>Transforms the module moves by code to a target it keeps, no clip
+        /// (<see cref="ModPartModuleRow.poses"/>): ModulePoseSet.</summary>
+        Pose,
     }
 
     /// <summary>One reading of a row's state.</summary>
@@ -147,6 +150,10 @@ namespace Parsek
         /// <summary>The module's other clips. The index is the recorded slot
         /// (<see cref="PartEventType.ModuleClipPlayed"/>), so a new one goes last.</summary>
         internal ModClipRow[] clips;
+
+        /// <summary>Pose rows: the transforms the module moves. Their number and order are part of the
+        /// recorded ordinal (<see cref="ModPartPoses.FirstOrdinal"/>), so a new one goes last.</summary>
+        internal ModPoseRow[] poses;
 
         /// <summary>The row applies only to a part that also carries this module, or one of several
         /// ("A|B"). Null for any part.</summary>
@@ -381,6 +388,11 @@ namespace Parsek
         internal const string AdjustableFairingModuleName = "ModuleSimpleAdjustableFairing";
         internal const string FirespitterEngineModuleName = "FSengine";
         internal const string FirespitterRotorModuleName = "FSengineBladed";
+        internal const string FirespitterWingModuleName = "FSwing";
+        internal const string FirespitterAirBrakeModuleName = "FSairBrake";
+        internal const string FirespitterTiltModuleName = "FSVTOLrotator";
+        /// <summary>The frame rate <c>FSwing</c>'s steps per frame are replayed at.</summary>
+        internal const float WingFramesPerSecond = 60f;
         internal const string ScanSatModuleName = "SCANsat";
         internal const string WindTurbineModuleName = "ModulePETTurbine";
 
@@ -631,6 +643,57 @@ namespace Parsek
                 moduleName = "USDecouple", family = ModPartStateFamily.Deploy, stateField = "isDecoupled",
                 clipField = "DecoupleAnimationName", speedField = "AnimationSpeed",
                 pressEvent = "Decouple", startMarked = true, ownClip = true, everyAnimation = true, clipStartsState = true,
+            },
+            // Firespitter's parts moved by code. The wing steps 0.3 degrees and 0.01 of the slat's way a
+            // frame, taken as 60 frames a second; the other two one degree a physics tick.
+            new ModPartModuleRow
+            {
+                moduleName = FirespitterWingModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Euler, targetField = "flapTarget", transformField = "flapName",
+                        restField = "controlSurfaceName", axisField = "controlSurfaceAxis",
+                        rate = WingFramesPerSecond, rateField = "flapSpeed", offFlag = "FARActive",
+                        leftFlag = "wingIsPointingLeft", leftKnownFlag = "positionOnVesselSet",
+                        leftGate = "allowInvertOnLeft",
+                    },
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Slide, targetField = "leadingEdgeExtended",
+                        transformField = "leadingEdgeTopName", fromField = "leadingEdgeTopRetractedName",
+                        toField = "leadingEdgeTopExtendedName", turnsFlag = "leadingEdgeCanRotate",
+                        rate = WingFramesPerSecond, rateField = "leadingEdgeSpeed", offFlag = "FARActive",
+                        leftFlag = "wingIsPointingLeft", leftKnownFlag = "positionOnVesselSet",
+                        leftGate = "allowInvertOnLeft", leftTransformField = "leadingEdgeBottomName",
+                        leftFromField = "leadingEdgeBottomRetractedName",
+                        leftToField = "leadingEdgeBottomExtendedName",
+                        // The module works them by speed and angle of attack, and flickers at the edge.
+                        settleSeconds = 0.5, automaticFlag = "autoDeployLeadingEdge",
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = FirespitterAirBrakeModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Turn, targetField = "targetAngle", transformField = "targetPartObject",
+                        sign = -1f, rate = 50f,
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = FirespitterTiltModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Euler, targetField = "targetAngle", transformField = "targetPartObject",
+                        sign = -1f, rate = 50f,
+                    },
+                },
             },
         };
 
@@ -929,7 +992,7 @@ namespace Parsek
         /// The row of <paramref name="family"/> that applies to module <paramref name="moduleIndex"/> of
         /// a part, given the part's module names. Pure half of the one-owner rules the recorders, the snapshot
         /// reader and the ghost builder share: a family is a stock module's where the part has one.
-        /// Every deploy module owns its row, since each clip has its own pose on the ghost; of the
+        /// Every deploy and pose module owns its row, since each has its own pose on the ghost; of the
         /// other families only the first does, because a part's ghost has one shroud state, one
         /// lamp, one glow and one spin. Several DMagic modules (<see cref="SharesDeployClip"/>) that
         /// play the same clip have one owner, the first, which answers for the others
@@ -964,7 +1027,8 @@ namespace Parsek
                     if (moduleNames.Contains("ModuleAnimateHeat")) return false;
                     break;
             }
-            for (int i = 0; family != ModPartStateFamily.Deploy && i < moduleIndex; i++)
+            bool onePerPart = family != ModPartStateFamily.Deploy && family != ModPartStateFamily.Pose;
+            for (int i = 0; onePerPart && i < moduleIndex; i++)
                 if (TryGetRow(moduleNames[i], family, out _)) return false;
             row = found;
             return true;
@@ -1034,6 +1098,16 @@ namespace Parsek
         /// <summary>Resolves and reads in one step; null when the member is missing.</summary>
         internal static string ReadText(object instance, string name)
             => Resolve(instance, name)?.ReadText(instance);
+
+        /// <summary>A vector config field, unrounded; false when it is missing or no vector.</summary>
+        internal static bool TryReadVector(object instance, string name, out UnityEngine.Vector3 value)
+        {
+            value = default(UnityEngine.Vector3);
+            ModPartMember member = Resolve(instance, name);
+            if (member?.field == null || !(member.field.GetValue(instance) is UnityEngine.Vector3 read)) return false;
+            value = read;
+            return true;
+        }
 
         internal static bool TryReadFloat(object instance, string name, out float value)
         {

@@ -47,6 +47,7 @@ namespace Parsek.InGameTests
             "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel", "writtenAngle", "writtenPosition",
             "writtenDegrees", "writtenLength", "writtenFraction", "writtenOffset",
             "writtenTime", "writtenHang", "writtenSteering",
+            "writtenValue",
         };
 
         // Numbers playback reads only while another field is on: what an ended motion or a stopped

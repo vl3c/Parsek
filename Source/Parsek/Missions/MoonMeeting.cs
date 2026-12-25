@@ -26,7 +26,7 @@ namespace Parsek
     {
         // A launch is moved until the station stands at the meeting point to this many seconds.
         private const double SettledSeconds = 1e-5;
-        private const int SettleSteps = 8;
+        private const int SettleSteps = 20;
         // The passes of about a year at the slowest useful station are asked for one that can be flown.
         private const int StepsProbed = 4096;
         private const int StepsWanted = 64;
@@ -146,6 +146,11 @@ namespace Parsek
 
         private string BodyAt(double ut) => trip.BodyAt(ut);
 
+        // The whole path goes round with the moon by then, and so does what is flown round it.
+        internal override double TurnedSecondsAtStation(Launch launch)
+            => !MeetsAtTheMoon || DocksAtHome ? double.NaN
+                : moon.TurnRadians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * moon.MoonDaySeconds;
+
         internal override double LastWaitBefore(double ut)
             => homeWay?.LowOrbit != null && homeWay.LowOrbit.LeaveUT < ut ? homeWay.LowOrbit.LeaveUT : base.LastWaitBefore(ut);
 
@@ -163,7 +168,7 @@ namespace Parsek
         {
             launch = null;
             double arrives = step * PeriodSeconds - BiasSeconds;
-            double leftover = double.NaN;
+            double leftover = double.NaN, catchUp = (met as StationOverhead)?.CatchUp ?? 1.0;
             for (int i = 0; i < SettleSteps; i++)
             {
                 leftover = met.LeftoverOrNaN(arrives);
@@ -171,7 +176,7 @@ namespace Parsek
                     return false;
                 if (Math.Abs(leftover) <= SettledSeconds)
                     break;
-                arrives -= leftover;
+                arrives -= leftover * catchUp;
             }
             return Math.Abs(leftover) <= SettledSeconds && TryFly(arrives, leftover, out launch);
         }

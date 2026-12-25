@@ -366,11 +366,11 @@ namespace Parsek
                 Bodies, bodyName);
 
         // Only a sample turned back to its recorded place in space takes the window's turn: a body the
-        // flight stood on has turned under it (LaunchSideTurn).
+        // flight stood on has turned under it (LaunchSideTurn), but for a flight that has left it for a station.
         private BodyFixedTurn WithLaunchSideTurn(double shift, LoopTurnBackBodies drawn, string bodyName)
             => LaunchTurn != null && LaunchTurn.Stands ? 0.0
                 : LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
-                && drawn.IsOrbitOnly(bodyName)
+                && (drawn.IsOrbitOnly(bodyName) || LaunchTurn.LeavesTheGroundAtUT.HasValue)
                     ? new BodyFixedTurn(shift + LaunchTurn.ShiftSecondsFor(bodyName), LaunchTurn, DrawnUT, bodyName)
                     : shift;
 
@@ -425,6 +425,24 @@ namespace Parsek
         /// <summary><see cref="ShiftFor(string, double)"/> with this placement's own
         /// <see cref="KnobShiftSeconds"/>. Pure.</summary>
         internal BodyFixedTurn BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
+
+        /// <summary>How far, in radians round the body, <see cref="StandsWhereItWasInSpace"/> lets a sample stand
+        /// from its recorded place: 2% of the distance from the body's centre, 6 km in a low orbit round Duna.</summary>
+        internal const double MaxOffOrbitRadians = 0.02;
+
+        /// <summary>
+        /// True when a body-fixed sample on <paramref name="bodyName"/> is drawn where the ship was in space when it
+        /// was recorded, so it joins an orbit drawn as recorded: the body is orbit-only for the replay set, or its
+        /// ground stands as it did then. Elsewhere the sample goes with the ground and the orbit does not. Pure.
+        /// </summary>
+        internal bool StandsWhereItWasInSpace(string bodyName, double rotationPeriod, double knobShiftSeconds)
+        {
+            if (!IsActive || double.IsInfinity(rotationPeriod))
+                return true;
+            double off = Math.IEEERemainder(
+                ReplayOffsetSeconds - ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies, DrawnUT), rotationPeriod);
+            return Math.Abs(off / rotationPeriod) * 2.0 * Math.PI <= MaxOffOrbitRadians;
+        }
 
         /// <summary><see cref="AnchoredShiftFor(string, string, double)"/> with this placement's
         /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>

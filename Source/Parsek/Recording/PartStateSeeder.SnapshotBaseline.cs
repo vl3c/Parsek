@@ -94,6 +94,9 @@ namespace Parsek
         /// <summary>A covered mod module's saved clip levels (<see cref="ModClipRow.levelField"/>), as
         /// (slot, saved number): the number that means the clip's end is the part prefab's. Null for none.</summary>
         public List<KeyValuePair<int, float>> modClipNumbers;
+        /// <summary>The saved targets of the covered modules' poses (<see cref="ModPartModuleRow.poses"/>), as
+        /// (ordinal, target), rests included. Null for none.</summary>
+        public List<KeyValuePair<int, float>> modPoseTargets;
         /// <summary>Per-servo poses in robotic-ordinal order. Null when the part carries no readable robotic pose.</summary>
         public List<SnapshotRoboticPose> roboticPoses;
 
@@ -116,6 +119,7 @@ namespace Parsek
             || colorChangerOn.HasValue
             || modSpinning.HasValue
             || (modClipNumbers != null && modClipNumbers.Count > 0)
+            || (modPoseTargets != null && modPoseTargets.Count > 0)
             || (roboticPoses != null && roboticPoses.Count > 0);
     }
 
@@ -507,6 +511,7 @@ namespace Parsek
                         names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
                     {
                         ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
+                        ReadSnapshotModPoses(modules[i], row, ModPartPoses.FirstOrdinal(names, i), baseline);
                         // Modules that share the clip and disagree do not say where it stands: no
                         // opinion, and the recording's start seed, read live, decides.
                         if (row.startMarked && !row.ownClip && !SharersAgree(modules, names, i, row))
@@ -583,6 +588,18 @@ namespace Parsek
                     || !TryParseSnapshotFloat(module.GetValue(row.clips[c].levelField), out float number)) continue;
                 if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
                 baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number - row.clips[c].levelStart));
+            }
+        }
+
+        private static void ReadSnapshotModPoses(
+            ConfigNode module, ModPartModuleRow row, int firstOrdinal, SnapshotPartBaseline baseline)
+        {
+            for (int i = 0; row.poses != null && i < row.poses.Length; i++)
+            {
+                float? target = ModPartPoses.ParseTarget(module.GetValue(row.poses[i].targetField));
+                if (!target.HasValue) continue;
+                if (baseline.modPoseTargets == null) baseline.modPoseTargets = new List<KeyValuePair<int, float>>();
+                baseline.modPoseTargets.Add(new KeyValuePair<int, float>(firstOrdinal + i, target.Value));
             }
         }
 

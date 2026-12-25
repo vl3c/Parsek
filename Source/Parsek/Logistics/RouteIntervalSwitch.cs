@@ -99,7 +99,7 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            RouteOrchestrator.TrySeedPendingCursors(route, unit, currentUT);
+            RouteOrchestrator.SeedPendingCursors(route, unit, currentUT);
             if (RouteOrchestrator.NextOwedWindow(route, unit, currentUT, out _))
                 return Wait(route, "owes-a-window", currentUT);
             if (!RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out long cycle, out bool parked))
@@ -182,6 +182,9 @@ namespace Parsek.Logistics
         // Every dock passed so far is paid: a cursor at the kept run has it, one behind it still has it ahead.
         private static void CountFrom(Route route, long kept, long cycle)
         {
+            RouteOrchestrator.RunShift runs = RouteOrchestrator.RunsBeforeShift(route);
+            for (int i = 0; runs != null && i < runs.Cycles.Length; i++)
+                runs.Cycles[i] += cycle - kept;
             route.LastObservedLoopCycleIndex = route.LastObservedLoopCycleIndex >= kept ? cycle : cycle - 1;
             for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
             {
@@ -189,6 +192,7 @@ namespace Parsek.Logistics
                 if (stop != null)
                     stop.LastFiredCycleIndex = stop.LastFiredCycleIndex >= kept ? cycle : cycle - 1;
             }
+            RouteOrchestrator.KeepRuns(route, runs);
             route.WindowAnchorCycleIndex = -1;
             route.ClearLadderBase();
         }

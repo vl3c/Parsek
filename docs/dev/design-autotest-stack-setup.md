@@ -244,7 +244,8 @@ on drift or partial failure.
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
-  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi` and `stock-nofixes`.
+  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes` and
+  `modded-minor-planets`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -568,6 +569,17 @@ Kerbal Foundries needs KSPWheel 0.16.14.33 and Textures Unlimited 1.6.4.30, pinn
 older copies its zip bundles, so any other profile whose mods run on KSPWheel can take the `kspwheel`
 pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPackProfileTests` asserts every other
 key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69.
+
+`modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
+one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
+0.33 GB; configs and textures, no plugin), and its own `instanceDir`
+(`automation/modded-minor-planets`); every other key is modded-planets', which
+`test_provlib.ModdedMinorPlanetsProfileTests` asserts key for key. It is a profile of its own because
+the mod adds 15 bodies to every save flown on it, five of them on other orbits when Outer Planets Mod
+is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 to OPM-13. It also takes the
+repository folder `ParsekTestMinorPlanetsTextures` (2026-12-25), three wrong texture names of release 1.1.1 put
+right: without it Kopernicus' "Missing Textures" window stays open in flight and locks the controls under the
+pointer, which refused OPM-13's warp (`2026-12-25_0138`, INVALID driver-gate). Take it out with a newer pin.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -992,8 +1004,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380,
-  modded-usi 50400, stock-nofixes 50420) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

@@ -11,7 +11,7 @@ namespace Parsek
     // last orbit it flew before it came down, until the place where its way down began is under it
     // again, and from there on the flight is drawn over the ground it was recorded over. From a round level
     // orbit that is less than one lap (owner ruling 2026-12-23); from a stretched or tilted one it goes round
-    // until the planet has turned the place back, at most a day of 24 hours.
+    // until the planet has turned the place back, however many days that takes (owner ruling 2026-12-24 11:14).
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure.
 
@@ -19,8 +19,10 @@ namespace Parsek
     /// there.</summary>
     internal sealed class LandingWait
     {
-        /// <summary>The longest wait for a landing place (rules file, "Where a wait goes": 24 hours).</summary>
-        internal const double MaxWaitSeconds = 86400.0;
+        /// <summary>How many turns of the body the passes are looked through. No limit in days (rules file, G3): a
+        /// slow body brings the place back on the first turn, on a fast one the passes of one turn may all lie
+        /// beside it, and another number of changed laps then fits better than ever more turns.</summary>
+        internal const int TurnsLookedThrough = 4;
 
         /// <summary>How far the ship may stand from the place its recorded way down begins, as a share of
         /// that place's distance from the body's centre: a step on the map, 14 km over Kerbin at 100 km.
@@ -54,9 +56,17 @@ namespace Parsek
         internal readonly double LapSeconds;
         internal readonly double MaxGapMeters;
 
+        /// <summary>The longest wait looked for: <see cref="TurnsLookedThrough"/>, or less beside another ship
+        /// (<see cref="NoLongerThan"/>).</summary>
+        internal readonly double LongestSeconds;
+
+        private static double LongestFor(double turnRate) => TurnsLookedThrough * TwoPi / Math.Abs(turnRate);
+
         private LandingWait(
-            in TwoBodyOrbit orbit, double holdUT, Vector3d place, Vector3d course, double turnRate, double shipRate)
+            in TwoBodyOrbit orbit, double holdUT, Vector3d place, Vector3d course, double turnRate, double shipRate,
+            double longestSeconds)
         {
+            LongestSeconds = longestSeconds;
             this.orbit = orbit;
             this.place = place;
             this.course = course;
@@ -89,20 +99,38 @@ namespace Parsek
             orbit.GetStateAtUT(holdUT, out Vector3d position, out Vector3d velocity);
             double turnRate = TwoPi / rotationPeriod;
             double shipRate = TwoPi / orbit.Period * Math.Sign(position.x * velocity.y - position.y * velocity.x);
-            if (!(Math.Abs(shipRate - turnRate) > TwoPi / MaxWaitSeconds))
+            if (!(Math.Abs(shipRate - turnRate) > TwoPi / LongestFor(turnRate)))
             {
                 reason = "the last orbit keeps its place over the ground";
                 return null;
             }
-            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate);
+            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate, LongestFor(turnRate));
         }
+
+        /// <summary>This wait, with passes later than <paramref name="seconds"/> not looked at. Pure.</summary>
+        internal LandingWait NoLongerThan(double seconds)
+            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds));
+
+        /// <summary>How long a launch may have to wait: the longest first pass over changed laps that leave the ground
+        /// anywhere round the body, and one pass more for those between the ones tried. Pure.</summary>
+        internal double LongestNeeded()
+        {
+            const int tried = 24;
+            double longest = 0.0;
+            for (int i = 1; i < tried; i++)
+                if (TryRead(TwoPi / Math.Abs(turnRate) * i / tried, out double wait, out _))
+                    longest = Math.Max(longest, wait);
+            return Math.Min(LongestSeconds, longest + BetweenPasses);
+        }
+
+        internal double BetweenPasses => TwoPi / Math.Abs(shipRate - turnRate);
 
         /// <summary>
         /// How long a ship that is <paramref name="shiftSeconds"/> later than recorded (negative = earlier)
         /// goes on round its last orbit: the first pass within <see cref="MaxGapMeters"/> of the place its
         /// way down begins, which the planet carries along, and within <see cref="MaxTurnDegrees"/> of the
         /// course it left there on. 0 for a ship on time. False with the best pass's
-        /// <paramref name="gapMeters"/> when no pass within <see cref="MaxWaitSeconds"/> is near enough. Pure.
+        /// <paramref name="gapMeters"/> when no pass within <see cref="LongestSeconds"/> is near enough. Pure.
         /// </summary>
         internal bool TryRead(double shiftSeconds, out double waitSeconds, out double gapMeters)
         {
@@ -118,14 +146,15 @@ namespace Parsek
                 return true;
             }
             double rate = shipRate - turnRate;
-            double between = TwoPi / Math.Abs(rate);
+            double between = BetweenPasses;
             double first = turned / rate;
             if (first < 0.0)
                 first += between;
-            for (double guess = first; guess <= MaxWaitSeconds; guess += between)
+            double longest = LongestSeconds;
+            for (double guess = first; guess <= longest; guess += between)
             {
                 double wait = SettlePass(turned, guess, out double gap, out double turnDegrees);
-                if (!(wait >= 0.0) || wait > MaxWaitSeconds)
+                if (!(wait >= 0.0) || wait > longest)
                     continue;
                 if (gap <= MaxGapMeters && turnDegrees <= MaxTurnDegrees)
                 {

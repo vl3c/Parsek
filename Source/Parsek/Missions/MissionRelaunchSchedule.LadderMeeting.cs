@@ -85,8 +85,8 @@ namespace Parsek
         }
 
         /// <summary>How far the path of launch <paramref name="cycle"/> of such a flight is turned at its station,
-        /// as the seconds the planet takes for that. False, and the value untouched, on every other schedule and
-        /// where the path follows a moon.</summary>
+        /// as the seconds the body it goes round takes for that. False, and the value untouched, on every other
+        /// schedule.</summary>
         internal bool TryGetTurnAtMeeting(long cycle, ref double turnedSeconds)
         {
             double seconds = TryGetMeetingLaunch(cycle, out LowOrbitMeeting.Launch launch)

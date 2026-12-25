@@ -1439,7 +1439,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
                 self.assertNotIn('"%s"' % word, rules)
         self.assertEqual(("alone", "stacked", "fgv"), pp.ORBIT_CONTEXTS)
         self.assertEqual(("alone", "stacked", "air", "fgv"), pp.KNOWN_CONTEXTS)
-        self.assertEqual(13, len(pp.FAMILIES))
+        self.assertEqual(14, len(pp.FAMILIES))
         self.assertIn("p8-heat", pp.STATE_EXCLUSION_REASONS)
         self.assertIn("p8-fx", pp.STATE_EXCLUSION_REASONS)
         self.assertTrue(set(pp.FX_FAMILIES) - {"light"} <= set(pp.FX_FAMILIES) - set(pp.FAMILIES))
@@ -2665,6 +2665,70 @@ class NoiseCapTests(unittest.TestCase):
         doc = self._lit(event="not-reached", start="not-reached")
         self.assertEqual((), pp.light_not_shown_routes(doc))
         self.assertIn("start-pose-not-first-frame", pp.state_flags(doc))
+
+    # -- engines without exhaust (SXT's propellers) --
+
+    def _propeller(self, event="no-info", start="no-info", real=None, count=0.0, missing=(),
+                   ignited=True, **kw):
+        doc, _, _ = _fx_case("sxtprop--default--burn-full--1", part="SXTTinyprop",
+                             real=real or NO_FX,
+                             proof={"ghostEvent": event, "ghostStart": start,
+                                    "startFirstFrame": {"atTarget": start == "applied",
+                                                        "trackerDeg": None}}, **kw)
+        settled = {"signal": "coverage", "settled": True, "waitS": 1.0}
+        side = {"count": count}
+        doc["fx"].update({"drive": {"ignited": ignited},
+                          "plateau": {"real": settled, "ghost": settled, "ghostStart": settled},
+                          "particles": {"real": side, "ghost": side, "ghostStart": side}})
+        doc["fx"]["structure"]["fxMissingOnGhost"] = list(missing)
+        return doc
+
+    def test_an_engine_without_exhaust_is_not_applicable(self):
+        doc = self._propeller()
+        self.assertEqual(("event", "start"), pp.no_exhaust_routes(doc))
+        flags = pp.state_flags(doc)
+        self.assertIn("no-exhaust:event", flags)
+        self.assertIn("no-exhaust:start", flags)
+        self.assertNotIn("start-pose-not-first-frame", flags)
+        self.assertFalse(any(f.startswith("state-not-modelled") for f in flags))
+        self.assertEqual([], pp.qualitative_differences(doc))
+        self.assertIsNone(pp.state_flag_floor("no-exhaust:event"))
+        self.assertEqual(pp.VERDICT_PASS, pp.judge_case(doc).verdict)
+        # Its blades are still judged by the body pictures.
+        self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(self._propeller(ghost=_shifted())).verdict)
+
+    def test_a_propeller_without_exhaust_keeps_its_spin_cap(self):
+        def structure():
+            return {"missingOnGhost": [], "extraOnGhost": [], "meshDiffers": [],
+                    "renderedDiffers": [], "materialDiffers": [], "transformDiffers": [
+                        {"key": "model/TU95ENGINE/%s" % k, "positionDeltaM": 0.0,
+                         "rotationDeltaDeg": 123.5, "scaleDeltaPct": 0.0}
+                        for k in ("propHub/prop/bladeB", "propHub1/prop1")]}
+        doc = self._propeller(ghost=_shifted(), structure_start=structure())
+        doc["structure"] = structure()
+        self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
+        doc["part"] = "SXTNK12M"
+        cv = pp.judge_case(doc)
+        self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+        self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+        # A ghost whose blades stand still draws no disc: the renderers differ, no cap.
+        doc["structure"]["renderedDiffers"] = [
+            {"key": "model/TU95ENGINE/propHub/propBlur", "real": True, "ghost": False}]
+        self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
+
+    def test_an_engine_flag_stands_wherever_an_exhaust_could_show(self):
+        asset = {"key": "shockExhaust_blue<thrustTransform", "rendered": False}
+        for label, kw in (
+                ("the real engine draws a flame", {"real": REAL_FX, "event": "no-info"}),
+                ("the real engine emits", {"count": 3.0}),
+                ("the real part holds an effect the ghost lacks", {"missing": [asset]}),
+                ("the engine did not light", {"ignited": False}),
+                ("another outcome", {"event": "not-reached", "start": "not-reached"})):
+            with self.subTest(label):
+                doc = self._propeller(**kw)
+                self.assertEqual((), pp.no_exhaust_routes(doc))
+                self.assertIn("start-pose-not-first-frame", pp.state_flags(doc))
+                self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
 
 
 class StateRecomputeTests(unittest.TestCase):

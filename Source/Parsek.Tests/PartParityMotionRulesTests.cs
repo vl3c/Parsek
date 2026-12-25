@@ -41,8 +41,8 @@ namespace Parsek.Tests
         [Fact]
         public void TheWords_AreTheJudgedFamiliesAndLight()
         {
-            Assert.Equal(13, PartParityMotionRules.Families.Length);
-            Assert.Equal(PartParityMotionRules.Families.Take(11), PartParityMotionRules.ArgWords);
+            Assert.Equal(14, PartParityMotionRules.Families.Length);
+            Assert.Equal(PartParityMotionRules.Families.Take(12), PartParityMotionRules.ArgWords);
             Assert.Equal(PartParityMotionRules.ArgWords.Concat(new[] { "light" }), PartParityMotionRules.ArgKnownWords);
             Assert.DoesNotContain("light", PartParityMotionRules.ArgWords);
             Assert.Equal("light", PartParityMotionRules.ArgForFamily("cabin-light"));

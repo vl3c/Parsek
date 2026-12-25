@@ -72,6 +72,7 @@ namespace Parsek
             {
                 AnyTime = anyTime,
                 planetBody = planet,
+                MoonDaySeconds = moonSpinSeconds,
                 followsMoon = !trip.TouchesPlanet,
                 touchesMoon = trip.TouchesMoon,
                 moonSideRate = trip.TouchesMoon ? moonSpinRate : turnRate,

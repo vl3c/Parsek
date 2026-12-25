@@ -369,7 +369,8 @@ def is_four_row_case(sidecar: Optional[Dict]) -> bool:
 # the press gate's family table (design D.6) and the viewer's state order.
 FAMILIES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "light", "cabin-light", "parachute", "jettison", "fairing", "mod-deploy",
+    "airbrake", "light", "cabin-light", "parachute", "jettison", "fairing",
+    "mod-deploy", "module-pose",
 )
 # The setup statuses the press gate counts per family (PartParityStateRules.PressGateStatuses).
 PRESS_GATE_STATUSES: Tuple[str, ...] = (SETUP_ACTION_FAILED, SETUP_STATE_TIMEOUT)
@@ -396,6 +397,8 @@ FLAG_SUN_TRACKER_FIRST_FRAME_PREFIX = "sun-tracker-first-frame:"
 # Python only (design D.6, todo PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK): a lit case whose
 # route reads no-info where stock itself shows no light; report-only.
 FLAG_LIGHT_NOT_SHOWN_PREFIX = "light-not-shown:"
+# Its engine twin (design D.6): the real engine has no exhaust to show either; report-only.
+FLAG_NO_EXHAUST_PREFIX = "no-exhaust:"
 TAG_STILL_TRACKING = "still-tracking"
 TAG_CANOPY_WOBBLE_PREFIX = "canopy-wobble:"
 TAG_CONTEXT_HIDDEN_PREFIX = "context-hidden:"
@@ -977,13 +980,13 @@ def burst_colour_level(chroma_distance: Optional[float], hue_l1: Optional[float]
 # Families (H.1 table order); the motion= words; the last two families are reading-only.
 MOTION_FAMILIES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy", "light", "cabin-light",
+    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy", "module-pose", "light", "cabin-light",
 )
-MOTION_ARG_WORDS: Tuple[str, ...] = MOTION_FAMILIES[:11]
+MOTION_ARG_WORDS: Tuple[str, ...] = MOTION_FAMILIES[:12]
 MOTION_ARG_LIGHT = "light"
 MOTION_ARG_KNOWN_WORDS: Tuple[str, ...] = MOTION_ARG_WORDS + (MOTION_ARG_LIGHT,)
 MOTION_ARG_ALL = "all"
-MOTION_KINDS: Tuple[str, ...] = ("clip", "servo", "surface", "canopy", "fade")
+MOTION_KINDS: Tuple[str, ...] = ("clip", "servo", "surface", "canopy", "fade", "pose")
 MOTION_KIND_SERVO = "servo"
 MOTION_STATE_PREFIX = "motion-"
 MOTION_STATES: Tuple[str, ...] = (
@@ -3760,6 +3763,11 @@ SPIN_TRANSFORMS: Dict[str, Tuple[str, ...]] = {
     # ReStock's M4435, then the stock one.
     "orbitalscanner": ("Scanner_Body", "scanner/scanner"),
     "turbofansize2": ("FanCone", "FanBlades"),
+    # B9's jet pods, SXT's lift fan and its two contra-rotating propellers (B9-SXT-VEN-PARTS).
+    "b9.engine.jet.pod.medium": ("fan_holder",),
+    "b9.engine.jet.pod.small": ("fan_holder",),
+    "sxtvtolturbofan": ("spinJETVTOL3",),
+    "sxtnk12m": ("propHub", "propHub1"),
 }
 REASON_SPIN_PHASE = "spin-phase:picture differences not judged"
 
@@ -3812,15 +3820,17 @@ def sun_tracker_cap_for(sidecar: Dict) -> Optional[SunTrackerCap]:
 def spin_cap_for(sidecar: Dict) -> Optional[SpinCap]:
     """The spin cap of a state or FX case of a SPIN_TRANSFORMS part, or None: the routes whose
     ghost outcome is ``applied`` (the ghost runs the loop; a ghost that does not is the
-    ``state-not-modelled`` flag's finding, never this cap's)."""
+    ``state-not-modelled`` flag's finding, never this cap's), or whose engine has no exhaust
+    (``no_exhaust_routes``: a propeller turns without one)."""
     if not isinstance(sidecar, dict) or not is_state_case(sidecar.get("state")):
         return None
     transforms = SPIN_TRANSFORMS.get(str(sidecar.get("part") or "").lower())
     if not transforms:
         return None
     proof = sidecar.get("stateProof") if isinstance(sidecar.get("stateProof"), dict) else {}
+    no_exhaust = no_exhaust_routes(sidecar)
     routes = tuple(route for route, key in ((ROUTE_EVENT, "ghostEvent"), (ROUTE_START, "ghostStart"))
-                   if proof.get(key) == GHOST_OUTCOME_APPLIED)
+                   if proof.get(key) == GHOST_OUTCOME_APPLIED or route in no_exhaust)
     return SpinCap(transforms, routes) if routes else None
 
 
@@ -4050,13 +4060,34 @@ def light_not_shown_routes(sidecar: Dict) -> Tuple[str, ...]:
     return tuple(out)
 
 
+def no_exhaust_routes(sidecar: Dict) -> Tuple[str, ...]:
+    """The routes of a running engine (a ``plume`` case) whose ghost reads ``no-info`` because
+    the real engine has no exhaust to show either (SXT's propellers): the case is quiet on
+    both sides (``fx_quiet_at_reached_state``), the real part emitted no particle, and the
+    structure lists no FX asset the ghost lacks. An asset the real part holds but does not
+    show here (a plume that needs vacuum) is listed there, so its flag stands. The body
+    pictures judge the blades and the glow."""
+    fx = fx_block(sidecar)
+    if fx is None or fx.get("family") != FX_FAMILY_PLUME or not is_state_case(sidecar.get("state")) \
+            or not fx_quiet_at_reached_state(sidecar):
+        return ()
+    particles = fx.get("particles") if isinstance(fx.get("particles"), dict) else {}
+    real = particles.get("real") if isinstance(particles.get("real"), dict) else {}
+    structure = fx.get("structure") if isinstance(fx.get("structure"), dict) else {}
+    if _num(real.get("count")) != 0.0 or structure.get("fxMissingOnGhost") != []:
+        return ()
+    proof = sidecar.get("stateProof") if isinstance(sidecar.get("stateProof"), dict) else {}
+    return tuple(route for route, key in ((ROUTE_EVENT, "ghostEvent"), (ROUTE_START, "ghostStart"))
+                 if proof.get(key) == GHOST_OUTCOME_NO_INFO)
+
+
 def not_applicable_state_flags(sidecar: Dict) -> FrozenSet[str]:
-    """The state flags a light stock does not show makes not applicable
-    (``light_not_shown_routes``): each such route's ``state-not-modelled:<route>:no-info``, and
-    on the start route ``start-pose-not-first-frame``, the same no-info read on its first
-    frame."""
+    """The state flags that a light stock does not show (``light_not_shown_routes``) or an
+    engine without exhaust (``no_exhaust_routes``) makes not applicable: each such route's
+    ``state-not-modelled:<route>:no-info``, and on the start route
+    ``start-pose-not-first-frame``, the same no-info read on its first frame."""
     out = set()
-    for route in light_not_shown_routes(sidecar):
+    for route in light_not_shown_routes(sidecar) + no_exhaust_routes(sidecar):
         out.add("%s%s:%s" % (FLAG_STATE_NOT_MODELLED_PREFIX, route, GHOST_OUTCOME_NO_INFO))
         if route == ROUTE_START:
             out.add(FLAG_START_POSE_NOT_FIRST_FRAME)
@@ -4066,8 +4097,8 @@ def not_applicable_state_flags(sidecar: Dict) -> FrozenSet[str]:
 def state_flags(sidecar: Dict) -> Tuple[str, ...]:
     """Every state flag of a case, in a fixed order: the state flags among the C# side's
     ``flags`` (written order), then the derived ones not already written, less the ones
-    ``not_applicable_state_flags`` names, then ``light-not-shown:<route>`` per route that names
-    them, then ``state-invisible`` when it holds. Tags (``still-tracking``,
+    ``not_applicable_state_flags`` names, then ``light-not-shown:<route>`` or
+    ``no-exhaust:<route>`` per route that names them, then ``state-invisible`` when it holds. Tags (``still-tracking``,
     ``canopy-wobble:<deg>``, ``context-hidden:<n>``, ``jettison-debris-hidden:<n>``) are not
     flags and stay out."""
     known = (FLAG_STATE_NOT_RECORDED, FLAG_START_POSE_NOT_FIRST_FRAME, FLAG_STATE_INVISIBLE)
@@ -4081,11 +4112,10 @@ def state_flags(sidecar: Dict) -> Tuple[str, ...]:
     for f in derived_state_flags(sidecar):
         if f not in out:
             out.append(f)
-    routes = light_not_shown_routes(sidecar)
-    if routes:
-        dropped = not_applicable_state_flags(sidecar)
-        out = [f for f in out if f not in dropped]
-        out.extend(FLAG_LIGHT_NOT_SHOWN_PREFIX + r for r in routes)
+    dropped = not_applicable_state_flags(sidecar)
+    out = [f for f in out if f not in dropped]
+    out.extend(FLAG_LIGHT_NOT_SHOWN_PREFIX + r for r in light_not_shown_routes(sidecar))
+    out.extend(FLAG_NO_EXHAUST_PREFIX + r for r in no_exhaust_routes(sidecar))
     if FLAG_STATE_INVISIBLE not in out and state_invisible(sidecar):
         out.append(FLAG_STATE_INVISIBLE)
     return tuple(out)
@@ -6792,8 +6822,8 @@ _CAPTURE_FAULT_PREFIXES: Tuple[str, ...] = ("exception-", "capture-error:")
 def qualitative_differences(sidecar: Dict) -> List[FailReason]:
     """Differences that red whatever the verdict (the rules above): hidden / drawn
     renderers of both routes and the ghost-not-built / state-not-* flags, written or
-    derived, less the ones a light stock does not show makes not applicable
-    (``not_applicable_state_flags``). Non-visual renderers are left out, as in the judge."""
+    derived, less the ones a light stock does not show or an engine without exhaust makes not
+    applicable (``not_applicable_state_flags``). Non-visual renderers are left out, as in the judge."""
     out: List[FailReason] = []
     for key in ("structure", "structureStart"):
         structure = sidecar.get(key)

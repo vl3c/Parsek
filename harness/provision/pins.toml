@@ -1095,6 +1095,22 @@ sha256 = "51d5c2c8207ce9118ddeb712bfca46b956e226ed4e73260d520d5f2332e9a726"
 gamedataFolders = ["000_TexturesUnlimited"]
 
 # ---------------------------------------------------------------------------
+# Minor planets of modded-minor-planets (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY).
+# ---------------------------------------------------------------------------
+
+[minorplanetsexpansion]
+# Minor Planets Expansion 1.1.1 (ExosLab): 15 small bodies on top of Outer Planets Mod, configs and
+# textures only, no plugin. MIT. It moves five of its bodies when it finds the folder OPM, which
+# modded-minor-planets has. Its folder is spelled Gamedata in the zip. 326590155 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.1"
+downloadUrl = "https://github.com/ExosLab/Minor-Planets-Expansion/releases/download/v1.1.1/Minor-Planets-Expansion.zip"
+sha256 = "bfe744fc4cdb97ebdfa029298e9fdd21b20184046e6bf4da5e61584c9ca71207"
+gamedataRoot = "Minor-Planets-Expansion/Gamedata"
+gamedataFolders = ["MPE"]
+
+# ---------------------------------------------------------------------------
 # Nertea's engines and tanks of modded-nertea (2026-12-24, todo NERTEA-PARTS-2). Each zip hashed to
 # the digest CKAN records for it when it was downloaded. Every zip bundles copies of what it needs:
 # each shared folder has one owner here, and SystemHeat 0.9.1 comes from the [systemheat] pin. B9

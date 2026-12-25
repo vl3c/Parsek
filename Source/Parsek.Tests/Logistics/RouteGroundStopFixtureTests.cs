@@ -164,11 +164,11 @@ namespace Parsek.Tests.Logistics
             logLines.Clear();
             ParsekLog.ResetRateLimitsForTesting();
             LoopUnit drawn = Build(RouteBackingMission.BuildMission(route, ActivatedUT));
-            Assert.Equal(StationApproachMode.TimingOnly, drawn.StationApproach.Mode);
+            Assert.Equal(StationApproachMode.LiveApproach, drawn.StationApproach.Mode);
             string dir = Environment.GetEnvironmentVariable("PARSEK_LANE_LINE_DUMP");
             if (!string.IsNullOrEmpty(dir))
                 File.WriteAllLines(Path.Combine(dir, "lsd15.txt"), logLines);
-            AssertLine("station approach plan: mode=TimingOnly station=3620499050 ", " dock=17478.25 ");
+            AssertLine("station approach plan: mode=LiveApproach station=3620499050 ", " dock=17478.25 ", " reanchoredFrom=station recording ", " turned round from ");
         }
 
         private LoopUnit Build(Mission mission)

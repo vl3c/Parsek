@@ -122,6 +122,8 @@ namespace Parsek
         {
             double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT)
                 + PlayOnLeadSeconds(unit, currentUT, loopUT, traj);
+            if (lead == 0.0)
+                lead = ClimbLeadSeconds(unit, currentUT, loopUT, traj);
             return MemberTakesCoastLead(unit, currentUT, loopUT, traj, lead) ? lead : 0.0;
         }
 
@@ -165,7 +167,7 @@ namespace Parsek
                 && (unit.DrawsEachLaunch ? FliesAnArcAt(unit, currentUT, traj, loopUT)
                     : StandsForAimedArrival(unit, loopUT)
                     ? traj.RecordingId == unit.ShipThatFliesOnAt(loopUT)
-                    : MemberFliesOrbitAt(traj, loopUT))
+                    : MemberFliesOrbitAt(traj, loopUT) || unit.MoonLaunch?.Climb?.PutsOnTheStayOrbit(traj, loopUT) == true)
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(unit, traj, circling));
 
@@ -246,6 +248,8 @@ namespace Parsek
                 || TryGetHoldFlownOnIn(unit, unit.OrbitWaitUT, segment, currentUT, recordingId, out arrival))
                 return WidenBoundsByHolds(
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+            if (TryGetClimbBounds(unit, segment, currentUT, loopUT, ref startUT, ref endUT))
+                return true;
             if (unit.Launches.PlaysOnAfterWait(recordingId, out double waitUT))
                 return unit.Launches.TryGetActiveTiming(currentUT, out _, out LaunchTimingEntry timing)
                     && WidenBoundsByPlayOn(

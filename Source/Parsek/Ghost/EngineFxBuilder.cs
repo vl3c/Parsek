@@ -1413,7 +1413,7 @@ namespace Parsek
                     continue;
                 }
 
-                ConfigNode effectsNode = partConfig.GetNode("EFFECTS");
+                ConfigNode effectsNode = PristinePartFxResolver.ReadEffectsNode(partConfig);
 
                 // Scan EFFECTS for particle FX entries (MODEL_MULTI_PARTICLE, MODEL_PARTICLE, PREFAB_PARTICLE)
                 var modelFxEntries = new List<(string nodeType, string transformName, string modelName, Vector3 localPos, Quaternion localRot, string groupName, GhostEngineFxCurves fxCurves)>();

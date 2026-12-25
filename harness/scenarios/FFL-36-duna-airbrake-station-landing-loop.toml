@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT THAT BRAKES IN DUNA'S AIR, DOCKS WITH THE REAL STATION ROUND DUNA AND THEN LANDS ON ITS OWN SPOT, ON
 # THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24. RED ON ITS FIRST FLIGHT 2026-12-25_0259 at b4e1ba0e54: the ship passed 1.1 km beside the station
-# at the dock (fixed, todo LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). Owes a new flight.
+# AUTHORED 2026-12-24. LIVE-PROVEN 2026-12-25: 2026-12-25_0400 PASS at a156f6e013 (502 s, each dock at 0.00 m). Its first
+# flight, 2026-12-25_0259 at b4e1ba0e54, passed 1.1 km beside the station (todo LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 9; todo LOOP-STATIONS-OF-TWO-PLANETS): the whole way in, the pass
 # through the air with it, turns about Duna's pole to where the station is, and the ship comes that many laps of the
@@ -37,7 +37,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-duna-airbrake-station-landing) that brakes in Duna's air, docks with a station and lands, looped for three launches running: no step at the edge of Kerbin or of Duna, a dock with the real station and a landing on its recorded spot each time (todo LOOP-STATIONS-OF-TWO-PLANETS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-36", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "aerobrake", "landing", "kerbin", "duna", "map-render", "far-watch", "pending-flight"]
+tags = ["FFL-36", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "station", "docking", "aerobrake", "landing", "kerbin", "duna", "map-render", "far-watch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

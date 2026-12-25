@@ -119,9 +119,9 @@ namespace Parsek
         }
 
         /// <summary>How launch <paramref name="launch"/>, flown <paramref name="offsetSeconds"/> after the recorded
-        /// one, comes to the station it is timed to: how far its path is turned there, as the seconds the planet
-        /// takes to turn that far, and by how much time it misses it. False when it meets none, for a launch that
-        /// plays its coasts for longer or shorter than recorded and for a path that follows a moon.</summary>
+        /// one, comes to the station it is timed to: how far its path is turned there, as the seconds the body
+        /// the station goes round takes to turn that far, and by how much time it misses it. False when it meets none and
+        /// for a launch whose turn there is not known.</summary>
         internal virtual bool TryGetStationTurn(
             long launch, out double offsetSeconds, out double turnedSeconds, out double leftoverSeconds)
         {
@@ -323,6 +323,12 @@ namespace Parsek
             double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             leftoverSeconds = double.NaN;
+            // A flight past other planets is turned until its station is in place, so nothing is left over.
+            if (schedule.DrawsEachLaunch)
+            {
+                leftoverSeconds = 0.0;
+                return schedule.TryResolveActiveLaunch(ut, out _, out launch);
+            }
             return schedule.TryResolveActiveLaunch(ut, out _, out launch)
                 && (laterDock > 0
                     ? schedule.TryGetLaterStationLeftoverSeconds(launch, laterDock, out leftoverSeconds)

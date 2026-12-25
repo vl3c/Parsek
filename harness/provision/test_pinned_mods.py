@@ -511,13 +511,26 @@ class PinnedModArtifactTests(unittest.TestCase):
                          pin["sha256"])
         self.assertEqual(["Kronometer"], pin["gamedataFolders"])
 
-    def test_only_modded_planets_pins_the_planet_pack_and_the_calendar_mod(self):
+    def test_the_minor_planets_pin_is_the_release_zip(self):
+        # Downloaded and hashed 2026-12-24. The zip spells its folder Gamedata.
+        pin = self.pins["minorplanetsexpansion"]
+        self.assertEqual("1.1.1", pin["version"])
+        self.assertEqual("bfe744fc4cdb97ebdfa029298e9fdd21b20184046e6bf4da5e61584c9ca71207",
+                         pin["sha256"])
+        self.assertEqual("Minor-Planets-Expansion/Gamedata", pin["gamedataRoot"])
+        self.assertEqual(["MPE"], pin["gamedataFolders"])
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-minor-planets.toml"],
+                         [n for n in names if any(o.get("pin") == "minorplanetsexpansion"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
+    def test_only_the_planet_installs_pin_the_planet_pack_and_the_calendar_mod(self):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         for key in ("outerplanetsmod", "kronometer"):
             holders = [n for n in names
                        if any(o.get("pin") == key
                               for o in _load("profiles/" + n).get("optionalMods", []))]
-            self.assertEqual(["modded-planets.toml"], holders, key)
+            self.assertEqual(["modded-minor-planets.toml", "modded-planets.toml"], holders, key)
 
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",

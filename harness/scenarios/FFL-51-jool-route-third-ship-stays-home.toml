@@ -1,0 +1,162 @@
+schema = 1
+id = "FFL-51-jool-route-third-ship-stays-home"
+# =====================================================================================
+# A SUPPLY ROUTE TO JOOL WITH ROOM FOR TWO LOADS AT ITS STATION: TWO SHIPS LEAVE, THE THIRD STAYS HOME AND IS NOT DRAWN.
+# AUTHORED 2026-12-24, not flown yet.
+#
+# RULES (docs/dev/route-and-loop-rules.md): a ship leaves only when its stop has room that the cargo already on its way
+# will not fill, and a ship that stays home is not drawn. With a ship at every window the others fly on beside it.
+# Design: docs/dev/plans/plan-ships-at-every-window.md.
+#
+# HOST: the made-up flight of FFL-50 (`kerbin-ground-jool-station`, four ships, a window of 10.1 million s apart), whose
+# header has the flight. The one difference is the station's tank: 700 of 720 LiquidFuel, room for two loads of 10.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 44230469.6 and 54317574.6
+# leave, 64404595.9 and every later one is held; docks 75322117.5 and 85486489.2; the third would have docked at
+# 94288338.3. The look at the map is 180 s after that ship would have left Kerbin.
+#
+# WHAT IT PROVES:
+#   1. The third launch is held for the cargo of the two on their way (`on-the-way:LiquidFuel`), 13 million s before the
+#      tank is full.
+#   2. That ship alone is not drawn (`waitingForLaunch=1 [owner=#7]`, two map ghosts, not three), also after a load.
+#   3. The two others dock and fill the tank: 710, 720.
+#   4. The held run is counted once as held when its dock passes and brings nothing.
+# A RED MEANS: at `HELD`, the launch does not count what is on its way; at `created 2`, the held ship is drawn (3) or it
+# takes another ship with it (1); at cycle-2, a run that never left delivers.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-50's flight and drive; another tank from the start, so another save.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop.
+#   4/5 not applicable: 60 million s are jumped. 6 fail fast: retry "none", deterministic.
+#   7 windows: recordings, counters, tanks exact. 8 tier: operator; expected wall about 380 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "The route of FFL-50 with room for two loads at its station: the third launch is held for the cargo on its way (DestinationFull), that ship alone is not drawn, and the two that left fill the tank."
+instanceProfile = "stock-minimal"
+tags = ["FFL-51", "forged-flight", "logistics", "route", "route-delivery", "route-hold", "inter-body", "re-aim", "ships-at-every-window", "live-state", "tracking-station", "time-jump", "kerbin", "jool", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-jool-station"
+# A new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
+craft              = []
+
+# Room for two loads.
+[[fixture.liveState]]
+pid = 2710512000
+resources = { LiquidFuel = 700 }
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:700", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "1c1dbd5fed10e1df3f3348191ac6c382", name = "FFL51 Jool Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL51 Jool Run" }, expect = "OK", budget = 120 },
+  # A few minutes with the route on, so that it checks every launch from the first.
+  { cmd = "WarpToUT", args = { ut = "37693400", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl51-active" }, expect = "OK" },
+  # Past the launches 44230469.6 and 54317574.6, which leave, and 64404595.9, which has no room. That ship would have passed
+  # Kerbin's edge at 64434537.7.
+  { cmd = "TimeJump", args = { ut = "64434717" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "64434729", maxRate = "1" }, expect = "OK", budget = 180 },
+  # In the Tracking Station: the two that left, not the third.
+  { cmd = "MissionMark", args = { label = "ffl51-one-held" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "64434819", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl51-loaded" }, expect = "OK" },
+  # The first ship's dock, 75322117.5.
+  { cmd = "TimeJump", args = { ut = "75322158" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "75322170", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl51-docked1" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:710", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  # The second ship's, 85486489.2: the tank is full.
+  { cmd = "TimeJump", args = { ut = "85486529" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "85486541", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl51-docked2" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:720", tolerance = "0.01" }, label = "r2", expect = "OK" },
+  # The held ship would have docked at 94288338.3.
+  { cmd = "TimeJump", args = { ut = "94288378" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "94288390", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl51-nothing" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:720", tolerance = "0.01" }, label = "r3", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence", "destination-full-gate", "hold-reasons"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: a route records nothing, and no row of a further ship is ever saved.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=1c1dbd5fed10e1df3f3348191ac6c382 route=[^ \\r\\n]+ name='FFL51 Jool Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL51 Jool Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "MissionLoopUnit: mission='FFL51 Jool Run' longer than its windows: every 4 windows \\(10090902s each\\) flies ships=4 one each 1 window\\(s\\) rowsPerShip=2 firstLaunches=\\[",
+  # The third launch: the two ships on their way fill the tank.
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=2 HELD kind=DestinationFull reason=on-the-way:LiquidFuel shortfall=0 launchUT=64404595\\.[0-9]+ otherShipsUnderWay=2 ",
+  # Row 7 is the third ship's first: five recorded rows, two of the second ship.
+  "(?s)MISSIONMARK label=ffl51-active (?:(?!MISSIONMARK label=ffl51-one-held ).)*?Loop units live at UT=[0-9.]+ scene=Flight: live=2 beforeFirstInstance=1 [^\\r\\n]* waitingForLaunch=1 \\[owner=#7\\] ",
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "Loop units live at UT=[0-9.]+ scene=TrackingStation: live=2 beforeFirstInstance=1 [^\\r\\n]* waitingForLaunch=1 \\[owner=#7\\] ",
+  "ParsekTrackingStation initialized: created 2 ghost vessel\\(s\\)",
+  # The load keeps the ship at home.
+  "(?s)MISSIONMARK label=ffl51-one-held (?:(?!MISSIONMARK label=ffl51-loaded ).)*?Loop units live at UT=[0-9.]+ scene=Flight: live=2 beforeFirstInstance=1 [^\\r\\n]* waitingForLaunch=1 \\[owner=#7\\] ",
+  # The next window's ship as well.
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=3 HELD kind=DestinationFull reason=on-the-way:LiquidFuel shortfall=0 launchUT=74469946\\.[0-9]+ otherShipsUnderWay=2 ",
+  "(?s)MISSIONMARK label=ffl51-loaded (?:(?!MISSIONMARK label=ffl51-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=7532211[678]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl51-loaded (?:(?!MISSIONMARK label=ffl51-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=700 tankAfter=710 ",
+  "(?s)MISSIONMARK label=ffl51-docked1 (?:(?!MISSIONMARK label=ffl51-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=854864(88|89|90)\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl51-docked1 (?:(?!MISSIONMARK label=ffl51-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=710 tankAfter=720 ",
+  "(?s)MISSIONMARK label=ffl51-docked2 (?:(?!MISSIONMARK label=ffl51-nothing ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 BLOCKED kind=DestinationFull [^\\r\\n]*skippedCycles=1 runUT=9428833[789]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl51-nothing (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL51 Jool Run' status=Active completed=2 skipped=1 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 paused=0 resumed=1 held=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "timejump refused reason=",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "keeps ONE ship",
+  "FORCED FAITHFUL",
+  "reaim window fell back faithful",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-([2-9]|[0-9]{2,}) FIRED",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=[01] HELD",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=[2-9] leaves",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[01] BLOCKED",
+  "ParsekTrackingStation initialized: created (?!2 )[0-9]+ ghost",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

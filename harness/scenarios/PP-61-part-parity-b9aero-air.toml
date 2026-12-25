@@ -27,12 +27,13 @@ tier = "operator"
 # (2) No game-time wait. (3) The time box is
 # the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0. (8)
-# Tier: operator. (9) flight_efficiency.py check owed after the first green flight.
+# Tier: operator. (9) the engines' spool-up is the time: 56 engine cases
+# in waves of four, 60 to 87 s each.
 #
-# AUTHORED 2026-12-24, never flown.
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero, in air: jet and propeller plumes and opening parachutes beside their Parsek ghosts, held over the KSC showcase band from a pad host, over three resumable source-filtered contexts=air PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0526, 1226 s).
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero, in air: jet and propeller plumes and opening parachutes beside their Parsek ghosts, held over the KSC showcase band from a pad host, over three resumable source-filtered contexts=air PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-b9aero"
-tags = ["part-parity", "ghost-visual", "modded-b9aero", "pending-flight", "PP-61"]
+tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-61"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"

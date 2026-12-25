@@ -217,44 +217,20 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Pure: the loop-cycle index of the route's IN-FLIGHT multi-stop cycle, i.e.
-        /// one whose dispatch fired and at least one window fired, but whose last dock
-        /// has not been reached. A fired window snaps its stop's
-        /// <see cref="RouteStop.LastFiredCycleIndex"/> to the cycle, while
-        /// <see cref="Route.LastObservedLoopCycleIndex"/> snaps only at cycle complete
-        /// (or a blocked / modulo skip, which snaps every stop too), so the cycle is in
-        /// flight exactly when the highest stop cursor is ahead of the route marker.
-        /// Also requires an un-fired stop of that cycle that takes cargo from a vessel: a
-        /// pickup, or a delivery the origin pays for (the only windows that hold escrow).
-        /// Single-stop routes return false (no gap).
+        /// Whether run <paramref name="cycle"/> of a route with several stops still takes cargo from a vessel: an
+        /// un-fired stop with a pickup, or with a delivery the origin pays for (the only windows that hold
+        /// escrow). Pure.
         /// </summary>
-        internal static bool TryGetInFlightMultiStopCycle(Route route, out long cycleIndex)
+        internal static bool HasCargoToTake(Route route, long cycle)
         {
-            cycleIndex = -1;
-            if (route == null || route.Stops == null || route.Stops.Count < 2)
-                return false;
-
-            long maxFired = long.MinValue;
-            for (int i = 0; i < route.Stops.Count; i++)
+            for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
             {
                 RouteStop s = route.Stops[i];
-                if (s != null && s.LastFiredCycleIndex > maxFired)
-                    maxFired = s.LastFiredCycleIndex;
-            }
-            if (maxFired < 0 || maxFired <= route.LastObservedLoopCycleIndex)
-                return false;
-
-            for (int i = 0; i < route.Stops.Count; i++)
-            {
-                RouteStop s = route.Stops[i];
-                if (s != null && s.LastFiredCycleIndex < maxFired
+                if (s != null && s.LastFiredCycleIndex < cycle
                     && (HasCargo(s.PickupManifest, s.InventoryPickupManifest)
                         || (RouteRunCargo.OriginPays(route)
                             && HasCargo(s.DeliveryManifest, s.InventoryDeliveryManifest))))
-                {
-                    cycleIndex = maxFired;
                     return true;
-                }
             }
             return false;
         }
@@ -266,16 +242,13 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Tick pre-pass (ROUTE-ESCROW-LOST-ON-SCENE-SWITCH): re-establish the cargo
-        /// escrow of every ghost-driving route with an in-flight multi-stop cycle whose
+        /// escrow of every run under way (<see cref="Route.OpenRuns"/>) of a ghost-driving route whose
         /// reservation was dropped (a scene-switch <c>ClearAllEscrow</c>, or a reload:
         /// escrow is RAM-only). Runs before any route is processed and does not need
         /// the route's loop unit or a due window, so the hold is back before a
-        /// competing route can gate on the source in the dispatch-to-window gap.
-        /// Cheap checks first; the event-log read (the cycle's dispatch row, which proves
-        /// the cycle is open under <c>cycle-{C+S}</c>) runs only for a route that is in
-        /// flight AND holds no escrow. Idempotent through
+        /// competing route can gate on the source in the dispatch-to-window gap. Idempotent through
         /// <see cref="ReEstablishEscrowForUnfiredWindows"/>'s open-escrow guard.
-        /// Returns the number of routes whose escrow was re-established.
+        /// Returns the number of runs whose escrow was re-established.
         /// </summary>
         internal static int ReEstablishInFlightCycleEscrow(
             IList<Route> routes, double currentUT, IRouteRuntimeEnvironment env)
@@ -291,39 +264,31 @@ namespace Parsek.Logistics
                     continue;
                 if (!RouteStatusPolicy.GhostDriving(route.Status))
                     continue;
-                if (!TryGetInFlightMultiStopCycle(route, out long cycleIndex))
-                    continue;
-                string cycleId = NextCycleId(route);
-                if (RouteStore.HasOpenEscrow(route.Id, cycleId))
-                    continue;
-
-                try
+                AdoptOpenRun(route);
+                for (int r = 0; route.OpenRuns != null && r < route.OpenRuns.Count; r++)
                 {
-                    // 0 = the cycle-stable dispatch carrier stop index FlyMultiStopWindow writes.
-                    if (!IsDispatchAlreadyLogged(route.Id, cycleId, 0))
-                    {
-                        ParsekLog.VerboseRateLimited(Tag, "escrow-prepass-nodispatch-" + route.Id,
-                            $"ReEstablishInFlightCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
-                            $"cycleIdx={cycleIndex.ToString(IC)} looks in flight but has no dispatch row - skipped",
-                            5.0);
+                    long cycleIndex = route.OpenRuns[r].Cycle;
+                    string cycleId = route.OpenRuns[r].CycleId;
+                    if (!HasCargoToTake(route, cycleIndex) || RouteStore.HasOpenEscrow(route.Id, cycleId))
                         continue;
-                    }
-
-                    ReEstablishEscrowForUnfiredWindows(route, currentUT, env, cycleId, cycleIndex);
-                    if (RouteStore.HasEscrow(route.Id))
+                    try
                     {
-                        reestablished++;
-                        ParsekLog.Info(Tag,
-                            $"ReEstablishInFlightCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
-                            $"cycleIdx={cycleIndex.ToString(IC)} escrow re-established for un-fired windows " +
-                            $"at ut={currentUT.ToString("R", IC)}");
+                        ReEstablishEscrowForUnfiredWindows(route, currentUT, env, cycleId, cycleIndex);
+                        if (RouteStore.HasOpenEscrow(route.Id, cycleId))
+                        {
+                            reestablished++;
+                            ParsekLog.Info(Tag,
+                                $"ReEstablishInFlightCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
+                                $"cycleIdx={cycleIndex.ToString(IC)} escrow re-established for un-fired windows " +
+                                $"at ut={currentUT.ToString("R", IC)}");
+                        }
                     }
-                }
-                catch (Exception ex)
-                {
-                    ParsekLog.Warn(Tag,
-                        $"ReEstablishInFlightCycleEscrow: route {ShortIdForLog(route)} threw " +
-                        $"{ex.GetType().Name}: {ex.Message}");
+                    catch (Exception ex)
+                    {
+                        ParsekLog.Warn(Tag,
+                            $"ReEstablishInFlightCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} threw " +
+                            $"{ex.GetType().Name}: {ex.Message}");
+                    }
                 }
             }
             return reestablished;

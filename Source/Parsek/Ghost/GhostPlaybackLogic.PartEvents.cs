@@ -417,6 +417,13 @@ namespace Parsek
                         evt.partPersistentId,
                         ApplyModClipEvent(state, evt, trajectoryStartUT));
                     break;
+                case PartEventType.ModulePoseSet:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.ModulePose,
+                        evt.partPersistentId,
+                        ApplyModPoseEvent(state, evt, trajectoryStartUT));
+                    break;
                 // S7: evt.ut is the loop's phase origin, which is what makes a scrubbed or
                 // looping replay land on the SAME pose for the same recorded moment.
                 case PartEventType.ConverterActivated:

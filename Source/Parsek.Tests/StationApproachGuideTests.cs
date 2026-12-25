@@ -115,6 +115,58 @@ namespace Parsek.Tests
             }
         }
 
+        // A flight that has the station relative to the ship: its last seconds, turned round, end the way in.
+        // catches: a slide of kilometres onto the station in those seconds, a leap where they begin, the ship in the hull at
+        // the dock or turned the wrong way there.
+        [Theory]
+        [InlineData(0f)]
+        [InlineData(140f)]
+        public void WithTheStationBesideItAtTheEnd_TheWayInLeadsToThat(float hullTurn)
+        {
+            const double From = DockUT - 30.0;
+            OrbitSegment station = Orbit(8e5, 0.0, 0.02, 1.1), ship = Orbit(7.9e5, 0.0, 0.005, 1.1);
+            Quaternion facing = new Quaternion(0f, 1f, 0f, 0f);
+            var beside = new List<TrajectoryPoint>();
+            for (double ut = From; ut <= DockUT; ut += 1.0)
+                beside.Add(new TrajectoryPoint { ut = ut, latitude = 3.0, altitude = 2.0 * (DockUT - ut), rotation = facing, bodyName = "Kerbin" });
+            LoopStationApproachPlan plan = Plan();
+            plan.Mode = StationApproachMode.LiveApproach;
+            plan.IsTurnedRound = true;
+            plan.MeetingUT = From;
+            plan.RampStartUT = From - 2000.0;
+            plan.SectionIndex = 0;
+            plan.LastSectionIndex = 1;
+            plan.ReanchoredFrames = beside;
+            plan.ReanchoredFrom = "station recording x turned round";
+            Assert.True(StationApproachGuide.TryApply(plan, Ship(ship), WindowStart, station, DockUT, Bodies));
+            Assert.Same(beside, plan.BesideFrames);
+            Assert.True(plan.FramesAlongOrbit && !plan.IsTurnedRound && plan.SectionIndex == -1 && plan.RunLastSectionIndex == -1);
+            Assert.Equal(2000.0, plan.MeetingUT - plan.RampStartUT, 6);
+            Assert.Equal("its own path, then station recording x turned round", plan.ReanchoredFrom);
+            Assert.False(StationApproachGuide.Guides(plan));
+            Assert.NotNull(plan.FirstDifference(Plan()));
+
+            float half = hullTurn * Mathf.PI / 360f;
+            var hull = new Quaternion(0f, (float)Math.Sin(half), 0f, (float)Math.Cos(half));
+            Vector3d Place(double ut, out Quaternion turned)
+            {
+                LoopStationApproachFrame frame = LoopStationAnchor.ComputeFrame(plan, ut, 0.0);
+                Assert.Equal(-1, frame.SectionIndex);
+                Path(station).GetStateAtUT(ut, out Vector3d at, out Vector3d speed);
+                Assert.True(LoopStationAnchor.TryResolveAlongOrbit(frame, at, speed, hull, Quaternion.identity, out Vector3d offset, out turned));
+                return offset;
+            }
+            for (double ut = From; ut <= DockUT; ut += 5.0)
+                Assert.InRange((Place(ut, out _) - new Vector3d(3.0, 0.0, 2.0 * (DockUT - ut))).magnitude, 0.0, 1e-3);
+            Place(DockUT, out Quaternion docked);
+            Assert.True(Math.Abs(Quaternion.Dot(docked, facing)) > 0.9999f);
+            Assert.InRange((Place(From, out _) - Place(From - 0.1, out _)).magnitude, 0.0, 3.0);
+            // Far out the ship is where its own path has it.
+            Vector3d far = Place(plan.ReanchoredFrames[0].ut, out _);
+            plan.BesideFrames = null;
+            Assert.InRange((far - Place(plan.ReanchoredFrames[0].ut, out _)).magnitude, 0.0, 1e-6);
+        }
+
         [Fact]
         public void AxesOfNoOrbit_AreRefused()
         {

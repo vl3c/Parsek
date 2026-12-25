@@ -2798,7 +2798,8 @@ namespace Parsek
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
             return SubstitutePieces(unit, unit.ReaimPlan.Value.LaterPieces, transferKey, window, trajectories)
-                + SubstitutePieces(unit, unit.ReaimPlan.Value.LaunchPieces, transferKey, window, trajectories);
+                + SubstitutePieces(unit, unit.ReaimPlan.Value.LaunchPieces, transferKey, window, trajectories)
+                + SubstitutePieces(unit, unit.ReaimPlan.Value.ClimbPieces, transferKey, window, trajectories);
         }
 
         private static int SubstitutePieces(

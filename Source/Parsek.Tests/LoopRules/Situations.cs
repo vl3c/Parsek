@@ -264,9 +264,9 @@ namespace Parsek.Tests.LoopRules
                         // On its way from one station by the ground to another it stands until that one comes.
                         if (w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch)
                             break;
-                        double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds;
-                        // A ship that came from another planet stands there until the way on to the next one is open.
-                        if (w.Where == WaitWhere.Ground && CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
+                        double most = Math.Max(f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds, NextPass(f, audit, w));
+                        // A ship that came from another planet stands there, or stays docked, until the way on to the next one is open.
+                        if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
                             && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
                             break;
                         if (w.Seconds > most + 1.0)
@@ -340,6 +340,17 @@ namespace Parsek.Tests.LoopRules
                 }
             // The orbit a flight ends in is no wait.
             return need > 0.0 ? need : double.PositiveInfinity;
+        }
+
+        // "The docked wait: about one lap": a ship that came up from the ground and leaves for another planet docks when the
+        // station passes over its launch site, once a lap as the turning ground sees it, and leaves when the window is there.
+        private static double NextPass(LoopFlight f, AuditResult audit, AuditWait w)
+        {
+            LoopEvent next = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Edge ? e.UT > w.ReplayUT + 1.0 : false);
+            if (w.Where != WaitWhere.Docked || next == null || next.Kind != LoopEventKind.Edge || next.Body != w.Body
+                || f.World.ParentOf(w.Body) != f.World.Root || audit.Events[0].Kind != LoopEventKind.Liftoff || audit.Events[0].Body != w.Body)
+                return 0.0;
+            return 1.0 / Math.Abs(1.0 / Lap(f, w) - 1.0 / f.World[w.Body].rotationPeriod) + StopSeconds;
         }
 
         private static double Period(LoopWorld world, double sma, string body)

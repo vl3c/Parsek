@@ -125,7 +125,9 @@ namespace Parsek.Tests.SaveRoundTrip
                             "RouteCarriesLaunchChain", "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")
                         .NotPersisted("supply route whose ship did not leave, set anew on every selection of the drawn missions",
-                            "WaitsForLaunch")
+                            "WaitsForLaunch", "HeldLaunchUTs", "HeldFromUT")
+                        .NotPersisted("when a supply route's further ships leave, copied from the route by BuildMission on a route-owned Mission that is never stored",
+                            "RouteShipsFromUT")
                         .NotPersisted("supply route launched from the ground, set by BuildMission on a route-owned Mission that is never stored",
                             "RouteLaunchesFromGround")
                         .NotPersisted("clock the route's cursors count, copied from the route by BuildMission on a route-owned Mission that is never stored",

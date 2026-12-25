@@ -101,13 +101,15 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
 
-        // A re-aimed launch hands the engine its orbits and no samples. The launch side borrows the recorded ones
-        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections, a turned arrival its burns; every other burn at the target has nothing, and
-        // there the ship stands still in the flight scene while its map marker goes on. A tour whose moons it is aimed at is turned.
+        // A re-aimed launch hands the engine its orbits and no samples, so what was flown on samples is named to it: the
+        // launch side, a turned arrival (the Jool tour), and since 2026-12-24 an arrival that does not turn (Duna).
+        // catches: a ship that stands still in the flight scene through each burn at the target while its map marker,
+        // placed from the recording, goes on, and one placed beside the orbits before and after the burn.
         [Theory]
         [InlineData("jool-tour-recorded", 28907655.5, 28908277.4)]
         [InlineData("jool-tour-recorded", 28945545.6, 28946187.0)]
-        public void ABurnBetweenTheMoonsOfATour_HasItsPlaceInFlightAndOnTheMap(string fixture, double from, double to)
+        [InlineData("duna-one-recorded", 70960611.1, 70960696.4)]
+        public void ABurnAtTheTarget_IsDrawnInFlight_AsOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
@@ -124,14 +126,22 @@ namespace Parsek.Tests.LoopRules
                 }
                 return hi;
             }
-            foreach ((double ut, bool placed) in new[] { (from - 5.0, true), (from + 5.0, true), (to - 5.0, true), (to + 5.0, true) })
+            // Relative to the body, in the time between two looks: no step where an orbit meets the samples.
+            (string Body, Vector3d Place, double Live) before = default;
+            foreach (double ut in new[] { from - 1.0, from + 1.0, from + 5.0, 0.5 * (from + to), to - 5.0, to - 1.0, to + 1.0 })
             {
                 double live = At(ut);
                 ProbeGhost g = probe.Flight(live).First(x => !x.NextCopy && Math.Abs(x.ReplayUT - ut) < 1.0);
                 bool map = probe.Map(g.Member, live, out ProbeGhost m);
-                output.WriteLine(ut + ": flight " + (g.Reason ?? "placed") + ", map " + (map ? m.Reason ?? "placed" : "hidden"));
-                Assert.True(placed == g.Placed, ut + ": " + g.Reason);
+                Assert.True(g.Placed, ut + ": " + g.Reason);
                 Assert.True(map && m.Placed, ut + ": " + m.Reason);
+                Vector3d place = g.Pos - world.BodyPos(g.Body, live);
+                double step = before.Body == g.Body ? (place - before.Place).magnitude / Math.Max(0.1, live - before.Live) : 0.0;
+                output.WriteLine(FormattableString.Invariant(
+                    $"{ut}: {g.Body} r={place.magnitude:F0} flight to map {(m.Pos - g.Pos).magnitude:F0} m, {step:F0} m/s"));
+                Assert.InRange((m.Pos - g.Pos).magnitude, 0.0, 1000.0);
+                Assert.InRange(step, 0.0, 12000.0);
+                before = (g.Body, place, live);
             }
         }
 
@@ -155,6 +165,24 @@ namespace Parsek.Tests.LoopRules
             // The loop also hides the station's own piece after the undock; the route ends there.
             string Approach(string plan) => plan.Substring(0, plan.IndexOf(" hiddenAfterDock=", StringComparison.Ordinal));
             Assert.Equal(Approach(route.Unit.StationApproach.Describe()), Approach(looped));
+        }
+
+        // A flight that lands on a planet whose ground is not lined up: its samples go with the ground and its orbits do
+        // not. catches: the ship leaving its orbit at the start of every burn and coming back at the end, 44,374 km away
+        // at the capture of the third launch.
+        [Theory]
+        [InlineData(0.0, true)]    // the ground as recorded
+        [InlineData(65517.859, true)]     // one turn of Duna later
+        [InlineData(65717.859, true)]     // 1.1 degrees on
+        [InlineData(66000.0, false)]
+        [InlineData(32000.0, false)]
+        public void SamplesOverTheGround_AreDrawnOnlyWhereTheyJoinTheOrbits(double offset, bool joins)
+        {
+            var landed = new LoopTurnBackBodies(new HashSet<string> { "Duna" }, null, null);
+            Assert.Equal(joins, new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Duna", 65517.859, 0.0));
+            // The wait the clock made is the ground's too, and a body the flight only goes round has none.
+            Assert.True(new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Duna", 65517.859, offset));
+            Assert.True(new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Ike", 65517.862, 0.0));
         }
 
         // ------------------------------------------------------------------ LOOP-MOON-TOUR-DRIFTS

@@ -302,6 +302,55 @@ namespace Parsek.Tests
             Assert.Equal(1, Lines("docked hold start: member=#0 \"V-carrier\" cycle=1"));
         }
 
+        // catches: a ship guided along the station's orbit that docks, and is then drawn at its recorded place, up to
+        // 10 km off, for as long as it is docked: no section of its recording is the station's.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Engine_AShipGuidedAlongTheOrbit_StandsOnThePortWhileDocked(bool guided)
+        {
+            var positioner = new FakeStationPositioner
+            {
+                LiveStationPosition = new Vector3d(9000.0, 0.0, 0.0), OrdinaryPosition = new Vector3d(-800.0, 0.0, 0.0),
+            };
+            LoopStationApproachPlan plan = ReanchoredEnginePlan();
+            plan.DockedHoldEndUT = 1260.0;
+            plan.DockedHoldNextIndex = 2;
+            plan.IsTurnedRound = !guided;
+            if (guided)
+            {
+                // As StationApproachGuide.TryApply leaves it.
+                plan.FramesAlongOrbit = true;
+                plan.BesideFrames = plan.ReanchoredFrames;
+                plan.ReanchoredFrames = new List<TrajectoryPoint> { Offset(1000.0, 5000.0, 0.0), Offset(1200.0, 5000.0, 0.0) };
+                plan.SectionIndex = plan.LastSectionIndex = -1;
+            }
+            MockTrajectory carrier = InTreeAnchoredCarrier();
+            TrackSection own = carrier.TrackSections[0];
+            own.referenceFrame = ReferenceFrame.Absolute;
+            own.anchorRecordingId = null;
+            own.anchorVesselId = 0u;
+            carrier.TrackSections[0] = own;
+            carrier.Points = own.frames;
+            GhostPlaybackLogic.LoopUnitSet units = HoldUnit(plan);
+            Assert.True(units.TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+            GhostPlaybackEngine engine = NewEngine(positioner, units);
+
+            DrawCarrier(engine, carrier, unit, 1199.9, out LoopStationApproachFrame last);
+            Assert.Equal(guided, last.FramesAlongOrbit);
+            Assert.Single(positioner.ReanchoredDraws);
+
+            foreach (double docked in new[] { 1200.5, 1259.0 })
+            {
+                positioner.ReanchoredDraws.Clear();
+                DrawCarrier(engine, carrier, unit, docked, out _);
+                LoopStationApproachFrame held = Assert.Single(positioner.ReanchoredDraws);
+                Assert.False(held.FramesAlongOrbit);
+                Assert.Equal(1.0, held.Weight);
+                Assert.True((positioner.DrawnPosition - positioner.LiveStationPosition - PortOffset).magnitude < 1e-6, positioner.DrawnPosition.ToString());
+            }
+        }
+
         // catches: the ship left standing in space when the station is destroyed or recovered while it is docked.
         [UnityEntryFact]
         public void Engine_StationGoneWhileDocked_EndsTheHold()
