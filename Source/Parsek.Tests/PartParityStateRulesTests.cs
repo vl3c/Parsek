@@ -207,6 +207,45 @@ namespace Parsek.Tests
             Assert.Equal(pressed ? new string[0] : new[] { "no-control" }, r.Exclusions.Select(e => e.Reason));
         }
 
+        [Theory]
+        [InlineData("EnableHarvester", "Open", "deployed/alone", null)]
+        [InlineData(null, "Open", null, "no-press")]
+        [InlineData("EnableScanner", "", null, "no-animation")]
+        [InlineData("EnableScanner", null, null, "no-animation")]
+        public void ModDeploy_IsPressedByItsRowsOwnButton(string press, string clip, string pair, string reason)
+        {
+            PartParityStateModule m = Mod(3, "SomeModule");
+            m.ModDeployRow = new ModPartModuleRow { moduleName = "SomeModule", pressEvent = press };
+            m.ModDeployClip = clip;
+            var r = Enumerate(Part("scoop", "", m));
+            Assert.Equal(pair == null ? new string[0] : new[] { pair }, r.Cases.Select(Pair));
+            Assert.Equal(reason == null ? new string[0] : new[] { reason }, r.Exclusions.Select(e => e.Reason));
+            if (pair == null) return;
+            PartParityStateOption o = r.Cases[0].StateOption;
+            Assert.Equal(PartParityStateRules.FamilyModDeploy, o.Family);
+            Assert.Equal(press, o.Action);
+            Assert.Equal(3, o.ModuleIndex);
+        }
+
+        [Fact]
+        public void ModDeploy_AModuleWithNoRow_IsNoCaseAndNoExclusion()
+        {
+            var r = Enumerate(Part("scoop", "", Mod(0, "SomeModule")));
+            Assert.Empty(r.Cases);
+            Assert.Empty(r.Exclusions);
+        }
+
+        [Theory]
+        [InlineData(true, null, true)]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(null, true, false)]
+        public void ModDeploy_IsReachedWhenItsClipIsDone_NotAtThePress(bool? on, bool? clipDone, bool reached)
+            => Assert.Equal(reached, PartParityStateRules.StateReached(
+                new PartParityStateOption { Family = PartParityStateRules.FamilyModDeploy, State = "deployed", Action = "Enable" },
+                new PartParityStateObservation { ClassifierDeployed = on, DeployClipDone = clipDone }));
+
         [Fact]
         public void Airbrake_IsAKspAction_AndNeverAControlSurfaceCase()
         {
@@ -317,7 +356,7 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandPartParitySweep.DefaultState, PartParityStateRules.StateStowed);
             Assert.Equal(TestCommandPartParitySweep.DefaultContext, PartParityStateRules.ContextAlone);
             Assert.Equal(PartParityStateRules.KnownStates.Length, PartParityStateRules.KnownStates.Distinct().Count());
-            Assert.Equal(12, PartParityStateRules.Families.Length);
+            Assert.Equal(13, PartParityStateRules.Families.Length);
             Assert.All(PartParityStateRules.ExclusionReasons, r => Assert.Equal(r.ToLowerInvariant(), r));
         }
 
