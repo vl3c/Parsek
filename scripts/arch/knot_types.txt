@@ -254,9 +254,11 @@ MissionsWindowUI                        core
 ModPartModulePoll                       core
 ModProgressKeeper                       cut 3
 MoonMeeting                             cut 1
+MoonStationLock                         core
 MoonTurn                                cut 1
 MoonWay                                 cut 1
 NoSaveSceneExit                         cut 3
+OneLaunch                               cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitalCheckpointDensifier              core

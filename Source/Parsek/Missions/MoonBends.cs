@@ -60,6 +60,8 @@ namespace Parsek
             public bool OutTurnsAlone, HomeTurnsAlone;
             /// <summary>The coast may take longer or shorter than recorded.</summary>
             public bool OutStretches, HomeStretches;
+            /// <summary>The flight's part at the moon does not turn with the path.</summary>
+            public bool MoonPartStays;
         }
 
         // The path on the planet's side of such a coast may be turned this much more or less (degrees), when the
@@ -394,7 +396,8 @@ namespace Parsek
                         place(crossing.UT, k / (double)LapSamples, out Vector3d at, out Vector3d moving, out double turn);
                         double side = (arrives ? ways.OutTurnsAlone : ways.HomeTurnsAlone)
                             ? SideTurns[k % SideTurns.Length] * Math.PI / 180.0 : 0.0;
-                        if (!bend.TryAim(turn, turn, at, moving, out aim, new MoonLaunch.Way(0.0, side)) || !limit.Allow(aim))
+                        if (!bend.TryAim(turn, ways.MoonPartStays ? 0.0 : turn, at, moving, out aim,
+                                new MoonLaunch.Way(0.0, side)) || !limit.Allow(aim))
                             continue;
                         good++;
                         burns += aim.BurnMetersPerSecond;
