@@ -370,7 +370,7 @@ def is_four_row_case(sidecar: Optional[Dict]) -> bool:
 FAMILIES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
     "airbrake", "light", "cabin-light", "parachute", "jettison", "fairing",
-    "module-pose",
+    "mod-deploy", "module-pose",
 )
 # The setup statuses the press gate counts per family (PartParityStateRules.PressGateStatuses).
 PRESS_GATE_STATUSES: Tuple[str, ...] = (SETUP_ACTION_FAILED, SETUP_STATE_TIMEOUT)
@@ -379,6 +379,7 @@ STATE_EXCLUSION_REASONS: Tuple[str, ...] = (
     "ground-deploy", "no-pose", "fairing-bay", "bay-deploy-not-animated", "cs-deploy-sign",
     "jettison-blocked-by-node", "jettison-node-missing", "p7-robotics", "p8-heat", "p8-fx",
     "not-polled", "no-animation", "fairing-no-context", "auto-deploy", "no-control",
+    "no-press",
 )
 # stateProof.actionResult and the two ghost routes' outcomes (design D.2, D.5).
 ACTION_RESULTS: Tuple[str, ...] = ("invoked", "missing", "threw", "refused")
@@ -977,9 +978,9 @@ def burst_colour_level(chroma_distance: Optional[float], hue_l1: Optional[float]
 # Families (H.1 table order); the motion= words; the last two families are reading-only.
 MOTION_FAMILIES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "parachute", "robotics", "control-surface", "module-pose", "light", "cabin-light",
+    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy", "module-pose", "light", "cabin-light",
 )
-MOTION_ARG_WORDS: Tuple[str, ...] = MOTION_FAMILIES[:11]
+MOTION_ARG_WORDS: Tuple[str, ...] = MOTION_FAMILIES[:12]
 MOTION_ARG_LIGHT = "light"
 MOTION_ARG_KNOWN_WORDS: Tuple[str, ...] = MOTION_ARG_WORDS + (MOTION_ARG_LIGHT,)
 MOTION_ARG_ALL = "all"
@@ -1001,7 +1002,7 @@ MOTION_EXCLUSION_REASONS: Tuple[str, ...] = (
     "motion-physics", "light-fade", "synthesized-from-trajectory", "loop-phase", "ground-scan",
     "rotor-spin-not-primed", "not-polled",
     "ground-deploy", "no-pose", "fairing-bay", "bay-deploy-not-animated", "no-animation", "auto-deploy",
-    "no-control",
+    "no-control", "no-press",
 )
 MOTION_COUNTS_LITERAL = "motion cases:"
 

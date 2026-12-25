@@ -91,6 +91,10 @@ namespace Parsek.TestCommands
         internal PartTrackingSets Sets;
         internal readonly PartParityPollSink Sink = new PartParityPollSink();
         internal readonly PollScratch Scratch = new PollScratch();
+
+        /// <summary>The case vessel's modules of <see cref="ModPartModuleTable"/>, as a recorder
+        /// caches them; null when it has none.</summary>
+        internal List<ModPartModuleEntry> ModPartModules;
         internal readonly List<Transform> JettisonTransforms = new List<Transform>();
         internal string SignatureBefore;
 
@@ -118,6 +122,11 @@ namespace Parsek.TestCommands
         internal string EndpointValue;
         internal bool StillTracking;
         internal Transform RealPivot;
+
+        /// <summary>The real part's transforms at the press of a deployable case, and whether the
+        /// reached state holds any other than the tracker's pivot off them (null when not read).</summary>
+        internal Dictionary<Transform, Vector3[]> RealRest;
+        internal bool? RealPoseMoved;
         internal Transform AirbrakeSurface;
         internal readonly List<KeyValuePair<float, Quaternion>> Samples = new List<KeyValuePair<float, Quaternion>>();
 
@@ -216,6 +225,9 @@ namespace Parsek.TestCommands
         /// <summary>The electric charge a light case's part carries (design D.3 step 1).</summary>
         internal const double LightChargeAmount = 50.0;
 
+        /// <summary>A servo case's: HabTech2's mobile transporter draws 11 a second.</summary>
+        internal const double ServoChargeAmount = 1000.0;
+
         // =====================================================================================
         // the state part (D.1 inputs)
         // =====================================================================================
@@ -251,7 +263,18 @@ namespace Parsek.TestCommands
                 if (m is ModuleAnimateGeneric mag && !string.IsNullOrEmpty(mag.animationName))
                     module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, mag.animationName) == false;
                 module.Live = m;
+                // HabTech2's array and radiator joints: a lock that opens with nothing to see.
+                if (m is ModuleDeployablePart dp && !string.IsNullOrEmpty(dp.animationName))
+                    module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, dp.animationName) == false;
                 sp.Modules.Add(module);
+            }
+            foreach (ModPartModuleEntry e in ModPartModulePoll.DeployModules(prefab) ?? new List<ModPartModuleEntry>())
+            {
+                sp.Modules[e.moduleIndex].ModDeployRow = e.row;
+                sp.Modules[e.moduleIndex].ModDeployClip = e.deployClip;
+                sp.Modules[e.moduleIndex].ClipMovesNoTransform =
+                    !string.IsNullOrEmpty(e.deployClip) && GhostVisualBuilder.ClipMovesTransforms(prefab, e.deployClip) == false;
+                sp.Modules[e.moduleIndex].ModDeployNode = NodeThatShowsClip(prefab, configs, e.deployClip);
             }
             if (prefab.attachNodes != null)
                 foreach (AttachNode n in prefab.attachNodes)
@@ -262,6 +285,30 @@ namespace Parsek.TestCommands
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
             sp.HasTransform = name => !string.IsNullOrEmpty(name) && prefab.FindModelTransform(name) != null;
             return sp;
+        }
+
+        /// <summary><see cref="PartParityStateModule.ModDeployNode"/>: every animation of the clip stands
+        /// inside the details of a <c>USModuleGreeble</c> that checks its bottom node.</summary>
+        private static string NodeThatShowsClip(Part prefab, ConfigNode[] modules, string clip)
+        {
+            if (string.IsNullOrEmpty(clip)) return null;
+            foreach (ConfigNode module in modules)
+            {
+                if (module.GetValue("name") != GhostMeshSwitches.UsGreeble) continue;
+                string node = GhostMeshSwitches.CheckedBottomNode(module);
+                string details = module.GetValue("GreebleTransform");
+                if (node == null || string.IsNullOrEmpty(details) || prefab.FindAttachNode(node) == null) continue;
+                int inside = 0, outside = 0;
+                foreach (Animation a in prefab.GetComponentsInChildren<Animation>(true))
+                {
+                    if (a == null || a.GetClip(clip) == null) continue;
+                    Transform t = a.transform;
+                    while (t != null && t != prefab.transform && t.name != details) t = t.parent;
+                    if (t != null && t.name == details) inside++; else outside++;
+                }
+                if (inside > 0 && outside == 0) return node;
+            }
+            return null;
         }
 
         /// <summary>The prefab carries a sun tracker: the ghost's own rule
@@ -335,7 +382,8 @@ namespace Parsek.TestCommands
             var parts = new List<ConfigNode>();
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero,
                 attachments.Count > 0 ? attachments : null, wc.RealVariant, null);
-            if (light) AddCharge(subject);
+            // A mod's scanner or scoop may switch itself off without power, as a light does.
+            if (light || run.Option.Family == PartParityStateRules.FamilyModDeploy) AddCharge(subject);
             PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             AuthorStowedPose(subject, info, run.Option);
             parts.Add(subject);
@@ -422,12 +470,12 @@ namespace Parsek.TestCommands
                 ParsekLog.Verbose(Tag, $"authored stowed pose {info.name}: {d}");
         }
 
-        internal static void AddCharge(ConfigNode part)
+        internal static void AddCharge(ConfigNode part, double amount = LightChargeAmount)
         {
             ConfigNode r = part.AddNode("RESOURCE");
             r.AddValue("name", "ElectricCharge");
-            r.AddValue("amount", LightChargeAmount.ToString("R", Ic));
-            r.AddValue("maxAmount", LightChargeAmount.ToString("R", Ic));
+            r.AddValue("amount", amount.ToString("R", Ic));
+            r.AddValue("maxAmount", amount.ToString("R", Ic));
             r.AddValue("flowState", "True");
             r.AddValue("isTweakable", "True");
             r.AddValue("hideFlow", "False");
@@ -535,6 +583,7 @@ namespace Parsek.TestCommands
                     $"{(run.SeparatePart != null ? "'" + run.SeparatePart.partInfo?.name + "' pid=" + run.SeparatePart.persistentId.ToString(Ic) : "<not found>")} " +
                     $"node={run.SeparateNode}");
             }
+            run.ModPartModules = ModPartModulePoll.Cache(v, Tag);
             run.SignatureBefore = Signature(part, run.Option);
             run.ReachedBeforePress = run.Option.Action != null
                 && PartParityStateRules.StateReached(run.Option, Observe(part, run.Option, out _, out _));
@@ -547,6 +596,17 @@ namespace Parsek.TestCommands
             {
                 AnimationState deploy = DeployClipState(part.Modules[run.Option.ModuleIndex] as ModuleAnimationGroup);
                 if (deploy != null && deploy.length > 0f) { clip = deploy.length; speed = 1.0; }
+            }
+            if (run.Option.Family == PartParityStateRules.FamilyModDeploy)
+            {
+                ModPartModuleEntry mod = FindModDeploy(part, run.Option);
+                AnimationState deploy = ModDeployClipState(part, mod);
+                if (deploy != null && deploy.length > 0f)
+                {
+                    clip = deploy.length;
+                    speed = mod.row.speedField != null
+                        && ModPartMember.TryReadFloat(mod.module, mod.row.speedField, out float s) && s != 0f ? s : 1.0;
+                }
             }
             // A gear or leg plays its clip at its own duration factor (decompiled
             // ModuleWheelDeployment st_deploying: speed = extendDurationFactor, 0.5 on the stock
@@ -629,6 +689,8 @@ namespace Parsek.TestCommands
                 ParsekLog.Warn(Tag, $"case {wc.CaseId}: {wc.Detail}; not pressed");
                 return;
             }
+            AnimateUnseen(wc, part);
+            if (run.Option.Family == PartParityStateRules.FamilyDeployable) run.RealRest = LocalPoses(part);
             run.Pressed = true;
             string result = PartParityStateRules.ActionInvoked;
             string detail = null;
@@ -664,10 +726,58 @@ namespace Parsek.TestCommands
             if (run.SunTracker)
             {
                 ModuleDeployablePart dep = null;
-                foreach (PartModule pm in part.Modules)
+                // The pressed panel's own pivot on a part with several; the part's first one otherwise.
+                int own = run.Option.ModuleIndex;
+                if (own >= 0 && own < part.Modules.Count && part.Modules[own] is ModuleDeployablePart pressed
+                    && pressed.isTracking && pressed.panelRotationTransform != null) dep = pressed;
+                else foreach (PartModule pm in part.Modules)
                     if (pm is ModuleDeployablePart dp && dp.isTracking && dp.panelRotationTransform != null) { dep = dp; break; }
                 run.RealPivot = dep != null ? dep.panelRotationTransform : null;
             }
+        }
+
+        /// <summary>
+        /// Lets the part's clips run while no camera shows it: Universal Storage's USAnimateGeneric
+        /// sets its animations to BasedOnRenderers, and Unity then holds a clip still while the part
+        /// is out of view, where a case vessel beside the camera's host stands.
+        /// </summary>
+        private static void AnimateUnseen(WaveCase wc, Part part)
+        {
+            int changed = 0;
+            foreach (Animation an in part.GetComponentsInChildren<Animation>(true))
+            {
+                if (an == null || an.cullingType == AnimationCullingType.AlwaysAnimate) continue;
+                an.cullingType = AnimationCullingType.AlwaysAnimate;
+                changed++;
+            }
+            if (changed > 0)
+                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: {changed.ToString(Ic)} animation(s) that stop out of view set to always run");
+        }
+
+        private static Dictionary<Transform, Vector3[]> LocalPoses(Part part)
+        {
+            var poses = new Dictionary<Transform, Vector3[]>();
+            foreach (Transform t in part.FindModelComponents<Transform>())
+                if (t != null && !poses.ContainsKey(t))
+                    poses[t] = new[] { t.localPosition, t.localRotation * Vector3.forward, t.localRotation * Vector3.up, t.localScale };
+            return poses;
+        }
+
+        /// <summary>Whether anything on the real part but the tracker's own pivot stands off its
+        /// pose at the press: a tracker's lock clip (HabTech2's SARJ_unlock) moves nothing.</summary>
+        private static bool? ReadRealPoseMoved(PartParityStateRun run)
+        {
+            if (run.RealRest == null || run.RealPivot == null) return null;
+            foreach (KeyValuePair<Transform, Vector3[]> kv in run.RealRest)
+            {
+                Transform t = kv.Key;
+                if (t == null || t == run.RealPivot) continue;
+                if (PartParityStateRules.PoseMoved(kv.Value[0], t.localPosition)
+                    || PartParityStateRules.PoseMoved(kv.Value[1], t.localRotation * Vector3.forward)
+                    || PartParityStateRules.PoseMoved(kv.Value[2], t.localRotation * Vector3.up)
+                    || PartParityStateRules.PoseMoved(kv.Value[3], t.localScale)) return true;
+            }
+            return false;
         }
 
         /// <summary>The option's action on each of its modules: the KSPAction (Activate) or
@@ -942,7 +1052,7 @@ namespace Parsek.TestCommands
             PartStatePoller.PollParachutes(v, s.parachuteStates, ut, sink);
             PartStatePoller.PollRealChuteCanopies(v, s.realChuteCanopyStates, ut, sink);
             PartStatePoller.PollJettisons(v, s.jettisonedShrouds, x.JettisonNameRaw, x.JettisonNameParsed, ut, sink);
-            PartStatePoller.PollDeployables(v, s.brokenDeployables, s.extendedDeployables, ut, sink);
+            PartStatePoller.PollDeployables(v, s.brokenDeployables, s.extendedDeployables, ut, sink, run.ModPartModules);
             PartStatePoller.PollLights(v, s.lightsOn, s.blinkingLights, s.lightBlinkRates, x.LightBuffer, ut, sink);
             PartStatePoller.PollGear(v, s.deployedGear, ut, sink);
             PartStatePoller.PollCargoBays(v, s.openCargoBays, x.CargoDeployIndexIssues, x.CargoAnimationIssues,
@@ -953,9 +1063,11 @@ namespace Parsek.TestCommands
             PartStatePoller.PollControlSurfaces(v, s.deployedControlSurfaceModules, x.ControlSurfaceMisses, ut, sink);
             PartStatePoller.PollRobotArmScanners(v, s.deployedRobotArmScannerModules, x.RobotArmMisses, ut, sink);
             PartStatePoller.PollAnimateHeat(v, s.animateHeatLevels, x.AnimateHeatMisses, ut, sink);
-            PartStatePoller.PollAnimateGeneric(v, s.deployedAnimateGenericModules, x.AnimateGenericMisses, ut, sink);
+            PartStatePoller.PollAnimateGeneric(v, s.deployedAnimateGenericModules, x.AnimateGenericMisses, ut, sink,
+                run.ModPartModules);
+            ModPartModulePoll.Poll(v, run.ModPartModules, ModPartStateSets.From(s), ut, sink);
             PartStatePoller.PollFairings(v, s.deployedFairings, x.FairingReadFailures, ut, sink);
-            PartParityPoseDriver.Poll(v, run, ut);
+            PartParityPoseDriver.Follow(run, ut);
         }
 
         /// <summary>The stock values the family's done signal reads (D.1), plus the field and
@@ -977,7 +1089,7 @@ namespace Parsek.TestCommands
             switch (opt.Family)
             {
                 case PartParityStateRules.FamilyDeployable:
-                    var dep = part.FindModuleImplementing<ModuleDeployablePart>();
+                    var dep = m as ModuleDeployablePart;
                     o.DeployState = dep != null ? dep.deployState.ToString() : null;
                     field = "deployState"; value = o.DeployState;
                     break;
@@ -997,6 +1109,15 @@ namespace Parsek.TestCommands
                         o.DeployClipDone = DeployClipDone(m as ModuleAnimationGroup);
                         if (o.DeployClipDone == false) value += "+clip-playing";
                     }
+                    break;
+                case PartParityStateRules.FamilyModDeploy:
+                    ModPartModuleEntry mod = FindModDeploy(part, opt);
+                    ModPartStateRead read = mod != null ? mod.ReadState() : ModPartStateRead.Unreadable;
+                    o.ClassifierDeployed = read == ModPartStateRead.On ? true
+                        : read == ModPartStateRead.Off ? false : (bool?)null;
+                    o.DeployClipDone = ModDeployClipDone(part, mod);
+                    field = mod?.row.stateField ?? "state";
+                    value = read.ToString() + (o.DeployClipDone == false ? "+clip-playing" : string.Empty);
                     break;
                 case PartParityStateRules.FamilyCargoBay:
                     var cargo = part.FindModuleImplementing<ModuleCargoBay>();
@@ -1071,6 +1192,38 @@ namespace Parsek.TestCommands
         {
             if (ag == null || string.IsNullOrEmpty(ag.deployAnimationName) || ag.DeployAnimation == null) return null;
             return ag.DeployAnimation[ag.deployAnimationName];
+        }
+
+        /// <summary>The entry of the case's own mod module, read as the recorders read it; null when
+        /// the live part has none at that index.</summary>
+        private static ModPartModuleEntry FindModDeploy(Part part, PartParityStateOption opt)
+            => ModPartModulePoll.DeployModules(part)?.Find(e => e.moduleIndex == opt.ModuleIndex);
+
+        internal static string ModDeployClipName(Part part, int moduleIndex)
+            => ModPartModulePoll.DeployModules(part)?.Find(e => e.moduleIndex == moduleIndex)?.deployClip;
+
+        private static AnimationState ModDeployClipState(Part part, ModPartModuleEntry e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.deployClip)) return null;
+            // A part with several shapes has the clip on each, and the mod plays it on the shown ones only.
+            AnimationState hidden = null;
+            foreach (Animation an in part.FindModelAnimators(e.deployClip))
+            {
+                if (an == null || an[e.deployClip] == null) continue;
+                if (an.gameObject.activeInHierarchy) return an[e.deployClip];
+                hidden = hidden ?? an[e.deployClip];
+            }
+            return hidden;
+        }
+
+        /// <summary>A mod module's deploy clip stands at the row's deployed end: not playing, or
+        /// playing on past it. Null when the model has no such clip.</summary>
+        private static bool? ModDeployClipDone(Part part, ModPartModuleEntry e)
+        {
+            AnimationState st = ModDeployClipState(part, e);
+            if (st == null) return null;
+            if (!st.enabled || st.speed == 0f) return true;
+            return e.row.deployedTime >= 0.5f ? st.normalizedTime >= 0.999f : st.normalizedTime <= 0.001f;
         }
 
         private static bool? Classify(string family, PartModule m)
@@ -1278,8 +1431,8 @@ namespace Parsek.TestCommands
             List<double> primes = PartParityStateWave.StartRoutePrimeUTs(t1, run.SunTracker);
             GhostCoOrbitalRig.ApplySeedPrefix(g, primes[0]);
             run.StartFirstFrameAtTarget = OutcomeOf(run, g.State, subjectPid) == PartParityStateRules.GhostApplied;
-            Transform pivot = GhostPivot(g.State, subjectPid);
-            if (pivot != null) run.SunStartFirstFrameDeg = PivotAngle(g.State, subjectPid, pivot.localRotation);
+            Transform pivot = GhostPivot(g.State, subjectPid, run.Option.ModuleIndex);
+            if (pivot != null) run.SunStartFirstFrameDeg = PivotAngle(g.State, subjectPid, run.Option.ModuleIndex, pivot.localRotation);
             for (int i = 1; i < primes.Count; i++) GhostCoOrbitalRig.ApplySeedPrefix(g, primes[i]);
             run.GhostStart = OutcomeOf(run, g.State, subjectPid);
             SplitGhost(g, run.FillerPids, run.StartShown, run.GhostHidden);
@@ -1322,11 +1475,11 @@ namespace Parsek.TestCommands
         {
             if (!run.SunTracker || run.StowedGhost == null) return;
             uint pid = part.persistentId;
-            SunTrackingGhostInfo neutral = SunInfo(run.StowedGhost.State, pid);
+            SunTrackingGhostInfo neutral = SunInfo(run.StowedGhost.State, pid, run.Option.ModuleIndex);
             if (neutral == null || neutral.pivotTransform == null) return;
             Transform realPivot = run.RealPivot ?? part.FindModelTransform(neutral.pivotTransform.name);
             if (realPivot != null) run.SunTargetDeg = Quaternion.Angle(neutral.neutralRotation, realPivot.localRotation);
-            Transform evPivot = wc.Ghost != null ? GhostPivot(wc.Ghost.State, pid) : null;
+            Transform evPivot = wc.Ghost != null ? GhostPivot(wc.Ghost.State, pid, run.Option.ModuleIndex) : null;
             if (evPivot != null) run.SunEventDeg = Quaternion.Angle(neutral.neutralRotation, evPivot.localRotation);
             ParsekLog.Verbose(Tag, $"case {wc.CaseId}: sun tracker targetDeg={Fmt(run.SunTargetDeg)} eventDeg={Fmt(run.SunEventDeg)} " +
                 $"startFirstFrameDeg={Fmt(run.SunStartFirstFrameDeg)}");
@@ -1334,21 +1487,29 @@ namespace Parsek.TestCommands
 
         private static string Fmt(double? d) => d.HasValue ? d.Value.ToString("0.0", Ic) : "-";
 
-        private static double? PivotAngle(GhostPlaybackState state, uint pid, Quaternion local)
+        private static double? PivotAngle(GhostPlaybackState state, uint pid, int moduleIndex, Quaternion local)
         {
-            SunTrackingGhostInfo s = SunInfo(state, pid);
+            SunTrackingGhostInfo s = SunInfo(state, pid, moduleIndex);
             return s != null ? (double?)Quaternion.Angle(s.neutralRotation, local) : null;
         }
 
-        private static SunTrackingGhostInfo SunInfo(GhostPlaybackState state, uint pid)
+        /// <summary>The tracker of the pressed module, else the part's first one.</summary>
+        private static SunTrackingGhostInfo SunInfo(GhostPlaybackState state, uint pid, int moduleIndex)
         {
             List<SunTrackingGhostInfo> list = state?.synthesizedMotionInfos?.sunTrackers;
             if (list == null) return null;
-            foreach (var s in list) if (s != null && s.partPersistentId == pid) return s;
-            return null;
+            SunTrackingGhostInfo first = null;
+            foreach (var s in list)
+            {
+                if (s == null || s.partPersistentId != pid) continue;
+                if (s.moduleIndex == moduleIndex) return s;
+                if (first == null) first = s;
+            }
+            return first;
         }
 
-        private static Transform GhostPivot(GhostPlaybackState state, uint pid) => SunInfo(state, pid)?.pivotTransform;
+        private static Transform GhostPivot(GhostPlaybackState state, uint pid, int moduleIndex)
+            => SunInfo(state, pid, moduleIndex)?.pivotTransform;
 
         internal static string NewRecId() => "pp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
@@ -1391,12 +1552,16 @@ namespace Parsek.TestCommands
         private const int MaxCanopiesRead = 16;
 
         private static string OutcomeOf(PartParityStateRun run, GhostPlaybackState state, uint pid)
-            => run.GhostOutcomeOverride != null ? run.GhostOutcomeOverride(state, pid) : GhostOutcome(run.Option, state, pid);
+        {
+            if (run.GhostOutcomeOverride != null) return run.GhostOutcomeOverride(state, pid);
+            PartParityGhostStateInput g = ReadGhostInput(run.Option, state, pid);
+            if (!run.RealPoseMoved.HasValue) run.RealPoseMoved = ReadRealPoseMoved(run);
+            g.PoseSampled = PartParityStateRules.DeployablePoseShown(run.Option, g.PoseSampled, run.RealPoseMoved,
+                GhostPivot(state, pid, run.Option.ModuleIndex) != null);
+            return PartParityStateRules.GhostStateReached(run.Option, g);
+        }
 
         /// <summary>The ghost's own playback state for the case's family, read-only (D.5).</summary>
-        internal static string GhostOutcome(PartParityStateOption opt, GhostPlaybackState state, uint pid)
-            => PartParityStateRules.GhostStateReached(opt, ReadGhostInput(opt, state, pid));
-
         internal static PartParityGhostStateInput ReadGhostInput(PartParityStateOption opt, GhostPlaybackState state, uint pid)
         {
             var g = new PartParityGhostStateInput();

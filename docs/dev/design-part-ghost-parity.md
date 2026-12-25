@@ -1238,6 +1238,7 @@ that moves a transform by code; no row of the table below, D.13 has its own).
 | Family | Predicate (the poller's own) | State word | Stock action pressed | Done signal (the stock field the recorder classifies) | Recorder event (poller) | Stock / modded cases |
 | --- | --- | --- | --- | --- | --- | --- |
 | Deployable panel, antenna, radiator | `FindModuleImplementing<ModuleDeployablePart>` and `DeployableHasNoPoseAnimation` false (`PollDeployables`) | `deployed` | KSPEvent `Extend` | `deployState == EXTENDED`; sun trackers also settle (D.3) | `DeployableExtended` | 19 / 22 |
+| Each further deployable of the part (solar trusses) | every later `ModuleDeployablePart` with a clip of its own (`PartStateSeeder.IsFurtherDeployable`) | `deployed-m<index>` | KSPEvent `Extend` of that module | as above, for that module | `DeployableExtended` midx | none / the HabTech2 trusses, 5 Bluedog parts |
 | Landing gear, legs, deploying wheels | `as ModuleWheels.ModuleWheelDeployment`, first per part (`PollGear`) | `deployed` | KSPEvent `EventToggle` (when retracted) | `FlightRecorder.ClassifyGearState(stateString)` deployed | `GearDeployed` | 8 / 9 |
 | Ladder | `moduleName == "RetractableLadder"`, first per part (`PollLadders`) | `deployed` | KSPEvent `Extend` | `TryClassifyRetractableLadderState` deployed | `DeployableExtended` midx | 2 / 2 |
 | Animation group, in-orbit parts | `moduleName == "ModuleAnimationGroup"`, every module (`PollAnimationGroups`), not on a `ModuleGroundPart` part, not `autoDeploy` | `deployed` | KSPEvent `DeployModule` | `TryClassifyAnimationGroupState` deployed AND the module's own deploy clip finished (D.3) | `DeployableExtended` midx | 4 / 4 |
@@ -1249,6 +1250,13 @@ that moves a transform by code; no row of the table below, D.13 has its own).
 | Parachute | `FindModuleImplementing<ModuleParachute>` (`PollParachutes`) | `semi`, `full`, context `air` | KSPEvent `Deploy` in the air, then the in-flight `deployAltitude` tweak for `full` (D.4) | `deploymentState` SEMIDEPLOYED / DEPLOYED (`ClassifyParachuteState`) and the deploy animation finished | `ParachuteSemiDeployed`, then `ParachuteDeployed` | 10 / 10 |
 | Engine shroud and other jettisons | every `as ModuleJettison` module (`PollJettisons`), one case set per part | `jettisoned`, context by node rule (D.3) | KSPEvent `Jettison` on every jettison module of the part | `isJettisoned` on every module | `ShroudJettisoned` | 37 / 60 parts, 66 / 108 cases |
 | Procedural fairing | `FindModuleImplementing<ModuleProceduralFairing>` (`PollFairings`) | FGV's states (`stowed` = intact, `deployed`, `separated`) in the four FGV fairing contexts | KSPEvent `DeployFairing`; FGV's own separation | `GetScalar >= 0.5`; the separated part off the vessel | `FairingJettisoned` | 9 / 9 (S8) |
+
+The thirteenth family, `mod-deploy` (2026-12-24, todo NERTEA-PARTS-2), covers the mods' own deploying
+modules: every Deploy row of `ModPartModuleTable` that names its button in `pressEvent`. The state is
+`deployed`, the press that KSPEvent with electric charge authored, the done signal the row's own state
+reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the events come from
+`ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. Neither
+committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
 (`StockMinimal_EnumeratesTheD1Counts`, `ModdedCompat_EnumeratesTheD1Counts`) over committed
@@ -1354,7 +1362,10 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
   cargo bay's own deploy module (no part of either install since todo THRUST-REVERSER-NOT-RECORDED,
   which made the two thrust reversers cases).
 - `no-pose` and `no-control` of `module-pose`: D.13.
-- `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`.
+- `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`, or a
+  `mod-deploy` module that names no clip.
+- `no-press`: a mod's deploying module whose table row names no `pressEvent` yet; the in-game cells of
+  its mod check it instead.
 - `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
   the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
   the mod's SystemHeat patch is active.
@@ -6679,6 +6690,7 @@ presses and done signals (D.1, `PartParityStateRules`), plus the two P6 left to 
 | `parachute` (air, D.4) | `motion-semi`, `motion-full` | 10 / 10 | progress from the canopy transform's scale; a rigged canopy (ReStock: the ghost's parachute info carries animated canopy bones, the canopy root never scales) from those bones in full pose, paired by path; `realClock` stays the canopy root's mean scale; pictures report-only (canopy aim, D.4) |
 | `robotics` (NEW; P6 `p7-robotics`: `BaseServo` hinges, rotation servos, pistons) | `motion-swept` | 13 / 13 (4 rotation servos, 5 hinges, 4 pistons; the 22 `BaseServo` parts less 9 rotors) | target swept (H.2); the servo modules by the robotic poll's exact names (`FlightRecorder.IsRoboticModuleName` less the rotor); rotors excluded (`rotor-spin-not-primed`, below), any other `BaseServo` `not-polled` |
 | `control-surface` (NEW; P6 `cs-deploy-sign`) | `motion-deployed`, context `radial` | 24 / 24 | every module named exactly `ModuleControlSurface` (PollControlSurfaces); the subject on a hidden filler's radial node pins the deflection sign (D.1); its end state has no P6 case, so P7 judges its last frame too |
+| `mod-deploy` (2026-12-24, D.1) | `motion-deployed` | 0 / 0 (modded-nertea only) | T reads the module's own deploy clip, never a loop that turns beside it; a clip that moves no transform is `no-pose` |
 | `module-pose` (D.13, 2026-12-24) | `motion-deployed` | 0 / 0; 7 on `modded-planes` for Firespitter | a mod module that moves a transform by code (kind `pose`): progress from the moved transform, T from the replay's own rate, the wing's real rate follows the frame rate |
 
 Counted by M1 over the committed part lists `Source/Parsek.Tests/Fixtures/PartParity/motion-parts-
@@ -6691,7 +6703,8 @@ scanner switches its screen colour only) is `no-pose` too: the live builder samp
 the prefab's model (`GhostVisualBuilder.ClipMovesTransforms`, the rest-state sample the ghost
 builder reads) into `PartParityStateModule.ClipMovesNoTransform`, which the pure enumeration reads
 (todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS; the committed part lists carry no such field, so
-their counts are unchanged). Its colour is judged by the still deployed state.
+their counts are unchanged). Its colour is judged by the still deployed state. A stock deployable whose
+clip moves nothing (the joint locks of HabTech2's ISS trusses) is `no-pose` the same way.
 
 Not in P7, each a manifest exclusion with its reason (never silently dropped). An exclusion names
 a MOTION, not a part: `synthesized-from-trajectory` and `loop-phase` also stand beside a case of the

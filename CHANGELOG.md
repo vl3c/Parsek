@@ -204,10 +204,14 @@ Not released yet.
   either side of the ship; B9 Aerospace's tilting engines too. (FIRESPITTER-WINGS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
+  lights, and SpaceDust's scoops and telescopes open and close. (NERTEA-PARTS-2)
 - **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
+- **Universal Storage's bays, instruments and decouplers and Planetside's wind turbines move,**
+  and each Universal Storage part has the height and look you picked. (STATION-PACKS)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
   a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek

@@ -296,6 +296,52 @@ Known gaps. A leg moved during the recording keeps the length it started with, a
 
 **Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (8, FLIGHT, each skips without its mod) pass on the `modded-parts` install (lane PP-23, run `2026-12-22_0426`). Lanes PP-20 to PP-25 compare every part of the packs stowed and deployed with the real one, all green 2026-12-22; the end poses are compared, the motion between them is not.
 
+## Far Future Technologies and SpaceDust (with Kerbal Atomics, Cryogenic Engines, Cryo Tanks) - engines in pulses, bells, lamps
+
+Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Future Technologies 1.4.2 and SpaceDust 0.5.5. Kerbal Atomics, Cryogenic Engines and Cryo Tanks bring no module of their own that Parsek does not cover: their plumes are Waterfall's, their folding nozzles are Deployable Engines', their tank looks are B9PartSwitch's.
+
+| Mod module | On the ghost | Code |
+|---|---|---|
+| `ModulePulseEngineAnimator` (6 engines) | Each pulse runs the mod's clip, light, lasers and Waterfall plumes, stretched and spaced by the recorded throttle; the lasers of a sequence take turns. When the engine goes out everything is dark at once and the clip runs on to its end. | `GhostPulseEngines.cs`, `GhostPlaybackLogic.PulseEngines.cs`, `GhostVisualBuilder.PulseEngines.cs` |
+| `ModuleColorAnimator` | One named by an `FXModuleThrottleEffects` is a bell glow that moves to the throttle at the mod's own rate (`NozzleGlowInfo.rampsToLevel`; a stock colour changer runs to one end or the other). One a pulse engine names follows the pulses. The rest stand at their rest colour. | `GhostVisualBuilder.ColorAnimators.cs` |
+| `ModuleAntimatterTank` (7 tanks; the ring tank has no lamps) | Green lamp while the tank holds fuel and its containment is on, else the red one. | same |
+| `FusionReactor`, `ModuleFusionEngine` | Recorded as a light. Green lamp while it runs; else red, with one blue lamp more a step of its charge; the lamp of its fuel mode in that mode's colour. | `AppendFusionReactorLamps`, two `ModPartModuleTable` rows |
+| `ModuleSpaceDustHarvester`, `...Scanner`, `...Telescope` | Recorded as deploys; the harvester's fan turns while it works and stops where it stands. | three `ModPartModuleTable` rows |
+
+- **Waterfall's `custom` controllers.** The plumes of the pulsed engines hang on controllers Waterfall leaves to other modules. The plume reader draws them only when a pulse engine of the part names them (`WaterfallPlumeInput.Pushed`); any other custom controller still leaves its effect out.
+- **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPlaybackLogic.PulseSteadyShare`), as every steady flame does under warp.
+
+Known gaps, all small:
+
+- The ghost's pulses start at the recorded ignition, or where the ghost comes into view, so a replay is not flash for flash the flight.
+- The Orion's five explosion puffs, which it leaves behind in space, are not drawn; its flash, cloud and glow are. Its flash sits at the mod's full distance, also near the ground.
+- The lamps of an antimatter tank, and the charge and mode lamps of a reactor, are those of the last saved look of the ship: a tank that runs empty in the recording keeps its green lamp. The alert lamp, which blinks before a tank blows up, is not shown.
+- The charge of a `ModuleChargeableEngine` shows nothing: the mod itself does not light it.
+- Not Parsek's: the bell of the microfission engine never heats, in the game or on the replay (its colour animator names a shader colour the model's material lacks), and the pulse clip of the laser fusion engine holds one pose.
+- Not Parsek's: the thin steering rods of Kerbal Atomics' smallest engine (`ntr-sc-0625-1`) stand along the part's axis, the one direction in which stock's look-at leaves the turn about the rod open. The shine on them can sit on another side than on the ship.
+- SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
+
+## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)
+
+Todo STATION-PACKS. Read from the configs and the decompiled plugins of HabTech2 1.1.0, Planetside Exploration Technologies 1.0.2, Shuttle Orbiter Construction Kit 1.1.8 and Universal Storage 2 4.0.4. The shuttle kit has no plugin and only stock modules. HabTech2's large solar trusses and triple radiator carry three to six stock deployables each, every one recorded by its module index (SECOND-DEPLOYABLE-NOT-RECORDED).
+
+| Mod module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModulePETTurbine` (Planetside's wind turbines) | deployed, broken, and a rotor that turns while the real one's speed is above 0.01 | the unfolding clip and a turning rotor, no top once broken; the head faces the way it was saved (`PoseWindTurbineHead`) |
+| `USAnimateGeneric` (Universal Storage 2's doors) | one clip per door, each to the opening limit set on the part | the clip on every shape the part shows (`everyAnimation`) |
+| `USSimpleScience`, `USAdvancedScience` (its instruments) | deployed; the advanced one also a clip per sample taken | the instrument's clip and the sample clips |
+| `USDecouple` | open from the moment its clip runs (the mod's own flag follows after a wait) | the clip of the opening covers |
+| `USMeshSwitch`, `USSolarSwitch`, `USModuleGreeble`, the details of `USAdvancedScience` | nothing | the saved shape, solar cells and details; a detail that checks its bottom node shows while something hangs on it (`GhostMeshSwitches`) |
+| `ModuleHabTechSolarPanel` (four HabTech2 parts) | nothing | the mounts of the roll-out array, only while the array is stored in that slot (`GhostMeshSwitches`) |
+
+Known gaps:
+
+- The wind's strength is not recorded: a rotor turns at one rate, and the head does not follow a turn of the wind.
+- HabTech2's roll-out solar array stays rolled up. The mod adds its panel module while the game runs, so neither the part's config nor its prefab has it.
+- A sample that was returned or thrown away stays drawn on its instrument.
+- Universal Storage 2's two micro satellites have a stock antenna, which owns the part's deploy events, so their doors and instruments are not recorded beside it.
+- One of a part's further solar panels that breaks is not recorded as broken.
+
 ## DMagic Orbital Science - science parts that move on the mod's own modules
 Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
 
@@ -315,7 +361,7 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 | `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
 | `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
 
-`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the first one's clips are recorded and shown (`ModPartModulePoll.HoldsPartClips`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the clips of the first one that has any are recorded and shown (`ModPartModulePoll.ClipHolder`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
 
 NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
 

@@ -294,8 +294,6 @@ namespace Parsek.TestCommands
     {
         internal PartModule Module;
 
-        /// <summary>The recorder's own entries of the case part, its pose rows only.</summary>
-        internal List<ModPartModuleEntry> Cached;
         internal Transform Moved;
         internal float PressedTarget = float.NaN;
 
@@ -369,8 +367,9 @@ namespace Parsek.TestCommands
         }
     }
 
-    /// <summary>The live half of the <c>module-pose</c> family: the authored rest, the press, the
-    /// recorder's own poll and the reads the state and motion drivers ask for.</summary>
+    /// <summary>The live half of the <c>module-pose</c> family: the authored rest, the press and the reads
+    /// the state and motion drivers ask for. Its events come from the recorder's poll in
+    /// <c>PartParityStateDriver</c>, like every mod module's.</summary>
     internal static class PartParityPoseDriver
     {
         private static string Tag => PartParitySweepRunner.Tag;
@@ -393,21 +392,21 @@ namespace Parsek.TestCommands
                 string.Join(" ", written.ToArray()));
         }
 
-        /// <summary>With the stowed inputs: the module, its moved transform, the recorder's entries, and
-        /// from here on the ticks of a module that needs the active vessel.</summary>
+        /// <summary>With the stowed inputs, once the recorder's entries are cached: the module, its moved
+        /// transform, and from here on the ticks of a module that needs the active vessel.</summary>
         internal static void Begin(WaveCase wc, Part part)
         {
             PartParityStateRun run = wc.State;
             PartParityPoseOption o = run.Option.Pose;
             var p = new PartParityPoseRun { Module = ModuleOf(part, run.Option) };
             run.Pose = p;
-            p.Cached = ModPartModulePoll.Cache(wc.Real, Tag)?.FindAll(
-                e => e.part == part && e.row.family == ModPartStateFamily.Pose);
             p.Moved = MovedTransform(part, p.Module, o);
             if (p.Module != null && o.Press.NeedsActiveVessel) p.Tick = PartParityActiveVesselTick.Attach(p.Module, wc.CaseId);
             ParsekLog.Verbose(Tag, $"case {wc.CaseId}: pose ordinal={o.Ordinal.ToString(CultureInfo.InvariantCulture)} " +
                 $"{run.Option.Module}.{o.Row.targetField} moves '{(p.Moved != null ? p.Moved.name : "<none>")}' left={(o.Left ? "true" : "false")} " +
-                $"target={PartParityPoseRules.F(o.Target)} recorderEntries={(p.Cached?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}");
+                $"target={PartParityPoseRules.F(o.Target)} recorderEntries=" +
+                (run.ModPartModules?.FindAll(e => e.part == part && e.row.family == ModPartStateFamily.Pose).Count ?? 0)
+                    .ToString(CultureInfo.InvariantCulture));
         }
 
         private static PartModule ModuleOf(Part part, PartParityStateOption option)
@@ -463,13 +462,10 @@ namespace Parsek.TestCommands
             }
         }
 
-        /// <summary>One frame after the press: the recorder's own poll into the case's sink, and the real
-        /// transform's place.</summary>
-        internal static void Poll(Vessel v, PartParityStateRun run, double ut)
+        /// <summary>Each frame after the press, beside the recorder's own poll: the real transform's place.</summary>
+        internal static void Follow(PartParityStateRun run, double ut)
         {
-            if (run.Pose == null) return;
-            ModPartModulePoll.Poll(v, run.Pose.Cached, ModPartStateSets.From(run.Sets), ut, run.Sink);
-            if (!run.Reached) Sample(run.Pose, ut);
+            if (run.Pose != null && !run.Reached) Sample(run.Pose, ut);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
