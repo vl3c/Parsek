@@ -37,7 +37,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "vant-ground-station").Refused("UndockedStartOrigin"),
             Row(Situations.GroundToStation, Loop, "ervo-ground-station-tilted").Meets(),
             Row(Situations.GroundToStation, Route, "ervo-ground-station-tilted").Refused("UndockedStartOrigin"),
-            Row(Situations.StationToStation, Loop, "zore-two-stations").Gap(S5Ground, Dock(36.8), Parts(676), Seen(1)),
+            Row(Situations.StationToStation, Loop, "zore-two-stations").Meets(),
             Row(Situations.StationToStation, Route, "zore-two-stations").Meets(),
             Row(Situations.StationToStation, Loop, "flake-two-stations").Meets(),
             Row(Situations.StationToStation, Route, "flake-two-stations").Meets(),
