@@ -6,6 +6,7 @@ id = "SGH-3-section-tail-hole"
 #
 # AUTHORED 2026-12-26 (todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE). First flight 2026-12-25_2213 red:
 # the made-up points carried a ground clearance of 0, so the ghost was drawn on the ground.
+# LIVE-PROVEN 2026-12-25_2224: PASS in 61 s, 77 frames, 32 in the holes, 0 hidden, 0.000 m off the path.
 #
 # HOST: `mun-landing-recorded-v4`, as SGH-1: it boots into FLIGHT on a landed ship. The probe is made up.
 #
@@ -19,12 +20,12 @@ id = "SGH-3-section-tail-hole"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 host reused, a made-up
 # recording; 2 to 5 no waits, dwells, burns or coasts; 6 retry "none"; 7 the tally is pinned whole (1 of 1);
-# 8 operator; 9 flight_efficiency.py owed after the first green flight.
+# 8 operator; 9 the whole run takes 61 s, KSP's start and quit included.
 # =====================================================================================
 tier = "operator"
 description = "The SectionTailHole in-game category on mun-landing-recorded-v4: a made-up probe's ghost stays drawn, on its path, where a section recorded beside its ship ends 0.04 s and 1 s after its last sample."
 instanceProfile = "stock-minimal"
-tags = ["SGH-3", "ghost-visual", "ingame-batch", "recorded-fixture"]
+tags = ["SGH-3", "ghost-visual", "ingame-batch", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded-v4"
