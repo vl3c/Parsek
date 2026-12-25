@@ -21375,7 +21375,7 @@ class RewatchSourceSyncTests(unittest.TestCase):
                  "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
                  "ghostmenu": "GhostMenu",
                  "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm",
-                 "part-menu-blocked": "PartMenuBlocked", "vkey": "VKey", "look": "Look", "mod-notice": "ModNotice",
+                 "part-menu-blocked": "PartMenuBlocked", "vkey": "VKey", "look": "Look", "cameratools": "CameraTools", "mod-notice": "ModNotice",
                  "science-notice": "ScienceNotice"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
@@ -22515,7 +22515,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
                     "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader",
-                    "IRConnectionSystem", "DockingFunctions", "Trajectories"}
+                    "IRConnectionSystem", "DockingFunctions", "Trajectories", "CameraTools"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 

@@ -22,6 +22,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~CAMERA-TOOLS-IN-WATCH~~: Camera Tools Continued films the watched ship in a Rewatch and a far watch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-sqcpa4`; owner request and decision; CAM-1 to CAM-3 green]
+
+Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools continued"; some players which make videos for youtube probably would benefit from it"; then picked "Rewatch and distant watch". Built (`design-far-watch.md` 7.10, `mod-compatibility-notes.md` "Camera Tools Continued"): the mod runs while the camera drone is the active vessel and stays off in a near watch. Chase and path cameras are put on the watched ship; a standing camera is held by the planet, because the mod cannot see the drone's shifts of the scene's origin. `CameraToolsWatchTests` cover the rules and the reading of the mod. Green: CAM-1 (a fly-by in orbit, the chase camera, V and End, the near watch), `2026-12-25_0132`. HUL-1 stays green with the change (`2026-12-25_0228`). CAM-3's first flight (`2026-12-25_0223`) showed a standing camera straying 21.6 m by float rounding over 340 km; its place is held as a double now. The second (`2026-12-25_0258`) showed 7.3 m in the frame where the warp ended; the mod's speed limit is now read from the ship's speed, not from a distance per time. Green with both: CAM-2 (a launch), `2026-12-25_0414`, and CAM-3 (a distant watch: a camera path, the chase camera in a warp, the next copy of a loop, the hand-back), `2026-12-25_0409`.
+
 ## LOOP-MATRIX-READS-ANOTHER-LANDING-MODE: the matrices of loops and routes are read in a landing mode the game never uses [FILED 2026-12-25, test tooling; found by OPM-3 `2026-12-25_0040`]
 
 - The game builds every loop and route with `ParsekSettings.LandingBodyAlignmentMode` (Loose). `LoopFlight` builds with the builder's own default (Tight), so rows of flights that LAND on a body they travel to are read with too little slack for its ground.
@@ -107,16 +111,24 @@ When referencing prior item numbers from source comments or plans, consult the r
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
   - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
   - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
-- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). Owed: a new flight of IR-18.
+- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 was red at the dock (fixed, LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). Owed: new flights of FFL-36 and IR-18.
 
 ---
 
-## LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING: a looped ship that brakes in the air of another planet and then docks there passes 1.1 km beside the station [FILED 2026-12-25 from FFL-36's first flight `2026-12-25_0259`, with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+## ~~LOOP-MOVED-FIRST-STATION-NOT-DRAWN: a loop between planets that starts at a station the player has moved since does not show the recorded station at the start~~ [FILED 2026-12-25 from the rule tests, with LOOP-STATIONS-OF-TWO-PLANETS; mission loops, small; FIXED 2026-12-25]
 
-- Seen on a made-up flight whose recording holds no station beside the ship. The timing is right and both edges are clean; the last stretch does not take the ship onto the live station: `dock reached ... ghostToStation=1096.65m recorded=n/a`, `handOverGap=n/a` on every frame, though the plan says `mode=LiveApproach` and has a hand-over.
-- The same kind of flight without the air braking (FFL-35, FFL-34) docks at 0.00 m.
-- Before LOOP-STATIONS-OF-TWO-PLANETS such a ship missed the station by up to 837 km.
-- Owed with the fix: FFL-36 again, its landing watched from the pad.
+- The launches and the ship were right, but the recorded station's own pieces stayed hidden as if the real one stood there, so the ship left an empty place.
+- Cause: `ApproachesBetweenPlanets` built the start station's plan as if every one is in its place. Fix: it takes what the launch's station was read as (`LaunchStation.AsRecorded`).
+
+---
+
+## ~~LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING: a looped ship that brakes in the air of another planet and then docks there passes 1.1 km beside the station~~ [FILED 2026-12-25 from FFL-36's first flight `2026-12-25_0259`, with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; FIXED 2026-12-25]
+
+- The timing was right and both edges clean, but the last stretch did not take the ship onto the live station (`dock reached ... ghostToStation=1096.65m recorded=n/a`); up to 6.3 km on later launches, and a ship that stays docked drifted off by hundreds of km.
+- Cause: the pass through the air splits the recording, and a later piece of a landing hands out every stretch recorded beside a vessel as one over the ground (`OrbitArrivalTurn.ReadRelativeOverTheGround`), the one beside the real station too, so the approach found nothing recorded against it.
+- Fix: such a piece keeps the stretches beside the station the arrival is timed to while that one stands in its place (`ReaimMissionPlan.IsBesideTheArrivalStation`). One that was moved or is gone is met as recorded, over the ground as before.
+- The rule tables did not see it, because `ReplayProbe` read the recording's own sections; it now reads those of the piece the engine draws.
+- Owed: FFL-36 again; its landing is now watched from the pad (a far watch hands back to a vessel within 200 km of the ship).
 
 ---
 

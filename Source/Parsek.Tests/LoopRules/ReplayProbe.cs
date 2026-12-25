@@ -331,7 +331,7 @@ namespace Parsek.Tests.LoopRules
             bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
                 && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
                 && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
-            if (BesideLiveStation(ref g, live, startStation, state))
+            if (BesideLiveStation(ref g, drawn, live, startStation, state))
             {
                 if (rides && g.Placed)
                     CarryRound(ref g, live, circling, state);
@@ -364,7 +364,8 @@ namespace Parsek.Tests.LoopRules
         // the world (RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose), a route's start station where the
         // recording had it (ApplyStartStationLead). Both read FlightGlobals, so the bind is made here from this world;
         // the choice, the offset, the lead and the hand-over to its own path at the end of the stretch are the product's.
-        private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation, GhostPlaybackState state)
+        private bool BesideLiveStation(
+            ref ProbeGhost g, IPlaybackTrajectory drawn, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
             List<TrackSection> sections = rec.TrackSections;
@@ -379,7 +380,9 @@ namespace Parsek.Tests.LoopRules
             }
             positioner.LiveAnchorPoseForTesting = null;
             if (s < 0 || sections[s].referenceFrame != ReferenceFrame.Relative
-                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT))
+                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT)
+                || (ReferenceEquals(sections, rec.TrackSections)
+                    && ReadsItOverTheGround(ReaimedTrajectory.DrawnSourceAt(drawn, g.ReplayUT), s)))
                 return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == sections[s].anchorRecordingId);
             if (anchor == null || positioner.IsStationOfTurnedLeave(rec.RecordingId, anchor.RecordingId) || !InPlace(anchor) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
@@ -404,6 +407,11 @@ namespace Parsek.Tests.LoopRules
             g.Pos = (station + (Vector3d)(attitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy + origin;
             return true;
         }
+
+        // A turned piece may hand out a stretch beside a vessel as one over the ground (OrbitArrivalTurn.ReadRelativeOverTheGround).
+        private static bool ReadsItOverTheGround(IPlaybackTrajectory drawn, int section)
+            => drawn?.TrackSections != null && section < drawn.TrackSections.Count
+                && drawn.TrackSections[section].referenceFrame != ReferenceFrame.Relative;
 
         // ParsekFlight.IsReadAsRecorded: a station the loop flies to as recorded is no live one for it.
         private bool InPlace(Recording station) => unit.StationsAsRecorded?.Contains(station.VesselPersistentId) != true;
@@ -461,7 +469,12 @@ namespace Parsek.Tests.LoopRules
         {
             if (!world.TryFindStation(frame.StationPid, frame.StationGuid, out uint pid))
                 return;
-            List<TrackSection> sections = committed[g.Member].TrackSections;
+            // What the engine draws from: a turned piece of the ship hands out its own sections.
+            IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(Trajectory(g.Member, live), frame.PositionUT);
+            if (!frame.FramesAlongOrbit
+                && !GhostPlaybackEngine.TryResolveStationApproachTarget(drawn, frame, frame.PositionUT, false, out _))
+                return;
+            List<TrackSection> sections = drawn.TrackSections;
             Vector3d offset;
             Quaternion rot;
             bool have = frame.IsReanchored
