@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Xunit;
@@ -121,6 +122,30 @@ namespace Parsek.Tests.LoopRules
             uint first = world.StationPids.First(p => world.StationBody(p) == planet);
             Assert.All(audit.Of(LoopEventKind.Dock).Where(d => d.Event.StationPid == first), d => Assert.True(d.MissMeters < 5.0, audit.Table()));
             Assert.True(audit.WorstEdgeFraction < 1e-3 && audit.WorstJump < 5.0, audit.Table());
+        }
+
+        // A start station whose orbit is tilted by more than 2 degrees: the path would only leave it where the station stands turned
+        // as the path is, which is hardly ever. The flight is timed as one without the hop.
+        // catches: a loop or route that never launches, or only after years, because the recorded flight itself was counted as a launch.
+        [Theory]
+        [InlineData(2.5, false)]
+        [InlineData(3.0, false)]
+        [InlineData(3.0, true)]
+        [InlineData(5.0, false)]
+        public void ATiltedStartStation_StillLaunches(double tilt, bool route)
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, new[]
+            {
+                Stop.Station("A", "Kerbin", 150e3, tilt), Stop.Station("B", "Kerbin", 300e3, tilt), Stop.Station("M", "Mun", 50e3),
+            });
+            made.Name = "tilted start";
+            LoopFlight f = ForgedFlights.Play(world, made, route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is MoonMeeting);
+            List<LaunchTable.Launch> launches = LaunchTable.First(f.Unit, 5).ToList();
+            output.WriteLine(string.Join(" ", launches.Select(l => (l.UT / 21600.0).ToString("F1", IC))));
+            Assert.Equal(5, launches.Count);
+            Assert.True(launches[4].UT - launches[0].UT < 400.0 * 21600.0);
         }
 
         // catches: a flight by three stations taken for one by two of them.

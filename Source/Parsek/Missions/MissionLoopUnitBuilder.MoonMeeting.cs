@@ -309,27 +309,10 @@ namespace Parsek
             bool landsOnGround = !double.IsNaN(homeUT) && (MeetsGround(pieces, planetName, backUT, double.PositiveInfinity, request.Committed)
                 || StandsOnGround(pieces, comesHome, planetName, homeUT, backUT));
             bool leaves = from != null || leavesGround, lands = !double.IsNaN(homeUT) && (back != null || landsOnGround);
-            if ((firstOut != null && StandsOnGround(pieces, goesOut, planetName, fromUT, outUT)) || (lastHome != null && landsOnGround))
-            {
-                refusal = LaunchRefusals.EndsDoNotMeet;
-                reason = "the flight stops on the ground beside two stations of the planet";
+            if (!TryReadPlanetTies(
+                    firstOut, from, back, lastHome, leavesGround, landsOnGround, firstOut != null && StandsOnGround(pieces, goesOut, planetName, fromUT, outUT),
+                    goesOut, comesHome, pieces, planet.Value, request, geometry, out PlanetTie outTie, out PlanetTie homeTie, out refusal, out reason))
                 return null;
-            }
-            refusal = LaunchRefusals.StationOutOfReach;
-            PlanetTie outTie = default;
-            StationHop hopOut = null, hopHome = null;
-            reason = null;
-            // Where the one cannot be met as it stands to the other, the flight is timed without it: past a first station of a
-            // tilted orbit, which the path does not turn with.
-            bool hopsOut = firstOut != null && TryReadHop(firstOut, from, leavesGround, false, goesOut, pieces, planet.Value, request, geometry, out hopOut, out reason);
-            if ((firstOut != null && !hopsOut && firstOut.IsStart)
-                || (!hopsOut && !TryReadTie(firstOut ?? from, leavesGround, planet.Value, request, geometry, out outTie, out reason))
-                || !TryReadTie(back, landsOnGround, planet.Value, request, geometry, out PlanetTie homeTie, out reason))
-                return null;
-            if (hopsOut)
-                outTie = PlanetTie.StationAfterAnother(hopOut);
-            if (lastHome != null && TryReadHop(back, lastHome, false, true, comesHome, pieces, planet.Value, request, geometry, out hopHome, out _))
-                homeTie.Hop = hopHome;
             LowOrbitWait outOrbit = !leaves ? null : LowOrbitWait.TryFind(
                 pieces, goesOut, planet.Value, outUT, out _, from?.Lock.Meeting.UT ?? double.NegativeInfinity);
             LowOrbitWait homeOrbit = !lands ? null : LowOrbitWait.TryFind(
@@ -391,6 +374,37 @@ namespace Parsek
             return moon;
         }
 
+        // What the planet's two ends stand on: its ground, a station, or two stations met as the one stands to the other. False with
+        // the reason where an end cannot be met at all.
+        private static bool TryReadPlanetTies(
+            StationEnd firstOut, StationEnd from, StationEnd back, StationEnd lastHome, bool leavesGround, bool landsOnGround, bool standsBetween,
+            uint goesOut, uint comesHome, List<MoonTrip.Piece> pieces, in TrajectoryMath.BoundaryFrame.BodyRotation planet, in LaunchPlanRequest request,
+            IStationGeometrySource geometry, out PlanetTie outTie, out PlanetTie homeTie, out string refusal, out string reason)
+        {
+            outTie = homeTie = default;
+            if (standsBetween || (lastHome != null && landsOnGround))
+            {
+                refusal = LaunchRefusals.EndsDoNotMeet;
+                reason = "the flight stops on the ground beside two stations of the planet";
+                return false;
+            }
+            refusal = LaunchRefusals.StationOutOfReach;
+            StationHop hopOut = null;
+            reason = null;
+            // Where the one cannot be met as it stands to the other, the flight is timed without it: past a first station of a
+            // tilted orbit, which the path does not turn with.
+            bool hopsOut = firstOut != null && TryReadHop(firstOut, from, leavesGround, false, goesOut, pieces, planet, request, geometry, out hopOut, out reason);
+            if ((firstOut != null && !hopsOut && firstOut.IsStart)
+                || (!hopsOut && !TryReadTie(firstOut ?? from, leavesGround, planet, request, geometry, out outTie, out reason))
+                || !TryReadTie(back, landsOnGround, planet, request, geometry, out homeTie, out reason))
+                return false;
+            if (hopsOut)
+                outTie = PlanetTie.StationAfterAnother(hopOut);
+            if (lastHome != null && TryReadHop(back, lastHome, false, true, comesHome, pieces, planet, request, geometry, out StationHop hopHome, out _))
+                homeTie.Hop = hopHome;
+            return true;
+        }
+
         // The low orbit round the moon in which a flight waits for the moon's ground: after it leaves that ground, where
         // it starts there, or before it goes down to it, where it ends there. The one end is then no way of the planet's.
         // False for a flight that meets that ground on both sides of its station, or comes back from it.
@@ -440,6 +454,8 @@ namespace Parsek
             return true;
         }
 
+        private const string TurnsUnevenly = "the first of the planet's two stations has a tilted or stretched orbit";
+
         // The way from one station of the planet to the next, which the ship waits for docked where it comes to the first from
         // the ground or from the moon.
         private static bool TryReadHop(
@@ -454,7 +470,7 @@ namespace Parsek
             {
                 if (!TryFindOrbitOfTheStation(pieces, first, ship, planet, meetsUT, out OrbitSegment orbit, out uint flownBy, out reason))
                     return false;
-                reason = "the first of the planet's two stations has a tilted or stretched orbit";
+                reason = TurnsUnevenly;
                 if (!LowOrbitWait.IsRound(orbit) || !LowOrbitWait.IsLevel(orbit)
                     || (beside = LowOrbitWait.AtTheEndOf(orbit, flownBy, planet.GravParameter, first.Timing.PeriodSeconds)) == null)
                     return false;
@@ -466,9 +482,13 @@ namespace Parsek
                     return false;
                 overGround = below.Passes;
             }
+            StationLiveOrbit live = geometry.ReadStationOrbit(first.Lock.Candidate.StationPid, first.Lock.Candidate.StationGuid);
+            reason = TurnsUnevenly;
+            // One that starts there leaves with the station as it stands, and hardly ever finds a tilted one turned as its path is.
+            if (live.Found && !(LowOrbitWait.IsRound(live.Elements) && LowOrbitWait.IsLevel(live.Elements)))
+                return false;
             reason = "the orbit of the first of the planet's two stations does not propagate";
-            StationTurn turn = StationTurn.TryBuild(
-                geometry.ReadStationOrbit(first.Lock.Candidate.StationPid, first.Lock.Candidate.StationGuid), leavesUT, first.Timing.LivePhaseBiasSeconds);
+            StationTurn turn = StationTurn.TryBuild(live, leavesUT, first.Timing.LivePhaseBiasSeconds);
             if (turn == null)
                 return false;
             var withTheFirst = new TrajectoryMath.BoundaryFrame.BodyRotation

@@ -20,6 +20,8 @@ namespace Parsek
         private const int MostPasses = 64;
         // Shorter than this the ship does not wait.
         private const double SameTimeSeconds = 1e-3;
+        // The steps a stretched orbit's place is settled in.
+        private const int MovedSteps = 4;
 
         /// <summary>When the second station stands to the first as recorded.</summary>
         internal readonly StationOverhead Passes;
@@ -60,8 +62,33 @@ namespace Parsek
         /// <summary>How late a ship that leaves the ground so much later than recorded is at the first station. Pure.</summary>
         internal double LateAtFirst(double offsetSeconds) => overGround?.LeftoverOrNaN(offsetSeconds) ?? 0.0;
 
-        /// <summary>How late a ship that leaves the first station so much later than recorded is at the second. Pure.</summary>
-        internal double LateAtSecond(double offsetSeconds) => Passes.LeftoverOrNaN(offsetSeconds);
+        /// <summary>How late a ship that leaves the first station so much later than recorded is at the second, where the first was
+        /// moved <paramref name="movedSeconds"/> ahead since. Pure.</summary>
+        internal double LateAtSecond(double offsetSeconds, double movedSeconds)
+            => Passes.LeftoverOrNaN(offsetSeconds, Turn.Radians(offsetSeconds - movedSeconds));
+
+        // A ship that has left flies on as it left: its path is turned as the first station stood then. A launch comes to
+        // that station in its place, so what it is late there now is how far the station was moved since.
+
+        /// <summary>How far the first station was moved ahead since a ship came to it from the ground
+        /// <paramref name="offsetSeconds"/> later than recorded. Pure.</summary>
+        internal double MovedSinceItCame(double offsetSeconds)
+            => overGround != null && overGround.TryReadPass(offsetSeconds, out double late, out _) ? late : 0.0;
+
+        /// <summary>The same since a ship left it <paramref name="offsetSeconds"/> later than recorded, whose path up to the second
+        /// station was turned by <paramref name="turnRadians"/>. Pure.</summary>
+        internal double MovedSinceItLeft(double offsetSeconds, double turnRadians)
+        {
+            double moved = 0.0;
+            for (int i = 0; i < MovedSteps; i++)
+                moved += Math.IEEERemainder(Turn.Radians(offsetSeconds - moved) - turnRadians, 2.0 * Math.PI) / Turn.Rate;
+            return moved;
+        }
+
+        /// <summary>How much further than the station stands now the path of such a ship is turned, in seconds of the planet's
+        /// turning. Pure.</summary>
+        internal double TurnedFurtherSeconds(double offsetSeconds, double movedSeconds)
+            => movedSeconds == 0.0 ? 0.0 : (Turn.Radians(offsetSeconds - movedSeconds) - Turn.Radians(offsetSeconds)) / groundTurnRate;
 
         /// <summary>The docked wait at the first station of a ship that comes from the ground and leaves that station
         /// <paramref name="offsetSeconds"/> later than recorded; null for none. False when it cannot leave there then, or comes
@@ -91,12 +118,12 @@ namespace Parsek
         }
 
         /// <summary>The docked wait of so many seconds that ends as the ship leaves the first station
-        /// <paramref name="leavesSeconds"/> later than recorded. Pure.</summary>
-        internal bool TryWait(double seconds, double leavesSeconds, out LadderCircling wait)
+        /// <paramref name="leavesSeconds"/> later than recorded, from a station moved <paramref name="movedSeconds"/> ahead since. Pure.</summary>
+        internal bool TryWait(double seconds, double leavesSeconds, out LadderCircling wait, double movedSeconds = 0.0)
         {
             wait = null;
             double cameTurned = overGround == null ? 0.0 : groundTurnRate * (leavesSeconds - seconds);
-            return !(seconds > SameTimeSeconds) || (Beside != null && Beside.TryMake(seconds, Turn.Radians(leavesSeconds) - cameTurned, out wait));
+            return !(seconds > SameTimeSeconds) || (Beside != null && Beside.TryMake(seconds, Turn.Radians(leavesSeconds - movedSeconds) - cameTurned, out wait));
         }
 
         public override string ToString()

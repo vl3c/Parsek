@@ -75,7 +75,8 @@ namespace Parsek
                     meeting.LateAt(meeting.DocksAt, arrivesAfterSeconds, arrivesAfterSeconds + down.Seconds + up.Seconds, way, home, leftoverSeconds), changes,
                     new LoopPathLaunch(arrivesAfterSeconds - way.Seconds, meeting.atTheMoonUT, changes, meeting.BodyAt,
                         comesBackUT: meeting.ground != null ? meeting.trip.HomeUT : double.NaN, onTheGroundUT: meeting.ground?.AtUT ?? double.NaN,
-                        fromTheFirstStationUT: meeting.OutWay?.Tie.Hop?.OnTheWayUT ?? double.NaN))
+                        fromTheFirstStationUT: meeting.OutWay?.Tie.Hop?.OnTheWayUT ?? double.NaN,
+                        turnedFurther: meeting.TurnedFurther(arrivesAfterSeconds, arrivesAfterSeconds + down.Seconds + up.Seconds, way, home)))
             {
                 double waits = down.Seconds + up.Seconds;
                 this.meeting = meeting;
@@ -193,10 +194,11 @@ namespace Parsek
             {
                 DocksAt = docksAt, laterDocks = laterDocks ?? new MoonDock[0], meetsTwoOnTheWayOut = docksAt == MoonDock.FirstOnTheWayOut,
             };
+            // The first step is the recorded flight itself, which can always be flown: it says nothing about any launch after it.
             int good = 0, asked = 0;
             long probed = moon.StepsPerSearch ?? StepsProbed;
             while (asked < probed && (asked < StepsWanted || good == 0))
-                if (meeting.TryReadLaunch(asked++, out _))
+                if (meeting.TryReadLaunch(++asked, out _))
                     good++;
             meeting.UsableShare = good / (double)asked;
             if (good > 0)
@@ -220,6 +222,22 @@ namespace Parsek
             }
         }
 
+        // The way between two stations of the planet, where the first was moved after this launch had left it: null for neither.
+        private PathChange[] TurnedFurther(double arrives, double leaves, in MoonWay.FlownWay way, in MoonWay.FlownWay home)
+        {
+            if (way.MovedSeconds == 0.0 && home.MovedSeconds == 0.0)
+                return null;
+            var parts = new List<PathChange>();
+            void Add(StationHop hop, double offset, double moved)
+            {
+                if (hop != null)
+                    parts.Add(new PathChange { AtUT = hop.OnTheWayUT, Seconds = hop.TurnedFurtherSeconds(offset, moved) });
+            }
+            Add(OutWay?.Tie.Hop, arrives - way.ToStationSeconds, way.MovedSeconds);
+            Add(homeWay?.Tie.Hop, leaves + home.Seconds, home.MovedSeconds);
+            return parts.ToArray();
+        }
+
         private string BodyAt(double ut) => trip.BodyAt(ut);
 
         internal bool IsAtTheMoon(double ut) => trip.BodyAt(ut) == trip.MoonName;
@@ -230,6 +248,7 @@ namespace Parsek
             => DocksAt == MoonDock.WayOut || DocksAt == MoonDock.FirstOnTheWayOut
                     ? OutWay.Tie.Hop?.Beside != null || OutWay.Tie.Hop == null ? launch.LeavesAfterSeconds
                         : OutWay.Tie.PathTurnAt(trip.PlanetName).SecondsAt(trip.PlanetName, launch.LeavesAfterSeconds)
+                            + OutWay.Tie.Hop.TurnedFurtherSeconds(launch.LeavesAfterSeconds, (launch as MetLaunch)?.Out.MovedSeconds ?? 0.0)
                 : !MeetsAtTheMoon || DocksAt == MoonDock.WayHome ? double.NaN
                 : ground != null && ground.Down == null ? launch.ArrivesAfterSeconds
                 : moon.TurnRadians(launch.ArrivesAfterSeconds) / (2.0 * Math.PI) * moon.MoonDaySeconds;

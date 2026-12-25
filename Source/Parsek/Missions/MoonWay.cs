@@ -115,6 +115,8 @@ namespace Parsek
             public MoonLaunch.Way Way;
             /// <summary>Docked at the first of two stations of the planet; null for none.</summary>
             public LadderCircling Beside;
+            /// <summary>How far that station was moved ahead since the ship left it.</summary>
+            public double MovedSeconds;
             public bool Changes => Beside != null || Wait != null || Way.ExtraSeconds != 0.0 || Way.PlanetSideTurn != 0.0;
             public double Seconds => ToStationSeconds + (Beside?.Seconds ?? 0.0);
             /// <summary>Between the moon and the station of the planet next to it.</summary>
@@ -267,14 +269,14 @@ namespace Parsek
         {
             double end = EndOffset(offsetSeconds, flown.ToStationSeconds);
             if (tie.Passes != null)
-                return tie.Passes.LeftoverOrNaN(end);
+                return !isHome && tie.Hop != null ? tie.Hop.LateAtSecond(end, flown.MovedSeconds) : tie.Passes.LeftoverOrNaN(end);
             double left = tie.SecondsToPlace(end);
             return left <= 0.5 * tie.LapSeconds ? -left : tie.LapSeconds - left;
         }
 
         /// <summary>The same at the other of two stations of the planet: the first on the way out, the last at home.</summary>
         internal double LateAtOtherStation(double offsetSeconds, in FlownWay flown)
-            => isHome ? tie.Hop.LateAtSecond(offsetSeconds + flown.Seconds) : tie.Hop.LateAtFirst(offsetSeconds - flown.Seconds);
+            => isHome ? tie.Hop.LateAtSecond(offsetSeconds + flown.Seconds, flown.MovedSeconds) : tie.Hop.LateAtFirst(offsetSeconds - flown.Seconds);
 
         private bool TryFlyFromLowOrbit(double offsetSeconds, out FlownWay flown)
         {
@@ -391,9 +393,9 @@ namespace Parsek
             return least < double.PositiveInfinity;
         }
 
-        private double SideTurn(double offsetSeconds, double extraSeconds)
+        private double SideTurn(double offsetSeconds, double extraSeconds, double movedSeconds = 0.0)
         {
-            double turn = (TieTurn(EndOffset(offsetSeconds, extraSeconds)) - moon.TurnRadians(offsetSeconds)) % TwoPi;
+            double turn = (TieTurn(EndOffset(offsetSeconds, extraSeconds) - movedSeconds) - moon.TurnRadians(offsetSeconds)) % TwoPi;
             return turn > Math.PI ? turn - TwoPi : turn < -Math.PI ? turn + TwoPi : turn;
         }
 
@@ -410,16 +412,23 @@ namespace Parsek
         /// more. Pure.</summary>
         internal bool TryRestore(double offsetSeconds, double waitSeconds, double extraSeconds, out FlownWay flown, double dockedSeconds = 0.0)
         {
+            double leaves = tie.Hop == null ? 0.0 : EndOffset(offsetSeconds, waitSeconds + extraSeconds + (isHome ? dockedSeconds : 0.0));
+            double moved = tie.Hop == null ? 0.0 : MovedSince();
             flown = new FlownWay
             {
-                Way = new MoonLaunch.Way(extraSeconds, lowOrbit != null ? 0.0 : SideTurn(offsetSeconds, extraSeconds)),
+                MovedSeconds = moved, Way = new MoonLaunch.Way(extraSeconds, lowOrbit != null ? 0.0 : SideTurn(offsetSeconds, extraSeconds, isHome ? 0.0 : moved)),
             };
             return (extraSeconds == 0.0 || mostExtraSeconds > 0.0)
                 && (waitSeconds == 0.0 || (lowOrbit != null && lowOrbit.TryMake(waitSeconds, TurnInOrbit(), out flown.Wait)))
-                && (dockedSeconds == 0.0 || (tie.Hop != null && tie.Hop.TryWait(dockedSeconds,
-                    EndOffset(offsetSeconds, waitSeconds + extraSeconds + (isHome ? dockedSeconds : 0.0)), out flown.Beside)));
+                && (dockedSeconds == 0.0 || (tie.Hop != null && tie.Hop.TryWait(dockedSeconds, leaves, out flown.Beside, moved)));
 
-            double TurnInOrbit() => tie.Passes != null && tie.Hop != null ? moon.TurnRadians(offsetSeconds) - TieTurn(offsetSeconds - waitSeconds - extraSeconds)
+            // How far the first of two stations was moved since: read where the ship came to it, else by the low orbit it left for the moon.
+            double MovedSince()
+                => isHome ? LateAtStation(offsetSeconds, new FlownWay { Way = new MoonLaunch.Way(waitSeconds + extraSeconds, 0.0) })
+                    : tie.Hop.Beside != null ? tie.Hop.MovedSinceItCame(leaves - dockedSeconds)
+                    : lowOrbit != null ? tie.Hop.MovedSinceItLeft(leaves, moon.TurnRadians(offsetSeconds) - lowOrbit.TurnAfter(waitSeconds)) : 0.0;
+
+            double TurnInOrbit() => tie.Passes != null && tie.Hop != null ? moon.TurnRadians(offsetSeconds) - TieTurn(leaves - moved)
                 : Ahead(offsetSeconds) + tie.TurnRate * (waitSeconds + extraSeconds);
         }
 
