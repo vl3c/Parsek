@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT THAT BRAKES IN DUNA'S AIR, DOCKS WITH THE REAL STATION ROUND DUNA AND THEN LANDS ON ITS OWN SPOT, ON
 # THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24. RED ON ITS FIRST FLIGHT 2026-12-25_0259 at b4e1ba0e54: the ship passes 1.1 km beside the station
+# at the dock (todo LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING), and the watch of the landing hands back to the station it starts from.
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 9; todo LOOP-STATIONS-OF-TWO-PLANETS): the whole way in, the pass
 # through the air with it, turns about Duna's pole to where the station is, and the ship comes that many laps of the
