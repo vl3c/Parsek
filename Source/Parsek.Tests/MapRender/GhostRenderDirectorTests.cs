@@ -101,9 +101,10 @@ namespace Parsek.Tests
             Assert.True(GapAfter(TracedSeg(0, 10), gapStartUT: 40).Visible);
         }
 
-        // catches: a steep return from a moon drawn on the way out of the moon's sphere until it reaches the air.
+        // catches: a steep return from a moon drawn on the way out of the moon's sphere until it reaches the air; and
+        // nothing at all driven there, which takes the path to the ground ahead of the ship off the map.
         [Fact]
-        public void ACoastIntoTheGround_RightAfterAnotherOrbit_HoldsNoOrbit()
+        public void ACoastIntoTheGround_IsDrawnOnItsOwnOrbit_HoweverItIsReached()
         {
             OrbitSegment Orbit(double s, double e, double sma, double ecc) => new OrbitSegment
                 { startUT = s, endUT = e, bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = ecc };
@@ -124,13 +125,33 @@ namespace Parsek.Tests
             GhostRenderIntent before = GhostRenderDirector.Decide(chain, 50, units, default(GhostRenderIntent), "X");
             Assert.True(before.Visible);
 
-            Assert.Equal(Coverage.InInteriorGap, ChainSampler.Sample(chain, 100.5, units).Coverage);
-            Assert.False(GhostRenderDirector.Decide(chain, 100.5, units, before, "X").Visible);
-            Assert.False(GhostRenderDirector.Decide(chain, 800, units, before, "X").Visible);
+            void OnTheCoast(GhostRenderIntent intent, double ut)
+            {
+                Assert.True(intent.Visible);
+                Assert.Equal(Treatment.StockConic, intent.Treatment);
+                Assert.Equal(0.5, intent.Payload.Conic.eccentricity);
+                Assert.Equal(ut, intent.DriveUT);
+                Assert.Equal(900, intent.SegmentEndUT);
+            }
 
             // The chain without types answers the same.
             GhostRenderChain geometry = ChainAssembler.Build(traj, 0, 0, 0, 1000, surface: kerbin);
-            Assert.False(GhostRenderDirector.Decide(ChainSampler.Sample(geometry, 100.5, units), before, "X").Visible);
+            foreach (double ut in new[] { 100.01, 100.6, 800.0 })
+            {
+                Assert.Equal(Coverage.InInteriorGap, ChainSampler.Sample(chain, ut, units).Coverage);
+                OnTheCoast(GhostRenderDirector.Decide(chain, ut, units, before, "X"), ut);
+                OnTheCoast(GhostRenderDirector.Decide(chain, ut, units, default(GhostRenderIntent), "X"), ut); // a scene load
+                OnTheCoast(GhostRenderDirector.Decide(ChainSampler.Sample(geometry, ut, units), before, "X"), ut);
+            }
+
+            // The burn into the coast stays: its flown path is drawn on over it.
+            GhostRenderIntent burn = GhostRenderDirector.Decide(
+                GhostSample.InSegment(TracedSeg(90, 100), 0, 99), default(GhostRenderIntent), "X");
+            Assert.Equal(Treatment.TracedPath, GhostRenderDirector.Decide(chain, 800, units, burn, "X").Treatment);
+
+            // Past the coast nothing is known, and it is not held there.
+            Assert.False(GhostRenderDirector.Decide(
+                GhostSample.Gap(950, 940), GhostRenderDirector.Decide(chain, 800, units, before, "X"), "X").Visible);
         }
 
         // ---- Review N16: the headless twin of WarpThroughInteriorGapSpineInGameTest's warp sequence ----

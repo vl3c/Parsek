@@ -88,7 +88,7 @@ namespace Parsek.MapRender
                 GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(orbitSegs, surface, sections);
 
             // (1) Conic segments: above-surface orbit segments clamped to the window → StockConic.
-            var leftOutCoasts = new List<(double startUT, double endUT)>();
+            var leftOutCoasts = new List<RenderSegment>();
             int shortCheckpointBridges = 0;
             for (int i = 0; i < orbitSegs.Count; i++)
             {
@@ -96,7 +96,10 @@ namespace Parsek.MapRender
                 if (seg.endUT <= seg.startUT) continue;
                 if (GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(seg, surface))
                 {
-                    leftOutCoasts.Add((seg.startUT, seg.endUT));
+                    double from = Math.Max(seg.startUT, windowStartUT), to = Math.Min(seg.endUT, windowEndUT);
+                    if (to > from)
+                        leftOutCoasts.Add(new RenderSegment(SegmentKind.Loiter, Treatment.StockConic, from, to,
+                            seg.bodyName, SegmentPayload.ForConic(seg)));
                     continue; // -> traced (FIX #27; a predicted orbit-owned tail conic stays StockConic)
                 }
                 if (ShortCheckpointBridge.IsBridgeSegment(seg, sections))

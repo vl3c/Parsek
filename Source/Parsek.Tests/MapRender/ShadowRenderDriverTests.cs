@@ -601,6 +601,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ACoastTheChainLeavesOut_HasItsOwnSeedFromItsFirstFrame()
+        {
+            // catches: no seed on such a coast. In flight the map vessel is given the coast before this runs, and its
+            // drive then puts the seed of the frame before on it again; without a new seed that old orbit stays.
+            const uint pid = 4015u;
+            RenderSegment Conic(double s, double e, double sma) => new RenderSegment(
+                SegmentKind.Loiter, Treatment.StockConic, s, e, "Kerbin",
+                SegmentPayload.ForConic(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = sma }));
+            try
+            {
+                GhostRenderIntent before = GhostRenderDirector.Decide(
+                    GhostSample.InSegment(Conic(0, 10, 700000), 0, 9), default(GhostRenderIntent), "X");
+                ShadowRenderDriver.StampIntent(pid, 70, before, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                GhostSample gap = GhostSample.Gap(10.5, 10, Conic(10, 900, 500000));
+                GhostRenderIntent now = GhostRenderDirector.Decide(gap, before, "X");
+                ShadowRenderDriver.DropConicLeftBehind(pid, "rec-coast", in gap, in before, in now);
+                ShadowRenderDriver.StampIntent(pid, 71, now, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 71, out OrbitSegment seg, out string body));
+                Assert.Equal(500000.0, seg.semiMajorAxis);
+                Assert.Equal("Kerbin", body);
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
+        }
+
+        [Fact]
         public void RunFrame_DropsTheConicLeftBehind_SourceGate()
         {
             string normalized = CollapseWhitespace(StripLineComments(ReadShadowRenderDriverSource()));

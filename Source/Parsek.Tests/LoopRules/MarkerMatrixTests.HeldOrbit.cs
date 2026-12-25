@@ -40,7 +40,12 @@ namespace Parsek.Tests.LoopRules
                         && OffTheShip(world, d.Sample.Segment.Payload.Conic, d) < OffMetres).ToList();
                 double worst = 0.0;
                 string where = "";
+                int undrawn = 0;
                 foreach (Decided gap in all.Where(d => d.Sample.Coverage == Coverage.InInteriorGap))
+                {
+                    if (gap.Sample.LeftOutCoast.Payload.HasConic
+                        && !GhostRenderDirector.Decide(gap.Sample, default(GhostRenderIntent), "x").Visible)
+                        undrawn++;
                     foreach (Decided from in conics)
                     {
                         GhostRenderIntent before = GhostRenderDirector.Decide(from.Sample, default(GhostRenderIntent), "x");
@@ -60,6 +65,8 @@ namespace Parsek.Tests.LoopRules
                         worst = off;
                         where = FormattableString.Invariant($"member {gap.Member} at {gap.UT:R} on the orbit of member {from.Member} at {from.UT:R}");
                     }
+                }
+                Assert.Equal(0, undrawn);
                 Assert.True(worst < OffMetres, FormattableString.Invariant($"{f.Name}: {worst:G6} m off: {where}"));
             }
         }

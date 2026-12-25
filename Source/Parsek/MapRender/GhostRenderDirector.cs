@@ -26,16 +26,15 @@ namespace Parsek.MapRender
             switch (sample.Coverage)
             {
                 case Coverage.InSegment:
-                    return new GhostRenderIntent(
-                        visible: true,
-                        treatment: sample.Treatment,
-                        driveUT: sample.DriveUT,
-                        frameBodyName: sample.FrameBodyName,
-                        payload: sample.Segment.Payload,
-                        label: label,
-                        segmentEndUT: sample.Segment.EndUT);
+                    return Drawn(sample.Segment, sample.Treatment, sample.DriveUT, label);
 
                 case Coverage.InInteriorGap:
+                    // A coast whose orbit dips under the ground is in no segment, for hours (FIX #27), and has no
+                    // samples in a gap: its own orbit is all there is to draw. A held traced leg stays, as it is
+                    // the flown path into that coast.
+                    if (sample.LeftOutCoast.Payload.HasConic
+                        && !(priorIntent.Visible && priorIntent.Treatment == Treatment.TracedPath))
+                        return Drawn(sample.LeftOutCoast, Treatment.StockConic, sample.DriveUT, label);
                     // Hold the last intent: no blink, no retire, no icon jump. With nothing drawn yet,
                     // stay hidden.
                     return priorIntent.Visible && !IsConicTheShipHasLeft(sample, priorIntent)
@@ -47,13 +46,22 @@ namespace Parsek.MapRender
             }
         }
 
+        private static GhostRenderIntent Drawn(RenderSegment segment, Treatment treatment, double driveUT, string label)
+            => new GhostRenderIntent(
+                visible: true,
+                treatment: treatment,
+                driveUT: driveUT,
+                frameBodyName: segment.FrameBodyName,
+                payload: segment.Payload,
+                label: label,
+                segmentEndUT: segment.EndUT);
+
         /// <summary>
-        /// PURE: is the held conic another one than the orbit the ship is on in the gap? A gap is no brief
-        /// seam only: a coast whose orbit dips under the ground is in no segment, for hours (FIX #27), and the
-        /// clock can come into it past the part flown before it, by a jump or a frame of fast warp, or straight
-        /// from the orbit before it at a sphere of influence. That conic is not the ship's any more, so nothing is held
-        /// and the orbit applied to the map vessel is drawn, as after a scene load. A held traced leg draws no orbit and stays. The segment before a gap at the start
-        /// of a recording is the last one of the recording before, whose end is a sample away at most.
+        /// PURE: is the held conic another one than the orbit the ship was on when the gap began? The clock can come
+        /// into a gap past the part flown before it, by a jump or a frame of fast warp. That conic is not the
+        /// ship's any more, so nothing is held. A held traced leg draws no orbit and stays. The segment
+        /// before a gap at the start of a recording is the last one of the recording before, whose end is a
+        /// sample away at most.
         /// </summary>
         private static bool IsConicTheShipHasLeft(GhostSample gap, GhostRenderIntent held)
             => held.Treatment == Treatment.StockConic

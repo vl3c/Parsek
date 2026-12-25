@@ -1859,15 +1859,17 @@ inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerT
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
 step 5. The bullets above name the two old resolvers as they were on 2026-11-21.
 
-**What a gap in the chain holds (2026-12-25, todo MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP).** A gap keeps the
-intent of the frame before it, so a seam between two parts never blinks. A held conic must be the orbit the ship is
-on, though, and a gap can last for hours: a coast whose orbit dips under the ground is in no segment of the chain
-(FIX #27, `GhostRenderChain.LeftOutCoasts`). `GhostSample.GapStartUT` says where the gap began, and
-`GhostRenderDirector.Decide` holds a conic only when its segment ends there, within one sample
-(`ProximityRateSelector.MidInterval`), and never on a left-out coast. Otherwise nothing is held and the orbit applied to
-the map vessel is drawn, as after a scene load; `ShadowRenderDriver.DropConicLeftBehind` drops the old seed in the
-same frame. A held traced leg draws no stock orbit and stays. `MarkerMatrixTests` puts every gap of every
-situation row after every orbit of its flight.
+**What a gap in the chain draws (2026-12-25, todo MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP).** A gap keeps the
+intent of the frame before it, so a seam between two parts never blinks. But a gap can last for hours: a coast whose
+orbit dips under the ground is in no segment of the chain (FIX #27) and, with no samples, in no traced run. The chain
+lists those coasts (`GhostRenderChain.LeftOutCoasts`, on the sample as `LeftOutCoast`) and
+`GhostRenderDirector.Decide` drives such a coast on its own orbit, however the clock came there: by a jump, by fast warp,
+from the orbit before it or after a scene load. So it has a seed from its first frame, the map vessel is not left on the
+orbit of the frame before, and the forward pass draws the way to the ground. The one exception is a held traced leg, the
+burn flown into that coast: it stays, as its path is drawn on over the coast. In every other gap a held conic must run up
+to the gap (`GapStartUT`, within one sample, `ProximityRateSelector.MidInterval`); one the ship has left is dropped with its
+seed (`ShadowRenderDriver.DropConicLeftBehind`). `MarkerMatrixTests` puts every gap of every situation row after every
+orbit of its flight.
 
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle
 evaluates an orbit tail at its loop UT, so the inertial tail sits where it was in space while

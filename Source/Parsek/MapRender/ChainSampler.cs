@@ -70,7 +70,8 @@ namespace Parsek.MapRender
                 case Coverage.InSegment:
                     return GhostSample.InSegment(seg, index, sampleUT);
                 case Coverage.InInteriorGap:
-                    return GhostSample.Gap(sampleUT, chain.GapStartUT(sampleUT));
+                    return GhostSample.Gap(sampleUT, chain.GapStartUT(sampleUT),
+                        GhostRenderChain.LeftOutCoastAt(chain.LeftOutCoasts, sampleUT));
                 default:
                     return GhostSample.Outside();
             }
@@ -150,7 +151,8 @@ namespace Parsek.MapRender
                 case Coverage.InInteriorGap:
                     return TrySampleTracedLeadIn(chain, sampleUT, out GhostSample leadIn)
                         ? leadIn
-                        : GhostSample.Gap(sampleUT, chain.GapStartUt(sampleUT));
+                        : GhostSample.Gap(sampleUT, chain.GapStartUt(sampleUT),
+                            GhostRenderChain.LeftOutCoastAt(chain.LeftOutCoasts, sampleUT));
                 default:
                     return GhostSample.Outside();
             }

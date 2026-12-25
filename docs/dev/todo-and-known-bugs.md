@@ -1366,7 +1366,9 @@ LCO-2 (Dres low capture and landing) went red on one `line-blink`. The dark fram
 - Who sees it: any ghost, looped or not, after `Warp to...` and the fast forward buttons (they jump the clock), and at a time warp so fast that the burn passes between two frames (about 1000x and up, worked out and not flown). At low warp the burn is drawn first, as a flown path, and holding that is right. The rule is from June 2026, so 1.0.5 has it too.
 - The same without a jump: a coast into the ground that follows another orbit with no burn between them, such as a steep return from a moon, kept the orbit up to the moon's edge. Found by the test below on `kerbin-soden-orbit`.
 
-Fix: a gap holds an orbit only when that orbit runs up to the gap, and never on a coast the chain leaves out; the old seed is dropped in the same frame, and the orbit applied to the map vessel is drawn, as after a scene load (`GhostSample.GapStartUT`, `GhostRenderChain.LeftOutCoasts`, `ShadowRenderDriver.DropConicLeftBehind`; contract in `design-map-ts-render-architecture.md`, "What a gap in the chain holds"). `MarkerMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` tries every orbit of a flight before every gap of it, over all 522 situation rows: 337 failed before, none now.
+Fix: the chain lists the coasts it leaves out, and the Director drives such a coast on its own orbit however the clock came there, also right after a scene load, where the way down to the ground was missing (`GhostRenderChain.LeftOutCoasts`; contract in `design-map-ts-render-architecture.md`, "What a gap in the chain draws"). In any other gap an orbit is held only when it runs up to the gap, else it is dropped with its seed (`ShadowRenderDriver.DropConicLeftBehind`). A burn flown into the coast stays held, as before. `MarkerMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` tries every orbit of a flight before every gap of it, over all 522 situation rows: 337 failed before, none now.
+
+- OPEN, low: after a burn into such a coast at the end of a recording the map shows no line for the coast (the burn is held and its path ends there), while after a jump or a scene load it shows the orbit.
 
 ---
 

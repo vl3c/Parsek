@@ -30,7 +30,7 @@ namespace Parsek.MapRender
         /// <summary>A producer declined re-aim for this window → assembled from the recorded trajectory as-is (design §6.9 / §7).</summary>
         internal bool IsFaithfulFallback { get; }
         /// <summary>See <see cref="GhostRenderChain.LeftOutCoasts"/>.</summary>
-        internal IReadOnlyList<(double startUT, double endUT)> LeftOutCoasts { get; }
+        internal IReadOnlyList<RenderSegment> LeftOutCoasts { get; }
 
         internal PhaseChain(
             string recordingId,
@@ -40,7 +40,7 @@ namespace Parsek.MapRender
             double windowStartUt,
             double windowEndUt,
             bool isFaithfulFallback = false,
-            IReadOnlyList<(double startUT, double endUT)> leftOutCoasts = null)
+            IReadOnlyList<RenderSegment> leftOutCoasts = null)
         {
             RecordingId = recordingId;
             CommittedIndex = committedIndex;
@@ -49,7 +49,7 @@ namespace Parsek.MapRender
             WindowStartUt = windowStartUt;
             WindowEndUt = windowEndUt;
             IsFaithfulFallback = isFaithfulFallback;
-            LeftOutCoasts = leftOutCoasts ?? System.Array.Empty<(double startUT, double endUT)>();
+            LeftOutCoasts = leftOutCoasts ?? System.Array.Empty<RenderSegment>();
         }
 
         internal int PhaseCount => Phases.Count;
@@ -137,8 +137,6 @@ namespace Parsek.MapRender
         /// <summary>The <see cref="GhostRenderChain.GapStartUT"/> twin over the phases.</summary>
         internal double GapStartUt(double ut)
         {
-            if (GhostRenderChain.IsOnLeftOutCoast(LeftOutCoasts, ut))
-                return double.NaN;
             for (int i = Phases.Count - 1; i >= 0; i--)
                 if (Phases[i].StartUt <= ut)
                     return Phases[i].EndUt;
