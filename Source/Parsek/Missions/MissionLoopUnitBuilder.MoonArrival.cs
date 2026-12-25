@@ -240,7 +240,7 @@ namespace Parsek
         }
 
         // Everything the unit draws from the arrival on, read for its ships' ways to and from the moon.
-        private static MoonArrivalAim AimAtTheMoon(
+        internal static MoonArrivalAim AimAtTheMoon(
             string planet, string moon, double arrivalUT, MoonArrivalAim.MoonPart part,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,

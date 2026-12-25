@@ -201,8 +201,10 @@ namespace Parsek
                 ArrivalCutShift arrivalCutShift = null,
                 EarlierLoopRun earlierRun = null,
                 string windowPathMemberId = null,
-                bool leavesOutBases = false)
+                bool leavesOutBases = false,
+                LoopUnit[] parted = null)
             {
+                this.parted = parted;
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
                 SpanStartUT = spanStartUT;
@@ -295,6 +297,24 @@ namespace Parsek
                 StationApproach = LoopStationApproachPlan.WithRowsMoved(from.StationApproach, rowsMovedBy);
                 EarlierRun = from.EarlierRun?.WithRowsMoved(rowsMovedBy);
             }
+
+            private LoopUnit(in LoopUnit from, int ownerIndex, int[] memberIndices)
+            {
+                this = from;
+                OwnerIndex = ownerIndex;
+                MemberIndices = memberIndices;
+            }
+
+            /// <summary>This unit's clock for some of its members: a run is finished by all the ships of a flight on the clock
+            /// it was started with, and from the next launch on each has a unit of its own (<see cref="Parted"/>). Pure.</summary>
+            internal LoopUnit WithRowsOf(int ownerIndex, int[] memberIndices) => new LoopUnit(this, ownerIndex, memberIndices);
+
+            private readonly LoopUnit[] parted;
+
+            /// <summary>The units of the ships that part from this one's and go their own way round the Sun, each launching
+            /// where it parts (<see cref="LaunchPlan.Parted"/>): units of the set like any other. Empty on every other unit.
+            /// Runtime-only, never persisted.</summary>
+            internal IReadOnlyList<LoopUnit> Parted => parted ?? System.Array.Empty<LoopUnit>();
 
             private static int[] Moved(int[] rows, int by) => rows == null ? null : System.Array.ConvertAll(rows, i => i + by);
 

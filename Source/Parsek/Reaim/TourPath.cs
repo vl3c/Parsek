@@ -86,7 +86,7 @@ namespace Parsek.Reaim
             {
                 bool any = tour.TryGetWindow(member, out double from, out double until);
                 orbits[member] = made = new KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>(recorded,
-                    any ? SegmentsOf(recorded, tour.PlacesOf(member), tour.LineUntilUT(member), from, until) : new List<OrbitSegment>());
+                    any ? SegmentsOf(tour.IdOf(member), recorded, tour.PlacesOf(member), tour.LineUntilUT(member), from, until) : new List<OrbitSegment>());
             }
             return made.Value;
         }
@@ -106,11 +106,14 @@ namespace Parsek.Reaim
             double from = recorded.StartUT, until = recorded.EndUT;
             if (!plan.Clip(lineUntilUT, ref from, ref until))
                 return null;
-            List<OrbitSegment> segments = SegmentsOf(recorded.OrbitSegments, places, lineUntilUT, from, until);
-            return new ReaimedTrajectory(recorded, Clock, segments, EventsOf(recorded.PartEvents), from, until);
+            List<OrbitSegment> segments = SegmentsOf(recorded.RecordingId, recorded.OrbitSegments, places, lineUntilUT, from, until);
+            IPlaybackTrajectory flown = plan.LastMoon?.Coasts.TrajectoryOf(recorded, LastTurnDeg) ?? recorded;
+            return new ReaimedTrajectory(flown, Clock, segments, EventsOf(recorded.PartEvents), from, until);
         }
 
-        private List<OrbitSegment> SegmentsOf(List<OrbitSegment> recorded, TourShipPlaces places, double lineUntilUT, double from, double until)
+        private double LastTurnDeg => launch.Aim.TurnDeg[launch.Aim.TurnDeg.Length - 1];
+
+        private List<OrbitSegment> SegmentsOf(string recordingId, List<OrbitSegment> recorded, TourShipPlaces places, double lineUntilUT, double from, double until)
         {
             var segments = new List<OrbitSegment>();
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
@@ -124,6 +127,16 @@ namespace Parsek.Reaim
             if (!(lineUntilUT >= until))
                 launch.AddBesideStations(plan, recorded, places, Math.Max(from, lineUntilUT), until, segments);
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            if (plan.LastMoon == null)
+                return segments;
+            // Only what is flown near the last planet: the arcs round the root are aimed already.
+            double nearUT = plan.Pieces[plan.Pieces.Count - 1].FromUT;
+            int near = segments.FindIndex(s => s.startUT >= nearUT && !string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal));
+            if (near < 0)
+                return segments;
+            List<OrbitSegment> there = segments.GetRange(near, segments.Count - near);
+            segments.RemoveRange(near, there.Count);
+            segments.AddRange(plan.LastMoon.Coasts.PutInto(there, recordingId, LastTurnDeg));
             return segments;
         }
 

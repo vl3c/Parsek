@@ -37,6 +37,10 @@ namespace Parsek
             /// <summary><see cref="LoopUnit.WithRowsMoved"/>.</summary>
             internal EarlierLoopRun WithRowsMoved(int by)
                 => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT);
+
+            /// <summary><see cref="LoopUnit.WithRowsOf"/>.</summary>
+            internal EarlierLoopRun WithRowsOf(int ownerIndex, int[] memberIndices)
+                => new EarlierLoopRun(Unit.WithRowsOf(ownerIndex, memberIndices), UntilUT, LaunchesFromUT);
         }
 
         /// <summary>

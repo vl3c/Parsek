@@ -52,7 +52,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTable_IsInThisOrder()
         {
-            Assert.Equal(new[] { "both-stations", "ground-between-stations", "longer-low-orbit", "turned-ground-launch", "moon-station", "turned-to-moon", "tour", "whole-periods", "between-planets" },
+            Assert.Equal(new[] { "both-stations", "ground-between-stations", "longer-low-orbit", "turned-ground-launch", "moon-station", "turned-to-moon", "tour", "whole-periods", "between-planets", "direct-tour" },
                 MissionLoopUnitBuilder.LaunchMethods.Select(m => m.Name));
         }
 
@@ -172,7 +172,7 @@ namespace Parsek.Tests
             lines.Clear();
             MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: true);
             Assert.Contains("method=none", Line());
-            Assert.Contains("; between-planets: forced-faithful]", Line());
+            Assert.Contains("; between-planets: forced-faithful; direct-tour: forced-faithful]", Line());
         }
 
         // ---- what each method refuses, one change to a request it takes ----

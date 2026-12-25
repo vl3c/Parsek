@@ -171,7 +171,7 @@ namespace Parsek.Tests.LoopRules
         internal static List<(int Member, double From, double To)> ShipLine(LoopFlight f)
         {
             var byId = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (int i in f.Unit.MemberIndices)
+            foreach (int i in f.Members)
                 byId[f.Committed[i].RecordingId] = i;
             MissionStructure structure = MissionStructureBuilder.Build(f.Tree);
             if (f.AuditedShip != null)
@@ -190,7 +190,7 @@ namespace Parsek.Tests.LoopRules
                 {
                     if (!byId.TryGetValue(id, out int i))
                         continue;
-                    (int Member, double From, double To) m = (i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT));
+                    (int Member, double From, double To) m = (i, f.StartOf(i), f.EndOf(i));
                     if (Docked(m))
                     {
                         stays.Add(m);
@@ -255,8 +255,8 @@ namespace Parsek.Tests.LoopRules
             for (MissionThroughLine ship = view.ByHeadId.Values.Single(l => l.HeadLegId.StartsWith(f.AuditedShip, StringComparison.Ordinal)); ship != null;)
             {
                 foreach (string id in ship.MemberLegIds)
-                    if (byId.TryGetValue(id, out int i) && f.Unit.MemberStartUT(i, f.Committed[i].StartUT) < until)
-                        way.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), Math.Min(until, f.Unit.MemberEndUT(i, f.Committed[i].EndUT))));
+                    if (byId.TryGetValue(id, out int i) && f.StartOf(i) < until)
+                        way.Add((i, f.StartOf(i), Math.Min(until, f.EndOf(i))));
                 until = Math.Min(until, ship.StartUT);
                 string head = ship.HeadLegId;
                 ship = view.ByHeadId.Values.SingleOrDefault(l => l.OffshootHeadIds.Contains(head));
@@ -463,13 +463,16 @@ namespace Parsek.Tests.LoopRules
             {
                 ghost = default(ProbeGhost);
                 bool any = false;
-                foreach ((int m, _, _) in line)
+                foreach ((int m, _, double to) in line)
                 {
                     scratch.Clear();
                     probe.Member(m, live, scratch, clockOnly ? (long?)null : cycle);
                     foreach (ProbeGhost g in scratch)
                         if (g.Cycle == cycle)
                         {
+                            // The ship it came with goes on in its own recording.
+                            if (f.AuditedShip != null && g.ReplayUT > to + 1e-3)
+                                continue;
                             if (any && !(place[g.Member] >= place[ghost.Member]))
                                 continue;
                             ghost = g;
@@ -566,7 +569,7 @@ namespace Parsek.Tests.LoopRules
             private List<Shown> Track(long cycle, double from, double to, double launchUT)
             {
                 var track = new List<Shown> { At(cycle, from) };
-                double flight = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
+                double flight = f.EndUT - f.Unit.SpanStartUT;
                 // A short way up to a station the ship is hidden at can be over before the first instant of the grid.
                 var grid = new SortedSet<double> { Math.Max(from, launchUT) + 1.0 };
                 for (int n = 1; n <= GridPerLaunch; n++)
@@ -617,7 +620,7 @@ namespace Parsek.Tests.LoopRules
                     for (int k = 0; k < 60; k++)
                     {
                         double at = 0.5 * (live + late);
-                        if (GhostPlaybackLogic.TryComputeUnitLoopUT(f.Unit, at, out double head, out long c) && c == cycle && head < mid)
+                        if (GhostPlaybackLogic.TryComputeUnitLoopUT(f.UnitOf(m), at, out double head, out long c) && c == cycle && head < mid)
                             live = at;
                         else
                             late = at;
@@ -761,8 +764,16 @@ namespace Parsek.Tests.LoopRules
             private bool Cut(long cycle, double from, double to)
             {
                 double left = to - from;
-                foreach (GhostPlaybackLogic.LoopCut c in LaunchTable.Cuts(f.Unit, cycle))
-                    left -= Math.Max(0.0, Math.Min(to, c.EndUT) - Math.Max(from, c.StartUT));
+                // The ship it came with cuts its own laps, up to where the two part.
+                for (int i = 0, next; i < line.Count; i = next)
+                {
+                    GhostPlaybackLogic.LoopUnit unit = f.UnitOf(line[i].Member);
+                    for (next = i + 1; next < line.Count && f.UnitOf(line[next].Member).OwnerIndex == unit.OwnerIndex;)
+                        next++;
+                    double a = Math.Max(from, i == 0 ? from : line[i].From), b = Math.Min(to, next == line.Count ? to : line[next].From);
+                    foreach (GhostPlaybackLogic.LoopCut c in LaunchTable.Cuts(unit, cycle))
+                        left -= Math.Max(0.0, Math.Min(b, c.EndUT) - Math.Max(a, c.StartUT));
+                }
                 foreach ((int m, double start, double end) in line)
                     if (stations.Contains(f.Committed[m].VesselPersistentId))
                         left -= Math.Max(0.0, Math.Min(to, end) - Math.Max(from, start));
@@ -1009,11 +1020,14 @@ namespace Parsek.Tests.LoopRules
                 return Step(g0, g1, g2, g3, D, to - from);
             }
 
-            // Between the two middle places, beyond what the speed before or after them covers.
+            // Between the two middle places, beyond what the speed before and after them covers: a burn drawn as one instant may
+            // be anywhere between them.
             private static double Step(in ProbeGhost g0, in ProbeGhost g1, in ProbeGhost g2, in ProbeGhost g3, double d, double t)
             {
                 Vector3d before = (g1.Pos - g0.Pos) / d, after = (g3.Pos - g2.Pos) / d;
-                return Math.Min((g2.Pos - g1.Pos - before * t).magnitude, (g2.Pos - g1.Pos - after * t).magnitude);
+                Vector3d off = g2.Pos - g1.Pos - before * t, burned = (after - before) * t;
+                double share = burned.sqrMagnitude > 0.0 ? Math.Max(0.0, Math.Min(1.0, Vector3d.Dot(off, burned) / burned.sqrMagnitude)) : 0.0;
+                return (off - burned * share).magnitude;
             }
         }
     }

@@ -475,7 +475,8 @@ namespace Parsek
                     bestBurn = burns / good;
                     dearest = most;
                 }
-                if (asked && !any)
+                // Close to the edge every burn is too dear, so the end of the cheap places is looked for only past the first.
+                if (asked && !any && best != null)
                     break;
             }
             reason = best != null ? null

@@ -101,7 +101,7 @@ namespace Parsek.Reaim
                 if (plan.Arcs[a].Stay != null)
                     continue;
                 half[a] = 0.5 * ReaimLoiterCompressor.OrbitalPeriod(
-                    0.5 * (aimer.Planets[a].Orbit.SemiMajorAxis + aimer.Planets[a + 1].Orbit.SemiMajorAxis), plan.RootMu);
+                    0.5 * (aimer.Planets[a].MeanRadius + aimer.Planets[a + 1].MeanRadius), plan.RootMu);
                 Step[a] = Math.Min(Step[a], 1.5 * half[a] / stepsPerLap);
                 Step[a + 1] = Math.Min(Step[a + 1], 1.5 * half[a] / stepsPerLap);
             }
@@ -203,8 +203,10 @@ namespace Parsek.Reaim
             return true;
         }
 
+        private double AtUT(int piece, long key) => piece == 0 && !double.IsNaN(aimer.StartsUT) ? aimer.StartsUT : key * Step[piece];
+
         private double LeavesUT(int piece, long key)
-            => key * Step[piece] + (plan.Arcs[piece].Stay != null ? 0.0 : plan.Pieces[piece].StaySeconds);
+            => AtUT(piece, key) + (plan.Arcs[piece].Stay != null ? 0.0 : plan.Pieces[piece].StaySeconds);
 
         private long SoonestAfter(int arc, long key) => (long)Math.Ceiling((LeavesUT(arc, key) + shortest[arc]) / Step[arc + 1]);
 
@@ -369,7 +371,7 @@ namespace Parsek.Reaim
         {
             var times = new double[way.Times.Length];
             for (int i = 0; i < times.Length; i++)
-                times[i] = way.Times[i] * Step[i];
+                times[i] = AtUT(i, way.Times[i]);
             return times;
         }
 

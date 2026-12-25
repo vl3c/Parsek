@@ -30,14 +30,14 @@ namespace Parsek.Tests.LoopRules
 
         private static readonly MatrixRow[] Rows =
         {
-            Row("Laythe", Situations.FitsNoRule, true).Gap(LetGoOnTheWay, EdgeJump(314), Jump(1.34e6), Wait(6.362e7)).Gap(NobodyRecorded, Parts(3110)),
-            Row("Pol", Situations.BurnRoundTheSun, true).Gap(LetGoOnTheWay, EdgeJump(343), Jump(1.24e6)).Gap(NobodyRecorded, Parts(6.365e7)),
-            Row("Bop", Situations.BurnRoundTheSun, true).Gap(LetGoOnTheWay, EdgeJump(314), Jump(1.37e6)).Gap(NobodyRecorded, Parts(6.365e7), Seen(5)),
-            Row("Vall", Situations.BurnRoundTheSun, true).Gap(LetGoOnTheWay, EdgeJump(315), Jump(1.36e6)).Gap(NobodyRecorded, Parts(6.367e7), Seen(5)),
-            Row("Laythe", Situations.FitsNoRule, false).Gap(LetGoOnTheWay, EdgeJump(314), Jump(1.37e6), Wait(6.362e7)).Gap(NobodyRecorded, Parts(3110)),
-            Row("Pol", Situations.BurnRoundTheSun, false).Gap(LetGoOnTheWay, EdgeJump(344), Jump(1.37e6)).Gap(NobodyRecorded, Parts(6.365e7)),
-            Row("Bop", Situations.BurnRoundTheSun, false).Gap(LetGoOnTheWay, EdgeJump(314), Jump(1.37e6)).Gap(NobodyRecorded, Parts(6.365e7), Seen(5)),
-            Row("Vall", Situations.BurnRoundTheSun, false).Gap(LetGoOnTheWay, EdgeJump(314), Jump(1.37e6)).Gap(NobodyRecorded, Parts(6.367e7), Seen(5)),
+            Row("Laythe", Situations.FitsNoRule, true).Gap(NobodyRecorded, Parts(3110)),
+            Row("Pol", Situations.BurnRoundTheSun, true).Gap(NobodyRecorded, Parts(6.365e7)),
+            Row("Bop", Situations.BurnRoundTheSun, true).Gap(NobodyRecorded, Parts(6.365e7), Seen(5)),
+            Row("Vall", Situations.BurnRoundTheSun, true).Gap(NobodyRecorded, Parts(6.367e7), Seen(5)),
+            Row("Laythe", Situations.FitsNoRule, false).Gap(NobodyRecorded, Parts(3110)),
+            Row("Pol", Situations.BurnRoundTheSun, false).Gap(NobodyRecorded, Parts(6.365e7)),
+            Row("Bop", Situations.BurnRoundTheSun, false).Gap(NobodyRecorded, Parts(6.365e7), Seen(5)),
+            Row("Vall", Situations.BurnRoundTheSun, false).Gap(NobodyRecorded, Parts(6.367e7), Seen(5)),
         };
 
         public static IEnumerable<object[]> Keys => Rows.Select(r => new object[] { r.Key });

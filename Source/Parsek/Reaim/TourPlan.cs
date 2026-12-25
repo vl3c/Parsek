@@ -66,6 +66,10 @@ namespace Parsek.Reaim
             return station;
         }
 
+        /// <summary>A ship on its way round the common parent, for one that parts from it there.</summary>
+        internal static TourStation OnItsWay(string name, string root, in TwoBodyOrbit orbit)
+            => new TourStation(0U, null, orbit.Period, orbit.Epoch) { Body = new TourBody { Name = name, Parent = root, Orbit = orbit } };
+
         /// <summary>The same station on the same orbit, by where it was at another recorded time.</summary>
         internal TourStation SeenAt(double recordedUT, Vector3d recorded)
         {
@@ -330,6 +334,8 @@ namespace Parsek.Reaim
         internal bool IsDirect { get; private set; }
         /// <summary>True for a flight that leaves or docks with a station that goes round the common parent itself.</summary>
         internal bool MeetsAStationRoundTheRoot { get; private set; }
+        /// <summary>True for a ship that parts from another one at <see cref="StartUT"/> (<see cref="TourParting"/>).</summary>
+        internal bool Parted { get; private set; }
         /// <summary>True when an arc is no closed orbit: the way between two planets the other methods aim is always one.</summary>
         internal bool FliesAnOpenArc
         {
@@ -358,6 +364,21 @@ namespace Parsek.Reaim
         internal double MostSiteShiftSeconds { get; private set; }
         /// <summary>The ground the wait is for, null without one.</summary>
         internal TourTie? LaunchGround { get; private set; }
+
+        /// <summary>Set where the coast to the moon of the last piece is aimed at it in every launch.</summary>
+        internal TourMoonAim LastMoon;
+
+        /// <summary>The one moon that alone says when the last piece is flown and that a turn of the piece does not lead to, or
+        /// null: the one <see cref="LastMoon"/> is for.</summary>
+        internal string MoonToAimAt(ITourBodies bodies)
+        {
+            TourPiece last = Pieces[Pieces.Count - 1];
+            if (last.Ties.Count == 0 || last.Station != null || !last.HasEntry || last.HasExit || Pieces.Count < 2 || IsInOrbit(Pieces.Count - 2))
+                return null;
+            TourBody moon = bodies.Find(last.Ties[0].Body);
+            return moon != null && moon.Parent == last.Planet && !moon.StandsAlikeAllRound
+                && last.Ties.TrueForAll(tie => !tie.IsExact && tie.Body == moon.Name) ? moon.Name : null;
+        }
 
         /// <summary>True when the flight passes a moon of the planet it starts from: only its days suit then.</summary>
         internal bool PassesAMoonAtHome { get; private set; }
@@ -418,14 +439,15 @@ namespace Parsek.Reaim
         /// and times with it. <paramref name="stands"/> are times it stood on the ground while nothing else happened, and
         /// <paramref name="alone"/> says of a time that no other ship of the mission is flown in it: there a stay can be
         /// made as long as a launch needs. <paramref name="leftThere"/> says of a planet and a time that another ship of the
-        /// mission stays there from then on, so that the way there is not left out. Null with the reason when the flight has no such shape. Pure.
+        /// mission stays there from then on, so that the way there is not left out. With <paramref name="parted"/> the ship leaves another
+        /// one at the start of the span: the first piece only says where from (<see cref="TourParting"/>). Null with the reason when the flight has no such shape. Pure.
         /// </summary>
         internal static TourPlan Read(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
-            Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null)
+            Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null, bool parted = false)
         {
             var segments = new List<OrbitSegment>();
             for (int i = 0; recorded != null && i < recorded.Count; i++)
@@ -458,6 +480,22 @@ namespace Parsek.Reaim
             List<TourStationVisit> visits = TourStationVisit.TakeOut(segments, stations, root, plan.RootMu, out reason, ship);
             if (visits == null)
                 return null;
+            plan.MeetsAStationRoundTheRoot = visits.Count > 0;
+            plan.Parted = parted;
+            if (parted && segments[0].bodyName == root)
+            {
+                OrbitSegment from = segments[0];
+                from.startUT = spanStartUT;
+                segments[0] = from;
+                // A place on the way of the ship it leaves, which every launch has somewhere else.
+                visits.Add(TourParting.AtThePoint(from, plan.RootMu, root));
+                var withThePoint = new TourBodyMemo(bodies);
+                withThePoint.Add(visits[0].Station.Body);
+                bodies = withThePoint;
+                from.bodyName = TourParting.PointName;
+                from.endUT = spanStartUT;
+                segments.Insert(0, from);
+            }
             plan.FreeStart = plan.FreeEnd = new List<OrbitSegment>();
             int at = 0;
             while (at < segments.Count)
@@ -514,9 +552,10 @@ namespace Parsek.Reaim
                     // Only a way on to another planet has a time it needs; out round the Sun any will do.
                     bool leadsOn = segments.FindIndex(end, s => PlanetOf(s.bodyName, root, bodies) != null) >= 0;
                     // To the first piece a ship comes whenever the way on suits, so no stay in it needs another length.
-                    TourStay stay = !leadsOn || at > 0 && pieces.Count == 0 ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(piece, run, groundTouches, stations, stands, alone, bodies);
+                    // What was flown before a parting is another ship's, so the first piece after one is only where that one is.
+                    TourStay stay = !leadsOn || pieces.Count == 0 && (at > 0 || parted) ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(piece, run, groundTouches, stations, stands, alone, bodies);
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
-                    if (at == 0 && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
+                    if (at == 0 && !parted && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
                         plan.PassesAMoonAtHome = true;
                         plan.LowOrbit = LowOrbitBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies)
@@ -533,7 +572,7 @@ namespace Parsek.Reaim
                             arcs.Add(new TourArc { Stay = stay });
                         pieces.Add(part);
                         // The laps of the stay itself are the launch's to leave out.
-                        if (part.Station != null)
+                        if (part.Station != null || parted && pieces.Count == 1)
                             continue;
                         double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT : part.FromUT;
                         reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies);
@@ -559,7 +598,6 @@ namespace Parsek.Reaim
             plan.Pieces = pieces;
             plan.Arcs = arcs;
             plan.IsDirect = arcs.FindAll(arc => arc.Stay == null).Count == 1 && plan.FreeStart.Count == 0 && plan.FreeEnd.Count == 0;
-            plan.MeetsAStationRoundTheRoot = visits.Count > 0;
             // The moon of the first planet is back in place within days of any launch.
             plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments.FindAll(s => s.startUT > pieces[0].ExitUT), segments[0].bodyName, bodies);
             plan.StaysAtEach = arcs.Count > 0;
