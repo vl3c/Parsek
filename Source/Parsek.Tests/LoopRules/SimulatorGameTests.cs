@@ -104,10 +104,12 @@ namespace Parsek.Tests.LoopRules
             for (int k = 0; k < a.Length; k++)
             {
                 string all = Number.Replace(a[k], "#"), first = Number.Replace(b[k], "#");
-                if (key == "parts" || key == "launches" ? !all.StartsWith(first.TrimEnd(',', '}', ']'), StringComparison.Ordinal) : all != first)
+                if (key == "parts" || key == "launches" || key == "starts" ? !all.StartsWith(first.TrimEnd(',', '}', ']'), StringComparison.Ordinal) : all != first)
                     return false;
                 double most = key == "stops" ? 0.01 : key == "ships" ? 0.0 : 5.0;
                 double[] x = Values(a[k]), y = Values(b[k]);
+                if (key == "starts" && y.Length < Math.Min(x.Length, SimulatorGame.Timed))
+                    return false;
                 if (y.Where((v, n) => Math.Abs(v - x[n]) > most + (key == "ships" ? 0.0 : 1e-6 * Math.Abs(v))).Any())
                     return false;
                 key = k % 2 == 1 ? a[k] : "";
@@ -126,6 +128,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("20.5,3600", "20.6,3600")]
         [InlineData("[70000,", "[70020,")]
         [InlineData("99940", "99960")]
+        [InlineData(",99940", "")]
         public void AnotherFlight_IsNotTheSame(string was, string now)
         {
             const string Shown = "{\"from\":100,\"stops\":[[\"Mun\",0,20.5,3600]],\"flown\":[\"a\",0,500],\"parts\":{\"a\":[\"u\",\"Kerbin\"],\"b\":[\"w on\",\"Mun\"]},"
