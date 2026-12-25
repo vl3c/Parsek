@@ -898,14 +898,21 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 
 ---
 
-## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy, lane RCH-1 owes a green flight]
+## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: two canopies on one part, a repack; one canopy proven in a recorded flight 2026-12-25, lane RCH-1]
 
-- FLIGHT: `RealChuteLiveRead` has never read a real canopy in a recorded flight; PP-16, PP-17 and `RealChuteGhostVisual` only build ghosts. RCH-1 (2026-12-24, `modded-realchute`) flies B1's pad hop with its Mk16 as a RealChute part, requires the canopy's semi and full events by index, commits and requires `RealChute canopy deploy:` on the rewatch. Its first flight (`2026-12-25_0129`) was INVALID: kRPC 0.5.4's deploy does nothing on a RealChute part (it looks for "Deploy chute", the event is "Deploy Chute"). It opens the chute by staging now and flies again.
-- Left after RCH-1: two canopies on one part, a cut and a repack in a recorded flight (xUnit only today; needs a craft with the two-canopy cone), and the read of a loaded dropped stage, row ABANDONED-STAGE-REALCHUTE-LOADED (lane ASR-11 written, owes its first flight).
+- FLIGHT, done: RCH-1 (`2026-12-25_0158`, PASS, 249 s, `modded-realchute`) flew B1's pad hop with its Mk16 as a RealChute part. The recorder wrote the canopy's semi event at 15.07 km, the full one at 1007 m and a cut at the touchdown, and the rewatch ghost built and opened the canopy. Its first flight (`2026-12-25_0129`) was INVALID: kRPC 0.5.4's deploy does nothing on a RealChute part (it looks for "Deploy chute", the event is "Deploy Chute"), so the lane opens the chute by staging.
+- Left: two canopies on one part, a repack, and a cut seen on the replay (xUnit only today; needs a craft with the two-canopy cone), and the read of a loaded dropped stage, row ABANDONED-STAGE-REALCHUTE-LOADED (lane ASR-11 written, owes its first flight).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
+
+## CHUTE-LANDING-ESTIMATE-WHILE-OPENING: a stage left in the seconds its canopies open to full is predicted to crash [FILED 2026-12-25 from RCH-1 `2026-12-25_0158`; OPEN; recordings, low]
+
+- Seen: at the full opening of a RealChute canopy the prediction read `canopy=Deployed startAlt=1006.7 verticalSpeed=-207.55 terminal=Destroyed`; the ship landed at 9 m/s. The prediction is only an ending when Parsek stops watching the ship in those seconds, so an abandoned stage then ends as a crash where it would have landed. RCH-1's own recording is right.
+- Cause, by code reading: `ParachuteDescentPlanner.EstimateFullCanopyRate` scales the measured fall speed by open area now over full area, and `ParachuteProtoModuleRead.TryReadRealChuteCanopyArea` counts a DEPLOYED canopy as fully open at once. RealChute grows its drag from the half open area to the full one over `deploymentSpeed` seconds (6 on the Mk16; `Parachute.UpdateParachute`, decompiled), so the first second's 207 m/s is taken as the landing speed. With the half open area (0.8 m against 20.7 m across) the same estimate gives about 8 m/s.
+- Stock chutes are counted the same way (`OpenChuteTally.AccumulateChuteDrag` takes `fullyDeployedDrag` as soon as the state is DEPLOYED); check in the decompiled `ModuleParachute` how its drag grows before deciding for them.
+- Fix idea: while a canopy is opening, read its drag now as the share it has reached (time since its full event over its opening time), and let the predicted path slow down over that time instead of keeping the measured speed to the ground. The planner's rules are owner rulings (Q4, Q11, 2026-11-21), which this keeps: the landing speed is still the full canopies' speed.
 
 ## ~~REALCHUTE-OPEN-CANOPY-PARITY: an open RealChute canopy on a ghost sits at another place along its lines than on the real part, and the cone.double drogue cluster is mirrored~~ DONE 2026-12-25, nothing to fix (filed 2026-12-21 from PP-16; mods, ghosts, cosmetic, low)
 
@@ -1187,13 +1194,14 @@ Install `modded-stations` and lanes PP-62 (stowed), PP-63 (deployed), PP-64 (mot
 
 **Next:** fly the lanes, then record and build these modules, each checked against the real part.
 
-## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: one flight, PP-35]
+## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: PP-35 again, flight 1 red on the cell]
 
 - Was: recorder, seeds, promotion facts and ghost builder all took the part's first `ModuleDeployablePart`, so five Bluedog parts lost a panel, an antenna or an axis on the replay, and the folded second wing of the double Skylab panel turned with the sun as soon as the first was out.
 - Fix: every further deployable that names a clip of its own (`PartStateSeeder.IsFurtherDeployable`) is recorded as a clip by its module index (`PartStatePoller.PollFurtherDeployables`), seeded, promoted and built as one more clip of the ghost (`GhostVisualBuilder.AddFurtherDeployables`). A sun tracker follows the sun only while its own panel is out (`SunTrackingGhostInfo.moduleIndex`).
 - A ghost relay antenna reads only the events of the deployable it waits for (`PartStateSeeder.DeployEventModule`), so a second panel folding on the same part does not switch it off.
 - Kept: a further panel that BREAKS is not recorded (a break has one event per part). Older recordings keep the first one only.
 - Tests: `SecondDeployableTests`. FLIGHT: PP-35, whose `PartPacks` cell now plays the event of the second deployable of four Bluedog parts (`PartPacks second deployable:`).
+- PP-35 flight 1 (`2026-12-25_0150`) PARSEK-FAIL on that cell, and the fault is the cell's: three of the four parts moved, and the Voyager scan platform (`bluedog_voyagerMarsOrbiter_PSP`) did not. The clip of its second axis moves nothing; it only lets that axis turn to the planet the ship is at. The log shows no closed gate and no unresolved aim for it, so the tracker had no target: the cell's ghost never names its planet, which a replayed ship does every frame. The cell names it now and prints the tracker's state, and a tracker held for want of a target logs `Sun tracking held (no target)`. Flies again.
 
 ## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, rank 8 (GHOST-WATERFALL-PLUMES), rank 6 and rank 11 without Textures Unlimited (PART-PACK-SUPPORT) built and flown green the same day, rank 12 (PROCEDURAL-PART-SUPPORT) built 2026-12-23 on the owner's go; left: Textures Unlimited, and Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, which no test install has (found 2026-12-24); mods, ghosts, medium]
 

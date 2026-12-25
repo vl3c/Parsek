@@ -18,7 +18,8 @@ id = "RCH-1-realchute-recorded-drop"
 #      `(RealChute)`; the canopy list was readable and every state in it known.
 #   2. The rewatch ghost opens that canopy: `RealChute canopy deploy: ... canopy=0`, after the
 #      drone was adopted, so the line is the replay's.
-# WHAT IT LEAVES: two canopies on one part, a cut and a repack (xUnit, `RealChuteSupportTests`).
+# WHAT IT LEAVES: two canopies on one part, a repack, and a cut on the replay (the recorder wrote
+# one at the touchdown, which the rewatch stops short of): xUnit, `RealChuteSupportTests`.
 #
 # FLIGHT 1 (2026-12-25_0129, main e951c096f, INVALID mission): at 15,007 m kRPC's deploy
 # answered `deployed 1 parachute(s)`, the canopy stayed STOWED and the pod hit the ground at
@@ -45,14 +46,15 @@ id = "RCH-1-realchute-recorded-drop"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane records on this install. (2) the one
 # wait is keyed on the hop's own end (`${down.ut-10}`). (3) no dwell. (4)/(5) no burn to time, no
 # coast. (6) retry `none`. (7) one recording, B1's count. (8) tier operator until a p50 exists.
-# (9) flight_efficiency.py after the first green flight.
+# (9) flight_efficiency.py check owed; measured 249 s.
 #
-# AUTHORED 2026-12-24; flown once, not green yet.
+# LIVE-PROVEN 2026-12-25 (run `2026-12-25_0158`, PASS, 249 s): half open at 15.07 km, full at
+# 1007 m, down at 9 m/s, and the rewatch ghost built and opened the canopy.
 # =====================================================================================
 tier = "operator"
 description = "RealChute in a recorded flight (todo REALCHUTE-SUPPORT): B1's pad hop on modded-realchute, whose Mk16 is a RealChute canopy; the recorder writes its semi and full events by canopy index, the scene exit commits the hop, and the rewatch ghost opens the same canopy."
 instanceProfile = "modded-realchute"
-tags = ["RCH-1", "rewatch", "ghost-visual", "modded-realchute", "pending-flight"]
+tags = ["RCH-1", "rewatch", "ghost-visual", "modded-realchute", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"

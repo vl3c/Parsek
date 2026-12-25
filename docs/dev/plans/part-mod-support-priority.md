@@ -3,7 +3,7 @@
 Status: IN WORK. Paused by the owner 2026-12-16, resumed 2026-12-21. Built, with part parity lanes
 flown green on 2026-12-22 on the install `modded-parts`: rank 1 (TweakScale Rescaled), DMagic of
 rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 2026-12-20: its part
-lanes flew 2026-12-21, a recorded flight is owed. Owner's go of 2026-12-22: the rest of the list
+lanes flew 2026-12-21, a recorded flight flew 2026-12-25 (RCH-1). Owner's go of 2026-12-22: the rest of the list
 except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
 Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Owner's go of 2026-12-23 for rank 12, all three mods, built the same day
 (todo PROCEDURAL-PART-SUPPORT). Left: Textures Unlimited of rank 11, and Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 (found 2026-12-24: no test install has them). The ranking below is the owner's order of 2026-12-16 (13:46Z to
