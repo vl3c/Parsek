@@ -75,7 +75,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5574682}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl96-docked1-0" }, expect = "OK" },
   # Launch 0: it leaves the real station again.
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5579952}", maxRate = "100" }, expect = "OK", budget = 600 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5579952}", maxRate = "100" }, expect = "OK", budget = 540 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+5579982}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
