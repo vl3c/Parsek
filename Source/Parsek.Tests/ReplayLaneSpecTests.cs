@@ -84,6 +84,14 @@ namespace Parsek.Tests
             private bool watching;
             private int watched = -1;
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
+            private double nearLines; // [GhostNearVessel] lines so far: one a frame at 60 frames a second
+
+            private void CountNearLines(double seconds, int ghosts)
+            {
+                Assert.True(ghosts == 0 || nearLines < GhostNearVesselTrace.MaxLinesPerFlight,
+                    "[GhostNearVessel] is out of lines at " + now.ToString("R", IC) + ": " + nearLines.ToString("F0", IC));
+                nearLines += 60.0 * seconds * ghosts;
+            }
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
             internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
@@ -130,6 +138,10 @@ namespace Parsek.Tests
             internal void Fly(IEnumerable<Step> steps)
             {
                 foreach (Step s in steps)
+                {
+                    s.Args.TryGetValue("name", out string name);
+                    Assert.True(!watching || Parsek.TestCommands.TestCommandFarWatch.IsAllowedDuringFarWatch(s.Cmd, name),
+                        "the far watch refuses " + s.Cmd + " " + name);
                     switch (s.Cmd)
                     {
                         case "MissionConfig":
@@ -160,7 +172,21 @@ namespace Parsek.Tests
                                 Follow();
                                 now = from;
                             }
+                            if (flightCensus)
+                            {
+                                var probe = new ReplayProbe(m.World, m.Units, m.Committed);
+                                double rate = s.Args.TryGetValue("maxRate", out string max) ? double.Parse(max, IC) : 1.0;
+                                for (double at = now; at < to; at += 1.0)
+                                {
+                                    List<string> near = m.NearVesselLines(probe, at).ToList();
+                                    CountNearLines(1.0 / rate, near.Count);
+                                    log.AddRange(near);
+                                }
+                            }
                             MoveTo(to, "a warp");
+                            break;
+                        case "MissionMark":
+                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "RunTests":
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
@@ -172,9 +198,8 @@ namespace Parsek.Tests
                             watching = s.Args["op"] != "stop";
                             watched = s.Args["op"] == "start" ? -1 : watched;
                             if (watching) Follow();
-                            break;
-                        case "MissionMark":
-                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
+                            if (flightCensus && s.Args["op"] == "start") // up to 20 s until the drone flies
+                                CountNearLines(20.0, m.NearVesselLines(new ReplayProbe(m.World, m.Units, m.Committed), now).Count());
                             break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;
@@ -185,6 +210,7 @@ namespace Parsek.Tests
                             if (saves.TryGetValue(s.Args["name"], out double saved)) now = saved;
                             break;
                     }
+                }
                 log.Add("[Parsek][VERBOSE][MapRender] " + census.FormatCensus());
             }
 
@@ -361,6 +387,41 @@ namespace Parsek.Tests
                         if (Fits(change)) wrong.Add("a wrong " + what + " passes for " + name + ": " + line);
             }
             Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+        }
+
+        // The lanes whose mission holds three moments of launch 0 (the edge it leaves, the edge it arrives at, the end)
+        // work each out as the unit's anchor, the recorded offset without the cut laps, and the window's own seconds.
+        // The two edges are held as far from the edge as the recorded moment is, also where the clock stands at one.
+        // The third knows nothing of the wait at the target, so the lane has always held that much earlier in the
+        // flight there.
+        // catches: seconds of another window, or of a loop on its even step.
+        [Theory]
+        [InlineData("V2-loop-arrival-dwell.toml")]
+        [InlineData("V3R-flight-arrival-reaim.toml")]
+        [InlineData("V24W-duna-one-warp-stair.toml")]
+        public void TheDwellLanes_HoldEachMomentWhereTheLoopShowsIt(string lane)
+        {
+            string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
+            string Text(string key) => Regex.Match(spec, @"(?m)^" + key + @"\s*=\s*""?([\w./-]+)").Groups[1].Value;
+            double Param(string key) => Text(key) == "" ? 0.0 : double.Parse(Text(key), IC);
+            double interval = Param("loopIntervalSeconds");
+            using (var m = new ReplayLaneModel(Text("saveTemplate").Substring("fixtures/saves/".Length), Text("treeId"),
+                interval: interval > 0.0 ? interval : double.NaN, gameSun: true))
+            {
+                Assert.True(m.Unit.IsReaim);
+                var wrong = new StringBuilder();
+                foreach ((string key, double at) in new[] { ("depart", m.Unit.RecordedSoiExitUT + 1.0), // it stands at the edge before it leaves
+                     ("arrive", m.Unit.AimedArrivalUT), ("park", double.NaN) })
+                {
+                    double recorded = m.Unit.SpanStartUT + Param(key + "OffsetSeconds");
+                    double even = m.Unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(recorded, m.Unit.LoiterCuts) - m.Unit.SpanStartUT;
+                    double shown = double.IsNaN(at) ? m.LiveAt(0, recorded - m.Unit.ArrivalHoldSeconds) : m.LiveAt(0, at) - (at - recorded);
+                    double off = shown - even - Param(key + "sLaterSeconds");
+                    if (Math.Abs(off) > 0.01)
+                        wrong.Append("\n" + key + "sLaterSeconds is " + (shown - even).ToString("F3", IC));
+                }
+                Assert.True(wrong.Length == 0, wrong + "\nown paths " + (m.Unit.PathClock != null));
+            }
         }
 
         // LP-8's route waits 519 s and 1391 s in its low orbit on the first two launches.

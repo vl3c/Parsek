@@ -180,7 +180,7 @@ namespace Parsek.Tests.LoopRules
         // Entries of docs/dev/todo-and-known-bugs.md.
         internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
 
-        // A flight that is in space before it meets Station A, and one that goes on from a Station B timed alone.
+        // A flight that is in space before it meets Station A, and one that goes on to a third station no wait brings.
         internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
         // The launch fits the second station within a tolerance, and after its undock there the ship is on its own path.
         internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";

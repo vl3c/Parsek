@@ -270,7 +270,7 @@ namespace Parsek
             if (!unit.Launches.TryGetActiveStationLeftover(
                     currentUT, plan.LaterDock, out long launch, out double leftover))
                 return none;
-            if (plan.IsStartDock)
+            if (plan.IsStartDock || GhostPlaybackLogic.CoastArrivesOnTime(unit, plan, launch))
                 leftover = 0.0;
             launchUT = unit.Launches.LaunchUT(launch);
             GhostPlaybackLogic.LoopApproachTimeline timeline = GhostPlaybackLogic.ResolveLaunchApproachTimeline(

@@ -607,7 +607,19 @@ namespace Parsek
                 " speedDelta=" + (double.IsNaN(m.SpeedDeltaMetersPerSecond) || double.IsInfinity(m.SpeedDeltaMetersPerSecond) ? "n/a"
                     : StationOrbitMatch.FormatSpeed(m.SpeedDeltaMetersPerSecond) + "m/s") +
                 " speedLimit=" + StationOrbitMatch.FormatSpeed(StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond) + "m/s" +
-                " speedFrom=" + (haveMeeting ? meeting.VelocitySource.ToString() : "n/a");
+                " speedFrom=" + (haveMeeting ? meeting.VelocitySource.ToString() : "n/a") + FormatAsLeft(m, meeting);
+        }
+
+        /// <summary>How it stands to the orbit on which the recordings leave it, where that was asked
+        /// (<see cref="StationMeetingPoint.HasLeft"/>); empty otherwise. Pure.</summary>
+        internal static string FormatAsLeft(in StationOrbitMatchResult m, in StationMeetingPoint meeting)
+        {
+            return !meeting.HasLeft || double.IsNaN(m.LeftMissMeters) ? ""
+                : " asLeft=" + (m.AsLeft ? "true" : "false") +
+                  " leftUT=" + meeting.LeftUT.ToString("F1", CultureInfo.InvariantCulture) +
+                  " leftFrom=" + (meeting.LeftAlone ? "station" : "docked-pair") +
+                  " leftMiss=" + m.LeftMissMeters.ToString("F0", CultureInfo.InvariantCulture) + "m" +
+                  " leftSpeedDelta=" + StationOrbitMatch.FormatSpeed(m.LeftSpeedDeltaMetersPerSecond) + "m/s";
         }
 
         private static string NameOr(string name, string fallback)

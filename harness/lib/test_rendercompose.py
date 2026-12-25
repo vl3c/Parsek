@@ -3185,6 +3185,18 @@ class SchemaV11ClauseTests(unittest.TestCase):
         self.assertEqual(1, unevaluable[rc.UNEVAL_HOLD_OBSERVED_WITHOUT_PLAN])
         self.assertEqual(2, metrics["holdEventsWithoutPlan"])
 
+    def test_a_unit_whose_windows_fly_their_own_paths_is_counted_not_judged(self):
+        # Unit 0 plans a hold of its own and observes a run; with windowPaths the
+        # even step no longer says how long either is, whatever the run measured.
+        text = POSITIVE_MANIFEST.replace(
+            "hasRelaunchSchedule = True",
+            "hasRelaunchSchedule = True\n\t\t\twindowPaths = True", 1)
+        self.assertNotEqual(text, POSITIVE_MANIFEST)
+        _s, (findings, unevaluable, metrics) = rules_for(text)
+        self.assertEqual([], [f for f in findings if f.rule_id == rc.RULE_HOLD])
+        self.assertEqual(1, unevaluable[rc.UNEVAL_HOLD_WINDOW_PATHS])
+        self.assertEqual([], metrics["observedHoldSeconds"])
+
     def test_a_hold_less_unit_with_no_hold_run_says_nothing(self):
         # The other way. Unit 1 plans no hold AND its clock never stalled, so
         # there is nothing to report - the clause must not fire on the mere

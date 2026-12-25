@@ -125,6 +125,11 @@ namespace Parsek
         /// the ship cannot take up an error on its way there. Read by the station ladder.</summary>
         public bool StationHasNoLead;
 
+        /// <summary>The run under way was launched by the clock of 1.0.5
+        /// (<c>LaunchSettings.FollowsEarlierRules</c>), where a station round a moon of the target closed the
+        /// whole arrival: it stays closed until that run is over.</summary>
+        public bool MoonStationClosesArrival;
+
         /// <summary>The station's part in a supply route's station ladder (lock plan gap 1):
         /// <see cref="StationRole.None"/> everywhere else, which every non-ladder rule ignores.</summary>
         public StationRole Role;
@@ -248,6 +253,19 @@ namespace Parsek
         /// <summary>Vessels met on the ground, which ask for no constraint
         /// (<see cref="MissionPeriodicity.LeaveOutBases"/>).</summary>
         public int BasesLeftOut;
+
+        /// <summary>The same constraints for a run launched by the clock of 1.0.5
+        /// (<see cref="PhaseConstraint.MoonStationClosesArrival"/>).</summary>
+        internal ConstraintExtraction ForAnEarlierRun()
+        {
+            ConstraintExtraction earlier = this;
+            earlier.Constraints = Constraints?.ConvertAll(c =>
+            {
+                c.MoonStationClosesArrival = c.Kind == ConstraintKind.VesselOrbital;
+                return c;
+            });
+            return earlier;
+        }
     }
 
     /// <summary>

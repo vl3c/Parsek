@@ -14,7 +14,7 @@ namespace Parsek.Reaim
     /// <see cref="Cuts"/> entry an orbit, so only the last part of a turn is waited (rules file section 15
     /// <c>long-wait</c>). Immutable. Null on every other plan.
     /// </summary>
-    internal sealed partial class KeptFirstLeg
+    internal sealed class KeptFirstLeg
     {
         /// <summary>Whole turns of one orbit that a loop does not fly, in recorded time.</summary>
         internal struct LeftOutTurns

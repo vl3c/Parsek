@@ -570,11 +570,18 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The samples an Absolute section is drawn from: its own, plus a neighbour's where its own stop short of the
+        /// section's edges, so the ghost never stands still over the ground until the section ends
+        /// (<see cref="ParsekFlightGhostPositioner.FramesPastSectionEnd"/>). <paramref name="playbackUT"/> spares a read
+        /// inside the section's own samples the orbit solve; NaN always takes it.
+        /// </summary>
         internal static bool TryGetAbsoluteSectionPlaybackFramesForPlayback(
             List<TrackSection> trackSections,
             int sectionIdx,
             out List<TrajectoryPoint> frames,
-            out string frameSource)
+            out string frameSource,
+            double playbackUT = double.NaN)
         {
             frames = null;
             frameSource = "section-frames";
@@ -597,7 +604,6 @@ namespace Parsek
             TrajectoryPoint first = sectionFrames[0];
             TrajectoryPoint last = sectionFrames[sectionFrames.Count - 1];
             TrajectoryPoint previousFrame = default(TrajectoryPoint);
-            TrajectoryPoint nextFrame = default(TrajectoryPoint);
             bool prepend = section.startUT + epsilonSeconds < first.ut
                 && ParsekFlightGhostPositioner.TryFindAdjacentAbsolutePlaybackFrame(
                     trackSections,
@@ -607,26 +613,20 @@ namespace Parsek
                     requireAfterUT: double.NaN,
                     bodyName: first.bodyName,
                     out previousFrame);
-            bool append = last.ut + epsilonSeconds < section.endUT
-                && ParsekFlightGhostPositioner.TryFindAdjacentAbsolutePlaybackFrame(
-                    trackSections,
-                    sectionIdx + 1,
-                    searchForward: true,
-                    requireBeforeUT: double.NaN,
-                    requireAfterUT: last.ut,
-                    bodyName: last.bodyName,
-                    out nextFrame);
+            List<TrajectoryPoint> past = last.ut + epsilonSeconds < section.endUT
+                ? ParsekFlightGhostPositioner.FramesPastSectionEnd(trackSections, sectionIdx, last, playbackUT)
+                : null;
 
-            if (!prepend && !append)
+            if (!prepend && past == null)
                 return true;
 
             var bridged = new List<TrajectoryPoint>(
-                sectionFrames.Count + (prepend ? 1 : 0) + (append ? 1 : 0));
+                sectionFrames.Count + (prepend ? 1 : 0) + (past?.Count ?? 0));
             if (prepend)
                 bridged.Add(previousFrame);
             bridged.AddRange(sectionFrames);
-            if (append)
-                bridged.Add(nextFrame);
+            if (past != null)
+                bridged.AddRange(past);
 
             frames = bridged;
             frameSource = "section-frames-bridged";

@@ -69,7 +69,7 @@ namespace Parsek.Logistics
 
             // Pure crossing-to-seconds math (gate-safe; reads only LoopUnit accessors).
             bool ok = RouteLoopClock.TryComputeSecondsToNextDockCrossing(
-                unit, nowUT, route.RecordedDockUT, route.LastObservedLoopCycleIndex, out seconds);
+                unit, nowUT, route.RecordedDockUT, LastCycleWithoutDelivery(route, unit), out seconds);
             if (!ok)
             {
                 ParsekLog.VerboseRateLimited(Tag, "next-cross-" + route.Id,
@@ -239,8 +239,10 @@ namespace Parsek.Logistics
             if (double.IsNaN(cadence) || cadence <= 0.0)
                 return false;
 
-            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step.
-            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + (unit.MoonLaunch != null ? 0 : 1));
+            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step, one on
+            // a path of its own up to a fifth of a window.
+            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence)
+                + (unit.MoonLaunch != null || unit.PathClock != null ? 0 : 1));
             while (unit.Launches.LaunchUT(k) <= nowUT)
                 k++;
 
@@ -260,7 +262,7 @@ namespace Parsek.Logistics
             window = k;
             launchUT = unit.Launches.LaunchUT(k);
             earlySeconds = unit.MoonLaunch != null
-                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : anchorUT + k * cadence - launchUT;
+                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : unit.PhaseAnchorForCycle(k) + k * cadence - launchUT;
             return launchUT > nowUT;
         }
 
@@ -309,7 +311,7 @@ namespace Parsek.Logistics
         /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps of that launch,
         /// or plus the time a re-aimed ship launches before its window (it waits that time out
-        /// on the way, so the dock keeps its date). The plain run length for every other route and
+        /// on the way) and what that window's own path takes longer or shorter to a dock at the target. The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
@@ -323,8 +325,10 @@ namespace Parsek.Logistics
             if (unit.HasValue)
                 unit = CountdownClock(route, unit.Value, nowUT, out windowAnchor);
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
-                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out _, out _, out double earlySeconds))
-                return route.RunSeconds + earlySeconds;
+                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out long window, out _, out double earlySeconds))
+                return route.RunSeconds + earlySeconds
+                    + (unit.Value.PathClock != null && route.RecordedDockUT >= unit.Value.AimedArrivalUT
+                        ? unit.Value.PathClock.AtTargetLaterSeconds(window) : 0.0);
             return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 

@@ -116,9 +116,11 @@ namespace Parsek
             string why = reading.State + " (" + reading.Reason + ")";
             if (read && fromGround)
                 ReadPasses(request, focus, reading, leg, ref why);
-            string noStay = ReadWaitAt(request, waitsAt, from, out leg.Stay);
+            LapsBesideOtherShips beside = ShipsBeside(
+                request, FindMemberIndex(request.Committed, request.MemberIndices, reading.Candidate.Carrier));
+            string noStay = ReadWaitAt(request, waitsAt, from, beside, out leg.Stay);
             leg.Coast = ReadCoastBack(request.Committed, request.MemberIndices, request.Tree, reading, from.Meeting,
-                request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast);
+                request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast, beside);
             words = (!read || fromGround && leg.Passes == null ? "not met: " + why : leg.Passes?.ToString() ?? "in place") +
                 $" stay=[{(noStay == null ? leg.Stay.ToString() : "none: " + noStay)}]" +
                 $" coast=[{leg.Coast?.ToString() ?? "none: " + noCoast}]";
@@ -139,9 +141,11 @@ namespace Parsek
         }
 
         // Where the docked pair flew on rails between the ship's dock at `stop`, which `dockLock` read, and its
-        // undock. A ship that undocked and docked there again waited in two pieces: none is told.
+        // undock, as far as the ships `beside` it let the clock wait. A ship that undocked and docked there again
+        // waited in two pieces: none is told.
         private static string ReadWaitAt(
-            in LaunchPlanRequest request, MissionTripStop stop, in StationLockResult dockLock, out StationLadderStay stay)
+            in LaunchPlanRequest request, MissionTripStop stop, in StationLockResult dockLock, LapsBesideOtherShips beside,
+            out StationLadderStay stay)
         {
             stay = default;
             Recording docked = dockLock.HaveDock ? dockLock.Dock.DockedStack : null;
@@ -159,7 +163,8 @@ namespace Parsek
             };
             if (stay.RecordedLaps == 0)
                 stay.HoldUT = orbit.HoldUT;
-            return null;
+            stay = StayBeside(stay, beside);
+            return stay.IsSet ? null : "another ship moves meanwhile";
         }
     }
 }

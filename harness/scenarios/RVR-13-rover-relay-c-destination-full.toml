@@ -84,6 +84,8 @@ required  = [
   "PauseAfterCurrentCycle=true \\(route will dispatch one cycle when conditions allow, then transition to Paused\\)",
   "PostWalk: routes=0",
   "PickupSourcesHaveCargo: route [0-9a-f]{8} nothing asked of a pickup source - eligible",
+  # The ship stays home: held at its launch, before the dock (owner 2026-12-24).
+  "LaunchCheck: route [0-9a-f]{8} loopCycle=0 HELD kind=DestinationFull reason=LiquidFuel shortfall=0 launchUT=[0-9.]+ otherShipsUnderWay=0 ",
   # NOTHING FITS, three producers.
   "DestinationHasCapacity: route [0-9a-f]{8} destination FULL stop=1 short=LiquidFuel - nothing fits at any stop",
   "Route [0-9a-f]{8} hold recorded kind=DestinationFull detail=LiquidFuel",

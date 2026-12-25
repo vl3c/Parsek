@@ -158,6 +158,11 @@ namespace Parsek.Logistics
         /// recordings (<see cref="RouteSplitStay"/>). Its movement is not measured.</summary>
         public bool Split;
 
+        /// <summary>For a landed stay of a stored route: why another ship the run draws does not let any
+        /// of it be left out (a <see cref="MissionStayCuts.AnotherShip"/> token), and its recording. Null
+        /// when none is in the way.</summary>
+        public string OtherShip, OtherShipRecordingId;
+
         /// <summary>The section 4 row the stay falls in (a <c>Row*</c> token), "-" when none.</summary>
         public string Row = "-";
 
@@ -362,9 +367,31 @@ namespace Parsek.Logistics
                 if (placement == null)
                     Classify(stay, windows[i], recordings, windows, drawn, spanStartUT, spanEndUT,
                         bodyGravParameter, bodyRotationPeriod, bodyRadius, isStartStation);
+                if (stay.Landed && stay.IsTold)
+                    ReadOtherShips(stay, windows[i].Carrier, recordings, drawn, bodyRadius);
                 stays.Add(stay);
             }
             return stays;
+        }
+
+        // All ships of a launch play on one clock: a drive or a flight of another one, a tug's or a kerbal's,
+        // would jump over the docked time this one leaves out.
+        private static void ReadOtherShips(
+            RouteDockedStay stay, Recording carrier, IDictionary<string, Recording> recordings,
+            List<RouteDrawnStretch> drawn, Func<string, double> bodyRadius)
+        {
+            var pair = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Recording piece in DockedOrbitReader.PiecesOf(recordings, carrier))
+                pair.Add(MissionStayCuts.KeyOf(piece) ?? "");
+            var ships = new List<MissionStayCutPlan.DrawnRecording>(drawn.Count);
+            foreach (RouteDrawnStretch d in drawn)
+            {
+                if (d.Recording != null)
+                    ships.Add(new MissionStayCutPlan.DrawnRecording { Recording = d.Recording, StartUT = d.StartUT, EndUT = d.EndUT });
+            }
+            string missingBody = null; // the caller's radius lookup names it
+            stay.OtherShip = MissionStayCuts.AnotherShip(
+                ships, pair, stay.DockUT, stay.UndockUT, bodyRadius, out stay.OtherShipRecordingId, ref missingBody);
         }
 
         private static readonly List<RouteAnalysisStop> NoAnalysisStops = new List<RouteAnalysisStop>();

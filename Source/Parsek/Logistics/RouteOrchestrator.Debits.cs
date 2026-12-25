@@ -256,7 +256,8 @@ namespace Parsek.Logistics
                     $"PickupHalf: route {ShortIdForLog(route)} cycle={cycleId} " +
                     $"stop={pickupStopIndex.ToString(IC)} the stops ahead have no room - nothing taken");
             }
-            OriginDebitOutcome pickup = ApplyPickupDebit(stop.Endpoint, wanted.Resources, env, route.Id);
+            OriginDebitOutcome pickup = ApplyPickupDebit(
+                stop.Endpoint, wanted.Resources, env, route.Id, cycleId);
 
             if (pickup.Short && !pickup.Unresolved)
             {
@@ -277,7 +278,7 @@ namespace Parsek.Logistics
             // the inventory pid as the fallback when the resource manifest was
             // empty.
             InventoryPickupOutcome inventoryPickup =
-                ApplyInventoryPickupDebit(stop.Endpoint, wanted.Parts, env, route.Id);
+                ApplyInventoryPickupDebit(stop.Endpoint, wanted.Parts, env, route.Id, cycleId);
 
             // M4b B3 (plan D11 / OQ7): RELEASE this window's escrow portion now that both
             // physical debits have fired. The debit is NOT gated on transport disposition
@@ -401,7 +402,7 @@ namespace Parsek.Logistics
             var applier = OriginDebitApplierForTesting;
             OriginDebitOutcome paid = applier != null
                 ? applier(route, currentUT, env, due)
-                : ApplyOriginDebit(route, currentUT, env, due);
+                : ApplyOriginDebit(route, currentUT, env, due, cycleId);
             // The unresolved case already warned inside the applier.
             if (paid.Short && !paid.Unresolved)
             {
@@ -441,12 +442,29 @@ namespace Parsek.Logistics
         }
 
         /// <summary>The run's gate, with the propellant its circling burns counted in what the
-        /// origin has to hold (<see cref="Route.PendingCirclingFuel"/>, cleared on a held run).</summary>
+        /// origin has to hold (<see cref="Route.PendingCirclingFuel"/>, cleared on a held run) and the
+        /// cargo that ships which left before it will still take from the same sources left to them
+        /// (<see cref="ReserveForEarlierShips"/>). A run whose launch was held stays held for the
+        /// same reason, unless the run has a reason that is told before it (a lost end, a linked route's turn).</summary>
         private static RouteDispatchEvaluator.EligibilityResult CheckRunEligibility(
-            Route route, in GhostPlaybackLogic.LoopUnit unit, long cycle, double runUT, IRouteRuntimeEnvironment env)
+            LoopRouteRun run, long cycle, double runUT, IRouteRuntimeEnvironment env)
         {
-            route.PendingCirclingFuel = RouteCirclingFuel.ForRun(route, unit, cycle);
-            RouteDispatchEvaluator.EligibilityResult result = RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
+            Route route = run.Route;
+            route.PendingCirclingFuel = null;
+            if (TakeHeldLaunch(run, cycle, out RouteDispatchEvaluator.EligibilityResult held))
+                return ToldHold(route, held, runUT, env);
+            var earlier = new List<KeyValuePair<string, string>>();
+            RouteDispatchEvaluator.EligibilityResult result;
+            try
+            {
+                ReserveForEarlierShips(run, cycle, runUT, env, earlier);
+                route.PendingCirclingFuel = RouteCirclingFuel.ForRun(route, run.Unit, cycle);
+                result = RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
+            }
+            finally
+            {
+                DropEarlierShips(earlier);
+            }
             if (!result.Eligible)
                 route.PendingCirclingFuel = null;
             return result;
@@ -468,7 +486,7 @@ namespace Parsek.Logistics
             var applier = OriginDebitApplierForTesting;
             OriginDebitOutcome paid = applier != null
                 ? applier(route, currentUT, env, due)
-                : ApplyOriginDebit(route, currentUT, env, due);
+                : ApplyOriginDebit(route, currentUT, env, due, cycleId);
             bool wrote = paid.ActualDebited != null && paid.ActualDebited.Count > 0;
             if (wrote)
                 RouteEventLog.Add(new RouteEvent
@@ -508,7 +526,7 @@ namespace Parsek.Logistics
         }
 
         private static OriginDebitOutcome ApplyOriginDebit(
-            Route route, double currentUT, IRouteRuntimeEnvironment env, RouteCargoAmounts wanted)
+            Route route, double currentUT, IRouteRuntimeEnvironment env, RouteCargoAmounts wanted, string cycleId)
         {
             Vessel originVessel = null;
             string resolveReason = null;
@@ -553,7 +571,7 @@ namespace Parsek.Logistics
                 route, route.Origin, originVessel, originIsLoaded, "origin-debit");
             var probe = new TakeableCargoProbe(
                 new LiveOriginCargoProbe(originVessel, originIsLoaded, originScope),
-                route.Id, originVessel.persistentId);
+                route.Id, originVessel.persistentId, cycleId);
             OriginDebitPlan plan = RouteOriginDebitPlanner.PrepareDebit(wanted.Resources, probe);
 
             // One plan line per debit (bounded: one resource set per stop).
@@ -610,7 +628,7 @@ namespace Parsek.Logistics
             if (wanted.Parts.Count > 0)
             {
                 anyShort |= RemoveStoredParts(
-                    route.Id, originVessel.persistentId, wanted.Parts,
+                    route.Id, cycleId, originVessel.persistentId, wanted.Parts,
                     new LiveInventoryPickupWriter(originVessel, originIsLoaded, originScope),
                     out actualInventory, out requestedInventory);
                 ParsekLog.Info(Tag,
@@ -640,7 +658,7 @@ namespace Parsek.Logistics
         /// short (both null when empty); returns true when one did.
         /// </summary>
         private static bool RemoveStoredParts(
-            string routeId, uint pid, List<InventoryPayloadItem> wanted, LiveInventoryPickupWriter writer,
+            string routeId, string runId, uint pid, List<InventoryPayloadItem> wanted, LiveInventoryPickupWriter writer,
             out List<InventoryPayloadItem> actual, out List<InventoryPayloadItem> requested)
         {
             actual = null;
@@ -653,9 +671,9 @@ namespace Parsek.Logistics
 
                 string escrowKey = PartEscrowKey(item.IdentityHash);
                 int mayTake = item.Quantity;
-                if (RouteStore.OtherRoutesReservedFor(routeId, pid, escrowKey) > 0.0)
+                if (RouteStore.OtherRoutesReservedFor(routeId, pid, escrowKey, runId) > 0.0)
                     mayTake = Math.Min(mayTake, (int)Math.Round(
-                        TakeableFrom(routeId, pid, escrowKey, writer.CountStored(item.IdentityHash))));
+                        TakeableFrom(routeId, pid, escrowKey, writer.CountStored(item.IdentityHash), runId)));
                 int removed = 0;
                 while (removed < mayTake && writer.RemoveOne(item))
                     removed++;
@@ -699,7 +717,8 @@ namespace Parsek.Logistics
             RouteEndpoint endpoint,
             Dictionary<string, double> pickupManifest,
             IRouteRuntimeEnvironment env,
-            string routeIdForLog)
+            string routeIdForLog,
+            string runId = null)
         {
             // Test seam: short-circuit to a hand-built outcome so Phase 4 can
             // verify the two-direction applier without a live endpoint Vessel.
@@ -766,7 +785,7 @@ namespace Parsek.Logistics
                 routeIdForLog, endpoint, endpointVessel, endpointIsLoaded, "pickup-debit");
             var probe = new TakeableCargoProbe(
                 new LiveOriginCargoProbe(endpointVessel, endpointIsLoaded, endpointScope),
-                routeIdForLog, endpointVessel.persistentId);
+                routeIdForLog, endpointVessel.persistentId, runId);
             OriginDebitPlan plan = RouteOriginDebitPlanner.PrepareDebit(pickupManifest, probe);
 
             ParsekLog.Info(Tag,
@@ -868,7 +887,8 @@ namespace Parsek.Logistics
             RouteEndpoint endpoint,
             List<InventoryPayloadItem> pickupManifest,
             IRouteRuntimeEnvironment env,
-            string routeIdForLog)
+            string routeIdForLog,
+            string runId = null)
         {
             var seam = InventoryPickupApplierForTesting;
             if (seam != null)
@@ -934,7 +954,7 @@ namespace Parsek.Logistics
                 $"parts={EndpointPartScope.Describe(endpointScope)}");
 
             bool anyShort = RemoveStoredParts(
-                routeIdForLog, endpointVessel.persistentId, pickupManifest, writer,
+                routeIdForLog, runId, endpointVessel.persistentId, pickupManifest, writer,
                 out List<InventoryPayloadItem> actual, out List<InventoryPayloadItem> requested);
 
             return new InventoryPickupOutcome
