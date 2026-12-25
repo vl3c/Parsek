@@ -16,18 +16,19 @@ namespace Parsek
         /// for: a flight with a second station (its start) names neither or the other in the extraction. A loop whose
         /// station was moved or lost keeps its launches and arrives where the recording has the station
         /// (<see cref="StationsAsFlown"/>); a supply route is not timed to one that is not where the flight met it, and holds
-        /// (<see cref="KeepReading"/>), except one that waits docked there (<see cref="TryReadAsRecorded"/>). A flight that also comes down there past a station no turn over the ground follows
+        /// (<see cref="KeepReading"/>), except one that waits docked there or passes a moon on its way there
+        /// (<see cref="TryReadAsRecorded"/>). A flight that also comes down there past a station no turn over the ground follows
         /// (<see cref="LeavesNoTurnToTheGround"/>) and every other flight are untouched. Changes the request, not the lists it was made with.
         /// </summary>
         private static void TimeToTheStationAtTheTarget(ref LaunchPlanRequest request)
         {
             if (request.Settings.FollowsEarlierRules || request.ForceFaithful || request.Extraction.Constraints == null
                 || !TryReadStationAtTarget(request, out StationLockResult read)
-                || !TryReadMoonPastTheStation(request, read, out string moon))
+                || !TryReadMoonPastTheStation(request, read, out string moon, out bool before))
                 return;
             bool timed = read.Match.Class == StationOrbitClass.Match;
             string planet = read.Meeting.BodyName;
-            // What the moon leaves of the reading is settled with the launches (WaitsDockedForItsMoon).
+            // What the moon leaves of the reading is settled with the launches (WaitsDockedForItsMoon, MeetsBothInOneTurn).
             if (moon == null || !timed)
                 KeepReading(request, read);
             if (!timed && (moon != null || TryFindNextStop(request, read, out _, out _, out _)))
@@ -45,11 +46,13 @@ namespace Parsek
                 return;
             }
             request.TargetStation = read;
-            request.MoonPastTheStation = moon;
+            request.MoonPastTheStation = before ? null : moon;
+            request.MoonBeforeTheStation = before ? moon : null;
             ConstraintExtraction extraction = request.Extraction;
+            // Past a moon the arrival waits for that one, and the station decides which turn it takes.
             var kept = extraction.Constraints.FindAll(
-                c => (c.Kind != ConstraintKind.VesselOrbital || c.BodyName != planet) && (moon == null || c.BodyName != moon));
-            if (timed)
+                c => (c.Kind != ConstraintKind.VesselOrbital || c.BodyName != planet) && (moon == null || before || c.BodyName != moon));
+            if (timed && !before)
                 kept.Add(new PhaseConstraint
                 {
                     Kind = ConstraintKind.VesselOrbital,
@@ -84,8 +87,9 @@ namespace Parsek
             StationLoopCancel.ObserveRouteBacking(request.Mission, read, request.Committed);
         }
 
-        // A supply route that waits docked there holds while the station is away, and goes on by the recorded one: a clock
-        // without the wait would take the ship docked there now ahead by the rest of it, and hand its cargo over that early.
+        // A supply route with a moon to meet too holds while the station is away, and goes on by the recorded one: a clock
+        // without its wait docked there would take the ship there now ahead by the rest of it, and hand its cargo over that
+        // early, and one timed to the moon alone would turn the ships under way elsewhere.
         private static bool TryReadAsRecorded(ref LaunchPlanRequest request, ref StationLockResult read)
         {
             if (request.Settings.ReadsStationsAsFlown || !read.LiveRead)
@@ -158,10 +162,13 @@ namespace Parsek
             return false;
         }
 
-        // The one moon of the station's planet the flight goes on to after its stay there; null for none. False for a
-        // flight that has several to meet, or does not leave the station again: that one is timed to the moon alone.
-        private static bool TryReadMoonPastTheStation(in LaunchPlanRequest request, in StationLockResult read, out string moon)
+        // The one moon of the station's planet the flight goes on to after its stay there, or passed before it and never came
+        // back to; null for none. False for a flight that has several to meet, or that does neither: that one is timed to the
+        // moon alone.
+        private static bool TryReadMoonPastTheStation(
+            in LaunchPlanRequest request, in StationLockResult read, out string moon, out bool before)
         {
+            before = false;
             string found = null, planet = read.Meeting.BodyName;
             foreach (PhaseConstraint c in request.Extraction.Constraints)
                 if (c.BodyName != planet && request.Bodies.ReferenceBodyName(c.BodyName) == planet)
@@ -175,10 +182,22 @@ namespace Parsek
                     found = c.BodyName;
                 }
             moon = found;
-            if (found == null || TryFindStay(request, read, out _))
+            if (found == null)
+                return true;
+            before = IsPassedBefore(request, planet, found, read.Candidate.UT);
+            if (before || TryFindStay(request, read, out _))
                 return true;
             LogGoesOn(request, read, found, false, "the flight does not leave the station again");
             return false;
+        }
+
+        // The flight comes to that moon and leaves it again before it meets the station, for the last time.
+        private static bool IsPassedBefore(in LaunchPlanRequest request, string planet, string moon, double meetUT)
+        {
+            double[] crossings = MoonTrip.ReadNear(
+                DrawnFrom(double.NegativeInfinity, request.MemberWindowByIndex, request.Committed, new List<Recording>(), request.MemberIndices),
+                planet, moon).CrossingUTs;
+            return crossings.Length > 0 && crossings.Length % 2 == 0 && crossings[crossings.Length - 1] < meetUT;
         }
 
         private static void LogGoesOn(
@@ -226,6 +245,21 @@ namespace Parsek
             LogGoesOn(request, request.TargetStation, request.MoonPastTheStation, waits,
                 launch.Reaim?.LandingTurnDecline ?? "no flight between planets");
             return waits;
+        }
+
+        // Whether the launches worked out for a flight that passes a moon on its way to its station have both in place. One that
+        // cannot is worked out again as a flight to that moon alone, like the one above.
+        private static bool MeetsBothInOneTurn(ref LaunchPlanRequest request, LaunchPlan launch)
+        {
+            bool both = launch.Reaim.HasValue && launch.Reaim.Value.LandingTurnEligible && launch.Reaim.Value.MeetsItsMoonFirst;
+            if (both)
+                KeepReading(request, request.TargetStation);
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "past-a-moon|" + request.Mission.Id + "|" + both,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' passes {request.MoonBeforeTheStation} on its way to " +
+                    $"station={request.TargetStation.Candidate.StationPid}: " + (both ? "every launch has both in place"
+                        : "timed to the moon alone, reason=" + (launch.Reaim?.LandingTurnDecline ?? "no flight between planets")), 60.0);
+            return both;
         }
 
         // The aim at the moon from the station, with the wait docked there. holdSeconds, firstShiftSeconds: the wait at the
@@ -422,6 +456,18 @@ namespace Parsek
             return IsHeldForTheStation(request, alone) ? alone : hold;
         }
 
+        private static Func<TrackSection, bool> BesideTheStation(uint pid, HashSet<string> recordings)
+            => sec => sec.anchorVesselId == pid || (sec.anchorRecordingId != null && recordings.Contains(sec.anchorRecordingId));
+
+        private static void ArriveAt(in StationLockResult read, StationLap lap, HashSet<string> recordings, ref ReaimMissionPlan plan)
+        {
+            plan.ArrivalStationPid = read.Candidate.StationPid;
+            plan.ArrivalLap = lap;
+            plan.ArrivalStationLateSeconds = -read.Match.BiasSeconds;
+            plan.ArrivalStationRecordings = recordings;
+            plan.ArrivalStationAsRecorded = read.AsRecorded;
+        }
+
         // hold: the wait for the station alone, changed to the one the launch takes when the flight comes down to the
         // target's ground after its dock (StationAndGround).
         private static string DecideStationArrival(
@@ -436,8 +482,7 @@ namespace Parsek
             HashSet<string> touched = SurfaceCoupledBodiesOf(
                 unit.Members, unit.LoopRiders, unit.MemberIndices, request.Committed, plan.TargetBody);
             bool comesDown = touched.Contains(plan.TargetBody);
-            unit.IsBesideItsStation = sec => sec.anchorVesselId == pid
-                || (sec.anchorRecordingId != null && station.Contains(sec.anchorRecordingId));
+            unit.IsBesideItsStation = BesideTheStation(pid, station);
             // A moon goes round near the equator, so the way on to one turns about the pole as the ground does; and as that
             // to a second station does.
             StationMetNext next = null;
@@ -496,11 +541,7 @@ namespace Parsek
             plan.ArrivalMoon = moon;
             plan.MoonAim = fromTheStation;
             plan.NextStation = next;
-            plan.ArrivalStationPid = pid;
-            plan.ArrivalLap = lap;
-            plan.ArrivalStationLateSeconds = -read.Match.BiasSeconds;
-            plan.ArrivalStationRecordings = station;
-            plan.ArrivalStationAsRecorded = read.AsRecorded;
+            ArriveAt(read, lap, station, ref plan);
             clock.DegreesOf = (arrivalShift, psi) => lap.ClockDegrees(psi);
             clock.PathDegreesOf = lap.PathDegrees;
             if (both == null)
@@ -517,7 +558,8 @@ namespace Parsek
         private static LoopStationApproachPlan ApproachesBetweenPlanets(in LaunchPlanRequest request, LaunchPlan launch)
         {
             LoopStationApproachPlan approaches = null;
-            if (request.TargetStation.HaveDock && IsHeldForTheStation(request, launch.ArrivalHold))
+            if (request.TargetStation.HaveDock
+                && (launch.Reaim?.MeetsItsMoonFirst == true || IsHeldForTheStation(request, launch.ArrivalHold)))
             {
                 approaches = LaterApproach(
                     request.TargetStation, 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);

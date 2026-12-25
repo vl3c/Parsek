@@ -682,7 +682,8 @@ namespace Parsek
                     StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
                 if (!toTheLast)
                     launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
-                if (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch)))
+                if (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch))
+                    || (request.MoonBeforeTheStation != null && !MeetsBothInOneTurn(ref request, launch)))
                 {
                     request = asExtracted;
                     launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);

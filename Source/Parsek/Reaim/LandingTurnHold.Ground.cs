@@ -34,6 +34,8 @@ namespace Parsek.Reaim
             /// <summary>It is there when it has come round to its recorded direction, however the path is
             /// turned.</summary>
             public bool KeepsItsDirection;
+            /// <summary>How far it goes round for a turn of the path, degrees; null where the two are one angle.</summary>
+            public Func<double, double> DegreesOf;
         }
 
         internal partial struct Terms
@@ -45,6 +47,9 @@ namespace Parsek.Reaim
             /// <summary>What <see cref="GroundDaySeconds"/> is the time of keeps its direction among the stars
             /// (<see cref="PlaceAtMoon.KeepsItsDirection"/>): a station, not ground.</summary>
             public bool GroundKeepsItsDirection;
+
+            /// <summary><see cref="PlaceAtMoon.DegreesOf"/>.</summary>
+            public Func<double, double> GroundDegreesOf;
 
             /// <summary><see cref="PlaceAtMoon.AheadSeconds"/>.</summary>
             public double GroundAheadSeconds;
@@ -110,7 +115,7 @@ namespace Parsek.Reaim
             // How far the ground has gone round past the turn of the path, degrees either side of 0.
             private double GroundMiss(double laterSeconds, double psiDeg)
                 => Math.IEEERemainder(360.0 * (laterSeconds % GroundDaySeconds) / GroundDaySeconds
-                    - (GroundKeepsItsDirection ? 0.0 : psiDeg), 360.0);
+                    - (GroundKeepsItsDirection ? 0.0 : GroundDegreesOf?.Invoke(psiDeg) ?? psiDeg), 360.0);
         }
     }
 }
