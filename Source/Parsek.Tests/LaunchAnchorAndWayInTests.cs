@@ -135,12 +135,15 @@ namespace Parsek.Tests
                 Assert.False(earlier.RelaunchSchedule?.PinsAnotherThanBefore ?? false);
                 Assert.Null(earlier.RelaunchSchedule?.Landing);
                 double span = earlier.SpanEndUT - earlier.SpanStartUT, was = GhostPlaybackLogic.NextLoopLaunchUT(earlier, earlier.SpanEndUT);
-                l.Mission.LoopTrueWindowsFromUT = was + 0.5 * span;
+                double midway = was + 0.5 * span;
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(earlier, midway, out double left, out double ends));
+                l.Mission.LoopTrueWindowsFromUT = midway;
                 l.BuildAgain(l.Mission.LoopTrueWindowsFromUT);
                 Assert.NotNull(l.Unit.EarlierRun);
-                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(was + 0.5 * span), was + 0.5 * span, out double left, out double ends));
-                Assert.Equal(was, left, 1);
-                Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, was + 0.5 * span) >= ends - 1.0);
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(midway), midway, out double leftNow, out double endsNow));
+                Assert.Equal(left, leftNow, 1);
+                Assert.Equal(ends, endsNow, 1);
+                Assert.True(l.Unit.EarlierRun.LaunchesFromUT >= ends - 1.0);
             }
         }
 
