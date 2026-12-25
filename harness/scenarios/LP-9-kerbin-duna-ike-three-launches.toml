@@ -1,6 +1,6 @@
 schema = 1
 id = "LP-9-kerbin-duna-ike-three-launches"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLOWN GREEN `2026-12-25_0048`
 # (docs/dev/route-and-loop-rules.md, G7 and "Where a wait goes"): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded, and the ship leaves at the hour at which the
 # ground has turned to point it the right way (`Reaim/GroundLaunch.cs`). The stop 60 s before Kerbin's edge stood at the
@@ -43,7 +43,7 @@ id = "LP-9-kerbin-duna-ike-three-launches"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at the edges of Kerbin, Duna and Ike, the last one in the Tracking Station: none shows a step."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLOWN GREEN 2026-12-25 (see the top of this file). Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at the edges of Kerbin, Duna and Ike, the last one in the Tracking Station: none shows a step."
 instanceProfile = "stock-minimal"
 tags = ["LP-9", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "tracking-station", "kerbin", "duna", "ike", "map-render", "flown"]
 
