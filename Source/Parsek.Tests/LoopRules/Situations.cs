@@ -268,7 +268,8 @@ namespace Parsek.Tests.LoopRules
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.Orbit:
-                        if (w.Seconds > Lap(f, w) * 1.01)
+                        // "Goes on round that orbit until the moon is in reach, at most one lap of the moon": that one orbit only.
+                        if (w.Seconds > (WaitsForTheMoon(f, w) ? ComesRoundIn(f, audit, w.Body) : Lap(f, w) * 1.01))
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.FlyingOn:
@@ -338,6 +339,9 @@ namespace Parsek.Tests.LoopRules
 
         private static double Period(LoopWorld world, double sma, string body)
             => 2.0 * Math.PI * Math.Sqrt(Math.Pow(sma, 3) / world[body].gravParameter);
+
+        private static bool WaitsForTheMoon(LoopFlight f, AuditWait w)
+            => f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim aim && Math.Abs(w.ReplayUT - aim.LeaveUT) < 5.0;
 
         // G7: how much longer than recorded the launch may fly between two planets.
         private static double LongerWay(LoopFlight f, AuditWait w)

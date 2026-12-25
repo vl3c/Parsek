@@ -26,6 +26,9 @@ namespace Parsek.Reaim
             /// <summary><see cref="TargetDaySeconds"/> is a moon's way round the target, for a flight that ends
             /// at that moon: it comes round in a few days at most, and the ship meets it by arriving then.</summary>
             public bool IsMoonOrbit;
+            /// <summary>The clock waits in an orbit round the target, for the moon the flight goes on to: at the
+            /// edge nothing waits and nothing has to be in place.</summary>
+            public bool WaitsInOrbit;
 
             /// <summary>How much later than the even step window N arrives (a flight that starts at a moon,
             /// <see cref="MoonLaunchTiming.DepartureOffsetSeconds"/>); null on a unit of even steps.</summary>
