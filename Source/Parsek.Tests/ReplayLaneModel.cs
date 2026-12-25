@@ -136,7 +136,7 @@ namespace Parsek.Tests
         {
             if (Unit.DrawsEachLaunch)
                 return Unit.PathOf(cycle)?.OrbitsOf(Committed.IndexOf(rec), rec.OrbitSegments) ?? rec.OrbitSegments;
-            if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out MoonTurn moon, out double offsetSeconds, out _)
+            if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out IAimedLaunch moon, out double offsetSeconds, out _)
                 && moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _))
                 return aimed;
             if (Unit.IsReaim && ReaimPlaybackResolver.Shared.TryResolveWindowSegments(

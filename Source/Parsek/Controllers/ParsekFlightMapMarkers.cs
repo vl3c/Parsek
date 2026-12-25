@@ -942,7 +942,7 @@ namespace Parsek
             LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 recordingIndex, liveUT, headUT, committed, units, turnBackCache);
             return resolver.TryResolve(
-                rec, recordingIndex, headUT,
+                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT, copyCycle), recordingIndex, headUT,
                 GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units),
                 ref cachedIndex, out placement, turnBack,
                 GhostMapPresence.AimedOrbitAt(recordingIndex, rec, headUT, liveUT, units, copyCycle));
@@ -971,7 +971,7 @@ namespace Parsek
                 ? committed[recordingIndex]
                 : null;
             return resolver.TryResolve(
-                rec, recordingIndex, headUT,
+                GhostPlaybackLogic.DrawnRecording(units, recordingIndex, rec, liveUT), recordingIndex, headUT,
                 GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(recordingIndex, liveUT, headUT, units),
                 ref cachedIndex, out placement,
                 GhostPlaybackLogic.ResolveSampleLoopTurnBack(

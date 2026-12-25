@@ -144,6 +144,10 @@ namespace Parsek
         /// live vessel, none is hidden for one, and the station's own recorded pieces are drawn.</summary>
         internal bool AsRecorded;
 
+        /// <summary>The coasts before the approach, aimed for each launch at the place the station has
+        /// then; null when they are flown as recorded.</summary>
+        internal IStationCoast Coast;
+
         /// <summary>The unit's approach at the ship's next dock with a live-read station, in
         /// recorded order; null on the last one. A dock ends the recording that flies to it, so
         /// no member is the carrier of two approaches (<see cref="ForCarrier"/>).</summary>

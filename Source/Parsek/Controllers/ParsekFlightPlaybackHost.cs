@@ -2671,7 +2671,7 @@ namespace Parsek
             if (slotTraj != null && unit.DrawsEachLaunch)
                 return unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT, copyCycle))
                     ?.Of(index, Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTraj)) ?? slotTraj;
-            if (slotTraj != null && unit.Launches.AimsItsCoasts)
+            if (slotTraj != null && GhostPlaybackLogic.AimsEachLaunch(unit))
                 return GhostPlaybackLogic.AimedCopyTrajectory(unit, slotTraj, currentUT, copyCycle);
             if (slotTraj == null || !unit.IsReaim)
                 return slotTraj;

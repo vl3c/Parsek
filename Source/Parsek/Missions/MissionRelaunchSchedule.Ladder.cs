@@ -883,7 +883,8 @@ namespace Parsek
                     return noCircling;
             }
             double firstLeg = LadderFirstLegSeconds(laps, circling);
-            if (!onD && !LadderStrictWithin(grid, kNew, firstLeg, null, firstLeg: true, announced: true))
+            if (!onD && !LadderStrictWithin(grid, kNew, firstLeg, null, firstLeg: true, announced: true)
+                && !LoopStaysClosest(kNew, due, afterUT))
                 return "a strict station is out of tolerance under the new reading";
             long[] later = null;
             LadderCircling back = null;
