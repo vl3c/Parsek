@@ -29,6 +29,9 @@ namespace Parsek
         /// COPYROTATIONCONSTRAINT (rotatorsName, targetName, isLocal), COPYPOSITIONCONSTRAINT
         /// (moversName, targetName, isLocal); a node missing a name is dropped (ReStock's
         /// look-at throws and is never added, a copy with a missing transform never moves).
+        /// Stock FXModuleConstrainPosition (decompiled <c>Track</c>): each CONSTRAINFX puts every
+        /// transform named moversName at the world position (matchPosition) and in the world rotation
+        /// (matchRotation) of targetName; both default to true.
         /// ModuleAdvancedLookAtConstraint (Bluedog's engine actuators): a look-at per CONSTRAINLOOKFX; its
         /// axisConstrained form, which no part uses, is not modelled and is dropped.
         /// </summary>
@@ -49,6 +52,20 @@ namespace Parsek
                         AddConstraintSpec(specs, GhostTransformConstraintKind.LookAtPartUp,
                             constraints[c]?.GetValue("rotatorsName"),
                             constraints[c]?.GetValue("targetName"), false, true);
+                    }
+                    continue;
+                }
+                if (moduleName == nameof(FXModuleConstrainPosition))
+                {
+                    bool position = ParseBoolOr(modules[m].GetValue("matchPosition"), true);
+                    bool rotation = ParseBoolOr(modules[m].GetValue("matchRotation"), true);
+                    foreach (ConfigNode constraint in modules[m].GetNodes("CONSTRAINFX"))
+                    {
+                        string mover = constraint.GetValue("moversName"), target = constraint.GetValue("targetName");
+                        if (position)
+                            AddConstraintSpec(specs, GhostTransformConstraintKind.CopyPosition, mover, target, false, true);
+                        if (rotation)
+                            AddConstraintSpec(specs, GhostTransformConstraintKind.CopyRotation, mover, target, false, true);
                     }
                     continue;
                 }
@@ -170,7 +187,7 @@ namespace Parsek
                     continue;
                 }
                 movers += info.movers.Count;
-                if (spec.kind != GhostTransformConstraintKind.LookAtPartUp) reStock++;
+                if (!spec.allMovers) reStock++;
                 result.Add(info);
             }
 

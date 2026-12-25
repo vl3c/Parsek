@@ -259,7 +259,9 @@ the test on real conics (`TourForge`); flown at their recorded times they fit to
 | Kerbin, Jool, a planet like Sarnus | every 11 to 30 years | 0.3 to 3 s |
 
 The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them; the very first
-step of a search with four planets takes 60 to 100 ms, once per launch.
+step of a search with four planets takes 60 to 100 ms, once per launch. The times of this section were measured before
+2026-12-25; since then the arcs are solved by `UvLambert.SolveFast` (the same conics as `Solve` to a part in 1e8, in the
+range of one turn from the first step), and the tests that mostly search take a third of their time (17 s to 5 s).
 
 Asked again shortly before the recorded time (3 and 40 days), 2 of 2,094 searches past other planets passed the recorded
 launch by for a later one that fits as well. On the loop's own clock none of 2,472 launches to Dres, Jool and Eeloo jumps
