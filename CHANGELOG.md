@@ -153,6 +153,8 @@ Not released yet.
   of them and their station. Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **Probes let go on the way each meet their own planet or moon in a loop,** like four probes from
   one carrier to four of Jool's moons. (LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)
+- **Loops and routes to a station on a tilted orbit round a moon** launch about as often as to a
+  level one. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **Looped flights that visit several moons meet each of them,** and dock at stations round them. A
   route skips a launch that would miss a station. (LOOP-MOON-TOUR-DRIFTS)
 - **Looped flights from a moon, a moon of a moon, or straight from the ground of Moho or Eeloo** now

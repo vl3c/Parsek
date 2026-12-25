@@ -70,6 +70,10 @@ namespace Parsek
             public PlaceOnLap Place;
             /// <summary>The flight's part there keeps its direction while the path turns.</summary>
             public bool PartStays;
+            /// <summary>How that part is turned besides, so long after the recorded flight on a path turned so far
+            /// (radians); null when it is not.</summary>
+            public Func<double, double, TrajectoryMath.AxisTurn?> Tilt;
+            public double LapSeconds;
         }
 
         private struct ShipOrbit
@@ -127,14 +131,15 @@ namespace Parsek
         internal static MoonBends TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter,
             Func<string, double> gravParameterOf, double moonReachMeters, MoonBend.Limits limit, PlaceOnLap place,
-            out string reason, double clearRadius = double.PositiveInfinity, Ways ways = default)
+            out string reason, double clearRadius = double.PositiveInfinity, Ways ways = default,
+            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, double lapSeconds = double.NaN)
         {
             return TryRead(trip, pieces, planetGravParameter, new[]
             {
                 new Target
                 {
                     Name = trip.MoonName, GravParameter = gravParameterOf(trip.MoonName), ReachMeters = moonReachMeters,
-                    Limit = limit, Place = place, PartStays = ways.MoonPartStays,
+                    Limit = limit, Place = place, PartStays = ways.MoonPartStays, Tilt = tilt, LapSeconds = lapSeconds,
                 },
             }, out reason, clearRadius, ways);
         }
@@ -472,7 +477,7 @@ namespace Parsek
                         double side = (arrives ? ways.OutTurnsAlone : ways.HomeTurnsAlone)
                             ? SideTurns[k % SideTurns.Length] * Math.PI / 180.0 : 0.0;
                         if (!bend.TryAim(turn, moon.PartStays ? 0.0 : turn, at, moving, out aim,
-                                new MoonLaunch.Way(0.0, side)) || !limit.Allow(aim))
+                                new MoonLaunch.Way(0.0, side), moon.Tilt?.Invoke(k * moon.LapSeconds / LapSamples, turn)) || !limit.Allow(aim))
                             continue;
                         good++;
                         burns += aim.BurnMetersPerSecond;
