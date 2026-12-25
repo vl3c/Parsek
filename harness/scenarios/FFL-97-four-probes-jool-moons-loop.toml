@@ -4,7 +4,10 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT WHOSE CARRIER LETS FOUR PROBES GO ROUND THE SUN, TO FOUR MOONS OF JOOL: EVERY EDGE THE RECORD COVERS, ON TWO
 # LAUNCHES RUNNING.
-# AUTHORED 2026-12-25 on the fix of the todo below (branch `agent/project-thread-y77uz7`, 930a4597ea); not flown yet.
+# AUTHORED 2026-12-25 on the fix of the todo below (branch `agent/project-thread-y77uz7`, 930a4597ea).
+# FIRST FLIGHT `2026-12-25_1648`, red on one pattern: every edge clean but the Pol probe's way out of Pol, on both launches
+# `verdict=unmeasured why=not-drawn-after-seam`. No jump: that way dips into Jool, so Parsek shows its line only cut to the
+# flown part, and stock had faded it out for a map looking at Kerbin (`lineRule=held-faded-out`). The map now looks at Jool there.
 #
 # TODO: LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS. Before the fix no launch method took this flight and every probe passed
 # its moon by 1.7 to 344 of that moon's spheres.
@@ -35,7 +38,7 @@ tier = "operator"
 #   1 reuse: no recording has this shape; one boot, two launches.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 44 stops.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 900 s.
+#   7 windows: exact recording count.          8 tier: operator; 589 s on the first flight.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 description = "A made-up flight (preset forged-carrier-four-probes-jool-moons) whose carrier lets four probes go round the Sun, each to a close pass by another moon of Jool, looped for two launches running: every probe meets its own moon, with no step at any edge its record covers (todo LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)."
@@ -91,10 +94,14 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27662358}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27662370}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0, Pol probe: 60 s before the edge Pol to Jool, then 180 s after it.
+  # Its way on dips into Jool, and stock fades that line out for a map that looks at Kerbin: nothing to measure then.
+  { cmd = "MapCamera", args = { focus = "Jool", pitch = "90", heading = "0", distance = "400000000" }, expect = "OK" },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27662892}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27662904}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27663132}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27663144}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl97-launch0-pol-probe-past-pol" }, expect = "OK" },
+  { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
   # Launch 0, Laythe probe: 60 s before the edge Jool to Laythe, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27939241}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27939253}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -148,10 +155,14 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23303050}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23303062}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1, Pol probe: 60 s before the edge Pol to Jool, then 180 s after it.
+  # Its way on dips into Jool, and stock fades that line out for a map that looks at Kerbin: nothing to measure then.
+  { cmd = "MapCamera", args = { focus = "Jool", pitch = "90", heading = "0", distance = "400000000" }, expect = "OK" },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23303584}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23303596}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23303824}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23303836}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl97-launch1-pol-probe-past-pol" }, expect = "OK" },
+  { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "28000000" }, expect = "OK" },
   # Launch 1, Laythe probe: 60 s before the edge Jool to Laythe, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+23428839}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+23428851}", maxRate = "1" }, expect = "OK", budget = 180 },
