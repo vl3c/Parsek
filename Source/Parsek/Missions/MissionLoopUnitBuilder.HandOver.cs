@@ -185,7 +185,7 @@ namespace Parsek
         {
             timing = default;
             string flight = FlightKey(mission, unit, committed);
-            StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight);
+            StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight)?.OnRowsOf(unit.OwnerIndex);
             bool betweenPlanets = MeetsAStationInItsWindows(unit) || (last != null && MeetsAStationInItsWindows(last.Unit));
             if (unit.RelaunchSchedule?.IsStationLocked != true && !betweenPlanets)
             {
@@ -316,8 +316,11 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
             sb.Append(mission.LoopAnchorUT.ToString("R", ic)).Append('|').Append(mission.LoopTimeUnit)
                 .Append('|').Append(mission.LoopIntervalSeconds.ToString("R", ic));
+            // The rows of a further ship follow the committed list: a recording merged since moves them all alike, which
+            // makes it no other flight.
+            int from = ShipRowId.ShipOf(mission.Id) > 0 ? unit.OwnerIndex : 0;
             foreach (int i in unit.MemberIndices)
-                sb.Append('|').Append(i).Append(':').Append(committed[i].RecordingId)
+                sb.Append('|').Append(i - from).Append(':').Append(committed[i].RecordingId)
                     .Append(':').Append(unit.MemberStartUT(i, double.NaN).ToString("R", ic))
                     .Append(':').Append(unit.MemberEndUT(i, double.NaN).ToString("R", ic));
             return sb.ToString();

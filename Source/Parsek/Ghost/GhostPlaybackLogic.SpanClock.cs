@@ -279,6 +279,55 @@ namespace Parsek
                 StationsAsRecorded = stationsAsRecorded;
             }
 
+            private LoopUnit(in LoopUnit from, int rowsMovedBy)
+            {
+                this = from;
+                this.rowsMovedBy += rowsMovedBy;
+                OwnerIndex += rowsMovedBy;
+                MemberIndices = Moved(from.MemberIndices, rowsMovedBy);
+                memberWindows = Moved(from.memberWindows, rowsMovedBy);
+                memberHiddenPartPids = Moved(from.memberHiddenPartPids, rowsMovedBy);
+                DescentMemberIndices = Moved(from.DescentMemberIndices, rowsMovedBy);
+                LaunchSideMemberIndices = Moved(from.LaunchSideMemberIndices, rowsMovedBy);
+                TransferMemberIndex = from.TransferMemberIndex < 0 ? from.TransferMemberIndex : from.TransferMemberIndex + rowsMovedBy;
+                StationApproach = LoopStationApproachPlan.WithRowsMoved(from.StationApproach, rowsMovedBy);
+                EarlierRun = from.EarlierRun?.WithRowsMoved(rowsMovedBy);
+            }
+
+            private static int[] Moved(int[] rows, int by) => rows == null ? null : System.Array.ConvertAll(rows, i => i + by);
+
+            private static IReadOnlyDictionary<int, T> Moved<T>(IReadOnlyDictionary<int, T> byRow, int by)
+            {
+                if (byRow == null)
+                    return null;
+                var moved = new Dictionary<int, T>(byRow.Count);
+                foreach (KeyValuePair<int, T> row in byRow)
+                    moved[row.Key + by] = row.Value;
+                return moved;
+            }
+
+            /// <summary>This unit on rows that all stand <paramref name="by"/> places later: what a further ship of a flight
+            /// (<see cref="ShipUnits"/>) flew before the committed list, which its rows follow, grew. The clock is the
+            /// same object. Never for a unit with seam lines or one that draws each launch: they hold rows of their
+            /// own, and no further ship has them. Pure.</summary>
+            internal LoopUnit WithRowsMoved(int by) => by == 0 ? this : new LoopUnit(this, by);
+
+            // How far the rows moved since the unit was built: its clocks and its plan's pieces are shared with the
+            // unit it was, and name the rows by their old places.
+            private readonly int rowsMovedBy;
+
+            /// <summary>The place now of a row that <see cref="ReaimPlan"/> names.</summary>
+            internal int RowOfPlan(int index) => index < 0 ? index : index + rowsMovedBy;
+
+            /// <summary><see cref="LaunchCutForCycle"/> and <see cref="LaunchCutAt"/> for the recording in row
+            /// <paramref name="index"/>, -1 for the ship.</summary>
+            internal LaunchCutClock LaunchCutForCycle(long cycle, int index) => ForRow(LaunchCutForCycle(cycle), index);
+            internal LaunchCutClock LaunchCutAt(double liveUT, int index) => ForRow(LaunchCutAt(liveUT), index);
+            internal LaunchCutClock LaunchCutOf(int index) => ForRow(LaunchCut, index);
+
+            private LaunchCutClock ForRow(LaunchCutClock clock, int index)
+                => clock?.ForIndex(index < 0 ? index : index - rowsMovedBy);
+
             /// <summary>This unit, on the same clock, with other station approaches. Pure.</summary>
             internal LoopUnit WithStationApproach(LoopStationApproachPlan stationApproach)
                 => new LoopUnit(this, stationApproach, StationsAsRecorded);
@@ -2049,8 +2098,8 @@ namespace Parsek
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
             if (unit.TakesLaunchCut)
-                return unit.LaunchCutAt(currentUT)?.ForIndex(riderIndex >= 0 ? riderIndex : committedIndex)
-                    .ShiftAt(loopUT) ?? 0.0;
+                return unit.LaunchCutAt(currentUT, riderIndex >= 0 ? riderIndex : committedIndex)
+                    ?.ShiftAt(loopUT) ?? 0.0;
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
             return unit.Launches.PlanetTurnSeconds(

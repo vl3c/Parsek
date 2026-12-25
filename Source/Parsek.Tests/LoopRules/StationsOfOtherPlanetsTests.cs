@@ -462,6 +462,20 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(then[s].Launches.LaunchUT(0), kept[s].Launches.LaunchUT(0), 2);
                 Assert.Equal(then.LaunchOf(s, 0), kept.LaunchOf(s, 0));
             }
+
+            // A flight is merged, which moves the rows of the further ships.
+            // catches: a run kept by its row, so that the ships jump to the new times in the middle of their flights.
+            f.Committed.Add(new Recording { RecordingId = "other", VesselName = "other" });
+            kept = Again(after, now + 200.0).EveryShip;
+            for (int s = 0; s < then.Count; s++)
+            {
+                Assert.Equal(then[s].OwnerIndex + (s > 0 ? 1 : 0), kept[s].OwnerIndex);
+                Assert.Equal(OfShip(then[s], now + 200.0), OfShip(kept[s], now + 200.0));
+                Assert.Equal(then[s].EarlierRun?.UntilUT, kept[s].EarlierRun?.UntilUT);
+                Assert.Equal(kept[s].MemberIndices, kept[s].EarlierRun?.Unit.MemberIndices ?? kept[s].MemberIndices);
+                Assert.Equal(then[s].Launches.LaunchUT(0), kept[s].Launches.LaunchUT(0), 2);
+                Assert.Equal(then.LaunchOf(s, 0), kept.LaunchOf(s, 0));
+            }
         }
 
         private static (bool Shown, double UT) OfShip(GhostPlaybackLogic.LoopUnit unit, double ut)

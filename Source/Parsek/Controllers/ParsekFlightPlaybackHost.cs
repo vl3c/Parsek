@@ -2810,7 +2810,7 @@ namespace Parsek
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
-                int idx = set.TurnedIndices[k];
+                int idx = unit.RowOfPlan(set.TurnedIndices[k]);
                 if (idx < 0 || idx >= trajectories.Count || trajectories[idx] == null)
                     continue;
                 IPlaybackTrajectory inner = trajectories[idx];

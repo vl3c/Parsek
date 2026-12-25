@@ -33,6 +33,10 @@ namespace Parsek
             /// <see cref="UntilUT"/>, and far enough from the last earlier launch that one window never
             /// flies twice.</summary>
             internal double LaunchesFromUT { get; }
+
+            /// <summary><see cref="LoopUnit.WithRowsMoved"/>.</summary>
+            internal EarlierLoopRun WithRowsMoved(int by)
+                => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT);
         }
 
         /// <summary>

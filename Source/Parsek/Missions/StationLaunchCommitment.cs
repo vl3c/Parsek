@@ -90,6 +90,19 @@ namespace Parsek
             public double LaunchesFromUT;
             /// <summary>The clock it had before that, with the run it finishes on it; null while its clock never changed.</summary>
             public GhostPlaybackLogic.EarlierLoopRun Finishing;
+
+            /// <summary>This run with its loop's first member in row <paramref name="ownerIndex"/>, where a further
+            /// ship of a flight stands once the committed list has grown.</summary>
+            internal LoopRun OnRowsOf(int ownerIndex)
+            {
+                int by = ownerIndex - Unit.OwnerIndex;
+                return by == 0 ? this : new LoopRun
+                {
+                    Flight = Flight, StationsAsRecorded = StationsAsRecorded, LaunchesFromUT = LaunchesFromUT,
+                    Unit = Unit.WithRowsMoved(by), OwnClock = OwnClock.WithRowsMoved(by),
+                    Finishing = Finishing?.WithRowsMoved(by),
+                };
+            }
         }
 
         private static readonly Dictionary<string, LoopRun> runs = new Dictionary<string, LoopRun>(StringComparer.Ordinal);

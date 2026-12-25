@@ -214,6 +214,48 @@ namespace Parsek.Tests
             Assert.Equal(ExpectedShips, rows);
         }
 
+        // A ship that finishes its run keeps the unit it left with, on rows that a recording merged since has moved.
+        // catches: a part of it that still names the old rows, which are another recording's by then.
+        [Theory]
+        [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
+        [InlineData("jool-laythe-recorded")]
+        public void AUnitOnMovedRows_IsTheOneBuiltThere(string fixture)
+        {
+            // The clocks and the plan's pieces are shared with the unit it was: these are asked through it below.
+            string[] shared = { "rowsMovedBy", "untouched", "<LineIndices>", "<AcceptedIndices>", "<TurnedIndices>", "unit" };
+            using (new StockReaimBodies())
+            {
+                World world = Load(fixture);
+                Mission[] loops = world.Trees.Select(t => Loop(t, 1.0, 1.0)).ToArray();
+                GhostPlaybackLogic.LoopUnitSet before = Build(world, loops);
+                int count = world.Committed.Count;
+                world.Committed.Add(new Recording { RecordingId = "other", VesselName = "other" });
+                GhostPlaybackLogic.LoopUnitSet then = Build(world, loops);
+                var all = new List<Recording>(world.Committed);
+                for (int i = 0; i < then.Ships.Rows.Count; i++)
+                    all.Add(then.Ships.Rows[i]);
+                string[] Text(GhostPlaybackLogic.LoopUnit unit) => new UnitText(all, count + 1, shared).Lines(unit);
+                int compared = 0;
+                foreach (GhostPlaybackLogic.LoopUnit old in before.UnitsByOwner.Values.Where(u => u.OwnerIndex >= count))
+                {
+                    GhostPlaybackLogic.LoopUnit moved = old.WithRowsMoved(1), built = then.UnitsByOwner[old.OwnerIndex + 1];
+                    Assert.Equal("", string.Join("\n", Text(built).Zip(Text(moved), (b, m) => b == m ? null : b + " | " + m).Where(d => d != null).Take(8)));
+                    Assert.Equal(Text(built).Length, Text(moved).Length);
+                    Assert.NotEqual(Text(built), Text(old));
+                    foreach (int row in built.MemberIndices)
+                        for (long cycle = 0; cycle < 3; cycle++)
+                            foreach (double ut in new[] { built.SpanStartUT + 1.0, built.ReaimPlan.Value.RecordedArrivalUT + 1.0 })
+                                Assert.Equal(built.LaunchCutForCycle(cycle, row)?.ShiftAt(ut), moved.LaunchCutForCycle(cycle, row)?.ShiftAt(ut));
+                    int[] turned = built.ReaimPlan.Value.LaterPieces?.TurnedIndices ?? new int[0];
+                    Assert.Equal(turned.Select(built.RowOfPlan), (moved.ReaimPlan.Value.LaterPieces?.TurnedIndices ?? new int[0]).Select(moved.RowOfPlan));
+                    output.WriteLine(fixture + " " + all[built.OwnerIndex].RecordingId + " turned=" + turned.Length);
+                    compared++;
+                }
+                Assert.True(compared > 0);
+            }
+        }
+
         // No recorded flight is long enough against its windows to come near the limit of 20: the flight of lane FFL-30 is made up.
         [Fact]
         public void TheMadeUpFlightToEeloo_HasTheMostShipsUnderWay()
@@ -501,7 +543,14 @@ namespace Parsek.Tests
             private readonly List<string> lines = new List<string>();
             private readonly HashSet<object> seen = new HashSet<object>(new ByReference());
 
-            internal UnitText(List<Recording> rows, int committed) { this.rows = rows; this.committed = committed; }
+            private readonly string[] without;
+
+            internal UnitText(List<Recording> rows, int committed, params string[] without)
+            {
+                this.rows = rows;
+                this.committed = committed;
+                this.without = without;
+            }
 
             internal string[] Lines(GhostPlaybackLogic.LoopUnit unit)
             {
@@ -555,7 +604,9 @@ namespace Parsek.Tests
                         // When the loop was switched on, which is not the same day for the two.
                         if (value is Parsek.Reaim.MoonLaunchTiming && field.Name.Contains("NotBeforeUT"))
                             continue;
-                        Write(name + "." + field.Name.Replace("k__BackingField", ""), field.GetValue(value), depth + 1);
+                        string part = field.Name.Replace("k__BackingField", "");
+                        if (!without.Contains(part))
+                            Write(name + "." + part, field.GetValue(value), depth + 1);
                     }
             }
 

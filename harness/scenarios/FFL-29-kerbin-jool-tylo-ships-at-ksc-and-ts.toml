@@ -34,7 +34,7 @@ id = "FFL-29-kerbin-jool-tylo-ships-at-ksc-and-ts"
 tier = "operator"
 description = "Loops the recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded), which now leaves at every window, and looks at its three ships from the Space Center and the Tracking Station: each lifts off and crosses the edge without a step."
 instanceProfile = "stock-minimal"
-tags = ["FFL-29", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "ksc-scene", "tracking-station", "kerbin", "jool", "map-render", "pending-flight"]
+tags = ["FFL-29", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "ksc-scene", "tracking-station", "kerbin", "jool", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/jool-tylo-recorded"
