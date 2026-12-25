@@ -115,12 +115,13 @@ namespace Parsek
         /// <summary>
         /// Reads the aimed coasts of <paramref name="trip"/>, one for every ship at every crossing. Null with
         /// <paramref name="reason"/> when one of them cannot be aimed. <paramref name="clearRadius"/> is
-        /// <see cref="MoonBend.ClearRadius"/>.
+        /// <see cref="MoonBend.ClearRadius"/>; <paramref name="moonPartTurns"/>: the flight's part at the moon
+        /// turns with the path.
         /// </summary>
         internal static MoonBends TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter,
             Func<string, double> gravParameterOf, double moonReachMeters, Limits limit, PlaceOnLap place,
-            out string reason, double clearRadius = double.PositiveInfinity)
+            out string reason, double clearRadius = double.PositiveInfinity, bool moonPartTurns = true)
         {
             reason = null;
             if (trip.ShipCrossings == null || trip.ShipCrossings.Length == 0 || pieces == null
@@ -152,7 +153,7 @@ namespace Parsek
                     reason = "a ship burns on its way through the moon's edge";
                 else
                     bend = Aimed(crossing, ship, atPlanet, atMoon, orbits, flown, beside, result.bends, planetGravParameter,
-                        moonReachMeters, limit, place, clearRadius, out reason);
+                        moonReachMeters, limit, place, clearRadius, moonPartTurns, out reason);
                 if (bend == null)
                     return null;
                 result.bends.Add(bend);
@@ -251,7 +252,7 @@ namespace Parsek
         private static MoonBend Aimed(
             in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int planetSide, int moonSide,
             Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
-            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, Limits limit, PlaceOnLap place, double clearRadius, out string reason)
+            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, Limits limit, PlaceOnLap place, double clearRadius, bool moonPartTurns, out string reason)
         {
             bool arrives = ship[planetSide].Segment.endUT <= crossing.UT + SameInstantSeconds;
             ship[planetSide].Orbit.GetStateAtUT(crossing.UT, out Vector3d position, out Vector3d velocity);
@@ -308,7 +309,7 @@ namespace Parsek
                     for (int k = 0; k < LapSamples; k++)
                     {
                         place(crossing.UT, k / (double)LapSamples, out Vector3d at, out Vector3d moving, out double turn);
-                        if (!bend.TryAim(turn, turn, at, moving, out aim) || !limit.Allow(aim))
+                        if (!bend.TryAim(turn, moonPartTurns ? turn : 0.0, at, moving, out aim) || !limit.Allow(aim))
                             continue;
                         good++;
                         burns += aim.BurnMetersPerSecond;
