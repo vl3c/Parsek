@@ -48,11 +48,13 @@ namespace Parsek.Tests
                     Stop(w, plan.RecordedDepartureUT, 120.0, 132.0, "Sun");
                     Stop(w, plan.RecordedArrivalUT - 1.0, -59.0, -47.0, "Sun");
                     Stop(w, plan.RecordedArrivalUT - 1.0, 181.0, 193.0, "Duna");
+                    // Laps round Duna are left out: the ship there and the probe round Kerbin both stay where they are.
+                    if (w == 0) Stop(w, unit.LoiterCuts.Single(c => c.StartUT > plan.RecordedArrivalUT).StartUT - 1.0, -5.0, 11.0, null); // it comes off its capture burn
                     if (w == 0) Stop(w, air, -20.0, 290.0, null);
                 }
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + "\n" + string.Join("\n", jumps.Zip(untils, (a, b) => a.ToString("F0", IC) + " " + b.ToString("F0", IC))));
                 foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("MissionLoopUnit") || l.Contains("departure turn"))) output.WriteLine(l);
-                Fly(unit, rec, stock, onMap);
+                Fly(unit, rec, n => stock[n], onMap);
                 foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
 
                 // The descent starts over the ground it was flown over: Duna has turned as far as the ship's way in.

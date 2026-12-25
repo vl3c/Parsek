@@ -20,6 +20,8 @@ Not released yet.
   windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit, and so does its map line. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
+- **A ghost no longer stands still for up to three seconds where one recorded piece ends,** and
+  then jumps after its orbit. (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
@@ -52,6 +54,8 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
+  in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
@@ -586,6 +590,8 @@ Not released yet.
 
 ### Supply routes
 
+- **A supply route sends no ship to a station that is full,** or that your ships on the way will
+  fill, and goes on when there is room. (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL)
 - **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
   its depot pays at each stop only for what that stop takes. (S7-G1)
 - **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)

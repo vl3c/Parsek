@@ -1,5 +1,11 @@
 schema = 1
 id = "V32T-eve-gilly-continuation-ts-arrival"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at
+# 26,915,266.7, enters Eve's space at 30,030,000.2 and Gilly's sphere at 30,235,833.1; the jump is
+# 137 s after that, as before. Every stop stands at the same moment of the flight as before. UTs,
+# run ids and readings named below are the even clock's and are history.
 # =====================================================================================
 # AUTHORED 2026-11-07, NEVER FLOWN. Committed once `eve-gilly-recorded` was harvested from
 # B37's first green flight and V32M's reading filled the jump. Order and commands:
@@ -23,7 +29,8 @@ id = "V32T-eve-gilly-continuation-ts-arrival"
 #   the Eve->Gilly hop; Gilly's small SOI is entered only ~260 s before its recorded end).
 #   Re-derived 2026-12-01 off the re-harvested fixture and V32M's reading
 #   `2026-12-01_2020` (PASS attempt 1; phaseAnchor, the cut and hold unchanged).
-#   -> 26,506,918.9734 + 4,059,132.6848 + 79,284.8686 + 140 = 30,645,476.5
+#   -> 26,506,918.9734 + 4,059,132.6848 + 79,284.8686 + 140 = 30,645,476.5 on the even clock; 30,235,970.3 is the
+#   same moment of the flight on the window's own path (2026-12-24).
 #
 # THE SUBJECT. `eve-gilly-recorded`, harvested from `B37-eve-gilly-continuation`: the Eve -> Gilly hop
 # appended to `eve-orbit-recorded`'s committed Kerbin -> Eve tree `16af6b5e546a4bef86fcd8cde1ddc924` (the forge
@@ -55,7 +62,7 @@ id = "V32T-eve-gilly-continuation-ts-arrival"
 # ABSORBED V32M-eve-gilly-continuation-player-loop 2026-12-22 (lane review): its steps are this lane's first steps and its
 # gates were the same list, token for token.
 tier = "operator"
-description = "AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Eve->Gilly loop (tree harvested by B37-eve-gilly-continuation): after a jump past the replayed Gilly SOI entry, the TS ghost icon sits on Gilly with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Eve->Gilly loop (tree harvested by B37-eve-gilly-continuation): after a jump past the replayed Gilly SOI entry, the TS ghost icon sits on Gilly with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
 instanceProfile = "stock-minimal"
 tags = ["V32", "tracking-station", "loop-arrival", "reaim", "arrival-hold", "lone-moon-hold", "eve", "gilly", "moon", "map-render", "ingame-batch", "pending-flight"]
 
@@ -76,7 +83,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",   value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "30645476.5" },                       expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "30235970.3" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
