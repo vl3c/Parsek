@@ -75,8 +75,9 @@ class Gs1LowChuteDropTests(unittest.TestCase):
         height = lift - fallen
         crash_ut = commit_ut + (-speed + math.sqrt(speed ** 2 + 2.0 * g * height)) / g
         self.assertAlmostEqual(crash_ut, save_ut + math.sqrt(2.0 * lift / g), delta=0.1)
-        # Down by here at 5 m/s from the full-deploy line, plus 12.5 s of real time at 2x.
-        slowest_touchdown_ut = commit_ut + 10.0 + 1000.0 / 5.0
+        # Down by here at 2.9 m/s from the full-deploy line, plus 12.5 s of real time at 2x.
+        # Run 2026-12-25_1516: 250 m up at UT 290, so 750 m in at most 249 s (3.0 m/s).
+        slowest_touchdown_ut = commit_ut + 10.0 + 1000.0 / 2.9
         self.assertGreater(end_ut, slowest_touchdown_ut + 2.0 * 12.5)
         self.assertGreater(slowest_touchdown_ut, crash_ut + 10.0)
 

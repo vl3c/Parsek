@@ -1,7 +1,7 @@
 schema = 1
 id = "RFX-1-reentry-glow-on-replayed-descent"
 # =====================================================================================
-# RFX-1: THE GHOST OF A REAL FLOWN REENTRY GLOWS. AUTHORED 2026-12-24, NEVER FLOWN.
+# RFX-1: THE GHOST OF A REAL FLOWN REENTRY GLOWS. AUTHORED 2026-12-24, GREEN 2026-12-25.
 # =====================================================================================
 #
 # WHAT IT PROVES (todo LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23). The category
@@ -28,13 +28,13 @@ id = "RFX-1-reentry-glow-on-replayed-descent"
 #
 # FAST-LANE CHECKLIST. 1 FW-2 flies past this moment, but a batch puts back the save FW-2
 # counts its recordings in; this lane is FW-2's prefix alone. 2 One jump, no wait. 8 operator
-# until its first flight (est. 75 s wall).
+# by the calibration discipline (green 2026-12-25_1513, 82 s wall).
 # =====================================================================================
 tier = "operator"
 description = "The ghost of a real flown reentry glows: on kerbin-splashdown-recorded the looped B4 flight is jumped to its hottest stretch (37 km, 1.9 km/s, 107 km from the landed pod) and the LiveGhostReentryFx cell watches the ghost and requires its reentry effect lit wherever stock's own numbers say it should be."
 instanceProfile = "stock-minimal"
 tags = ["RFX-1", "loop-playback", "ghost-fx", "reentry-fx", "watch-mode", "ingame-batch",
-        "kerbin", "sandbox", "pending-flight"]
+        "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"

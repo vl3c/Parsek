@@ -30,7 +30,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Tried and not kept, on the owner's recordings with the `direct` refusal taken out: each probe alone is then timed by the slingshot method, meets the planets' edges within 2 m, Laythe within 5.4 km and Vall within 4.2 km, but Pol is missed by 10 to 22 of its spheres and Bop by 4 to 12 (not looked into).
 - The probes coast 1.3 turns round the Sun from their last burn to Jool. The table counts the whole turn as a wait on the Laythe rows; whether it can be left out is for the fix to say.
 - Made-up flight with the same orbits and times: `LoopRules/ProbesToJool.cs` (`carrier-probe-laythe`, `-pol`, `-bop`, `-vall` and `carrier-four-probes-jool-moons`); each is a save preset, `forged-<name>`. Rows: `LetGoOnTheWay` in `ProbesToJoolMatrixTests`; the fix takes those gaps out. The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
-- Lane: FFL-97, all four probes on two launches running, every edge their records cover. Written on the fixed build. First flight `2026-12-25_1648`: 20 of 22 edges clean, no jump, one edge per launch not measured (the map looked elsewhere); the next flight is owed.
+- Owed: a looped lane on that preset (every edge and every pass, two launches running). Its stops are seconds after a launch, which the fix sets, so it is written on the fixed build.
+
+## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25; far watch, low; LIVE-PROVEN by FW-40 `2026-12-25_1544`]
+
+Found by FW-40's first flight (`2026-12-25_1459`, bf8734a180, PARSEK-FAIL expectation). `TickSoiCameraSwing` asked `getMainBody` at the ghost's place, which was the Mun at 17:01:14.991; the recording, and with it the horizon the picture is level with, entered the Mun 0.45 s later. The roll ease armed with the turn compared Kerbin's horizon with itself (`Watch camera roll ease ended: reason=level rollDeg=0.0 ... context=soi-turn`), so the horizon then turned in one frame, the defect WATCH-MODE-EASE-SNAPS-ROLL was filed for.
+
+**Fix:** the turn reads the body the horizon reads (`WatchModeController.WatchedGhostBodyForFarWatch`, the ghost's current playback body) for its trigger and its angles, as the follow does (design-far-watch.md 6.3 step 2). With the ghost not placed the last body stands. Guard: `FarWatchCarryTests.SoiTurn_IsTickedAfterTheWatchCamera_AndOnlyInAHeldFarWatch`. The carry reads (`TryReadCameraHorizon` / `TryHorizonAt` without a body) still use `getMainBody`: each reads and writes its angles in the same horizon within one place, so they agree with themselves. The lane no longer presses V: the transfer's path meets the ground, so the camera is in Horizon by itself, and the press chose the cabin camera.
 
 ## ~~CAMERA-TOOLS-IN-WATCH~~: Camera Tools Continued films the watched ship in a Rewatch and a far watch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-sqcpa4`; owner request and decision; CAM-1 to CAM-3 green]
 
@@ -43,6 +49,12 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - The two Duna faults are FIXED with LOOP-STATIONS-OF-TWO-PLANETS (2026-12-25): in the game's mode the wait at the edge is made for the station and the ground together, and such a flight was never asked whether its way in can be turned to both (`MissionLoopUnitBuilder.HoldForTheStationAlone`). `StationsOfOtherPlanetsTests.DownFromAStation_InTheGamesLandingMode...` reads five such flights in the game's mode.
 - The two moon bases and Slate are FIXED too: PR 3711 times the way down from a station of Kerbin to a base on Minmus, and `MoonTour` (LOOP-MOON-TOUR-DRIFTS) times the flights between two moons.
 - Fix: `LoopFlight.Mode` takes the game's mode, so every row reads what the player gets. Only the row of `tal-ground-polta-landing` changed with it (LOOP-MOON-OF-A-MOON-LANDING-JUMPS). New made-up flight `minmus-station-kerbin-base`, down from a moon's station to a base on its planet.
+
+## LOOP-RELEASED-SATELLITES-LEAVE-EARLY: in a loop, satellites released from one carrier leave the map long before the carrier [FILED 2026-12-25 from lane SAT-1; loops, question for the owner, after 1.0.6]
+
+- What happens: SAT-1 lets go of four satellites at UT 420.8 and commits at UT 900. The commit cuts each satellite's quiet coast 10 s after its last event (`TrimBoringTail: trimmed 'Kerbal X Probe' ... from endUT=900.0 to 430.9`, run `2026-12-25_1413`). The carrier keeps its whole recording to UT 900.
+- What the player sees: in each run of the loop the satellites are drawn from 2.8 s to 12.9 s after its start; the carrier flies on alone to the end, 8 minutes. After a rewind all five become real ships in the right place, so nothing is lost there.
+- Question: should a released ship stay on the map in a loop for as long as the mission's run lasts?
 
 ## LOOP-MOON-OF-A-MOON-LANDING-JUMPS: a loop from a moon of a moon to a landing on another moon jumps before it comes down [FILED 2026-12-25; loops, low, Outer Planets only]
 
@@ -1187,12 +1199,8 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 | Fix | What to fly | Proof in KSP.log |
 | --- | --- | --- |
-| DOCK-MARK-SURVIVES-UNDONE-DOCK | lane DKN-8, first flight (stock-minimal, 2 to 3 min) | `OnLoad PlainRewind: ... vessel='DKN Tug' is no longer superseded by`, then `Tracking-station handoff spawned ... "DKN Tug"` |
 | CUT-BRINGS-BACK-REMOVED-PARTS | lane EVA-25 written, owes its first flight (stock-minimal, about 5 min): on `eva2-lko-descent` engineer Bill goes out unrecorded, the recording starts on him, he takes two panels off the Kerbal X, and the ship falls through 70 km, where the commit cuts its recording. The earlier hand recipe (record the ship, then Bill goes out) would not show the fix: a ship recorded before the EVA writes the lost part as `Decoupled`, not `InventoryPartRemoved` (read from the code, `ForeignInventoryTransfer.Evaluate`) | `Seeded 1 removed part(s) at the cut` naming the second panel, and on the replay `[GhostPartEvents] apply family=InventoryPartRemoved` for it on both halves' ghosts |
-| SAME-FRAME-SEPARATION-DROPPED | lane DKN-9, first flight (stock-minimal, 2 to 3 min) | `Feeding 1 unprocessed decouple capture(s) to coalescer (CreateSplitBranch:Undock)`, four recordings |
-| SPAWN-BELOW-ZERO-ALTITUDE | lane TSS-4, first flight (stock-minimal, 2 to 3 min) | `Clamped altitude for LANDED spawn ... (Basin Lander)` with a negative `pqsTerrain`, the lander settles LANDED |
 | MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
-| WATCH-MODE-EASE-SNAPS-ROLL | lane FW-40, first flight (stock-minimal, 2 to 3 min) | `Watch camera roll ease started: ... context=soi-turn farWatch=True` with `upStepDeg` under 3 |
 | ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | lane RVR-31 written, owes its first flight (stock-minimal, about 2 min) | `MissionLoopUnit: mission='relay-c' ... spanDur=162.74`, `pickedUp=1 delivered=1` in one run |
 | REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | lane LCO-2 written, owes its first flight (stock-minimal, about 11 min) | `destination loiter re-timed for the landing at=<UT>, not the part over the ground of Dres before its cut` and `target parking orbit cut by`, no `drone follow target jumped kind=SameBody` |
@@ -1821,9 +1829,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet [FILED 2026-11-23; OPEN: RFX-1's first flight]
+## ~~LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet~~ DONE 2026-12-25 (filed 2026-11-23)
 
-- Lane RFX-1 (stock-minimal, about 75 seconds) runs the category `LiveGhostReentryFx` on a looped descent that comes down to the landed pod it was flown with; the cell watches the ghost itself. Proof: `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LiveGhostReentryFx scene=FLIGHT` with `hotLit` above 0 in its summary line.
+- Shown by lane RFX-1, `2026-12-25_1513`: `LiveGhostReentryFx summary scene=FLIGHT ... hot=29 hotLit=29 hotUnlit=0`, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0`.
+- Its first flight (`2026-12-25_1420`) skipped with `ghosts=0`: the ghost was 107 km from the pod, and beyond 50 km (`GhostFlight.LoopSimplifiedMeters`) an unwatched ghost is not drawn. The cell now watches a ghost the distance hides (`FindGhostHiddenByDistance`).
 
 ---
 
@@ -1834,9 +1843,26 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ABANDONED-STAGE-LANES-OWED: one lane for the abandoned-stage work owes its flight [FILED 2026-11-21; OPEN: ASR-10's first flight]
+## ~~STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED: a stage stock lands keeps the predicted crash when the flight that dropped it is discarded~~ FIXED 2026-12-25 (filed the same day from ASR-10's first flight; recording, low; LIVE-PROVEN by ASR-10 `2026-12-25_1547`)
 
-- Left: fly ASR-10 (stock-minimal, about 3 to 4 minutes): a stage committed as a predicted crash whose chutes open after the commit and which stock lands in physics range must end Landed. Proof: `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' ... newTerminal=Landed`.
+- Seen (`2026-12-25_1416_ASR-10-stock-lands-a-predicted-crash`): the booster was committed in flight as a predicted crash at UT 43.4, its chutes were opened after the commit, and the rest of the flight was dropped. The save still said Destroyed (predicted), and the crash check logged nothing after the commit. The lane also stopped at UT 290 with the booster still 250 m up; its second flight (`2026-12-25_1516`, with the fix) showed the check running every 10 s and waiting for the landing, so the lane now waits to UT 430.
+- Cause: the pass the commit wakes skips a stage of the live flight's own tree (`OwnedElsewhere`) and schedules no later look at it. Dropping the flight ends that ownership but moves no committed list, so nothing woke the next pass until a new commit or a scene change.
+- Fix: `PredictedCrashReconcilerHost` keeps the owners it last saw (the live tree, the tree in the merge dialog, a running Re-Fly) and runs a pass when one of them comes or goes (`LiveOwnerChanged`, log line `Live owner changed:`).
+- Tests: `PredictedCrashPassDueTests.AnOwnerComingOrGoing_WakesAPass` / `TheHost_ChecksTheOwnersBeforeTheRule`, `PredictedCrashReconcilerTests.EvaluatePass_AnOwnedStageSchedulesNothing_UntilTheOwnerIsGone`.
+
+---
+
+## DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED: a craft predicted to touch down could be recorded as destroyed after the flight that docked with it is discarded [FILED 2026-12-25 from the review of STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED; from the code, not seen in a flight; recording, low]
+
+- While the live flight holds the dock, `PredictedCrashReconcilerHost.IsMergePartnerOfLiveTree` keeps the crash and touchdown checks off the partner. Discarding the flight drops that evidence. When the partner was the vessel the dock merged away, no vessel carries its launch guid any more, and with a `StockHeldVesselUT` the touchdown check ends in `StockDeleted` (Destroyed, crew dead) although the craft is part of the docked ship.
+- It could happen before at the next commit or FLIGHT entry; since the owner trigger it can come about 2.5 s after the discard.
+- To do first: check in the decompiled dock code which of the two vessels keeps its `Vessel.id`, then show it with a test or a lane.
+
+---
+
+## ~~ABANDONED-STAGE-LANES-OWED: the abandoned-stage work's lanes owe their flights~~ [FILED 2026-11-21; CLOSED 2026-12-25]
+
+- The last one, ASR-10, is green (`2026-12-25_1547`): `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' predictedCrashUT=43.414 nowUT=397.766 ... newTerminal=Landed`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1988,9 +2014,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## TODO - Missions feature completion milestones [OPEN: one lane owes its flight]
+## ~~TODO - Missions feature completion milestones~~ DONE 2026-12-25
 
-- Several satellites released at once: lane SAT-1 (stock-minimal, about 5 minutes) owes its first flight. Proof: 5 recordings on one stage press, `MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end`, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5`, and four `Ghost: Kerbal X Probe` map vessels in the loop.
+- Several satellites released at once: lane SAT-1, `2026-12-25_1510` (five recordings from one stage press, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5 bad=0`, all five ships on the map in the loop). What the loop then does with satellites that end early is todo LOOP-RELEASED-SATELLITES-LEAVE-EARLY.
 - Loops that start on a moon's surface are flown and green (FFL-7 `2026-12-24_1110` and others).
 
 
