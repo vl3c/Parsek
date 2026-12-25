@@ -157,7 +157,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`ROUTE-RETURN-TO-START-STATION-OLD-PHASE`~~ | BUILT 2026-12-24: back at Station A the ship reads its phase at that dock |
 | ~~`LOOP-MAP-MARKER-OFF-BESIDE-A-STATION`~~ | BUILT 2026-12-24: the marker beside a station of the same flight turns with the loop |
 | ~~`MAP-MARKER-OFF-THE-AIMED-COAST`~~ | BUILT 2026-12-24: the marker is on the orbit of the launch in the air, copies included; `MarkerMatrixTests` holds it to the ship on every row |
-| `MARKER-BESIDE-A-STATION-THAT-MOVED` | goes with "loops line up with stations": the marker stays at the recorded place while the ship is beside the live station |
+| ~~`MARKER-BESIDE-A-STATION-THAT-MOVED`~~ | BUILT 2026-12-24: line, icon and marker stand beside the live station with the ship |
 | ~~`FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT`~~ | BUILT 2026-12-24: in a wait the far watch reads the drawn place |
 | ~~`LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP`~~ | BUILT 2026-12-24: a loop's dock with a station of its own flight is made at the live one; lane LSD-13 re-pinned, not flown |
 | ~~`ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL`~~ | BUILT 2026-12-24: a route ship leaves only for room that ships on the way will not fill; a ship that stays home is not drawn; counted by run, ready for copies of one route between planets; H60 green |
