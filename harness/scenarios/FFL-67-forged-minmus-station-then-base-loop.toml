@@ -1,0 +1,200 @@
+schema = 1
+id = "FFL-67-forged-minmus-station-then-base-loop"
+tier = "operator"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN'S GROUND DOCKS WITH THE REAL STATION ROUND MINMUS AND THEN GOES ROUND MINMUS UNTIL THE GROUND OF
+# ITS BASE IS BACK UNDER IT, TWO LAUNCHES RUNNING.
+# AUTHORED 2026-12-25, NEVER FLOWN (todo MOON-TURN). Flown dry by `ReplayLaneSpecTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 6): Minmus turns under a ship round it, so its station and its ground stand
+# as recorded together once in 37 days or more. The arrival is timed to the station, and after the undock the ship goes round
+# until the ground fits. Before, the loop missed the edge of Minmus by 0.4 of its space and jumped 615 km.
+#
+# THE FLIGHT IS MADE UP. `kerbin-ground-minmus-station-base` of `ForgedFlights`: the pad, a low orbit, a station 20 km over
+# Minmus, a base on its ground, 600 s docked at each. The preset (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair` and stands the station (pid 2710512000) and the base (pid 2710513000) in the save.
+#
+# THE NUMBERS come from flying these steps with no game: launches 1162340.24 and 2241798.14; the low orbit round Kerbin is held
+# from +1016.7 for 1422.3 and 1252.2 s; the edge of Minmus at +163749.4 and +163579.2, the dock at +173412.2 and +173242.0;
+# the wait round Minmus from +174062.3 for 23298.8 s, and from +173892.1 for 80.7 s. Both ends and both docks are met within 1 m.
+#
+# WHAT IT PROVES, on both launches: 1. The arrival is timed to the live station and the edge is clean. 2. The ship docks at
+# the live station. 3. It goes into the wait round Minmus and out of it on the map, a long one and a short one.
+# NOT LOOKED AT: the landing at the base. No line tells where a ghost stands on the ground (row
+# `kerbin-ground-minmus-station-base` of `ForgedMatrixTests` holds the landing and the dock there). Where the wait round Minmus
+# ends the ship steps by 107 and 606 m (todo LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP).
+# A RED MEANS: at the edge or the dock, the arrival is not timed to the station; at the wait round Minmus alone, that wait has
+# another length than the plan says; at its end on the map, the map and the flight read two clocks.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording or lane has this shape. 2 explicit-UT waits only.
+#   3 dwells at 1x: 14 s at the launch, 23 s into and 18 s out of each wait, 35 s over the edge, 50 s to a dock.
+#   4 the rest by jumps in time from the pad. 5 no burn is watched: the player's ship does not move.
+#   6 fail fast: retry "none", deterministic.  7 windows: exact recording count, each wait and dock between two marks.
+#   8 tier operator; expected wall about 560 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-ground-minmus-station-base) from the ground to a station round Minmus and then a base on Minmus, looped: on two launches running it docks at the live station and then goes round Minmus until the ground of the base is under it again (todo MOON-TURN)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-67", "forged-flight", "player-loop", "loop-playback", "ground-launch", "surface-base", "station", "docking", "low-orbit", "seam-census", "kerbin", "minmus", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-minmus-station-base"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "a923173cef6655193b9383a94241c678", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": launch 0. The player stands on the pad, the map open.
+  { cmd = "StartLoopPlayback", args = { tree = "a923173cef6655193b9383a94241c678" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+14}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: into the wait in the low orbit round Kerbin (+1016.7) and out of it (+2438.9) at 1x.
+  { cmd = "MissionMark", args = { label = "ffl67-before0a" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1002}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1025}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-waits0a" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2429}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2447}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-left0a" }, expect = "OK" },
+  # Launch 0: over the edge Kerbin to Minmus (+163749.4) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+163731}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+163766}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: up to 300 s before its dock (+173412.2) from the pad, then loaded on that station, then back to the pad: a jump with
+  # the station loaded would leave it where it stands (TimeJumpManager.ExecuteJump).
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+173112}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl67-n0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl67-n0", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl67-near0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+173367}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+173417}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-docked0" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl67-p0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl67-p0", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0: into the wait round Minmus until its ground fits (+174062.3) and out of it (+197361.0) at 1x.
+  { cmd = "MissionMark", args = { label = "ffl67-before0b" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+174047}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+174070}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-waits0b" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+197351}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+197369}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-left0b" }, expect = "OK" },
+  # "Warp to...": launch 1. The player stands on the pad, the map open.
+  { cmd = "StartLoopPlayback", args = { tree = "a923173cef6655193b9383a94241c678" }, label = "s1", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+14}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: into the wait in the low orbit round Kerbin (+1016.7) and out of it (+2268.8) at 1x.
+  { cmd = "MissionMark", args = { label = "ffl67-before1a" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1002}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1025}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-waits1a" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+2259}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2277}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-left1a" }, expect = "OK" },
+  # Launch 1: over the edge Kerbin to Minmus (+163579.2) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+163561}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+163596}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: up to 300 s before its dock (+173242.0) from the pad, then loaded on that station, then back to the pad: a jump with
+  # the station loaded would leave it where it stands (TimeJumpManager.ExecuteJump).
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+172942}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl67-n1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl67-n1", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl67-near1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+173197}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+173247}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-docked1" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl67-p1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl67-p1", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 1: into the wait round Minmus until its ground fits (+173892.1) and out of it (+173972.8) at 1x.
+  { cmd = "MissionMark", args = { label = "ffl67-before1b" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+173877}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+173900}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-waits1b" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+173963}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+173981}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl67-left1b" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["kerbin", "minmus", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=a923173cef6655193b9383a94241c678 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "Station of a loop: mission='[^']*' station=2710512000 [^\\r\\n]*inPlace=true [^\\r\\n]*-> the loop flies to the real one",
+  "ExtractConstraints: tree=a923173cef6655193b9383a94241c678 met on the ground, no constraint: pid=",
+  "Launch plan: mission='[^']*' method=moon-station refused=\\[",
+  "MissionLoopUnit: mission='[^']*' tree=a923173cef6655193b9383a94241c678 meets its station round Minmus: [^\\r\\n]* home=\\[ground low orbit=\\[leaves=274083\\.",
+  # LAUNCH 0.
+  "(?s)MISSIONMARK label=ffl67-before0a (?:(?!MISSIONMARK label=ffl67-waits0a ).)*?circling starts: scene=map rec=ffb71698[0-9a-f]{24} holdUT=102460\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=ffl67-waits0a (?:(?!MISSIONMARK label=ffl67-left0a ).)*?circling ends: scene=map rec=ffb71698[0-9a-f]{24}",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Minmus verdict=clean ",
+  "(?s)MISSIONMARK label=ffl67-near0 (?:(?!MISSIONMARK label=ffl67-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=273433\\.[0-9]+ [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl67-before0b (?:(?!MISSIONMARK label=ffl67-waits0b ).)*?circling starts: scene=map rec=8af513d3[0-9a-f]{24} holdUT=274083\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=ffl67-waits0b (?:(?!MISSIONMARK label=ffl67-left0b ).)*?circling ends: scene=map rec=8af513d3[0-9a-f]{24}",
+  # LAUNCH 1.
+  "(?s)MISSIONMARK label=ffl67-before1a (?:(?!MISSIONMARK label=ffl67-waits1a ).)*?circling starts: scene=map rec=ffb71698[0-9a-f]{24} holdUT=102460\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=ffl67-waits1a (?:(?!MISSIONMARK label=ffl67-left1a ).)*?circling ends: scene=map rec=ffb71698[0-9a-f]{24}",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Minmus verdict=clean ",
+  "(?s)MISSIONMARK label=ffl67-near1 (?:(?!MISSIONMARK label=ffl67-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=273433\\.[0-9]+ [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl67-before1b (?:(?!MISSIONMARK label=ffl67-waits1b ).)*?circling starts: scene=map rec=8af513d3[0-9a-f]{24} holdUT=274083\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=ffl67-waits1b (?:(?!MISSIONMARK label=ffl67-left1b ).)*?circling ends: scene=map rec=8af513d3[0-9a-f]{24}",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "is not timed to a station round a moon",
+  "from=Kerbin to=Minmus verdict=(jump|unmeasured)",
+  "no coast reaches it",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 2100
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
