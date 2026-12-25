@@ -195,8 +195,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    degrees of corner, below that the path is aimed at that point.
 2. Planet trips from the real start station and to a real station (`plan-route-catch-up-hop.md`
    section 8, H1 to H5, row R9b). Built 2026-12-24 for the first dock at the other planet and the start
-   station, a station round a moon of the launch planet too; no lane flown. Left: a docked stay that waits
-   for the window or for a moon there, circling, a dock at a tilted station with a landing after it. For H2: leave the real A at most one A lap before the window; the
+   station, a station round a moon of the launch planet too, and a flight from the ground up to a station, which
+   waits docked there for the window; no lane flown. Left: a docked stay that waits for a moon at the other
+   planet, circling, a dock at a tilted station with a landing after it. For H2: leave the real A at most one A lap before the window; the
    rest of a lap is no longer spent at the edge.
 3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions). To a station round the
    moon the rest is waited out in the low orbit, or flown on a longer or shorter coast (section 11, built 2026-12-24 both ways, stations round the
@@ -211,8 +212,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    turn with no burn (step 6 there, lane LP-15); waits round one planet are open.
 5. ~~Landings, stations and moons at the other planet for flights that leave a moon.~~ Built 2026-12-24
    (`plan-reaim-moon-launch.md` section 15); a recorded flight of that shape and its lanes are owed.
-6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
-   to C (T3.3), and a lane for a ground stop before a flight to orbit (its fixture is not recorded).
+6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip, A to B
+   to C and the stay before a flight to another planet (T3.3), and a lane for a ground stop before a flight to orbit (its fixture is not recorded).
 7. ~~The rest of a launch that fits its station within seconds, loops and routes: up to about 10 s late, so the
    run says docked while the ship is still on its last 200 m, or up to 16 km off a stretched orbit.~~ Built 2026-12-24:
    the coast before the dock is aimed at the station for each launch (`Missions/StationApproachCoast.cs`), and a

@@ -311,7 +311,8 @@ namespace Parsek.Logistics
         /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps of that launch,
         /// or plus the time a re-aimed ship launches before its window (it waits that time out
-        /// on the way) and what that window's own path takes longer or shorter to a dock at the target. The plain run length for every other route and
+        /// on the way) and what that window's own path takes longer or shorter to a dock at the target, or what the
+        /// clock of a flight from a moon or a station says. The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
@@ -325,10 +326,18 @@ namespace Parsek.Logistics
             if (unit.HasValue)
                 unit = CountdownClock(route, unit.Value, nowUT, out windowAnchor);
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
-                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out long window, out _, out double earlySeconds))
+                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT,
+                    out long window, out double launchUT, out double earlySeconds))
+            {
+                // One that starts at a station or a moon, or goes up to a station first, leaves waits out and adds
+                // others: its clock says when the run ends.
+                double endUT = unit.Value.MoonLaunch != null && unit.Value.MoonLaunch.Ground == null ? unit.Value.Launches.EndUT(window) : double.NaN;
+                if (endUT > launchUT)
+                    return endUT - launchUT;
                 return route.RunSeconds + earlySeconds
                     + (unit.Value.PathClock != null && route.RecordedDockUT >= unit.Value.AimedArrivalUT
                         ? unit.Value.PathClock.AtTargetLaterSeconds(window, route.RecordedDockUT) : 0.0);
+            }
             return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 

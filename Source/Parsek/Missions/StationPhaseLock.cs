@@ -731,6 +731,17 @@ namespace Parsek
             return !ReferenceEquals(token, e.GoneToken) && e.CachedClass == StationOrbitClass.Match;
         }
 
+        /// <summary>The key of the station a supply route goes up to from the ground before it leaves for another
+        /// planet. Pure.</summary>
+        internal static string FirstKey(string missionId) => (missionId ?? "") + "|first";
+
+        /// <summary>The token of that station; nothing for a route without one.</summary>
+        internal static string FirstSignatureToken(string missionId, IStationGeometrySource source)
+        {
+            string token = SignatureToken(FirstKey(missionId), source);
+            return token == "-" ? string.Empty : "@SF:" + token;
+        }
+
         /// <summary>Drops what is kept under a key, for a station the mission no longer reads. False when
         /// there was nothing.</summary>
         internal static bool Forget(string missionId)

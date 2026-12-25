@@ -103,7 +103,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## LOOP-STATIONS-OF-TWO-PLANETS: looped missions and supply routes between planets leave and meet the real stations [FILED and BUILT 2026-12-24, plan-one-launch-planner.md step 5, item 2 of 4.3; mission loops and supply routes, high; PARTLY BUILT, one lane flown]
+## LOOP-STATIONS-OF-TWO-PLANETS: looped missions and supply routes between planets leave and meet the real stations [FILED and BUILT 2026-12-24, plan-one-launch-planner.md step 5, item 2 of 4.3; mission loops and supply routes, high; PARTLY BUILT, FFL-34 to FFL-38 green 2026-12-25]
 
 - What the player saw: a looped ship from a station round Kerbin to one round Duna left from an empty place, waited at Duna's edge and docked with a station up to 1,007 km away.
 - Now: it leaves the real station less than one lap from the window, and arrives up to one lap of the other station later, its whole way in turned to where that one is (`docs/parsek-missions-design.md` 7.5, "A station at either end"; `Reaim/LaunchStation.cs`, `Reaim/StationLap.cs`, `Reaim/OrbitArrivalTurn.StationArrival.cs`, `Missions/StationApproachGuide.cs`). Also from a station round the Mun or Minmus.
@@ -111,8 +111,8 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
   - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
-  - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
-- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 was red at the dock (fixed, LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). Owed: new flights of FFL-36 and IR-18.
+  - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
+- FFL-34 flew green on its first flight, `2026-12-25_0210`. IR-16 is green on its new dock times, `2026-12-25_0233`. FFL-35 is green, `2026-12-25_0251`. FFL-36 is green, `2026-12-25_0400`, after a first flight that was red at the dock (LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). FFL-38 is green on its first flight, `2026-12-25_0511`, and FFL-37 on its second, `2026-12-25_0519`. Owed: a new flight of IR-18.
 
 ---
 
@@ -129,7 +129,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - Cause: the pass through the air splits the recording, and a later piece of a landing hands out every stretch recorded beside a vessel as one over the ground (`OrbitArrivalTurn.ReadRelativeOverTheGround`), the one beside the real station too, so the approach found nothing recorded against it.
 - Fix: such a piece keeps the stretches beside the station the arrival is timed to while that one stands in its place (`ReaimMissionPlan.IsBesideTheArrivalStation`). One that was moved or is gone is met as recorded, over the ground as before.
 - The rule tables did not see it, because `ReplayProbe` read the recording's own sections; it now reads those of the piece the engine draws.
-- Owed: FFL-36 again; its landing is now watched from the pad (a far watch hands back to a vessel within 200 km of the ship).
+- FFL-36 is green with it, `2026-12-25_0400`: each dock at 0.00 m. Its landing is now watched from the pad (a far watch hands back to a vessel within 200 km of the ship).
 
 ---
 
@@ -145,19 +145,20 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 - The station has to be tilted by more than about 2 degrees, or its orbit stretched by more than about 2.5%. The landing place goes round the planet's pole and the station round its own orbit's normal, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight keeps the timing it had before stations were met: it lands on its place, and docks beside the real station or jumps at the planet's edge.
 - A station that goes round nearly in step with the ground (the first turn takes more than 4 laps) is refused the same way.
-- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (plan-one-launch-planner.md step 5.6 builds that wait).
+- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (`Reaim/ClimbToStation.cs`).
 
 ---
 
 ## LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
 
 - Such a flight (`duna-station-ike-recorded`, the made-up `kerbin-duna-station-ike-base-duna-station`) keeps its earlier timing (`MissionLoopUnitBuilder.GoesToAMoonOf`): turned to the station, it would leave for a moon that stands elsewhere.
-- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (step 5.6 of the plan).
+- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (as `Reaim/ClimbToStation.cs` waits for the window).
 
 ---
 
-## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station of another planet drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
+## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
 
+- The same at the station the flight starts from or goes up to: 27 to 34 km across about 10 s after the undock, from one stretched by 1 to 2% or tilted by 1 degree.
 - On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spreads it over the recorded stretch beside the station, which is short. Same cure as LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP.
 
 ---
@@ -193,6 +194,12 @@ Owner, 2026-12-24: "should we record kerbal transfers on the ship so that kerbal
 - Also shared: 2669 hard links, among them 1.4 GB under PluginData folders and 24 part pictures under `Parts\@thumbs`, which the editor saves again. No sign that a flight changed one.
 - Fix: the two stock folders come from the dev install, as on every other copy, and every other file is a real copy; nothing is linked to Steam any more. For every copy, provisioning refuses a junction that leads out of the harness's own folder before it writes anything, VERIFY fails on any junction or hard link that does, and `run.py` refuses to fly such a copy (`lib/outsidelinks.py`, `design-autotest-stack-setup.md` "No copy leads out of the umbrella").
 - The dev install shared 804 mod files with Steam through hard links as well (ReStock, Waterfall and five more, most likely made by CKAN). They were replaced by its own copies on 2026-12-24; the Steam files kept their size, date and checksum.
+
+## ~~FIRESPITTER-WINGS~~: Firespitter's wing flaps and slats, air brake and tilting engines stand still on replays [FILED and FIXED 2026-12-24 (1.0.6) on the owner's words ("do it so we offer full support"); mods, ghosts, medium; PP-70 and PP-71 green 2026-12-25]
+
+Four parts Firespitter moves by code, with no animation clip: the F-86 wing (`FSwing`: flap and slat), the air brake (`FSairBrake`) and two tilting engines (`FSVTOLrotator`, also on B9 Aerospace's VS1 and VA1). Built: a new family `ModPartStateFamily.Pose` in `ModPartModuleTable`, one event per new target (`PartEventType.ModulePoseSet = 52`), the run there computed on the ghost (`GhostModPose`), both recorders, snapshots, seeds and hand-overs. The slat, which the wing works by speed, counts as no player action. The part parity sweep has a family for it (`module-pose`, `design-part-ghost-parity.md` D.13). Behaviour of the modules and known gaps: `mod-compatibility-notes.md`, the part packs section.
+
+Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures of every pose looked at, real part and replay match. The eighteenth case is no finding: the bomber wing extender has a `ModuleControlSurface` and no surface on its model, so nothing moves on the real part either and the sweep waits in vain. PP-30 and PP-31 fly again on this build as a regression check.
 
 ## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; PP-59, PP-60 and PP-61 green, repeat of PP-58 owed]
 

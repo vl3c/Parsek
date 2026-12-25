@@ -64,8 +64,8 @@ Not released yet.
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **A looped flight to a far planet now sends a ship at every transfer window,** so several of its
   ships can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
-- **Loops and routes between planets leave the real station they start from** and dock with the real
-  one at the other planet, without a wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
+- **Loops and routes between planets leave the real station they start from** or go up to first, and
+  dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
@@ -208,6 +208,8 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **Firespitter's wing flaps, slats, air brakes and tilting engines now move on replays,** on
+  either side of the ship; B9 Aerospace's tilting engines too. (FIRESPITTER-WINGS)
 - **B9 Aerospace, SXT Continued and Ven's Stock Revamp replay as the real parts:** engine flames and
   smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**

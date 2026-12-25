@@ -43,14 +43,11 @@ namespace Parsek.Tests
                     ActualDebited = Take(Pid(route.Origin), due.Resources),
                     OriginVesselPid = Pid(route.Origin),
                 };
-            RouteOrchestrator.DeliveryApplierForTesting = (route, ut, e) =>
-            {
-                // A route with several stops says which one is due, and counts the run itself after the last.
-                bool several = route.Stops.Count > 1;
-                int stop = several ? route.PendingStopIndex : 0;
-                Deliver(Pid(route.Stops[stop].Endpoint), route, ut,
-                    "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC), stop, !several);
-            };
+            // At the stop the run is at; only a run with one stop ends there (RouteOrchestrator.EmitMultiStopWindow).
+            RouteOrchestrator.DeliveryApplierForTesting = (route, ut, e) => Deliver(
+                Pid(route.Stops[Math.Max(0, route.PendingStopIndex)].Endpoint), route, ut,
+                "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC),
+                Math.Max(0, route.PendingStopIndex), route.Stops.Count == 1);
         }
 
         // The relay's own endpoints name the pids the rovers had when the recording was made,

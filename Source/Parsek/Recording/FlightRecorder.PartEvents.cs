@@ -1942,6 +1942,7 @@ namespace Parsek
             deployedRobotArmScannerModules.Clear();
             spinningParts.Clear();
             modClipLevels.Clear();
+            modPoseTargets.Clear();
             animateHeatLevels.Clear();
             loggedLadderClassificationMisses.Clear();
             loggedAnimationGroupClassificationMisses.Clear();
@@ -2379,6 +2380,7 @@ namespace Parsek
                 deployedRobotArmScannerModules = deployedRobotArmScannerModules,
                 spinningParts = spinningParts,
                 modClipLevels = modClipLevels,
+                modPoseTargets = modPoseTargets,
                 animateHeatLevels = animateHeatLevels,
                 activeEngineKeys = activeEngineKeys,
                 allEngineKeys = allEngineKeys,

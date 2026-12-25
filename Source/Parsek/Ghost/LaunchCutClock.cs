@@ -41,6 +41,10 @@ namespace Parsek
         /// <summary>The recorded instant the ship leaves the planet's SOI: nothing is turned from here on.</summary>
         internal double EndUT { get; }
 
+        /// <summary>Set on a flight that rides the ground up to this recorded instant and turns from it on
+        /// (<see cref="FromTheWait"/>): the body it stood on has then not turned under it by the same angle.</summary>
+        internal double? LeavesTheGroundAtUT { get; private set; }
+
         internal LaunchSideTurn(double degrees, double endUT,
             string planet, double planetDaySeconds, string moon, double moonDaySeconds, LaunchTurnAxis axis = null)
         {
@@ -70,6 +74,14 @@ namespace Parsek
             outerDaySeconds = daySeconds;
             outerExtraDegrees = extraDegrees;
             moonExtraDegrees = extraDegreesAtTheStart;
+            return this;
+        }
+
+        /// <summary>This turn on a flight that goes up from the ground to a station and waits docked there at
+        /// <paramref name="holdUT"/>. Pure.</summary>
+        internal LaunchSideTurn FromTheWait(double holdUT)
+        {
+            LeavesTheGroundAtUT = holdUT;
             return this;
         }
 
@@ -303,7 +315,7 @@ namespace Parsek
         internal LaunchSideTurn TurnAt(double recordedUT)
             => pieceTurns != null
                 ? PieceTurnAt(recordedUT)
-                : Turn != null && recordedUT < Turn.EndUT ? Turn
+                : Turn != null && recordedUT < Turn.EndUT && !(recordedUT < Turn.LeavesTheGroundAtUT) ? Turn
                 : ArrivalTurn != null && recordedUT >= ArrivalTurn.StartUT ? ArrivalTurn.At(recordedUT) : null;
 
         private LaunchSideTurn PieceTurnAt(double recordedUT)
