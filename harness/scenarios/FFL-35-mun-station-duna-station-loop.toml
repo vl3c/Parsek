@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM A STATION ROUND THE MUN TO A STATION ROUND DUNA: EVERY EDGE AND THE DOCK WITH THE REAL STATION
 # ON THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24. GREEN ON ITS FIRST FLIGHT 2026-12-25_0251 at b4e1ba0e54, 472 s.
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 8 and 10; todo LOOP-STATIONS-OF-TWO-PLANETS): the ship leaves near
 # the window when the Mun and the station round it have gone round by the same angle, which happens once per lap of the
@@ -34,9 +34,9 @@ tier = "operator"
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 800 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-mun-station-duna-station) from a station round the Mun to one round Duna, looped for three launches running: no step at the edge of the Mun, of Kerbin or of Duna, and a dock with the real station round Duna each time (todo LOOP-STATIONS-OF-TWO-PLANETS)."
+description = "A made-up flight (preset forged-mun-station-duna-station) from a station round the Mun to one round Duna, looped for three launches running: no step at the edge of the Mun, of Kerbin or of Duna, and a dock with the real station round Duna each time (todo LOOP-STATIONS-OF-TWO-PLANETS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-35", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "mun", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["FFL-35", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "mun", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
