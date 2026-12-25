@@ -2,7 +2,7 @@ schema = 1
 id = "H57-route-start-docked-origin-landed"
 tier = "nightly"
 # =====================================================================================
-# FLIGHT LEDGER. EIGHT FLIGHTS OF THIS LANE, PLUS ONE NEGATIVE CONTROL. THE FIRST TWO EACH
+# FLIGHT LEDGER. NINE FLIGHTS OF THIS LANE, PLUS ONE NEGATIVE CONTROL. THE FIRST TWO EACH
 # BOUGHT SOMETHING; THE THIRD CELL'S CENSUS AND THE ARMED RE-FLIGHT ON THE PIN TAKEN OFF IT
 # ARE `2026-09-06_1650` AND `2026-09-06_1727`; THE NEWEST BOUGHT NOTHING AND SAYS SO.
 #   2026-12-25_1902  GREEN ON THE FIX (94fbfde5bb), 79 s, all three cells; the re-pinned bind token
