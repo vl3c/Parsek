@@ -27,10 +27,10 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo NERTEA-PARTS-2): part ghost parity of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust on modded-nertea: every part in every skin stowed beside its Parsek ghost in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# Green 2026-12-25 (run 2026-12-25_0313).
+description = "(todo NERTEA-PARTS-2) part ghost parity of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust on modded-nertea: every part in every skin stowed beside its Parsek ghost in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-nertea"
-tags = ["part-parity", "ghost-visual", "modded-nertea", "pending-flight", "PP-53"]
+tags = ["part-parity", "ghost-visual", "modded-nertea", "PP-53"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

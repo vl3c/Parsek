@@ -319,6 +319,8 @@ Known gaps, all small:
 - The charge of a `ModuleChargeableEngine` shows nothing: the mod itself does not light it.
 - Not Parsek's: the bell of the microfission engine never heats, in the game or on the replay (its colour animator names a shader colour the model's material lacks), and the pulse clip of the laser fusion engine holds one pose.
 - Not Parsek's: the thin steering rods of Kerbal Atomics' smallest engine (`ntr-sc-0625-1`) stand along the part's axis, the one direction in which stock's look-at leaves the turn about the rod open. The shine on them can sit on another side than on the ship.
+- The Orion's plate moves by its own stroke all the time it burns, so a picture of the ship and one of its replay show it at two heights.
+- Not Parsek's: the Harrier of Cryogenic Engines draws its old particle flames and its Waterfall plume together, because the pack's patch does not remove the first (`!EFFECTS` without braces).
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 
 ## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)

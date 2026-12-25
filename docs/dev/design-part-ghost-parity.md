@@ -2424,6 +2424,11 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   one Info line each way. In `ModuleEngines` the cheat sets the fuel fraction to 1 before
   `RequestPropellant` is reached, so a lone engine with no tank (and the ion engine's charge)
   burns. Global, but the host fires nothing.
+- Engines that need the player first (`PartParityFxEngineCharge`, nine of Far Future
+  Technologies): its two engine modules shut the engine down in the tick it ignites unless the
+  capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
+  first is authored charged, the second running with its fuels aboard (the cheat covers only what
+  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted.
 - Press: KSPEvent `Activate` (P6's `BaseEvent.Invoke`). Real done: the recorder's ignition
   predicate holds, `currentThrottle` is within 0.01 of the request (jets spool,
   `useEngineResponseTime`), and the event route has recorded `EngineIgnited`. After it, an engine
