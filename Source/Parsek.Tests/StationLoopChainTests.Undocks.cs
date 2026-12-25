@@ -16,6 +16,16 @@ namespace Parsek.Tests
             return f;
         }
 
+        // The docked wait of a stay that short, all of it on rails.
+        private static StationLadderStay Short(Flight f, double undockB)
+        {
+            StationLadderStay stay = f.Stay;
+            stay.StartUT = f.DockB + 1.0;
+            stay.EndUT = undockB - 1.0;
+            stay.HoldUT = 0.5 * (f.DockB + undockB);
+            return stay;
+        }
+
         // What the launch's stay at B is longer than recorded, its changed docked laps with it.
         private static double StayChange(in LadderLaunch l)
             => (l.UndockWaits?[0] ?? 0.0)
@@ -26,13 +36,14 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("back", 9345.0)]
         [InlineData("back", 8400.5)]    // a stay of 5.6 s, too short to leave much out
+        [InlineData("back", 8412.0)]
         [InlineData("trio", 6530.0)]
         [InlineData("trio", 6614.0)]
         public void EveryLaunch_LeavesTheSecondStationWhereItWas(string name, double undockB)
         {
             Flight f = Leaving(name, undockB);
             if (undockB < f.Stay.EndUT)
-                f.Stay = default;
+                f.Stay = Short(f, undockB);
             MissionRelaunchSchedule s = f.Build();
             double most = StationUndock.Of(f.DockB, undockB, f.Span, null).MostCutSeconds, previousEnd = f.Floor;
             int longer = 0, shorter = 0;
@@ -46,12 +57,16 @@ namespace Parsek.Tests
                 longer += stay > 0.0 ? 1 : 0;
                 shorter += stay < 0.0 ? 1 : 0;
                 double errorC = f.LastRole == StationRole.Return ? l.ReturnErrorSeconds : l.NextErrorSeconds;
+                // A wait or a later launch brings the last station (the trio's drift apart for good after a century):
+                // with a lap counted wrong, it does not.
+                if (l.LaunchUT < f.Floor + 4.0 * Flight.Longest)
+                    Assert.InRange(Math.Abs(errorC), 0.0, f.ToleranceC);
                 // The error the schedule says is the one the station's orbit has, the changed stay counted.
                 double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(f.C.semiMajorAxis, 3) / StationMeetingPointTests.KerbinMu);
                 if (Math.Abs(errorC) < 0.1 * lap)
                     Assert.InRange((At(f.C, f.DockC + shift + extra - errorC) - At(f.C, f.DockC)).magnitude, 0.0, 6.0);
             }
-            Assert.True(longer > 0 && shorter > 0, name + ": " + longer + " longer, " + shorter + " shorter");
+            Assert.True(longer > 0 && (shorter > 0 || undockB - f.DockB < 20.0), name + ": " + longer + " longer, " + shorter + " shorter");
         }
 
         // catches: the clock and the schedule's sum apart (the run then ends, or the next begins, seconds off), a
@@ -94,6 +109,21 @@ namespace Parsek.Tests
             Assert.Equal(flying.UndockWaits, kept.UndockWaits);
             Assert.True(s.TryGetLadderLaunchAfter(flying.LaunchUT + 1.0, out LadderLaunch next));
             Assert.True(all[5].UndockWaits != null && next.UndockWaits != null && all[5].UndockWaits[0] != next.UndockWaits[0]);
+        }
+
+        // catches: a run launched with its stays as recorded that is given another undock on the way.
+        [Fact]
+        public void ARunUnderWayThatLeftWithTheRecordedStay_KeepsIt()
+        {
+            Flight f = Leaving("back", 9345.0);
+            double now = Launches(f.Build(), 1)[0].LaunchUT + 100.0;
+            LadderLaunch flying = Launches(f.Build(now: now), 1)[0];
+            var pin = new StationCommittedLaunch { Cycle = flying.Cycle, LaunchUT = flying.LaunchUT, Rung = flying.Rung };
+            MissionRelaunchSchedule s = f.Build(pins: new[] { pin }, now: now);
+            Assert.True(s.TryGetLadderLaunchAfter(flying.LaunchUT - 1.0, out LadderLaunch kept));
+            Assert.Equal(flying.LaunchUT, kept.LaunchUT);
+            Assert.NotNull(flying.UndockWaits);
+            Assert.Null(kept.UndockWaits);
         }
 
         [Theory]

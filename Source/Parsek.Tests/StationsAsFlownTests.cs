@@ -277,6 +277,7 @@ namespace Parsek.Tests
         [InlineData(Pair, A, 0.6)]
         [InlineData(Pair, B, 0.02)]
         [InlineData(Trio, C, 0.6)]
+        [InlineData(Trio, B, 0.5)]
         public void MovedInTheMiddleOfARun_TheShipStaysWhereItIs(string flight, uint pid, double share)
         {
             F.Loaded f = Load(flight);

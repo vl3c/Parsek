@@ -86,7 +86,8 @@ namespace Parsek
                 return plan.DockUT;
             // Counted on the launch's own timeline: the clock can stand still in the docked stay, the ship does not.
             LoopApproachTimeline timeline = ResolveLaunchApproachTimeline(
-                unit.Launches, currentUT, unit.SpanStartUT, unit.SpanEndUT, loopUT);
+                unit.Launches, currentUT, unit.SpanStartUT, unit.SpanEndUT, loopUT,
+                ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT));
             double sinceDock = timeline.Active ? timeline.NowUT - timeline.ToTimelineUT(plan.DockUT) : loopUT - plan.DockUT;
             return Math.Min(plan.DockUT, atDock.PositionUT + Math.Max(0.0, sinceDock));
         }

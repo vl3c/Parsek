@@ -73,26 +73,42 @@ namespace Parsek
             return Math.Abs(seconds) < LeastUndockSeconds ? 0.0 : seconds;
         }
 
-        // The laps a search may leave out of the docked wait at `place`, and the length of one: whole laps of the
-        // station itself where the ship leaves with it in its recorded place.
-        private void LadderDockedLaps(
-            StationLadderGrid grid, long k, double firstLegSeconds, long[] steps, LadderCircling back, int place,
-            out double lapSeconds, out long minSteps)
+        // How a search changes the docked wait at a later place. A stay longer by j of LapSeconds takes j changed
+        // laps, and PassedLaps more where the stay with none already lasts to the station's next pass, since the
+        // first of those is then that very pass.
+        private struct LadderDockedSearch
+        {
+            public double LapSeconds;
+            public long MinSteps, MaxSteps, PassedLaps;
+
+            public long StepsOf(long j) => j > 0 ? j + PassedLaps : j;
+        }
+
+        // Whole laps of the station itself where the ship leaves with it in its recorded place, else of the docked pair.
+        private LadderDockedSearch LadderDockedLaps(
+            StationLadderGrid grid, long k, double firstLegSeconds, long[] steps, LadderCircling back, int place)
         {
             LadderPlace p = ladder.Later[place];
-            lapSeconds = p.LapSeconds;
-            minSteps = p.MinSteps;
+            var search = new LadderDockedSearch { LapSeconds = p.LapSeconds, MinSteps = p.MinSteps, MaxSteps = p.MaxSteps };
             int u = Array.FindIndex(ladder.Undocks, x => x.Place == place);
             if (u < 0)
-                return;
+                return search;
             long asSet = steps[place];
-            steps[place] = 0;
-            double[] waits = LadderUndockWaits(LadderOffset(grid, k), firstLegSeconds, steps, back);
+            double StayWith(long laps)
+            {
+                steps[place] = laps;
+                return laps * p.LapSeconds + (LadderUndockWaits(LadderOffset(grid, k), firstLegSeconds, steps, back)?[u] ?? 0.0);
+            }
+            double none = StayWith(0), one = StayWith(1);
             steps[place] = asSet;
-            if (waits == null || waits[u] == 0.0)
-                return;
-            lapSeconds = ladder.Undocks[u].Station.PeriodSeconds;
-            minSteps = Math.Max(minSteps, (long)Math.Ceiling((-ladder.Undocks[u].MostCutSeconds - waits[u]) / lapSeconds));
+            if (none == 0.0 && one == p.LapSeconds)
+                return search;
+            StationUndock undock = ladder.Undocks[u];
+            search.LapSeconds = undock.Station.PeriodSeconds;
+            search.PassedLaps = one - none < 0.5 * search.LapSeconds ? 1 : 0;
+            search.MaxSteps -= search.PassedLaps;
+            search.MinSteps = Math.Max(search.MinSteps, (long)Math.Ceiling((-undock.MostCutSeconds - none) / search.LapSeconds));
+            return search;
         }
 
         // How long after the recorded launch step k of a grid leaves.

@@ -168,25 +168,23 @@ namespace Parsek
         }
 
         // The stations in orbit a loop's ship docks at once and leaves again, and how much each stay may change.
-        // One read as recorded is drawn by the flight itself and is where the ship leaves it. The ground turns on
-        // under a ship that leaves seconds later: with a descent after it, the stay is as recorded.
+        // One the player moved or lost keeps these changes: no launch may change by such a move, and the station after it
+        // is met with them counted. The ground turns on under a ship that leaves seconds later: with a descent after it,
+        // the stay is as recorded.
         private static List<StationUndock> ReadUndocks(in LaunchPlanRequest request)
         {
             var undocks = new List<StationUndock>();
             if (!request.Settings.CountsFromItsAnchor || request.Settings.FollowsEarlierRules || request.Trip == null)
                 return undocks;
-            var source = request.Bodies as IStationGeometrySource;
             double flownAloftUT = LastNearTheGroundUT(request);
             foreach (MissionTripStop stop in request.Trip.Stops)
             {
                 if (stop.OnGround || stop.Docks != 1 || !(stop.UndockUT < request.SpanEndUT))
                     continue;
-                bool changes = stop.UndockUT >= flownAloftUT
-                    && !StationLockMemo.IsReadAsRecorded(request.Mission.Id, stop.StationPid, stop.StationGuid, source);
                 int ship = ShipLeaving(request, stop.UndockUT);
                 StationUndock undock = StationUndock.Of(
                     stop.DockUT, stop.UndockUT, request.Span, ship >= 0 ? ShipsBeside(request, ship) : null);
-                if (!changes || ship < 0)
+                if (ship < 0 || stop.UndockUT < flownAloftUT)
                     undock.WaitUT = double.NaN;
                 undocks.Add(undock);
             }

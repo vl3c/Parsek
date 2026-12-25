@@ -839,7 +839,9 @@ namespace Parsek
             if (pin.LaunchUT < from - 1e-6 || pin.LaunchUT <= afterUT)
                 return false;
             kept = LadderDescribe(cycle, pin.LaunchUT, due, pin.Rung, pin.ShiftRevs, pin.Later, pin.Circling, LadderLaunchSource.Commitment,
-                pin.UndockWaits);
+                pin.UndockWaits ?? new double[ladder.Undocks.Length]);
+            if (pin.UndockWaits == null)
+                kept.UndockWaits = null;
             return true;
         }
 
