@@ -20,6 +20,10 @@ box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in p
 `[Horizon]`, and a V press that picks one posts `Camera: NavCam (2 of 4)` where the two modes post
 theirs. No new window, dialog, overlay or control.
 
+SURFACE CHANGE 2026-12-24, a paused route's Every cell (todo ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH): on
+launch windows it reads as an active one does: `window` / `2nd window` in Basic, the greyed interval
+field with the window's name in Advanced, and the same hovers. No new control or text.
+
 SURFACE CHANGE 2026-12-24, the time between two runs (owner, design rule 4 of
 `docs/dev/route-and-loop-rules.md`, todo ROUTE-TIME-BETWEEN-RUNS): wording only, in texts that were
 there. The summary line of the Route Trim window (3.7c), create and trim form, ends with
@@ -1755,7 +1759,7 @@ Route History rows (N is the run's position in dispatch order):
 | RouteDispatched | `Run N: Sent`, or `Run N: Sent once` for a run armed by Send, plus the cargo the launch took from an origin vessel: `, cost 257.8 LiquidFuel, 315.1 Oxidizer` (`RouteHistoryBuilder.SentCostSuffix`); a Space Center launch is free and shows no cost | the origin (`KSC` / `-`) |
 | RouteCargoPickedUp | `Run N: Picked up <amounts>` (`(the source was short)` when it was) | the pickup stop's place and vessel |
 | RouteCargoDelivered | `Run N: Delivered <amounts>` (`40.0 of 150.0 LiquidFuel (110.0 did not fit)` when short); the row that finishes a run | the stop's place and vessel |
-| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
+| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: ships on the way will fill the destination's room for LiquidFuel` (since 2026-12-24; Status cell `LiquidFuel on the way`), `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
 | RoutePaused | `Paused` (a player Pause), `Paused after the run` (delivered, partly delivered, or delivered on a replayed crossing), `Paused after a held run`, `Stopped: flight missing` / `flight changed` | `-` |
 | RouteResumed | `Activated` (player), `Resumed` (automatic) | `-` |
 | RouteEndpointLost | `Stopped: destination lost` / `origin lost` | `-` |

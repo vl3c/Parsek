@@ -108,6 +108,14 @@ namespace Parsek
             Func<string, double, double> groundAngleDeg)
             => new LaunchSideTurn(turn, startUT, endUT, planet, groundAngleDeg);
 
+        /// <summary>No turn at all between two recorded instants of a tour: what is drawn stands on the ground, which a
+        /// launch may make last longer or shorter than recorded. Pure.</summary>
+        internal static LaunchSideTurn OnTheGround(double startUT, double endUT)
+            => new LaunchSideTurn(default(TrajectoryMath.AxisTurn), startUT, endUT, null, null) { Stands = true };
+
+        /// <summary>True on a turn made <see cref="OnTheGround"/>.</summary>
+        internal bool Stands { get; private set; }
+
         private LaunchSideTurn(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
             Func<string, double, double> groundAngleDeg)
         {
@@ -127,7 +135,7 @@ namespace Parsek
         /// <summary>True on an arrival nothing is timed for: a later piece of the ship then has its samples
         /// turned with its orbits. One timed for a moon of the target leaves them as recorded, and they take
         /// this turn like the ship's own.</summary>
-        internal bool PiecesTurnTheirSamples => IsArrival && moon == null;
+        internal bool PiecesTurnTheirSamples => IsArrival && moon == null && !Stands;
 
         /// <summary>True when the turn is a rotation (about the moon's tilted orbit normal, or any one of a tour's), not a
         /// number of seconds of spin.</summary>

@@ -122,6 +122,36 @@ namespace Parsek.Tests.LoopRules
             Assert.True(waits >= 3, waits + " waits");
         }
 
+        // catches: a launch on a path of its own (rule G7), at the planet earlier or later than recorded, whose wait in
+        // the orbit is flown on the way there: the clock stands at two instants.
+        [Fact]
+        public void ALaunchThatIsEarlyOrLateAtThePlanet_StillWaitsInTheOrbit()
+        {
+            LoopFlight l = ByWayOfALevelOrbit("Duna", 80e3, "Ike", false);
+            GhostPlaybackLogic.LoopUnit unit = l.Unit;
+            double leaveUT = AimOf(l).LeaveUT, arrivalUT = unit.ReaimPlan.Value.RecordedArrivalUT;
+            Assert.Equal(leaveUT, unit.OrbitWaitUT);
+            int both = 0;
+            for (long k = 0; k < 6; k++)
+            {
+                double atPlanet = unit.PathClock.ArrivesLaterSeconds(k), wait = unit.PathClock.OrbitWaitSeconds(k);
+                output.WriteLine(FormattableString.Invariant($"launch {k}: {atPlanet:F0} s later at Duna, {wait:F0} s in the orbit"));
+                both += Math.Abs(atPlanet) > 60.0 && wait > 60.0 ? 1 : 0;
+                Assert.Equal(atPlanet, unit.PathClock.AtTargetLaterSeconds(k, leaveUT - 10.0), 6);
+                Assert.Equal(atPlanet + wait, unit.PathClock.AtTargetLaterSeconds(k, leaveUT + 10.0), 6);
+                double middle = unit.PathClock.EndUT(k) - (unit.SpanEndUT - leaveUT) - 0.5 * wait;
+                if (!(wait > 60.0))
+                    continue;
+                GhostPlaybackLogic.SpanLoopFrame frame = GhostPlaybackLogic.ComputeUnitLoopFrame(unit, middle);
+                Assert.Equal(leaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds, frame.LoopUT, 6);
+                Assert.InRange(frame.CoastLeadSeconds, 0.5 * wait - 2.0, 0.5 * wait + 2.0);
+                Assert.Equal(AimOf(l).ShipRecordingId, unit.ShipThatFliesOnAt(frame.LoopUT));
+                Assert.Equal(wait, GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, middle, leaveUT), 6);
+                Assert.Equal(atPlanet, GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, middle, arrivalUT), 6);
+            }
+            Assert.True(both >= 2, both + " launches with both");
+        }
+
         // Only a round, level orbit may be left anywhere.
         [Fact]
         public void FromATiltedOrbit_TheShipArrivesLaterInstead()

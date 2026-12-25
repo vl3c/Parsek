@@ -1,4 +1,5 @@
 using Parsek.InGameTests;
+using Parsek.Tests.LoopRules;
 using Xunit;
 
 namespace Parsek.Tests
@@ -8,6 +9,7 @@ namespace Parsek.Tests
     /// in-game tests use to size themselves against whatever vessel the batch is flying.
     /// No Unity or KSP types, so it runs headlessly.
     /// </summary>
+    [Collection("Sequential")]
     public class InGameFixtureMathTests
     {
         // ─────────────────────────────────────────────────────────────
@@ -303,6 +305,34 @@ namespace Parsek.Tests
             // instead of degenerating to point granularity.
             Assert.True(InGameFixtureMath.WalkbackFixtureStepMeters
                 > SpawnCollisionDetector.DefaultWalkbackStepMeters * 2.0);
+        }
+
+        // The joint wait the in-game cells check by their own arithmetic is the one the clock keeps, on a loop whose
+        // windows fly their own paths.
+        // catches: a shift worked out for the even step.
+        [Fact]
+        public void JointHoldSeconds_IsTheWaitTheClockKeeps_OnWindowsWithPathsOfTheirOwn()
+        {
+            try
+            {
+                using (var m = new ReplayLaneModel("duna-station-landing-recorded", "3daf0cff159d413794c626137cd81002", gameSun: true))
+                {
+                    Assert.True(m.Unit.PathClock != null && m.Unit.ArrivalJointSecondaryPeriodSeconds > 0.0);
+                    for (long n = 0; n < 3; n++)
+                    {
+                        Assert.True(System.Math.Abs(InGameFixtureMath.ArrivesOffEvenStepSeconds(m.Unit, n)) > 3600.0);
+                        InGameFixtureMath.JointHoldSeconds(m.Unit, n, out double shift);
+                        double after = m.Unit.ArrivalHoldAtUT + 5.0;
+                        Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(m.Unit, m.Unit.LaunchUTForCycle(n) + 1.0, after, out double live));
+                        Assert.InRange(live - after - shift, -0.01, 0.01);
+                    }
+                }
+            }
+            finally
+            {
+                LoopFlight.ResetProduct();
+                ParsekLog.ResetTestOverrides();
+            }
         }
     }
 }

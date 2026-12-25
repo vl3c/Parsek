@@ -401,6 +401,12 @@ namespace Parsek
             return ChangedSecondsBefore(timing, stretch.FromUT);
         }
 
+        /// <summary>How much later than recorded the launch <paramref name="cycleIndex"/> gets to the recorded
+        /// instant <paramref name="ut"/>, docked time left out included. Pure.</summary>
+        internal double ClockShiftAt(long cycleIndex, double ut)
+            => TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
+                ? ChangedSecondsBefore(timing, ut) - StayCutSecondsBefore(ut) : 0.0;
+
         // How much later than recorded a launch gets to a recorded instant, docked time left out not counted.
         private double ChangedSecondsBefore(in LaunchTimingEntry timing, double ut)
         {

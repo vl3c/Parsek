@@ -42,8 +42,39 @@ namespace Parsek.Logistics
                 route, cycleId, RouteEventLog.RowsForCycle(route.Id, cycleId));
             RouteRunForecast forecast = RouteRunRoomReader.Forecast(route, cargo, firstAhead, env, "reserve");
 
-            var reservations = new List<KeyValuePair<uint, RouteCargoAmounts>>();
-            for (int i = firstAhead; i < route.Stops.Count; i++)
+            List<KeyValuePair<uint, RouteCargoAmounts>> reservations =
+                TakesFromSources(route, forecast, isAhead, env, out int unresolvedStop);
+            if (reservations == null)
+            {
+                ParsekLog.VerboseRateLimited(Tag, "escrow-reserve-unresolved-" + route.Id,
+                    $"ReserveCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
+                    $"context={contextTag} stop={unresolvedStop.ToString(IC)} pickup source unresolved - reserved nothing");
+                return;
+            }
+
+            RouteStore.OpenRouteEscrow(route.Id, cycleId);
+            if (reservations.Count == 0)
+                return;
+
+            int reservedEntries = Reserve(route.Id, cycleId, reservations, out int sources);
+            ParsekLog.Verbose(Tag,
+                $"ReserveCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
+                $"context={contextTag} reservedSources={sources.ToString(IC)} " +
+                $"reservedResourceEntries={reservedEntries.ToString(IC)} at ut={currentUT.ToString("R", IC)}");
+        }
+
+        /// <summary>
+        /// What the stops of <paramref name="forecast"/> that <paramref name="isAhead"/> accepts take
+        /// from each source vessel, and what the origin still pays. Null when a pickup source does not
+        /// resolve (<paramref name="unresolvedStop"/>).
+        /// </summary>
+        private static List<KeyValuePair<uint, RouteCargoAmounts>> TakesFromSources(
+            Route route, RouteRunForecast forecast, Func<RouteStop, bool> isAhead,
+            IRouteRuntimeEnvironment env, out int unresolvedStop)
+        {
+            unresolvedStop = -1;
+            var takes = new List<KeyValuePair<uint, RouteCargoAmounts>>();
+            for (int i = forecast.FromStop; i < route.Stops.Count; i++)
             {
                 RouteStop stop = route.Stops[i];
                 RouteCargoAmounts pickup = stop != null && isAhead(stop) ? forecast.PickupAt(i) : null;
@@ -52,43 +83,41 @@ namespace Parsek.Logistics
                 uint pid = ResolveEscrowSourcePid(stop.Endpoint, env);
                 if (pid == 0u)
                 {
-                    ParsekLog.VerboseRateLimited(Tag, "escrow-reserve-unresolved-" + route.Id,
-                        $"ReserveCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
-                        $"context={contextTag} stop={i.ToString(IC)} pickup source unresolved - reserved nothing");
-                    return;
+                    unresolvedStop = i;
+                    return null;
                 }
-                reservations.Add(new KeyValuePair<uint, RouteCargoAmounts>(pid, pickup));
+                takes.Add(new KeyValuePair<uint, RouteCargoAmounts>(pid, pickup));
             }
-            RouteCargoAmounts payments = forecast.OriginFrom(firstAhead);
+            RouteCargoAmounts payments = forecast.OriginFrom(forecast.FromStop);
             uint originPid = payments.IsEmpty ? 0u : ResolveEscrowSourcePid(route.Origin, env);
             if (originPid != 0u)
-                reservations.Add(new KeyValuePair<uint, RouteCargoAmounts>(originPid, payments));
+                takes.Add(new KeyValuePair<uint, RouteCargoAmounts>(originPid, payments));
+            return takes;
+        }
 
-            RouteStore.OpenRouteEscrow(route.Id);
-            if (reservations.Count == 0)
-                return;
-
+        // Reserves the amounts for one run; returns the number of entries.
+        private static int Reserve(
+            string routeId, string runId, List<KeyValuePair<uint, RouteCargoAmounts>> takes, out int sources)
+        {
             var pids = new HashSet<uint>();
-            int reservedEntries = 0;
-            foreach (KeyValuePair<uint, RouteCargoAmounts> r in reservations)
+            int entries = 0;
+            foreach (KeyValuePair<uint, RouteCargoAmounts> r in takes)
             {
                 pids.Add(r.Key);
                 foreach (KeyValuePair<string, double> kv in r.Value.Resources)
                 {
-                    RouteStore.ReserveCargo(route.Id, r.Key, kv.Key, kv.Value);
-                    reservedEntries++;
+                    RouteStore.ReserveCargo(routeId, r.Key, kv.Key, kv.Value, runId);
+                    entries++;
                 }
                 foreach (InventoryPayloadItem part in r.Value.Parts)
                 {
-                    RouteStore.ReserveCargo(route.Id, r.Key, PartEscrowKey(part.IdentityHash), part.Quantity);
-                    reservedEntries++;
+                    RouteStore.ReserveCargo(
+                        routeId, r.Key, PartEscrowKey(part.IdentityHash), part.Quantity, runId);
+                    entries++;
                 }
             }
-
-            ParsekLog.Verbose(Tag,
-                $"ReserveCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
-                $"context={contextTag} reservedSources={pids.Count.ToString(IC)} " +
-                $"reservedResourceEntries={reservedEntries.ToString(IC)} at ut={currentUT.ToString("R", IC)}");
+            sources = pids.Count;
+            return entries;
         }
 
         /// <summary>
@@ -99,7 +128,7 @@ namespace Parsek.Logistics
         private static void ReserveAgainForWindowsAhead(
             Route route, double currentUT, IRouteRuntimeEnvironment env, string cycleId, long cycleIndex)
         {
-            RouteStore.DropRouteEscrow(route.Id, reservedAgain: true);
+            RouteStore.DropRouteEscrow(route.Id, reservedAgain: true, runId: cycleId);
             ReserveCycleEscrow(route, currentUT, env, cycleId,
                 stop => stop.LastFiredCycleIndex < cycleIndex, "window-fired");
         }
@@ -111,14 +140,16 @@ namespace Parsek.Logistics
         /// How much of <paramref name="stored"/> on vessel <paramref name="pid"/> route
         /// <paramref name="routeId"/> may take: what it reserved itself, and past that only what
         /// no other run in flight has reserved. The stop's room may have grown since the run
-        /// reserved, so what it wants can be more than it holds.
+        /// reserved, so what it wants can be more than it holds. <paramref name="runId"/> tells the
+        /// route's ships apart (null = all of them as one).
         /// </summary>
-        internal static double TakeableFrom(string routeId, uint pid, string escrowKey, double stored)
+        internal static double TakeableFrom(
+            string routeId, uint pid, string escrowKey, double stored, string runId = null)
         {
-            double reservedByOthers = RouteStore.OtherRoutesReservedFor(routeId, pid, escrowKey);
+            double reservedByOthers = RouteStore.OtherRoutesReservedFor(routeId, pid, escrowKey, runId);
             if (!(reservedByOthers > 0.0))
                 return stored;
-            double ownShare = Math.Min(stored, RouteStore.ReservedByRoute(routeId, pid, escrowKey));
+            double ownShare = Math.Min(stored, RouteStore.ReservedByRoute(routeId, pid, escrowKey, runId));
             return Math.Max(ownShare, RoutePickupSourceGate.NettedAvailable(stored, reservedByOthers));
         }
 
@@ -129,16 +160,18 @@ namespace Parsek.Logistics
             private readonly IOriginCargoProbe inner;
             private readonly string routeId;
             private readonly uint pid;
+            private readonly string runId;
 
-            internal TakeableCargoProbe(IOriginCargoProbe inner, string routeId, uint pid)
+            internal TakeableCargoProbe(IOriginCargoProbe inner, string routeId, uint pid, string runId)
             {
+                this.runId = runId;
                 this.inner = inner;
                 this.routeId = routeId;
                 this.pid = pid;
             }
 
             public double ProbeResourceStored(string resourceName) =>
-                TakeableFrom(routeId, pid, resourceName, inner.ProbeResourceStored(resourceName));
+                TakeableFrom(routeId, pid, resourceName, inner.ProbeResourceStored(resourceName), runId);
         }
 
         /// <summary>
@@ -176,7 +209,7 @@ namespace Parsek.Logistics
             // Idempotency guard: only re-establish when the escrow was CLEARED (a
             // scene-switch ClearAllEscrow / a reload). A normal in-session resume
             // still holds its reservation -> skip (no double-reserve).
-            if (RouteStore.HasOpenEscrow(route.Id))
+            if (RouteStore.HasOpenEscrow(route.Id, cycleId))
                 return;
 
             ReserveCycleEscrow(route, currentUT, env, cycleId,
@@ -260,12 +293,12 @@ namespace Parsek.Logistics
                     continue;
                 if (!TryGetInFlightMultiStopCycle(route, out long cycleIndex))
                     continue;
-                if (RouteStore.HasOpenEscrow(route.Id))
+                string cycleId = NextCycleId(route);
+                if (RouteStore.HasOpenEscrow(route.Id, cycleId))
                     continue;
 
                 try
                 {
-                    string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
                     // 0 = the cycle-stable dispatch carrier stop index FlyMultiStopWindow writes.
                     if (!IsDispatchAlreadyLogged(route.Id, cycleId, 0))
                     {
@@ -317,12 +350,13 @@ namespace Parsek.Logistics
             int releasedEntries = 0;
             foreach (KeyValuePair<string, double> kv in taken.Resources)
             {
-                RouteStore.ReleaseCargo(route.Id, resolvedPid, kv.Key, kv.Value);
+                RouteStore.ReleaseCargo(route.Id, resolvedPid, kv.Key, kv.Value, cycleId);
                 releasedEntries++;
             }
             foreach (InventoryPayloadItem part in taken.Parts)
             {
-                RouteStore.ReleaseCargo(route.Id, resolvedPid, PartEscrowKey(part.IdentityHash), part.Quantity);
+                RouteStore.ReleaseCargo(
+                    route.Id, resolvedPid, PartEscrowKey(part.IdentityHash), part.Quantity, cycleId);
                 releasedEntries++;
             }
 

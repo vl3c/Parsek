@@ -1483,7 +1483,7 @@ sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
 
 [[type]]
-name = "Parsek.Reaim.ReaimTransferSynthesizer"
-reason = "only the solver override is tagged"
+name = "Parsek.Reaim.WindowPaths"
+reason = "the paths of a unit's windows, worked out from the terms they are asked with"
 [type.fields]
-TransferSolver = "test-hook: a test puts a solver that finds no path here and restores the default in its finally; production only reads it"
+kept = "process: at most 64, found again only by equal terms (orbits, times and room), so a load can never read another save's"
