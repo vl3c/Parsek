@@ -135,7 +135,7 @@ Not released yet.
 - **A looped ship that docks with your station now also meets it on the map** and in the Tracking
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **A ship that undocks from a station is now recorded beside that station,** also when you stay
-  with the ship. New recordings only. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
+  with the ship. Older recordings replay that way too. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
@@ -365,6 +365,8 @@ Not released yet.
   park around the Sun; a docking after a long orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped or route ship that docks with your station now stays on its port until it undocks,**
+  instead of vanishing while docked. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A looped ship or route ship that leaves a station no longer jumps** a few km, a minute and a
   half after the undock. (LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP)
 - **A route that flies back to its first station now comes in beside it,** not 6 km off until just

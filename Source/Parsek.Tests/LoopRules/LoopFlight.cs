@@ -58,6 +58,12 @@ namespace Parsek.Tests.LoopRules
             string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             Assert.True(Directory.Exists(dir), "fixture missing: " + fixture);
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
+            // Which half of an undock is the station is read from the parts (StationLeaveInversion).
+            foreach (RecordingTree tree in RecordingStore.CommittedTrees)
+            {
+                if (tree.BranchPoints.Exists(b => b.Type == BranchPointType.Undock))
+                    UndockStationHalfTests.LoadSnapshots(dir, tree);
+            }
             VesselNameStore.Load(FixtureCorpus.ScenarioNode(dir));
             world.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")));
             return FromStore(world, fixture, treePrefix);

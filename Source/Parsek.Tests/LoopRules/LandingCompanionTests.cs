@@ -324,7 +324,12 @@ namespace Parsek.Tests.LoopRules
         {
             ForgedFlight f = Make(name);
             double down = f.Pieces.Last().StartUT + 5.0;
-            LetGo(f, down);
+            // A recording starts on a sample, and the ghost is not shown before its first one. It stands where the ship stands.
+            Recording mate = LetGo(f, down)[0];
+            TrajectoryPoint stands = f.Committed.Where(r => r != mate).SelectMany(r => r.Points).Where(p => p.ut <= down).OrderBy(p => p.ut).Last();
+            stands.ut = down;
+            mate.Points.Insert(0, stands);
+            mate.TrackSections[0].frames.Insert(0, stands);
             LoopFlight l = Looped(f);
             Holds(l, 2, Over(down, down + 15.0, 3));
         }

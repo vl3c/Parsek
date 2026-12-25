@@ -199,6 +199,9 @@ namespace Parsek.Tests.LoopRules
             return moons.Count == 1 ? f.World.Bodies.OrbitPeriod(moons[0]) : day;
         }
 
+        /// <summary>Ends the line of a part left out that is the last of the way to a station.</summary>
+        internal const string UpToTheDock = ", up to the dock";
+
         /// <summary>Every rule the launches break, one line each with the worst launch.</summary>
         internal static List<RuleBreak> Judge(LoopFlight f, AuditResult audit)
         {
@@ -240,7 +243,8 @@ namespace Parsek.Tests.LoopRules
                 if (l.OutOfOrder)
                     Break(LoopRule.Parts, PartSeconds, string.Format(ic, "launch {0} goes back in the recording", l.Cycle));
                 foreach (var m in l.Missing.Where(m => m.To - m.From > PartSeconds))
-                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}", l.Cycle, m.To - m.From, m.From));
+                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}{3}", l.Cycle, m.To - m.From, m.From,
+                        audit.Rows.Any(r => r.Event.Kind == LoopEventKind.Dock && Math.Abs(r.Event.UT - m.To) < 1.0) ? UpToTheDock : ""));
                 foreach (var m in l.Unplaced.Where(m => m.To - m.From > PartSeconds))
                     Break(LoopRule.Seen, 1, string.Format(ic, "launch {0} has no place for {1:F1} s from {2:F1}: {3}", l.Cycle, m.To - m.From, m.From, m.Why));
                 if (l.WorstJumpMeters > JumpMeters)
