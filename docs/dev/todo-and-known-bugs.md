@@ -22,11 +22,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
+
+- Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.
+- Nothing was lost: the unfinished copy is deleted, the save and the rewatch's own copy stay as they are, and the next click on Load or the next start puts the save back.
+- ~~Fix:~~ the rename waits a short hold out like the other steps (about a quarter of a second). `RewatchPutBackTests`: `AShortHoldOfTheFinishedCopy_IsWaitedOut`, `ALongHoldOfTheFinishedCopy_LosesNothing_AndTheNextClickPutsTheSaveBack`.
+- The red test was `AnOlderMarkersPutBackKeepsTheWorldItReplaces(rule: 2)`, once, with nothing logged. Holding a file for 60 ms at that step gives the same failure; 1,473 undisturbed repeats give none. Which program held it then is not known.
+
 ## LOOP-ARC-SEARCH-STOPS-EARLY: the search for a loop's path between planets can stop before it has arrived, and the last digits decide whether the loop then jumps [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; found on one Minor Planets flight; OPEN]
 
 - `UvLambert.TrySolveNewton` stops after 60 steps whether it has settled or not, and `TryLagrangeAtZ` takes the answer when its flight time is right to a millionth. On a 39 year flight that is up to 1,244 s, some 16,000 km at the arrival.
 - Seen on `archae-ground-kerbin-orbit` (Minor Planets Expansion), its second launch: the path in two arcs ends 5,860 km from the point it was made for (451 s of 1.24 billion), so `BuildFold` refuses it (`fold-endpoint-miss`) and one arc is flown, which jumps 145 m where the path from Archae begins. That is mono, what the game runs on. The same DLL on Windows .NET rounds the sine another way, settles, and draws no jump. About 25 of 45,000 solves of that flight end unsettled, on both.
-- Way out, tried and not built (it changes the aim, so it goes through its own PR): a search that has not settled counts as failed, and the bracketed search that is there for that finds the answer to the last digit. Both runtimes then draw the two arcs and the jump is gone.
+- Way out, tried and not built (it changes the aim, so it goes through its own PR): a search that has not settled counts as failed, and the bracketed search that is there for that finds the answer to the last digit. Both runtimes then draw the two arcs and the jump is gone. It is 3 lines in `UvLambert.TrySolveNewton`; the loop matrices and the Reaim tests on .NET passed with it (1,654), and only this row was red, because its gap was gone. Putting the limit into `TryLagrangeAtZ` instead breaks four rows of `SituationMatrixTests` on mono, because `SolveFast` reads it too. Loops and routes from planet to planet fly again with it.
 - Held by the row's `GapByRounding` in `MinorPlanetsMatrixTests`: the jump may be there or not, and may not grow. The fix drops it.
 
 ## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]

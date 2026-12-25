@@ -231,6 +231,35 @@ namespace Parsek.Tests
             AssertOneReplaced("week", "WEEK");
         }
 
+        // catches: one refused rename of the finished copy (a scanner reads a file that was just written, and Windows
+        // renames no folder then) that leaves the save waiting for the player's next click.
+        [Fact]
+        public void AShortHoldOfTheFinishedCopy_IsWaitedOut()
+        {
+            PlayedAWeekOverAnOlderMarker("scan1", 2);
+            int refused = 0;
+            RewatchOwnSave.StepForTesting = step => { if (step == "rename-duplicate" && refused++ < 3) throw new UnauthorizedAccessException("in use"); };
+            Assert.Equal(1, Recover());
+            AssertCareerBack("scan1");
+            AssertOneReplaced("scan1", "WEEK");
+        }
+
+        // The hold outlasts the wait: nothing is lost or changed, and the next click on Load puts the save back.
+        [Fact]
+        public void ALongHoldOfTheFinishedCopy_LosesNothing_AndTheNextClickPutsTheSaveBack()
+        {
+            string s = PlayedAWeekOverAnOlderMarker("scan2", 2);
+            RewatchOwnSave.StepForTesting = step => { if (step == "rename-duplicate") throw new UnauthorizedAccessException("in use"); };
+            Assert.Equal(0, Recover());
+            Assert.Equal("WEEK", InSave("scan2", "persistent.sfs"));
+            Assert.Equal("week craft", InSave("scan2", StockCraft));
+            Assert.Equal(new[] { s }, Directory.GetDirectories(Path.Combine(tempDir, "saves")));
+            RewatchOwnSave.StepForTesting = null;
+            Assert.True(ClickLoad("scan2", 10f));
+            AssertCareerBack("scan2");
+            AssertOneReplaced("scan2", "WEEK");
+        }
+
         // This build's marker needs no such copy: its career file says that it is the visit's leftover.
         [Fact]
         public void APlainCrashOfThisBuildMakesNoExtraSave()
