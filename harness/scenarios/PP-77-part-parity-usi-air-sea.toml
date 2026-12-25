@@ -31,8 +31,8 @@ tier = "operator"
 # reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of
 # a mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# GREEN 2026-12-25 (run 2026-12-25_1438, 693 s): 35 cases, every engine lit. A second flight is owed
-# for the mini-sub's bubbles and the ducted fans, whose cases now wait for their ring.
+# GREEN 2026-12-25 (run 2026-12-25_1521): 35 cases, every engine lit, 32 pass, 2 warn, 1 fail (the
+# mini-sub pod's 25 thrusters, a known limit; todo USI-FOUNDRIES-PARTS).
 description = "GREEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of the USI and Karbonite engines that need air or water on modded-usi: ten air-breathing engines burning full and low held over the KSC showcase band, and the mini-sub's two engines and its pod's thrusters held 5 m under the sea off the KSC, beside their Parsek ghosts, over two resumable source-filtered contexts=air PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-77"]
