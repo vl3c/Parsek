@@ -130,7 +130,7 @@ namespace Parsek.MapRender
             s.ArrivesEarlierSeconds = Math.Max(0.0, -later);
             if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _)
                 || !(later > 0.0 || GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, liveUT, unit.OrbitWaitUT) > 0.0
-                    || GhostPlaybackLogic.CirclesNow(unit, liveUT, loopUT)))
+                    || GhostPlaybackLogic.CirclesNow(unit, liveUT, loopUT) || GhostPlaybackLogic.TryGetSecondWait(unit, liveUT, out _)))
                 return s;
             s.ArrivesLater = later > 0.0;
             s.LeadSeconds = s.HeadUT + s.LeadSeconds - loopUT;

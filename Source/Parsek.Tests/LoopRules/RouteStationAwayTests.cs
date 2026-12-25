@@ -52,6 +52,63 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // What the route hands over, and when.
+        private void HandOver(List<(int Stop, double UT)> into)
+        {
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) => new RouteOrchestrator.OriginDebitOutcome
+                { ActualDebited = new Dictionary<string, double>(due.Resources), OriginVesselPid = 77u };
+            RouteOrchestrator.DeliveryRowEmitterForTesting = (r, ut, e, cycleId, stop, bump) =>
+            {
+                into.Add((stop, ut));
+                RouteEventLog.Add(new RouteEvent { Type = RouteEventType.RouteCargoDelivered, UT = ut, RouteId = r.Id, RouteCycleId = cycleId, RouteStopIndex = stop });
+            };
+            RouteEventLog.ResetForTesting();
+        }
+
+        // catches: a clock without the docked wait while the station is away, which hands the next stop's cargo over at once.
+        [Theory]
+        [InlineData("moved", false)]
+        [InlineData("gone", false)]
+        [InlineData("moved", true)]
+        [InlineData("gone", true)]
+        public void AwayWhileTheShipWaitsDocked_TheRunKeepsItsTimes(string how, bool backSoon)
+        {
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577),
+                Stop.Station("D", "Duna", 60e3), Stop.AtBase("Ike Base", "Ike")), true);
+            Assert.True(f.Refusal == null, f.Refusal);
+            var got = new List<(int Stop, double UT)>();
+            HandOver(got);
+            GhostPlaybackLogic.LoopUnit u = f.Unit;
+            const int run = 1;
+            double wait = u.ArrivalTurnSource.SecondWait.Seconds(run);
+            Assert.InRange(wait, 600.0, 1e6);
+            double Live(double recordedUT) => GhostPlaybackLogic.LiveUTAfterArrivalHold(
+                u, run, GhostPlaybackLogic.CompressSpanUT(recordedUT, u.LoiterCuts) - u.SpanStartUT);
+            double stands = Live(u.ArrivalTurnSource.SecondWait.StandUT), away = stands + 0.3 * wait;
+            double lands = Live(f.Trip().Stops[1].DockUT) + wait;
+            Assert.True(lands > stands + wait);
+            Ticks(f.NowUT, away - 3000.0, 0.01 * u.CadenceSeconds);
+            Ticks(away - 2900.0, away, 100.0);
+            int before = got.Count;
+            uint pid = u.ReaimPlan.Value.ArrivalStationPid;
+            OrbitSegment there = world.StationOrbit(pid), higher = there;
+            higher.semiMajorAxis *= 1.5;
+            world.RemoveStation(pid);
+            if (how == "moved")
+                world.AddStation(pid, null, how, higher);
+            Ticks(away + 1.0, away + 301.0, 50.0);
+            Assert.True(RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _));
+            if (backSoon)
+                world.AddStation(pid, null, "back", there);
+            Ticks(away + 302.0, lands - 60.0, 50.0);
+            Assert.Equal(before, got.Count);
+            Assert.Equal(!backSoon, RouteStationOrbitGate.TryGetHold(f.Route, out _, out _, out _));
+            Ticks(lands - 50.0, lands + 60.0, 5.0);
+            Assert.Equal(before + 1, got.Count);
+            Assert.InRange(got[before].UT, lands - 10.0, lands + 10.0);
+        }
+
         // catches: a clock without the station while it is away, which docks there millions of seconds earlier, so the next
         // run counts as missed although the station is back before its lift-off.
         [Theory]
@@ -63,12 +120,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = ForgedFlights.Play(world, ForgedFlights.Make(world, "kerbin-ground-station-duna-station"), true);
             Assert.True(f.Refusal == null, f.Refusal);
-            RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) => new RouteOrchestrator.OriginDebitOutcome
-                { ActualDebited = new Dictionary<string, double>(due.Resources), OriginVesselPid = 77u };
-            RouteOrchestrator.DeliveryRowEmitterForTesting = (r, ut, e, cycleId, stop, bump) =>
-                RouteEventLog.Add(new RouteEvent { Type = RouteEventType.RouteCargoDelivered, UT = ut, RouteId = r.Id, RouteCycleId = cycleId, RouteStopIndex = stop });
-            RouteEventLog.ResetForTesting();
+            HandOver(new List<(int Stop, double UT)>());
             GhostPlaybackLogic.LoopUnit u = f.Unit;
             Assert.NotNull(u.MoonLaunch?.Climb);
             uint pid = world.StationPids.Single(p => world.StationBody(p) == "Kerbin");
