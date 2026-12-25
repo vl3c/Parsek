@@ -36,7 +36,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ## LOOP-HOME-TO-A-DEPOT-NOT-AIMED: a loop that ends docked at a depot on the ground it started from is not aimed [FILED 2026-12-25; mission loops, medium; OPEN]
 
-- KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's. KSC to a Kerbin station and back: the ship jumps 170 to 700 km when it starts down. As a supply route, and as a loop that only lands at home, both are clean.
+- KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's, and it jumps 170 to 700 km when it starts down at home. As a supply route, and as a loop that only lands at home, it is clean.
+- KSC to a Kerbin station and back is exact, but leaves about every 4 days, once the station is back at its recorded place over the depot. As a loop that only lands at home it left every 2 hours 41 minutes.
 - Shown in the simulator's examples since every flight that ends on Kerbin docks at a depot there (owner, 2026-12-25 21:13).
 
 ## ROUTE-LAYTHE-BASE-JOOL-STATION-ONCE: a flight from Laythe base to a Jool station flies only once [FILED 2026-12-25; supply routes and mission loops, low; OPEN]

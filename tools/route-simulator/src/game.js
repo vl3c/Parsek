@@ -22,9 +22,14 @@ const FAULTS = [
     "The station lies level here. In the game a tilted one gets fewer launches: a Minmus station tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days.",
   ],
   [
-    ["KSC to Duna base and back", "KSC to Kerbin station and back"],
+    ["KSC to Duna base and back"],
     "loop",
     "Known fault of the game: a loop that docks at a depot when it is home again is not aimed, so it jumps on the way. Without that dock, and as a supply route, it is clean.",
+  ],
+  [
+    ["KSC to Kerbin station and back"],
+    "loop",
+    "Known fault of the game: a loop that docks at a depot when it is home again waits until the station is back at its recorded place over it. Without that dock, and as a supply route, it leaves much more often.",
   ],
   [["KSC straight down to Moho base"], "", "Known fault of the game: the path does not lead into Moho's space the way the ship came down in your flight, so there it jumps and turns sharply."],
 ];

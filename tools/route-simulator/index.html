@@ -5211,10 +5211,10 @@ function game(R, l, i, id) {
         : st,
   };
 }
-// Routes that this view does not work out, and loops that are not timed like a route: a loop with three stops, or one between two
-// stations round one body, waits until all of them are back at their places (the ship of a route circles instead).
+// Routes that this view does not work out, and loops that are not timed like a route: a loop with three stops, or one that goes to a
+// station round the body it starts at, waits until all of them are back at their places, or takes only every second pass.
 const notToday = (R) =>
-  R.P.some((p) => p.own || p.past || p.tour || p.b == DOT) || (loops() && (R.P.length > 2 || (R.P[0].b == R.P[1].b && !R.P[0].g && !R.P[1].g)));
+  R.P.some((p) => p.own || p.past || p.tour || p.b == DOT) || (loops() && (R.P.length > 2 || (R.P[0].b == R.P[1].b && !R.P[1].g)));
 
 // ---- how each trip of a route is timed: the situation it is and the ideal rule, in the words and under the names of
 // docs/dev/route-and-loop-rules.md. Change both together. What is not decided there says "proposed". Today's rule: today.js.
@@ -5768,9 +5768,14 @@ const FAULTS = [
     "The station lies level here. In the game a tilted one gets fewer launches: a Minmus station tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days.",
   ],
   [
-    ["KSC to Duna base and back", "KSC to Kerbin station and back"],
+    ["KSC to Duna base and back"],
     "loop",
     "Known fault of the game: a loop that docks at a depot when it is home again is not aimed, so it jumps on the way. Without that dock, and as a supply route, it is clean.",
+  ],
+  [
+    ["KSC to Kerbin station and back"],
+    "loop",
+    "Known fault of the game: a loop that docks at a depot when it is home again waits until the station is back at its recorded place over it. Without that dock, and as a supply route, it leaves much more often.",
   ],
   [["KSC straight down to Moho base"], "", "Known fault of the game: the path does not lead into Moho's space the way the ship came down in your flight, so there it jumps and turns sharply."],
 ];
@@ -8043,7 +8048,7 @@ function tripOf(t) {
     const G = tripGame(t, REP);
     is.old = G ? { ...G, Q: G.N } : { no: "Not worked out yet." };
   }
-  else if (R && notToday(R)) is.old = { no: "Not worked out: a loop between two stations round one body waits until both are back at their places.", say: "not worked out" };
+  else if (R && notToday(R)) is.old = { no: "Not worked out: a loop to a station round the body it starts at is not timed like a route.", say: "not worked out" };
   else {
     const o = more(R, runsOld, N);
     is.old = { ...both(o, cad(o)), est: true };
@@ -9020,7 +9025,7 @@ function whyOld(R, c, tot, more) {
     if (day > 0.1 * time[0] && Math.abs(k - Math.round(k)) > 0.06)
       return `${start} Today's game launches only after whole turns of ${the(l0.X.b)} (${dur(day)} each), so that makes ${dur(c)} on average.`;
     if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
-    return start + (Math.abs(k - 1) < 0.06 ? " One ship flies each time." : ` With the waits that makes ${dur(c)} on average.`);
+    return start + (Math.abs(k - 1) < 0.06 ? ` One ${loop() ? "copy" : "ship"} flies each time.` : ` With the waits that makes ${dur(c)} on average.`);
   }
   if (!(R.cr < 0 && l0.kind == "same" && !l0.X.g && !l0.Y.g) && R.legs.some((l) => l.kind != "hop")) {
     // today every one of these has to be back where the recording had it (runsOld)
@@ -9039,7 +9044,7 @@ function whyOld(R, c, tot, more) {
   if (more) return more.trim();
   const idle = c - tot,
     ends = `it has ${R.P[R.P.length - 1].g ? "landed" : "docked"}`;
-  return `One ship at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
+  return `One ${loop() ? "copy" : "ship"} at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
 }
 // How much more a launch burns than the recorded flight to leave for its first planet, m/s. The path past other planets is another
 // one in every launch, and no fuel is charged for that, so the page has to say it.

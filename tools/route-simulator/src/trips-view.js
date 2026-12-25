@@ -58,7 +58,7 @@ function tripOf(t) {
     const G = tripGame(t, REP);
     is.old = G ? { ...G, Q: G.N } : { no: "Not worked out yet." };
   }
-  else if (R && notToday(R)) is.old = { no: "Not worked out: a loop between two stations round one body waits until both are back at their places.", say: "not worked out" };
+  else if (R && notToday(R)) is.old = { no: "Not worked out: a loop to a station round the body it starts at is not timed like a route.", say: "not worked out" };
   else {
     const o = more(R, runsOld, N);
     is.old = { ...both(o, cad(o)), est: true };

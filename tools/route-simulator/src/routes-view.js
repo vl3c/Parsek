@@ -780,7 +780,7 @@ function whyOld(R, c, tot, more) {
     if (day > 0.1 * time[0] && Math.abs(k - Math.round(k)) > 0.06)
       return `${start} Today's game launches only after whole turns of ${the(l0.X.b)} (${dur(day)} each), so that makes ${dur(c)} on average.`;
     if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
-    return start + (Math.abs(k - 1) < 0.06 ? " One ship flies each time." : ` With the waits that makes ${dur(c)} on average.`);
+    return start + (Math.abs(k - 1) < 0.06 ? ` One ${loop() ? "copy" : "ship"} flies each time.` : ` With the waits that makes ${dur(c)} on average.`);
   }
   if (!(R.cr < 0 && l0.kind == "same" && !l0.X.g && !l0.Y.g) && R.legs.some((l) => l.kind != "hop")) {
     // today every one of these has to be back where the recording had it (runsOld)
@@ -799,7 +799,7 @@ function whyOld(R, c, tot, more) {
   if (more) return more.trim();
   const idle = c - tot,
     ends = `it has ${R.P[R.P.length - 1].g ? "landed" : "docked"}`;
-  return `One ship at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
+  return `One ${loop() ? "copy" : "ship"} at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
 }
 // How much more a launch burns than the recorded flight to leave for its first planet, m/s. The path past other planets is another
 // one in every launch, and no fuel is charged for that, so the page has to say it.
