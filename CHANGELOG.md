@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
+  trails, as your real ship does. (FIREFLY-ON-GHOSTS)
 - **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
   rewind to before that dock. (RESIDUALS-OF-ENTRIES-ARCHIVED)
 - **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,

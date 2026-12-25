@@ -118,7 +118,7 @@ A flight replays while the game clock is inside its own dates. Right after you f
 
 - A ghost vessel appears (opaque replica with original part meshes and textures) and replays the recorded flight
 - Engine flames and smoke appear on the ghost during burn phases (both modern EFFECTS engines and legacy stock parts like the Flea SRB). Engine flames, RCS jets and reentry fire stay lit at every time warp the ghost is drawn at, so a long burn watched under warp keeps its plume; one-off effects (staging puffs, part explosions, launch dust, splashes) keep their old warp limits and do not show at high warp
-- Ghosts draw stock-style reentry flames even when a mod such as Firefly replaces them on real ships (Firefly's own flames stay on your real vessels)
+- With the mod Firefly installed, ghosts burn with Firefly's own flames, sparks and smoke trails, by your Firefly settings. If your version of Firefly cannot be used for that, ghosts draw stock-style reentry flames
 - Parts that were decoupled or destroyed during the recording disappear from the ghost at the correct time
 - Parachute canopies deploy on the ghost at the correct time (real canopy mesh, not a placeholder)
 - Engine shrouds are jettisoned on the ghost when staging occurs

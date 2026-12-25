@@ -662,6 +662,28 @@ sha256 = "ef30a528e7ce1b04e226f9b94f72ccd4461fbf6cac86d2d80294d20034613435"
 gamedataRoot = "Gamedata"
 gamedataFolders = ["Bluedog_DB", "DMagicScienceAnimate", "SimpleAdjustableFairings", "DeployableEngines", "SystemHeat", "Waterfall", "CommunityResourcePack"]
 
+[firefly]
+# Firefly 1.0.6 (MirageDev): reentry flames, sparks and smoke in place of stock's (2026-12-24,
+# todo FIREFLY-ON-GHOSTS). Parsek draws them on ghosts from the installed mod by reflection and
+# ships nothing of it. Code GPL-3.0, models and textures All Rights Reserved. It needs
+# ModuleManager and the fireflyapi pin. Hash equal to CKAN's recorded digest. 1412574 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.6"
+downloadUrl = "https://github.com/M1rageDev/Firefly/releases/download/1.0.6/Firefly-1.0.6.zip"
+sha256 = "27dfac2da215f9f2a83571720e71eed6857c5af445d57a99fe9fd52a8943360b"
+gamedataRoot = "Firefly-1.0.6/GameData"
+gamedataFolders = ["Firefly"]
+
+[fireflyapi]
+# FireflyAPI 1.0.0.0 (MirageDev), GPL-3.0: the plugin Firefly needs. Hash equal to CKAN's.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.0.0"
+downloadUrl = "https://github.com/M1rageDev/FireflyAPI/releases/download/1.0.0.0/FireflyAPI-1.0.0.0.zip"
+sha256 = "e58136ad0d22c7c4427b35061151ec367ea429592e798b4b8dff56a52b5fe2b0"
+gamedataFolders = ["FireflyAPI"]
+
 [contractconfigurator]
 # Contract Configurator 2.14.0.0 (KSP-RO, the maintained one), MIT: ResearchBodies needs it for its
 # four contracts. Hash equal to CKAN's recorded digest. 601502 bytes.
