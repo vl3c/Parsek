@@ -27,13 +27,15 @@ namespace Parsek
         }
 
         /// <summary>A flight between planets that is drawn against the stations it docks with leaves and arrives
-        /// when each is in its place, so nothing is left over.</summary>
+        /// when each is in its place, so nothing is left over. A launch that found no way to its second station too
+        /// meets none there (<see cref="GhostPlaybackLogic.SecondWaitAtTarget.MissesTheNextStation"/>).</summary>
         internal override bool TryGetActiveStationLeftover(
             double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             leftoverSeconds = 0.0;
             if (unit.StationApproach != null && unit.ReaimPlan.HasValue && TryGetActive(ut, out launch))
-                return true;
+                return laterDock != GhostPlaybackLogic.SecondWaitAtTarget.NextStationDock
+                    || unit.ArrivalTurnSource?.SecondWait?.MissesTheNextStation(launch) != true;
             return base.TryGetActiveStationLeftover(ut, laterDock, out launch, out leftoverSeconds);
         }
 

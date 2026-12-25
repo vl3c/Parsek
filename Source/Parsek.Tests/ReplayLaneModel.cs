@@ -319,7 +319,7 @@ namespace Parsek.Tests
                     continue;
                 double at = head;
                 OrbitSegment leg = Drawn(r, cycle)?.FirstOrDefault(s => s.startUT <= at && at < s.endUT) ?? default(OrbitSegment);
-                body = leg.bodyName ?? r.Points.Last(p => p.ut <= at + 1e-6).bodyName;
+                body = leg.bodyName ?? r.Points.LastOrDefault(p => p.ut <= at + 1e-6).bodyName ?? r.Points.First().bodyName;
                 return i;
             }
             return -1;
