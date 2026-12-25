@@ -40,10 +40,3 @@ Parsek.Tests.LoopRules.TourReplayTests.EveryLaunch_KeepsTheRules(name: "kerbin-e
 Parsek.Tests.LoopRules.TourReplayTests.EveryLaunch_KeepsTheRules(name: "kerbin-past-eve-moho")	12.17
 Parsek.Tests.ReplayLaneSpecTests.ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(lane: "FFL-30-moho-eeloo-nineteen-ships.toml")	13.23
 Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-moho-eeloo-landing", host: "pad-runway-pair", route: False)	11.08
-# 2026-12-25: the first launch of these flights is searched for 8 to 10 s, whatever number of launches a test looks at
-# (measured with two launches instead of three), so a further split saves nothing.
-Parsek.Tests.LoopRules.ForgedMatrixTests.AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(key: "burn-round-the-sun loop kerbin-ground-jool-station"..., switchedOnYearsLater: 0)	11.84
-Parsek.Tests.LoopRules.ForgedMatrixTests.AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(key: "burn-round-the-sun loop kerbin-ground-jool-station"..., switchedOnYearsLater: 68)	13.9
-Parsek.Tests.LoopRules.ForgedMatrixTests.AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(key: "burn-round-the-sun route kerbin-ground-jool-statio"..., switchedOnYearsLater: 0)	10.32
-Parsek.Tests.LoopRules.ForgedMatrixTests.AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(key: "burn-round-the-sun route kerbin-ground-jool-statio"..., switchedOnYearsLater: 100)	10.55
-Parsek.Tests.LoopRules.TourDockTests.AStationVisited_IsMetByLaunchesYearsLaterToo	10.3
