@@ -1074,7 +1074,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
-## ~~MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES~~: a loop or route from a station down to a base on the same body launched every 418 days [FILED and FIXED 2026-12-25 (1.0.6); found by the simulator examples played in the game's own code; mission loops and supply routes, medium; lane FFL-103 written, never flown]
+## ~~MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES~~: a loop or route from a station down to a base on the same body launched every 418 days [FILED and FIXED 2026-12-25 (1.0.6); found by the simulator examples played in the game's own code; mission loops and supply routes, medium; lane FFL-103 green]
 
 - What was seen: Mun station at 20 km (a lap of 0.71 h) to a base on the Mun, simulator example 20, launched every 2,509 h, as a loop and as a route. It should leave about once a lap.
 - Cause: no launch method took it. `turned-ground-launch` takes such a loop only when it leaves no docked time out, and never a route (`ground-launch-not-turned`); `ground-between-stations` wants a second station, or the same one again. `whole-periods` was left: the station and the ground both back at their recorded places.
@@ -1095,7 +1095,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - The simulator's "Today's game" flies it so too, and a flight back to the same station (`oldDown` in `today.js`).
 - The review found two faults of loops, both fixed here: (1) once docked time was left out, launches closer together than the recording is long turned the overlap clock on, two or three ships at once with all of their docked time (from about an hour at the base); the overlap cadence of a schedule is now never under the recorded span (`OneShipAtATime`, also for the turn to a moon). (2) A flight that meets no station after its start had no clock to tell the ship under way by, so one whose station was pushed moved by up to 26 km or was gone; it now reads the game's clock (`ILaunchClock`). The share of good passes of a station that seldom passes is counted over ten times as many (`StationOverhead.SteadyHits`), so that the timing does not come and go with where it stands.
 - Tests: `StationToGroundTests` (Mun, Minmus, Ike, Duna, Kerbin and Moho, long stays, pushed stations, two bases one after the other, tilted and stretched stations, station moved or gone), `LaunchPlannerTests.StationToGround_Refuses`, `ReloadTests`.
-- Lane: `FFL-103-mun-station-to-base-loop` on preset `forged-mun-station-mun-base` (loop, two launches running: the undock beside the real station, the landing, the dock at the base), flown dry in `ReplayLaneSpecTests`; its flight is owed.
+- Lane: `FFL-103-mun-station-to-base-loop` on preset `forged-mun-station-mun-base` (loop, two launches running: the undock beside the real station, the landing, the dock at the base), green on 2026-12-25.
 
 ---
 
