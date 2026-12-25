@@ -124,6 +124,29 @@ namespace Parsek.Tests
             Assert.Null(GhostEngineFxCurves.ForNode(nodeType, null));
         }
 
+        [Theory]
+        [InlineData("MODEL_MULTI_PARTICLE")]
+        [InlineData("MODEL_PARTICLE")]
+        [InlineData("PREFAB_PARTICLE")]
+        public void Curves_CarryTheNodesScale(string nodeType)
+        {
+            var node = new ConfigNode(nodeType);
+            Assert.Equal(1f, GhostEngineFxCurves.ForNode(nodeType, node).localScale.y);
+            node.AddValue("localScale", "0.2,0.3, 0.4");
+            var scale = GhostEngineFxCurves.ForNode(nodeType, node).localScale;
+            Assert.Equal(0.2f, scale.x);
+            Assert.Equal(0.3f, scale.y);
+            Assert.Equal(0.4f, scale.z);
+        }
+
+        [Fact]
+        public void Wiring_TheNodesScaleReachesModelsAndPrefabs()
+        {
+            string builder = GhostSource("EngineFxBuilder.cs");
+            Assert.Contains("single || srcFxTransform == firstMount, fxCurves.localScale);", builder);
+            Assert.Contains("fxInstance.transform.localScale = Vector3.Scale(fxInstance.transform.localScale, fxCurves.localScale);", builder);
+        }
+
         // ---- the scan carries the curves ----------------------------------------------
 
         [Fact]

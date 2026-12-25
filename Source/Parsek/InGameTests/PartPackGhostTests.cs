@@ -26,7 +26,8 @@ namespace Parsek.InGameTests
 
         /// <summary>Runs the check on every loaded part with one of the modules. The check returns what is
         /// wrong with the part, or null.</summary>
-        private static void OnEveryPart(string what, string[] modules, Func<Part, string> check)
+        internal static void OnEveryPart(
+            string what, string[] modules, Func<Part, string> check, string category = Category)
         {
             var wrong = new List<string>();
             int parts = 0;
@@ -40,22 +41,25 @@ namespace Parsek.InGameTests
                 if (problem != null) wrong.Add(prefab.partInfo.name + ": " + problem);
             }
             if (parts == 0) InGameAssert.Skip("no loaded part carries " + string.Join(" / ", modules));
-            ParsekLog.Info("TestRunner", $"PartPacks {what}: parts={parts} wrong={wrong.Count}");
-            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"PartPacks {what} wrong: {line}");
+            ParsekLog.Info("TestRunner", $"{category} {what}: parts={parts} wrong={wrong.Count}");
+            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"{category} {what} wrong: {line}");
             InGameAssert.IsTrue(wrong.Count == 0,
                 $"{what}: {wrong.Count} of {parts} parts are wrong, first {(wrong.Count > 0 ? wrong[0] : "")}");
         }
 
         /// <summary>The poses of all the ghost's transforms, by object.</summary>
-        private static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GhostPlaybackState state)
+        internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GhostPlaybackState state)
+            => Poses(state.ghost);
+
+        internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GameObject root)
         {
             var poses = new Dictionary<Transform, (Vector3, Quaternion, Vector3)>();
-            foreach (Transform t in state.ghost.GetComponentsInChildren<Transform>(true))
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                 poses[t] = (t.localPosition, t.localRotation, t.localScale);
             return poses;
         }
 
-        private static int MovedSince(Dictionary<Transform, (Vector3 pos, Quaternion rot, Vector3 scale)> before)
+        internal static int MovedSince(Dictionary<Transform, (Vector3 pos, Quaternion rot, Vector3 scale)> before)
         {
             int moved = 0;
             foreach (var kvp in before)
