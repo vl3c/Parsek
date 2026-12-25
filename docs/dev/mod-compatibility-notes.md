@@ -647,6 +647,21 @@ Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026
 
 **Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `modded-parts` install, live-proven `2026-12-25_0137`.
 
+## Kerbal Engineer Redux - the "Switch to Target" button
+Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), read 2026-12-24 from its source and decompiled (GPLv3: nothing of it is copied).
+
+**What was read.** The mod has no Harmony patches and writes nothing to the save. It reads the active vessel, the target and the vessel list. In a far watch or a Mission Rewatch the active vessel is Parsek's camera, so its readouts show the camera's numbers, or hide in a career whose access comes from an Engineer or an Engineer part.
+
+**The one path that skipped the switch rules.** The button of its Target Selector calls `FlightEngineerCore.SwitchToVessel(target, activeVessel)`, which stores the request in three private statics. The next `FlightEngineerCore.Update` gives the target ship the old ship as its target and calls `FlightGlobals.SetActiveVessel`.
+
+**What Parsek does.** `KerbalEngineerSwitchPatch` reads the request at the start of that `Update` and gives it the rules of the alarm dialog's Jump: refused for a ship outside a Re-Fly, refused in a Mission Rewatch, a ghost opens the watch, else the merge / discard step and the switch intent. When Parsek refuses or switches by itself, the request is dropped. The ship left becomes the target either way, as the mod does it, except the camera of a far watch.
+
+**When the mod changes.** The three statics and `Update` are found by name at load. If one is gone: one warning, no patch, and the button skips the rules as before.
+
+**Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`.
+
+**Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
