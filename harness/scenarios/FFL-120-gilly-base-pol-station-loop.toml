@@ -1,0 +1,168 @@
+schema = 1
+id = "FFL-120-gilly-base-pol-station-loop"
+tier = "operator"
+# =====================================================================================
+# A LOOPED FLIGHT THAT UNDOCKS FROM A BASE ON THE GROUND OF GILLY AND DOCKS WITH A STATION ROUND POL: NO JUMP ON THE WHOLE WAY,
+# AND THE SHIP DOCKS WITH THE REAL STATION.
+# AUTHORED 2026-12-25. Flown dry by `ReplayLaneSpecTests`. NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md sections 8 and 10; todo ROUTE-FROM-A-BASE-LEAVES-UNTURNED): a base turns with its
+# ground, so a flight that undocks from one leaves like a flight from bare ground: timed to the moon and turned to its window.
+# Until 2026-12-25 the base was taken for a station in orbit. The launch was not timed at all, the ship jumped by 437 of
+# Gilly's spaces at Gilly's edge and passed Pol station 126 km off.
+#
+# THE FLIGHT IS MADE UP. `gilly-base-pol-station` of `ForgedFlights`: ten minutes docked at a base on Gilly, straight up and
+# away with no orbit round Gilly, dock 10 km over Pol, ten minutes docked, undock. Four ships at once. The preset
+# (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` and stands base and station in the save, pids 2710512000
+# (Gilly) and 2710513000 (Pol).
+#
+# WHAT IT PROVES: the first ship crosses the edges of Gilly, Eve, Jool and Pol with no step and docks with the real station;
+# the second ship, at the next window, crosses those of Gilly and Eve the same way.
+# A RED MEANS: `departure turn not eligible reason=launch-station` or no `TIMED to the moon`, the base is taken for a station.
+#
+# STOPS: seconds after the loop's first launch (`${s0.relaunchUt}`), also those of the second ship. `ReplayLaneSpecTests`
+# injects the same flight, flies these steps dry over the units the real builder makes of it, runs every log pattern below
+# over the lines the code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no other lane leaves a base for another planet; one boot.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x an edge stop, 48 s
+#     before the edge of Gilly, 15 s at the dock.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 500 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up flight (preset forged-gilly-base-pol-station) that undocks from a base on Gilly and docks with a station round Pol, looped: two ships leave Gilly and Eve cleanly, and the first one crosses the edges of Jool and Pol cleanly and docks with the real station (todo ROUTE-FROM-A-BASE-LEAVES-UNTURNED)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-120", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "eve", "gilly", "jool", "pol", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-gilly-base-pol-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "ff57fb4a3385f1289c69af71cb7b1782", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from which every stop below counts.
+  { cmd = "StartLoopPlayback", args = { tree = "ff57fb4a3385f1289c69af71cb7b1782" }, label = "s0", expect = "OK", budget = 300 },
+  # A few seconds at 1x after each jump that is followed by another or by a save (stock Vessel.checkLanded, FFL-39).
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The first ship.
+  # From 60 s to 12 s before the edge Gilly to Eve, for its last burn ends 27 s before it, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6516}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6564}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6756}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6768}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before the edge Eve to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+26804}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+26816}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+27044}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+27056}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The second ship, which leaves at the next window.
+  # From 60 s to 12 s before the edge Gilly to Eve, for its last burn ends 27 s before it, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6223907}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6223955}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6224147}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6224159}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before the edge Eve to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6244195}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6244207}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6244435}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6244447}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The first ship again.
+  # 60 s before the edge Sun to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21917859}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21917871}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+21918099}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+21918111}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before the edge Jool to Pol, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23052911}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23052923}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23053151}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23053163}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Its dock: up to 300 s before it from the pad, then loaded on the station round Pol.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+23053651}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23053657}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "ffl120-dock" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl120-dock", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23053946}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl120-near" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23053961}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl120-docked" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["eve", "gilly", "jool", "pol", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=ff57fb4a3385f1289c69af71cb7b1782 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "moon launch Gilly->Eve->Jool TIMED to the moon \\(moonExit=[0-9.]+\\): [^\\r\\n]* parkOrbit=none",
+  "moon turn ELIGIBLE \\(Gilly, aimed on the way [^\\r\\n]*, from its ground\\): window 0 turn=",
+  "station=2710513000 round Pol timed: every launch takes a turn that has it at the dock",
+  "seam-crossing pid=\\d+ recId=7c1f6c3c2f6cccc996dcc717ebf5b39e cycle=[uo]0 from=Gilly to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=7c1f6c3c2f6cccc996dcc717ebf5b39e cycle=[uo]0 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=7c1f6c3c2f6cccc996dcc717ebf5b39e#ship1 cycle=[uo]0 from=Gilly to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=7c1f6c3c2f6cccc996dcc717ebf5b39e#ship1 cycle=[uo]0 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=7c1f6c3c2f6cccc996dcc717ebf5b39e cycle=[uo]0 from=Sun to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=7c1f6c3c2f6cccc996dcc717ebf5b39e cycle=[uo]0 from=Jool to=Pol verdict=clean ",
+  "(?s)MISSIONMARK label=ffl120-near (?:(?!MISSIONMARK label=ffl120-docked ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710513000 [^\\r\\n]* radialM=-?[0-9]{1,2}\\.[0-9]{4} alongM=-?[0-9]{1,2}\\.[0-9]{4} crossM=-?[0-9]{1,2}\\.[0-9]{4}",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "FORCED FAITHFUL",
+  "from=Gilly to=Eve verdict=(jump|unmeasured)",
+  "from=Eve to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Jool verdict=(jump|unmeasured)",
+  "from=Jool to=Pol verdict=(jump|unmeasured)",
+  "departure turn not eligible reason=launch-station",
+  "moon turn not eligible reason=",
+  "reaim window fell back faithful",
+  "station=[0-9]+ round Pol not timed",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
