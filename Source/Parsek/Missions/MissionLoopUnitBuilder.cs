@@ -47,7 +47,7 @@ namespace Parsek
         {
             if (built == null)
                 built = GhostPlaybackLogic.LoopUnitSet.Empty;
-            List<int> waitingOwners = WaitingOwners(built, missions);
+            List<int> waitingOwners = WaitingOwners(built, missions, currentUT);
             GhostPlaybackLogic.LoopUnitSet live = built.LiveAt(currentUT, waitingOwners);
             if (standaloneLoopSource != null)
                 live = live.WithStandaloneLoopSource(standaloneLoopSource);
@@ -106,10 +106,11 @@ namespace Parsek
         /// (<see cref="Mission.WaitsForLaunch"/>), in mission order. Null when none waits, so the steady
         /// state allocates nothing. A waiting mission whose unit was not built, or lost its owner slot to
         /// another mission of the same tree, names no owner: the unit drawn there is the other mission's.
-        /// Pure.
+        /// Of a flight with several ships under way it names the ships whose launch before
+        /// <paramref name="currentUT"/> stayed home (<see cref="Mission.StayedHome"/>). Pure.
         /// </summary>
         internal static List<int> WaitingOwners(
-            GhostPlaybackLogic.LoopUnitSet built, IReadOnlyList<Mission> missions)
+            GhostPlaybackLogic.LoopUnitSet built, IReadOnlyList<Mission> missions, double currentUT)
         {
             if (built == null || missions == null || built.Count == 0)
                 return null;
@@ -117,15 +118,45 @@ namespace Parsek
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission mission = missions[i];
-                if (mission == null || !mission.WaitsForLaunch
+                bool anyHeld = mission != null && (mission.HeldLaunchUTs != null || !double.IsNaN(mission.HeldFromUT));
+                if (mission == null || !(mission.WaitsForLaunch || anyHeld)
                     || !built.TryGetOwnerOfMission(mission.Id, out int owner))
                     continue;
-                if (owners == null)
-                    owners = new List<int>();
-                if (!owners.Contains(owner))
-                    owners.Add(owner);
+                if (built.Ships != null && built.Ships.TryGet(owner, out GhostPlaybackLogic.FlightShips ships))
+                {
+                    for (int s = 0; s < ships.Count && anyHeld; s++)
+                        if (ships[s].Launches.TryGetActive(currentUT, out long launch)
+                            && mission.StayedHome(ships[s].Launches.LaunchUT(launch), HeldLaunchTolerance(ships[s], ships.Count)))
+                            AddOwner(ref owners, ships[s].OwnerIndex);
+                }
+                else if (mission.WaitsForLaunch)
+                    AddOwner(ref owners, owner);
             }
             return owners;
+        }
+
+        private static void AddOwner(ref List<int> owners, int owner)
+        {
+            if (owners == null)
+                owners = new List<int>();
+            if (!owners.Contains(owner))
+                owners.Add(owner);
+        }
+
+        /// <summary>
+        /// The share of the shorter of the step between two launches and the run: a launch moves by up to a lap
+        /// of its start station when that station is elsewhere on its orbit than when the launch was held, and by
+        /// hours when its path is searched again, always far less than a step.
+        /// </summary>
+        private const double HeldLaunchMatchShare = 0.25;
+
+        /// <summary>A held launch and a launch of <paramref name="unit"/> this close are one: the launch times
+        /// are worked out again on every build. The unit of one of a flight's ships launches once in as many
+        /// steps as there are <paramref name="ships"/>. Pure.</summary>
+        internal static double HeldLaunchTolerance(in GhostPlaybackLogic.LoopUnit unit, int ships = 1)
+        {
+            double span = unit.SpanEndUT - unit.SpanStartUT, step = unit.CadenceSeconds / ships;
+            return HeldLaunchMatchShare * (step > 0.0 ? Math.Min(step, span) : span);
         }
 
         /// <summary>

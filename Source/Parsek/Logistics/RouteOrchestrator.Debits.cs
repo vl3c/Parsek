@@ -990,7 +990,7 @@ namespace Parsek.Logistics
             // RouteCargoDelivered must use the SAME formula so dispatch/debit/
             // deliver triple stays aligned per cycle. First cycle is cycle-0
             // (both counters start at 0).
-            string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
+            string cycleId = NextCycleId(route);
 
             // Emit the dispatch + debit pair (shared with the loop-clock path).
             EmitDispatchDebit(route, currentUT, cycleId, payWholeCostNow: true);

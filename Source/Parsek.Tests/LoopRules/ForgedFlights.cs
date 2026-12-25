@@ -146,6 +146,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-duna-tilted-orbit-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Stop.Orbit("Duna", 80e3, 3, 40), Down("Duna")));
             Add("kerbin-duna-direct-landing", "planet-to-planet", () => S(Pad(), Stop.Ground("Duna", 0.0, 30.0)));
             Add("kerbin-ground-duna-station", "planet-to-planet", () => S(Pad(), Stop.Station("D", "Duna", 100e3)));
+            // Longer than three of its windows, so four ships are under way at once: the route of FFL-50 and FFL-51.
+            Add("kerbin-ground-jool-station", "planet-to-planet", () => S(Pad(), Stop.Station("J", "Jool", 3000e3)));
             Add("kerbin-eve-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3), Low("Eve", 150e3, 2)));
             Add("kerbin-eve-direct-landing", "planet-to-planet", () => S(Pad(), Down("Eve")));
             Add("kerbin-moho-direct-landing", "planet-to-planet", () => S(Pad(), Down("Moho")));
@@ -161,8 +163,11 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-duna-station-ike-landing", "planet-to-far-moon planet-to-planet", () => S(Pad(), Stop.Station("D", "Duna", 60e3, 0.0), Down("Ike")));
             Add("kerbin-duna-airbrake-station-landing", "planet-to-planet", () => S(Pad(), Stop.AirBrake("Duna", 15e3, 2000e3), Stop.Station("D", "Duna", 100e3, 0.0), Down("Duna")));
             Add("kerbin-station-duna-station", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
+            Add("kerbin-station-jool-station", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("J", "Jool", 3000e3)));
             Add("kerbin-station-duna-direct-landing", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Down("Duna")));
             Add("kerbin-ground-station-duna-station", "station-to-planet next-station", () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
+            // The stops are more than three windows apart, so every ship but the last has docked at one and not at the other: FFL-52.
+            Add("kerbin-ground-station-jool-station", "station-to-planet next-station", () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("J", "Jool", 3000e3)));
             Add("mun-ground-duna-orbit", "moon-to-planet", () => S(Down("Mun"), Low("Duna", 80e3, 2)));
             Add("minmus-ground-duna-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Down("Minmus"), Low("Duna", 80e3, 2)));
             Add("mun-station-duna-station", "moon-to-planet station-to-planet", () => S(Stop.Station("M", "Mun", 50e3), Stop.Station("D", "Duna", 100e3)));

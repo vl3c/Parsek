@@ -38,15 +38,18 @@ namespace Parsek
             return (windows + stride - 1) / stride;
         }
 
+        /// <summary>The ships of <paramref name="unit"/>, the build of the recorded flight, 1 when it has no
+        /// further ones. Pure.</summary>
+        internal static int PlannedShips(in GhostPlaybackLogic.LoopUnit unit, out int windows, out int stride) =>
+            ShipsFor(windows = WindowsPerLaunch(unit), out stride);
+
         /// <summary>
         /// The windows between two launches of a unit that may have further ships: a flight aimed anew from
         /// one planet to another. 1 for every other unit. Pure.
         /// </summary>
-        internal static int WindowsPerLaunch(Mission mission, in GhostPlaybackLogic.LoopUnit unit)
+        internal static int WindowsPerLaunch(in GhostPlaybackLogic.LoopUnit unit)
         {
-            LaunchSettings settings = LaunchSettings.For(mission);
-            if (!settings.LaunchesFromEveryWindow || settings.OneShipAtATime
-                || !unit.IsReaim || !unit.ReaimSchedule.HasValue || unit.DrawsEachLaunch || unit.Launches.IsListed)
+            if (!unit.IsReaim || !unit.ReaimSchedule.HasValue || unit.DrawsEachLaunch || unit.Launches.IsListed)
                 return 1;
             double window = unit.ReaimSchedule.Value.SynodicPeriodSeconds;
             if (!(window > 0.0) || !(unit.CadenceSeconds > 0.0))
@@ -55,6 +58,51 @@ namespace Parsek
             return windows >= 2.0 && windows <= 10000.0
                 && Math.Abs(unit.CadenceSeconds - windows * window) <= SameClockSeconds
                 ? (int)windows : 1;
+        }
+
+        /// <summary>
+        /// <see cref="TryBuildLoopUnitForSelection"/> for a reader that counts the launches of the whole
+        /// flight: where it has several ships under way the unit is that of all of them
+        /// (<see cref="GhostPlaybackLogic.LoopUnit.OfFlight"/>), the same ships <see cref="Build"/> gives the
+        /// scenes. Its members are the recorded flight's.
+        /// </summary>
+        internal static bool TryBuildFlightForSelection(
+            Mission mission,
+            IReadOnlyList<RecordingTree> trees,
+            IReadOnlyList<Recording> committed,
+            double autoLoopIntervalSeconds,
+            IBodyInfo bodyInfo,
+            TransitedBodyRotationMode transitedBodyRotationMode,
+            bool forceFaithful,
+            out GhostPlaybackLogic.LoopUnit unit,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
+        {
+            if (!TryBuildLoopUnitForSelection(
+                    mission, trees, committed, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                    forceFaithful, out unit, supersedes))
+                return false;
+            GhostPlaybackLogic.ShipUnits ships = AddShips(
+                new List<KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>>
+                    { new KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>(mission, unit) },
+                trees, committed, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful, supersedes,
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit>(), new Dictionary<int, int>());
+            if (ships != null && ships.TryGet(unit.OwnerIndex, out GhostPlaybackLogic.FlightShips flight))
+                unit = unit.OfFlight(flight);
+            return true;
+        }
+
+        // The clock a route's cursors were saved on is this unit's: its own, or that of the whole flight where
+        // the route counted the launches of all its ships.
+        private static bool IsSavedClock(Mission mission, in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (!mission.HasEarlierClock)
+                return false;
+            if (IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT))
+                return true;
+            return !double.IsNaN(mission.RouteShipsFromUT)
+                && Math.Abs(unit.CadenceSeconds / PlannedShips(unit, out _, out _) - mission.EarlierCadenceSeconds)
+                    <= SameClockSeconds
+                && Math.Abs(unit.PhaseAnchorUT - mission.EarlierPhaseAnchorUT) <= SameClockSeconds;
         }
 
         /// <summary>
@@ -76,8 +124,10 @@ namespace Parsek
             var plans = new List<ShipPlan>();
             for (int i = 0; i < built.Count; i++)
             {
-                int windows = WindowsPerLaunch(built[i].Key, built[i].Value);
-                int ships = ShipsFor(windows, out int stride);
+                // Whoever counts the launches says first from when the further ships count.
+                if (LaunchSettings.For(built[i].Key).ShipsFollowTheFirst && double.IsNaN(built[i].Key.RouteShipsFromUT))
+                    continue;
+                int ships = PlannedShips(built[i].Value, out int windows, out int stride);
                 if (ships > 1)
                     plans.Add(new ShipPlan
                     {
@@ -211,7 +261,8 @@ namespace Parsek
             double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
                 / (plan.Windows * window);
             long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
-            if (recorded.EarlierRun == null && turns < 0)
+            if (turns < 0
+                && (recorded.EarlierRun == null || LaunchSettings.For(plan.Mission).ShipsFollowTheFirst))
                 turns = 0;
             first += turns * plan.Windows;
             firstLaunch = ship + (turns - gone) * plan.Ships;
@@ -293,6 +344,8 @@ namespace Parsek
         /// </summary>
         private static double ShipsLeaveFrom(Mission mission, in GhostPlaybackLogic.LoopUnit recorded, double window)
         {
+            if (!double.IsNaN(mission.RouteShipsFromUT))
+                return mission.RouteShipsFromUT;
             double fromUT = mission.LoopTrueWindowsFromUT;
             if (!RanBefore(mission, recorded, fromUT))
                 return double.NaN;

@@ -433,7 +433,7 @@ RouteHistoryBuilder                     core
 RouteIds                                cut 4
 RouteIntervalSwitch                     core
 RouteLadderChain                        cut 4
-RouteLaunchGate                         cut 4
+RouteLaunchGate                         core
 RouteLegibility                         core
 RouteLoadReconcile                      core
 RouteLoopClock                          cut 4
@@ -490,6 +490,7 @@ SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
 ShipInTheAir                            cut 4
+ShipLaunches                            cut 1
 ShipPlan                                core
 ShipUnits                               cut 1
 SidecarVersionResolution                core
