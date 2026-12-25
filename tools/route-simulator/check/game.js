@@ -11,8 +11,8 @@ const abs = (b, p, u) => {
   },
   off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // The examples whose ship jumps round one body, a fault of the game that the page tells: into the low orbit on the way to a station
-// round the Sun, a landing on Eeloo, a dock and a landing on the trip to Nissee.
-const JUMPS = [61, 67];
+// round the Sun, a landing on Eeloo, a dock and a landing on the trip to Nissee, the way down of a loop that docks at a depot at home.
+const JUMPS = [49, 61, 67];
 let ways = 0,
   bad = 0;
 const err = (...a) => (bad++, console.log("BAD", ...a));

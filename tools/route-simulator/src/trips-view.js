@@ -32,7 +32,9 @@ function tripGame(t, replay, P = t.S().map((s, i) => ({ ...s, o: { no: i + 1 } }
   if (!g) return null;
   if (g.none) return { no: "No test flight of this trip could be made." };
   const G = gameOf(t.key.replace(" > ", " to "), replay, P, g, g.way || []);
-  if (G.no) return { ...G, say: g.refused.includes("UndockedStartOrigin") && "no route: it hands nothing over" };
+  if (G.no) return G;
+  G.wrong = wrongs(g, t.z.b);
+  G.note = [wrongSay(G.wrong, t.a), G.note].filter(Boolean).join(" ");
   const l = G.Q[G.Q.length - 1],
     S = g.starts,
     later = (d) => ({ ...l, L: l.L + d, got: l.got + d, end: l.end + d, ph: l.ph.map((p) => ({ ...p, a: p.a + d, b: p.b + d })), drawn: false });
@@ -56,9 +58,9 @@ function tripOf(t) {
     const G = tripGame(t, REP);
     is.old = G ? { ...G, Q: G.N } : { no: "Not worked out yet." };
   }
-  else if (REP == "loop") is.old = { no: "For looped missions only the trips between the stock planets are here." };
+  else if (R && notToday(R)) is.old = { no: "Not worked out: a loop between two stations round one body waits until both are back at their places.", say: "not worked out" };
   else {
-    const o = R && !notToday(R) ? more(R, runsOld, N) : [];
+    const o = more(R, runsOld, N);
     is.old = { ...both(o, cad(o)), est: true };
   }
   return (t.is = is);
@@ -114,7 +116,7 @@ const tripName = (t, whole) => (whole ? placeName2(t.a) + " to " : "to ") + (t.a
 function tripTitle(t) {
   const is = tripOf(t),
     say = (n, w) => (w.Q ? `${n}: every ${w.c ? dur(w.c) : "(only once)"}, one flight takes ${dur(w.Q[0].got ? w.Q[0].got - w.Q[0].L : w.Q[0].end - w.Q[0].L)}, the first one leaves ${dur(Math.max(0, w.Q[0].L - (w.T0 ?? is.T0)))} after your flight.` : `${n}: ${w.no}`);
-  return `${say("Ideal", is.plan)}\n${say(is.old.est ? "Today's game, an estimate" : "Today's game", is.old)}`;
+  return `${say("Ideal", is.plan)}\n${say(is.old.est ? "Today's game, an estimate" : "Today's game", is.old)}${is.old.note ? "\n" + is.old.note : ""}`;
 }
 function tripDraw(f) {
   const t = TT[f.dataset.i],
@@ -126,8 +128,11 @@ function tripDraw(f) {
   svg.innerHTML = tripSvg(t, W);
   f.title = tripTitle(t);
   const k = tripOff(t.is);
+  f.classList.toggle("bad", !!(t.is.old.wrong || []).length);
   f.querySelector("em").textContent = k == ONCE ? "only once today" : k > UNLIKE ? `${nf(k, k < 10 ? 1 : 0)} times rarer today` : k && k < 1 / UNLIKE ? `${nf(1 / k, 1)} times as often today` : "";
 }
+// how bad the faults of a trip are, for the order: a missed dock first, then the largest jump, then a corner
+const wrongest = (w = []) => Math.max(0, ...w.map(([k, v]) => (k.includes("dock") ? 1e9 + v : k.startsWith("turns") ? v / 1e4 : v)));
 // the trips that the two lists of places leave
 function tripsLeft() {
   const is = (p, v) => !v || v == p.b || v == placeName2(p);
@@ -138,7 +143,7 @@ function tripList() {
   TT = tripsLeft();
   const flat = by != "place";
   if (flat) {
-    const v = (t) => (by == "off" ? tripOff(tripOf(t)) || 0 : tripOf(t).old.c || (tripOf(t).old.Q ? ONCE : 0));
+    const v = (t) => (by == "off" ? tripOff(tripOf(t)) || 0 : by == "wrong" ? wrongest(tripOf(t).old.wrong) : tripOf(t).old.c || (tripOf(t).old.Q ? ONCE : 0));
     TT = TT.map((t) => [v(t), t]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
   }
   let s = "",
@@ -194,19 +199,19 @@ function tripsShow() {
     E("t" + k).value = tShow[k];
     if (E("t" + k).selectedIndex < 0) E("t" + k).value = tShow[k] = "";
   }
-  seg("tby", [["place", "By place"], ["off", "Largest difference first"], ["rare", "Rarest today first"]], tShow.by, (v) => {
+  seg("tby", [["place", "By place"], ["off", "Largest difference first"], ["rare", "Rarest today first"], ["wrong", "Faults first"]], tShow.by, (v) => {
     tShow.by = v;
     tripSort();
     toLink();
   });
   tripSort();
 }
-// the address of the tab: #trips, or with &from=Mun%20base, &to=Duna, &by=off, &loop and &opm
+// the address of the tab: #trips, or with &from=Mun%20base, &to=Duna, &by=off (or rare, wrong), &loop and &opm
 const tripAddress = () =>
   ["from", "to", "by"].map((k) => (tShow[k] && tShow[k] != "place" ? `&${k}=${encodeURIComponent(tShow[k])}` : "")).join("") + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "");
 function tripsFrom(h) {
   const v = (k) => (new RegExp(`&${k}=([^&]+)`).exec(h) || [])[1] || "";
-  tShow = { from: v("from"), to: v("to"), by: ["off", "rare"].includes(v("by")) ? v("by") : "place" };
+  tShow = { from: v("from"), to: v("to"), by: ["off", "rare", "wrong"].includes(v("by")) ? v("by") : "place" };
 }
 for (const k of ["from", "to"])
   document.getElementById("t" + k).onchange = (e) => {

@@ -349,6 +349,8 @@ Looped missions:
   kind that was taken there has to be there; only the extra circling fuel is left out where it has no tank for it (built).
 - Read from the 11:10 answer (2026-12-25, not a ruling of its own): cargo is delivered only by a ship that docks. A route with stations round
   several moons of another planet sends no ship at a window where it would miss one of them; its row shows the next ship that leaves.
+- 2026-12-25 21:13: a route that ends at the Space Center: "we have to assume that it means that we come back to the space center and dock to some
+  kind of depot there". It is timed and delivers like one to a base; the game needs no change for it (rules file, "Rules for every situation").
 - 2026-12-24: no ship leaves while the destination is full: "the point of supply routes is to keep it topped up". Read from this: cargo under way counts.
 - 2026-12-23: a run delivers until the station is full, checked on arrival, and the source pays for what
   lands, stop by stop (PR #3557).

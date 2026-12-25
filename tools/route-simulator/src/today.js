@@ -1016,5 +1016,7 @@ function game(R, l, i, id) {
         : st,
   };
 }
-// routes that this view does not work out
-const notToday = (R) => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
+// Routes that this view does not work out, and loops that are not timed like a route: a loop with three stops, or one between two
+// stations round one body, waits until all of them are back at their places (the ship of a route circles instead).
+const notToday = (R) =>
+  R.P.some((p) => p.own || p.past || p.tour || p.b == DOT) || (loops() && (R.P.length > 2 || (R.P[0].b == R.P[1].b && !R.P[0].g && !R.P[1].g)));

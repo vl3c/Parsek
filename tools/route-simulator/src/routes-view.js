@@ -31,7 +31,7 @@ function named(R) {
   for (const p of R.P)
     p.name = p.own
       ? "the mother ship"
-      : (p.b == DOT ? "the Sun station" : isKSC(p) ? "the Space Center" : `${p.b} ${p.g ? "base" : "station" + (more(p) ? " at " + km(p.h) : "")}`) + ` (${p.o.no})`;
+      : (p.b == DOT ? "the Sun station" : isKSC(p) ? (p.o.no > 1 ? "the depot at the Space Center" : "the Space Center") : `${p.b} ${p.g ? "base" : "station" + (more(p) ? " at " + km(p.h) : "")}`) + ` (${p.o.no})`;
 }
 const isKSC = (s) => s.g && s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6,
   nm = (p) => p.name || "a low orbit round " + the(p.b),
@@ -549,8 +549,8 @@ let ENDS = {},
 const when = (r) => (loop() ? r.L : r.got || r.end),
   cad = (Q) => (Q.c !== undefined ? Q.c : Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
 const gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
-const noToday = () => (RU.game ? !RU.game.Q : loop() || notToday(R)),
-  whyNot = () => (RU.game ? RU.game.no : loop() && !find(same2) ? "For looped missions today's game is here for the numbered examples and for the trips of the tab All trips only" : "Not worked out for this example"),
+const noToday = () => (RU.game ? !RU.game.Q : notToday(R)),
+  whyNot = () => (RU.game ? RU.game.no : find(same2) ? "Not worked out for this example" : `Not worked out for a ${loop() ? "looped mission" : "route"} of this kind`),
   // when the recorded flight ended: the game's test flight of an example was flown at another time than the one of the page
   startOf = (m) => (m == "old" && RU.game && RU.game.T0) || RU.T0;
 function lines() {
@@ -929,7 +929,7 @@ function nums() {
 // T0: the end of the recorded flight, where the charts start; ENDS: where they end.
 function workOut(R) {
   const n = edges(runsNew(R, 6)),
-    o = notToday(R) || loop() ? [] : runsOld(R, 6),
+    o = notToday(R) ? [] : runsOld(R, 6),
     T0 = R.end0,
     L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
   let END = L(n) || L(o);
