@@ -132,11 +132,13 @@ namespace Parsek
         /// They carry a place and no attitude.</summary>
         internal bool FramesAlongOrbit;
 
-        /// <summary>The dock the ship's leg on from the timed station ends at (the next station, or
-        /// back at the start station). Its time error is that dock's own
+        /// <summary>Which dock after the timed station's this is: 1 for the one the ship's leg on from there
+        /// ends at (the next station, or back at the start station), 2 and up for those after it, 0 for the
+        /// timed station itself. Its time error is that dock's own
         /// (<see cref="MissionRelaunchSchedule.TryGetLaterStationLeftoverSeconds"/>), and a launch
         /// that does not meet it draws it as recorded.</summary>
-        internal bool IsLaterDock;
+        internal int LaterDock;
+        internal bool IsLaterDock => LaterDock > 0;
 
         /// <summary>The start station of a loop whose launches wait for it: the ship docks there first, or
         /// begins docked there (then no member flies to it, and the plan only hides what is the station's).

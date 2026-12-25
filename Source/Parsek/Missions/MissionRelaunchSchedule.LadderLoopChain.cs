@@ -59,8 +59,10 @@ namespace Parsek
                     spacing = Math.Max(spacing, ladder.Later[i].LapSeconds);
                     least = Math.Max(least, 2.0 * StationLadder.MaxExtraDockedLaps * ladder.Later[i].LapSeconds);
                 }
-                double era = (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * spacing;
-                return ladder.LoopTakesClosest ? Math.Max(least, Math.Min(LoopEraMostSeconds, era)) : era;
+                // Every further leg may wait as long as the first one.
+                int legs = 1 + ladder.FurtherLegs.Length;
+                double era = (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * legs * spacing;
+                return ladder.LoopTakesClosest ? Math.Max(legs * least, Math.Min(LoopEraMostSeconds, era)) : era;
             }
         }
 
@@ -158,7 +160,8 @@ namespace Parsek
                     return false;
                 if (ladder.LoopTakesClosest)
                     cycle = Math.Max(cycle, LoopEraAt(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds) * LoopEraCycles);
-                launch = LadderOnGrid(cycle, StationLadderGrid.Origin, k, 0, LoopLaterSteps(k), due, 1, LadderLaunchSource.Scan);
+                launch = LadderWithFurtherLegs(
+                    LadderOnGrid(cycle, StationLadderGrid.Origin, k, 0, LoopLaterSteps(k), due, 1, LadderLaunchSource.Scan));
             }
             double overUT = launch.LaunchUT + LadderSpacingAfter(launch);
             if (!ladder.LoopTakesClosest)
@@ -220,15 +223,37 @@ namespace Parsek
         // does it: the loop carries nothing that station waits for, so it does not stand still for it.
         private long[] LoopLaterSteps(long k)
         {
-            long[] later = null;
             int j = ladder.SearchesLater ? Array.FindIndex(ladder.Strict, s => s.LaterPlaces > 0) : -1;
             if (j < 0)
                 return null;
-            int docked = Array.FindIndex(ladder.Later, p => p.Kind == WaitKind.DockedLaps);
-            int coast = Array.FindIndex(ladder.Later, p => p.Kind == WaitKind.CoastLaps);
+            var steps = new long[ladder.Later.Length];
+            if (LadderTryLeastLaps(StationLadderGrid.Origin, k, 0.0, null, ladder.Strict[j], 0, ladder.LegPlaces, steps))
+                return steps;
+            LogNoLapsMeet(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds, ladder.Strict[j]);
+            return null;
+        }
+
+        // The changed laps at the places [from, to) that bring the ship to `station` for the least time,
+        // written into `steps`, whose other places stay as they are. False, the places as recorded, when
+        // none does.
+        private bool LadderTryLeastLaps(
+            StationLadderGrid grid, long k, double firstLegSeconds, LadderCircling back, in StationLadderStrict station,
+            int from, int to, long[] steps)
+        {
+            int docked = -1, coast = -1;
+            for (int p = from; p < to; p++)
+            {
+                steps[p] = 0;
+                if (ladder.Later[p].Kind == WaitKind.DockedLaps)
+                    docked = p;
+                else
+                    coast = p;
+            }
+            if (double.IsNaN(LadderStrictError(grid, k, firstLegSeconds, steps, station, back)))
+                return false;
             LadderPlace c = coast < 0 ? default : ladder.Later[coast];
             double least = double.PositiveInfinity;
-            var steps = new long[ladder.Later.Length];
+            long bestCoast = 0, bestDocked = 0;
             for (long i = 0; i <= 2 * Math.Max(-c.MinSteps, c.MaxSteps); i++)
             {
                 // 0, -1, +1, -2, +2 and so on.
@@ -243,27 +268,36 @@ namespace Parsek
                 if (docked >= 0)
                     steps[docked] = 0;
                 ladderProbes++;
-                double error = LadderStrictError(StationLadderGrid.Origin, k, 0.0, steps, ladder.Strict[j]);
-                if (!LoopTryDockedLaps(docked, error, ladder.Strict[j], out long n))
+                double error = LadderStrictError(grid, k, firstLegSeconds, steps, station, back);
+                if (!LadderTryDockedLaps(docked, error, station, out long n))
                     continue;
                 double total = coastSeconds + (n == 0 ? 0.0 : Math.Abs(n) * ladder.Later[docked].LapSeconds);
                 if (total >= least)
                     continue;
                 least = total;
-                later = (long[])steps.Clone();
-                if (docked >= 0)
-                    later[docked] = n;
+                bestCoast = m;
+                bestDocked = n;
             }
-            if (later == null && !MissionPeriodicity.SuppressLogging)
-                ParsekLog.InfoRateLimited("MissionPeriodicity", "station-loop-later." + ladder.Tag,
-                    $"station loop: mission={ladder.Tag} launch " +
-                    $"{(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds).ToString("F2", CultureInfo.InvariantCulture)} " +
-                    $"flies on to station {ladder.Strict[j].StationPid.ToString(CultureInfo.InvariantCulture)} as recorded: " +
-                    "no wait it has lines it up", 60.0);
-            return later;
+            bool found = !double.IsInfinity(least);
+            if (coast >= 0)
+                steps[coast] = found ? bestCoast : 0;
+            if (docked >= 0)
+                steps[docked] = found ? bestDocked : 0;
+            return found;
         }
 
-        private bool LoopTryDockedLaps(int docked, double error, in StationLadderStrict station, out long n)
+        private void LogNoLapsMeet(double launchUT, in StationLadderStrict station)
+        {
+            if (!MissionPeriodicity.SuppressLogging)
+                ParsekLog.InfoRateLimited("MissionPeriodicity",
+                    "station-later." + ladder.Tag + "." + station.StationPid.ToString(CultureInfo.InvariantCulture),
+                    $"{(IsLoopChain ? "station loop" : "station ladder")}: mission={ladder.Tag} launch " +
+                    $"{launchUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"flies on to station {station.StationPid.ToString(CultureInfo.InvariantCulture)} as recorded: " +
+                    (double.IsNaN(station.PeriodSeconds) ? "it is not in place" : "no wait it has lines it up"), 60.0);
+        }
+
+        private bool LadderTryDockedLaps(int docked, double error, in StationLadderStrict station, out long n)
         {
             n = 0;
             double off = error - station.MiddleSeconds, half = station.HalfWidthSeconds;

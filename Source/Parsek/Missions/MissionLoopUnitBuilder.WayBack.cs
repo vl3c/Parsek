@@ -127,23 +127,10 @@ namespace Parsek
             return inverseAxis > 0.0 ? ReaimLoiterCompressor.OrbitalPeriod(1.0 / inverseAxis, mu) : double.NaN;
         }
 
-        // The next station of a route that names one, read once per build and put into the ladder
-        // set (StationLadder.AppendNextConstraint). False with `reading` unset for every other route,
-        // and for one whose dock there cannot be told from the recording: no later reading can change
-        // that, so a ladder that waited for it would never launch again and give no reason. That route
-        // flies on as recorded.
-        private static bool AppendNextStation(
-            Mission mission, MissionTrip trip, RecordingTree tree,
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, ref ConstraintExtraction ladderExtraction,
-            out StationLockResult reading)
-        {
-            if (!ReadNextStation(mission, trip, tree, memberWindowByIndex, committed, bodyInfo, out StationLockFocus next, out reading))
-                return false;
-            StationLadder.AppendNextConstraint(ref ladderExtraction, reading, next);
-            return true;
-        }
-
+        // The next station of a route or a loop that has one, read once per build. False with `reading` unset
+        // for every other one, and when its dock there cannot be told from the recording: no later reading
+        // can change that, so a ladder that waited for it would never launch again and give no reason. That
+        // ship flies on as recorded.
         private static bool ReadNextStation(
             Mission mission, MissionTrip trip, RecordingTree tree,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
@@ -167,6 +154,7 @@ namespace Parsek
                         $"recording: {reading.State} ({reading.Reason}); the ship flies on as recorded",
                         60.0);
                 reading = default;
+                StationNextLock.Forget(mission, 1);
                 return false;
             }
             return true;
@@ -179,9 +167,10 @@ namespace Parsek
         /// its recorded orbit or unread is met by no launch. <paramref name="words"/> is the log's.
         /// </summary>
         private static StationLegOn ReadGroundLegOn(
-            in LaunchPlanRequest request, out StationLockResult reading, out string words)
+            in LaunchPlanRequest request, out StationLockResult reading, out FurtherStations further, out string words)
         {
             words = "";
+            further = FurtherStations.None;
             Mission mission = request.Mission;
             if (!ReadNextStation(mission, request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies,
                     out StationLockFocus next, out reading))
@@ -199,15 +188,7 @@ namespace Parsek
                 ReadWaitAtDestination(request, beside, out leg.Stay);
             string why = reading.State + " (" + reading.Reason + ")";
             if (read)
-            {
-                var source = (IStationGeometrySource)request.Bodies;
-                TrajectoryMath.BoundaryFrame.BodyRotation? body = source.BodyRotationOf(request.Extraction.LaunchBodyName);
-                leg.Passes = !body.HasValue || !reading.HaveMeeting ? null : StationOverhead.TryBuild(
-                    reading.Meeting, source.ReadStationOrbit(next.StationPid, next.StationGuid), body.Value,
-                    reading.Match.BiasSeconds, MissionPeriodicity.ToleranceSecondsFor(leg.Station, null), reading.LeadSeconds, out why);
-                if (leg.Passes == null)
-                    leg.Station = StationLadder.NextConstraint(default, request.Extraction.UT0, next, out _);
-            }
+                ReadPasses(request, next, reading, leg, ref why);
             string noCoast = "not asked";
             CirclingRefusal noCircling = CirclingRefusal.None;
             if (request.StationLock.HaveMeeting)
@@ -218,35 +199,57 @@ namespace Parsek
                     leg.Circling = ReadCirclingBack(request.Committed, request.MemberIndices, request.Tree, reading,
                         request.StationLock.Meeting, request.SpanStartUT, request.SpanEndUT, request.Bodies, out noCircling, beside);
             }
+            further = ReadFurtherLegs(request, next, reading, fromGround: true, HasLaps(leg.Stay) || leg.Coast != null || leg.Circling != null);
             words = $" next=[{next.StationPid.ToString(CultureInfo.InvariantCulture)} {leg.Passes?.ToString() ?? "not met: " + why}] " +
                 $"stay=[{(leg.Stay.IsSet ? leg.Stay.ToString() : "none")}] " +
-                $"coastBack=[{leg.Coast?.ToString() ?? "none: " + noCoast}] circlingBack=[{leg.Circling?.ToString() ?? "none: " + noCircling}]";
-            return leg;
+                $"coastBack=[{leg.Coast?.ToString() ?? "none: " + noCoast}] circlingBack=[{leg.Circling?.ToString() ?? "none: " + noCircling}]" + further.Words;
+            if (further.MayWait)
+                return leg;
+            further = FurtherStations.None;
+            return null;
         }
 
-        // The unit's approaches with the one at the dock the run flies on to after `first`, when
-        // the ladder read one (`reading`, else default).
+        // The unit's approaches with those at the docks the run flies on to after `first`, when the
+        // ladder read some.
         private static LoopStationApproachPlan AddLaterApproach(
-            LoopStationApproachPlan first, in StationLockResult reading, Mission mission, RecordingTree tree,
+            LoopStationApproachPlan first, LaunchPlan launch, Mission mission, RecordingTree tree,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed)
         {
-            if (!reading.HaveCandidate)
+            if (!launch.LaterDockLock.HaveCandidate)
                 return first;
+            LoopStationApproachPlan last = first;
+            for (int dock = 1; dock <= 1 + (launch.FurtherDockLocks?.Count ?? 0); dock++)
+            {
+                LoopStationApproachPlan later = LaterApproach(
+                    dock == 1 ? launch.LaterDockLock : launch.FurtherDockLocks[dock - 2], dock, last, mission, tree,
+                    memberWindowByIndex, committed);
+                if (later == null)
+                    continue;
+                if (last == null)
+                    first = later;
+                else
+                    last.Next = later;
+                last = later;
+            }
+            return first;
+        }
+
+        private static LoopStationApproachPlan LaterApproach(
+            in StationLockResult reading, int laterDock, LoopStationApproachPlan previous, Mission mission, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed)
+        {
             LoopStationApproachPlan later = StationApproachPlanBuilder.TryBuildLater(
-                reading, first, tree, memberWindowByIndex, committed, out string reason);
+                reading, laterDock, previous, tree, memberWindowByIndex, committed, out string reason);
             if (!SuppressLogging)
                 ParsekLog.Info(LoopStationAnchor.Tag,
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} " +
                     (later != null ? "station approach plan: " + later.Describe()
                         : "no approach at the later dock: " + (reason ?? "?")));
-            if (first == null)
-                return later;
-            first.Next = later;
-            return first;
+            return later;
         }
 
         // The signature token of a run on to a next station: the dock there, the docked wait before it, and the live station's
-        // class and bias from the last build's reading. The station itself is in the known trip's.
+        // class and bias from the last build's reading, with those of the stops after it. The station itself is in the known trip's.
         private static void AppendRouteNextStation(System.Text.StringBuilder sb, Mission mission, IBodyInfo bodyInfo)
         {
             if (double.IsNaN(mission.RouteNextDockUT) || !TripTiming.KnowsItsStations(mission))
@@ -257,7 +260,13 @@ namespace Parsek
                 .Append('+').Append(stay.EndUT.ToString("R", ic)).Append('/').Append(stay.LapSeconds.ToString("R", ic))
                 .Append('/').Append(stay.HoldUT.ToString("R", ic));
             if (bodyInfo is IStationGeometrySource source)
-                sb.Append('@').Append(StationLockMemo.SignatureToken(StationNextLock.MemoKey(mission.Id), source));
+                for (int n = 0; ; n++)
+                {
+                    string token = StationLockMemo.SignatureToken(StationNextLock.MemoKey(mission.Id, n), source);
+                    sb.Append('@').Append(token);
+                    if (token == "-")
+                        break;
+                }
             sb.Append('|');
         }
 
