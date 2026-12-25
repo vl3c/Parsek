@@ -80,6 +80,36 @@ namespace Parsek.Tests
             Assert.Equal(PartParityFxEngineCharge.NoHeatLimit, node.GetValue("shutdownTemperature"));
         }
 
+        // Universal Storage 2's advanced micro satellite: three engines, of which the mod runs the chosen one.
+        [Fact]
+        public void EngineSwitch_IsAuthoredWithTheCasesEngine_AndItsNozzleAndTank()
+        {
+            string[] names = { "ModuleEnginesFX", "USMeshSwitch", "USSwitchControl", "USMeshSwitch", "USFuelSwitch", "USEngineSwitch" };
+            string[] ids = { null, "1", "0", "0", "0", "0" };
+            ConfigNode config = Part(), saved = Part();
+            for (int i = 0; i < names.Length; i++)
+            {
+                config.AddNode(ids[i] == null ? Module(names[i]) : Module(names[i], "SwitchID", ids[i]));
+                saved.AddNode(Module(names[i]));
+            }
+            Assert.True(PartParityFxEngineCharge.AuthorEngineChoice(config, saved, 2));
+            ConfigNode[] m = saved.GetNodes("MODULE");
+            Assert.Null(m[1].GetValue("CurrentSelection"));
+            Assert.Equal("2", m[2].GetValue("CurrentSelection"));
+            Assert.Equal("2", m[3].GetValue("CurrentSelection"));
+            Assert.Equal("2/0", m[4].GetValue("selectedTankModeOne") + "/" + m[4].GetValue("selectedTankModeTwo"));
+            Assert.Equal("2", m[5].GetValue("selectedEngine"));
+        }
+
+        [Fact]
+        public void EngineChoice_IsNotAuthoredWithoutTheSwitch()
+        {
+            ConfigNode saved = Part(Module("ModuleEnginesFX"), Module("USMeshSwitch"));
+            Assert.False(PartParityFxEngineCharge.AuthorEngineChoice(
+                Part(Module("ModuleEnginesFX"), Module("USMeshSwitch", "SwitchID", "0")), saved, 0));
+            Assert.All(saved.GetNodes("MODULE"), x => Assert.Equal(1, x.CountValues));
+        }
+
         [Fact]
         public void OtherParts_AreLeftAlone()
         {

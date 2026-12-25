@@ -295,6 +295,9 @@ namespace Parsek.Tests
             Assert.Equal(90.0, PartParityMotionRules.ServoTarget(false, 60.0, -90.0, 90.0));
             Assert.Equal(45.0, PartParityMotionRules.ServoTarget(false, 90.0, -90.0, 90.0));
             Assert.Equal(1.2, PartParityMotionRules.ServoTarget(true, 0.0, 0.0, 2.4), 12);
+            // HabTech2's mobile transporter: 100 m at 1 m/s, sent as far as it runs in 24 s.
+            Assert.Equal(24.0, PartParityMotionRules.ServoTarget(true, 0.0, -50.0, 50.0, 1.0));
+            Assert.Equal(1.2, PartParityMotionRules.ServoTarget(true, 0.0, 0.0, 2.4, 1.0), 12);
             Assert.Equal(2.0, PartParityMotionRules.ServoSeconds(0.0, 45.0, 22.5), 12);
             Assert.True(double.IsNaN(PartParityMotionRules.ServoSeconds(0.0, 45.0, 0.0)));
             Assert.Equal(2.0, PartParityMotionRules.ClipSeconds(1.0, -0.5), 12);
