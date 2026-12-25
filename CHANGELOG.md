@@ -26,8 +26,8 @@ Not released yet.
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
-- **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
-  off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped flight to another planet no longer jumps, or waits in space, where it leaves home:**
+  it lifts off at the hour that sends it the right way. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it,**
   and leave Moho without a jump at the hour that suits them best. (LOOP-CUT-TRANSFER-NEVER-AIMED)
 - **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
@@ -36,6 +36,8 @@ Not released yet.
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped or route ship no longer blinks away for a frame** a few seconds after it undocks from
   your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
+- **A ship's orbit line on the map is back at once when a replayed burn ends,** no longer up to half
+  a second later. (MAP-LINE-DARK-AFTER-A-BURN)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -64,6 +66,8 @@ Not released yet.
   launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
+- **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
+  in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
@@ -317,6 +321,7 @@ Not released yet.
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or from another station. (LOOPS-FOLLOW-STATIONS)
+- **Loops and routes from one station by the ground to another now land and dock without jumps.**
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**

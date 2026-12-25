@@ -43,12 +43,15 @@ namespace Parsek.Tests
         /// <summary>With the same setting: the flight ghost census at the end of a step.</summary>
         internal Func<double, string> Census;
 
-        /// <summary>The docks between two instants that the player sees from the station: what
-        /// <c>GhostPlaybackEngine.LogStationDockReached</c> writes of each.</summary>
+        /// <summary>The docks between two instants that the player sees from the station: the <see cref="DockLine"/> of each.</summary>
         internal Func<double, double, IEnumerable<string>> Docked;
 
         /// <summary>In the map with <c>mapRenderTracing</c> on: what the crossing census writes at an instant the lane stops at.</summary>
         internal Func<double, IEnumerable<string>> Crossed;
+
+        /// <summary>What the flight scene does with the route's launches on a frame: it says when the first one leaves
+        /// (<c>MissionLoopUnitBuilder.ResolveLiveUnits</c>).</summary>
+        internal Action<double> Frame;
 
         /// <summary>The vessel the player is in, 0 for none.</summary>
         internal uint Loaded => loaded;
@@ -129,7 +132,9 @@ namespace Parsek.Tests
         }
 
         // A line of the running game: every fixed piece of it must stand in the file that writes it.
-        private void Typed(string source, string tag, string line, params string[] pieces)
+        private void Typed(string source, string tag, string line, params string[] pieces) => log.Add(TypedLine(source, tag, line, pieces));
+
+        private static string TypedLine(string source, string tag, string line, params string[] pieces)
         {
             string text = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", source));
             foreach (string p in pieces)
@@ -137,8 +142,16 @@ namespace Parsek.Tests
                 Assert.Contains(p, text);
                 Assert.Contains(Regex.Replace(p, @"\{[^}]*\}.*$", ""), line);
             }
-            log.Add("[Parsek][INFO][" + tag + "] " + line);
+            return "[Parsek][INFO][" + tag + "] " + line;
         }
+
+        /// <summary>What <c>GhostPlaybackEngine.LogStationDockReached</c> writes of a dock the player sees from the station.</summary>
+        internal static string DockLine(LoopRules.AuditRow dock, in GhostPlaybackLogic.LoopUnit unit)
+            => TypedLine("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", "dock reached: member=#" + dock.Event.Member.ToString(IC)
+                + " \"ship\" cycle=" + dock.Launch.ToString(IC) + " mode=" + unit.StationApproachOf(dock.Event.Member).Mode + " origin=window-end dockUT="
+                + dock.Event.UT.ToString("F2", IC) + " positionUT=0 ghostToStation=" + (dock.MissMeters + dock.Event.StationDistance).ToString("F2", IC)
+                + "m recorded=" + dock.Event.StationDistance.ToString("F2", IC) + "m ",
+                "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
 
         private void OnCargoMoved(uint pid, string resource, double amount, double before)
         {
@@ -172,15 +185,34 @@ namespace Parsek.Tests
             for (double at = Now; tracing && Near != null && at < ut; at += 2.0)
                 foreach (string line in Near(at))
                     log.Add("[Parsek][VERBOSE][GhostNearVessel] " + line);
+            if (Frame != null)
+                for (double at = Now; at < ut; at += Math.Max(0.5, (ut - Now) / 200.0))
+                    Frame(at);
             if (tracing && Census != null)
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] " + Census(ut));
             foreach (string line in Docked?.Invoke(Now, ut) ?? Enumerable.Empty<string>())
-                Typed("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", line,
-                    "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
+                log.Add(line);
             Now = ut;
             if (inMap && mapTracing && Crossed != null)
                 foreach (string line in Crossed(ut))
                     log.Add("[Parsek][VERBOSE][MapRender] " + line);
+        }
+
+        // TimeJumpManager.ExecuteJump: the clock is set, the route tick is told, and the next one flies what the skipped time
+        // owes. A loaded ship in orbit keeps its place meanwhile and its orbit is told anew, so a station jumped beside
+        // is no longer where its route meets it; every other ship flies on.
+        private void Jump(string ut)
+        {
+            double target = TestCommandTimeJump.ResolveTargetUt(Now, ut, null, out string error);
+            Assert.True(error == null && TestCommandTimeJump.IsForwardJump(Now, target), "a jump refused: " + ut + " from " + Now.ToString("R", IC) + " " + error);
+            Assert.False(loaded != 0u && RouteStore.CommittedRoutes.Any(r => Env.Pid(r.Origin) == loaded || r.Stops.Any(x => Env.Pid(x.Endpoint) == loaded)),
+                "a jump beside a station of the route moves it on its orbit: " + ut);
+            RouteOrchestrator.NoteTimeJump("epoch-shift", Now, target);
+            Now = target;
+            RouteOrchestrator.Tick(Now, Env);
+            Frame?.Invoke(Now);
+            Typed("TestCommands/ParsekTestCommandAddon.TimeJumpKscAction.cs", "TestCommands", "timejump complete reachedUT=" + Now.ToString("R", IC),
+                "timejump complete reachedUT=");
         }
 
         private void Relocated(double clock)
@@ -258,6 +290,9 @@ namespace Parsek.Tests
                         break;
                     case "WarpToUT":
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
+                        break;
+                    case "TimeJump":
+                        Jump(Arg("ut"));
                         break;
                     case "SetVesselOrbit":
                         MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));

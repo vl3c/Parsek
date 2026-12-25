@@ -69,7 +69,8 @@ namespace Parsek.Reaim
             // settled launch time has brought to nothing. From the ground of a turning moon the launch days
             // come in steps, so what is left stays, as a bend at the exit.
             // Ships aimed on the way leave the whole turn to the solve.
-            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null ? moon.ExitIsFixed : plan.MoonTurnFixed);
+            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null
+                ? moon.ExitIsFixed || moon.Turns.For(windowIndex).ExitFixed : plan.MoonTurnFixed);
             LaunchTurnAxis axis = plan.MoonTurnEligible ? plan.MoonTurnAxis : null;
             double withTheMoon = moon?.Turns != null ? moon.Turns.For(windowIndex).TurnDegrees : plan.MoonStandsDegrees;
             if (axis != null || exitFixed)

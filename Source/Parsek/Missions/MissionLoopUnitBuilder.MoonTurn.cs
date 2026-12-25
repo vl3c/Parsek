@@ -264,16 +264,16 @@ namespace Parsek
         }
 
         /// <summary>What a loop of <paramref name="memberWindows"/> (committed index to the drawn part of it)
-        /// and <paramref name="riders"/> draws. Pure.</summary>
+        /// and <paramref name="riders"/> draws from <paramref name="fromUT"/> on. Pure.</summary>
         internal static List<MoonTrip.Piece> DrawnPieces(
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders)
+            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, double fromUT = double.NegativeInfinity)
         {
             var pieces = new List<MoonTrip.Piece>();
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
-                pieces.Add(DrawnPiece(committed[member.Key], member.Value.StartUT, member.Value.EndUT));
+                pieces.Add(DrawnPiece(committed[member.Key], Math.Max(fromUT, member.Value.StartUT), member.Value.EndUT));
             for (int i = 0; riders != null && i < riders.Count; i++)
-                pieces.Add(DrawnPiece(riders[i], double.NegativeInfinity, double.PositiveInfinity));
+                pieces.Add(DrawnPiece(riders[i], fromUT, double.PositiveInfinity));
             return pieces;
         }
 

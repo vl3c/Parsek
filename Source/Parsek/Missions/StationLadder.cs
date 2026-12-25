@@ -292,6 +292,10 @@ namespace Parsek
         /// <summary>The circling of rung 3, null on the others: the run docks and ends
         /// <see cref="LadderCircling.Seconds"/> later.</summary>
         public LadderCircling Circling;
+        /// <summary>The wait in the last orbit before a landing after a longer low orbit
+        /// (<see cref="LowOrbitLaunch.LandingSeconds"/>); 0 for none. Never saved: it follows from the
+        /// circling.</summary>
+        public double LandingSeconds;
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;
@@ -650,7 +654,7 @@ namespace Parsek
         /// <paramref name="next"/> is the leg on to one more station, null for none, and
         /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>).
         /// <paramref name="spanSeconds"/> is the recorded run's length, asked for only when a launch can wait
-        /// before its dock (<see cref="MoonMeeting"/>). False
+        /// before its dock (<see cref="LowOrbitMeeting"/>). False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(

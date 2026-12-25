@@ -32,7 +32,7 @@ namespace Parsek.Tests
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
             later = unit.ArrivalTurnSource.ArrivesLaterSeconds(0);
             entry = unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - unit.SpanStartUT;
-            Assert.InRange(later, 12000.0, 12500.0);
+            Assert.InRange(later, 28800.0, 29000.0);
         }
 
         public void Dispose()

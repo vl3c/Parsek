@@ -337,7 +337,8 @@ namespace Parsek.Tests
             Load("duna-direct-landing-recorded");
             Assert.True(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
             Assert.NotEqual(0.0, Decision(0).OrbitArrivalTurnDeg);
-            Assert.False(unit.LaunchCutVariesByCycle);
+            Assert.NotNull(unit.MoonLaunch.Ground); // the clock that varies is the launch side's
+            Assert.Null(unit.LaunchCutForCycle(0)?.TurnAt(u.Plan.RecordedArrivalUT + 1.0));
 
             var launchSide = new LaunchCutClock(new[] { 10.0 }, new[] { 5.0 }, 100.0) { InertialConicBody = "Mun" };
             int asked = 0;

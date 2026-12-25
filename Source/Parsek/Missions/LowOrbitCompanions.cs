@@ -17,6 +17,7 @@ namespace Parsek
 
         private readonly HashSet<string> goOn = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<int> goOnMembers = new HashSet<int>();
+        private readonly HashSet<string> stand = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<int> comeDown = new HashSet<int>();
 
         internal void AddGoesOn(int member, string recordingId)
@@ -26,6 +27,17 @@ namespace Parsek
                 goOn.Add(recordingId);
         }
 
+        /// <summary>A ship that stands on the ground through all of the flight.</summary>
+        internal void AddStands(string recordingId)
+        {
+            if (!string.IsNullOrEmpty(recordingId))
+                stand.Add(recordingId);
+        }
+
+        /// <summary>True for a recording whose path the wait does not turn. Pure.</summary>
+        internal bool TurnsWithGround(string recordingId)
+            => recordingId != null && (goOn.Contains(recordingId) || stand.Contains(recordingId));
+
         internal void AddComesDown(int index) => comeDown.Add(index);
 
         internal bool GoesOn(int member) => goOnMembers.Contains(member);
@@ -34,6 +46,6 @@ namespace Parsek
 
         internal bool ComesDown(int index) => comeDown.Contains(index);
 
-        public override string ToString() => goOn.Count + " go on, " + comeDown.Count + " left out";
+        public override string ToString() => goOn.Count + " go on, " + stand.Count + " stand, " + comeDown.Count + " left out";
     }
 }

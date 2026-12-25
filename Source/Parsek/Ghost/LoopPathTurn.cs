@@ -23,6 +23,8 @@ namespace Parsek
         private readonly Dictionary<string, Func<double, double>> ownShares;
         // Up to this recorded instant the path turns with the ground, whatever it does afterwards.
         private readonly double fromUT = double.NegativeInfinity;
+        // From this recorded instant on it turns with the ground again.
+        private readonly double untilUT = double.PositiveInfinity;
 
         /// <summary>The turn whose rate at a body is <paramref name="shares"/> of the body's own; 1 at a
         /// body it does not name. <paramref name="ownShares"/>: the bodies whose part of the path is turned by
@@ -36,15 +38,33 @@ namespace Parsek
             this.overMean = overMean;
         }
 
-        private LoopPathTurn(LoopPathTurn later, double fromUT) : this(later.shares, later.overMean, later.ownShares)
+        private LoopPathTurn(LoopPathTurn between, double fromUT, double untilUT)
+            : this(between.shares, between.overMean, between.ownShares)
         {
             this.fromUT = fromUT;
+            this.untilUT = untilUT;
         }
 
         /// <summary>This turn from the recorded instant <paramref name="ut"/> on, with the ground up to it: a
         /// ship waits there in the orbit it flies, for a part of a lap that takes it from the one to the other
         /// (<see cref="LowOrbitWait"/>).</summary>
-        internal LoopPathTurn From(double ut) => new LoopPathTurn(this, ut);
+        internal LoopPathTurn From(double ut) => new LoopPathTurn(this, ut, untilUT);
+
+        /// <summary>A path that turns with the ground everywhere and waits on it at the recorded instant
+        /// <paramref name="ut"/> (<see cref="GroundWaitLaunch"/>).</summary>
+        internal static LoopPathTurn StandingAt(double ut) => new LoopPathTurn(WithGround, ut, double.PositiveInfinity) { WaitsOnTheGround = true };
+
+        /// <summary>True when the ship stands on the ground while it waits: the wait moves nothing of it over the
+        /// ground, neither while it lasts nor afterwards.</summary>
+        internal bool WaitsOnTheGround { get; private set; }
+
+        /// <summary>True at the instant such a ship waits at. Pure.</summary>
+        internal bool StandsAt(double ut) => WaitsOnTheGround && Math.Abs(ut - fromUT) <= SameInstantSeconds;
+
+        /// <summary>This turn up to the recorded instant <paramref name="ut"/>, with the ground from there on: the
+        /// ship waited in its last orbit until its landing place was back under it
+        /// (<see cref="LandingAfterLaps"/>).</summary>
+        internal LoopPathTurn Until(double ut) => new LoopPathTurn(this, fromUT, ut);
 
         /// <summary>How much of its wait a launch has flown when the head of the replay stands at a recorded
         /// time (<see cref="From"/>). The default: a launch that does not wait.</summary>
@@ -56,6 +76,9 @@ namespace Parsek
             internal double FlownSeconds;
             /// <summary>The head stands after the wait.</summary>
             internal bool IsOver;
+            /// <summary>The wait before the landing after it (<see cref="Until"/>), and what is flown of it.</summary>
+            internal double LandingSeconds;
+            internal double LandingFlownSeconds;
         }
 
         // The clock stands at the instant while the ship waits, and it is there with the ground still.
@@ -63,7 +86,7 @@ namespace Parsek
 
         /// <summary>The turn of a sample recorded at <paramref name="ut"/>, or of an orbit flown from then on (the
         /// one the ship waits on begins at the instant itself). Pure.</summary>
-        internal LoopPathTurn At(double ut) => ut <= fromUT + SameInstantSeconds ? WithGround : this;
+        internal LoopPathTurn At(double ut) => ut <= fromUT + SameInstantSeconds || ut >= untilUT ? WithGround : this;
 
         /// <summary>True for a turn that is another one after the wait (<see cref="From"/>).</summary>
         internal bool ChangesAtAWait => !double.IsNegativeInfinity(fromUT);
@@ -71,6 +94,9 @@ namespace Parsek
         /// <summary>True when what was recorded at <paramref name="ut"/> lies after that wait: it has turned the
         /// path, so it is no delay of what is fixed to the ground. Pure.</summary>
         internal bool IsPastWait(double ut) => ChangesAtAWait && ut > fromUT + SameInstantSeconds;
+
+        /// <summary>True when what was recorded at <paramref name="ut"/> lies after the wait before a landing. Pure.</summary>
+        internal bool IsPastLandingWait(double ut) => ut >= untilUT;
 
         /// <summary>How much of the body's own turning the path takes there, on a replay
         /// <paramref name="offsetSeconds"/> behind the live clock. Pure.</summary>
@@ -97,7 +123,8 @@ namespace Parsek
                     parts.Add(body + "=station");
             parts.Sort(StringComparer.Ordinal);
             return string.Join(",", parts.ToArray())
-                + (!ChangesAtAWait ? "" : " from " + fromUT.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+                + (!ChangesAtAWait ? "" : " from " + fromUT.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))
+                + (double.IsPositiveInfinity(untilUT) ? "" : " until " + untilUT.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
         }
     }
 }

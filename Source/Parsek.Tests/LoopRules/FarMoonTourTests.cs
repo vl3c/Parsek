@@ -49,9 +49,9 @@ namespace Parsek.Tests.LoopRules
         // Ten launches a case: each is searched for, and twenty take over ten seconds on GitHub's runners.
         [Theory]
         [InlineData("jool-tour-recorded", 0, 0, 6, "Laythe", "Vall", "Tylo")]
-        [InlineData("jool-tour-recorded", 10, 0, 11, "Laythe", "Vall", "Tylo")]
+        [InlineData("jool-tour-recorded", 10, 0, 5, "Laythe", "Vall", "Tylo")]
         [InlineData("jool-laythe-bop-recorded", 0, 0, 3, "Laythe", "Bop")]
-        [InlineData("jool-laythe-bop-recorded", 10, 0, 7, "Laythe", "Bop")]
+        [InlineData("jool-laythe-bop-recorded", 10, 0, 4, "Laythe", "Bop")]
         public void ARecordedTour_MeetsEveryMoonAtTwentyLaunches(string fixture, int skipped, int edgeWaits, int edgeJumps, params string[] moons)
         {
             LoopFlight l = LoopFlight.Fixture(world, fixture).Loop();
@@ -64,6 +64,9 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(moons.Last(), plan.ArrivalMoon);
             var aim = Assert.IsType<MoonsArrivalAim>(plan.MoonAim);
             foreach (AuditRow r in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge && moons.Contains(r.Event.Body)))
+                Assert.True(r.SphereFraction < 0.0001, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m");
+            // catches: a launch that finds no hour, where the best arrival changes with the hour, left with a jump at Kerbin's edge.
+            foreach (AuditRow r in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge && r.Event.Body == "Kerbin"))
                 Assert.True(r.SphereFraction < 0.0001, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m");
             Assert.Equal((edgeWaits, edgeJumps), (audit.Launches.Count(a => a.Waits.Any(w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 10.0)), log.Where(line => line.Contains("way=turned-way-in-edge-jump"))
                 .Select(line => line.Substring(line.IndexOf("window=", StringComparison.Ordinal)).Split(' ')[0]).Distinct().Count()));

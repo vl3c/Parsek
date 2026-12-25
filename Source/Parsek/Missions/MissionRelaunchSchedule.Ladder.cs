@@ -116,6 +116,8 @@ namespace Parsek
 
             if (ladder.SearchesLater)
                 ladderPlan = StationLadder.ToWaitPlan(ladder);
+            if (ladder.Overhead is LowOrbitLaunch lowOrbit)
+                lowOrbit.LaunchBehind = LadderLaunchBehind;
             ladderBuiltBase = ladderBase;
             if (!LadderInstallFirst(ladderBase))
             {
@@ -217,6 +219,7 @@ namespace Parsek
         private double LadderSpacingAfter(in LadderLaunch prev)
         {
             double later = LadderLaterSeconds(prev.LaterSteps, prev.CirclingBack, ladder.Later.Length);
+            later += prev.LandingSeconds;
             if (prev.Laps <= 0 && prev.Circling == null && later == 0.0)
                 return minSpacing;
             double run = ladder.SpanSeconds;
@@ -707,6 +710,7 @@ namespace Parsek
                 laps = 0;
             }
             double firstLeg = LadderFirstLegSeconds(laps, circling);
+            double landing = (LadderMeeting as LowOrbitLaunch)?.LandingSeconds(firstLeg) ?? 0.0;
             bool onD = rung == 4;
             double origin = onD ? ladder.DestinationGridUT0 : ladder.OriginGridUT0;
             double period = onD ? ladder.DestinationPeriodSeconds : ladder.OriginPeriodSeconds;
@@ -720,6 +724,7 @@ namespace Parsek
                 Laps = laps,
                 CoastLapSeconds = LadderCoastLapOf(laps),
                 Circling = circling,
+                LandingSeconds = double.IsNaN(landing) ? 0.0 : landing,
                 LaterSteps = later != null && Array.Exists(later, n => n != 0) ? later : null,
                 CirclingBack = back,
                 Later = waits,
@@ -748,7 +753,7 @@ namespace Parsek
             double launchUT, double firstLegSeconds, long[] later, in StationLadderStrict s, LadderCircling back = null)
         {
             if (LadderMeeting != null)
-                return LadderMeeting.LeftoverOrNaN(launchUT - ladder.UT0 + firstLegSeconds);
+                return LadderMeeting.LeftoverOf(launchUT - ladder.UT0, firstLegSeconds);
             if (ladder.Overhead != null)
             {
                 double leftover = double.NaN;
@@ -923,7 +928,7 @@ namespace Parsek
         private void AppendLadderLaunch(in LadderLaunch launch)
         {
             ladderLaunches.Add(launch);
-            if (launch.Laps != 0 || launch.Circling != null || launch.Later != null)
+            if (launch.Laps != 0 || launch.Circling != null || launch.LandingSeconds > 0.0 || launch.Later != null)
                 ladderTimings[launch.Cycle] = LadderTiming(launch);
             resolvedStationLaunches.Add(new StationCommittedLaunch
             {
@@ -961,6 +966,8 @@ namespace Parsek
                 LadderPlace p = ladder.Later[i];
                 AddLapChange(p.StartUT, p.EndUT, p.LapSeconds, p.HoldUT, launch.LaterSteps[i], ref cuts, ref inserts);
             }
+            if (launch.LandingSeconds > 0.0)
+                (inserts = inserts ?? new List<LoopInsert>()).Add(Landing.Wait.ToInsert(launch.LandingSeconds));
             double error = Math.Abs(launch.DestinationErrorSeconds);
             return MakeTimingEntry(
                 (ladder.Coast?.RecordedLaps ?? 0) + launch.Laps, error, error <= ladder.Strict[0].ToleranceSeconds,
@@ -983,6 +990,7 @@ namespace Parsek
                 (double.IsNaN(l.NextErrorSeconds) ? "" : $"nextErr={l.NextErrorSeconds.ToString("F2", ic)} ") +
                 FormatFurtherErrors(l) +
                 (l.Circling != null ? $"circling=[{l.Circling}] " : "") +
+                (l.LandingSeconds > 0.0 ? $"landingWait={l.LandingSeconds.ToString("F2", ic)} " : "") +
                 (l.CirclingBack != null ? $"circlingBack=[{l.CirclingBack}] " : "") +
                 (ladder.Later.Length > 0 ? $"waits=[{StationLadder.FormatWaits(l.Later)}] " : "") +
                 $"wait={(l.LaunchUT - l.DueUT).ToString("F2", ic)} cap={ladder.CapSeconds.ToString("F0", ic)} " +
@@ -995,7 +1003,8 @@ namespace Parsek
         internal double LadderExtraSeconds(long cycle)
         {
             return TryGetLadderLaunch(cycle, out LadderLaunch l)
-                ? LadderFirstLegSeconds(l.Laps, l.Circling) + LadderLaterSeconds(l.LaterSteps, l.CirclingBack, ladder.Later.Length)
+                ? LadderFirstLegSeconds(l.Laps, l.Circling) + l.LandingSeconds
+                    + LadderLaterSeconds(l.LaterSteps, l.CirclingBack, ladder.Later.Length)
                 : 0.0;
         }
 
@@ -1015,6 +1024,8 @@ namespace Parsek
                     shift += launch.LaterSteps[i] * ladder.Later[i].LapSeconds;
             if (launch.CirclingBack != null && eventUT >= launch.CirclingBack.AtUT)
                 shift += launch.CirclingBack.Seconds;
+            if (launch.LandingSeconds > 0.0 && eventUT > Landing.Wait.HoldUT)
+                shift += launch.LandingSeconds;
             return shift - StayCutSecondsBefore(eventUT);
         }
 

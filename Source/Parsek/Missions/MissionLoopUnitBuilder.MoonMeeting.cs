@@ -113,29 +113,40 @@ namespace Parsek
         }
 
         // What else is up when the ship waits. False with the reason when some of it cannot be drawn then: a
-        // ship that comes down on the planet afterwards would come down beside its place, and one that does more
-        // than go round its orbit has nowhere to be while the clock stands.
+        // ship that comes down on the planet afterwards would come down beside its place, unless `landing` (null
+        // where nothing brings a place back) waits for it, and one that does more than go round its orbit has
+        // nowhere to be while the clock stands.
         private static bool TryReadCompanions(
             LowOrbitWait wait, in LaunchPlanRequest request, IReadOnlyList<Recording> riders,
-            out LowOrbitCompanions companions, out string reason)
+            out LowOrbitCompanions companions, out string reason, LandingAfterLaps landing = null)
         {
             companions = new LowOrbitCompanions();
             reason = null;
             IReadOnlyList<Recording> committed = request.Committed;
             HashSet<int> hidden = HiddenAtTheStation(request);
             var others = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            foreach (int m in request.MemberWindowByIndex.Keys)
+                if (!hidden.Contains(m) && committed[m].VesselPersistentId != wait.Ship)
+                    AddRow(others, committed[m], m);
+            if (landing != null)
+                foreach (string ship in new List<string>(others.Keys))
+                    if (StandsBesideTheWait(others[ship], wait, request, landing))
+                    {
+                        foreach (int m in others[ship])
+                            companions.AddStands(committed[m].RecordingId);
+                        others.Remove(ship);
+                    }
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in request.MemberWindowByIndex)
             {
                 Recording rec = committed[member.Key];
                 if (hidden.Contains(member.Key))
                     continue;
-                if (ComesDownAfter(rec, wait, committed))
+                if (landing?.Stands(member.Key) != true
+                    && ComesDownAfter(rec, wait, committed, landing?.ConicsTurnFromUT(member.Key)))
                 {
                     reason = $"'{rec.VesselName}' comes down on {wait.BodyName} after the low orbit [{wait}]";
                     return false;
                 }
-                if (rec.VesselPersistentId != wait.Ship)
-                    AddRow(others, rec, member.Key);
             }
             foreach (List<int> rows in others.Values)
             {
@@ -153,19 +164,48 @@ namespace Parsek
                     return false;
                 }
                 foreach (int m in rows)
+                {
+                    if (landing?.PlaysOn(committed[m].RecordingId) == true)
+                    {
+                        reason = $"'{committed[m].VesselName}' flies on beside the ship at both of its waits [{wait}] [{landing.Wait}]";
+                        return false;
+                    }
                     companions.AddGoesOn(m, committed[m].RecordingId);
+                }
             }
             var stages = new HashSet<Recording>(riders);
             for (int i = 0; i < committed.Count; i++)
-                if (stages.Contains(committed[i]) && ComesDownAfter(committed[i], wait, committed))
+                if (stages.Contains(committed[i]) && ComesDownAfter(committed[i], wait, committed)
+                    && !ComesDownWithTheLanding(i, landing))
                     companions.AddComesDown(i);
             return true;
         }
 
-        private static bool ComesDownAfter(Recording rec, LowOrbitWait wait, IReadOnlyList<Recording> committed)
+        // A ship that is on the ground from the wait on, all of it.
+        private static bool StandsBesideTheWait(
+            List<int> rows, LowOrbitWait wait, in LaunchPlanRequest request, LandingAfterLaps landing)
+        {
+            bool after = false;
+            foreach (int m in rows)
+                after |= request.MemberWindowByIndex[m].EndUT > wait.LeaveUT + 1.0;
+            if (!after || !StandsOnTheGround(rows, wait.LeaveUT, request.Committed))
+                return false;
+            foreach (int m in rows)
+                landing.AddStands(m);
+            return true;
+        }
+
+        // The stage falls while the ship it left flies over the recorded ground again.
+        private static bool ComesDownWithTheLanding(int index, LandingAfterLaps landing)
+            => landing != null && landing.TryGetDropped(index, out DroppedStage stage) && !double.IsNaN(stage.ContactUT)
+                && landing.TryFindStretch(stage.Parent, stage.ContactUT, out _);
+
+        // On the ground between the low orbit and `untilUT`, from where on it flies over the recorded ground.
+        private static bool ComesDownAfter(
+            Recording rec, LowOrbitWait wait, IReadOnlyList<Recording> committed, double? untilUT = null)
         {
             var touched = new HashSet<string>(StringComparer.Ordinal);
-            GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched, committed, wait.LeaveUT);
+            GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched, committed, wait.LeaveUT, untilUT ?? double.PositiveInfinity);
             return touched.Contains(wait.BodyName);
         }
 
