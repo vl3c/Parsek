@@ -5,7 +5,7 @@ Status: RESUMED 2026-12-21. Ranks 1 (Outer Planets Mod) and 2 (calendar mods) we
 SAVED FOR LATER ANALYSIS (owner, 2026-12-16) with nothing built: on the scope question the owner chose "Nothing now" (2026-12-16 13:38Z), then asked for this ranked list to be kept in the
 repo for later analysis (14:18Z). The ranking is Claude's proposal; the owner has not reordered
 it yet. Gaps are read from Parsek's code and notes plus the mods' public pages and source; of the
-planet packs only Outer Planets Mod has been flown. Minor Planets Expansion followed on 2026-12-25 (owner request; section 3).
+planet packs only Outer Planets Mod and, since 2026-12-25, Minor Planets Expansion have been flown (section 3).
 Working copies of the same material:
 
 - ranked list: https://claude.ai/artifact/XvZ9jsV7BswTHTXroYrRz3
