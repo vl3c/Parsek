@@ -57,7 +57,7 @@
 
 schema = 1
 id = "V3L2-duna-landing-loop"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLOWN GREEN `2026-12-25_0056`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and it lifts off at the hour at which Kerbin's ground has turned to point it there, so
@@ -69,7 +69,7 @@ id = "V3L2-duna-landing-loop"
 # 113.823. Every stop stands at the same moment of the flight as before. UTs, run ids
 # and readings named below are the even clock's and are history.
 tier = "nightly"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLIGHT OWED (see the top of this file). Looped re-aimed Kerbin->Duna direct landing on duna-direct-landing-recorded (W1 landings step E2, todo REAIM-LATER-PIECE-TURN): the deorbit recording after the transfer holds a Duna conic and is turned with the arrival. From a Jumping Flea on the pad, map view through window 0's approach, the entry and the park, then a far watch at Duna from before the deorbit through the touchdown with the flight tracer on, then on through window 1. Gates the landing turn ELIGIBLE line, the later-piece set switched on, the piece turned by the arrival's psi in both windows, and no map or flight anomaly from the approach to the touchdown."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLOWN GREEN 2026-12-25 (see the top of this file). Looped re-aimed Kerbin->Duna direct landing on duna-direct-landing-recorded (W1 landings step E2, todo REAIM-LATER-PIECE-TURN): the deorbit recording after the transfer holds a Duna conic and is turned with the arrival. From a Jumping Flea on the pad, map view through window 0's approach, the entry and the park, then a far watch at Duna from before the deorbit through the touchdown with the flight tracer on, then on through window 1. Gates the landing turn ELIGIBLE line, the later-piece set switched on, the piece turned by the arrival's psi in both windows, and no map or flight anomaly from the approach to the touchdown."
 instanceProfile = "stock-minimal"
 tags = ["V3L2", "reaim", "landing-turn", "later-piece", "loop-playback", "interplanetary",
         "duna", "map-render", "scene-map", "far-watch", "editor-route", "w1-landings"]

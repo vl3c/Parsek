@@ -18,7 +18,7 @@ id = "LH-3-reaim-switched-on-after-launch"
 # 2026-12-24 it also leaves the one whole turn round the Sun out (9,687,026 s, the middle of the wait; rules
 # file section 15), so it flies at every window instead of every second one.
 #
-# RE-TIMED 2026-12-24, RE-FLIGHT OWED (docs/dev/plans/plan-reaim-moon-launch.md section 19): a launch now
+# RE-TIMED 2026-12-24, RE-FLOWN GREEN `2026-12-25_0040` (docs/dev/plans/plan-reaim-moon-launch.md section 19): a launch now
 # leaves at the hour at which Kerbin's ground has turned to point it, so its copy no longer lifts off up
 # to a day before the loop's own time (`deltaN`, 10,478.879 s here) to wait at Kerbin's edge: the launch
 # IS the loop's time (`phaseAnchor`), and the line of that advance is forbidden. The older clock still has it.
@@ -66,7 +66,7 @@ id = "LH-3-reaim-switched-on-after-launch"
 #   8 operator; 9 the first half alone took 73 s wall; the whole lane owes flight_efficiency.py.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the hour of the launch, RE-FLIGHT OWED. duna-park-recorded's Kerbin -> Duna loop switched on 5,000 s after a launch: the first launch is the next window's, not the one already gone, and at relaunchUt + 5 s the ship stands on the pad and EnterWatchMode answers OK (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR, live-proven 2026-12-23). Then two launches of the flight, which parks round the Sun first and leaves one whole turn of that out: no jump at Kerbin's edge, the burn round the Sun met, and a far watch through that burn and down to Duna's ground (extended 2026-12-23, plan-reaim-two-arc-trips.md section 8)."
+description = "RE-TIMED 2026-12-24 for the hour of the launch, RE-FLOWN GREEN `2026-12-25_0040`. duna-park-recorded's Kerbin -> Duna loop switched on 5,000 s after a launch: the first launch is the next window's, not the one already gone, and at relaunchUt + 5 s the ship stands on the pad and EnterWatchMode answers OK (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR, live-proven 2026-12-23). Then two launches of the flight, which parks round the Sun first and leaves one whole turn of that out: no jump at Kerbin's edge, the burn round the Sun met, and a far watch through that burn and down to Duna's ground (extended 2026-12-23, plan-reaim-two-arc-trips.md section 8)."
 instanceProfile = "stock-minimal"
 tags = ["loop-playback", "reaim", "launch-hold", "screenshots", "heliocentric-parking-departure", "duna", "map-render", "scene-map", "far-watch"]
 

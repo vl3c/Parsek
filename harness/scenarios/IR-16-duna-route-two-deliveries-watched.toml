@@ -1,6 +1,6 @@
 schema = 1
 id = "IR-16-duna-route-two-deliveries-watched"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLOWN GREEN `2026-12-25_0030`
 # (docs/dev/route-and-loop-rules.md, G7 and "Where a wait goes"): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded, and the ship leaves at the hour at which the
 # ground has turned to point it the right way (`Reaim/GroundLaunch.cs`). The route's first two
@@ -67,7 +67,7 @@ tier = "operator"
 #     recordings 45..45, cargo by `expect` reads, the counters exact. 8 tier operator (expected wall
 #     about 11 min). 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). IR-16 a supply route from Kerbin to a station round Duna delivers twice (plan T5.7a, todo ROUTES-FINISH-1-0-6 B7): on interbody-route-recorded the save's own Duna route is switched off and on again, its first dock at UT 109897597.92 is watched from the station with the drawn ship within 100 m of the live one, its second at 129131967.94 is reached from the Space Center; each brings 257.834 LiquidFuel and 315.131 Oxidizer, exact in the tanks, two runs and two deliveries on the books. The save's Mun route is linked to it and flies once after each of its runs."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLOWN GREEN 2026-12-25 (see the top of this file). IR-16 a supply route from Kerbin to a station round Duna delivers twice (plan T5.7a, todo ROUTES-FINISH-1-0-6 B7): on interbody-route-recorded the save's own Duna route is switched off and on again, its first dock at UT 109897597.92 is watched from the station with the drawn ship within 100 m of the live one, its second at 129131967.94 is reached from the Space Center; each brings 257.834 LiquidFuel and 315.131 Oxidizer, exact in the tanks, two runs and two deliveries on the books. The save's Mun route is linked to it and flies once after each of its runs."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "IR-16", "flown"]
 
