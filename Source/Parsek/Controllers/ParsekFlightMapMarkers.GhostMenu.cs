@@ -314,8 +314,8 @@ namespace Parsek
                 // The press is keyed by the index the menu was opened on: a committed-list
                 // shift between the last dismissal tick and this press would watch another
                 // ghost, so the menu closes instead.
-                // [ERS-exempt] reason: the same CommittedRecordings index-space check as the tick.
-                if (!IsGhostMarkerMenuRecordingStillAt(RecordingStore.CommittedRecordings, recIndex, recId))
+                // [ERS-exempt] reason: the same PlaybackRows index-space check as the tick.
+                if (!IsGhostMarkerMenuRecordingStillAt(PlaybackRows.All, recIndex, recId))
                 {
                     ParsekLog.Info(GhostMenuTag, FormatGhostMarkerMenuWatchRefusedLine(
                         ghostName, recIndex, recId));
@@ -415,10 +415,10 @@ namespace Parsek
                 return;
             }
 
-            // [ERS-exempt] reason: the menu's Watch press is keyed by the CommittedRecordings
+            // [ERS-exempt] reason: the menu's Watch press is keyed by the PlaybackRows
             // index the marker pass drew it from; the check is that the same slot still holds it.
             bool recordingStillThere = IsGhostMarkerMenuRecordingStillAt(
-                RecordingStore.CommittedRecordings, menuRecordingIndex, menuRecordingId);
+                PlaybackRows.All, menuRecordingIndex, menuRecordingId);
             GhostMarkerMenuDismissReason reason = DecideGhostMarkerMenuDismiss(
                 PauseMenuGate.IsPauseMenuOpen(),
                 MapView.MapIsEnabled,

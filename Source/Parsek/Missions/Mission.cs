@@ -149,6 +149,12 @@ namespace Parsek
         // flies on as recorded.
         public double RouteNextDockUT = double.NaN;
 
+        // Set anew on every selection of the drawn missions, never saved: this mission's ship did not
+        // leave at its last launch, so the scenes leave its loop unit out of the set they publish
+        // (MissionLoopUnitBuilder.ResolveLiveUnits). Nothing Build reads: the unit stays built and
+        // BuildSignature must not carry it, or every held launch would rebuild all units twice.
+        internal bool WaitsForLaunch;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost
@@ -211,6 +217,26 @@ namespace Parsek
             copy.Collapsed = Collapsed;
             return copy;
         }
+
+        /// <summary>This mission over the rows of its ship <paramref name="ship"/>
+        /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
+        /// stored. Only a mission no route owns has further ships.</summary>
+        internal Mission ForShip(int ship)
+        {
+            Mission of = Clone(ShipRowId.Of(Id, ship));
+            of.Name = Name;
+            of.ExcludedIntervalKeys.Clear();
+            foreach (string key in ExcludedIntervalKeys)
+            {
+                // An interval key starts with the id of its recording.
+                int end = key == null ? -1 : key.IndexOfAny(IntervalKeyMarks);
+                of.ExcludedIntervalKeys.Add(end < 0
+                    ? ShipRowId.Of(key, ship) : ShipRowId.Of(key.Substring(0, end), ship) + key.Substring(end));
+            }
+            return of;
+        }
+
+        private static readonly char[] IntervalKeyMarks = { '/', '@' };
 
         public void Save(ConfigNode node)
         {

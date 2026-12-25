@@ -1,4 +1,5 @@
 ActivePartPollSink                      core
+AimedApproach                           core
 AnchorCandidateBuilder                  core
 AnchorCorrectionInterval                core
 AnchorFrameResolver                     core
@@ -12,6 +13,7 @@ BackgroundPartPollSink                  core
 BackgroundRecorder                      core
 BackgroundVesselState                   core
 BalanceSeries                           core
+BesideStationPaths                      core
 BuildContext                            core
 ButtonEntry                             with ButtonEntry
 Cache                                   core
@@ -29,6 +31,7 @@ ChapterCacheEntry                       core
 CheatTeleportDecision                   core
 ChildSlot                               core
 CirclingDeparture                       cut 1
+CirclingDepartureQuery                  cut 1
 ClaimedPartsLookup                      core
 ClaimedVesselRemoval                    core
 ClickReservation                        core
@@ -67,6 +70,7 @@ DestinationConstraintExtractor          cut 1
 DestinationLoiterTrim                   cut 1
 DestinationLoiterTrimResult             cut 1
 DigestCacheEntry                        core
+DirectCoastQuery                        cut 1
 DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
@@ -93,11 +97,13 @@ FlightGlobalsBodyInfo                   core
 FlightGlobalsProvider                   core
 FlightGlobalsVesselSet                  core
 FlightRecorder                          core
+FlightShips                             cut 1
 Flown                                   core
 ForeignInventoryTransfer                core
 FrameContext                            core
 FreeTechUnlockCapturePatch              core
 FundsModule                             core
+FurtherStations                         cut 1
 GameActionDisplay                       core
 GameStateBaseline                       core
 GameStateEvent                          core
@@ -128,7 +134,9 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
+GroundWaitLaunch                        cut 1
 GroupHierarchyStore                     core
+HeldLaunch                              core
 IGhostMapScene                          core
 IMergeFlowHost                          cut 2
 IParsekUIWindows                        cut 2
@@ -153,6 +161,7 @@ KerbalsWindowUI                         core
 KscActionExpectationClassifier          core
 KscActionReconciler                     core
 KspStatePatcher                         core
+LadderLaunch                            cut 1
 LapsBesideOtherShips                    cut 1
 LaunchIndex                             core
 LaunchPlan                              cut 1
@@ -161,6 +170,7 @@ LaunchPlanner                           core
 LaunchSettings                          core
 LaunchSiteExclusionZones                core
 LaunchSiteOnlyGhost                     core
+LaunchStation                           with LaunchStation
 LaunchTimingEntry                       cut 1
 LaunchTimings                           cut 1
 Ledger                                  core
@@ -200,9 +210,12 @@ LoopRun                                 cut 1
 LoopSeamMarkerBuilder                   core
 LoopSeamMarkerRuntime                   cut 1
 LoopUnit                                cut 1
-LoopUnitSet                             cut 1
+LoopUnitSet                             core
 LostSwitchLinkRepair                    cut 3
 LostSwitchLinkRepairContext             cut 3
+LowLaunch                               cut 1
+LowOrbitLaunch                          cut 1
+LowOrbitMeeting                         cut 1
 ManualFolderFoldBack                    cut 3
 MapGroupLookup                          core
 MapLineGroups                           core
@@ -213,6 +226,7 @@ MarkerValidator                         core
 MergeDialog                             core
 MergeJournalOrchestrator                core
 MergeStateClassification                core
+MetLaunch                               cut 1
 Milestone                               core
 MilestoneStore                          core
 MilestonesModule                        core
@@ -249,10 +263,14 @@ ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3
 MoonMeeting                             cut 1
+MoonStationLock                         core
 MoonTurn                                cut 1
+MoonWay                                 cut 1
 NoSaveSceneExit                         cut 3
+OneLaunch                               cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
+OrbitWaitArrivalAim                     cut 1
 OrbitalCheckpointDensifier              core
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
@@ -276,6 +294,7 @@ ParsekWindowSet                         core
 PartLoaderPrecondition                  core
 PartStatePoller                         core
 PartStateSeeder                         core
+PartnerTreeView                         core
 PassAnswers                             core
 PendingCrewEvent                        core
 PendingTreeSlot                         core
@@ -285,6 +304,7 @@ PhasingKnobInput                        cut 1
 PhysicsFramePatch                       core
 PickerWindowLayout                      core
 PlacementPlan                           core
+PlaybackRows                            core
 PlaybackScopeTracker                    cut 3
 PostLoadStripper                        core
 PostWalkActionReconciler                core
@@ -411,6 +431,7 @@ RouteHistoryBuilder                     core
 RouteIds                                cut 4
 RouteIntervalSwitch                     core
 RouteLadderChain                        cut 4
+RouteLaunchGate                         cut 4
 RouteLegibility                         core
 RouteLoadReconcile                      core
 RouteLoopClock                          cut 4
@@ -422,6 +443,7 @@ RoutePriority                           cut 4
 RouteProofCapture                       core
 RouteProofMetadata                      with InventoryPayloadItem
 RouteRewindClassifier                   core
+RouteRoomClaims                         core
 RouteRunCargo                           core
 RouteRunForecast                        core
 RouteRunPrompt                          core
@@ -464,6 +486,9 @@ SessionSuppressionState                 core
 SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
+ShipInTheAir                            cut 4
+ShipPlan                                core
+ShipUnits                               cut 1
 SidecarVersionResolution                core
 SlotInteractionSeal                     core
 SmoothingPipeline                       core
@@ -476,12 +501,17 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+StationApproachCoast                    core
 StationApproachPlanBuilder              core
+StationDockedHoldBuilder                core
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
+StationLap                              with LaunchStation
 StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
+StationLeaveInversion                   core
+StationLeftOrbit                        core
 StationLegOn                            cut 1
 StationLockMemo                         core
 StationLoopCancel                       core
@@ -535,6 +565,7 @@ TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
 TourAimer                               cut 1
+TourGrid                                cut 1
 TourLaunch                              cut 1
 TourLaunches                            cut 1
 TourPath                                cut 1
@@ -572,4 +603,5 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
+WindowPathLaunches                      cut 1
 Work                                    cut 3

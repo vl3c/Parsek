@@ -1,0 +1,171 @@
+schema = 1
+id = "FFL-34-kerbin-station-duna-station-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE FROM A STATION ROUND KERBIN TO A STATION ROUND DUNA LEAVES THE REAL ONE AND DOCKS WITH THE REAL OTHER,
+# ON TWO TRANSFER WINDOWS RUNNING.
+# AUTHORED 2026-12-24. GREEN ON ITS FIRST FLIGHT 2026-12-25_0210 at d035daccf1, 817 s.
+#
+# RULES (docs/dev/route-and-loop-rules.md, sections 8 and 9; todo LOOP-STATIONS-OF-TWO-PLANETS): the ship undocks less
+# than one lap of its station from the window, when that station stands where the turned way out begins; it comes to Duna
+# up to one lap of the other station later, its whole way in turned to where that one is; it never waits at the edge of
+# a planet's space.
+#
+# THE FLIGHT IS MADE UP. `kerbin-station-duna-station` of `ForgedFlights`: ten minutes docked 200 km over Kerbin, Duna,
+# dock 100 km up, 10 LiquidFuel moved. No recording of ours starts at a station and ends at one of another planet. The
+# preset `forged-kerbin-station-duna-station` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` and stands both
+# stations in the save, pids 2710512000 (K, Kerbin) and 2710513000 (D, Duna), each a tank of 660 of 720 LiquidFuel, a
+# port and a probe core.
+#
+# THE DRIVE: make and start the route on the station at Kerbin; from the Space Center warp to the window, see the ship
+# leave from beside it; warp again, see it dock from beside the station at Duna; the same dock one window later.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): undocks 24754430.56 and 44398555.26,
+# docks 30341913.99 and 49984866.33, 0 m off. The way out is turned by 69.3 and 120.6 degrees, the way in by 66.3 and
+# 134.1; the ship arrives 2,532 and 1,360 s after its window's own time.
+#
+# WHAT IT PROVES: 1. the ship leaves the real station (`[GhostNearVessel] sample`, within 500 m). 2. The drawn ship
+# reaches the live station at Duna twice (`dock reached ... ghostToStation=` under 100 m). 3. 10 LiquidFuel go from the one
+# tank to the other each time.
+# A RED MEANS: at `TIMED to the station` or `landing turn ELIGIBLE`, the station was not read in the game as it is
+# without it; no `sample`, the ship leaves another place; at `dock reached`, it is drawn off the live station.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: IR-16 docks at Duna from the ground; no host starts at a station.
+#   2 explicit-UT waits only.                  3 dwells: 40 s at 1x at the undock, 20 s at each dock.
+#   4 39.3 million game s at 100000x (about 400 s wall), 40,000 at 1000x. 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 900 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-station-duna-station) from a station round Kerbin to one round Duna, run as a supply route: the ship is seen leaving the real station and docks at the real one round Duna on two transfer windows running, 10 LiquidFuel each time (todo LOOP-STATIONS-OF-TWO-PLANETS)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-34", "forged-flight", "logistics", "route", "re-aim", "station", "docking", "kerbin", "duna", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-station-duna-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "6a17b8731fb3384f0914f50f468de491", name = "FFL34 Duna Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL34 Duna Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl34-active" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # The first undock, 24754430.56, seen from the station it leaves.
+  { cmd = "WarpToUT", args = { ut = "24740000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "24754000", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl34-at-start" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "24754420", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "24754460", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl34-left" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # Its dock, 30341913.99, seen from the station round Duna.
+  { cmd = "WarpToUT", args = { ut = "30330000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "30341500", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl34-at-duna" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "30341900", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "30341920", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl34-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:650", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # The second run: undock 44398555.26, dock 49984866.33.
+  { cmd = "WarpToUT", args = { ut = "49970000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "49984450", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl34-at-duna-again" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "49984850", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "49984872", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl34-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:640", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "duna", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=6a17b8731fb3384f0914f50f468de491 route=[^ \\r\\n]+ name='FFL34 Duna Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL34 Duna Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # What times it: the station it leaves, and the one it goes to.
+  "station launch Kerbin->Duna TIMED to the station: station launch: station=2710512000 late=[^\\r\\n]* turns about the pole ",
+  "docks with station=2710513000 at Duna: the arrival is timed to it",
+  "landing turn ELIGIBLE \\(Kerbin->Duna\\)[^\\r\\n]* station=2710513000 ",
+  "departure turn engaged member=[0-9a-f]{32} window=0 psiD=69\\.[0-9]+ [^\\r\\n]*station=Forged Station K ",
+  "departure turn engaged member=[0-9a-f]{32} window=1 psiD=120\\.[0-9]+ [^\\r\\n]*station=Forged Station K ",
+  "landing place: member=[0-9a-f]{32} window=0 way=arrives-later psi=66\\.[0-9]+ wait=0\\.0 ",
+  "landing place: member=[0-9a-f]{32} window=1 way=arrives-later psi=134\\.[0-9]+ wait=0\\.0 ",
+  "station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=10692744\\.93 ",
+  # The ship leaves the real station.
+  "(?s)MISSIONMARK label=ffl34-at-start (?:(?!MISSIONMARK label=ffl34-left ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710512000 ",
+  "(?s)MISSIONMARK label=ffl34-at-duna (?:(?!MISSIONMARK label=ffl34-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=3034191[3-5]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl34-at-duna (?:(?!MISSIONMARK label=ffl34-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station D pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl34-at-duna (?:(?!MISSIONMARK label=ffl34-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=10692744\\.93 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl34-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL34 Duna Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl34-at-duna-again (?:(?!MISSIONMARK label=ffl34-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=4998486[6-8](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl34-at-duna-again (?:(?!MISSIONMARK label=ffl34-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station D pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl34-at-duna-again (?:(?!MISSIONMARK label=ffl34-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=10692744\\.93 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl34-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL34 Duna Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "station launch Kerbin->Duna station=[0-9]+ keeps today's look",
+  "landing turn not eligible reason=",
+  "landing place: [^\\r\\n]* way=edge-wait ",
+  "departure turn declined: member=",
+  "reaim window fell back faithful",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

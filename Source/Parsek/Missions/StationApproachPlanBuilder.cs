@@ -124,7 +124,7 @@ namespace Parsek
         /// ship then kept that station's identity). Pure apart from the installed link rule.
         /// </summary>
         internal static LoopStationApproachPlan TryBuildLater(
-            in StationLockResult reading, LoopStationApproachPlan previous,
+            in StationLockResult reading, int laterDock, LoopStationApproachPlan previous,
             RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, out string reason)
@@ -151,7 +151,7 @@ namespace Parsek
                 reason = "the docking recording does not leave the previous station";
                 return null;
             }
-            plan.IsLaterDock = true;
+            plan.LaterDock = laterDock;
             plan.AsRecorded = reading.AsRecorded;
             return plan;
         }
@@ -320,6 +320,7 @@ namespace Parsek
 
             plan.HiddenAfterDockMembers = CollectAfterDockMembers(
                 tree, dock.BranchPointId, memberWindows, committed, carrierIndex, plan.StationPid, stationGuid);
+            StationDockedHoldBuilder.SetHold(plan, tree, memberWindows, committed);
             return plan;
         }
 
@@ -541,7 +542,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(sec.anchorRecordingId))
                 return false;
             if (tree.Recordings == null
-                || !tree.Recordings.TryGetValue(sec.anchorRecordingId, out Recording anchor) || anchor == null)
+                || !tree.TryGetNamed(sec.anchorRecordingId, out Recording anchor))
                 return false;
             return IsStationRecording(anchor, stationPid, stationGuid);
         }
@@ -766,7 +767,7 @@ namespace Parsek
                     rec.VesselPersistentId, rec.RecordedVesselGuid, next.VesselPersistentId, next.RecordedVesselGuid);
         }
 
-        private static BranchPoint FindBranchPoint(RecordingTree tree, string id)
+        internal static BranchPoint FindBranchPoint(RecordingTree tree, string id)
         {
             for (int i = 0; i < tree.BranchPoints.Count; i++)
             {
@@ -777,7 +778,7 @@ namespace Parsek
             return null;
         }
 
-        private static int FindMemberIndex(
+        internal static int FindMemberIndex(
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, string recordingId)
         {

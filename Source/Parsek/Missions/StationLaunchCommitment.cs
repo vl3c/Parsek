@@ -81,12 +81,28 @@ namespace Parsek
             /// <summary>The settings and drawn recordings it was built from.</summary>
             public string Flight;
             public GhostPlaybackLogic.LoopUnit Unit;
+            /// <summary>The same loop on its own clock, before its stations made it finish a run: what the further
+            /// ships of the flight are counted from (<c>MissionLoopUnitBuilder.AddShips</c>).</summary>
+            public GhostPlaybackLogic.LoopUnit OwnClock;
             /// <summary>The stations it was built on as recorded (<see cref="StationsAsFlown"/>).</summary>
             public uint[] StationsAsRecorded;
             /// <summary>No launch stands before this; 0 while its clock never changed.</summary>
             public double LaunchesFromUT;
             /// <summary>The clock it had before that, with the run it finishes on it; null while its clock never changed.</summary>
             public GhostPlaybackLogic.EarlierLoopRun Finishing;
+
+            /// <summary>This run with its loop's first member in row <paramref name="ownerIndex"/>, where a further
+            /// ship of a flight stands once the committed list has grown.</summary>
+            internal LoopRun OnRowsOf(int ownerIndex)
+            {
+                int by = ownerIndex - Unit.OwnerIndex;
+                return by == 0 ? this : new LoopRun
+                {
+                    Flight = Flight, StationsAsRecorded = StationsAsRecorded, LaunchesFromUT = LaunchesFromUT,
+                    Unit = Unit.WithRowsMoved(by), OwnClock = OwnClock.WithRowsMoved(by),
+                    Finishing = Finishing?.WithRowsMoved(by),
+                };
+            }
         }
 
         private static readonly Dictionary<string, LoopRun> runs = new Dictionary<string, LoopRun>(StringComparer.Ordinal);
@@ -94,6 +110,10 @@ namespace Parsek
         /// <summary>The loop's last build, null when it was another flight or there was none.</summary>
         internal static LoopRun RunOf(string missionId, string flight)
             => missionId != null && runs.TryGetValue(missionId, out LoopRun run) && run.Flight == flight ? run : null;
+
+        /// <summary><see cref="LoopRun.OwnClock"/> of the loop's last build, <paramref name="unit"/> where none was kept.</summary>
+        internal static GhostPlaybackLogic.LoopUnit OwnClockOf(string missionId, in GhostPlaybackLogic.LoopUnit unit)
+            => missionId != null && runs.TryGetValue(missionId, out LoopRun run) ? run.OwnClock : unit;
 
         internal static void KeepRun(string missionId, LoopRun run)
         {
@@ -115,11 +135,13 @@ namespace Parsek
         }
 
         /// <summary>Names a loop's chain of launches by what its flights are counted from: the start of the
-        /// recorded run and the earliest launch. A loop has no saved base, so launches kept as they left are
-        /// only its own while both are the same, and a loop that changed its timing rules builds two chains
-        /// on every rebuild.</summary>
-        internal static string LoopChain(double recordedStartUT, double floorUT)
-            => recordedStartUT.ToString("R", CultureInfo.InvariantCulture) + "|" + floorUT.ToString("R", CultureInfo.InvariantCulture);
+        /// recorded run, when the loop was switched on and, for the chain that takes over from an earlier clock, when
+        /// it does; not a number for the other one, which such a loop builds too on every rebuild. A loop has no saved
+        /// base, so launches kept as they left are only its own while all are the same. Never the earliest launch
+        /// itself: the earlier clock's last run ends where the station is now.</summary>
+        internal static string LoopChain(double recordedStartUT, double switchedOnUT, double takesOverAtUT)
+            => recordedStartUT.ToString("R", CultureInfo.InvariantCulture) + "|" + switchedOnUT.ToString("R", CultureInfo.InvariantCulture)
+                + "|" + takesOverAtUT.ToString("R", CultureInfo.InvariantCulture);
 
         // A mission id holds no line break.
         private static string KeyOf(string missionId, string chain)

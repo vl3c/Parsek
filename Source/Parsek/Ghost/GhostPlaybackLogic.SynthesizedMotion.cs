@@ -1219,9 +1219,9 @@ namespace Parsek
                 // deployed and nothing is animating it.
                 if (!IsDeployablePoseFullyDeployedForTracker(state, s))
                 {
-                    // DISCRIMINATOR 1 of 2. A tracking panel that never aims has exactly two
-                    // possible reasons and they need opposite fixes; this line says which, so the
-                    // next red is one read rather than a re-flight. (The other is at the aim site.)
+                    // DISCRIMINATOR 1 of 3. A tracking panel that never aims has exactly three
+                    // possible reasons and they need different fixes; this line says which, so the
+                    // next red is one read rather than a re-flight. (The others are at the target and the aim.)
                     // IsVerboseEnabled-guarded because the rate limiter cannot stop the CALLER from
                     // building the string: this runs every frame for every stowed panel on every
                     // ghost, and a stowed panel is the common case.
@@ -1258,7 +1258,16 @@ namespace Parsek
 
                 Transform pivot = s.pivotTransform;
                 CelestialBody target = ResolveTrackingBody(state, s.target);
-                if (target == null) continue;
+                if (target == null)
+                {
+                    // DISCRIMINATOR 3 of 3: a tracker of the planet the ship is at, before the ghost knows it.
+                    if (ParsekLog.IsVerboseEnabled)
+                        ParsekLog.VerboseRateLimited("GhostVisual",
+                            $"sun-track-target-{s.partPersistentId}-{s.moduleIndex}",
+                            $"Sun tracking held (no target) pid={s.partPersistentId}: midx={s.moduleIndex} " +
+                            $"target={s.target} body='{state.lastInterpolatedBodyName}'", 30.0);
+                    continue;
+                }
 
                 // BOTH the axis and the reference are read in the PIVOT'S OWN NEUTRAL FRAME, and
                 // that is the whole of the 2026-08-11 H36 fix. ApplySunTrackingAngle POST-multiplies
@@ -1291,7 +1300,7 @@ namespace Parsek
                         toSun, axisWorld, referenceForward,
                         out float aim, out float targetPerp, out float referencePerp))
                 {
-                    // DISCRIMINATOR 2 of 2. The gate is OPEN here, so this is the geometric hold —
+                    // DISCRIMINATOR 2 of 3. The gate is OPEN here, so this is the geometric hold —
                     // and the two projection magnitudes say which of the three degeneracies it is.
                     // Same per-frame string-building guard as the gate line above: a hold persists
                     // for as long as the geometry does, so this would run every frame.

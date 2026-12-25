@@ -26,10 +26,14 @@ namespace Parsek.Reaim
             plan = tour.Plan;
             this.launch = launch;
             Func<string, double, double> groundAngleDeg = (name, ut) => tour.Bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
-            var turns = new LaunchSideTurn[plan.Pieces.Count];
-            for (int i = 0; i < turns.Length; i++)
-                turns[i] = LaunchSideTurn.OfPiece(launch.Aim.Turn[i], plan.FromUT(i), plan.UntilUT(i), plan.Pieces[i].Planet, groundAngleDeg);
-            Clock = LaunchCutClock.OfTour(turns);
+            var turns = new List<LaunchSideTurn>();
+            // A ship that stands on the ground for longer than recorded goes round with it.
+            foreach (TourArc link in plan.Arcs)
+                if (link.Stay != null && link.Stay.OnTheGround)
+                    turns.Add(LaunchSideTurn.OnTheGround(link.Stay.FromUT, link.Stay.UntilUT));
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
+                turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg));
+            Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
 
         /// <summary>True when what was recorded at <paramref name="recordedUT"/> is drawn, turned; false on the way
@@ -38,9 +42,14 @@ namespace Parsek.Reaim
 
         internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
         {
-            int i = plan.PieceAt(recordedUT);
-            turn = i >= 0 ? launch.Aim.Turn[i] : default(TrajectoryMath.AxisTurn);
-            return i >= 0;
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
+                if (recordedUT >= part.FromUT && recordedUT <= part.UntilUT)
+                {
+                    turn = part.Turn;
+                    return true;
+                }
+            turn = default(TrajectoryMath.AxisTurn);
+            return false;
         }
 
         public bool FliesAnArcAt(string recordingId, double recordedUT)
@@ -81,7 +90,7 @@ namespace Parsek.Reaim
         /// <summary>How well the launch fits, for the log.</summary>
         public override string ToString()
             => string.Format(CultureInfo.InvariantCulture, "way={0} corner={1:F1} misfit={2:F0}",
-                string.Join("-", plan.Pieces.Select(p => p.Planet)), launch.Aim.CornerDeg, launch.Aim.SpeedMisfit);
+                string.Join("-", plan.Planets), launch.Aim.CornerDeg, launch.Aim.SpeedMisfit);
 
         /// <summary>
         /// <paramref name="recorded"/> as this launch flies it. Up to <paramref name="lineUntilUT"/>
@@ -101,9 +110,9 @@ namespace Parsek.Reaim
         {
             var segments = new List<OrbitSegment>();
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
-                for (int i = 0; i < plan.Pieces.Count; i++)
+                foreach (TourLaunch.TurnedPart part in launch.Parts)
                     if (!string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
-                        Add(segments, launch.Aim.Turn[i].Turn(s), Math.Max(from, plan.FromUT(i)), Math.Min(until, plan.UntilUT(i)));
+                        Add(segments, part.Turn.Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
             if (lineUntilUT > from)
                 foreach (OrbitSegment s in launch.Segments)
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
@@ -136,7 +145,7 @@ namespace Parsek.Reaim
                 bool near = IsNearAPlanet(e.ut);
                 if (near && held.Count > 0)
                 {
-                    double edgeUT = plan.Pieces[plan.PieceAt(e.ut)].EntryUT;
+                    double edgeUT = plan.ArrivesUT(plan.PieceAt(e.ut));
                     foreach (PartEvent h in held)
                     {
                         PartEvent lit = h;

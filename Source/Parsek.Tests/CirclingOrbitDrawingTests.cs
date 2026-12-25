@@ -273,7 +273,7 @@ namespace Parsek.Tests
             {
                 Assert.False(GhostPlaybackLogic.MayCircleNow(1, t, units));
                 Assert.False(Circles(ship, t, out _, units: units));
-                Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(1, ship, t, LoopUT(t), units));
+                Assert.False(GhostPlaybackLogic.DrawsFromOwnSamples(1, ship, t, LoopUT(t), units));
                 Assert.False(GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(Unit(Schedule(plain)), 0, t, LoopUT(t)));
                 Assert.Same(ship.OrbitSegments, GhostMapPresence.ResolveEffectiveMapOrbitSegments(1, ship, t, units));
             }

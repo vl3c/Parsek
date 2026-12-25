@@ -114,6 +114,26 @@ namespace Parsek.Tests
             Assert.True((vEnd.xzy - l.V2).magnitude < 1e-3);
         }
 
+        // catches: a bend in the part of a late trip that is only flown on, where it cannot be drawn.
+        [Fact]
+        public void TheHinge_LiesWithinTheRecordedLeg()
+        {
+            MohoWindow(out Vector3d r1, out Vector3d r2, out Vector3d vT, out Vector3d normal, out double tof);
+            bool Choose(double within, out double at)
+            {
+                bool found = BrokenPlaneTransfer.TryChooseHinge(UvLambertTransferSolver.Default, Mu, r1, r2, tof,
+                    normal, vT, 0.0, out BrokenPlaneTransfer.Choice c, within);
+                at = c.Legs.HingeSeconds;
+                return found;
+            }
+            Assert.True(Choose(double.PositiveInfinity, out double free));
+            Assert.True(Choose(tof, out double whole));
+            Assert.Equal(free, whole);
+            Assert.True(Choose(free, out double earlier));
+            Assert.InRange(earlier, 0.0, free - BrokenPlaneTransfer.EndMarginFraction * tof);
+            Assert.False(Choose(0.0, out _));
+        }
+
         [Fact]
         public void ATargetInTheLaunchPlane_GivesTheOneArcAnswer_WithNoCorner()
         {

@@ -5137,6 +5137,12 @@ class B1Params:
     # 2x physics warp while hanging under a settled canopy (spec key
     # chuteDescentPhysicsWarp; the params builder defaults it to True).
     chute_descent_warp: bool = False
+    # Open the chute by firing the next stage instead of kRPC's Parachute.Deploy (spec
+    # key chuteByStaging). kRPC 0.5.4's Deploy does nothing on a RealChute part and
+    # raises nothing: it asks HasEvent("Deploy chute"), RealChute's event is named
+    # "Deploy Chute" (decompiled; RCH-1 2026-12-25_0129). The craft must hold its chute
+    # in the stage after the booster's.
+    chute_by_staging: bool = False
 
 
 @dataclass(frozen=True)
@@ -5293,6 +5299,7 @@ def b1_params_from_dict(params: Dict) -> B1Params:
         frozen_tolerance_abs=float(params.get("frozenToleranceAbs",
                                               HOP_FROZEN_TOLERANCE_ABS)),
         chute_descent_warp=bool(params.get("chuteDescentPhysicsWarp", True)),
+        chute_by_staging=bool(params.get("chuteByStaging", False)),
     )
 
 
@@ -7269,7 +7276,8 @@ def b1_decide(state: B1State, snapshot: TelemetrySnapshot) -> Tuple[B1State, Lis
                 and abs(snapshot.vertical_speed) <= state.params.chute_arm_max_rate):
             actions.append(Action(ACTION_SET_CHUTE_DEPLOY_ALTITUDE,
                                   state.params.chute_full_deploy_alt))
-            actions.append(Action(ACTION_DEPLOY_CHUTE))
+            actions.append(Action(ACTION_ACTIVATE_STAGE if state.params.chute_by_staging
+                                  else ACTION_DEPLOY_CHUTE))
             chute_deployed = True
             armed_alt = snapshot.altitude if _is_finite(snapshot.altitude) else None
             armed_rate = snapshot.vertical_speed
@@ -29331,6 +29339,12 @@ class M3Params:
     depart_offset: float          # recorded seam-1 UT - recording start UT
     arrive_offset: float          # recorded seam-2 UT - recording start UT
     park_offset: float            # recorded parked-tail UT - recording start UT
+    # How much later than the even step launch 0 shows those moments: a loop between planets leaves some days
+    # off its even step and flies a little shorter or longer, each window its own (docs/dev/route-and-loop-rules.md,
+    # G7), and may wait at the target. 0 is a loop that keeps the even step.
+    departs_later: float = 0.0
+    arrives_later: float = 0.0
+    parks_later: float = 0.0
     loop_interval_seconds: float = 0.0   # 0 = leave the mission's interval alone
     dwell_lead: float = 120.0     # arrive this many game-s BEFORE each window
     dwell_hold: float = 300.0     # game-s of 1x; must SPAN the window
@@ -29390,6 +29404,9 @@ def m3_params_from_dict(params: Dict) -> M3Params:
         depart_offset=float(params.get("departOffsetSeconds", 0.0)),
         arrive_offset=float(params.get("arriveOffsetSeconds", 0.0)),
         park_offset=float(params.get("parkOffsetSeconds", 0.0)),
+        departs_later=float(params.get("departsLaterSeconds", 0.0)),
+        arrives_later=float(params.get("arrivesLaterSeconds", 0.0)),
+        parks_later=float(params.get("parksLaterSeconds", 0.0)),
         loop_interval_seconds=float(params.get("loopIntervalSeconds", 0.0)),
         dwell_lead=float(params.get("dwellLeadSeconds", 120.0)),
         dwell_hold=float(params.get("dwellHoldSeconds", 300.0)),
@@ -29493,9 +29510,15 @@ def _m3_window_ut(state: M3State, offset: float) -> float:
     uncompressed formula walks straight into the inter-cycle tail (V24W, run
     2026-08-25_1415: three windows, zero ghosts). Every window, every jump
     target and every stair guard goes through here, so there is exactly one
-    place where a recorded offset becomes a live UT."""
+    place where a recorded offset becomes a live UT.
+
+    On top of that come the seconds launch 0 shows that moment off its even step
+    (`departs_later` / `arrives_later` / `parks_later`), 0.0 for a loop on it."""
     compressed, _inside = m3_compress_offset(offset, state.loiter_cuts)
-    return (state.anchor_ut or 0.0) + compressed
+    later = (state.params.departs_later if offset < state.params.arrive_offset
+             else state.params.arrives_later if offset < state.params.park_offset
+             else state.params.parks_later)
+    return (state.anchor_ut or 0.0) + compressed + later
 
 
 def _m3_optional_seam_float(snapshot: TelemetrySnapshot, key: str

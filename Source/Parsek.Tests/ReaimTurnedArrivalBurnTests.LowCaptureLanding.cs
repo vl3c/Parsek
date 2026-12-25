@@ -22,7 +22,8 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             logLines.Clear();
             GhostPlaybackLogic.LoopUnit built = ReaimKeptFirstLegLaneSpecTests.LandingUnit(
-                builtTree, rows, ReaimKeptFirstLegLaneSpecTests.LandingJumpPastUT(chain) + 30.0);
+                builtTree, rows, ReaimKeptFirstLegLaneSpecTests.LandingJumpPastUT(chain) + 30.0,
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
             Take(new OrbitArrivalTurnFixtureTests.LoadedUnit
             {
                 Plan = built.ReaimPlan.Value, Schedule = built.ReaimSchedule.Value,

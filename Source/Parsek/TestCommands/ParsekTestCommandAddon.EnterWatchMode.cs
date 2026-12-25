@@ -1,7 +1,8 @@
-// [ERS-exempt] The EnterWatchMode seam verb reads RecordingStore.CommittedRecordings
-// RAW: every ghost-engine API it drives (HasActiveGhost / IsGhostOnSameBody /
-// IsGhostWithinVisualRange / WatchedRecordingIndex / EnterWatchMode) is keyed on the
-// COMMITTED-LIST index, not the ERS index (which shifts after a Re-Fly supersede), so an
+// [ERS-exempt] The EnterWatchMode seam verb reads PlaybackRows.All (the raw
+// RecordingStore.CommittedRecordings, then the rows of further ships of looped flights):
+// every ghost-engine API it drives (HasActiveGhost / IsGhostOnSameBody /
+// IsGhostWithinVisualRange / WatchedRecordingIndex / EnterWatchMode) is keyed on that
+// ROW index, not the ERS index (which shifts after a Re-Fly supersede), so an
 // ERS-filtered list would silently address a different vessel. Identical rationale to the
 // production caller this verb reproduces (UI/MissionsWindowUI.DrawMissionWatchButton, which
 // carries the same [ERS-exempt] note) and to RouteOrchestrator's list-alignment exemption.
@@ -25,7 +26,8 @@ namespace Parsek.TestCommands
     /// </para>
     ///
     /// <para>
-    /// ARGS. <c>index=&lt;committed recording index&gt;</c> (OPTIONAL) and
+    /// ARGS. <c>index=&lt;playback row index&gt;</c> or <c>rec=&lt;recording id&gt;</c> (OPTIONAL;
+    /// <c>&lt;recording id&gt;#ship&lt;n&gt;</c> names a further ship of a looped flight) and
     /// <c>tree=&lt;treeId&gt;</c> (OPTIONAL), plus the camera framing
     /// <c>distance=&lt;metres&gt;</c>, <c>pitch=&lt;degrees&gt;</c> and
     /// <c>heading=&lt;degrees&gt;</c> (all OPTIONAL; applied once watch entry is observed, or
@@ -79,6 +81,7 @@ namespace Parsek.TestCommands
         private void EnterWatchModeImpl(ParsedCommand cmd)
         {
             string indexArg = ArgOrNull(cmd, "index");
+            string recArg = ArgOrNull(cmd, "rec");
             string treeArg = ArgOrNull(cmd, "tree");
             string distanceArg = ArgOrNull(cmd, "distance");
             string pitchArg = ArgOrNull(cmd, "pitch");
@@ -98,7 +101,8 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            if (!TestCommandEnterWatchMode.TryParseIndexArg(indexArg, out int requestedIndex))
+            if (!TestCommandEnterWatchMode.TryParseIndexArg(indexArg, out int requestedIndex)
+                || (requestedIndex >= 0 && !string.IsNullOrEmpty(recArg)))
             {
                 ParsekLog.Warn(Tag,
                     $"enterwatchmode rejected reason=index-arg-invalid index={indexArg ?? string.Empty}");
@@ -114,9 +118,20 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            // [ERS-exempt] - see the file-header note (committed-LIST indices).
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            // [ERS-exempt] - see the file-header note (row indices).
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             int count = committed != null ? committed.Count : 0;
+            if (!string.IsNullOrEmpty(recArg))
+            {
+                requestedIndex = GhostPlaybackLogic.FindRecordingIndexById(committed, recArg);
+                if (requestedIndex < 0)
+                {
+                    ParsekLog.Warn(Tag,
+                        $"enterwatchmode rejected reason={TestCommandFarWatch.RecMissingReason} rec={recArg} rows={count}");
+                    SetExecResult("REJECTED", null, TestCommandFarWatch.RecMissingReason);
+                    return;
+                }
+            }
 
             int index;
             if (requestedIndex >= 0)
@@ -147,10 +162,7 @@ namespace Parsek.TestCommands
                 for (int i = 0; i < count; i++)
                 {
                     Recording rec = committed[i];
-                    bool inScope = scope == null
-                        || (rec != null && !string.IsNullOrEmpty(rec.RecordingId)
-                            && scope.Recordings != null
-                            && scope.Recordings.ContainsKey(rec.RecordingId));
+                    bool inScope = scope == null || TestCommandEnterWatchMode.RowIsOfTree(rec, scope);
                     // The three engine probes are sampled ONLY for in-scope entries:
                     // each is a live ghost-state read, and an out-of-scope entry's
                     // answer can never change the selection.
@@ -344,6 +356,15 @@ namespace Parsek.TestCommands
             public bool HasActiveGhost;
             public bool OnSameBody;
             public bool WithinVisualRange;
+        }
+
+        /// <summary>Whether a playback row shows a recording of <paramref name="tree"/>: its own, or a
+        /// further ship's of one (<see cref="PlaybackRows"/>, id <c>&lt;recording id&gt;#ship&lt;n&gt;</c>).</summary>
+        internal static bool RowIsOfTree(Recording row, RecordingTree tree)
+        {
+            return row != null && !string.IsNullOrEmpty(row.RecordingId)
+                && tree != null && tree.Recordings != null
+                && tree.Recordings.ContainsKey(ShipRowId.Recorded(row.RecordingId));
         }
 
         /// <summary>

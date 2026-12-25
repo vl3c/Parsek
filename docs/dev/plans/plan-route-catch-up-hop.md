@@ -232,8 +232,9 @@ the ladder carries its `Passes`. For a launch `x` seconds after the recorded one
 added after A's dock counts from there: `wrap(leftover_B(x) + added, T_B)`. That is the bias of B for this launch
 (`StationLadderStrict.BiasAt`), so the search of section 7 finds the docked laps, coast laps and circling as for a run that starts
 at a station. `LadderResolveOverhead` takes the first pass of A for which such a wait exists. Orbits after the wait stay turned
-by the launch offset only. A run whose first station is not its destination, one with a stop on the ground on the way, and one
-that comes back to A keep what they had. A loop from the ground can hand in the same `StationLegOn`.
+by the launch offset only. A run whose first station is not its destination, and one with a stop on the ground on the way
+keep what they had. One that comes back to A, or flies on after B, times those docks too since 2026-12-24 (todo
+ROUTE-LATER-STATIONS-NOT-TIMED). A loop from the ground hands in the same `StationLegOn`.
 
 Not done: the leftover (up to 5.7 s on the depot route) could be made zero, because every launch instant is valid here. A run
 under way on the old windows is dropped when a save is first loaded with this rule; the next one leaves on the next pass.
@@ -293,7 +294,7 @@ kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.Tim
 trajectory wrapper was needed (the map's ellipse of a stay in orbit gets the same turn as its ghost,
 `GhostTrajectoryPolylineRenderer.TurnStayOrbit`). A flight that touches nothing of its planet can leave at any time when the moon's orbit is
 round. Lines: `turns to <moon> round <planet>:` and
-`is not turned to a moon: <reason>`. A station round the moon: section 11. Not built: a start at a station round the planet.
+`is not turned to a moon: <reason>`. A station round the moon, or a start at one round the planet: section 11.
 
 **Tilted and oval moons (2026-12-24; owner 2026-12-23 20:02Z to 21:52Z, rules file section 16).** The turned path misses such
 a moon, so each coast between planet and moon gets one burn. `Missions/MoonBends.cs` reads the coasts of every ship from the
@@ -320,7 +321,7 @@ PR 3551, and shows them any diff in `Source/Parsek/Reaim`. What to use:
   `OrbitSegments` to flight, map, Tracking Station and Space Center (re-aimed trips have `ReaimedTrajectory`).
 - `ReaimPlaybackResolver.MoonTurnMissesTheMoon` says whether a moon can be turned about the planet's pole. The Mun first.
 
-## 11. From the ground to a station round the planet's own moon (ruled 2026-12-24 10:57Z, "yes" to leaving a low orbit at any point of the lap; built 2026-12-24)
+## 11. Between a planet and a station round its own moon, both ways (ruled 2026-12-24 10:57Z, "yes" to leaving a low orbit at any point of the lap; built 2026-12-24)
 
 Section 10 fits the launch site and the moon, about once a day. The station is then anywhere on its orbit. The third thing
 that can move is the time the ship spends in the low orbit it flew first.
@@ -341,8 +342,25 @@ base, kept launches and "every N" of a route work as for any other. The wait is 
 `Missions/LowOrbitCompanions.cs` says what the other pieces do while the ship waits: a dropped stage in orbit is carried round with
 it; a ship left on one orbit goes on alone; a stage that comes down on the planet afterwards is left out of that launch.
 
-**Drawing.** `LoopPathTurn.From(leaveUT)` changes the turn at the wait, and `PathWait` carries the ship round while the clock stands. A head placed for the time
-after the wait is turned back into one flown at the game's time, so map lines, markers, Tracking Station and flight view ask the same `LoopTurnBack`.
+**Both ends, both ways** (`MoonWay.cs`). A flight has up to two ways, out and home, and each joins the end at the moon, which is fixed first, to the
+planet's end. What that end stands on is a `PlanetTie`: the ground, which turns the path by `w` a second and takes any time, or a station, which turns it
+by nothing and takes one time a lap. In the low orbit both unknowns are free: the angle gives `t` within a lap as above (with `w` = 0 for a station), and for a
+station `t` plus 0 to 8 laps is tried until what is left to its next or last pass can be flown on the coast. Without a low orbit only the coast is left: its
+length changes by at most a twentieth in 16 steps a side, and the path may be bent up to 0.35 rad, as long as the burn is within the limit of `MoonBends`. Home is the way
+out seen backwards: the same sums with the sign of `D` turned.
+
+- A coast flown longer keeps its two pieces: the recorded one up to `HoldUT`, a tenth of the way on (at the edge of the moon's space the clock would stand
+  where the icon changes body), and the aimed one after it. `MoonBend` aims the coast for its new length.
+- `MoonLaunch` holds what one launch changes, for the drawing; `LoopPathLaunch` holds how late it is at every recorded instant.
+- `MissionPeriodicity.FliesRoundBody` keeps the constraint of a station round the planet for a flight that starts at the moon.
+- With the station constraint kept, such a flight would fall to the whole periods when `MoonMeeting` refuses it, and wait months until moon, ground and
+  station all stand as recorded: `LeavesAMoonForAStationOfItsPlanet` refuses it there, so it launches at its interval as before. The clock an older
+  save hands over is built with the same refusal, and is the one 1.0.5 ran.
+- `ReadMoonMeeting` refuses a flight that stops at a third station, or that touches the planet's ground before its first station or after its last one.
+
+**Drawing.** `LoopPathTurn.Between(fromUT, before, untilUT, after)` changes the turn where a way goes over, and `PathWait` carries the ship round while the clock stands. A head placed for the time
+after the wait is turned back into one flown at the game's time, so map lines, markers, Tracking Station and flight view ask the same `LoopTurnBack`. An orbit that begins where
+the turn changes takes the later one (`LoopTurnBack.For(OrbitSegment)`): read as the earlier one, the map drew the last coast to a Kerbin station 100 to 290 km off.
 
 **A launch that has left** keeps its launch time and its wait when the station's orbit reads differently, for routes by the
 chain's base and for loops by the launches of the last build (`StationLaunchCommitment`, told from those still to come by the
@@ -350,13 +368,40 @@ build's clock, `ILaunchClock`). Only the later launches are found again, never b
 station flies on to where the station would have been: it is not drawn across to it. Every load forgets a loop's launches and finds them again.
 LP-13's first flight showed the fault: every jump in time moved the loaded station along its orbit, and a ship in the air with it.
 
-**Lines.** `meets its station round <moon>: [...] firstLaunch=...` and `is not timed to a station round a moon: <reason>`.
+**Loops of older saves** are timed from another first launch, so their chain of kept launches is keyed by it too (`StationLaunchCommitment.LoopChain`).
+A loop keeps a launch in the air also when it lies before the floor of the new timing.
+
+**Docked time.** The schedule takes no docked time out: the moon would go on under what is flown afterwards. A loop that goes on to a base on
+the moon plays its time there in full, and stays timed to its station.
+
+**Lines.** `meets its station round <moon>: [...] firstLaunch=...` (`meets <moon> by its station round <planet>` without one at the moon) and `is not timed to a station round a moon: <reason>`.
 
 | Fixture | Before | Now |
 |---|---|---|
 | `minmus-station-recorded`, loop | missed Minmus' edge by 0.06 to 0.23 of its space | launches 1062057.7, 2139876.2, 3217694.6, waits 1325, 1295 and 1266 s, no step at the edge |
 | `interbody-route-recorded`, Mun route | launch 96298494 | launches 87672398 and 87814081, each in its own window |
 
-**Not built.** The way back from a moon's station. A flight that never flew a low orbit: the coast flown up to 5% faster or slower
-(section 1). A start docked at a station round the planet (H1 to H3 and this wait together). A base on a moon whose ground turns by itself after the station
-(Minmus). The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.
+| `kerbin-station-mun-station` (made up), route | Kerbin and Mun stations not timed together | launches 133698.5, 164799.3, 195900.2, waits 542, 1083 and 1625 s |
+| `mun-station-kerbin-station` (made up), route | the same | launches 241003.9, 379471.5, 517939.0, coasts 290, 580 and 871 s longer, burns 4 to 12 m/s |
+| `kerbin-station-mun-station` and `mun-station-kerbin-station`, loops | their own interval, both stations missed | the route's launches |
+| `kerbin-station-minmus-base` (made up), loop and route | first launch 128290491, one every 4 years or more | launches 309767.7 and every 9 to 15 days after |
+| `kerbin-station-mun-base` (made up), loop and route | every 138984 s | every 28231 s or a little more |
+
+**Loops.** A loop between a planet's station and one round its moon keeps its trip when `ReadMoonMeeting` can take it (`MissionLoopUnitBuilder.MeetsBothRoundAMoon`);
+any other loop that needs more than its two stations in place is read again without them, as before. A route to a base is timed to the station it starts at.
+A landing on the moon between the two stations changes nothing: from a station round the planet by the Mun's ground to a station
+round the Mun or the planet, or from one round the Mun by its ground to one round the planet.
+A loop from a station round the planet to the moon and back to the same station (`kerbin-station-mun-ground-and-back`, `-mun-orbit-and-back`,
+`kerbin-station-minmus-ground-and-back`) is a trip without a destination: `MissionTrip.LockFocus` holds the reading to that station at the return dock, and
+the start and the return are read as the two ends round the planet. Launches 182708.4, 265230.4 and 347752.4, one flight after the other.
+A route from that station to a base on the moon and back to it (`kerbin-station-mun-base-and-back`, `kerbin-station-minmus-base-and-back`) is read the
+same way: launches 171850.3 and 243514.1 for the Mun (before 241342 and 380327), every 4.2e5 s for Minmus (before 4 years). Where the moon does not time the
+flight (`mun-station-mun-base-and-back`, `kerbin-station-kerbin-base-and-back`), and on the clock of version 1.0.5, a route has no station in focus, as before.
+
+**What a launch is late for** (`MetLaunch.LeftoverSeconds`). The station the flight docks with: the one round the moon, or the one its way home ends at
+(`MoonMeeting.DocksAtHome`). It is 0 as launched. A ship whose station was moved after it left reads as late, and so is not drawn across to it.
+
+**Not built.** A station round the planet between two visits to the moon, and one on the way to
+the moon. From a station round the moon to its planet and back to it, and between two stations round
+one moon with a landing in between. A base on a moon whose ground turns by itself after the station (Minmus).
+The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.

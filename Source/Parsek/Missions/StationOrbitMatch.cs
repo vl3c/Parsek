@@ -50,6 +50,11 @@ namespace Parsek
         /// <summary>The rule that found it (<see cref="LiveStationIdentity"/>): the recorded
         /// guid, a guid linked to it, or the recorded pid; None when not found.</summary>
         public LiveStationMatch Match;
+        /// <summary>The live vessel's own id (<c>Vessel.persistentId</c>), 0 when that is not known.</summary>
+        public uint VesselPid;
+        /// <summary>Its attitude against the body's own axes when it was read (the recorder's anchor frame);
+        /// all 0 when that is not known.</summary>
+        public UnityEngine.Quaternion SurfaceAttitude;
         /// <summary>The live vessel's launch guid (<c>Vessel.id</c>), or null.</summary>
         public string LaunchGuid;
         /// <summary>The live vessel's name (<c>Vessel.vesselName</c>), or null: the station's
@@ -98,6 +103,13 @@ namespace Parsek
         /// <summary>E - PassUT, in (-T/2, T/2]: positive = the live station passed the meeting
         /// point before the recorded instant (it is ahead of the recording).</summary>
         public double BiasSeconds;
+        /// <summary>The live orbit is a match only against the orbit on which the flight's recordings leave the
+        /// station (<see cref="StationMeetingPoint.HasLeft"/>): the flight itself changed it after the
+        /// meeting, and the ship's coast is made to reach it (<see cref="StationApproachCoast"/>).</summary>
+        public bool AsLeft;
+        /// <summary>The live orbit against that one (metres, m/s); NaN when it was not read.</summary>
+        public double LeftMissMeters;
+        public double LeftSpeedDeltaMetersPerSecond;
         /// <summary>Why the class is not Match, for the log; null on Match.</summary>
         public string Reason;
     }
@@ -125,6 +137,17 @@ namespace Parsek
         /// </summary>
         internal const double StationMoveToleranceSpeedMetersPerSecond = 2.0;
 
+        /// <summary>The same limit as a share of the station's speed, for slow orbits round small moons: the
+        /// smaller of the two counts (route-and-loop-rules.md G8). Only against a reading that has the push of
+        /// the undock in it (<see cref="StationMeetingPoint.LeftAlone"/>), which alone can be over 2%.</summary>
+        internal const double StationMoveToleranceSpeedShare = 0.02;
+
+        /// <summary>The most (m/s) a station's velocity may differ from the recorded one and still match.</summary>
+        internal static double SpeedLimit(in StationMeetingPoint meeting)
+            => meeting.HasLeft && meeting.LeftAlone
+                ? Math.Min(StationMoveToleranceSpeedMetersPerSecond, StationMoveToleranceSpeedShare * meeting.LeftVelocity.magnitude)
+                : StationMoveToleranceSpeedMetersPerSecond;
+
         // Coarse samples of the eccentric anomaly for the nearest-point search, then a golden
         // section refine around the best sample. 720 samples put the coarse step at 0.5 deg, far
         // below the width of any distance minimum of an ellipse.
@@ -145,6 +168,10 @@ namespace Parsek
         /// nearest point of the same orbit is the meeting point, at the same velocity. Pass time,
         /// miss distance, speed difference and bias are filled whenever the orbit propagates,
         /// Moved included.
+        ///
+        /// <para>A station off the recorded meeting is still in place on the orbit on which the flight's
+        /// recordings leave it (<see cref="StationMeetingPoint.HasLeft"/>), within the same limits: only what
+        /// happened after them counts as a move (owner, 2026-12-24).</para>
         /// </summary>
         internal static StationOrbitMatchResult Classify(
             in StationMeetingPoint meeting, string recordedGuid, in StationLiveOrbit live)
@@ -157,6 +184,8 @@ namespace Parsek
                 MoveLimitMeters = double.NaN,
                 SpeedDeltaMetersPerSecond = double.NaN,
                 BiasSeconds = double.NaN,
+                LeftMissMeters = double.NaN,
+                LeftSpeedDeltaMetersPerSecond = double.NaN,
             };
 
             if (!live.Found)
@@ -217,25 +246,49 @@ namespace Parsek
                     result.SpeedDeltaMetersPerSecond = (liveVelocity - meeting.SettledVelocity).magnitude;
             }
 
+            double speedLimit = SpeedLimit(meeting);
+            if ((!(missDistance <= result.MoveLimitMeters)
+                    || (meeting.HasVelocity && !(result.SpeedDeltaMetersPerSecond <= speedLimit)))
+                && IsAsLeft(meeting, live, orbit, speedLimit, ref result))
+            {
+                result.AsLeft = true;
+                result.Class = StationOrbitClass.Match;
+                return result;
+            }
+
             if (!(missDistance <= result.MoveLimitMeters))
                 return Fail(result, StationOrbitClass.Moved,
                     "orbit passes " + missDistance.ToString("F0", CultureInfo.InvariantCulture)
                     + " m from the meeting point (limit "
                     + result.MoveLimitMeters.ToString("F0", CultureInfo.InvariantCulture) + " m)");
 
-            if (meeting.HasVelocity
-                && !(result.SpeedDeltaMetersPerSecond <= StationMoveToleranceSpeedMetersPerSecond))
+            if (meeting.HasVelocity && !(result.SpeedDeltaMetersPerSecond <= speedLimit))
             {
                 result.MovedBySpeed = true;
                 return Fail(result, StationOrbitClass.Moved,
                     "passes the meeting point at a velocity "
                     + FormatSpeed(result.SpeedDeltaMetersPerSecond)
                     + " m/s off the recorded station's (limit "
-                    + FormatSpeed(StationMoveToleranceSpeedMetersPerSecond) + " m/s)");
+                    + FormatSpeed(speedLimit) + " m/s)");
             }
 
             result.Class = StationOrbitClass.Match;
             return result;
+        }
+
+        // Whether the live orbit is the one on which the recordings leave the station.
+        private static bool IsAsLeft(
+            in StationMeetingPoint meeting, in StationLiveOrbit live, in TwoBodyOrbit orbit, double speedLimit,
+            ref StationOrbitMatchResult result)
+        {
+            if (!meeting.HasLeft || !TryNearestPoint(orbit, meeting.LeftInertial, out double at, out double miss, out double radius))
+                return false;
+            orbit.GetStateAtUT(PassUTNearest(orbit, at, meeting.LeftUT), out _, out Vector3d velocity);
+            result.LeftMissMeters = miss;
+            result.LeftSpeedDeltaMetersPerSecond = (velocity - meeting.LeftVelocity).magnitude;
+            return miss <= ComputeMoveLimitMeters(live.Elements.semiMajorAxis, live.Elements.eccentricity,
+                    live.BodyGravParameter, radius, StationMoveToleranceDeltaV)
+                && result.LeftSpeedDeltaMetersPerSecond <= speedLimit;
         }
 
         /// <summary>

@@ -62,6 +62,8 @@ namespace Parsek.Reaim
             public bool TurnArrival;
             public Vector3d EntryPos;
             public Vector3d EntryVel;
+            /// <summary><see cref="OrbitArrivalTurn.ShellInputs.ArrivalAxis"/>.</summary>
+            public Vector3d ArrivalAxis;
             /// <summary>The centre synthesis drew this window re-pinned to the target's orbit plane.
             /// The drawn leg is then re-pinned through r1 the same way, and the arrival is not
             /// turned (today's arrival look on such a window).</summary>
@@ -74,6 +76,10 @@ namespace Parsek.Reaim
             public double? ArriveFixedPsiDeg;
             /// <summary>Which windows <see cref="SolveJoint"/> may fold (default: none).</summary>
             public TransferFoldPolicy Fold;
+            /// <summary><see cref="OrbitArrivalTurn.ShellInputs.LatestFoldSeconds"/>.</summary>
+            public double? LatestFoldSeconds;
+            /// <summary><see cref="OrbitArrivalTurn.ShellInputs.MayLeave"/>.</summary>
+            public bool MayLeave;
             /// <summary>Launch body centre position at any UT, for the outside-radius gate.</summary>
             public Func<double, Vector3d> LaunchPositionAtUT;
             /// <summary>The same for the target, for the folded leg's entry-radius gate.</summary>
@@ -161,7 +167,7 @@ namespace Parsek.Reaim
                 v1 = v1Flat;
             }
             if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, v1.xzy, i.Mu, i.DepartureUT, out conic)
-                || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis))
+                || !ReaimTransferSynthesizer.IsSaneTransferConic(conic.Eccentricity, conic.SemiMajorAxis, i.MayLeave))
             {
                 detail = "sane";
                 return false;
@@ -201,7 +207,7 @@ namespace Parsek.Reaim
 
             bool turnArrival = r.ArrivalTurned = i.TurnArrival && !i.CentreTiltRepinned;
             double entryBearing = 0.0;
-            if (turnArrival && !OrbitArrivalTurn.TryBearing(i.EntryVel, out entryBearing, out _))
+            if (turnArrival && !OrbitArrivalTurn.TryBearing(i.ArrivalAxis, i.EntryVel, out entryBearing, out _))
                 return Decline(r, ReasonSolver, "entry bearing");
 
             if (!SolveLeg(i, i.LaunchPos, i.TargetPos, out Vector3d v1, out Vector3d v2, out _, out string d0))
@@ -216,7 +222,7 @@ namespace Parsek.Reaim
             double psiA = 0.0;
             if (turnArrival)
             {
-                if (!OrbitArrivalTurn.TryBearing(v2 - i.TargetVel, out double arriveBearing, out _))
+                if (!OrbitArrivalTurn.TryBearing(i.ArrivalAxis, v2 - i.TargetVel, out double arriveBearing, out _))
                     return Decline(r, ReasonSolver, "arrival bearing");
                 psiA = i.ArriveFixedPsiDeg ?? OrbitArrivalTurn.Wrap180(arriveBearing - entryBearing);
             }
@@ -228,7 +234,7 @@ namespace Parsek.Reaim
                 r.ArrivePsiDeg = psiA;
                 r.R1 = i.LaunchPos + OrbitArrivalTurn.RotateAboutPole(i.ExitPos, psiD);
                 r.R2 = turnArrival
-                    ? i.TargetPos + OrbitArrivalTurn.RotateAboutPole(i.EntryPos, psiA)
+                    ? i.TargetPos + OrbitArrivalTurn.RotateAbout(i.ArrivalAxis, i.EntryPos, psiA)
                     : i.TargetPos;
                 if (!SolveLeg(i, r.R1, r.R2, out v1, out v2, out conic, out string dp))
                     return Decline(r, ReasonSolver, "pass " + pass.ToString(CultureInfo.InvariantCulture) + " " + dp);
@@ -238,7 +244,7 @@ namespace Parsek.Reaim
                 psiD = i.ExitFixed ? 0.0 : OrbitArrivalTurn.Wrap180(bearing - exitBearing);
                 if (turnArrival)
                 {
-                    if (!OrbitArrivalTurn.TryBearing(v2 - i.TargetVel, out double ab, out _))
+                    if (!OrbitArrivalTurn.TryBearing(i.ArrivalAxis, v2 - i.TargetVel, out double ab, out _))
                         return Decline(r, ReasonSolver, "arrival bearing");
                     psiA = i.ArriveFixedPsiDeg ?? OrbitArrivalTurn.Wrap180(ab - entryBearing);
                 }
@@ -268,7 +274,7 @@ namespace Parsek.Reaim
             {
                 string refusal = OrbitArrivalTurn.EntryRefusal(new OrbitArrivalTurn.ShellInputs
                 {
-                    EntryPos = i.EntryPos, TargetVel = i.TargetVel, DepartureUT = i.DepartureUT,
+                    EntryPos = i.EntryPos, ArrivalAxis = i.ArrivalAxis, TargetVel = i.TargetVel, DepartureUT = i.DepartureUT,
                     TofSeconds = i.TofSeconds, TargetPositionAtUT = i.TargetPositionAtUT,
                 }, r.ArrivePsiDeg, v2, conic);
                 if (refusal != null)

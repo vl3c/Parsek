@@ -75,9 +75,21 @@ namespace Parsek.Logistics
             internal bool HasWindow;
             internal OwedWindow Window;
             internal int Flown;
+            /// <summary>The launch the queue checks next (<see cref="CheckLaunch"/>).</summary>
+            internal bool HasLaunch;
+            internal long LaunchCycle;
+            internal double LaunchUT;
+            // The vessels the route delivers to and takes from, read once per tick when asked for.
+            internal HashSet<uint> DeliveryVessels;
+            internal HashSet<uint> SourceVessels;
+            /// <summary>The run whose dock is flown stayed home, and a ship after it has left since.</summary>
+            internal bool LaterShipLeft;
 
             internal void Clear()
             {
+                HasLaunch = false;
+                DeliveryVessels = null;
+                SourceVessels = null;
                 Route = null;
                 Unit = default(GhostPlaybackLogic.LoopUnit);
                 HasWindow = false;
@@ -160,8 +172,8 @@ namespace Parsek.Logistics
             else
             {
                 ReconcileCursorClock(route, unit, clockUT);
-                if (route.HasBackingClock || route.CountsLaunchChain)
-                    route.TrueWindowsFromUT = double.NaN;
+                if (route.HasBackingClock || route.CountsTodaysLaunches)
+                    route.SettleOnTodaysTiming();
             }
 
             // The resolve just read the backing mission's station (on a rebuild): one screen
@@ -200,6 +212,7 @@ namespace Parsek.Logistics
                 else
                 {
                     ForgetNoLoopUnit(route);
+                    SettleLaunchChecks(route, unit, clockUT);
                     // With nothing flown there is no index to carry over: a basis change seen only after a
                     // jump past the first run would drop that run.
                     if (HasNoConsumedCursor(route))
@@ -250,6 +263,7 @@ namespace Parsek.Logistics
             run.CycleIndex = cycleIndex;
             run.IsInInterCycleTail = isInInterCycleTail;
             run.HasWindow = false;
+            PrepareLaunchChecks(run);
             return true;
         }
 
@@ -378,34 +392,12 @@ namespace Parsek.Logistics
             // (plan 4.5): every earlier window of every route already wrote its state, so a
             // full destination, a dry source or a partner that has not run holds THIS run.
             RouteDispatchEvaluator.EligibilityResult elig =
-                CheckRunEligibility(route, run.Unit, dockCycleIndex, runUT, env);
+                CheckRunEligibility(run, dockCycleIndex, runUT, env);
 
             if (!elig.Eligible)
             {
-                // Blocked run: no dispatch, debit or delivery; the only row it may write is
-                // the Route History's hold row below. Bump SkippedCycles and move the cursor
-                // to this window's cycle so the held run does not re-fire.
-                route.SkippedCycles += 1;
-                route.LastObservedLoopCycleIndex = dockCycleIndex;
-                // M6 hold reasons: persist the block verdict so the Logistics
-                // window can name it.
-                route.RecordHold(elig.Kind, elig.Reason, elig.Shortfall, currentUT);
-                // Route History: one Held row per episode and reason, BEFORE any
-                // same-UT blocked-then-paused marker the armed-pause tail emits.
-                bool heldRowWritten = TryEmitRouteHeldRow(
-                    route, elig.Kind, elig.Reason, elig.Shortfall, currentUT, cycleId);
                 skipped++;
-                ParsekLog.Info(Tag,
-                    $"LoopRoute: route {ShortIdForLog(route)} cycle={cycleId} " +
-                    $"BLOCKED kind={elig.Kind} reason={elig.Reason ?? "<none>"} " +
-                    $"shortfall={elig.Shortfall.ToString("R", IC)} - no run, " +
-                    $"holdRow={(heldRowWritten ? "1" : "0")}, " +
-                    $"snapped lastObserved={dockCycleIndex.ToString(IC)} skippedCycles={route.SkippedCycles.ToString(IC)} " +
-                    $"runUT={runUT.ToString("R", IC)}");
-                // An armed one-shot / pause-after-cycle is CONSUMED by this blocked
-                // run: pause instead of looping on with the flag still armed. The route
-                // stops being ghost-driving, which ends its windows for this tick.
-                TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
+                BlockRun(route, dockCycleIndex, elig, runUT, currentUT, run.LaterShipLeft);
                 return WindowOutcome.Held;
             }
 
@@ -533,31 +525,13 @@ namespace Parsek.Logistics
             if (!dispatchAlready)
             {
                 RouteDispatchEvaluator.EligibilityResult elig =
-                    CheckRunEligibility(route, run.Unit, cycle, runUT, env);
+                    CheckRunEligibility(run, cycle, runUT, env);
 
                 if (!elig.Eligible)
                 {
-                    // Blocked cycle (NOT yet committed): no run for any of its windows.
-                    // Bump SkippedCycles ONCE and ATOMICALLY skip the WHOLE cycle by
-                    // snapping every stop not yet past it (and the route marker) to it.
-                    route.SkippedCycles += 1;
-                    SnapCycleCursors(route, cycle);
-                    route.RecordHold(elig.Kind, elig.Reason, elig.Shortfall, currentUT);
-                    bool heldRowWritten = TryEmitRouteHeldRow(
-                        route, elig.Kind, elig.Reason, elig.Shortfall, currentUT, cycleId);
+                    // Not yet committed, so none of its windows runs.
                     skipped++;
-                    ParsekLog.Info(Tag,
-                        $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
-                        $"BLOCKED kind={elig.Kind} reason={elig.Reason ?? "<none>"} " +
-                        $"shortfall={elig.Shortfall.ToString("R", IC)} - no run, " +
-                        $"holdRow={(heldRowWritten ? "1" : "0")}, " +
-                        $"snapped stops+lastObserved={cycle.ToString(IC)} " +
-                        $"skippedCycles={route.SkippedCycles.ToString(IC)} runUT={runUT.ToString("R", IC)}");
-                    // An armed one-shot / pause-after-cycle is CONSUMED by this blocked
-                    // cycle (same contract as the single-stop path); the route stops being
-                    // ghost-driving, which ends its windows (a later re-activation rebases
-                    // the cursors, TryActivate).
-                    TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
+                    BlockRun(route, cycle, elig, runUT, currentUT, run.LaterShipLeft);
                     return WindowOutcome.Held;
                 }
 
@@ -651,9 +625,9 @@ namespace Parsek.Logistics
 
             // M4b B3 C2: at cycle-complete every window has fired (debited+released) or
             // been skipped, so ANY residual reservation for this route is stale; dropping
-            // the whole route's escrow guarantees no positive-residual leak. Safe because a
-            // loop route is single-instance (cadence >= span, one cycle in flight).
-            RouteStore.DropRouteEscrow(route.Id);
+            // its escrow guarantees no positive-residual leak. Another ship of the route
+            // that is still in the air keeps its own.
+            RouteStore.DropRouteEscrow(route.Id, runId: cycleId);
 
             // SENDONCE-RESIDUAL-PATHS item 1: an armed one-shot / pause-after-cycle is
             // resolved by the COMPLETED cycle, here. The route goes quiet, which ends its
@@ -797,7 +771,7 @@ namespace Parsek.Logistics
             if (ladder != null)
             {
                 RecordLadderBase(route, ladder, currentUT);
-                if (route.HasBackingClock)
+                if (route.HasBackingClock || route.HasCountedLaunch)
                     route.ClearBackingClock();
                 return false;
             }
@@ -846,9 +820,22 @@ namespace Parsek.Logistics
                 // later change of the clock converts.
                 if (!IsStampableClock(unit))
                 {
-                    if (listed && !ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT))
+                    // A list whose search has not come this far yet is read when it has.
+                    if (listed && unit.Launches.IsBeingWorkedOut(currentUT))
+                        return false;
+                    if (!listed)
+                    {
+                        StampCursorClock(route, unit);
+                        return false;
+                    }
+                    if (!ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT))
+                    {
+                        MoveCursorsOntoChangedSchedule(route, unit, currentUT);
                         LowerCursorsAheadOfSchedule(route, unit, currentUT);
-                    StampCursorClock(route, unit);
+                    }
+                    // No stamp to drop here, and the note outlives a list without a launch.
+                    route.BackingLaunches = null;
+                    NoteCountedLaunch(route, unit, currentUT);
                     return false;
                 }
                 ClampUnstampedCursorsToLoadClock(route, unit, currentUT);
@@ -949,6 +936,125 @@ namespace Parsek.Logistics
             return moved > 0;
         }
 
+        // What the cursors were read against at this tick (Route.CountedLaunch). A list with no launch yet leaves
+        // an older note standing, moved to this tick: the cursors still count the list it was read in.
+        private static void NoteCountedLaunch(Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0)
+                return;
+            if (unit.Launches.TryGetActive(currentUT, out long up))
+            {
+                route.CountedLaunch = up;
+                route.CountedLaunchUT = unit.Launches.LaunchUT(up);
+                // A dock already paid stays passed when the list moves it to later.
+                route.CountedDock = Math.Max(NewestPassedCycleDockIndex(route, unit, currentUT, out _),
+                    Math.Min(up, HighestCursor(route)));
+            }
+            else if (route.CountedLaunch < 0 && HighestCursor(route) >= 0)
+                return;
+            route.CountedUntilUT = currentUT;
+        }
+
+        private static long HighestCursor(Route route)
+        {
+            long highest = route.LastObservedLoopCycleIndex;
+            int stopCount = route.Stops?.Count ?? 0;
+            for (int i = 0; i < stopCount; i++)
+                if (route.Stops[i] != null)
+                    highest = Math.Max(highest, route.Stops[i].LastFiredCycleIndex);
+            return highest;
+        }
+
+        /// <summary>
+        /// Carries the cursors onto <paramref name="unit"/>'s launch list when it is not the one they were last
+        /// read against (<see cref="Route.CountedLaunch"/>): a station whose orbit changed gives a list with more
+        /// launches, or fewer. Up to that tick (<see cref="Route.CountedUntilUT"/>) only the launches of the old list
+        /// flew, so every cursor moves by the same number of places
+        /// (<see cref="CaughtUpPlaceOnNewList"/>): what the route owed it owes on, no launch between is owed, and
+        /// every launch after that tick is. A cursor of -1 moves too, it owes from the first place on, unless the
+        /// route has fired nothing and its cursors are still to be seeded. Returns true when a cursor moved.
+        /// </summary>
+        internal static bool MoveCursorsOntoChangedSchedule(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            LaunchTimings launches = unit.Launches;
+            if (!route.HasCountedLaunch || double.IsNaN(currentUT)
+                || !launches.TryGetActive(currentUT, out long up))
+                return false;
+            long counted = route.CountedLaunch;
+            double untilUT = Math.Min(route.CountedUntilUT, currentUT);
+            if (!launches.TryGetActive(untilUT, out long at))
+                at = -1L;
+            if (at == counted && (at < 0 || launches.LaunchUT(at).Equals(route.CountedLaunchUT)))
+                return false;
+            double firstDockUT = FirstDockInSpanUT(route, unit);
+            if (double.IsNaN(firstDockUT))
+                return false;
+            long same = counted >= 0
+                ? SameLaunch(launches, route.CountedLaunchUT, up, firstDockUT - unit.SpanStartUT) : -1L;
+            long places = CaughtUpPlaceOnNewList(counted, route.CountedDock, same,
+                RouteLoopClock.DockCycleIndexAt(unit, firstDockUT, untilUT)) - route.CountedDock;
+            if (places == 0)
+                return false;
+
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            bool keepUnseeded = route.CursorSeedPending && HighestCursor(route) < 0;
+            int moved = 0;
+            long Move(long cursor)
+            {
+                long to = keepUnseeded ? cursor : Math.Max(-1L, cursor + places);
+                if (to != cursor)
+                    moved++;
+                return to;
+            }
+            route.LastObservedLoopCycleIndex = Move(prevObserved);
+            int stopCount = route.Stops?.Count ?? 0;
+            for (int i = 0; i < stopCount; i++)
+                if (route.Stops[i] != null)
+                    route.Stops[i].LastFiredCycleIndex = Move(route.Stops[i].LastFiredCycleIndex);
+            if (moved == 0)
+                return false;
+            route.WindowAnchorCycleIndex = -1;
+            ParsekLog.Info(Tag,
+                $"Route cursor clock: route {ShortIdForLog(route)} its launch list has " +
+                $"{(places > 0 ? "more" : "fewer")} launches than before: " +
+                $"at ut={untilUT.ToString("R", IC)} launch {counted.ToString(IC)} was up (left at " +
+                $"{route.CountedLaunchUT.ToString("R", IC)}) and is {at.ToString(IC)} now, " +
+                $"lastObserved {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"stops={stopCount.ToString(IC)} cursorsMoved={moved.ToString(IC)} (the launches between never flew)");
+            return true;
+        }
+
+        /// <summary>
+        /// The place on a new launch list of a cursor that owed nothing at the last tick on the old one, where it
+        /// was <paramref name="countedDock"/>. It is <paramref name="dockPassed"/>, the newest launch of the new
+        /// list whose first dock had passed at that tick, except for the launch that was up
+        /// (<paramref name="counted"/>, now at <paramref name="same"/>, -1 when the new list has not got it): its
+        /// dock can move by seconds across that tick, so a dock paid stays paid and one still ahead stays owed, once also when
+        /// a later launch of the new list has docked by then. Pure.
+        /// </summary>
+        internal static long CaughtUpPlaceOnNewList(long counted, long countedDock, long same, long dockPassed)
+        {
+            if (same < 0)
+                return dockPassed;
+            long place = same - (counted - countedDock);
+            return countedDock >= counted ? Math.Max(dockPassed, place)
+                : Math.Max(Math.Min(dockPassed, place), dockPassed - 1);
+        }
+
+        // The launch of the list that is the one which left at `ut`, a station read anew having moved it by less
+        // than its flight to the first dock; -1 when there is none. Looks only at launches up to `up`: asking for
+        // one still ahead would settle it early.
+        private static long SameLaunch(LaunchTimings launches, double ut, long up, double flightSeconds)
+        {
+            if (!launches.TryGetActive(ut, out long near))
+                near = 0L;
+            else if (near < up && launches.LaunchUT(near + 1) - ut < ut - launches.LaunchUT(near))
+                near++;
+            double off = Math.Abs(launches.LaunchUT(near) - ut);
+            return off == 0.0 || off < flightSeconds ? near : -1L;
+        }
+
         /// <summary>
         /// A cursor ahead of the launch of <paramref name="unit"/>'s list that is up now counted another list:
         /// the launches of a mission can change with the game's version or with what the mission needs, and a
@@ -963,11 +1069,8 @@ namespace Parsek.Logistics
         internal static bool LowerCursorsAheadOfSchedule(
             Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
         {
-            long highest = route.LastObservedLoopCycleIndex;
+            long highest = HighestCursor(route);
             int stopCount = route.Stops?.Count ?? 0;
-            for (int i = 0; i < stopCount; i++)
-                if (route.Stops[i] != null)
-                    highest = Math.Max(highest, route.Stops[i].LastFiredCycleIndex);
             if (highest < 0 || double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
                 || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out long launch, out _)
                 || highest <= launch)
