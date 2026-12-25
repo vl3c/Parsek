@@ -69,7 +69,7 @@ namespace Parsek
         {
             if (!LostWatchActive)
                 return false;
-            if (followActive || nextShipPhase != RewatchNextShipPhase.None)
+            if (nextShipPhase != RewatchNextShipPhase.None)
             {
                 ResetLostWatch();
                 return false;
@@ -80,6 +80,13 @@ namespace Parsek
             if (!string.IsNullOrEmpty(watched) && !string.Equals(watched, lostWatchFromId, StringComparison.Ordinal))
             {
                 FoundLostWatch(watched, now, real);
+                return false;
+            }
+            if (followActive)
+            {
+                // A Profile jump runs: its warp and its own hand-overs come first. The end stays held,
+                // since the far watch asks for it in every frame, and the retries start after the jump.
+                lostWatchStartReal = real;
                 return false;
             }
             string piece = FlyingPieceOfWatchedLine(lostWatchFromId, now);
