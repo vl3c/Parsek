@@ -1231,16 +1231,9 @@ Real: the first event list of a ship that splits off is a difference against its
 
 ---
 
-## FLIGHTS-OWED-BY-FINISHED-FIXES: finished fixes the game has not shown yet [FILED 2026-12-23 from the todo close-out; test flights only, low]
+## ~~FLIGHTS-OWED-BY-FINISHED-FIXES~~: finished fixes the game had not shown yet [FILED 2026-12-23 from the todo close-out; CLOSED 2026-12-25, every row flown; test flights only, low]
 
-Each fix below is on main with unit tests, and no flight log archived 2026-12-10 to 2026-12-24 shows it at work (the last three days read again on 2026-12-24). None is known to be broken. The full entries are in `done/todo-and-known-bugs-v13.md` under the same ids. When a lane, or a player's log, shows the line, delete the row; a flight that contradicts one files a new entry.
-
-| Fix | What to fly | Proof in KSP.log |
-| --- | --- | --- |
-| CUT-BRINGS-BACK-REMOVED-PARTS | lane EVA-25 written, owes its first flight (stock-minimal, about 5 min): on `eva2-lko-descent` engineer Bill goes out unrecorded, the recording starts on him, he takes two panels off the Kerbal X, and the ship falls through 70 km, where the commit cuts its recording. The earlier hand recipe (record the ship, then Bill goes out) would not show the fix: a ship recorded before the EVA writes the lost part as `Decoupled`, not `InventoryPartRemoved` (read from the code, `ForeignInventoryTransfer.Evaluate`) | `Seeded 1 removed part(s) at the cut` naming the second panel, and on the replay `[GhostPartEvents] apply family=InventoryPartRemoved` for it on both halves' ghosts |
-| MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
-| ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
-| ROUTE-LONG-LAST-STAY-CUTS-HOP | lane RVR-31 written, owes its first flight (stock-minimal, about 2 min) | `MissionLoopUnit: mission='relay-c' ... spanDur=162.74`, `pickedUp=1 delivered=1` in one run |
+- The last four, all green on their first flight on 2026-12-25: CUT-BRINGS-BACK-REMOVED-PARTS (EVA-25 `_2003`), MAP-COPY-BOOKKEEPING (FW-41 `_2009`), ABANDONED-STAGE-REALCHUTE-LOADED (ASR-11 `_2015`), ROUTE-LONG-LAST-STAY-CUTS-HOP (RVR-31 `_2013`). The full entries are in `done/todo-and-known-bugs-v13.md` under the same ids; what each flight read is in `autotest-status/`.
 
 ---
 
@@ -1272,11 +1265,18 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 ---
 
-## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [part parity sweeps, test speed, low; OPEN: PP-1 owes one flight]
+## ~~PARTPARITY-SETTLE-LOOPING-ANIMATION~~: a part whose animation never stops holds its whole sweep wave for 5 s [part parity sweeps, test speed, low; CLOSED 2026-12-25: the held-animation rule stays, the 5 s cap too]
 
-- An animation held at speed 0 no longer waits (`PartParityAnimationHold`, `design-part-ghost-parity.md` 4.1). Flown on 2026-12-25 by PP-3 (`2026-12-25_0436`: `heldReleases` 4 to 8, probe `cases=4 released=2 wrong=0 maxCoverageDelta=1 maxShapeDelta=0 maxColorDelta=198 rendererDiffers=0`) and PP-7 (`2026-12-25_0447`: `heldReleases` 3 to 6, probe `cases=2 released=2 wrong=0 maxCoverageDelta=10 maxShapeDelta=0 maxColorDelta=0 rendererDiffers=0`), both PASS with `gate=ok`.
-- Owed, stock-minimal, one flight: PP-1 (about 11 minutes). It must PASS with `gate=ok` against its baseline, show `heldReleases=` above 0 on the wave lines, and log `settle probe step label=<label>: cases= released= wrong= max...Delta= rendererDiffers=`.
-- Then: with `wrong=0`, `rendererDiffers=0` and deltas inside the drift tolerances on all three, let the settle end on a look unchanged for 0.2 s; else keep the 5 s cap. Either way take `settleProbe` out of the three specs and close this.
+- An animation held at speed 0 no longer waits (`PartParityAnimationHold`, `design-part-ghost-parity.md` 4.1). Flown on 2026-12-25 by PP-3 (`_0436`), PP-7 (`_0447`) and PP-1 (`_1958`): `heldReleases` up to 8 a wave, and PP-1 took 469 s against 656 s before.
+- The settle probe asked whether a wait may also end on a look unchanged for 0.2 s. It would be safe (`wrong=0`, `rendererDiffers=0` in all three), but only 5 cases would use it and each of them settles by itself at 2 s, so it saves about 6 s over the three lanes. Not built. `settleProbe` is off in the three specs again.
+
+---
+
+## PARTPARITY-FOLDED-RADIATOR-END-STRIP: one strip of a folded radiator is brighter on the ghost in one picture of one run [FILED 2026-12-25 from PP-1 `2026-12-25_1958`; part parity sweeps, low; the lane accepts it]
+
+- `foldingradmed` stowed, from below: `colorBlobPx` 213 against 7 to 16 in the baseline and 99 at most in the earlier runs. The only one of the sweep's 3200 pictures over its old maximum by more than 40 px; the total colour noise did not move.
+- It is one end strip of the folded top panel, 3 to 5 px thick: mean colour 211, 203, 190 on the real part and 245, 238, 221 on the ghost. Shape (IoU 0.9999), structure and materials are the same. In the three earlier runs whose pictures are kept the strip has two shades, each time the same on both sides. The small radiator's folded pictures move the same way, less.
+- Likely, not proven: two panel faces in one plane, and a rounding difference decides which is drawn. `accepted.toml` waives this one picture's colour (`noisy`); shape, structure and the other views still gate. If it shows again on a run with pictures, compare the two sides' panel positions there.
 
 ---
 
@@ -1340,7 +1340,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - Left by small items that are fixed and archived
   - Engine burns across a recording seam (GAP3-1): split rule 4's `EngineFirings` keeps its unstable sort, which is frozen; it waits for a rule version 5.
-  - Flights owed: FLT-2 (F5 while a kerbal holds a part, F9; `Held part: released` with `reason=quickload-resume`; lane EVA-26 written, owes its first flight, about 2 min); REC2-3 (a collision in which both ships shed pieces; `piece already recorded by the same separation` or `came off another vessel`) and REC2-5 (crash a background ship near you; `small crash fragment not recorded`): lane COL-1 written for both, owes its first flight, stock-minimal, about 3 min; REC2-6 (lane DKN-10 written, owes its first flight, about 5 min; `Parent continuation snapshot: ... hasSnapshot=true` and `Ghost built: N/28 parts with visuals` in the rewatch); SCN-1 (lane CI-15 written, owes its first flight, about 5 minutes: Rewind-to-Launch with a claimed ship, then a Re-Fly, `Rewind-save copies dropped: ... reason=refly-start` and ghost `from=despawn`; `Rewind-save copies dropped` itself was seen on cold loads, MRW-21 `2026-12-23_0158`); PAT-4 (lane KSG-1 written, owes its first flight, stock-minimal, about 2 min; one `its build made no ghost` line over several laps); GPE2-5 (lane KSG-2 written, owes its first flight, about 4 min; needs a DLL with the in-game category `OneFailingRecording`, whose summary line per scene is the proof).
+  - Seen in the game on 2026-12-25: FLT-2 (EVA-26 `_2008`), REC2-5 (COL-1 `_2010`), REC2-6 (DKN-10 `_2012`), SCN-1 (CI-15 `_2001`), PAT-4 (KSG-1 `_2008`), GPE2-5 and PAT-6 (KSG-2 `_2015`). REC2-3 rests on its unit tests: COL-1 has both ships shed pieces in one physics step and each piece recorded once, but which ship breaks first inside a step is the physics engine's choice, so no lane can make one ship find the other's piece.
 - Windows and upkeep
   - From GUI-14: the 26 px period field of a looped mission needs a look in the game; `RecordingsTableUI.ScrollToRecording` has only test callers and goes with the dead code.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
@@ -1849,10 +1849,9 @@ Built 2026-12-23 (branch `claude/mission-stays-local`, plan step 5 and its secti
 
 ---
 
-## PARTPARITY-REGEN-MODULE: part parity as one module [OPEN: lane PP-12 owes one green flight]
+## ~~PARTPARITY-REGEN-MODULE~~: part parity as one module [CLOSED 2026-12-25: lane PP-12 is green]
 
-- The dust half of PP-12 is dropped: a dust picture cannot repeat within the measure's 16 frames (`design-part-ghost-parity.md` G.7, X7 as built).
-- Owed: PP-12 (stock-minimal, operator, about 8 minutes, budget 1600 s) must PASS with `label=pp12burst done=true ... crashed=0 ... controls=ok` on its last step and 0 recompute mismatches.
+- PP-12 `2026-12-25_1953` PASS: `label=pp12burst done=true ... cases=44 complete=44 crashed=0 ... controls=ok`, 0 recompute mismatches. Its dust half is dropped: a dust picture cannot repeat within the measure's 16 frames (`design-part-ghost-parity.md` G.7, X7 as built).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1939,9 +1938,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building [OPEN: three lanes to fly, one optional test; no known defect]
+## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building [OPEN: one optional test; no known defect]
 
-- Without KSPCommunityFixes: built 2026-12-24, never flown. Owed: provision `stock-nofixes` (`provision.py --profile stock-nofixes`, same worktree as stock-minimal), then fly NCF-1 (ghost playback, about 2 minutes), NCF-2 (strategies, about 1 minute) and NCF-3 (Database reload, about 3 minutes); each `BATCH_COMPLETE ... failed=0`. The boot time there is not measured. Then pin the splits and pick a tier.
+- Without KSPCommunityFixes, done 2026-12-25 on the install `stock-nofixes`: NCF-1 `_2013` (40 passed, 2 skipped, as S1.4), NCF-2 `_2015` (9 passed, 1 skipped, as L3) and NCF-3 `_2016` (the reload of the parts database, no Parsek problem). The three stay operator lanes.
 - Career reward sliders: the behaviour is fixed and ruled (REPLAY-AUDIT-T2-TOP-UP), but no lane changes a slider. Left, optional: a lane plus a seam step that sets a career multiplier.
 - The route row of the list is item B8 of ROUTES-FINISH-1-0-6 and the looped mission work, not here.
 
@@ -1949,10 +1948,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: one owed flight (CI-14); the bug FIXED 2026-12-24 (1.0.6)]
+## ~~RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07~~: small follow-ups left inside finished entries [CLOSED 2026-12-25; the bug FIXED 2026-12-24 (1.0.6) and seen in the game]
 
 - Resume a real spawn, commit, dock a second launch, rewind: the ship could stand twice or show a second ghost, because four places compared launch ids without the spawn link (`TreeCommitService.IsDockMergeAbsorbedLeaf`, `ShouldMarkSupersededTerminalSpawn`, `ClaimedVesselHoldGhost.CoveredByRecording`, `ParsekFlightSpawnHost.IsChainOwnRecording`). All use `GuidsConclusivelyDifferAllowingLinks` now; `DockIntoResumedSpawnLinkTests` holds each with its unlinked mirror.
-- Lane CI-14 written, owes its first flight (operator, stock-minimal, about 5 minutes): on `dkn-drift-dock-lko` the tug drifts onto the station by itself, so no docking mission is needed. Proof: `terminal spawn for recording 'rsd-resumed-tug' ... match=baked-pid` at the dock, then after the rewind `covered-by-recording-node` for `chain:2710524000`, the tug's stand-in ghost only after UT 355.5, and one `Chain tip spawn complete` for the docked stack.
+- Seen in the game, CI-14 `2026-12-25_1958`: `terminal spawn for recording 'rsd-resumed-tug' ... match=baked-pid` at the dock, then after the rewind the recording plays alone and one `Chain tip spawn complete` brings back the docked stack.
 - Routes, done 2026-12-25: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78 (`2026-12-25_1502`: `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`).
 
 

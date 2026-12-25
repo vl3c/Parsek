@@ -16,22 +16,22 @@
 # TIMELINE: load into the Space Center, stay to UT 72 at 1x: laps start at 22, 32, 42, 52, 62, 72,
 # so the ordinary ghost changes laps at least three times whatever the load takes off the front.
 #
-# READ FROM THE CODE, NOT FLOWN: every token. `KscMissingPartLoop_OneProbeCannotBeBuilt_...`
-# holds the memo's line to the pattern below. GUESSED: that nothing changes the committed list
-# during the visit (a change allows one more try, by design, and would red the "twice" lines).
+# `KscMissingPartLoop_OneProbeCannotBeBuilt_...`
+# holds the memo's line to the pattern below. Nothing changes the committed list during the visit
+# (a change allows one more try, by design, and would red the "twice" lines).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) no host visits the Space Center with an unbuildable
 # recording; (2) one explicit-UT wait; (3) 50 s at 1x, the laps themselves; (4)(5) no flight;
 # (6) retry none; (7) counts exact; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_2008`, PASS, 95 s wall).
 # =====================================================================================
 schema = 1
 id = "KSG-1-looped-craft-of-a-missing-part"
 tier = "operator"
 description = "KSG-1 (todo PAT-4): two looped recordings beside the Launch Pad, one made only of a part no install has. Over several laps at the Space Center the unbuildable one is tried once and logged once, and the ordinary one's ghost is built on every lap."
 instanceProfile = "stock-minimal"
-tags = ["KSG-1", "ksc-scene", "ghost-build", "missing-part", "loop-playback", "injected-recordings", "sandbox", "pending-flight"]
+tags = ["KSG-1", "ksc-scene", "ghost-build", "missing-part", "loop-playback", "injected-recordings", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

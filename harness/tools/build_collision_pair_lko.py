@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the committed `collision-pair-lko` fixture BY CONSTRUCTION (COL-1's host).
 
-WHY THIS FIXTURE EXISTS. Two fixes of the 2026-12-22 project review (REC2-3, REC2-5) need two
+WHY THIS FIXTURE EXISTS. The 2026-12-22 project review (REC2-3, REC2-5) asked for two
 ships of ONE recorded flight that hit each other hard and both lose pieces in the same instant,
 one of them flown and the other in the background. No committed save sets that up.
 
@@ -26,12 +26,13 @@ its own target. The node is LEAD_S after the save's UT (`node_elements`).
 WHY EACH PIECE COMES OFF. Decompiled stock 1.12.5 `Part.HandleCollision` explodes a part when the
 closing speed is over its `crashTolerance` AND the closing speed times the OTHER body's mass is
 over it too. A soft tank (0.125 t) is hit by 2.25 t and explodes; the full tank is hit by 0.125 t,
-15 x 0.125 = 1.9, under its tolerance of 6, and lives. So each ship loses its soft tanks and keeps
+15 x 0.125 = 1.9, under its tolerance of 6, and lives. So each ship loses a soft tank and keeps
 its command part, and what hung on a soft tank flies free (`Part.Die` decouples the children).
 The leaves have a free column below them, so nothing else hits them.
 
-THE STAGGER. 0.30 m at 15 m/s is 0.02 s, one physics step: the upper half breaks in three
-consecutive steps, whatever the frame rate, so a scan of either ship meets a piece of the other.
+THE STAGGER. 0.30 m at 15 m/s is 0.02 s, one physics step, meant to break the upper half in
+three consecutive steps. In the game (`2026-12-25_2010`) only the lowest tank strikes: that impact and
+SOFT_A's throw the ships apart at about 7 m/s.
 
 SOURCED PART TEXT. Every part body is a donor's: OKTO `lab-lko-sandbox`, FL-T400 and nose cone
 `bdock-recorded`, FL-T200 and TD-12 `gs1-two-stage-pad`. Edits inside a body: the tanks' LiquidFuel
