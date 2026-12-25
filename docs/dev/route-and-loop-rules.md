@@ -688,7 +688,10 @@ examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not
    ship is not there, stands on the ground for good or goes round an orbit of its own that is back in place after them.
    The same between two stations, for the laps on the way, docked and circling; the stations themselves are not such ships.
 4. A slingshot past a moon (Tylo on arrival at Jool, example 38): like a slingshot past a planet, so the moon has to be in
-   place too. The page draws the bend at the moon in a simple form.
+   place too. The page draws the bend at the moon in a simple form. Built 2026-12-25 for one moon passed before a dock with a
+   level station round its planet (within about 1.4 degrees of the equator), also when the ship circled or landed at that moon:
+   it arrives up to one lap of the moon later, on a turn that has both in place. Not built: a station tilted further, for the
+   turn that keeps the moon in place moves the path off it; and a flight that comes back to the moon after the dock.
 
 Built of it so far, for loops: a flight that ends in an orbit round the Sun (it leaves from the recorded ground, on any day).
 

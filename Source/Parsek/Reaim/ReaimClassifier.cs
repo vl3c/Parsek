@@ -144,7 +144,11 @@ namespace Parsek.Reaim
         /// <summary>The flight docks with that station first and goes on to the moon, or to a second station
         /// (<see cref="NextStation"/>), from there: the clock waits a second time, with the ship docked, until that one is in
         /// place (<c>OrbitWaitArrivalAim.TryReadDocked</c>).</summary>
-        internal bool WaitsDockedAtItsStation => MoonAim != null && ArrivalStationPid != 0;
+        internal bool WaitsDockedAtItsStation => MoonAim != null && ArrivalStationPid != 0 && !MeetsItsMoonFirst;
+
+        /// <summary>The flight passes <see cref="ArrivalMoon"/> on its way to that station: the clock waits for the moon, and
+        /// each window takes a turn that has the station there too.</summary>
+        internal bool MeetsItsMoonFirst;
 
         /// <summary>That aim in loop window <paramref name="window"/>; null without one.</summary>
         internal IMoonWindowAim MoonAimIn(long window) => MoonAim?.InWindow(LandingHold.ArrivalShiftSeconds(window));

@@ -65,6 +65,9 @@ namespace Parsek
         /// <summary>The live reading of the station the flight docks with round that moon, when every launch is to meet both;
         /// a default value otherwise.</summary>
         public StationLockResult StationAtTheMoon;
+        /// <summary>The moon of that planet the flight passes before it docks there, and does not come back to; null for
+        /// none. The launches wait for the moon, on a turn that has the station in place too.</summary>
+        public string MoonBeforeTheStation;
         /// <summary>The same before the station lock, which the departure turn reads.</summary>
         public ConstraintExtraction DepartureExtraction;
         /// <summary>The one period that fits <see cref="Extraction"/>, or none.</summary>
