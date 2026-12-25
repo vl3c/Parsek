@@ -131,11 +131,27 @@ namespace Parsek
             if (wait != null || !(TryFindLast(pieces, ship, body.BodyName, fromUT, beforeUT, o => IsRound(o) && isClear(o), out OrbitSegment last)
                     || TryFindLast(pieces, ship, body.BodyName, fromUT, beforeUT, isClear, out last)))
                 return wait;
-            LandingWait passes = LandingWait.TryBuild(last, body.GravParameter, body.RotationPeriod, out reason);
-            if (passes == null || (wait = InWholeLaps(last, ship, body.GravParameter)) == null)
-                return null;
-            wait.passes = passes;
+            return InWholeLapsOverGround(last, ship, body, out reason);
+        }
+
+        private static LowOrbitWait InWholeLapsOverGround(
+            in OrbitSegment orbit, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation body, out string reason)
+        {
+            LandingWait passes = LandingWait.TryBuild(orbit, body.GravParameter, body.RotationPeriod, out reason);
+            LowOrbitWait wait = passes == null ? null : InWholeLaps(orbit, ship, body.GravParameter);
+            if (wait != null)
+                wait.passes = passes;
             return wait;
+        }
+
+        /// <summary>The same wait at the end of <paramref name="orbit"/>, flown by <paramref name="ship"/>. Null with
+        /// <paramref name="reason"/> when it does not come over that ground again. Pure.</summary>
+        internal static LowOrbitWait OverGroundAtTheEndOf(
+            in OrbitSegment orbit, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation body, out string reason)
+        {
+            reason = "the orbit does not propagate";
+            return IsRound(orbit) && IsLevel(orbit) ? AtTheEndOf(orbit, ship, body.GravParameter)
+                : InWholeLapsOverGround(orbit, ship, body, out reason);
         }
 
         /// <summary>The wait at the end of <paramref name="orbit"/>, a round and level one, alone or docked at a

@@ -137,6 +137,8 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
+GroundVisit                             cut 1
+GroundVisitOrbits                       cut 1
 GroundWaitLaunch                        cut 1
 GroupHierarchyStore                     core
 HeldLaunch                              core

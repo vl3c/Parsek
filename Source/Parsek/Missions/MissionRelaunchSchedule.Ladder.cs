@@ -67,7 +67,8 @@ namespace Parsek
         /// build's reading): the live station at <c>u</c> stands where the recording had it at
         /// <c>u + bias</c>. A ship that flies back to it (<paramref name="dockUT"/> is the return dock or
         /// later) reads it at that dock: the undock changed the station's orbit, so its phase then is
-        /// another one. False on every other schedule. Pure.
+        /// another one. Its bias is not a number when the ship is drawn beside it as it stands
+        /// (<see cref="LowOrbitMeeting.StartStationAsItStands"/>). False on every other schedule. Pure.
         /// </summary>
         internal bool TryGetLadderStartStation(
             out uint pid, out double biasSeconds, out double periodSeconds, double dockUT = double.NaN)
@@ -78,7 +79,7 @@ namespace Parsek
             if (LadderMeeting?.StartStation is PhaseConstraint start)
             {
                 pid = start.AnchorVesselPid;
-                biasSeconds = start.LivePhaseBiasSeconds;
+                biasSeconds = LadderMeeting.StartStationAsItStands ? double.NaN : start.LivePhaseBiasSeconds;
                 periodSeconds = start.PeriodSeconds;
                 return true;
             }
