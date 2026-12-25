@@ -48,10 +48,10 @@ namespace Parsek.Tests.LoopRules
         // side than the turned way in, so the icon jumps to it at the edge (route-and-loop-rules.md section 7).
         // Ten launches a case: each is searched for, and twenty take over ten seconds on GitHub's runners.
         [Theory]
-        [InlineData("jool-tour-recorded", 0, 0, 7, "Laythe", "Vall", "Tylo")]
-        [InlineData("jool-tour-recorded", 10, 0, 8, "Laythe", "Vall", "Tylo")]
-        [InlineData("jool-laythe-bop-recorded", 0, 1, 5, "Laythe", "Bop")]
-        [InlineData("jool-laythe-bop-recorded", 10, 1, 6, "Laythe", "Bop")]
+        [InlineData("jool-tour-recorded", 0, 0, 6, "Laythe", "Vall", "Tylo")]
+        [InlineData("jool-tour-recorded", 10, 0, 11, "Laythe", "Vall", "Tylo")]
+        [InlineData("jool-laythe-bop-recorded", 0, 0, 3, "Laythe", "Bop")]
+        [InlineData("jool-laythe-bop-recorded", 10, 0, 7, "Laythe", "Bop")]
         public void ARecordedTour_MeetsEveryMoonAtTwentyLaunches(string fixture, int skipped, int edgeWaits, int edgeJumps, params string[] moons)
         {
             LoopFlight l = LoopFlight.Fixture(world, fixture).Loop();
@@ -68,7 +68,11 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal((edgeWaits, edgeJumps), (audit.Launches.Count(a => a.Waits.Any(w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 10.0)), log.Where(line => line.Contains("way=turned-way-in-edge-jump"))
                 .Select(line => line.Substring(line.IndexOf("window=", StringComparison.Ordinal)).Split(' ')[0]).Distinct().Count()));
             double lap = moons.Max(m => world.Bodies.OrbitPeriod(m));
-            Assert.All(audit.Launches.SelectMany(a => a.Waits), w => Assert.True(w.Seconds <= lap + 10.0, w.Seconds.ToString("R", IC)));
+            // A window's own path between the planets may take longer than the recorded one (rule G7), by so much more.
+            WindowPaths paths = l.Unit.ReaimSchedule.Value.Paths;
+            Assert.All(audit.Launches.SelectMany(a => a.Waits), w => Assert.True(
+                w.Seconds - (w.Where == WaitWhere.FlyingOn ? Math.Max(0.0, paths.FlightTimeChangeSeconds(w.Launch)) : 0.0) <= lap + 10.0,
+                w.Seconds.ToString("R", IC)));
         }
 
         // The same numbers give the same answer: the clock and the drawn path ask on their own, and so does a rebuilt unit.

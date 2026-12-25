@@ -591,10 +591,11 @@ namespace Parsek.Reaim
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
                             out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
                             out thrustTurn, out arrivesLaterSeconds, out _);
-                        if (built == null)
-                            built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
                         built = TrajectoryMath.CloseEdgeHoles(built);
                     }
+                    if (built == null)
+                        built = TrajectoryMath.CloseEdgeHoles(
+                            TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg));
                     built = AimedAtItsMoon(memberId, built, plan, window, orbitArrivalTurnDeg);
                     built = ReaimFlightRows.PartOf(plan.FlightRows, memberId, built);
                 }
@@ -742,6 +743,8 @@ namespace Parsek.Reaim
             departureTurnDeg = 0.0;
             departureDecline = null;
             double nominalDepartureUT = schedule.DepartureUTForWindow(windowIndex);
+            // The recorded flight time, or the one this window's own path takes (rule G7).
+            double recordedTof = schedule.TofForWindow(windowIndex);
 
             CelestialBody launchBody = FindBody(plan.LaunchBody);
             CelestialBody targetBody = FindBody(plan.TargetBody);
@@ -893,7 +896,7 @@ namespace Parsek.Reaim
             }
 
             IReadOnlyList<double> candidateTofs = CandidateTofs(
-                plan, hasDepartureOverride, schedule.TofSeconds, geomTofSeconds, eTarget);
+                plan, hasDepartureOverride, recordedTof, geomTofSeconds, eTarget);
 
             Orbit transferOrbit = null;
             double soiEntryUT = double.NaN;
@@ -910,7 +913,7 @@ namespace Parsek.Reaim
                         launchBody, targetBody, departureUT, tof, progradeWanted,
                         out transferOrbit, out soiEntryUT, out encounterBody, out failReason,
                         out centreTiltRepinned,
-                        parkEndPosUnswizzled, parkEndVelUnswizzled, hasDepartureOverride))
+                        parkEndPosUnswizzled, parkEndVelUnswizzled, hasDepartureOverride, plan.MayLeaveTheSun))
                 {
                     usedTofSeconds = tof;
                     usedCandidateIndex = c;
@@ -921,7 +924,7 @@ namespace Parsek.Reaim
             {
                 ParsekLog.Verbose("ReaimPlayback",
                     $"member={memberId} window={windowIndex} departUT={nominalDepartureUT.ToString("R", ic)} " +
-                    $"synth failed across {candidateTofs.Count} tof candidates (recordedTof={schedule.TofSeconds.ToString("R", ic)} " +
+                    $"synth failed across {candidateTofs.Count} tof candidates (recordedTof={recordedTof.ToString("R", ic)} " +
                     $"geomTof={geomTofSeconds.ToString("R", ic)} eTarget={eTarget.ToString("F4", ic)} halfWidthFraction={halfWidthFraction.ToString("F4", ic)}) " +
                     $"({failReason}) - faithful this window");
                 // And say it at WARN - once per cached (member, digest, window) entry (a window evicted by
@@ -1123,11 +1126,15 @@ namespace Parsek.Reaim
             // clamped value to BOTH: usedTof > recordedTof then degrades cleanly to render-full-span +
             // captureShift 0 (no gap, no forward shift); the s15 case (usedTof < recordedTof) is unchanged
             // (newArrivalUT < RecordedArrivalUT, so the clamp is a no-op and the capture re-times earlier).
-            double rawArrivalUT = RawArrivalUT(plan, usedTofSeconds, schedule.TofSeconds);
+            double rawArrivalUT = RawArrivalUT(plan, usedTofSeconds, recordedTof);
             double newArrivalUT = rawArrivalUT < plan.RecordedArrivalUT ? rawArrivalUT : plan.RecordedArrivalUT;
             double captureShift = hasDepartureOverride ? (newArrivalUT - plan.RecordedArrivalUT) : 0.0;
             double renderStartUT = hasDepartureOverride ? plan.RecordedDepartureUT : double.NaN;
-            double renderEndUT = hasDepartureOverride ? newArrivalUT : double.NaN;
+            // A direct flight arrives at the recorded instant of the loop time: a window that flies longer has the
+            // clock stand there meanwhile, one that is there earlier has the rest of the leg skipped.
+            double arrivesLater = recordedTof - schedule.TofSeconds + arrivesLaterSeconds;
+            double renderEndUT = hasDepartureOverride ? newArrivalUT
+                : arrivesLater < 0.0 ? plan.RecordedArrivalUT + arrivesLater : double.NaN;
 
             // S4 ARRIVAL RE-STITCH (docs/dev/plans/reaim-s4-arrival-restitch.md): rotate the recorded
             // in-SOI arrival chain (approach hyperbola + capture + destination parking) rigidly about
@@ -1165,14 +1172,14 @@ namespace Parsek.Reaim
             // (F2), so devFromGeom should be ~0 and the recorded tof is NOT used for the band - the log carries
             // both deltas regardless so the regression is visible either way. NaN-safe (geomTof can be NaN if
             // the parent mu/SMAs are degenerate).
-            double devFromRecorded = usedTofSeconds - schedule.TofSeconds;
+            double devFromRecorded = usedTofSeconds - recordedTof;
             double devFromGeom = usedTofSeconds - geomTofSeconds;
             ParsekLog.Verbose("ReaimPlayback",
                 $"member={memberId} window={windowIndex} re-aimed transfer ready: departUT={departureUT.ToString("R", ic)} (nominal D_k) " +
                 $"tof={usedTofSeconds.ToString("R", ic)} " +
                 (hasDepartureOverride
                     ? $"(geom={geomTofSeconds.ToString("R", ic)} {ParkingTofNote(plan, usedCandidateIndex)} "
-                    : $"(recorded={schedule.TofSeconds.ToString("R", ic)} geom={geomTofSeconds.ToString("R", ic)} ") +
+                    : $"(recorded={recordedTof.ToString("R", ic)} geom={geomTofSeconds.ToString("R", ic)} ") +
                 $"eTarget={eTarget.ToString("F4", ic)} halfWidthFraction={halfWidthFraction.ToString("F4", ic)} " +
                 $"devFromRecorded={devFromRecorded.ToString("R", ic)}s devFromGeom={devFromGeom.ToString("R", ic)}s) " +
                 $"soiEntryUT={soiEntryUT.ToString("R", ic)} " +
@@ -1341,8 +1348,13 @@ namespace Parsek.Reaim
             }
             return SolveShellLive(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 entryPos, entryVel, RecordedExitVelocity(plan, launchBody), centreTiltRepinned,
-                FoldPolicyOf(plan), out live, fixedPsiDeg: fixedPsiDeg);
+                FoldPolicyOf(plan), out live, fixedPsiDeg: fixedPsiDeg,
+                latestFoldSeconds: LatestFoldSeconds(plan), mayLeave: plan.MayLeaveTheSun);
         }
+
+        // The leg's arcs are stored at its recorded times, whatever time the window takes.
+        private static double LatestFoldSeconds(ReaimMissionPlan plan)
+            => plan.RecordedArrivalUT - plan.RecordedDepartureUT;
 
         // What this unit's windows may fold: an orbit arrival, a landing, or (an arrival no turn
         // covers) none.
@@ -1390,7 +1402,7 @@ namespace Parsek.Reaim
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
             TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null, bool toCentre = false,
-            double? fixedPsiDeg = null)
+            double? fixedPsiDeg = null, double? latestFoldSeconds = null, bool mayLeave = false)
         {
             var ic = CultureInfo.InvariantCulture;
             live = default(LiveShell);
@@ -1423,6 +1435,8 @@ namespace Parsek.Reaim
                     CentreTiltRepinned = centreTiltRepinned,
                     ExitVel = exitVel,
                     Fold = fold,
+                    LatestFoldSeconds = latestFoldSeconds,
+                    MayLeave = mayLeave,
                     ToCentre = toCentre,
                     FixedPsiDeg = fixedPsiDeg,
                 };

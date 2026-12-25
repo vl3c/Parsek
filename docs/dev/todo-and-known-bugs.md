@@ -22,6 +22,17 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6); supply routes, medium; computed with the production tick, no flight yet]
+
+- A run was checked only at its first dock, against the room of that moment. Nothing was checked at the launch, so two routes to one station, or a second ship of one route, left for the same room. No cargo was lost: the ship that came to a full station delivered nothing and its depot paid nothing.
+- ~~Fix:~~ each launch is checked in the tick's run queue (`RouteOrchestrator.Launches.cs`) against the room less what the ships on the way will put there; a held launch uses up its run at its first dock. At the source, what earlier ships still have to load is kept for them, and reservations are per run. A launch that the search of a flight's launches finds after its time (a big time warp) is checked when it is found. Rules: design doc 6.5 rules 4 and 7.
+- Changed for a single route too: its ship stays home when the station is full as it leaves, also when room appears on the way. A station that is filled to the top just before a launch is served by the launch after that one.
+- Left for the thread that builds several ships of one route in the air at once: the cycle id `cycle-(completed + skipped)` names two multi-stop runs under way the same, and the span clock gives one dock at a time. The counts here go by cycle already. What the scenes draw goes by the route's newest launch (`RouteLaunchGate`); the held launches are kept each by its own UT.
+- The start station is asked at the launch too: with less than the stops have room for, the ship stays home (rules file, "start station empty").
+- The ship of a held launch is not drawn in any scene (design 10.4), and the countdown passes over its dock. "Send once" to a full station pauses at the launch instead of days later.
+- In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
+- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Flights owed. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
+
 ## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
 
 - Measured on steam-mirror (MRW-11, `2026-12-24_1545`): peaks up to 1.46 of full scale for 18 s after the flight loaded, at `MASTER_VOLUME = 0`. A stock copy measured exactly 0.
@@ -107,6 +118,28 @@ Not installed, so not looked at: the landing gear of B9 Legacy, which exists onl
 Only a missing state field of a `ModPartModuleTable` row warns. A missing spin, broken, veto, presence or held-level member is dropped with no line (`ModPartModulePoll.BuildEntry`), a renamed module is never matched, renamed TweakScale keys read as an unscaled part, and a changed type or size of SCANsat's `Coverage` is skipped while the log says its maps are kept. "ResearchBodies not loaded" and the Contract Configurator line are also written when the mod is there and only its type was renamed.
 
 Fix: one check at startup per supported mod that finds its assembly and logs one WARN naming what is gone, optional row members included. It replaces the seven hand-written loaded-assembly scans (`FarWatchTerrainReset`, `StageRecoveryCompat`, `WaterfallCompat`, `GhostVisualBuilder.WaterfallLightFx`, `ScanSatProgress`, `GhostAeroFxRenderer`, `FlightRecorder.StartRecording`), which do not match names alike: KSP overwrites `LoadedAssembly.name` with the KSPAssembly name, so both `name` and `dllName` are to be read. With it: a test that every row with clips has its slots pinned. No new player-facing message.
+
+## ~~LOOP-WINDOW-PATH-ARRIVAL-SIDE~~: a window's path could arrive on a side the recorded way in cannot be turned to [FILED and FIXED 2026-12-24 (1.0.6), computed; found by the Minor Planets flight `edas-ground-kerbin-orbit`]
+
+- What happened: a small planet's orbit is tilted by 11 degrees and its flights reach Kerbin slowly, so some windows come in steeply from above and others from below. The recorded way in turns about the pole only. On launches 3 and 4 the ship stepped from one side of Kerbin's space to the other, and was not drawn for 20 seconds.
+- Fixed: such a window takes the best path that comes in on the right side, within the same 20% and the same price limit (`Reaim/ArrivalSide.cs`, `WindowPaths.Settle`). At the stock planets no pair of planets needed it in 20 launches each, but for one launch from Eve to Jool.
+- OPEN: a window with no such path still steps (one of the first six from Edas).
+- Tests: `WindowPathsTests`.
+
+---
+
+## ~~LOOP-WINDOWS-FLY-THEIR-OWN-PATH~~: every launch between planets flew the recorded flight time at the average window, whatever that cost [FILED and FIXED 2026-12-24 (1.0.6) for flights that start at a planet, loops and routes; rule G7, owner 2026-12-24 11:04; computed, test flights owed]
+
+- Fixed: each window has its own day and flight time, the cheapest path within 20% of the recorded time (`Reaim/WindowPaths.cs`, `Ghost/WindowPathLaunches.cs`, `docs/parsek-missions-design.md` 7.5 "Each window's own path").
+- Fixed with it: a fast trip on a path that leaves the Sun (`jool-fast-trip-recorded`, TOF-2) lost its path on three launches of five and stepped 96 to 255 spheres at Kerbin's edge. Such a path is kept now.
+- Fixed with it: a loop switched on between a window's average day and that window's own launch waited for the next window.
+- Harness: RC-HOLD of the render check cannot tell a longer flight from a wait, so it counts a unit with own paths as not judged (`hold-window-paths`).
+- OPEN, these keep the recorded time at the average window, each with one log line (`... on the even step reason=...`): a start on a moon; a burn or a stop round the Sun; a landing timed from a parking orbit round the target; a flight against the planets or over one lap round the Sun; no room between two launches.
+- OPEN, a stage left round the Sun stands still while a longer flight holds the clock.
+- OPEN, older than this: how laps round the target are cut before a landing depends on the day of the first arrival (`DestinationLoiterTrim`), so a lander let go there can lose its turned way in for some switch-on times. An earlier start is not taken when it would cause that.
+- Tests: `WindowPathsTests`, `WindowPathLaunchesTests`, `ReplayLaneSpecTests`. About 35 lanes re-timed, the list is in `autotest-status.md`; their re-flights are owed.
+
+---
 
 ## ~~HULLCAM-CAMERAS-IN-WATCH~~: V steps through the HullcamVDS Continued cameras of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3676; watch and rewatch, owner request; HUL-1 green `2026-12-24_1258`]
 

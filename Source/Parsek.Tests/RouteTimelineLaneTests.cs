@@ -206,7 +206,7 @@ namespace Parsek.Tests
 
         private string FlyBetweenPlanets(List<ReplayLaneSpecTests.Step> steps, bool late)
         {
-            using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002"))
+            using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002", gameSun: true))
             {
                 ConfigNode held = FixtureCorpus.ScenarioNode(System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "interbody-route-recorded"));
                 StationLockMemo.ResetForTesting();

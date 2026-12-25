@@ -426,7 +426,8 @@ namespace Parsek.Logistics
                 || !double.IsNaN(unit.ArrivalJointSecondaryToleranceSeconds)
                 || unit.ArrivalJointMaxWholeHoldPeriods != 0
                 || unit.ArrivalTurnSource != null
-                || unit.MoonLaunch != null;
+                || unit.MoonLaunch != null
+                || unit.PathClock != null;
         }
 
         /// <summary>
@@ -450,7 +451,8 @@ namespace Parsek.Logistics
                 + " arrivalJointMaxWholeHoldPeriods="
                 + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC)
                 + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none")
-                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.LaunchMoon : "none");
+                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.LaunchMoon : "none")
+                + (unit.PathClock != null ? " " + unit.ReaimSchedule.Value.Paths.DescribeRoom() : string.Empty);
         }
 
         /// <summary>
