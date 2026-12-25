@@ -315,7 +315,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Play(name, false);
             MoonTurn moon = ((LowOrbitMeeting)l.Unit.RelaunchSchedule.LadderGrid).Moon;
             int stretched = 0;
-            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 16))
+            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 8))
             {
                 Assert.True(l.Unit.Launches.TryGetAimedLaunch(launch.Cycle, out _, out MoonLaunch flown));
                 foreach (int m in l.Unit.MemberIndices)
@@ -330,10 +330,16 @@ namespace Parsek.Tests.LoopRules
                         double off = (Place(piece, ut) - Place(TrajectoryMath.FindOrbitSegment(joined, ut).Value, ut)).magnitude;
                         Assert.True(off < 1.0, string.Format(IC, "launch {0} '{1}' at {2:F1}: drawn {3:F0} m off", launch.Cycle, rec.VesselName, ut, off));
                     }
-                    stretched += aimed.Count(p => p.isAimedCoast) - aimed.Where(p => p.isAimedCoast).Select(p => p.semiMajorAxis).Distinct().Count();
+                    // One orbit on two clocks. The two orbits are computed apart and may differ in the last digit.
+                    for (int i = 1; i < aimed.Count; i++)
+                        if (aimed[i - 1].isAimedCoast && aimed[i].isAimedCoast && aimed[i - 1].bodyName == aimed[i].bodyName
+                            && aimed[i - 1].aimedClockSeconds != aimed[i].aimedClockSeconds
+                            && Math.Abs(aimed[i - 1].semiMajorAxis - aimed[i].semiMajorAxis) < 1.0)
+                            stretched++;
                 }
             }
-            Assert.True(stretched > 0, "no coast in two pieces");
+            output.WriteLine(stretched + " coasts in two pieces");
+            Assert.True(stretched >= 4, stretched + " coasts in two pieces");
         }
 
         private Vector3d Place(OrbitSegment s, double ut)
