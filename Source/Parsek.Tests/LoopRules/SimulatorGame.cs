@@ -12,7 +12,7 @@ namespace Parsek.Tests.LoopRules
     /// are played by <see cref="RuleAudit"/>. Nothing here knows a timing rule. The stations stand at the page's heights and
     /// level, as the page has them; a base stands where the flight comes down when the page's place needs another way in.
     /// </summary>
-    internal static class SimulatorGame
+    internal static partial class SimulatorGame
     {
         /// <summary>How many launches the page has, how many of them with the way they fly, how many the test plays again, and of how
         /// many it reads only the start: each launch of a flight past other planets takes a search of its own.</summary>
@@ -25,6 +25,8 @@ namespace Parsek.Tests.LoopRules
             /// <summary>Of the page's stations, metres, in order; NaN: as forged.</summary>
             internal double[] Heights = new double[0];
             internal Func<Stop[]> Stops;
+            /// <summary>Stops to fly instead when no flight to those can be made; null: none.</summary>
+            internal Func<Stop[]> Else;
 
             internal string Key(bool route) => Name + (route ? " | route" : " | loop");
         }
@@ -65,6 +67,10 @@ namespace Parsek.Tests.LoopRules
         /// (for the test, which plays only the first ones again); and <c>launches</c>, each [leaves, delivers, [part, start, part, start, ...
         /// end], what goes wrong]. The times of a launch count from when it leaves.</summary>
         internal static (string Launches, string Ways) Write(Example e, bool route, int launches, bool ways)
+            => Write(e, route, launches, ways ? Listed : Timed, ways ? Drawn : 0);
+
+        /// <summary>The same for so many <paramref name="launches"/>, starts and launches with the way they fly.</summary>
+        private static (string Launches, string Ways) Write(Example e, bool route, int launches, int starts, int drawn)
         {
             LoopFlight.ResetProduct();
             using (LoopWorld world = e.OuterPlanets ? OuterPlanetsTable.World() : LoopWorld.Stock())
@@ -79,18 +85,15 @@ namespace Parsek.Tests.LoopRules
                 if (l.Refusal != null)
                     return (Text("\"refused\":\"" + l.Refusal.Replace("\"", "'").Trim() + "\""), "[]");
                 var told = new List<string>();
-                var drawn = new List<string>();
+                var drawnWays = new List<string>();
                 foreach (Flown t in Launches(l, launches))
                 {
                     List<Phase> phases = Phases(world, f, t.Leaves, t.When, t.Launch.Waits);
                     told.Add("[" + N(t.Leaves) + "," + N(t.Delivers - t.Leaves) + "," + Parts(phases, t.Leaves, parts) + ",[" + string.Join(",", Misses(t)) + "]]");
-                    if (ways && drawn.Count < Drawn)
-                        drawn.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
+                    if (drawnWays.Count < drawn)
+                        drawnWays.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
                 }
-                int timed = ways ? Listed : Timed;
-                string starts = string.Join(",", Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, timed / l.Ships + 1, double.NegativeInfinity))
-                    .Select(x => x.UT).OrderBy(x => x).Take(timed).Select(N));
-                return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + starts + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawn) + "]");
+                return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + string.Join(",", Starts(l, starts).Select(N)) + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawnWays) + "]");
             }
         }
 
@@ -193,6 +196,11 @@ namespace Parsek.Tests.LoopRules
                 return row != null ? (row.LiveUT, row.LiveUT) : ((double, double)?)null;
             }
         }
+
+        // When the clock of each of the first launches starts, of all ships together.
+        private static IEnumerable<double> Starts(LoopFlight l, int count)
+            => Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, count / l.Ships + 1, double.NegativeInfinity))
+                .Select(x => x.UT).OrderBy(x => x).Take(count);
 
         // Of all ships of the flight together, in the order they leave.
         private static List<Flown> Launches(LoopFlight l, int count)
