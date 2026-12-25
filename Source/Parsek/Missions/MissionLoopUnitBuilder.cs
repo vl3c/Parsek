@@ -1081,7 +1081,8 @@ namespace Parsek
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
                 unturnedLaunchIsAligned: unturnedLaunchIsAligned,
                 arrivesLaterSecondsForWindow: landing
-                    ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null);
+                    ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null,
+                heldShipId: (plan.MoonAim as OrbitWaitArrivalAim)?.ShipRecordingId);
         }
 
         /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;
@@ -1141,14 +1142,16 @@ namespace Parsek
             {
                 Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision = decisionOf(window);
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
-                    plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                    plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 if (turned.IsNone)
                     return null;
                 LaunchSideTurn turn = LaunchSideTurn.AtArrival(
                     decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
                     turned.MoonExtraDegrees);
-                return turned.OuterMoon == null ? turn
-                    : turn.Past(turned.OuterMoon, outerDay, turned.OuterExtraDegrees, turned.MoonExtraDegrees);
+                if (turned.OuterMoon != null)
+                    turn.Past(turned.OuterMoon, outerDay, turned.OuterExtraDegrees, turned.MoonExtraDegrees);
+                double further = plan.WayOnExtraDegreesAt(window, decision.OrbitArrivalTurnDeg, out double fromUT);
+                return turn.WithWayOn(fromUT, further);
             };
         }
 

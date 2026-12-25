@@ -328,7 +328,7 @@ namespace Parsek.Logistics
                 && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out long window, out _, out double earlySeconds))
                 return route.RunSeconds + earlySeconds
                     + (unit.Value.PathClock != null && route.RecordedDockUT >= unit.Value.AimedArrivalUT
-                        ? unit.Value.PathClock.AtTargetLaterSeconds(window) : 0.0);
+                        ? unit.Value.PathClock.AtTargetLaterSeconds(window, route.RecordedDockUT) : 0.0);
             return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
 

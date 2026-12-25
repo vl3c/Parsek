@@ -110,6 +110,8 @@ required = [
   # The second wing of the double Skylab panel has a clip and an event of its own on the ghost
   # (todo SECOND-DEPLOYABLE-NOT-RECORDED).
   "PartPacks second deployable: bluedog\\.Skylab\\.powerModuleSolar\\.double module=[1-9][0-9]* moved=[1-9][0-9]*",
+  # The second axis of the Voyager scan platform: its clip moves nothing, its tracker turns.
+  "PartPacks second deployable: bluedog\\.voyagerMarsOrbiter\\.PSP module=1 moved=[1-9][0-9]*",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
