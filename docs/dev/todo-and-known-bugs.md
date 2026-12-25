@@ -2434,7 +2434,7 @@ scrolled out of sight; a page that scrolls shows it above the buttons now.
 
 Flown green 2026-12-24: RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2.
 
-Owed: RACE-21 once more for the answer above the buttons; the page seen on a KSP with many mods (the
+Owed: the page seen on a KSP with many mods (the
 list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points. An install without Kopernicus and
 with a part pack does not exist among the harness profiles.
 

@@ -12,7 +12,8 @@ tier = "operator"
 # CHANGED 2026-12-24 for the mod page (R1-28). `2026-12-24_2204` PARSEK-FAIL, 2 of 3 cells: that page was
 # 758 px high at UI scale 1.5 on a 720 px screen. Its list is shorter there now, and gone into the page's own at 2;
 # green again (`2026-12-24_2214` at 522bb5a88, 63 s). CHANGED since: a page that scrolls shows its answer above the
-# buttons, outside the list, and the cell reads that a refusal is in sight. NOT FLOWN SINCE.
+# buttons, outside the list, and the cell reads that a refusal is in sight; green
+# (`2026-12-25_0127` at 19f20a0f9, 74 s).
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
