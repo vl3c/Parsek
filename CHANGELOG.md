@@ -206,6 +206,8 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **B9 Aerospace, SXT Continued and Ven's Stock Revamp replay as the real parts:** engine flames and
+  smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
 - **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
@@ -216,7 +218,7 @@ Not released yet.
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
-- **Universal Storage's bays, instruments and decouplers and Planetside's wind turbines move,**
+- **Universal Storage's bays, instruments, decouplers and flames and Planetside's turbines replay,**
   and each Universal Storage part has the height and look you picked. (STATION-PACKS)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
   a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)

@@ -84,6 +84,8 @@ namespace Parsek
         public NozzlePoseClip pose;
         // The clip loops instead of following the power (the Goliath's fan): the level is its speed.
         public EngineSpin spin;
+        // A B9 Aerospace clip's own target law (a throttle or mach curve); null for a stock clip.
+        public GhostB9ClipDrive drive;
         /// <summary>The clip moves transforms and writes no material.</summary>
         public bool MovesOnly => colors.Count == 0 && (pose != null || spin != null);
 
@@ -176,6 +178,7 @@ namespace Parsek
         /// <summary>The level the glow's recorded powers ask for now.</summary>
         internal static float NozzleGlowTarget(NozzleGlowInfo glow)
         {
+            if (glow.drive != null) return glow.drive.Target(glow.modulePowers);
             if (glow.spin != null)
                 return EngineSpinTarget(glow.spin, ResolveNozzleGlowTarget(glow.modulePowers, glow.powerScale));
             if (float.IsNaN(glow.vesselThrottle))
@@ -266,6 +269,7 @@ namespace Parsek
             g.initialRamp = g.builtRamp;
             g.initialUT = g.builtUT;
             g.basePower = 0f;
+            if (g.drive != null) g.drive.litBefore = false;
             g.writtenBy = null;
         }
 
@@ -323,6 +327,7 @@ namespace Parsek
             for (int i = 0; i < state.nozzleGlows.Count; i++)
             {
                 NozzleGlowInfo g = state.nozzleGlows[i];
+                if (g.drive != null) g.drive.litBefore = g.drive.lit;
                 if (double.IsNaN(g.initialUT)) continue;
                 g.initialLevel = NozzleGlowScalarAt(g, startUT);
                 g.initialRamp = NozzleGlowRampAt(g, startUT);
@@ -489,6 +494,11 @@ namespace Parsek
                 g.startLevel = g.initialLevel;
                 g.startRamp = g.initialRamp;
                 g.startUT = double.IsNaN(g.initialUT) ? state.nozzleGlowStartUT : g.initialUT;
+                if (g.drive != null)
+                {
+                    g.drive.lit = g.drive.litAtStart || g.drive.litBefore;
+                    g.drive.machRead = false;
+                }
                 g.targetLevel = NozzleGlowTarget(g);
                 g.writtenLevel = float.NaN;
                 if (g.spin != null) RestartEngineSpin(g.spin);
@@ -720,6 +730,8 @@ namespace Parsek
                     UpdateEngineSpin(g, currentUT);
                     continue;
                 }
+                if (g.drive != null && g.drive.ReadsMach && RefreshEngineAir(state) && state.engineAir.machKnown)
+                    RetargetB9Clip(state, g, state.engineAir.mach, currentUT);
                 NozzleGlowInfo resting = RestingNozzleGlow(g, out float rest);
                 if (circling == null && g.writtenLevel == rest && g.writtenBy == resting && IsNozzleGlowAtRest(g))
                     continue;
