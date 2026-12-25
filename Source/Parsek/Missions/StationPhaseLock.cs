@@ -246,7 +246,7 @@ namespace Parsek
             }
 
             result.HaveMeeting = StationMeetingDiagnostic.TryReadMeetingPoint(
-                candidate, source.BodyRotationOf, out StationMeetingPoint meeting);
+                candidate, tree, timingWindows, source.BodyRotationOf, out StationMeetingPoint meeting);
             if (!result.HaveMeeting)
             {
                 result.State = StationLockState.NoMeetingPoint;
@@ -818,22 +818,22 @@ namespace Parsek
             byMission.Clear();
         }
 
-        private static bool SameMeeting(in StationMeetingPoint a, in StationMeetingPoint b)
+        internal static bool SameMeeting(in StationMeetingPoint a, in StationMeetingPoint b)
         {
             return a.UT == b.UT
                 && string.Equals(a.BodyName, b.BodyName, StringComparison.Ordinal)
-                && a.Inertial.x == b.Inertial.x && a.Inertial.y == b.Inertial.y && a.Inertial.z == b.Inertial.z
+                && Same(a.Inertial, b.Inertial)
                 && a.HasVelocity == b.HasVelocity
-                && (!a.HasVelocity
-                    || (a.InertialVelocity.x == b.InertialVelocity.x
-                        && a.InertialVelocity.y == b.InertialVelocity.y
-                        && a.InertialVelocity.z == b.InertialVelocity.z))
+                && (!a.HasVelocity || Same(a.InertialVelocity, b.InertialVelocity))
                 && a.HasSettledVelocity == b.HasSettledVelocity
-                && (!a.HasSettledVelocity
-                    || (a.SettledVelocity.x == b.SettledVelocity.x
-                        && a.SettledVelocity.y == b.SettledVelocity.y
-                        && a.SettledVelocity.z == b.SettledVelocity.z));
+                && (!a.HasSettledVelocity || Same(a.SettledVelocity, b.SettledVelocity))
+                && a.HasLeft == b.HasLeft
+                && (!a.HasLeft || (a.LeftUT == b.LeftUT && a.LeftAlone == b.LeftAlone
+                    && Same(a.LeftInertial, b.LeftInertial) && Same(a.LeftVelocity, b.LeftVelocity)));
         }
+
+        // To the bit: Vector3d's own equality lets small differences pass.
+        private static bool Same(Vector3d a, Vector3d b) => a.x == b.x && a.y == b.y && a.z == b.z;
 
         private static bool SameElements(in OrbitSegment a, in OrbitSegment b)
         {

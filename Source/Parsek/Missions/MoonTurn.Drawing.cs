@@ -40,6 +40,42 @@ namespace Parsek
             internal IPlaybackTrajectory Trajectory;
         }
 
+        // The launch says more than when it left: how long it stretches its coasts.
+        private sealed class OneLaunch : IAimedLaunch
+        {
+            private readonly MoonTurn moon;
+            private readonly MoonLaunch launch;
+
+            internal OneLaunch(MoonTurn moon, in MoonLaunch launch)
+            {
+                this.moon = moon;
+                this.launch = launch;
+            }
+
+            public bool TryGetAimedSegments(
+                string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
+                out List<OrbitSegment> segments, out List<OrbitSegment> coasts)
+                => moon.TryGetAimedSegments(recordingId, recorded, launch, out segments, out coasts);
+
+            public IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
+                => moon.AimedTrajectory(recorded, launch);
+
+            // The samples it moves lie on its coasts, which the map draws from their orbits.
+            public Recording DrawnRecording(Recording recorded, double offsetSeconds) => recorded;
+        }
+
+        private readonly Dictionary<MoonLaunch, OneLaunch> launches = new Dictionary<MoonLaunch, OneLaunch>();
+
+        /// <summary><paramref name="launch"/> of this turn as its readers take it, the same object for the same one.</summary>
+        internal IAimedLaunch Of(in MoonLaunch launch)
+        {
+            if (launches.TryGetValue(launch, out OneLaunch one))
+                return one;
+            if (launches.Count >= SurfacesKept)
+                launches.Clear();
+            return launches[launch] = new OneLaunch(this, launch);
+        }
+
         private readonly Dictionary<SurfaceKey, AimedSurface> surfaces = new Dictionary<SurfaceKey, AimedSurface>();
         private const int SurfacesKept = 128;
         private TrajectoryMath.BoundaryFrame.BodyRotation planetBody;

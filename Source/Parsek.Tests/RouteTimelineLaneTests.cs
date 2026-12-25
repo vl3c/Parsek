@@ -173,6 +173,11 @@ namespace Parsek.Tests
                 List<AuditRow> docks = seen.Of(LoopEventKind.Dock).ToList();
                 List<double> events = seen.Rows.Select(r => r.LiveUT).Where(ut => !double.IsNaN(ut)).ToList();
                 dry.Near = ut => events.Any(e => Math.Abs(e - ut) < 60.0) ? ShipsNear(m.World, probe, m.Committed, dry.Loaded, ut) : Enumerable.Empty<string>();
+                dry.Census = ut =>
+                {
+                    List<FlightGhostCensusRow> rows = ReplayLaneModel.RowsAt(drawn.Unit, m.Committed, ut);
+                    return FlightGhostCensus.FormatLine(ut, 1f, rows, FlightGhostCensus.FormatRows(rows), false);
+                };
                 dry.Docked = (from, to) => docks.Where(d => d.LiveUT > from && d.LiveUT <= to
                     && RouteStore.CommittedRoutes[0].Stops.Any(x => x.Endpoint.VesselPersistentId == d.Event.StationPid && dry.Env.Pid(x.Endpoint) == dry.Loaded)
                     && drawn.Unit.StationApproachOf(d.Event.Member) != null).Select(d => "dock reached: member=#" + d.Event.Member.ToString(IC) + " \"ship\" cycle="
@@ -314,6 +319,8 @@ namespace Parsek.Tests
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", true)]
+        [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
+        [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
@@ -339,7 +346,7 @@ namespace Parsek.Tests
                 }
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
-                string many = new[] { "GhostNearVessel", "BLOCKED kind=WaitingForPartner" }.FirstOrDefault(p.Contains); // written over and over
+                string many = new[] { "GhostNearVessel", "GhostCensus", "BLOCKED kind=WaitingForPartner" }.FirstOrDefault(p.Contains); // written over and over
                 string rest = many != null ? Regex.Replace(all, "[^\n]*" + many + "[^\n]*\n", "") : all.Remove(from, to - from);
                 if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }

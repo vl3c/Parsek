@@ -515,7 +515,7 @@ namespace Parsek
                         Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
                         MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, SpanStartUT = spanStartUT,
                         SpanEndUT = spanEndUT, Bodies = bodyInfo, Extraction = extraction, StationLock = stationLock,
-                    }))
+                    }, timingWindows))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
                     if (settings.CountsFromItsAnchor)
@@ -552,7 +552,7 @@ namespace Parsek
                 if (trip != null && trip.StartFocus.IsSet)
                 {
                     originLock = StationOriginLock.Read(
-                        trip, tree, bodyInfo as IStationGeometrySource);
+                        trip, tree, timingWindows, bodyInfo as IStationGeometrySource);
                     originRead = true;
                     if (!settings.ReadsStationsAsFlown)
                         StationLockMemo.Remember(StationOriginLock.MemoKey(mission.Id), originLock);
@@ -680,6 +680,7 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
+                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
                 if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)

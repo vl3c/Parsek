@@ -266,7 +266,8 @@ namespace Parsek
             ref double startUT, ref double endUT)
         {
             if (!(loopUT >= segment.startUT && loopUT <= segment.endUT)
-                || !TryGetAimedLaunch(unit, currentUT, PrimaryCopyCycle, out MoonTurn moon, out MoonLaunch aim, out _)
+                || !unit.Launches.AimsItsCoasts || !TryComputeUnitLoopUT(unit, currentUT, out double _, out long launch)
+                || !unit.Launches.TryGetAimedLaunch(launch, out MoonTurn moon, out MoonLaunch aim)
                 || !moon.TryGetStretchAt(recordingId, aim, segment, out double beforeSeconds, out double afterSeconds))
                 return false;
             startUT -= beforeSeconds;

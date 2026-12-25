@@ -5,8 +5,8 @@ flights on `pad-runway-pair`, both stations in the save. FFL-63 leaves the Kerbi
 1083 s in its low orbit and docks at the Mun station at 160396.8 and 191866.7; FFL-64 goes home on a coast 290
 and 580 s longer and docks at 274874.6 and 413632.3. The ends of the waits and the place where the path goes
 over from one turn to the other are flown at 1x on the map. Steps and lines are flown with no game in
-`RouteTimelineLaneTests`. FFL-63 is LIVE-PROVEN (`2026-12-24_2357`, 469 s, at `cb949aa09`). FFL-64 docked twice on its
-first flight (`2026-12-25_0005`) and was red on the map check itself, since corrected. Owed: its green flight.
+`RouteTimelineLaneTests`. FFL-63 is LIVE-PROVEN (`2026-12-24_2357`, 469 s, at `cb949aa09`). FFL-64's first
+flight (`2026-12-25_0005`) was red on the map check itself, since corrected. Owed: its green flight.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

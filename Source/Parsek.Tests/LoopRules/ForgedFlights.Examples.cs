@@ -71,6 +71,10 @@ namespace Parsek.Tests.LoopRules
             AddWithLander("kerbin-duna-lander-mother-ship", "fits-no-rule planet-to-planet", 3, 0.9, () => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5),
                 Down("Duna", 203013.5002868), Low("Duna", 80e3, 3)));
 
+            // From one station to another, with a tug that goes to a higher orbit on the way and docks with its ship again.
+            AddWithLander("mun-two-stations-tug", "station-to-station long-wait", 2, 0.5, () => S(At("A", "Mun", 20e3), Low("Mun", 60e3, 3), Low("Mun", 150e3, 3.0780901270506),
+                Low("Mun", 60e3, 10), At("B", "Mun", 200e3)));
+
             // Past other bodies.
             Add("kerbin-past-tylo-jool-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), At("J", "Jool", 3000e3)));
             Add("kerbin-past-eve-duna-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), At("D", "Duna", 60e3)));

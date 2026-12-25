@@ -1397,7 +1397,7 @@ namespace Parsek
                     double parityLoopShift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
                     bool seedNotDrivenYet = Parsek.MapRender.ShadowRenderDriver.TryGetFreshStockConicSeed(
                             pid, frame, out OrbitSegment seedNow, out string _)
-                        && IsSeedNotDrivenYet(seenSeedByPid, pid, seedNow, Time.fixedTime);
+                        && IsSeedNotDrivenYet(seenSeedByPid, pid, seedNow, ElementsOf(offOrbit, bodyName), Time.fixedTime);
                     if (seedNotDrivenYet)
                         CountLensSkip(faithfulParitySkipCounts, "seed-not-driven-yet");
                     else
@@ -2113,29 +2113,47 @@ namespace Parsek
                 GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift));
         }
 
-        // The seed of each pid and the physics time it was first seen at.
+        // The seed of each pid, the physics time it was first seen at, and the orbit drawn before that and last.
         private readonly Dictionary<uint, SeenSeed> seenSeedByPid = new Dictionary<uint, SeenSeed>();
 
         internal struct SeenSeed
         {
             internal OrbitSegment Seed;
             internal float SinceFixedTime;
+            internal OrbitSegment DrawnBefore;
+            internal OrbitSegment DrawnLast;
         }
 
         /// <summary>
         /// True while the orbit of <paramref name="pid"/> cannot carry <paramref name="seed"/> yet: the Director hands
         /// out another conic after the drive has run, and the drive puts the orbit on it at the next physics step.
         /// Until then the last leg is drawn, which ends where this one begins. The epoch gate names that frame only when the
-        /// two legs differ in epoch; an aimed coast keeps the recorded one. Pure over <paramref name="seen"/>.
+        /// two legs differ in epoch; an aimed coast keeps the recorded one. An orbit that is not the one drawn before, on
+        /// the clock it was drawn on (<paramref name="drawn"/>, its epoch included), was placed wrong and is measured.
+        /// Pure over <paramref name="seen"/>.
         /// </summary>
         internal static bool IsSeedNotDrivenYet(
-            Dictionary<uint, SeenSeed> seen, uint pid, in OrbitSegment seed, float fixedTime)
+            Dictionary<uint, SeenSeed> seen, uint pid, in OrbitSegment seed, in OrbitSegment drawn, float fixedTime)
         {
-            if (!seen.TryGetValue(pid, out SeenSeed last)
-                || !TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(last.Seed, seed))
-                seen[pid] = last = new SeenSeed { Seed = seed, SinceFixedTime = fixedTime };
-            return last.SinceFixedTime == fixedTime;
+            if (!seen.TryGetValue(pid, out SeenSeed last))
+                last = new SeenSeed { Seed = seed, SinceFixedTime = float.NaN };
+            else if (!TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(last.Seed, seed))
+            {
+                last.Seed = seed;
+                last.SinceFixedTime = fixedTime;
+                last.DrawnBefore = last.DrawnLast;
+            }
+            last.DrawnLast = drawn;
+            seen[pid] = last;
+            return last.SinceFixedTime == fixedTime && AreSameConicElements(last.DrawnBefore, drawn);
         }
+
+        private static OrbitSegment ElementsOf(Orbit orbit, string bodyName) => new OrbitSegment
+        {
+            inclination = orbit.inclination, eccentricity = orbit.eccentricity, semiMajorAxis = orbit.semiMajorAxis,
+            longitudeOfAscendingNode = orbit.LAN, argumentOfPeriapsis = orbit.argumentOfPeriapsis,
+            meanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch, epoch = orbit.epoch, bodyName = bodyName,
+        };
 
         // --- A1 cutover-instrument / design §14: SYNTHESIZED-mode conic parity (Unity capture) ---
         //

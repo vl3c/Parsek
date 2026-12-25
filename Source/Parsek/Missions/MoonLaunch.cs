@@ -47,18 +47,6 @@ namespace Parsek
             Home = home;
         }
 
-        /// <summary>One number for a cache of what is drawn. Pure.</summary>
-        internal ulong Digest
-        {
-            get
-            {
-                ulong digest = (ulong)BitConverter.DoubleToInt64Bits(OffsetSeconds);
-                foreach (double v in new[] { Out.ExtraSeconds, Out.PlanetSideTurn, Home.ExtraSeconds, Home.PlanetSideTurn })
-                    digest = (digest * 1099511628211UL) ^ (ulong)BitConverter.DoubleToInt64Bits(v);
-                return digest;
-            }
-        }
-
         internal Way Of(MoonLeg leg) => leg == MoonLeg.Out ? Out : leg == MoonLeg.Home ? Home : default;
 
         public bool Equals(MoonLaunch other)

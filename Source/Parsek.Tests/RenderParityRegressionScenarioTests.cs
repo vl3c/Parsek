@@ -722,16 +722,23 @@ namespace Parsek.Tests
             {
                 bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = 0.87, epoch = 500.0, startUT = startUT, endUT = startUT + 100.0,
             };
-            bool Waits(OrbitSegment seed, float fixedTime) => Parsek.MapRenderProbe.IsSeedNotDrivenYet(seen, 7u, seed, fixedTime);
-            Assert.True(Waits(Coast(6407767.0, 500.0), 1.00f));
-            Assert.False(Waits(Coast(6407767.0, 500.0), 1.02f));
+            // As the drive draws a seed: its epoch moved to the live clock.
+            OrbitSegment Drawn(double sma, double shift) { OrbitSegment o = Coast(sma, 0.0); o.epoch += shift; return o; }
+            bool Waits(OrbitSegment seed, OrbitSegment drawn, float fixedTime, uint pid = 7u)
+                => Parsek.MapRenderProbe.IsSeedNotDrivenYet(seen, pid, seed, drawn, fixedTime);
+            foreach (uint pid in new[] { 7u, 8u, 9u })
+                Assert.False(Waits(Coast(6407767.0, 500.0), Drawn(6407767.0, 1000.0), 1.00f, pid));
             // Two frames within one physics step, then the drive has run.
-            Assert.True(Waits(Coast(6382988.0, 600.0), 1.02f));
-            Assert.True(Waits(Coast(6382988.0, 600.0), 1.02f));
-            Assert.False(Waits(Coast(6382988.0, 600.0), 1.04f));
+            Assert.True(Waits(Coast(6382988.0, 600.0), Drawn(6407767.0, 1000.0), 1.02f));
+            Assert.True(Waits(Coast(6382988.0, 600.0), Drawn(6407767.0, 1000.0), 1.02f));
+            Assert.False(Waits(Coast(6382988.0, 600.0), Drawn(6407767.0, 1000.0), 1.04f));
+            Assert.False(Waits(Coast(6382988.0, 600.0), Drawn(6382988.0, 1000.0), 1.06f));
             // A piece of the same conic is no new one.
-            Assert.False(Waits(Coast(6382988.0, 700.0), 1.06f));
-            Assert.True(Parsek.MapRenderProbe.IsSeedNotDrivenYet(seen, 8u, Coast(6382988.0, 700.0), 1.06f));
+            Assert.False(Waits(Coast(6382988.0, 700.0), Drawn(6382988.0, 1000.0), 1.08f));
+            // FFL-31: the last conic put on the new clock, 214 s along it, was never drawn before.
+            Assert.False(Waits(Coast(6382988.0, 600.0), Drawn(6407767.0, 1214.0), 1.02f, 8u));
+            // Nor was an orbit that is neither of the two.
+            Assert.False(Waits(Coast(6382988.0, 600.0), Drawn(6000000.0, 1000.0), 1.02f, 9u));
         }
 
         [Fact]

@@ -125,22 +125,46 @@ namespace Parsek.Tests
             Assert.Equal(F.StationBPid, unit.StationApproach.StationPid);
         }
 
-        // The recorded stations: only the destination is timed, and the reason is in the log once.
+        // The recorded stations line up every 1.35 years, and the loop waits for that.
         [Fact]
-        public void StationsThatLineUpLessThanOnceAYear_TimeTheDestinationAlone()
+        public void StationsThatLineUpLessThanOnceAYear_AreWaitedFor()
         {
             F.Loaded f = Flight(raised: false);
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
-            Assert.Contains("refused=[both-stations: stations-never-line-up; ", PlanLine());
-            Assert.Contains("method=whole-periods", PlanLine());
-            Assert.Single(lines, l => l.Contains(" loops by its destination alone: " + StationLadder.LoopNeverLinesUp));
-            OrbitSegment b = f.Source.Live[F.StationBPid].Elements;
-            double at = 4201.56;
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            OrbitSegment a = f.Source.Live[F.StationAPid].Elements, b = f.Source.Live[F.StationBPid].Elements;
+            double at = 4201.56 + 0.5 * BallisticExtrapolator.KerbinCalendarSecondsPerYear;
             for (int i = 0; i < 5; i++)
             {
                 at = unit.Launches.NextLaunchUT(at + 1.0);
                 double shift = at - unit.SpanStartUT;
+                Assert.InRange((At(a, at) - At(a, unit.SpanStartUT)).magnitude, 0.0, 500.0);
                 Assert.InRange((At(b, F.FirstBDockUT + shift) - At(b, F.FirstBDockUT)).magnitude, 0.0, 41000.0);
+            }
+        }
+
+        // Two stations on one orbit that are never in place together: Station A is, every time.
+        [Fact]
+        public void StationsThatNeverLineUp_LeaveTheRealStart()
+        {
+            F.Loaded f = Flight(raised: false);
+            OrbitSegment a = f.Source.Live[F.StationAPid].Elements;
+            Change(f, F.StationBPid, o =>
+            {
+                o.Elements.semiMajorAxis = a.semiMajorAxis;
+                o.Elements.meanAnomalyAtEpoch += 0.5;
+                return o;
+            });
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Loop(f)).UnitsByOwner.Values);
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Contains(lines, l => l.Contains(" (takes the closest launch) "));
+            double at = 4201.56;
+            for (int i = 0; i < 5; i++)
+            {
+                double next = unit.Launches.NextLaunchUT(at + 1.0);
+                Assert.InRange(next - at, 0.0, 1.01 * Lap(a));
+                at = next;
+                Assert.InRange((At(a, at) - At(a, unit.SpanStartUT)).magnitude, 0.0, 500.0);
             }
         }
 
