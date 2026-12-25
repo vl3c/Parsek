@@ -87,7 +87,8 @@ namespace Parsek
         /// <summary>
         /// The launches of a loop between two orbiting stations: it leaves the real start station,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
-        /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>).
+        /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>), and
+        /// where it flies on in space it leaves a station when that one is where it left it (<see cref="StationUndock"/>).
         /// Counted from the loop's own switch-on. When the two never line up or too rarely, it flies the
         /// closest launch of 20 years. Every refusal is logged with its reason: the destination alone then times it.
         /// </summary>

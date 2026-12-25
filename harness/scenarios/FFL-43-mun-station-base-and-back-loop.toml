@@ -1,0 +1,220 @@
+schema = 1
+id = "FFL-43-mun-station-base-and-back-loop"
+# =====================================================================================
+# A LOOPED FLIGHT LEAVES A STATION ROUND THE MUN, DOCKS AT A BASE ON THE GROUND BELOW IT AND DOCKS AT THE SAME STATION
+# AGAIN, TWO LAUNCHES RUNNING.
+# AUTHORED 2026-12-25, not flown yet. Flown dry by `ReplayLaneSpecTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md sections 3 and 5): each launch leaves the station when that passes over the
+# recorded ground, and only on a pass after which the way back meets it too (method `ground-between-stations`, "leaves
+# its station ... and comes back to it"). The base turns with the Mun and asks for no time of its own. Before, such a loop
+# was timed for one of the two stops only.
+#
+# THE FLIGHT IS MADE UP. `mun-station-mun-base-and-back` of `ForgedFlights`: Station M 50 km over the Mun, down to a base,
+# docked there 600 s, up to a low orbit, dock at Station M, docked 600 s, undock. 15 rows. No recording of ours has the
+# shape. The preset (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the product's own writers and
+# stands both in the save, pids 2710512000 (Station M) and 2710513000 (the base).
+#
+# THE DRIVE: the player sits on Station M, so the undock and the dock are measured. The loop is switched on at a fixed time
+# between two chances to leave, 3146.99 s apart, so how long the load took does not matter. "Warp to..." and
+# time warp only: `TimeJump` carries the player's station along its orbit (LP-13's first flight).
+#
+# THE NUMBERS come from flying these steps with no game (`ReplayLaneSpecTests` prints them when they move): launches
+# 116484.95 and 129072.91; the ship lands at +1436.9, docks at the base at +1468.9, leaves it at +2069.0, lifts off at
+# +2082.9, docks at Station M at +11807.3 and leaves it at +12407.4. Every stop is missed by under 0.1 m, the drawn ship
+# has no step, and it stays beside Station M for the minute after each undock.
+#
+# THE BURNS are passed at 10x: at 1000x a burn is one frame, which reads as a `line-blink` (FFL-41's first flight).
+#
+# THE BASE HAS NO `dock reached` LINE: that line and `ghostToStation` belong to a stop the loop aims at, and a base is met
+# where it was recorded because the ground is. So the dock there is proven by the plan, by the far watch that goes with the
+# ship onto it, and by the dock at Station M afterwards, which stands on the same launch time.
+#
+# TWO FAR WATCHES A LAUNCH, not one over the stay: at the undock the camera stays with the base (the ship leaves under a
+# new launch id and the base keeps the docked pair's), so the second starts on the ship 3 s after its lift-off.
+#
+# WHAT IT PROVES:
+#   1. The launch is planned from station to station by the ground, off and back to the one real station, with the base met
+#      on the ground.
+#   2. On both launches the ship leaves the real Station M beside the player: at launch 0 at 1x with the map open and no
+#      `icon-teleport`, `line-blink` or `loop-seam-teleport` (allowedAnomalies is empty), at launch 1 in the flight view,
+#      within 100 m of the station on `[GhostNearVessel]`.
+#   3. On both launches a far watch goes with it over the landing and the dock at the base onto the docked pair, and
+#      another with its climb away from there, from recording to recording, with no camera jump. A ship drawn off its place
+#      there is such a jump.
+#   4. On both launches it docks at the same real Station M, under 100 m, and on launch 0 leaves it again.
+# A RED MEANS: at a change of recording by the base, the ship is not drawn through its dock; at `dock reached`, the launch
+# meets the base and not the station on the way back; at `leaving a station`, the ship is not beside its station.
+#
+# FIRST-FLIGHT WATCH ITEMS:
+#   - The far watch flies within 2 km of the base. The preset stands it at the height of the flight, not of the Mun's ground,
+#     and no lane has loaded a made-up base. The far watch keeps every vessel packed (docs/dev/design-far-watch.md,
+#     `HoldVesselUnpack`), so it should stand still; if it falls or blows up, launch 1 has no base, and the far watch has to
+#     stop before the landing.
+#   - The change of recording at the dock at the base goes `via=branch`; FFL-41 flew only those of one vessel.
+#   - The station is loaded, so the plan reads its orbit as it is then and a launch may move by about a second.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-41 lands between two stations and docks at no base; FFL-16 docks at a base and does not come back.
+#   2 explicit-UT waits only.                  3 dwells at 1x: 29 s and 21 s round the undocks, 52 s to each dock, 17 s
+#     round the second undock. The landing, the dock at the base, the climb and the burns at 10x.
+#   4 the rest of 25,000 game s at 100x (the stays) and 1000x. 5 no burn.
+#   6 fail fast: retry "none", deterministic.  7 windows: exact recording count.
+#   8 tier operator; expected wall about 480 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-mun-station-mun-base-and-back) from a station round the Mun to a base on the ground below it and back to the same station, looped: on two launches running it leaves the live station, docks at the base and docks at the live station again while the player watches from it."
+instanceProfile = "stock-minimal"
+tags = ["FFL-43", "forged-flight", "player-loop", "loop-playback", "surface-base", "landing", "low-orbit", "station", "docking", "far-watch", "mun", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-mun-station-mun-base-and-back"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "114500", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionConfig", args = { tree = "003b233ad82b0aa129eed3b76f57e130", loop = "true" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl43-on" }, expect = "OK" },
+  # "Warp to...": launch 0. The ship leaves Station M at 1x, on the map.
+  { cmd = "StartLoopPlayback", args = { tree = "003b233ad82b0aa129eed3b76f57e130" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+14}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl43-off0" }, expect = "OK" },
+  # Launch 0: the burn off its orbit (+50 to +70), at 10x.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Launch 0: beside the ship from before its last burn (+1378.9) over the landing (+1436.9) and the dock at the base
+  # (+1468.9), then from its lift-off (+2082.9) over the burn into the low orbit (+2182.6 to +2232.5).
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1330}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "003b233ad82b0aa129eed3b76f57e130", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1485}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl43-at-base0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2086}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "003b233ad82b0aa129eed3b76f57e130", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2245}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl43-climbed0" }, expect = "OK" },
+  # Launch 0: the burn out of the low orbit (+9977.4 to +9997.5), at 10x.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9960}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10010}", maxRate = "10" }, expect = "OK", budget = 120 },
+  # Launch 0: the last 45 s to Station M, the dock (+11807.3), and the undock (+12407.4).
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+11760}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+11812}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl43-docked0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+12400}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+12417}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl43-left0" }, expect = "OK" },
+  # "Warp to...": launch 1. The ship leaves Station M at 1x, in the flight view, its distance measured each frame.
+  { cmd = "StartLoopPlayback", args = { tree = "003b233ad82b0aa129eed3b76f57e130" }, label = "s1", expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl43-off1" }, expect = "OK" },
+  # Launch 1: the burn off its orbit (+50 to +70), at 10x.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+80}", maxRate = "10" }, expect = "OK", budget = 120 },
+  # Launch 1: beside the ship over the landing and the dock at the base, then from its lift-off into the low orbit.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1330}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "003b233ad82b0aa129eed3b76f57e130", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1485}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl43-at-base1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2086}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", tree = "003b233ad82b0aa129eed3b76f57e130", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2245}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl43-climbed1" }, expect = "OK" },
+  # Launch 1: the burn out of the low orbit, at 10x.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+9960}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+10010}", maxRate = "10" }, expect = "OK", budget = 120 },
+  # Launch 1: the last 45 s to Station M and the dock (+11807.3).
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+11760}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+11812}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl43-docked1" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["mun", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 15, max = 15 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=003b233ad82b0aa129eed3b76f57e130 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  # THE PLAN: off Station M over the recorded ground and back to it, by the real station, with the base on the ground.
+  "Station of a loop: mission='[^']*' station=2710512000 [^\\r\\n]*inPlace=true [^\\r\\n]*-> the loop flies to the real one",
+  "ExtractConstraints: tree=003b233ad82b0aa129eed3b76f57e130 met on the ground, no constraint: pid=2710513000",
+  "Launch plan: mission='[^']*' method=ground-between-stations refused=\\[",
+  "MissionLoopUnit: mission='[^']*' tree=003b233ad82b0aa129eed3b76f57e130 turns with Mun: \\[leaves its station every=3146\\.[0-9]{2}s and comes back to it, every=3146\\.[0-9]{2}s [^\\r\\n]*firstLaunch=11648[3-7]\\.[0-9]{2} [^\\r\\n]*from station to station by the ground",
+  "MissionLoopUnit: mission='[^']*' tree=003b233ad82b0aa129eed3b76f57e130 station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=112557\\.36 ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "Map orbit reseed forced by a head at the start of its next conic: ",
+  # LAUNCH 0: off the station, the landing and the dock at the base on the watched ship, the climb from there, the dock at
+  # the same station and the undock there.
+  "(?s)MISSIONMARK label=ffl43-on (?:(?!MISSIONMARK label=ffl43-off0 ).)*?\\[StationApproach\\] leaving a station: rec=98a5868d ut=1007[56][0-9]\\.[0-9]{2} [^\\r\\n]* gap=[0-9]{1,2}\\.[0-9]m: handing over to its own path",
+  "(?s)MISSIONMARK label=ffl43-off0 (?:(?!MISSIONMARK label=ffl43-at-base0 ).)*?member #10->#11 at loopUT=1021(?:8[6-9]|9[0-9])\\.(?:(?!MISSIONMARK label=ffl43-at-base0 ).)*?member #11->#4 at loopUT=1022[12][0-9]\\.[0-9]{2} via=branch",
+  "(?s)MISSIONMARK label=ffl43-at-base0 (?:(?!MISSIONMARK label=ffl43-climbed0 ).)*?member #12->#13 at loopUT=1029(?:3[2-9]|4[0-9])\\.(?:(?!MISSIONMARK label=ffl43-climbed0 ).)*?member #13->#14 at loopUT=10(?:298[2-9]|299[0-9])\\.",
+  "(?s)MISSIONMARK label=ffl43-climbed0 (?:(?!MISSIONMARK label=ffl43-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=112557\\.36 [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl43-docked0 (?:(?!MISSIONMARK label=ffl43-left0 ).)*?\\[StationApproach\\] docked hold end: member=#14 \"[^\"\\r\\n]*\" cycle=0 from=112557\\.36 to=113157\\.36 [^\\r\\n]* station pid=2710512000 ",
+  "(?s)MISSIONMARK label=ffl43-docked0 (?:(?!MISSIONMARK label=ffl43-left0 ).)*?\\[StationApproach\\] leaving a station: rec=bad6a887 ut=1131[56][0-9]\\.[0-9]{2} [^\\r\\n]* gap=[0-9]{1,2}\\.[0-9]m: handing over to its own path",
+  # LAUNCH 1: the same, and at its undock the ship is measured beside the station.
+  "(?s)MISSIONMARK label=ffl43-left0 (?:(?!MISSIONMARK label=ffl43-off1 ).)*?\\[StationApproach\\] leaving a station: rec=98a5868d ut=1007[56][0-9]\\.[0-9]{2} [^\\r\\n]* gap=[0-9]{1,2}\\.[0-9]m: handing over to its own path",
+  "(?s)MISSIONMARK label=ffl43-left0 (?:(?!MISSIONMARK label=ffl43-off1 ).)*?\\[GhostNearVessel\\] sample ghostRec=98a5868d321d2c346146aefad92f551c vesselPid=2710512000 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.",
+  "(?s)MISSIONMARK label=ffl43-off1 (?:(?!MISSIONMARK label=ffl43-at-base1 ).)*?member #10->#11 at loopUT=1021(?:8[6-9]|9[0-9])\\.(?:(?!MISSIONMARK label=ffl43-at-base1 ).)*?member #11->#4 at loopUT=1022[12][0-9]\\.[0-9]{2} via=branch",
+  "(?s)MISSIONMARK label=ffl43-at-base1 (?:(?!MISSIONMARK label=ffl43-climbed1 ).)*?member #12->#13 at loopUT=1029(?:3[2-9]|4[0-9])\\.(?:(?!MISSIONMARK label=ffl43-climbed1 ).)*?member #13->#14 at loopUT=10(?:298[2-9]|299[0-9])\\.",
+  "(?s)MISSIONMARK label=ffl43-climbed1 (?:(?!MISSIONMARK label=ffl43-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=112557\\.36 [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "is not timed from station to station by the ground",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+  "no coast reaches it",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

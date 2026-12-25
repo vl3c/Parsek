@@ -469,6 +469,7 @@ RouteTrimWindowUI                       core
 RouteWindowBasisPresentation            cut 4
 RowContext                              core
 RowDeriveContext                        core
+SameStationLaunch                       cut 1
 SaveFileLoadIntent                      cut 3
 SaveFormat                              core
 SaveFormatInfo                          core
@@ -524,6 +525,7 @@ StationOrbitMatch                       cut 1
 StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
+StationUndock                           cut 1
 StationsAsFlown                         core
 StatusCell                              cut 2
 StayCuts                                cut 1

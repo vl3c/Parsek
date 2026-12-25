@@ -26,8 +26,9 @@ namespace Parsek
         /// keeps the timing it has. Where the first two stations do not line up at least every
         /// <see cref="LoopLongestWaitSeconds"/>, each launch is the closest one of that time
         /// (<see cref="StationLadderInput.LoopTakesClosest"/>). That is read from the stations' laps and
-        /// tolerances, not from where they stand, so it stays what it is from launch to launch. A launch whose later
-        /// station no wait brings into place flies on to it as recorded.
+        /// tolerances, not from where they stand, so it stays what it is from launch to launch. With a
+        /// later station, each launch is the one of that time that meets it too and is over soonest; only when there is
+        /// none does the ship fly on to it as recorded.
         /// Pure apart from one Verbose line.
         /// </summary>
         internal static MissionRelaunchSchedule TryBuildLoopSchedule(

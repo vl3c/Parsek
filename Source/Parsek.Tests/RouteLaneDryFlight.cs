@@ -153,6 +153,13 @@ namespace Parsek.Tests
                 + "m recorded=" + dock.Event.StationDistance.ToString("F2", IC) + "m ",
                 "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
 
+        /// <summary>What <c>GhostPlaybackEngine.LogDockedHold</c> writes when the ship leaves the station it was held on.</summary>
+        internal static string HoldEndLine(LoopRules.AuditRow leave, LoopStationApproachPlan held)
+            => TypedLine("Ghost/GhostPlaybackEngine.StationDockedHold.cs", "StationApproach", "docked hold end: member=#" + held.CarrierIndex.ToString(IC)
+                + " \"ship\" cycle=" + leave.Launch.ToString(IC) + " from=" + held.DockUT.ToString("F2", IC) + " to=" + held.DockedHoldEndUT.ToString("F2", IC)
+                + " loopUT=" + leave.Event.UT.ToString("F2", IC) + " station pid=" + held.StationPid.ToString(IC) + " offset=0m next=#" + held.DockedHoldNextIndex.ToString(IC),
+                "docked hold ", ": member=#", " cycle=", " from=", " to=", " loopUT=", " station pid=", " offset=", " next=#");
+
         private void OnCargoMoved(uint pid, string resource, double amount, double before)
         {
             if (resource != Env.Resource)

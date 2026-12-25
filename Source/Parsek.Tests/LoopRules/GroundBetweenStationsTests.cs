@@ -87,7 +87,7 @@ namespace Parsek.Tests.LoopRules
         // catches: a launch that leaves Station A, lands or docks with Station B off its place, one that jumps on the
         // way, one that waits two laps of Station A or longer in orbit, and launches with laps of Station A between them.
         // A stretched orbit passes the recorded place a little higher or lower: the ship stands beside it by that much
-        // at the undock (todo LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP). A loop's landing after B waits as any landing
+        // at the undock (todo STATION-GROUND-STATION). A loop's landing after B waits as any landing
         // after a station does, whole laps to within 2% of the orbit (LandingAfterLaps).
         [Theory]
         [InlineData("level", false, 5.0)]

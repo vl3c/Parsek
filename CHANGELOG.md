@@ -343,7 +343,10 @@ Not released yet.
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or from another station. (LOOPS-FOLLOW-STATIONS)
-- **Loops and routes from one station by the ground to another now land and dock without jumps.**
+- **Loops and routes from a station by the ground to another, or back to the same one,** now land
+  and dock without jumps. (STATION-GROUND-STATION)
+- **A looped ship that calls at several stations docks with every one of them on each flight,** and
+  leaves the second without a jump. (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
