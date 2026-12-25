@@ -302,6 +302,43 @@ namespace Parsek.Tests.LoopRules
             Assert.True(checkedAt > 100 && onARest >= leastOnARest, checkedAt + " places, " + onARest + " on the rest of a coast");
         }
 
+        /// <summary>A coast that is flown longer or shorter is one orbit read on two clocks, and the map joins equal orbits
+        /// before it draws them: joined, the ship is drawn where it would be without the change. FFL-66's first flight:
+        /// 186 km behind at the Mun's edge.</summary>
+        [Theory]
+        [InlineData("kerbin-ground-station-mun-station")]
+        [InlineData("mun-station-kerbin-station")]
+        [InlineData("kerbin-station-mun-station")]
+        public void ACoastFlownLongerOrShorter_IsDrawnOnTheMapWhereTheShipIs(string name)
+        {
+            LoopFlight l = Play(name, false);
+            MoonTurn moon = Meeting(l).Moon;
+            int stretched = 0;
+            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 8))
+            {
+                Assert.True(l.Unit.Launches.TryGetAimedLaunch(launch.Cycle, out _, out MoonLaunch flown));
+                foreach (int m in l.Unit.MemberIndices)
+                {
+                    Recording rec = l.Committed[m];
+                    if (!moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, flown, out List<OrbitSegment> aimed, out _))
+                        continue;
+                    List<OrbitSegment> joined = TrajectoryMath.CoalesceSameOrbitFragments(aimed);
+                    foreach (OrbitSegment piece in aimed.Where(p => p.isAimedCoast))
+                    {
+                        double ut = 0.5 * (piece.startUT + piece.endUT);
+                        double off = (Place(piece, ut) - Place(TrajectoryMath.FindOrbitSegment(joined, ut).Value, ut)).magnitude;
+                        Assert.True(off < 1.0, string.Format(IC, "launch {0} '{1}' at {2:F1}: drawn {3:F0} m off", launch.Cycle, rec.VesselName, ut, off));
+                    }
+                    stretched += aimed.Count(p => p.isAimedCoast) - aimed.Where(p => p.isAimedCoast).Select(p => p.semiMajorAxis).Distinct().Count();
+                }
+            }
+            Assert.True(stretched > 0, "no coast in two pieces");
+        }
+
+        private Vector3d Place(OrbitSegment s, double ut)
+            => new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode, s.argumentOfPeriapsis,
+                s.meanAnomalyAtEpoch, s.epoch, world[s.bodyName]).getRelativePositionAtUT(ut);
+
         // ------------------------------------------------------------------ what is left behind
 
         // A second ship let go in the low orbit, which stays on it.
@@ -472,6 +509,11 @@ namespace Parsek.Tests.LoopRules
             Refuses("starts-at-a-station", (ref LaunchPlanRequest r) => r.OriginLock.Match.Class = StationOrbitClass.Moved);
             LoopFlight.ResetProduct();
             taken = Of(() => ForgedFlights.Play(world, "kerbin-ground-station-mun-station", true));
+            Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
+            // From the ground to two stations round the planet, one after the other, and on to the moon.
+            LoopFlight.ResetProduct();
+            taken = Of(() => ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.1, -74.6, 60.0),
+                Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 300e3), Stop.Station("M", "Mun", 50e3)), true));
             Refuses("not-a-planet-and-its-moon", (ref LaunchPlanRequest r) => { });
         }
 

@@ -68,20 +68,24 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a flight that starts at a station can be timed by every station it docks with, though more than
-        /// they have to be in place: between a planet's station and one round its moon, or from the first to the moon
-        /// and back to it (<see cref="ReadMoonMeeting"/>), and by the ground of one body between two of its
-        /// stations, as a loop, or back to the first (<see cref="ReadGroundBetweenStations"/>). <paramref name="read"/> has everything but the start station.
+        /// True when a flight that starts at a station, or docks with two, can be timed by every station it docks with,
+        /// though more than they have to be in place: between a planet's station and one round its moon, or from the first
+        /// to the moon and back to it (<see cref="ReadMoonMeeting"/>), and from a start station by the ground of one body
+        /// between two of its stations, as a loop, or back to the first (<see cref="ReadGroundBetweenStations"/>).
+        /// <paramref name="read"/> has everything but the start station.
         /// </summary>
         private static bool MeetsBothStations(
             LaunchPlanRequest read, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows)
         {
-            if (read.Settings.FollowsEarlierRules || !read.Trip.StartFocus.IsSet)
+            bool startsAtStation = read.Trip.StartFocus.IsSet;
+            if (read.Settings.FollowsEarlierRules || (!startsAtStation && !FocusAfterTheFirst(read).IsSet))
                 return false;
-            read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
-            read.OriginRead = true;
+            if (startsAtStation)
+                read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
+            read.OriginRead = startsAtStation;
             return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _) != null)
-                || ((read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip)) && ReadGroundBetweenStations(read, out _, out _) != null);
+                || (startsAtStation && (read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip))
+                    && ReadGroundBetweenStations(read, out _, out _) != null);
         }
 
         /// <summary>
