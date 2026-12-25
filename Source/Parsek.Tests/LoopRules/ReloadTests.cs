@@ -54,6 +54,16 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-mun-base-and-back", true)]
         [InlineData("mun-station-mun-base-and-back", true)]
         [InlineData("mun-ground-minmus-orbit", false)]
+        [InlineData("laythe-vall-tylo", false)]
+        [InlineData("mun-station-minmus-station", true)]
+        [InlineData("minmus-station-mun-base", true)]
+        [InlineData("laythe-base-vall-station", true)]
+        [InlineData("mun-minmus-stations-and-home", true)]
+        [InlineData("mun-station-minmus-station", false)]
+        [InlineData("minmus-station-mun-base", false)]
+        [InlineData("laythe-base-vall-station", false)]
+        [InlineData("mun-minmus-stations-and-home", false)]
+        [InlineData("kerbin-mun-minmus-landings-and-home", false)]
         [InlineData("kerbin-duna-landing", false)]
         [InlineData("kerbin-ground-duna-station", true)]
         [InlineData("mun-ground-duna-orbit", false)]
@@ -75,6 +85,10 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(LaunchTable.Kind(before.Unit) + " due " + Said(due) + ", after the load " + LaunchTable.Kind(after.Unit) + " " + Said(now));
             Assert.Equal(Ahead, now.Count);
             Assert.True(due.Zip(now, (a, b) => Math.Abs(a.UT - b.UT)).Max() < 1.0, "launches due in " + Said(due) + " s, after the load in " + Said(now));
+
+            // catches: a loop that starts over after every load, so the ship under way is gone.
+            if (!route)
+                Assert.InRange(Math.Abs(LaunchTable.First(after.Unit, 3)[2].UT - third.UT), 0.0, 1.0);
 
             foreach (RuleBreak b in Situations.Judge(after, RuleAudit.Run(after, Ahead, saved)))
             {

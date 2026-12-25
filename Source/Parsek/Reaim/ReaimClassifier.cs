@@ -101,7 +101,7 @@ namespace Parsek.Reaim
         // false => today's look (the arrival hold alone, on the recorded spot).
         public bool LandingTurnEligible;
 
-        // The moon of the target the flight ends at (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
+        // The moon of the target the flight ends at, the last one of several (OrbitArrivalTurn.DecideMoonArrival): its orbits turn with
         // the target's, and the clock waits by the moon's own way round instead of the target's day. Set only
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
@@ -131,28 +131,28 @@ namespace Parsek.Reaim
         /// ground.</summary>
         internal bool ArrivesOffTheGround => ArrivalMoon != null || ArrivalStationPid != 0;
 
-        // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
-        // leads to.
+        // The ships' last coasts are aimed at that moon, or at all of several, again in every window; null for a
+        // moon a turn alone leads to.
         internal IMoonAim MoonAim;
 
         /// <summary>The flight docks with that station first and goes on to the moon from there: the clock waits a second
         /// time, with the ship docked, until the moon is in place (<c>OrbitWaitArrivalAim.TryReadDocked</c>).</summary>
         internal bool WaitsDockedForItsMoon => MoonAim != null && ArrivalStationPid != 0;
 
+        /// <summary>That aim in loop window <paramref name="window"/>; null without one.</summary>
+        internal IMoonWindowAim MoonAimIn(long window) => MoonAim?.InWindow(LandingHold.ArrivalShiftSeconds(window));
+
         /// <summary>The bodies whose orbits window <paramref name="window"/>, whose arrival is turned by
         /// <paramref name="psiDeg"/>, turns.</summary>
         internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)
-            => new TurnedBodies(TargetBody, ArrivalMoon,
-                MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(LandingHold.ArrivalShiftSeconds(window), psiDeg),
-                ArrivalOuterMoon) { Axis = ArrivalAxis };
+            => MoonAimIn(window)?.BodiesAt(TargetBody, psiDeg) ?? new TurnedBodies(TargetBody, ArrivalMoon) { Axis = ArrivalAxis };
 
         /// <summary>How much further window <paramref name="window"/>, whose arrival is turned by <paramref name="psiDeg"/>,
-        /// turns the way on from an orbit it waits in, and from when (<see cref="IMoonAim.WayOnExtraDegrees"/>).</summary>
+        /// turns the way on from an orbit it waits in, and from when (<see cref="IMoonWindowAim.WayOnExtraDegrees"/>).</summary>
         internal double WayOnExtraDegreesAt(long window, double psiDeg, out double fromUT)
         {
             fromUT = double.NaN;
-            return MoonAim == null ? 0.0
-                : MoonAim.WayOnExtraDegrees(LandingHold.ArrivalShiftSeconds(window), psiDeg, out fromUT);
+            return MoonAimIn(window)?.WayOnExtraDegrees(psiDeg, out fromUT) ?? 0.0;
         }
 
         /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at

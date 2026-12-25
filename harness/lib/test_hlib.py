@@ -11392,6 +11392,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FFL-21-kerbin-gilly-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-24, NEVER FLOWN), NOT debt; loops a made-up flight from the pad straight down to Gilly, a moon that turns by itself, for three launches: the edges of Kerbin and Eve and the landing place each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: its first flight",
         "FFL-13-kerbin-jool-burn-round-the-sun.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 71c02a380, tag `flown`), NOT debt; todo LOOP-CUT-TRANSFER-NEVER-AIMED: loops a made-up trip to Jool with a stop round the Sun, in five recordings, for three launches, both edges each time and the two cuts round the Sun once; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-17-bop-ground-kerbin-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at b921ea396, tag `flown`), NOT debt; loops a made-up flight from the ground of Bop, whose orbit is stretched and tilted, to Kerbin for three launches, aimed on its way out, all three edges each time (todo LOOP-FROM-A-MOON-NOT-TIMED); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-25-kerbin-mun-minmus-and-home.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 72dbf4c63, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops a made-up flight from the launch pad to the ground of the Mun, the ground of Minmus and home for three launches, all four edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-26-tylo-vall-laythe-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 72dbf4c63, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops a made-up flight from an orbit round Tylo past Vall to the ground of Laythe for three launches, all four edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-56-kerbin-tylo-laythe-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at be33409b8, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops a made-up flight from the pad to an orbit round Tylo and the ground of Laythe for three launches, all five edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-57-mun-station-minmus-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at ec1297a9b, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: a made-up supply route from a station round the Mun to one round Minmus: both edges clean on the first run, the ship at the live Minmus station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the first green flight, then the ordinary promotion call",
+        "LP-14-tylo-bop-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at be33409b8, tag `flown`), NOT debt; todo LOOP-MOON-TOUR-DRIFTS: loops `tylo-bop-recorded` for three launches with both coasts aimed, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-18-gilly-orbit-duna-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at b921ea396, tag `flown`), NOT debt; loops a made-up flight from an orbit round Gilly to Duna for three launches, aimed on its way out, all three edges each time (todo LOOP-FROM-A-MOON-NOT-TIMED); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-27-moho-ground-kerbin-orbit.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-24, tag `flown`), NOT debt; todo LOOP-LAUNCH-FROM-A-SLOW-PLANET: loops a made-up flight from the ground of Moho straight to Kerbin for three launches, each at the hour its ground points it the right way, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-14-opm-tal-kerbin-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 71c02a380, tag `flown`), NOT debt; todo OPM-MOON-OF-A-MOON-NOT-TIMED on modded-planets: loops a made-up flight from the ground of a moon of a moon to Kerbin for three launches, aimed past both moons, all four edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
@@ -11554,6 +11559,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SCN-3-mod-added-after-separation-refly.toml": "tier=operator by PURPOSE, NOT debt: a Re-Fly of a split saved before SCANsat was installed, and its discard, wake SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0217)",
         "PP-51-part-parity-hullcam-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH): the parts of HullcamVDS Continued stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-24 (run 2026-12-24_1303)",
         "PP-52-part-parity-hullcam-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH): the parts of HullcamVDS Continued in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-24 (run 2026-12-24_1305)",
+        "PP-53-part-parity-nertea-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust stowed in every skin beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
+        "PP-54-part-parity-nertea-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust in every orbit state case beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
+        "PP-55-part-parity-nertea-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-nertea (todo NERTEA-PARTS-2): the visual effects (plumes, puffs, glow, lamp light) of the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
+        "PP-56-part-parity-nertea-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-14's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust photographed live through their motion beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
         "PP-48-part-parity-kas-ir-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-47-part-parity-kas-ir-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalRobotics and KasLinks in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air, real against ghost from the b1-pad-craft pad host over one label, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); flown once INVALID on its dust half, dropped 2026-12-24; owed: a green flight, nothing else",
@@ -22739,6 +22748,57 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
                 built = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='proceduralTankSRB' "
                          "pid=3 kind=Wing copy=#4 ms=12.5 kept=4")
                 self.assertEqual(1, sum(bool(re.search(p, built)) for p in contracts["required"]))
+
+
+class PartParityNerteaLanesShapeTests(unittest.TestCase):
+    """PP-53 to PP-56 (todo NERTEA-PARTS-2): Nertea's engine and tank packs stowed, deployed, at
+    work and in motion, report-only."""
+
+    MODS = "KerbalAtomics,CryoEngines,CryoTanks,FarFutureTechnologies,SpaceDust"
+    LANES = {
+        "PP-53-part-parity-nertea-stowed.toml": ("pp53", {"skins": "all"}, {}, 2, None),
+        "PP-54-part-parity-nertea-states.toml":
+            ("pp54", {"states": "all"}, {}, 2, "state cases: states=all contexts=none install=61 (deployable 3"),
+        "PP-55-part-parity-nertea-fx.toml":
+            ("pp55", {"fx": "all"}, {}, 5, "fx cases: fx=all contexts=none install=140 (plume 90"),
+        "PP-56-part-parity-nertea-motion.toml":
+            ("pp56", {"motion": "all"}, {"motion": "all"}, 2,
+             "motion cases: motion=all contexts=none install=30 (deployable 3"),
+    }
+
+    def test_each_lane_sweeps_the_packs_and_reads_its_own_lines(self):
+        for name, (label, selection, reset, runs, counts) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-nertea", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
+                self.assertEqual(runs, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    args = dict(step["args"])
+                    self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                    self.assertEqual(dict(selection, label=label, op="run", source=self.MODS,
+                                          controls="true"), args)
+                lines = [
+                    "[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s "
+                    "done=true next=78 cases=78 complete=78 crashed=0 setupFaults=0 controls=ok "
+                    "wall=301.4" % (label, label),
+                    "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.4s "
+                    "label=%s done=true next=78" % (label, label)]
+                if counts:
+                    lines.append("[Parsek][INFO][PartParity] " + counts)
+                if name.startswith("PP-54"):
+                    lines.append("BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 "
+                                 "category=NerteaParts scene=FLIGHT")
+                required = spec["expectations"]["logContracts"]["required"]
+                self.assertEqual(len(lines), len(required))
+                for line, pattern in zip(lines, required):
+                    self.assertRegex(line, pattern)
+                self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
 
 
 class PartParityB9AeroLanesShapeTests(unittest.TestCase):

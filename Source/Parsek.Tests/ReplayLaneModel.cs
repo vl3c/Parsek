@@ -25,8 +25,8 @@ namespace Parsek.Tests
         private readonly string dir, temporary;
         private readonly SortedSet<int> seen = new SortedSet<int>();
         internal readonly LoopWorld World;
-        internal readonly GhostPlaybackLogic.LoopUnit Unit;
-        internal readonly GhostPlaybackLogic.LoopUnitSet Units;
+        internal GhostPlaybackLogic.LoopUnit Unit { get; private set; }
+        internal GhostPlaybackLogic.LoopUnitSet Units { get; private set; }
         internal readonly bool Built;
         internal readonly Mission Mission;
         internal readonly RecordingTree Tree;
@@ -69,7 +69,8 @@ namespace Parsek.Tests
             }
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
-                TransitedBodyRotationMode.Loose, false, out Unit);
+                TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit);
+            Unit = unit;
             if (!Built) return;
             GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(
                 new[] { Mission }, trees, Committed, 30.0, World.Bodies, TransitedBodyRotationMode.Loose);
@@ -79,6 +80,16 @@ namespace Parsek.Tests
             if (all.Ships != null && all.Ships.TryGet(Unit.OwnerIndex, out GhostPlaybackLogic.FlightShips ships))
                 for (int ship = 1; ship < ships.Count; ship++)
                     FurtherShips.Add(new ReplayLaneModel(this, ship, ships[ship]));
+        }
+
+        /// <summary>Has the map show this unit, a route's over the same flight, in place of the loop's own.</summary>
+        internal void Show(GhostPlaybackLogic.LoopUnit unit)
+        {
+            Unit = unit;
+            Units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
+                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex));
+            GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
         /// <summary>The further ships of a flight that leaves at every window, each on rows of its own.</summary>
@@ -163,7 +174,8 @@ namespace Parsek.Tests
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
                 return segs;
-            // A row of the launch or the arrival that turns with the transfer's window, read as the map reads it.
+            // A row of the launch or the arrival that turns with the transfer's window, and a later recording of the
+            // ship at the target, read as the map reads them (GhostMapPresence.ResolveEffectiveMapOrbitSegments).
             if (Unit.IsReaim && Unit.ReaimPlan.Value.SubstitutesPieces && Unit.LaterPieceTransferSegments != null
                 && ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
                     Unit.ResolveReaimMemberKey(Unit.LaterPieceTransferRecordingId, Unit.LaterPieceTransferSegments),
@@ -340,7 +352,7 @@ namespace Parsek.Tests
             if (row >= 0 && Committed[row].OrbitSegments?.Count > 0)
             {
                 GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long cycle);
-                // Between two recorded orbits, and along an ellipse that dips below the ground, the map draws
+                // Between two recorded orbits, and along a recorded ellipse that dips below the ground, the map draws
                 // the recorded path instead of an orbit, which the census does not measure (LP-7's first
                 // flight, 2026-12-24_0522).
                 if (!Drawn(Committed[row], cycle).Any(s => s.startUT <= head + 1.0 && head < s.endUT

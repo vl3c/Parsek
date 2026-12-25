@@ -115,17 +115,17 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-and-back").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "duna-ike").Meets(),
             Row(Situations.PlanetToOwnMoon, Route, "duna-ike").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "mun-ground-minmus-orbit").Gap(S7, EdgeJump(0.443)),
+            Row(Situations.MoonToMoon, Loop, "mun-ground-minmus-orbit").Meets(),
             Row(Situations.MoonToMoon, Route, "mun-ground-minmus-orbit").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "minmus-station-mun-station").Gap(S7, Dock(4.96e5), EdgeJump(1), Seen(15)),
-            Row(Situations.MoonToMoon, Route, "minmus-station-mun-station").Gap(S7, EdgeJump(0.996), Rare(110), Jump(1.78e5)),
+            Row(Situations.MoonToMoon, Loop, "minmus-station-mun-station").Meets(),
+            Row(Situations.MoonToMoon, Route, "minmus-station-mun-station").Meets(),
             Row(Situations.MoonToMoon, Loop, "laythe-vall-tylo").Meets(),
             Row(Situations.MoonToMoon, Route, "laythe-vall-tylo").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "tylo-pol").Gap(S7, EdgeJump(0.909)),
+            Row(Situations.MoonToMoon, Loop, "tylo-pol").Meets(),
             Row(Situations.MoonToMoon, Route, "tylo-pol").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "mun-minmus-stations-and-home").Gap(S7, Dock(4.99e5), EdgeJump(41.8), EdgeWait(1.03e5), Seen(15), Jump(1.37e6))
+            Row(Situations.MoonToMoon, Loop, "mun-minmus-stations-and-home").Meets()
                 .Gap(S5Stay, Wait(45000)),
-            Row(Situations.MoonToMoon, Route, "mun-minmus-stations-and-home").Gap(S7, Dock(1.78e5), EdgeJump(0.997), Jump(9.67e5)).Gap(S5Stay, Wait(45000)),
+            Row(Situations.MoonToMoon, Route, "mun-minmus-stations-and-home").Gap(S5Stay, Wait(45000)),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-orbit").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-landing").Meets(),
@@ -234,7 +234,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Route, "kerbin-past-eve-moho").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-eve-duna-airbrake-ike").Gap(S6, EdgeJump(0.114)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-eve-duna-airbrake-ike").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-past-tylo-laythe").Gap(S6, EdgeJump(1.15)).Gap(S5Waits, EdgeWait(2.06e5)).Gap(ArrivalTurn, Seen(10)),
+            Row(Situations.FitsNoRule, Loop, "kerbin-past-tylo-laythe").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-past-tylo-laythe").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-duna-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-duna-and-back").Refused("MissingRouteProof"),
@@ -283,7 +283,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),
         };
 
-        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows);
+        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows);
 
         // Five launches of it are over 20 s of play on a slow machine, so it is held to its row in two halves. Switched on 12 to
         // 20 years later one launch in three takes 23 to 29% longer or shorter on an arc: no path within 20% fits its window.

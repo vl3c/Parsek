@@ -14,6 +14,10 @@ namespace Parsek
     /// </summary>
     internal sealed class MoonBend
     {
+        /// <summary>How far a ship's velocity against the moon may step at the edge of its space, as a share
+        /// of it: about 45 degrees.</summary>
+        internal const double MaxEdgeStep = 0.75;
+
         /// <summary>The ship, and whether it flies to the moon (true) or back from it.</summary>
         public readonly uint Ship;
         public readonly bool Arrives;
@@ -24,6 +28,10 @@ namespace Parsek
 
         /// <summary>As far out as this from the planet a coast may dip lower than the recorded one.</summary>
         public double ClearRadius = double.PositiveInfinity;
+
+        /// <summary>The moon it is aimed at, and what a launch may ask of the ship there.</summary>
+        public string Moon;
+        public Limits Limit;
 
         /// <summary>Which part of the flight it is.</summary>
         public MoonLeg Leg;
@@ -60,6 +68,24 @@ namespace Parsek
             public double EdgeStep;
             /// <summary>How much longer than recorded the coast takes.</summary>
             public double ExtraSeconds;
+        }
+
+        /// <summary>What a launch may cost a ship: its burn on the way (m/s), and its step at the moon's edge as
+        /// a share of its speed there.</summary>
+        internal readonly struct Limits
+        {
+            public readonly double BurnMetersPerSecond;
+            public readonly double EdgeStep;
+
+            internal Limits(double burnMetersPerSecond, double edgeStep = MaxEdgeStep)
+            {
+                BurnMetersPerSecond = burnMetersPerSecond;
+                EdgeStep = edgeStep;
+            }
+
+            /// <summary>Whether a launch may fly this coast. Pure.</summary>
+            internal bool Allow(in Aim aim)
+                => aim.BurnMetersPerSecond <= BurnMetersPerSecond && aim.EdgeStep <= EdgeStep;
         }
 
         // The orbit after the changed clock begins this much past it, so that a ship that stands there while the
@@ -115,10 +141,13 @@ namespace Parsek
             return IsFinite(aim.BurnMetersPerSecond) && IsFinite(aim.EdgeStep);
         }
 
-        /// <summary>The coast as an orbit segment of the recorded path (stored element frame).</summary>
+        /// <summary>The coast as an orbit segment of the recorded path (stored element frame). Its epoch is the middle
+        /// of the coast, which no neighbour has: the rest of the recorded coast keeps the epoch of the edge, and the
+        /// map check tells which of two orbits is drawn by the epoch (<c>MapRenderProbe</c>, its prior-seed frame).</summary>
         internal bool TryWriteSegment(in Aim aim, string planetName, out OrbitSegment segment)
             => TryWriteSegment(aim, planetName, 0.0, StartUT, EndUT, out segment);
 
+        // `aheadSeconds`: how much further along the coast the ship is than at a recorded instant.
         private bool TryWriteSegment(
             in Aim aim, string planetName, double aheadSeconds, double startUT, double endUT, out OrbitSegment segment)
         {
@@ -126,7 +155,12 @@ namespace Parsek
             if (!(endUT > startUT) || !TwoBodyOrbit.TryCreate(
                     aim.Position, aim.Velocity, gravParameter, StartUT - aheadSeconds, out TwoBodyOrbit orbit))
                 return false;
+            double middleUT = 0.5 * (startUT + endUT);
+            orbit.GetStateAtUT(middleUT, out Vector3d position, out Vector3d velocity);
+            if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, middleUT, out orbit))
+                return false;
             segment = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, planetName, startUT, endUT);
+            segment.isAimedCoast = true;
             return true;
         }
 
@@ -156,6 +190,16 @@ namespace Parsek
         private double LowPoint(Vector3d position, Vector3d velocity)
             => TwoBodyOrbit.TryCreate(position, velocity, gravParameter, 0.0, out TwoBodyOrbit orbit)
                 ? orbit.SemiMajorAxis * (1.0 - orbit.Eccentricity) : 0.0;
+
+        /// <summary>Everything but the moon that the answers of <see cref="TryAim"/> and their price are worked out
+        /// from. Pure.</summary>
+        internal double[] Numbers()
+            => new[]
+            {
+                Arrives ? 1.0 : 0.0, CrossingUT, JointUT, ClearRadius, Limit.BurnMetersPerSecond, Limit.EdgeStep, gravParameter,
+                jointPosition.x, jointPosition.y, jointPosition.z, jointVelocity.x, jointVelocity.y, jointVelocity.z,
+                edgePosition.x, edgePosition.y, edgePosition.z, edgeVelocity.x, edgeVelocity.y, edgeVelocity.z,
+            };
 
         /// <summary>Turns a vector about the planet's axis (z of the stored element frame).</summary>
         internal static Vector3d Turn(Vector3d v, double radians)

@@ -243,8 +243,9 @@ namespace Parsek
                     || !(seconds < moon.LapSeconds))
                     continue;
                 double farDeg = pathDeg + furtherDeg;
-                bool inReach = moon.Meets(arrivalShiftSeconds, farDeg);
-                if ((!inReach && (found.Found || !moon.Reaches(arrivalShiftSeconds, farDeg)))
+                IMoonWindowAim atMoon = moon.InWindow(arrivalShiftSeconds);
+                bool inReach = atMoon.Meets(farDeg);
+                if ((!inReach && (found.Found || !atMoon.Reaches(farDeg)))
                     || !orbit.TryMake(seconds, furtherDeg * Degree, out LadderCircling circling))
                     continue;
                 OrbitSegment circle = circling.Orbit;
@@ -299,37 +300,63 @@ namespace Parsek
 
         internal double PathDegrees(double clockDeg) => moon.PathDegrees(clockDeg);
 
-        // Whatever the window's own turn is, no other one does better: the wait is found from it.
-        public bool Meets(double arrivalShiftSeconds, double pathDeg) => For(arrivalShiftSeconds, pathDeg).InReach;
+        public IMoonWindowAim InWindow(double arrivalShiftSeconds) => new Window(this, arrivalShiftSeconds);
 
-        public bool Reaches(double arrivalShiftSeconds, double pathDeg) => For(arrivalShiftSeconds, pathDeg).Found;
-
-        public double WayOnExtraDegrees(double arrivalShiftSeconds, double pathDeg, out double fromUT)
+        // One window; what it found out is kept by the owner (For).
+        private sealed class Window : IMoonWindowAim
         {
-            fromUT = FarSideUT;
-            return pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).FurtherDeg;
+            private readonly OrbitWaitArrivalAim owner;
+            private readonly double shift;
+
+            internal Window(OrbitWaitArrivalAim owner, double arrivalShiftSeconds)
+            {
+                this.owner = owner;
+                shift = arrivalShiftSeconds;
+            }
+
+            public IReadOnlyList<double> OnlyTurns => null;
+
+            // Whatever the window's own turn is, no other one does better: the wait is found from it.
+            public bool Meets(double pathDeg) => owner.For(shift, pathDeg).InReach;
+
+            public bool Reaches(double pathDeg) => owner.For(shift, pathDeg).Found;
+
+            public double WayOnExtraDegrees(double pathDeg, out double fromUT)
+            {
+                fromUT = owner.FarSideUT;
+                return pathDeg == 0.0 ? 0.0 : owner.For(shift, pathDeg).FurtherDeg;
+            }
+
+            public TurnedBodies BodiesAt(string planet, double pathDeg)
+            {
+                double further = WayOnExtraDegrees(pathDeg, out _);
+                return new TurnedBodies(planet, owner.moon.MoonName,
+                    Math.IEEERemainder(further + owner.moon.MoonExtraDegrees(pathDeg + further), 360.0));
+            }
+
+            public List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg)
+                => owner.PutInto(turned, recordingId, shift, pathDeg);
+
+            public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
+                => owner.TrajectoryOf(recorded, shift, pathDeg);
+
+            public string Describe(double pathDeg) => owner.Describe(shift, pathDeg);
         }
 
-        public double MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg)
-        {
-            double further = WayOnExtraDegrees(arrivalShiftSeconds, pathDeg, out _);
-            return Math.IEEERemainder(further + moon.MoonExtraDegrees(pathDeg + further), 360.0);
-        }
-
-        public List<OrbitSegment> PutInto(
+        private List<OrbitSegment> PutInto(
             List<OrbitSegment> turned, string recordingId, double arrivalShiftSeconds, double pathDeg)
         {
             Answer a = turned == null || pathDeg == 0.0 ? null : For(arrivalShiftSeconds, pathDeg);
             if (a == null || !a.Found)
-                return moon.PutInto(turned, recordingId, arrivalShiftSeconds, pathDeg);
+                return moon.InWindow(arrivalShiftSeconds).PutInto(turned, recordingId, pathDeg);
             if (Circles(turned))
                 turned = AimedCoast.Replace(turned,
                     a.Circle.ConvertAll(c => ReaimSegmentAssembler.RotateLanForParkRephase(c, pathDeg)),
                     double.NegativeInfinity, double.PositiveInfinity);
-            return moon.PutInto(
+            return moon.InWindow(arrivalShiftSeconds).PutInto(
                 OrbitArrivalTurn.TurnPieceSurface(
                     turned, null, null, planet.BodyName, a.FurtherDeg, 0.0, fromUT: FarSideUT).Segments,
-                recordingId, arrivalShiftSeconds, pathDeg + a.FurtherDeg);
+                recordingId, pathDeg + a.FurtherDeg);
         }
 
         // Whether the ship is on these orbits when the clock stands: a later one starts with the wait behind it.
@@ -342,16 +369,16 @@ namespace Parsek
         private double StandUT => LeaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
         private double FarSideUT => LeaveUT - TrajectoryMath.EdgeHoleSeconds;
 
-        public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double arrivalShiftSeconds, double pathDeg)
+        private IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double arrivalShiftSeconds, double pathDeg)
         {
             Answer a = recorded?.RecordingId == null || pathDeg == 0.0 ? null : For(arrivalShiftSeconds, pathDeg);
             if (a == null || !a.Found)
-                return moon.TrajectoryOf(recorded, arrivalShiftSeconds, pathDeg);
+                return moon.InWindow(arrivalShiftSeconds).TrajectoryOf(recorded, pathDeg);
             if (!a.Surfaces.TryGetValue(recorded.RecordingId, out Surface surface))
                 a.Surfaces[recorded.RecordingId] = surface = new Surface();
             if (!ReferenceEquals(surface.Recorded, recorded))
             {
-                IPlaybackTrajectory far = moon.TrajectoryOf(recorded, arrivalShiftSeconds, pathDeg + a.FurtherDeg);
+                IPlaybackTrajectory far = moon.InWindow(arrivalShiftSeconds).TrajectoryOf(recorded, pathDeg + a.FurtherDeg);
                 IReadOnlyList<OrbitSegment> own = far.OrbitSegments;
                 List<TrackSection> sections = far.TrackSections;
                 List<TrajectoryPoint> points = far.Points;
@@ -376,14 +403,14 @@ namespace Parsek
 
         public IEnumerable<double> TellsApart => moon.TellsApart.Concat(new[] { LeaveUT, orbit.Rate, waitAtTheEdge == null ? 0.0 : 1.0, StayOrbit.HasValue ? 1.0 : 0.0 });
 
-        public string Describe(double arrivalShiftSeconds, double pathDeg)
+        private string Describe(double arrivalShiftSeconds, double pathDeg)
         {
             var ic = CultureInfo.InvariantCulture;
             Answer a = For(arrivalShiftSeconds, pathDeg);
-            return !a.Found ? "no wait in the orbit leads to the moon, " + moon.Describe(arrivalShiftSeconds, pathDeg)
+            return !a.Found ? "no wait in the orbit leads to the moon, " + moon.InWindow(arrivalShiftSeconds).Describe(pathDeg)
                 : "waits=" + a.WaitSeconds.ToString("F1", ic) + "s in the orbit left at " + LeaveUT.ToString("F1", ic)
                     + " further=" + a.FurtherDeg.ToString("F3", ic) + " "
-                    + moon.Describe(arrivalShiftSeconds, pathDeg + a.FurtherDeg);
+                    + moon.InWindow(arrivalShiftSeconds).Describe(pathDeg + a.FurtherDeg);
         }
 
         public override string ToString() => moon + " after a wait in the orbit (" + orbit + ")";
