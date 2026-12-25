@@ -1383,6 +1383,8 @@ namespace Parsek
                                 launch.ArrivalHold = turnHold;
                                 if (plan.ArrivalMoon != null || plan.ArrivalStationPid != 0)
                                     launch.ArrivalHold.AmberReason = null;
+                                if (plan.MoonAim is OrbitWaitArrivalAim inOrbit)
+                                    launch.ArrivalHold.HoldAtUT = inOrbit.LeaveUT;
                                 plan.LaterPieces = AddCompanions(
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
                                     launch.ArrivalHold.AlignPeriodSeconds);

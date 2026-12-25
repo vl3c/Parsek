@@ -301,8 +301,20 @@ namespace Parsek
             /// <summary>The recorded instant a ship that is at the target later or earlier than the loop time gets
             /// there at, and the recording that flies to it.</summary>
             internal double AimedArrivalUT => PathClock != null ? ReaimPlan.Value.RecordedArrivalUT : ArrivalHoldAtUT;
-            internal string AimedArrivalMemberId => PathClock != null ? windowPathMemberId : ArrivalTurnSource?.MemberId;
+            internal string AimedArrivalMemberId => PathClock != null ? windowPathMemberId : ArrivalTurnSource?.HeldShipId;
             private readonly string windowPathMemberId;
+
+            /// <summary>The recorded instant the ship leaves the orbit round the target at that it waits in, on a
+            /// unit whose ship is at the target off the loop time too (<see cref="PathClock"/>): the clock stands
+            /// at two instants there. NaN on every other unit; one that has the wait alone names it as
+            /// <see cref="AimedArrivalUT"/>.</summary>
+            internal double OrbitWaitUT
+                => PathClock != null && ArrivalTurnSource != null && ArrivalHoldAtUT > AimedArrivalUT + 1.0
+                    ? ArrivalHoldAtUT : double.NaN;
+
+            /// <summary>The recording that flies on while the clock stands at <paramref name="loopUT"/>.</summary>
+            internal string ShipThatFliesOnAt(double loopUT)
+                => !double.IsNaN(OrbitWaitUT) && loopUT > AimedArrivalUT ? ArrivalTurnSource.HeldShipId : AimedArrivalMemberId;
 
             /// <summary>The run this loop or route was flying when its timing rules changed, finished on the
             /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
