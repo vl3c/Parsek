@@ -4,7 +4,9 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN'S GROUND DOCKS WITH THE REAL STATION ROUND KERBIN AND THEN WITH THE REAL ONE ROUND THE MUN,
 # TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-25, NEVER FLOWN (todo MOON-TURN). Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-25 (todo MOON-TURN). First flight 2026-12-25_1024 red: four docks exact, but on the map the ship was
+# drawn behind by the whole longer coast once its wait was over, 186 and 96 km at the edge of the Mun. Fixed; not flown
+# again yet. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ship leaves when the station round Kerbin passes over the launch
 # site as it did, the arrival is timed to the station round the Mun, and what does not fit is waited out in the round,
@@ -18,19 +20,21 @@ tier = "operator"
 # THE DRIVE: the jumps in time from the pad, where neither station is loaded; each dock loaded on its station.
 #
 # THE NUMBERS come from flying these steps with no game: launches 225580.07 and 266635.09; the dock at Kerbin at +1435.0;
-# the low orbit is held from +4571.2 for 184.1 s and for 1036.9 s; the coast after it takes 1031.1 and 525.7 s longer; the
+# the low orbit is held from +4571.2 for 184.1 s and for 1036.9 s; the coast after it takes 1031.1 and 525.7 s longer,
+# by a wait of the clock that ends at +14859.5 and +15206.9; the
 # edge of the Mun at +33659.0 and +34006.4, the dock there at +39501.4 and +39848.8. Nothing is missed by over 1 m.
 #
 # WHAT IT PROVES, on both launches: 1. The climb ends at the live Kerbin station. 2. The icon goes into the wait and out of
 # it with no step, and crosses the edge of the Mun clean. 3. The same ship docks with the live Mun station. 4. A save and
 # a load in the middle of a launch leave that launch as it was.
 # A RED MEANS: at the first dock, the launch does not stand on a pass of the Kerbin station over the launch site; at the
-# wait or its end, the path is turned by another angle than the wait covers; at the edge, the longer coast; at the last
-# dock alone, the last stretch against the live station.
+# wait or its end, the path is turned by another angle than the wait covers; at the edge, the longer coast's
+# second half on the map; at the last dock alone, the last stretch against the live station.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: FFL-65 counts the cargo; FFL-63 starts at the Kerbin station. 2 explicit-UT waits only.
-#   3 dwells at 1x: 14 s at the launch, 25 s into and 18 s out of a wait, 12 s a stop at the edge, 50 s to a dock.
+#   3 dwells at 1x: 14 s at the launch, 25 s into and 18 s out of a wait, 18 s over the
+#   longer coast's wait, 35 s over the edge, 50 s to a dock.
 #   4 jumps for the rest. 5 no burn. 6 fail fast: retry "none", deterministic. 7 windows: exact recording count.
 #   8 tier operator; expected wall about 700 s (seven loads). 9 flight_efficiency.py owed.
 # =====================================================================================
@@ -79,11 +83,11 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4745}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4763}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl66-left0" }, expect = "OK" },
-  # Launch 0: 60 s before the edge Kerbin to Mun (+33659.0), then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+33599}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+33611}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+33839}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+33851}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the end of the longer coast's wait (+14859.5), then over the edge Kerbin to Mun (+33659.0), both at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+14851}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+14869}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+33640}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+33675}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: up to 300 s before its dock at the Mun (+39501.3) from the pad, then loaded on that station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39201}" }, expect = "OK", budget = 300 },
@@ -126,11 +130,11 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+5598}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+5616}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl66-left1" }, expect = "OK" },
-  # Launch 1: 60 s before the edge Kerbin to Mun (+34006.4), then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+33946}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+33958}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+34186}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+34198}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the end of the longer coast's wait (+15206.9), then over the edge Kerbin to Mun (+34006.4), both at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+15199}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+15217}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+33987}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+34022}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: up to 300 s before its dock at the Mun (+39848.8) from the pad, then loaded on that station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+39549}" }, expect = "OK", budget = 300 },

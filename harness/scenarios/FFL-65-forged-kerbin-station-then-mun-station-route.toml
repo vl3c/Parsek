@@ -3,7 +3,7 @@ id = "FFL-65-forged-kerbin-station-then-mun-station-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM KERBIN'S GROUND THAT STOPS AT A STATION ROUND KERBIN AND THEN AT ONE ROUND THE MUN MEETS BOTH.
-# AUTHORED 2026-12-25, NEVER FLOWN (todo MOON-TURN).
+# AUTHORED 2026-12-25, first flight green the same day (todo MOON-TURN).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ship leaves when the station round Kerbin passes over the launch
 # site as it did, the arrival is timed to the station round the Mun, and what does not fit is waited out in the round,

@@ -369,6 +369,10 @@ the one a launch is late for (`MoonDock.WayOut`), and `NextLeftoverSeconds` says
 Only the ship's own stop on the ground between its station and the moon counts there (`StandsOnGround`): air it brakes in and a stage it drops do not hold the
 station to the ground. A station that passes over the ground less than once in 20 years leaves the flight its old timing.
 
+**A coast flown longer or shorter on the map** (2026-12-25). Such a coast is one orbit read on two clocks: past the wait, or the cut, the ship is that much further along at a recorded instant. The map joins
+equal orbits before it draws them, and drew both halves on the first one's clock, so past the wait the ship stood behind by the whole change (FFL-66: 186 km at the Mun's edge). `MoonBend.TryAddSegments` gives the second
+half its own clock (`OrbitSegment.aimedClockSeconds`, as the tours do), which keeps the halves apart. `ACoastFlownLongerOrShorter_IsDrawnOnTheMapWhereTheShipIs` and the dry flight of FFL-66 hold it.
+
 **Drawing.** `LoopPathTurn.Between(fromUT, before, untilUT, after)` changes the turn where a way goes over, and `PathWait` carries the ship round while the clock stands. A head placed for the time
 after the wait is turned back into one flown at the game's time, so map lines, markers, Tracking Station and flight view ask the same `LoopTurnBack`. An orbit that begins where
 the turn changes takes the later one (`LoopTurnBack.For(OrbitSegment)`): read as the earlier one, the map drew the last coast to a Kerbin station 100 to 290 km off.
