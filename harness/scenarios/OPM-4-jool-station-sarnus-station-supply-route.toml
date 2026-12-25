@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # OUTER PLANETS: A SUPPLY ROUTE FROM A STATION ROUND JOOL TO A STATION ROUND SARNUS LEAVES THE REAL ONE AND DOCKS WITH
 # THE REAL OTHER, TWICE.
-# AUTHORED 2026-12-25, NEVER FLOWN.
+# AUTHORED 2026-12-25, LIVE-PROVEN THE SAME DAY ON ITS FIRST FLIGHT: `2026-12-25_0530` (d01029f77b, 414 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 8 and 9; todo LOOP-STATIONS-OF-TWO-PLANETS): the ship undocks less
 # than one lap of its station from the window, when that station stands where the turned way out begins; it comes to
@@ -45,12 +45,12 @@ tier = "operator"
 #   3 dwells: 70 s at 1x at the undock, 102 s to each dock.
 #   4 351 million game s by three jumps, 1,600 by warp. 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 480 s (OPM-3, with five loads, took 345 s).
-#   9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; measured wall 414 s.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-opm-jool-station-sarnus-station) from a station round Jool to a station round Sarnus, a planet of the Outer Planets Mod, run as a supply route: the ship is seen leaving the real station and docks at the real one round Sarnus on two launches running, 10 LiquidFuel each time, the years between by time jumps."
 instanceProfile = "modded-planets"
-tags = ["OPM-4", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "logistics", "route", "station", "docking", "inter-body", "re-aim", "time-jump", "pending-flight"]
+tags = ["OPM-4", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "logistics", "route", "station", "docking", "inter-body", "re-aim", "time-jump", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
