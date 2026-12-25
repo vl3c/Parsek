@@ -219,7 +219,5 @@ namespace Parsek.Tests.LoopRules
         // What the turn about Minmus's own orbit leaves at its edge, where the ship leaves the moon away from the planet.
         internal const string MinmusEdge = "LOOP-STEP-AT-THE-EDGE-OF-MINMUS";
         internal const string DockedWaits = "SEVERAL-MOON-STATIONS-DOCKED-WAIT";
-        // A probe let go on the way to another planet: its way and the carrier's are not read as one flight, and nothing times it.
-        internal const string LetGoOnTheWay = "LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS";
     }
 }

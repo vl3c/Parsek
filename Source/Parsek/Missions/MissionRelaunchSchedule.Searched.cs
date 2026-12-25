@@ -36,9 +36,15 @@ namespace Parsek
         /// known that there is none. Does none of the work.</summary>
         internal bool IsWorkingOutAfter(double ut) => searched != null && !searched.IsKnownAfter(ut);
 
-        internal MissionRelaunchSchedule(ISearchedLaunches searched, double floorUT, string tag)
+        // The launches read so far: another schedule of the same search may have found more.
+        private int searchedRead;
+        private readonly bool logsWhatOthersFound;
+
+        /// <param name="logsWhatOthersFound">Set for the launches another schedule works out: they are logged here too.</param>
+        internal MissionRelaunchSchedule(ISearchedLaunches searched, double floorUT, string tag, bool logsWhatOthersFound = false)
         {
             this.searched = searched;
+            this.logsWhatOthersFound = logsWhatOthersFound;
             searchedTag = tag;
             this.floorUT = floorUT;
             ut0 = floorUT;
@@ -62,9 +68,14 @@ namespace Parsek
         // The launches up to the first after `ut`, as far as there is time for them now.
         private void WorkOutUntil(double ut)
         {
-            int before = searched.Count;
-            if (double.IsNaN(ut) || double.IsInfinity(ut) || !searched.WorkOut(ut, MayWork))
+            if (double.IsNaN(ut) || double.IsInfinity(ut))
                 return;
+            int before = logsWhatOthersFound ? searchedRead : searched.Count;
+            bool found = searched.WorkOut(ut, MayWork);
+            if (!found && searched.Count == searchedRead)
+                return;
+            if (!found && !logsWhatOthersFound)
+                before = searched.Count;
             var ic = CultureInfo.InvariantCulture;
             for (int i = before; i < searched.Count; i++)
             {
@@ -74,7 +85,7 @@ namespace Parsek
                     $"at={searched.LaunchUTOf(i).ToString("F2", ic)} plays={timing.EffectiveSpanSeconds.ToString("F0", ic)} " +
                     $"clean={(timing.WithinTolerance ? "1" : "0")} {timing.Path}");
             }
-            if (searched.Count == before)
+            if (found && searched.Count == before)
                 ParsekLog.Info("MissionPeriodicity", $"launch worked out: mission={searchedTag} no launch after {before.ToString(ic)}");
             if (searched.Count > 0)
                 FirstLaunchUT = searched.LaunchUTOf(0);
@@ -83,6 +94,7 @@ namespace Parsek
 
         private void MeasureSearchedIntervals()
         {
+            searchedRead = searched.Count;
             double least = double.PositiveInfinity, most = double.NegativeInfinity;
             allLaunchesWithinTolerance = true;
             for (int i = 0; i < searched.Count; i++)

@@ -31,7 +31,7 @@ namespace Parsek
         private const int LapSamples = 24;
         private const int HoldTries = 60;
 
-        /// <summary>What a flight's way out and its way home may do besides being aimed.</summary>
+        /// <summary>What a flight's way out and its way home may do besides being aimed, and may not.</summary>
         internal struct Ways
         {
             /// <summary>The path on the planet's side of the coast does not turn with the moon: the ships leave it, or
@@ -46,6 +46,8 @@ namespace Parsek
             /// <summary>The flight's part at the moon turns with the moon's ground there: before its way home, and
             /// after its way out.</summary>
             public bool HomeFromGround, OutToGround;
+            /// <summary><see cref="MoonBend.GroundRadius"/>, null when it is not known.</summary>
+            public double? GroundRadius;
         }
 
         // The path on the planet's side of such a coast may be turned this much more or less (degrees), when the
@@ -178,7 +180,7 @@ namespace Parsek
                 else if (atMoon < 0 && BurnsBetween(pieces, crossing.Ship, crossing.UT, ship[atPlanet].Segment))
                     reason = "a ship burns on its way through the moon's edge";
                 else
-                    bend = Aimed(crossing, HalfWay(trip, crossing, targets), moon, ship, atPlanet, atMoon, orbits, flown, beside,
+                    bend = Aimed(crossing, HalfWay(trip, crossing, targets), moon, ship, atPlanet, atMoon, pieces, orbits, flown, beside,
                         result.bends, planetGravParameter, clearRadius, double.NaN, ways, out reason);
                 if (bend == null)
                     return null;
@@ -203,7 +205,7 @@ namespace Parsek
                 TryFindEdge(ship, bend.CrossingUT, out int atPlanet, out int atMoon);
                 TryFindTarget(targets, bend.Moon, out Target moon);
                 MoonBend again = bend.JointUT == atUT ? bend : Aimed(
-                    new MoonTrip.Crossing { Ship = bend.Ship, UT = bend.CrossingUT }, double.NaN, moon, ship, atPlanet, atMoon, orbits, flown,
+                    new MoonTrip.Crossing { Ship = bend.Ship, UT = bend.CrossingUT }, double.NaN, moon, ship, atPlanet, atMoon, pieces, orbits, flown,
                     beside, new List<MoonBend>(), planetGravParameter, clearRadius, atUT, ways, out reason);
                 if (again == null)
                     return null;
@@ -402,7 +404,7 @@ namespace Parsek
         }
 
         private static MoonBend Aimed(
-            in MoonTrip.Crossing crossing, double halfWayUT, in Target moon, List<ShipOrbit> ship, int planetSide, int moonSide,
+            in MoonTrip.Crossing crossing, double halfWayUT, in Target moon, List<ShipOrbit> ship, int planetSide, int moonSide, IReadOnlyList<MoonTrip.Piece> pieces,
             Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
             List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter,
             double clearRadius, double onlyAtUT, Ways ways, out string reason)
@@ -423,6 +425,14 @@ namespace Parsek
             }
 
             double nearest = NearestOnTheRecordedPath(crossing, halfWayUT, ship, arrives, orbits, flown, beside, aimed);
+            if (!arrives && double.IsPositiveInfinity(nearest) && double.IsNaN(onlyAtUT) && !ways.HomeTurnsAlone && !ways.HomeStretches
+                && EndsOnTheCoastFrom(crossing, ship, planetSide, pieces, gravParameter, out double endUT))
+            {
+                ship[planetSide].Orbit.GetStateAtUT(endUT, out Vector3d endPosition, out Vector3d endVelocity);
+                reason = null;
+                return new MoonBend(crossing.Ship, false, crossing.UT, endUT, gravParameter, endPosition, endVelocity, edgePosition, edgeVelocity)
+                    { GroundRadius = ways.GroundRadius ?? double.PositiveInfinity, Moon = moon.Name, Limit = limit, GoesFree = true };
+            }
             MoonBend best = null;
             int bestGood = 0;
             double bestBurn = double.PositiveInfinity, dearest = 0.0;
@@ -449,7 +459,7 @@ namespace Parsek
                     ship[i].Orbit.GetStateAtUT(jointUT, out Vector3d jointPosition, out Vector3d jointVelocity);
                     var bend = new MoonBend(crossing.Ship, arrives, crossing.UT, jointUT, gravParameter,
                         jointPosition, jointVelocity, edgePosition, edgeVelocity)
-                        { ClearRadius = clearRadius, Moon = moon.Name, Limit = limit };
+                        { ClearRadius = clearRadius, GroundRadius = ways.GroundRadius ?? double.PositiveInfinity, Moon = moon.Name, Limit = limit };
                     if (!bend.TryAim(0.0, 0.0, moonPosition, moonVelocity, out MoonBend.Aim aim)
                         || !limit.Allow(aim))
                         continue;
@@ -475,7 +485,8 @@ namespace Parsek
                     bestBurn = burns / good;
                     dearest = most;
                 }
-                if (asked && !any)
+                // Close to the edge every burn is too dear, so the end of the cheap places is looked for only past the first.
+                if (asked && !any && best != null)
                     break;
             }
             reason = best != null ? null
@@ -483,6 +494,37 @@ namespace Parsek
             if (best != null)
                 best.DearestBurn = dearest;
             return best;
+        }
+
+        // Whether the ship does nothing more than coast after it left the moon, for less than a lap, and is still coasting at the end: laps may be left out, or
+        // waited in, only on the recorded path.
+        private static bool EndsOnTheCoastFrom(
+            in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int planetSide, IReadOnlyList<MoonTrip.Piece> pieces, double gravParameter, out double endUT)
+        {
+            endUT = double.NegativeInfinity;
+            OrbitSegment coast = ship[planetSide].Segment;
+            foreach (MoonTrip.Piece piece in pieces)
+            {
+                if (piece.Recording == null || piece.Recording.VesselPersistentId != crossing.Ship)
+                    continue;
+                double from = Math.Max(piece.FromUT, crossing.UT + SameInstantSeconds), until = Math.Min(piece.Recording.EndUT, piece.ToUT);
+                endUT = Math.Max(endUT, until);
+                // Its fall to the ground may be on record as orbits alone, on to where it hits.
+                if (until == piece.Recording.EndUT && piece.Recording.TerminalStateValue is TerminalState end
+                    && end != TerminalState.Orbiting && end != TerminalState.SubOrbital)
+                    return false;
+                if (piece.Recording.OrbitSegments != null && piece.Recording.OrbitSegments.Exists(s =>
+                        s.startUT < until && s.startUT > from && s.bodyName != coast.bodyName)
+                    || piece.Recording.TrackSections != null && piece.Recording.TrackSections.Exists(s =>
+                        s.startUT < until && s.endUT > from && s.environment != SegmentEnvironment.ExoBallistic))
+                    return false;
+            }
+            for (int i = planetSide + 1; i < ship.Count; i++)
+                if (!ship[i].AtPlanet || !TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(coast, ship[i].Segment))
+                    return false;
+            double lastUT = ship[ship.Count - 1].Segment.endUT;
+            return lastUT >= endUT - MaxEdgeGapSeconds && endUT > coast.startUT + ShortestCoastSeconds
+                && !(coast.eccentricity < 1.0 && endUT - coast.startUT > 2.0 * Math.PI * Math.Sqrt(Math.Pow(coast.semiMajorAxis, 3.0) / gravParameter));
         }
 
         // The instant nearest to the moon's edge at which the ship has to be on its recorded path.

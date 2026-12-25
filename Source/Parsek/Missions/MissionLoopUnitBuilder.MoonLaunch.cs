@@ -413,7 +413,7 @@ namespace Parsek
             IBodyInfo bodies = request.Bodies;
             // A second ship may leave a moon after the first has left the space of what that moon goes round.
             double lastUT = plan.RecordedSoiExitUT;
-            List<MoonTrip.Piece> pieces = DrawnPieces(request.MemberWindowByIndex, request.Committed, inputs.LoopRiders);
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, inputs.LoopRiders);
             // Everything is worked out against the moon's ground as it stands when the ship leaves.
             double groundDay = surfaceCoupled.Contains(timing.LaunchMoon)
                 ? bodies.RotationPeriod(timing.LaunchMoon) : double.NaN;

@@ -1090,7 +1090,8 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   refused them a map vessel, so they had no stock icon).
 - Ghost icons follow the stock zoom fade and the stock vessel-type filters like real vessels, and
   count in the map and Tracking Station filter button numbers (a `Placed` icon fades against the
-  planet's radius, `GhostIconPlacedFadePatch`).
+  planet's radius, or, when only the faded line put it there, against its own orbit,
+  `GhostIconPlacedFadePatch`).
 - Set As Target works on a ghost in the air or on the ground like on a real ship (it keeps a map
   vessel off its orbit since step 8); the closest-approach marks are hidden while the ghost is off
   a drawn conic (`GhostTargetApproachMarksPatch`).
@@ -1156,7 +1157,11 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   ghost whose fresh record is not `Conic` (they would sit on a conic nobody draws);
   `GhostIconPlacedFadePatch` (Postfix on `OrbitRendererBase.SplineOpacityUpdate`) re-runs stock's
   zoom fade for a `Placed` ghost against the planet's radius instead of the hidden conic's
-  semi-major axis, so the icon fades with the planet rather than with an orbit it is not on.
+  semi-major axis, so the icon fades with the planet rather than with an orbit it is not on. A
+  ghost held off its conic only because the line had faded out (`HeldFadedOut`, step 7) fades by
+  that conic, the one the writer keeps aside (`ResolveFadeLength`): the opacity is what brings it
+  back, and by the radius it stayed at 0 for good wherever the camera stood more than 25 planet
+  radii but less than 25 semi-major axes away.
 - The situation (`GhostMapSituationPolicy.ResolveForVessel`) reads the record's altitude for the
   inside-atmosphere test when the record has a pose (`GhostIconPlacement.ResolveInsideAtmosphere`),
   else the orbit's own altitude; it no longer reads `staticPressurekPa`, which stock does not
@@ -1186,7 +1191,10 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   (`PlanArcClip`: visible bounds, not parabolic, plan `Sample`) and anomaly resolve
   (`OrbitArcSampler.TryResolveArcAnomalies`), and requires the draw mode stock will read
   (`REDRAW_AND_RECALCULATE`). Stock's `DrawOrbit` runs `UpdateSpline` only with a line opacity above
-  0 too (`StockLineOpacity`, a field ref to the protected `lineOpacity`): a conic whose clip would
+  0 too (`StockLineOpacity`, a field ref to the protected `lineOpacity`). The rule reads the opacity
+  the line will have at that draw (`TryPredictAtDraw`, stock's own step for this frame): the value
+  before the step belongs to the last frame's orbit, and a ghost leaving a moon would carry that
+  orbit's 0 onto the planet's and lose its line and conic for one frame. A conic whose clip would
   run but for that fade is `HeldFadedOut`, held like `HeldUnderground` (a map looking at another
   planet fades every orbit there). The seam-crossing measure still reads such a ghost on its conic
   (`MapRenderProbe.IsOnConic`), as it does a faded orbit above the ground.

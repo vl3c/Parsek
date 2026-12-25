@@ -22,15 +22,30 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS: a looped flight whose probes come off the carrier round the Sun misses every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool); computed, not looked at in the game; mission loops, high, 1.0.6; OPEN, the fix is built in the thread "Loop slingshot missions"]
+## ~~LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS~~: a looped flight whose probes come off the carrier round the Sun missed every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool) and FIXED 2026-12-25 (1.0.6); mission loops, high; lane FFL-97, its flight on the final launch times owed]
 
-- What the player sees: a launch every 3.67 million seconds whatever the planets do. Each jumps at the edge of Kerbin's space (17 to 314 spheres of Kerbin off) and of Jool's, and no probe meets its moon: Laythe is 1.7 to 14.5 of its spheres away, Vall 7 to 35, Bop 46 to 206, Pol 221 to 344 (five launches each). One probe alone fails like all four together.
-- Cause for one probe: no launch method takes the flight (`Launch plan: method=none`). The slingshot method (`TimeByTour`) reads the whole way and hands it on as a plain trip between two planets (`direct`); the method for those (`ReaimClassifier`) joins only rows of one chain and one launch, but Kerbin's part is on the carrier's launch id and the rest on the probe's, and every switch between ships starts a new chain or none.
-- Cause for all four: the slingshot method refuses several ships round the Sun (`two-ships-fly-round-the-sun`). The rule for a ship that splits up is only proposed (`route-and-loop-rules.md`, point 9 of the flights past other planets).
-- Tried and not kept, on the owner's recordings with the `direct` refusal taken out: each probe alone is then timed by the slingshot method, meets the planets' edges within 2 m, Laythe within 5.4 km and Vall within 4.2 km, but Pol is missed by 10 to 22 of its spheres and Bop by 4 to 12 (not looked into).
-- The probes coast 1.3 turns round the Sun from their last burn to Jool. The table counts the whole turn as a wait on the Laythe rows; whether it can be left out is for the fix to say.
-- Made-up flight with the same orbits and times: `LoopRules/ProbesToJool.cs` (`carrier-probe-laythe`, `-pol`, `-bop`, `-vall` and `carrier-four-probes-jool-moons`); each is a save preset, `forged-<name>`. Rows: `LetGoOnTheWay` in `ProbesToJoolMatrixTests`; the fix takes those gaps out. The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
-- Owed: a looped lane on that preset (every edge and every pass, two launches running). Its stops are seconds after a launch, which the fix sets, so it is written on the fixed build.
+- What the player saw: a launch every 3.67 million seconds whatever the planets did, a jump at the edge of Kerbin's space (17 to 314 spheres of Kerbin) and of Jool's, and no probe at its moon: Laythe 1.7 to 14.5 of its spheres away, Vall 7 to 35, Bop 46 to 206, Pol 221 to 344. One probe alone failed like all four together.
+- Cause: no launch method took the flight. For one probe the slingshot method handed it on as a plain trip between two planets, whose method joins only rows of one chain and one launch; for four it refused several ships round the Sun.
+- **Fix:** every ship that goes its own way round the Sun is a flight of its own from the split on, one launch and one window for all (`plan-slingshot-missions.md`, "Ships that split up"; `route-and-loop-rules.md`, section 14, points 9 and 10). Also in it: a flight whose burn for the next planet comes long after it left the last one keeps that burn with the planet (`TourLeadOut`), and the last coast to a moon on a tilted or stretched orbit is aimed (`TourMoonAim`).
+- The Pol probe launched every 11 years at first, with a corner of 20 degrees on launches 2 and 3 (FFL-97 `2026-12-25_1648`, launch 2): the coast AFTER its pass was aimed back at the recorded path, a burn of up to 690 m/s with a limit of about 230. A ship that only coasts to its end now goes on wherever the moon sends it (`MoonBend.GoesFree`). All four launch every 3.3 to 4.4 years, each launch clean. A launch whose free coast would lead into the planet's ground or air, lower than the ship ever was, is passed over (`MoonBend.GoesTooLow`): at first it was held against the recorded orbit's lowest point, which the ship never reached, and on launch 0 the Pol probe went 230 km deep through Jool (found by the lane's dry flight, `ShipsThatPartTests.NoProbe_FliesThroughJoolAfterItsLastMoon`).
+- On the owner's own recordings (read by hand, not in the repo) all four meet their moons in the three launches looked at, Laythe and Vall within 5.4 km, Pol and Bop within 4 m, but the launches are 101 and 111 million seconds apart (11 to 12 years): his Pol probe falls into Jool 18 hours after its pass and is destroyed there, so its coast is still aimed back at the recorded way down. The made-up flight ends before that. The owner finds that right (2026-12-25 18:56): the recorded fall stays a part of the loop, so nothing is left to build here.
+- Tests: `ProbesToJoolMatrixTests` (made-up flight with the orbits and times of the owner's, `LoopRules/ProbesToJool.cs`), `ShipsThatPartTests`, `MoonArrivalAimTests.AfterItsLastMoon_*`, `WatchAcrossDockTests.LoopUnit_TheCarrierGoesOnInTheOtherShipsUnit_*`.
+- Left as recorded, each with one log line: ships that split up round the Sun and dock again (`ships-part-and-dock-again`), a ship let go where the first ship does not go (`parts-where-the-first-ship-does-not-go`), a supply route with several such ships (`two-ships-fly-round-the-sun`). A pass of a moon after which the ship leaves the planet for the Sun is not aimed at that moon.
+- The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+
+## ~~MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT~~: a ghost on an orbit whose low point is inside the planet can lose its map line and icon for good after the line has faded out once [FILED and FIXED 2026-12-25 (1.0.6) from FFL-97 `2026-12-25_1825`; map, medium; the lane's next flight owed]
+
+- What the player sees: neither the line nor the icon of the ghost, although the map looks at its planet. In the flight the Pol probe on its third launch stayed so from 20:37:06 to the end of its recording at 20:38:54, with the camera 400,000 km from Jool. Its coast (sma -94,275 km, ecc 1.0069) has its low point about 650 km from Jool's centre, and ends long before it.
+- Cause, older than the probes (the rule of #3551 with the fade of the map icons' step 6): stock fades an orbit line in and out by the camera's distance over the semi-major axis (0.03 to 25), and draws nothing at opacity 0. A conic under the ground may show its line only when the arc clip runs, which needs an opacity above 0, so at 0 the ghost is taken off its conic and put on a carrier orbit (`lineRule=held-faded-out`). There our own patch reckoned the fade by the planet's RADIUS: 67 radii away, above 25, so the opacity stayed at 0 and nothing put the ghost back. Its own orbit gives 4.2. The line had faded out during the pass of Pol, whose orbit there has a semi-major axis of 100 m.
+- Any ghost, looped or not, on such an orbit is hit when its line fades out (the map looks elsewhere, or a pass of a moon) and the camera then stands more than 25 planet radii away (15,000 km at Kerbin). A line that never faded out is not.
+- **Fix:** a ghost held off its conic by the faded line alone fades by that conic (`GhostIconPlacedFadePatch.ResolveFadeLength`), as stock would. Tests: `GhostIconPlacementTests.AFadedOutLine_ComesBackWhereStockShowsTheOrbit` (rule and fade run together, with the flight's numbers).
+- The flight on that fix (`2026-12-25_1857`, 44d6fa08a9) showed the probe with its line, all 33 edges clean, and one `line-blink`: on the first frame on Jool's orbit the opacity was still the 0 of the orbit round Pol, so line and icon left the orbit for one frame. The rule now reads the opacity stock will have when it draws that frame (`StockLineOpacity.TryPredictAtDraw`).
+
+## GHOST-MAP-SITUATION-FLIPS-WHILE-ITS-LINE-IS-FADED: a looped ghost on an open orbit whose map line is faded out changes its situation about ten times a second [FILED 2026-12-25 from FFL-97 `2026-12-25_1648`; map, low, nothing seen by the player]
+
+- The log shows 445 `Ghost map vessel situation owned` lines in 12 s for the Pol probe after its pass, SUB_ORBITAL and ESCAPING in turn. The situation is read from the orbit of the ghost, and that has two writers while the line is held faded out (`lineRule=held-faded-out`): the icon stands on a carrier orbit made for its place (`Placed reseed`, below the ground of Jool, so SUB_ORBITAL), and every tenth of a second the segment update puts the real, open orbit back (ESCAPING).
+- No event is fired (the policy writes both fields), the icon stays where it belongs. From the code it is not new with the probes: it needs only an open orbit and a faded line (not looked for in older logs). The real orbit is put aside and restored when the line shows again.
+- Way out: let the segment update leave a placed carrier alone, or log and resolve the situation from the orbit put aside.
 
 ## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25; far watch, low; LIVE-PROVEN by FW-40 `2026-12-25_1544`]
 
@@ -795,12 +810,12 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## ~~LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK~~: a looped ship stays hidden for the rest of its flight after its first dock with a live station [FILED 2026-12-24 from the headless replays of the recorded flights; FIXED 2026-12-24 (1.0.6), no lane flown; mission loops, medium]
+## ~~LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK~~: a looped ship stays hidden for the rest of its flight after its first dock with a live station [FILED 2026-12-24 from the headless replays of the recorded flights; FIXED 2026-12-24 (1.0.6), flown green 2026-12-25; mission loops, medium]
 
 - Cause: for a loop `StationApproachPlanBuilder` hid every member that descends from the dock while the station lives, so a ship that undocked and flew on to another station, or landed, was never seen again. A supply route already drew it.
 - Fix: one rule for both. Hidden while the station lives: the docked pair, also through a further dock, a boarding or a switch, and the stack left when only a kerbal goes out; and every piece that carries the station's own identity. The ship that undocked is drawn. `CollectAfterDockMembers` / `StaysDocked`; no setting tells loops and routes apart there.
 - The watch: a camera on the docking ship stays on it while it stands on the port and goes on with it at the undock (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, point 3). Where nothing stands there (timing only) it ends at the dock and goes to the next copy; `DecideWatchedLineEndStep` had to be told so, because the ship now has a later row and the watch would have stayed on an undrawn ship.
-- Tests: `StationApproachPlanTests` (after-dock members, the pair split by a kerbal, the watch), row `bdock-recorded` of `SituationMatrixTests`. Owed: LSD-1 and LSD-2, whose last seconds are after the undock, have not flown with it.
+- Tests: `StationApproachPlanTests` (after-dock members, the pair split by a kerbal, the watch), row `bdock-recorded` of `SituationMatrixTests`. Flown green with it on 2026-12-25: LSD-1 (`2026-12-25_1048`) and LSD-2 (`2026-12-25_1044`), whose last seconds are after the undock.
 
 ---
 
@@ -1234,8 +1249,6 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 | MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
 | ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | lane RVR-31 written, owes its first flight (stock-minimal, about 2 min) | `MissionLoopUnit: mission='relay-c' ... spanDur=162.74`, `pickedUp=1 delivered=1` in one run |
-| REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | lane LCO-2 written, owes its first flight (stock-minimal, about 11 min) | `destination loiter re-timed for the landing at=<UT>, not the part over the ground of Dres before its cut` and `target parking orbit cut by`, no `drone follow target jumped kind=SameBody` |
-| LOOPED-DOCK-LIVE-STATION | LSD-1 again (7 min; it now dumps the map just before and after its dock). LSD-2 is done: `speedFrom=SectionSamples` in `2026-12-22_2249` | `protoGhosts=0 ... markersDrawn=0` right after the dock, the icon on the station in the picture before it |
 
 ---
 
@@ -1384,7 +1397,9 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 ## ~~ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED~~: a dock whose stay an EVA or another departure split never got its undock recorded, so the flight could not become a route [FILED 2026-12-22 with ROUTE-SPLIT-STAY-FREE-CARGO; FIXED 2026-12-24, xUnit `RouteSplitStayTests`, lane RDK-7 green `2026-12-24_0300`; logistics, medium]
 
 - Cause as filed: the window sits on the dock's merged recording, and only the recording that ends at the undock was looked at. After an EVA, a boarding or another ship's undock that is a later one with no window.
-- Fix: `Logistics/RouteSplitStay.cs` walks back from the undock over the branch points to the newest open window whose two part sets it parts and completes that one (rules: `dock-undock-recording-structure.md` 6.2.1). What a ship that left during the stay took with it is no delivery. A part the ship took off the station and released later is not the station: the window stays open unless the other half holds the root part the station had at the dock. The origin bind of a run that starts docked reads the same window, so a delivery at a split stop names no false origin. The analysis, the harvest start and the middle-stop drawing read a window whose undock lies past its recording's end.
+- Fix: `Logistics/RouteSplitStay.cs` walks back from the undock over the branch points to the newest open window whose two part sets it parts and completes that one (rules: `dock-undock-recording-structure.md` 6.2.1). What a ship that left during the stay took with it is no delivery. A part the ship took off the station and released later is not the station: the window stays open unless the other half holds the root part the station had at the dock. The origin bind of a run that starts docked reads the same window, so a delivery at a split stop names no false origin.
+- Fault of that fix, found by H57 `2026-12-25_1837`, fixed the same day: a load taken before the split (dock, load, leave the flight, fly it again, undock) read as a delivery, because only the last recording was measured. The pickup is measured from the dock to the undock now, so a stay that gave more than it took is a delivery too when its last part took some back, and stored parts loaded before the split count (`RouteSplitStayTests.OriginOfASplitStay_IsReadOverTheWholeStay`). Flown green 2026-12-25 on 94fbfde5bb: H57 `_1902`, RDK-7 `_1904`, LX-3 `_1905`, DKN-7 `_1907`.
+- The analysis, the harvest start and the middle-stop drawing read a window whose undock lies past its recording's end.
 - Still refused, each with a log line: a window whose recording is already committed, a window behind a later dock (a third ship docked during the stay), a part that could hold cargo and left unrecorded, and every flight recorded before the fix. The undock of a ship nobody flies was ROUTE-BACKGROUND-UNDOCK-NOT-READ, fixed after it.
 - For the owner: a landed split stay is played as recorded and not cut to 10 seconds (`split-stay`); no rule covers it.
 
@@ -1915,9 +1930,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby entered Ike's SOI and lost its first attempt [OPEN: one or two more green flights]
+## ~~B7-DUNA-FLYBY-IKE-EJECTION~~: B7's Duna flyby entered Ike's SOI and lost its first attempt [DONE 2026-12-25]
 
-- Re-aimed to 10,000 km on 2026-12-13 and green on attempt 1 (`2026-12-13_1116`), one reading so far (archive read 2026-12-24). Not a Parsek defect. Left: one or two more flights of B7 (about 14 minutes), then archive.
+- Re-aimed to 10,000 km on 2026-12-13 and green on attempt 1 twice: `2026-12-13_1116` and `2026-12-25_1731` (Kerbin, Sun, Duna, Sun; Ike's SOI never entered). Not a Parsek defect.
 
 
 Full history: `done/todo-and-known-bugs-v13.md`.
@@ -1942,11 +1957,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: two owed flights; the bug FIXED 2026-12-24 (1.0.6)]
+## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: one owed flight (CI-14); the bug FIXED 2026-12-24 (1.0.6)]
 
 - Resume a real spawn, commit, dock a second launch, rewind: the ship could stand twice or show a second ghost, because four places compared launch ids without the spawn link (`TreeCommitService.IsDockMergeAbsorbedLeaf`, `ShouldMarkSupersededTerminalSpawn`, `ClaimedVesselHoldGhost.CoveredByRecording`, `ParsekFlightSpawnHost.IsChainOwnRecording`). All use `GuidsConclusivelyDifferAllowingLinks` now; `DockIntoResumedSpawnLinkTests` holds each with its unlinked mirror.
 - Lane CI-14 written, owes its first flight (operator, stock-minimal, about 5 minutes): on `dkn-drift-dock-lko` the tug drifts onto the station by itself, so no docking mission is needed. Proof: `terminal spawn for recording 'rsd-resumed-tug' ... match=baked-pid` at the dock, then after the rewind `covered-by-recording-node` for `chain:2710524000`, the tug's stand-in ghost only after UT 355.5, and one `Chain tip spawn complete` for the docked stack.
-- Routes: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78. Owed: one flight (nightly, about 2 minutes) with `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`.
+- Routes, done 2026-12-25: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78 (`2026-12-25_1502`: `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`).
 
 
 Full history: `done/todo-and-known-bugs-v13.md`.

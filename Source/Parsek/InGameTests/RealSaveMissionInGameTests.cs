@@ -81,14 +81,28 @@ namespace Parsek.InGameTests
             double d2 = sched.DepartureUTForWindow(2);
             InGameAssert.IsTrue(d1 > d0 && d2 > d1,
                 $"consecutive re-aim windows must advance (d0={d0.ToString("F0", IC)} d1={d1.ToString("F0", IC)} d2={d2.ToString("F0", IC)})");
+            // A launch from the ground (or from a moon) waits for its own hour besides: MoonLaunch.OffBestSeconds
+            // off the path's time, with window 0's path already in the first departure.
             double[] departures = { d0, d1, d2 };
+            double path0 = sched.MoonLaunch != null && sched.Paths != null ? sched.Paths.DepartureOffsetSeconds(0) : 0.0;
+            double hour0 = sched.MoonLaunch != null ? sched.MoonLaunch.OffBestSeconds(0) : 0.0;
             for (int k = 0; k < departures.Length; k++)
             {
                 double own = sched.Paths != null ? sched.Paths.DepartureOffsetSeconds(k) : 0.0;
+                double hour = sched.MoonLaunch != null ? sched.MoonLaunch.OffBestSeconds(k) : 0.0;
                 InGameAssert.IsTrue(
-                    System.Math.Abs(departures[k] - own - (sched.FirstDepartureUT + k * sched.CadenceSeconds)) < 1.0,
+                    System.Math.Abs(departures[k] - (own - path0) - (hour - hour0)
+                        - (sched.FirstDepartureUT + k * sched.CadenceSeconds)) < 1.0,
                     $"re-aim window {k.ToString(IC)} must leave on its synodic-multiple step but for its own path's seconds "
-                    + $"(own={own.ToString("F0", IC)}s cadence={sched.CadenceSeconds.ToString("F0", IC)}s)");
+                    + $"and its launch hour (own={own.ToString("F0", IC)}s hour={hour.ToString("F0", IC)}s "
+                    + $"cadence={sched.CadenceSeconds.ToString("F0", IC)}s)");
+                if (sched.MoonLaunch?.Ground != null)
+                {
+                    double day = System.Math.Abs(sched.MoonLaunch.Ground.DaySeconds);
+                    InGameAssert.IsTrue(System.Math.Abs(hour) <= 0.52 * day,
+                        $"re-aim window {k.ToString(IC)} launches {hour.ToString("F0", IC)}s off its path's time, more than "
+                        + $"half a turn of the launch planet ({day.ToString("F0", IC)}s)");
+                }
                 InGameAssert.IsTrue(
                     System.Math.Abs(own) <= Parsek.Reaim.WindowPaths.MaxShiftWindows * sched.SynodicPeriodSeconds + 1.0,
                     $"re-aim window {k.ToString(IC)} leaves {own.ToString("F0", IC)}s off its even step, more than "

@@ -36,6 +36,8 @@ namespace Parsek
             new LaunchMethod("between-planets", TimeBetweenPlanets,
                 "planet-to-planet", "station-to-planet", "moon-to-planet", "planet-to-far-moon", "past-a-moon",
                 "burn-round-the-sun"),
+            new LaunchMethod("direct-tour", TimeDirectByTour,
+                "burn-round-the-sun"),
         };
     }
 }

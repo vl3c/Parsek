@@ -1458,7 +1458,11 @@ namespace Parsek.InGameTests
                     // REAL transport-half start manifest the bind just re-scoped: with the
                     // window's dock baseline left UNREDUCED there is no rise at all, so it is
                     // the seeded LiquidFuel deficit - not some unrelated resource appearing out
-                    // of a partial manifest - that the classifier actually read.
+                    // of a partial manifest - that the classifier actually read. The undock
+                    // completed the window (it is on an earlier leg of the same stay), so the
+                    // span ends there, as the bind read it.
+                    InGameAssert.IsTrue(injected.IsComplete,
+                        "the undock must close the window of the recording before this one");
                     StartDockedSeamHalf halfA = proof.StartDockedPair.HalfA;
                     StartDockedSeamHalf halfB = proof.StartDockedPair.HalfB;
                     StartDockedSeamHalf originSide =
@@ -1475,7 +1479,7 @@ namespace Parsek.InGameTests
                             transportSide.PartPersistentIds,
                             originSide.PartPersistentIds,
                             depotRootFlightId,
-                            proofRecording.StartUT,
+                            injected.UndockUT,
                             proof.StartTransportResources,
                             proof.StartTransportInventory);
                     InGameAssert.AreEqual(
@@ -1620,6 +1624,8 @@ namespace Parsek.InGameTests
                 TransportPartPersistentIds = transportPids,
                 EndpointPartPersistentIds = depotPids,
                 DockTransportResources = dockManifest,
+                DockTransportInventory = VesselSnapshotOps.ExtractInventoryPayloadItems(
+                    FlightRecorder.TryBackupSnapshot(merged), transportPids),
             };
 
             var predecessor = new Recording
