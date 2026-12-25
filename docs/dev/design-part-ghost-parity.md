@@ -410,7 +410,7 @@ proof that the instrument sees what it claims to.
 | `ctl-ghost-rot90` | `mk1pod.v2` (hatch and ladder: no rotational symmetry), ghost rotated 90 deg about +Y | fails `side-a` / `side-b` on shape |
 | `ctl-ghost-flip` | `mk1pod.v2`, ghost rotated 180 deg about +X | fails every view |
 | `ctl-ghost-missing-mesh` | `fuelTankSmallFlat` with a small cube planted on the REAL part's +X face (the ghost lacks it) | fails on the local-defect measures (6) while whole-image IoU stays above 0.99, and the structure lists a rendered mesh missing on the ghost |
-| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
+| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
 
 The missing-mesh control plants a DETERMINISTIC defect. Four flights on 2026-11-21 tried to hide a
 small mesh of a stock part's ghost and showed that stock still parts carry no separable small
@@ -5271,6 +5271,55 @@ As built:
   `NearGhostWarpKeepTests`, `NearGhostWatchClockTests` (two ghosts side by side up to 9500 m/s at 40,
   60 and 120 fps), `GhostFireReachTimingTests`.
 
+Firefly's flames on ghosts (built 2026-12-24, todo FIREFLY-ON-GHOSTS; PP-73 to PP-76
+green 2026-12-25). Owner, 2026-12-24, on the card "Build Firefly's flames for ghosts?": "Flames, sparks and smoke",
+the full version, and in words: "lets build it and see how it behaves, i like the long smoke trails; we
+can remove effects depending on speed of warp if needed; we're limited to 100x max in atmo anyway". It
+replaces the ruling of 2026-12-02 (stock-style flames on ghosts while Firefly draws the real ship)
+wherever the installed Firefly can be used; the stock-style fire stays the fallback.
+
+The rule, as a player meets it: with Firefly installed a ghost burns as a real ship does, in its own
+direction and strength, with the bow shock, streaks, sparks, debris and the smoke that hangs for up to
+10 s behind it. The rules above still say which ghosts: the 4 nearest within about 2.3 km, the faint
+glow beyond, at every warp a ghost is drawn at.
+
+As built:
+- Nothing of Firefly is in Parsek. `FireflyBinding` (`FireflyCompat.cs`) reads the loaded assembly by
+  reflection: its settings, body configs, part colours, loaded shader material and particle prefabs.
+  One missing member refuses the whole binding with its name; there is no half effect.
+- One more partial of the renderer that draws the stock-style sheath (`GhostAeroFxRenderer.Firefly.cs`):
+  same offers, reach, cap of 4, glow and cost line. A ghost that wins a full fire gets a copy of the
+  material, an airstream depth map of its own hull and a command buffer on the flight camera at
+  `AfterForwardAlpha`, where Firefly draws a real vessel's. Every global the shader reads is set before
+  the first draw, so a real ship's buffer and a ghost's cannot leak into each other.
+- Strength (`GhostFireflyFx.TargetStrength`) is Firefly's own sum from stock's scalar BEFORE its clamp:
+  stock lets it go down to -0.2 in thin air and Firefly's dynamic pressure term cancels exactly that. A
+  clamped scalar would light every ghost above Mach 2.5 at a fifth of full strength. It is smoothed as
+  on a real vessel, two steps a frame, and carried across a seam hand-over.
+- Smoke and sparks live in a frame that travels with the ghost and never turns. Firefly itself runs
+  them in the world and adds the vessel's speed against the active one, which holds only while nothing
+  but the origin moves; a ghost also moves by warp, by jumps and by origin shifts. The picture is the
+  same and no particle is moved by hand. They run on out of sight (Firefly's prefabs pause there, which
+  suits smoke that stays where it was laid): paused under the map, the old trail would come back on a
+  ghost that has long landed. After the fire the smoke goes on following the ghost until the
+  last puff is gone; a jump in time, a loop starting over or a hidden ghost drops it at once.
+- Meshes come from the ghost as drawn, and a mesh that is hidden, shown or folded out makes the buffer
+  be recorded again (`FoldVisibility`). Parts Firefly leaves bare (parachutes, decals, radial drills,
+  a wheel's flare) stay bare; `GhostPartTag` carries the part's name for that and for per-part colours.
+- Flame shapes (`atmofx_envelope`), which Firefly hides on a real vessel: a ghost was built from the
+  part prefab with them on, a second hull on the shuttles and Bluedog's Apollo. They are hidden on
+  every ghost and only the flames use them.
+- Cost, measured by PP-76 (`2026-12-25_0245`, modded-bluedog, ghosts of 94 meshes, full trails): one burning
+  ghost 0.50 to 0.55 ms a frame, four 2.00 to 2.59 ms, no more than the stock-style fire in GFR-1.
+- Warp. Nothing is dropped with speed; the owner allows it if needed. On rails the particles live by
+  Unity's clock, which does not run ahead: PP-74 at 25x had smoke on the ghost over 7 s after its fire,
+  some 3 minutes of its flight. The smoke runs with the warp now, up to 10x, so it still shows for a
+  second (`GhostFireflyFx.ParticleSpeed`); sparks keep their pace. PP-74's third leg gates it at 25x.
+- Beyond the 2.3 km reach a ghost has the glow and no smoke, while Firefly burns every loaded ship: a
+  dropped booster 3 km ahead leaves a trail the replayed capsule does not fall through (PP-74, `m375`).
+- Tests: `GhostFireflyFxTests` (the numbers, the refusal of a changed Firefly, the picture measure), the
+  in-game categories `FireflyGhost` (4) and `FireflyGhostCost` (1).
+
 Condensation as built (2026-11-28, branch `p9-condensation`, no flight; xUnit
 `GhostAeroCondensationTests`). The white condensation of a fast craft in dense air needed no new
 draw path: Y1 already draws it.
@@ -6851,7 +6900,7 @@ subject) and the slow control on `airbrake1` (below), each judged RELATIVE to it
 
 | Control | Subject and change | Required |
 | --- | --- | --- |
-| `ctl-motion-real-vs-real` | two `longAntenna` in one wave, pressed in the same frame; copy B's live frames stand in for the ghost rows (same index; no matched row) | both copies' curves agree: `|lagS|` at most one frame interval or 0.02 T, `|durationRatio - 1| <= 0.05`, `curveShapeDev <= 0.05`; frame 0 and the last frame within the real-vs-real allowance of 4.5. This is the timing noise floor of the live capture. |
+| `ctl-motion-real-vs-real` | two of one antenna in one wave (the first of `RealVsRealCandidates` with a stock model: `longAntenna`, else `commDish`), pressed in the same frame; copy B's live frames stand in for the ghost rows (same index; no matched row) | both copies' curves agree: `|lagS|` at most one frame interval or 0.02 T, `|durationRatio - 1| <= 0.05`, `curveShapeDev <= 0.05`; frame 0 and the last frame within the real-vs-real allowance of 4.5. This is the timing noise floor of the live capture. |
 | `ctl-motion-ghost-slow` | `airbrake1`, a START-marked family: its event marks the start of stock's motion, so the ghost's transition starts at the event and runs its built clip. The normal case plus a second event route whose built deploy info has its clip length doubled (the rig's own ghost instance, after the build; no production code changes). Not `longAntenna`: an END-marked family plays its motion over [event UT - motion, event UT] with the motion time stamped from the clip at build (#2838, `GhostPlaybackLogic.DeployMotionEnd.cs`), so a doubled clip after the build changes nothing and a doubled motion time moves the start before the press | `durationRatio(slow) / durationRatio(normal)` in [1.9, 2.1], the onset unchanged within one frame interval, the slow route failing on duration while its last frame passes the P6 end-state rules: an end-state comparison cannot see it, the motion judge does |
 | `ctl-motion-ghost-late` | the normal case plus a second event route with every polled event moved 1.0 s later | `lagS(late) - lagS(normal)` in [0.98, 1.02] s (exact by construction: the ghost is posed at the real frames' UTs), `durationRatio` unchanged within 0.02; the late route failing on lag only when the 1.0 s shift is past that motion's lag fail line, `max(0.5 s, 0.25 T_real)`, i.e. for T_real under 4 s, since a longer real motion holds a 1 s lag inside its line and the relative requirement is then the whole test |
 

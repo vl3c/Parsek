@@ -197,9 +197,42 @@ namespace Parsek.TestCommands
         internal const string ControlAirPart = "parachuteSingle";
 
         /// <summary>Candidates for <c>ctl-wrong-skin</c>, the first loaded part with a non-base
-        /// colour variant wins (<c>FairingGhostVisualMath.ChooseColourVariant</c>).</summary>
+        /// colour variant wins (<c>FairingGhostVisualMath.ChooseColourVariant</c>), when both skins
+        /// show the same objects: Ven's Stock Revamp gives the tanks and pods a skin with a model of
+        /// its own, and leaves the last two alone.</summary>
         internal static readonly string[] WrongSkinCandidates =
-            { "fuelTank", "fuelTankSmallFlat", "fuelTankSmall", "mk1pod.v2", "probeCoreOcto.v2" };
+        {
+            "fuelTank", "fuelTankSmallFlat", "fuelTankSmall", "mk1pod.v2", "probeCoreOcto.v2",
+            "Size3To2Adapter.v2", "rocketNoseCone.v3",
+        };
+
+        /// <summary>Pure: whether two skins switch the same objects on and off.</summary>
+        internal static bool SkinsShowTheSameObjects(
+            IDictionary<string, bool> a, IDictionary<string, bool> b)
+        {
+            if (a.Count != b.Count) return false;
+            foreach (KeyValuePair<string, bool> rule in a)
+                if (!b.TryGetValue(rule.Key, out bool shown) || shown != rule.Value) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the first loaded candidate (<paramref name="sourceOf"/> gives a part's
+        /// <c>Source</c>, null when not loaded) whose model is stock's own, else the first loaded
+        /// one. A mod's model can be too thin for the pixel test of two real copies (Ven's whip).
+        /// </summary>
+        internal static string ChooseStockModelSubject(IList<string> candidates, System.Func<string, string> sourceOf)
+        {
+            string loaded = null;
+            foreach (string name in candidates)
+            {
+                string source = sourceOf(name);
+                if (source == null) continue;
+                if (source.StartsWith("Squad", System.StringComparison.Ordinal)) return name;
+                loaded = loaded ?? name;
+            }
+            return loaded;
+        }
 
         /// <summary>The planted cube of <c>ctl-ghost-missing-mesh</c> (design 4.5): its face
         /// covers about this fraction of the real box's projected area in <c>side-a</c>...</summary>

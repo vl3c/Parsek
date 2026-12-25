@@ -265,7 +265,7 @@ namespace Parsek.Tests
             var modelNode = new ConfigNode("MODEL_PARTICLE");
             modelNode.AddValue("transformName", "thrustTransform");
             modelNode.AddValue("modelName", "customModel");
-            modelNode.AddValue("localOffset", "1,2,3");
+            modelNode.AddValue("localPosition", "1,2,3");
             modelNode.AddValue("localRotation", "10,20,30");
 
             bool parsed = EngineFxBuilder.TryReadModelFxConfigEntry(
@@ -281,6 +281,23 @@ namespace Parsek.Tests
             AssertVector3Close(new Vector3(1f, 2f, 3f), entry.localPos);
             Assert.Equal("10,20,30", entry.rawLocalRotation);
             Assert.Equal("?", entry.groupName);
+        }
+
+        // Ven's LV-T15 writes PREFAB_PARTICLE's key on its MODEL_MULTI_PARTICLE nodes: PP-60 read
+        // the ghost's flame 0.69 m below the real one.
+        [Theory]
+        [InlineData("MODEL_MULTI_PARTICLE", 0f)]
+        [InlineData("MODEL_PARTICLE", 0f)]
+        [InlineData("MODEL_MULTI_SHURIKEN_PERSIST", 0f)]
+        [InlineData("MODEL_MULTI_PARTICLE_PERSIST", 0.9f)]
+        public void ModelFx_IgnoresLocalOffset_AsStockDoes(string type, float expected)
+        {
+            var node = new ConfigNode(type);
+            node.AddValue("transformName", "thrustTransform");
+            node.AddValue("localOffset", "0, 0, 0.9");
+            Assert.True(EngineFxBuilder.TryReadModelFxConfigEntry(type, node, "running",
+                out EngineFxBuilder.ModelFxConfigEntry entry));
+            AssertVector3Close(new Vector3(0f, 0f, expected), entry.localPos);
         }
 
         [Theory]

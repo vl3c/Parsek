@@ -15,8 +15,6 @@ namespace Parsek
         private const float LightsShowcaseVisualYOffset = 2f;
         /// <summary>The TryBuildHeatInfo source whose clip stock plays through ModuleAnimationSetter.</summary>
         internal const string HeatSourceAnimateHeat = "ModuleAnimateHeat";
-        private const float LightMinimumIntensity = 1f;
-        private const float LightMinimumRange = 8f;
         private const float LightShowcaseIntensityScale = 2f;
         private const float LightShowcaseRangeScale = 2f;
         private const float LightShowcaseMinimumIntensity = 2f;
@@ -1203,6 +1201,7 @@ namespace Parsek
                 : (prefab.partInfo?.name ?? "unknown");
             GameObject partRoot = new GameObject($"ghost_part_{partLabel}");
             partRoot.transform.SetParent(root, false);
+            partRoot.AddComponent<GhostPartTag>().partName = prefab.partInfo?.name ?? partName;
 
             Vector3 localPos;
             if (TryParseVector3(GetPartPositionRaw(partNode), out localPos))
@@ -1358,7 +1357,17 @@ namespace Parsek
 
                 Transform leaf = MirrorTransformChain(mr.transform, modelRoot, modelNode.transform, cloneMap);
                 leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterials = mr.sharedMaterials;
+                MeshRenderer clone = leaf.gameObject.AddComponent<MeshRenderer>();
+                clone.sharedMaterials = mr.sharedMaterials;
+                // A flame shape Firefly's patches add to a part (a shuttle, an Apollo pod): Firefly
+                // hides it on the real ship and draws flames on it, and so do ghosts.
+                if (GhostFireflyFx.IsEnvelopeName(mr.name))
+                {
+                    clone.enabled = false;
+                    ParsekLog.VerboseRateLimited("GhostVisual", $"flame-shape-{partName}-{mr.name}",
+                        $"    Part '{partName}' pid={persistentId}: flame shape '{mr.name}' kept hidden", 60.0);
+                    continue;
+                }
                 meshCount++;
                 added = true;
             }
