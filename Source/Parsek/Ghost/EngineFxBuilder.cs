@@ -143,7 +143,7 @@ namespace Parsek
 
             // ModelMultiParticleFX, ModelParticleFX and SmokeScreen's node all read localPosition;
             // localOffset is PREFAB_PARTICLE's key, and one written here (Ven's LV-T15) does nothing.
-            // An older SmokeScreen's node, which no build of ours reads, keeps the guess.
+            // The node of an older SmokeScreen, whose code was not checked, still takes either key.
             string localPosition = modelNode.GetValue("localPosition");
             if (string.IsNullOrEmpty(localPosition) && nodeType == "MODEL_MULTI_PARTICLE_PERSIST")
                 localPosition = modelNode.GetValue("localOffset");
