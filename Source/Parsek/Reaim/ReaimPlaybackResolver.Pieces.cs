@@ -188,7 +188,7 @@ namespace Parsek.Reaim
                 }
                 if (set.Use == LaterPieceUse.Landing)
                     OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points,
-                        plan.IsBesideTheArrivalStation);
+                        section => plan.IsBesideTheArrivalStation(section, window));
             }
             catch (Exception ex)
             {

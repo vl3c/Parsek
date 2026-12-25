@@ -104,9 +104,11 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-ground-jool-station-eeloo-station").Gap(S7, Rare(34)),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-ground-jool-station-eeloo-station").Gap(S7, Rare(57)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-laythe-vall-tylo-stations")
-                .Gap(S5Real, Dock(1.3e6)).Gap(S5Stay, Wait(79500)).Gap(ArrivalTurn, EdgeJump(1.38)),
+                .Gap(DockedWaits, Dock(1.3e6)).Gap(S5Stay, Wait(79500)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-laythe-vall-tylo-stations")
-                .Gap(S5Real, Dock(1.3e6)).Gap(S5Stay, Wait(79500)).Gap(ArrivalTurn, EdgeJump(1.38)),
+                .Gap(DockedWaits, Dock(1.3e6)).Gap(S5Stay, Wait(79500)).Gap(ArrivalTurn, EdgeJump(1.38)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-laythe-tylo-stations").Meets(),
+            Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-laythe-tylo-stations").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-base-kerbin-station-and-back").Gap(S5Moon, Dock(1.44e6), EdgeJump(41.6), Jump(1.4e6))
                 .Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-base-kerbin-station-and-back").Gap(S5Moon, Dock(1.49e6), EdgeJump(41.3), Jump(1.49e6))

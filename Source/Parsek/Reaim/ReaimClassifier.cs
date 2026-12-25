@@ -120,14 +120,42 @@ namespace Parsek.Reaim
         internal bool ArrivalStationAsRecorded;
 
         /// <summary>A stretch flown beside that station while the real one stands where the window needs it.</summary>
-        internal bool IsBesideTheArrivalStation(TrackSection section)
+        internal bool IsBesideTheArrivalStation(TrackSection section, long window)
             => ArrivalStationPid != 0 && !ArrivalStationAsRecorded && (section.anchorVesselId == ArrivalStationPid
                 || (section.anchorRecordingId != null && ArrivalStationRecordings.Contains(section.anchorRecordingId)))
-                || NextStation != null && !NextStation.AsRecorded && NextStation.IsBeside(section);
+                || NextStation != null && !NextStation.AsRecorded && NextStation.IsBeside(section)
+                || MoonStationBeside(section) is StationMetNext at && !at.AsRecorded && MeetsMoonStation(at.Pid, window);
+
+        private StationMetNext MoonStationBeside(TrackSection section)
+            => MoonStations == null ? null : System.Array.Find(MoonStations, s => s.IsBeside(section));
 
         // The station round the same target the flight goes on to from that one, and that every launch waits for docked
         // there; null for none.
         internal StationMetNext NextStation;
+
+        // The stations round several moons of the target that MoonAim can have in place at a launch; null for none.
+        internal StationMetNext[] MoonStations;
+
+        // A supply route's flight: no ship leaves for a window that does not find all of them in place.
+        internal bool SkipsMissedStations;
+
+        /// <summary>Whether loop window <paramref name="window"/> finds station <paramref name="pid"/> in place, when it is
+        /// one of those; true for any other station.</summary>
+        internal bool MeetsMoonStation(uint pid, long window)
+            => MoonStations == null || !System.Array.Exists(MoonStations, s => s.Pid == pid)
+                || (MoonAimIn(window) as IMoonStationsInWindow)?.MeetsStation(pid) == true;
+
+        /// <summary>The same for all of them.</summary>
+        internal bool MeetsAllMoonStations(long window)
+        {
+            for (int i = 0; MoonStations != null && i < MoonStations.Length; i++)
+                if (!MeetsMoonStation(MoonStations[i].Pid, window))
+                    return false;
+            return true;
+        }
+
+        /// <summary>The real stations a launch is timed to after its arrival.</summary>
+        internal bool ArrivesAtStations => ArrivalStationPid != 0 || MoonStations != null;
 
         // What such an arrival turns about when that orbit is tilted: its normal; null for the target's pole.
         internal LaunchTurnAxis ArrivalAxis => ArrivalLap?.Axis;

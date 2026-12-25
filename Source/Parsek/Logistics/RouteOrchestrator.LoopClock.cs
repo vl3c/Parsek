@@ -218,6 +218,10 @@ namespace Parsek.Logistics
             }
         }
 
+        // The search for the next ship ends there. A flight that seldom finds its stations is not timed to them at all
+        // (MissionLoopUnitBuilder.DecideMoonsArrival).
+        private const int MostWindowsLeftOut = 64;
+
         /// <summary>
         /// The next deliverable window of a re-aimed route: the smallest window
         /// <paramref name="window"/> whose LAUNCH is after now and that the residual modulo
@@ -246,6 +250,8 @@ namespace Parsek.Logistics
                 + (unit.MoonLaunch != null || unit.PathClock != null || unit.Ships != null ? 0 : 1));
             while (unit.Launches.LaunchUT(k) <= nowUT || !RouteLoopClock.HasShip(unit, k))
                 k++;
+            for (int i = 0; !RouteLoopClock.HasShip(unit, k) || (i < MostWindowsLeftOut && !RouteLoopClock.SendsShip(unit, k)); i++)
+                k++;
 
             // Advance to the next DELIVERABLE window under the residual modulo. An unset
             // anchor (-1) means the next crossing adopts and delivers (D3): with several ships that is the dock
@@ -261,7 +267,7 @@ namespace Parsek.Logistics
                     m += nResidual;
                 if (m != 0)
                     k += nResidual - m;
-                while (!RouteLoopClock.HasShip(unit, k))
+                for (int i = 0; !RouteLoopClock.HasShip(unit, k) || (i < MostWindowsLeftOut && !RouteLoopClock.SendsShip(unit, k)); i++)
                     k += nResidual;
             }
 
@@ -295,6 +301,11 @@ namespace Parsek.Logistics
             return unit.HasValue
                 && TryGetRunGaps(unit.Value, route.CadenceMultiplier, out typicalSeconds, out longestSeconds);
         }
+
+        /// <summary>Whether the route sends no ship at a window that would miss a station of its flight, so its launches are
+        /// farther apart than its windows. Read-only.</summary>
+        internal static bool WaitsForItsStations(Route route, double nowUT)
+            => route != null && UnitOfItsRow(route, nowUT)?.ReaimPlan?.SkipsMissedStations == true;
 
         /// <summary>The same for a route with multiplier <paramref name="cadenceMultiplier"/> on
         /// <paramref name="unit"/>: a multiplier the launches do not hold yet

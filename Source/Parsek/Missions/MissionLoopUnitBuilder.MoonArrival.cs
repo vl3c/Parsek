@@ -270,12 +270,13 @@ namespace Parsek
 
         /// <summary>
         /// The hold of a flight to several moons of its target: its windows arrive at most this much later, up to
-        /// <see cref="MoonsArrivalAim.LongestWaitLaps"/> laps of the slowest one as far as the time between two
-        /// launches allows. False when the flight is none, or when not even one lap fits. <paramref name="unit"/> is
+        /// <see cref="MoonsArrivalAim.LongestWaitSeconds"/> as far as the time between two launches allows
+        /// (<paramref name="docksThere"/>: it docks with stations round them). False when the flight is none, or when not even one lap fits. <paramref name="unit"/> is
         /// read for its rooms and recordings alone. Pure.
         /// </summary>
         private static bool TryHoldForSeveralMoons(
-            in OrbitArrivalTurn.LandingEligibilityInputs unit, IBodyInfo bodies, out ArrivalHoldPlanner.ArrivalHoldResult hold)
+            in OrbitArrivalTurn.LandingEligibilityInputs unit, IBodyInfo bodies, bool docksThere,
+            out ArrivalHoldPlanner.ArrivalHoldResult hold)
         {
             hold = ArrivalHoldPlanner.ArrivalHoldResult.None;
             List<string> moons = OrbitArrivalTurn.MoonsAfterArrival(unit);
@@ -286,7 +287,7 @@ namespace Parsek
                 slowest = Math.Max(slowest, bodies.OrbitPeriod(moon));
             double room = unit.CadenceSeconds - unit.CompressedSpanSeconds
                 - (unit.LaunchHoldPeriodSeconds > 0.0 ? unit.LaunchHoldPeriodSeconds : 0.0) - LandingTurnHold.HoldSnapSeconds;
-            double within = Math.Min(MoonsArrivalAim.LongestWaitLaps * slowest, room);
+            double within = Math.Min(MoonsArrivalAim.LongestWaitSeconds(slowest, docksThere), room);
             if (!(slowest > 0.0) || !(within >= slowest) || double.IsInfinity(within))
                 return false;
             hold.Applied = true;
@@ -303,7 +304,7 @@ namespace Parsek
         /// <paramref name="cadenceSeconds"/> after the recorded flight did when nothing waits; one that cannot be aimed
         /// waits as the unit did before, by <paramref name="before"/>.</summary>
         private static string DecideMoonsArrival(
-            in OrbitArrivalTurn.LandingEligibilityInputs unit, ArrivalHoldPlanner.ArrivalHoldResult before,
+            in LaunchPlanRequest request, in OrbitArrivalTurn.LandingEligibilityInputs unit, ArrivalHoldPlanner.ArrivalHoldResult before,
             double firstOffsetSeconds, double cadenceSeconds, IReadOnlyCollection<int> memberIndices,
             IReadOnlyList<Recording> committed, IBodyInfo bodies,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
@@ -311,10 +312,21 @@ namespace Parsek
         {
             MoonsArrivalAim aimed = null;
             OrbitArrivalTurn.LandingEligibilityInputs at = unit;
+            StationsAtMoons stations = request.StationsAtMoons;
+            bool sendsEveryShip = stations == null || request.Settings.ReadsStationsAsFlown;
+            if (stations != null)
+            {
+                List<StationMetNext> beside = stations.Docks.ConvertAll(d => new StationMetNext
+                {
+                    Pid = d.Candidate.StationPid,
+                    Recordings = RecordingsOf(d.Candidate.StationPid, d.Candidate.StationGuid, committed),
+                });
+                at.IsBesideItsStation = sec => beside.Exists(s => s.IsBeside(sec));
+            }
             HashSet<string> touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, memberIndices, committed);
             string decline = OrbitArrivalTurn.DecideMoonArrival(new OrbitArrivalTurn.MoonArrivalInputs
             {
-                Unit = unit,
+                Unit = at,
                 OrbitPeriodOf = bodies.OrbitPeriod,
                 RotationPeriodOf = bodies.RotationPeriod,
                 Touched = touched,
@@ -333,8 +345,9 @@ namespace Parsek
                             ? LandingTurnHold.HoldArrivingLater(
                                 before.HoldSeconds, shift - firstOffsetSeconds, before.AlignPeriodSeconds) % before.AlignPeriodSeconds
                             : 0.0,
-                        out why);
-                    return aimed == null ? why : null;
+                        stations?.Stops, sendsEveryShip, out why);
+                    return aimed == null ? why
+                        : !sendsEveryShip && !aimed.FindsAllStationsWithin(LongestSearchSeconds) ? "stations-never-in-place-together" : null;
                 },
             }, outcome, out string lastMoon, out _);
             clock = default(ClockOfTheTurn);
@@ -345,13 +358,19 @@ namespace Parsek
                 plan.ArrivalMoon = lastMoon;
                 plan.MoonAim = aimed;
                 clock.WaitSecondsOf = aimed.WaitSeconds;
+                plan.MoonStations = MetAtTheMoons(request, aimed);
+                plan.SkipsMissedStations = !sendsEveryShip && plan.MoonStations != null;
             }
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", "MissionLoopUnit: " + (decline == null
-                    ? $"launches arrive when all moons of {unit.TargetBody} can be flown to: {aimed}"
+                    ? $"launches arrive when all moons of {unit.TargetBody} can be flown to: {aimed}" + StationWords(plan.MoonStations, aimed)
                     : $"the moons of {unit.TargetBody} are not aimed at reason={decline}"));
             return decline;
         }
+
+        private static string StationWords(StationMetNext[] met, MoonsArrivalAim aimed)
+            => (met == null ? string.Empty : " stations=" + string.Join(",", Array.ConvertAll(met, s => s.Pid + (s.AsRecorded ? "(recorded)" : ""))))
+                + (aimed.StationsNotMet.Count == 0 ? string.Empty : " notMet=[" + string.Join("; ", aimed.StationsNotMet) + "]");
 
         // The set the playback's loop turn-back reads (GhostPlaybackLogic.CollectLoopReplayedSet).
         private static HashSet<string> SurfaceCoupledBodiesOf(

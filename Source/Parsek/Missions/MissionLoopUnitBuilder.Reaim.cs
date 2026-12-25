@@ -1380,11 +1380,14 @@ namespace Parsek
                             ClockOfTheTurn turnClock = default(ClockOfTheTurn);
                             bool meetsSeveralMoons = false;
                             if (!request.Settings.FollowsEarlierRules && launch.ReaimSchedule?.MoonLaunch?.LaunchMoon == null
-                                && TryHoldForSeveralMoons(landingInputs, bodyInfo, out ArrivalHoldPlanner.ArrivalHoldResult moonsHold))
+                                && TryHoldForSeveralMoons(landingInputs, bodyInfo, request.StationsAtMoons != null, out ArrivalHoldPlanner.ArrivalHoldResult moonsHold))
                             {
                                 Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs moonsInputs = AskedWith(moonsHold);
+                                // The arrival is timed to those round the moons, not to one round the target itself.
+                                moonsInputs.HasStation = turnDestSet.StationConstraint.HasValue
+                                    || (turnDestSet.HasStation && request.StationsAtMoons == null);
                                 var moonsOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
-                                meetsSeveralMoons = DecideMoonsArrival(moonsInputs, launch.ArrivalHold, arrivalShift, launch.CadenceSeconds,
+                                meetsSeveralMoons = DecideMoonsArrival(request, moonsInputs, launch.ArrivalHold, arrivalShift, launch.CadenceSeconds,
                                     memberIndices, committed, bodyInfo, memberWindowByIndex, moonsOutcome, ref plan, out turnClock) == null;
                                 if (meetsSeveralMoons)
                                 {
@@ -1419,6 +1422,8 @@ namespace Parsek
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
                                     launch.ArrivalHold.AlignPeriodSeconds);
                             }
+                            if (meetsSeveralMoons && plan.MoonAim is MoonsArrivalAim severalMoons)
+                                arrivalAmber = severalMoons.AmberReason;
                             if (arrivalAmber != null)
                                 launch.ArrivalHold.AmberReason = arrivalAmber;
                             plan.LandingTurnEligible = landingDecline == null;

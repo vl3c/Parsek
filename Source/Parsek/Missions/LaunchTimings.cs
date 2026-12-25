@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -36,10 +37,35 @@ namespace Parsek
         /// when there is no such launch or it has not been resolved yet.</summary>
         internal abstract double LaunchUT(long launch);
 
+        /// <summary>True for a launch a supply route sends no ship on: it would miss one of the stations the flight docks
+        /// with (docs/dev/route-and-loop-rules.md section 11).</summary>
+        internal virtual bool LeavesOut(long launch) => false;
+
         /// <summary>When the next launch leaves; NaN when none is known. A listed launch is strictly
         /// after <paramref name="nowUT"/>, a step may be <paramref name="nowUT"/> itself. On a unit
         /// that overlaps itself this counts every copy's launch.</summary>
         internal abstract double NextLaunchUT(double nowUT);
+
+        // So many windows are looked at for the time between two launches that leaves some of them out.
+        private const int WindowsCounted = 12;
+
+        /// <summary>From <paramref name="stepSeconds"/> between two launches to the time between two that are not left out, on
+        /// the average and at the longest, of the first <see cref="WindowsCounted"/>. No launch is resolved for it.</summary>
+        protected void CountLeftOut(ref double stepSeconds, out double longestSeconds)
+        {
+            int sent = 0, since = 0, longest = 1;
+            for (long launch = 0; launch < WindowsCounted; launch++)
+            {
+                since++;
+                if (LeavesOut(launch))
+                    continue;
+                if (sent++ > 0)
+                    longest = Math.Max(longest, since);
+                since = 0;
+            }
+            longestSeconds = Math.Max(longest, since) * stepSeconds;
+            stepSeconds *= WindowsCounted / (double)Math.Max(1, sent);
+        }
 
         /// <summary>While no next launch is known: when the search for one goes on, and up to where it
         /// has looked. False when nothing is being searched.</summary>

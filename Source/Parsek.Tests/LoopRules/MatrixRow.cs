@@ -218,5 +218,6 @@ namespace Parsek.Tests.LoopRules
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
+        internal const string DockedWaits = "SEVERAL-MOON-STATIONS-DOCKED-WAIT";
     }
 }

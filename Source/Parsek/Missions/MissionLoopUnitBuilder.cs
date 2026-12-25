@@ -670,6 +670,7 @@ namespace Parsek
                     OriginLock = originLock,
                     OriginRead = originRead,
                 };
+                request.StationsAtMoons = ReadStationsAtMoons(request);
                 LaunchPlanRequest asExtracted = request;
                 TimeToTheStationAtTheTarget(ref request);
                 // Which way the launches are timed: LaunchMethods, one row per way.
@@ -687,6 +688,7 @@ namespace Parsek
                     request = asExtracted;
                     launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
                 }
+                HoldByMoonStations(request, launch);
             }
 
             // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the
