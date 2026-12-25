@@ -218,7 +218,9 @@ namespace Parsek
             GhostPlaybackLogic.ShipUnits ships = AddShips(
                 built, trees, committed, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful,
                 supersedes, unitsByOwner, ownerByIndex);
-            return new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, ships);
+            var units = new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, ships);
+            return bodyInfo is IStationGeometrySource stations
+                ? units.WithBesideStations(new BesideStationPaths(stations, trees, RowsOf(committed, ships))) : units;
         }
 
         /// <summary>
@@ -486,7 +488,7 @@ namespace Parsek
                 // The destination of a trip between stations (todo ROUTES-FINISH-1-0-6 C3): the
                 // extraction and the lock consider that station alone. None for a trip without one and
                 // for every other mission.
-                StationLockFocus routeFocus = trip?.DestinationFocus ?? StationLockFocus.None;
+                StationLockFocus routeFocus = trip?.LockFocus ?? StationLockFocus.None;
                 var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
                 // From here on a loop has its stations as its flight knows them, a route the live ones.
                 IBodyInfo realBodies = bodyInfo;
@@ -510,20 +512,27 @@ namespace Parsek
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
                     !timing.EarlierRules);
-                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip)
-                    && !(trip.StartFocus.IsSet && ReadGroundBetweenStations(new LaunchPlanRequest
+                // A route keeps the reading of its destination whatever times it. One that only comes back to its
+                // start station is read by that dock where the moon times it, else as before (UnitTiming.Earlier too).
+                bool onlyComesBack = routeFocus.IsSet && !trip.DestinationFocus.IsSet;
+                if (routeFocus.IsSet && (settings.CountsFromItsAnchor || onlyComesBack)
+                    && (onlyComesBack || !TimesByDestination(extraction, stationLock, trip))
+                    && !MeetsBothStations(new LaunchPlanRequest
                     {
                         Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
-                        MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, DockedCuts = dockedCuts,
-                        Bodies = bodyInfo, Extraction = extraction, StationLock = stationLock,
-                        OriginLock = StationOriginLock.Read(trip, tree, timingWindows, bodyInfo as IStationGeometrySource),
-                    }, out _, out _) != null))
+                        MemberIndices = memberIndices, MemberWindowByIndex = memberWindowByIndex, SpanStartUT = spanStartUT,
+                        SpanEndUT = spanEndUT, DockedCuts = dockedCuts, Bodies = bodyInfo, Extraction = extraction,
+                        StationLock = stationLock,
+                    }, timingWindows))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
-                    trip = null;
-                    tripRefusal = LaunchRefusals.MoreThanTwoStations;
+                    if (settings.CountsFromItsAnchor)
+                    {
+                        tripRefusal = onlyComesBack ? null : LaunchRefusals.MoreThanTwoStations;
+                        trip = null;
+                    }
                     routeFocus = StationLockFocus.None;
-                    bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
+                    bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                         mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,

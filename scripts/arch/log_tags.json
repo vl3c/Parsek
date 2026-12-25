@@ -2538,14 +2538,14 @@
    "levels": {
     "INFO": 19,
     "VERBOSE": 37,
-    "WARN": 8
+    "WARN": 9
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 62,
+    "Missions": 63,
     "UI": 1
    },
-   "sites": 64
+   "sites": 65
   },
   "MissionRewatchTest": {
    "levels": {
@@ -4455,7 +4455,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13202,
+  "sites": 13203,
   "tags": 379
  }
 }

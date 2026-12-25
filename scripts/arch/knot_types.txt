@@ -13,6 +13,7 @@ BackgroundPartPollSink                  core
 BackgroundRecorder                      core
 BackgroundVesselState                   core
 BalanceSeries                           core
+BesideStationPaths                      core
 BuildContext                            core
 ButtonEntry                             with ButtonEntry
 Cache                                   core
@@ -160,6 +161,7 @@ KerbalsWindowUI                         core
 KscActionExpectationClassifier          core
 KscActionReconciler                     core
 KspStatePatcher                         core
+LadderLaunch                            cut 1
 LapsBesideOtherShips                    cut 1
 LaunchIndex                             core
 LaunchPlan                              cut 1
@@ -207,9 +209,10 @@ LoopRun                                 cut 1
 LoopSeamMarkerBuilder                   core
 LoopSeamMarkerRuntime                   cut 1
 LoopUnit                                cut 1
-LoopUnitSet                             cut 1
+LoopUnitSet                             core
 LostSwitchLinkRepair                    cut 3
 LostSwitchLinkRepairContext             cut 3
+LowLaunch                               cut 1
 LowOrbitLaunch                          cut 1
 LowOrbitMeeting                         cut 1
 ManualFolderFoldBack                    cut 3
@@ -222,6 +225,7 @@ MarkerValidator                         core
 MergeDialog                             core
 MergeJournalOrchestrator                core
 MergeStateClassification                core
+MetLaunch                               cut 1
 Milestone                               core
 MilestoneStore                          core
 MilestonesModule                        core
@@ -259,7 +263,9 @@ ModProgressKeeper                       cut 3
 MoonMeeting                             cut 1
 MoonStationLock                         core
 MoonTurn                                cut 1
+MoonWay                                 cut 1
 NoSaveSceneExit                         cut 3
+OneLaunch                               cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitalCheckpointDensifier              core
@@ -500,7 +506,7 @@ StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
 StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
-StationLeaveInversion                   cut 2
+StationLeaveInversion                   core
 StationLeftOrbit                        core
 StationLegOn                            cut 1
 StationLockMemo                         core

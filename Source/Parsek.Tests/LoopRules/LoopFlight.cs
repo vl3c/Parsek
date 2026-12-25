@@ -212,6 +212,7 @@ namespace Parsek.Tests.LoopRules
             GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
             PlaybackRows.Publish(all.Ships?.Rows);
             ships = null;
+            besideStations = all.BesideStations;
             List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
             Refusal = recorded.Count != 1 ? "the builder made " + recorded.Count + " loop units" : null;
             if (Refusal == null)
@@ -223,6 +224,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         private GhostPlaybackLogic.FlightShips ships;
+        private BesideStationPaths besideStations;
 
         /// <summary>How many ships of the flight are under way at once, the recorded one's own among them.</summary>
         internal int Ships => ships?.Count ?? 1;
@@ -243,7 +245,7 @@ namespace Parsek.Tests.LoopRules
             var of = new LoopFlight
             {
                 World = World, Name = Name + " ship " + ship, Tree = tree, Committed = rows, NowUT = NowUT, Mission = Mission,
-                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(),
+                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations,
             };
             of.SetUnit(ships[ship]);
             return of;
@@ -255,7 +257,7 @@ namespace Parsek.Tests.LoopRules
             Unit = unit;
             Units = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
-                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex)).WithBesideStations(besideStations);
         }
 
         internal MissionTrip Trip()

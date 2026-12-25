@@ -1031,7 +1031,7 @@ namespace Parsek
                 if (!resolved)
                 {
                     resolved = TryResolveRecordingWorldPosition(
-                        GhostPlaybackLogic.DrawnRecording(loopUnits, i, rec, currentUT),
+                        GhostPlaybackLogic.DrawnRecording(loopUnits, i, rec, currentUT, headUT: effUT),
                         i,
                         effUT,
                         ref cached,
@@ -1493,7 +1493,7 @@ namespace Parsek
             // between legs). A fresh local cache index per call is fine (N <= 20 cycles).
             int cached = -1;
             bool placed = TryResolveRecordingWorldPosition(
-                GhostPlaybackLogic.DrawnRecording(cachedLoopUnits, recordingIndex, rec, currentUT, cycle),
+                GhostPlaybackLogic.DrawnRecording(cachedLoopUnits, recordingIndex, rec, currentUT, cycle, headUT),
                 recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
                 out GhostMapPlacementResolver.PlacementRefusal refusal,
                 GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits),

@@ -17,6 +17,10 @@ namespace Parsek
         /// <summary>Test seam: stands in for the live vessels an anchor recording is bound to.</summary>
         internal Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveAnchorPoseForTesting;
 
+        /// <summary>Stands in for <see cref="ParsekFlight.VisitsLiveStation"/>: the station and the start of the
+        /// stretch beside it.</summary>
+        internal Func<Recording, double, bool?> VisitsLiveStationForTesting;
+
         bool IStationLeavePositioner.TryGetStationLeaveSection(
             IPlaybackTrajectory traj, double ut, out int sectionIndex, out TrackSection section)
         {

@@ -147,6 +147,17 @@ namespace Parsek
             return new GhostPlaybackLogic.ShipUnits(shipRows, flights);
         }
 
+        /// <summary>The rows the units of a set count by: the committed ones, then those of the further ships.</summary>
+        private static IReadOnlyList<Recording> RowsOf(IReadOnlyList<Recording> committed, GhostPlaybackLogic.ShipUnits ships)
+        {
+            if (ships == null || ships.Rows.Count == 0)
+                return committed;
+            var all = new List<Recording>(committed);
+            for (int i = 0; i < ships.Rows.Count; i++)
+                all.Add(ships.Rows[i]);
+            return all;
+        }
+
         // The rows a further ship needs: the unit's members and what rides on them, by committed index.
         private static void CollectShipRows(
             ShipPlan plan, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> committed,
