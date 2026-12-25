@@ -97,6 +97,69 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // The frame of lane FFL-31 (2026-12-25_0018) in which the part of a lap flown again round Eve ends. The map
+        // vessel is Placed and put on the next orbit in that one frame, so it has no clock to compare: the orbit it
+        // circled on was kept and drawn on the new clock, and the icon stood 646 km ahead on its orbit.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WhereThePartOfALapEnds_TheMapIconStaysInItsPlace(bool trackedClock)
+        {
+            const uint pid = 658077967;
+            using (var m = new ReplayLaneModel("pad-runway-pair", null, double.NaN, "forged-kerbin-eve-orbit-duna-ground-and-back"))
+            {
+                var units = new GhostPlaybackLogic.LoopUnitSet(
+                    new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [m.Unit.OwnerIndex] = m.Unit },
+                    m.Unit.MemberIndices.ToDictionary(i => i, i => m.Unit.OwnerIndex));
+                double launch = MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, m.SwitchOnUT);
+                double before = launch + 5153732.0, past = launch + 5153912.0; // the lane's stops on either side
+                int ship = m.Unit.MemberIndices.Single(i => GhostMapPresence.TryResolveCirclingSegments(
+                    i, before, units, out _, out _, out _));
+                Assert.True(GhostMapPresence.TryResolveCirclingSegments(
+                    ship, before, units, out List<OrbitSegment> circling, out _, out _));
+                Recording rec = m.Committed[ship];
+                while (past - before > 0.001)
+                {
+                    double middle = 0.5 * (before + past);
+                    if (GhostMapPresence.TryResolveCirclingSegments(ship, middle, units, out _, out _, out _)) before = middle;
+                    else past = middle;
+                }
+                double Head(double live) => GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    ship, rec.StartUT, rec.EndUT, live, units, out _);
+                double Shift(double live) => GhostMapPresence.ResolveMapLoopEpochShift(ship, rec,
+                    GhostMapPresence.TrackingStationGhostSource.Segment, live, Head(live), units);
+                double oldShift = Shift(before), newShift = Shift(past);
+                OrbitSegment circled = circling[circling.Count - 1];
+                Assert.True(GhostMapPresence.TryResolveReaimedCoveringSegment(
+                    ship, rec.RecordingId, rec.OrbitSegments, past, Head(past), units, default(OrbitSegment), out OrbitSegment next));
+                CelestialBody eve = m.World["Eve"];
+                Vector3d Place(OrbitSegment s, double recordedUT) => ReaimKeptFirstLegTests.At(s, eve, recordedUT);
+                Vector3d right = Place(next, past - newShift);
+                Assert.InRange((Place(circled, before - oldShift) - right).magnitude, 0.0, 10.0);
+                Assert.InRange((Place(circled, past - newShift) - right).magnitude, 645000.0, 647000.0);
+
+                Parsek.MapRender.ShadowRenderDriver.Reset();
+                try
+                {
+                    Parsek.MapRender.ShadowRenderDriver.SetStockConicSeedForTesting(pid, 13551, circled, "Eve");
+                    if (trackedClock)
+                        GhostMapPresence.ghostOrbitEpochShift[pid] = oldShift;
+                    else
+                        GhostMapPresence.ghostOrbitEpochShift.Remove(pid); // as MarkGhostVesselPlaced leaves it
+                    Orbit applied = ReaimKeptFirstLegTests.OrbitOf(next, eve);
+                    Assert.True(GhostMapPresence.ReplaceSeedOfAnotherClock(
+                        pid, 13552, applied, next, eve, GhostMapPresence.StoredEpochShift(pid), newShift, () => past));
+                    Assert.False(Parsek.MapRender.ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 13552, out _, out _));
+                    Assert.InRange((applied.getRelativePositionAtUT(past) - right).magnitude, 0.0, 1.0);
+                }
+                finally
+                {
+                    Parsek.MapRender.ShadowRenderDriver.Reset();
+                    GhostMapPresence.ghostOrbitEpochShift.Remove(pid);
+                }
+            }
+        }
+
         [Theory]
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
