@@ -490,11 +490,13 @@ SplitRuleV4                             core
 SplitSnapshot                           core
 StationApproachCoast                    core
 StationApproachPlanBuilder              core
+StationDockedHoldBuilder                core
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
 StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
+StationLeaveInversion                   cut 2
 StationLeftOrbit                        core
 StationLegOn                            cut 1
 StationLockMemo                         core

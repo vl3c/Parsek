@@ -615,8 +615,10 @@ namespace Parsek.Tests.LoopRules
             LaunchTable.Launch flight = LaunchTable.First(l.Unit, 2).Last();
             double now = flight.UT + 0.4 * (flight.EndUT - flight.UT);
             uint ship = l.Committed[l.Unit.StationApproach.CarrierIndex].VesselPersistentId, station = l.Unit.StationApproach.StationPid;
+            // Up to its dock: only a launch that meets the station is drawn docked on it after.
             Vector3d[] Way(LoopFlight f) => Enumerable.Range(1, 60).Select(k => now + (flight.EndUT - now) * k / 61.0)
-                .Select(t => new ReplayProbe(f).Flight(t).Where(x => x.Placed && x.Cycle == 1 && f.Committed[x.Member].VesselPersistentId == ship)
+                .Select(t => new ReplayProbe(f).Flight(t).Where(x => x.Placed && x.Cycle == 1 && f.Committed[x.Member].VesselPersistentId == ship
+                        && x.ReplayUT < f.Unit.StationApproach.DockUT)
                     .Select(x => x.Pos).FirstOrDefault()).ToArray();
             Vector3d[] was = Way(l);
             Assert.True(l.Unit.RelaunchSchedule.TryGetStationLeftoverSeconds(1, out double late) && Math.Abs(late) < 2e-3);
