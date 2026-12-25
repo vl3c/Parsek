@@ -142,6 +142,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("out-low-orbit-after", "Kerbin", 0.02, 300.0)]
         [InlineData("out-low-orbit-after", "Mun", 0.5, 900.0)]
         [InlineData("home", "Kerbin", 0.5, 300.0)]
+        [InlineData("there-and-home", "Kerbin", 0.5, 300.0)]
+        [InlineData("there-and-home", "Mun", 0.1, 300.0)]
         public void AShipOnItsWay_FliesOnAsItLeft_WhenAStationIsPushed(string shape, string body, double share, double aheadSeconds)
         {
             LoopFlight f = Fly(shape, false);
@@ -190,6 +192,62 @@ namespace Parsek.Tests.LoopRules
         {
             ProbeGhost g = new ReplayProbe(f).Flight(ut).FirstOrDefault(x => x.Placed && x.Cycle == 1);
             return g.Placed ? (g.ReplayUT, g.Pos) : (0.0, default);
+        }
+
+        // The start station itself stands over no ground: a stage that falls after the undock is left out of a launch, and
+        // air on the way home is part of the turned path.
+        // catches: such a flight that waits for its station to pass over the ground of the stage, or of the air it braked in.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStageThatFalls_OrABrakeInTheAir_TiesNoStationToTheGround(bool brakes)
+        {
+            Stop k = Stop.Station("K", "Kerbin", 200e3, 30.0), m = Stop.Station("M", "Mun", 50e3);
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, brakes ? new[] { m, Stop.AirBrake("Kerbin", 40e3, 1000e3), k } : new[] { k, m });
+            made.Name = "tie";
+            if (!brakes)
+                DropAStage(made, 100.0, 1200.0);
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.True(f.Unit.RelaunchSchedule?.LadderGrid is MoonMeeting, "not timed to its stations: " + f.Unit.RelaunchSchedule?.LadderGrid);
+            Assert.DoesNotContain("over the ground", f.Unit.RelaunchSchedule.LadderGrid.ToString());
+            Assert.NotEmpty(LaunchTable.First(f.Unit, 1));
+        }
+
+        private static void DropAStage(ForgedFlight made, double afterUndock, double falls)
+        {
+            double drop = made.Itinerary.First(e => e.Kind == ForgedEventKind.Undock).UT + afterUndock;
+            Recording ship = made.Committed.First(r => r.VesselPersistentId != made.Stations[0].Pid && r.StartUT <= drop && r.EndUT > drop && !r.IsDebris);
+            var stage = new Recording
+            {
+                RecordingId = "stage", TreeId = ship.TreeId, VesselName = "Stage", VesselPersistentId = 991u, RecordedVesselGuid = "stage-launch",
+                IsDebris = true, ParentAnchorRecordingId = ship.RecordingId, ExplicitStartUT = drop, ExplicitEndUT = drop + falls,
+                TerminalStateValue = TerminalState.Destroyed, EndpointBodyName = "Kerbin",
+            };
+            for (int i = 0; i <= 20; i++)
+                stage.Points.Add(new TrajectoryPoint
+                {
+                    ut = drop + falls * i / 20.0, bodyName = "Kerbin", longitude = 0.5 * i, altitude = 200e3 - 199e3 * i / 20.0,
+                    rotation = UnityEngine.Quaternion.identity,
+                });
+            made.Tree.AddOrReplaceRecording(stage);
+            made.Committed.Add(stage);
+        }
+
+        // Owner, 2026-12-24: no launch waits longer than 20 years.
+        // catches: a flight that never leaves again because its first station all but stands still over the ground.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStationThatHardlyPassesOverTheGround_LeavesTheFlightItsOldTiming(bool route)
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT,
+                Stop.Ground("Kerbin", -0.1, -74.6, 60.0), Stop.Station("K", "Kerbin", 2863.33e3), Stop.Station("M", "Mun", 50e3));
+            made.Name = "sync";
+            LoopFlight f = ForgedFlights.Play(world, made, route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is MoonMeeting);
+            Assert.Equal(3, LaunchTable.First(f.Unit, 3).Count());
         }
 
         // Owner, 2026-12-24: a loop goes on with a ghost of its station when that was moved or is gone, and never stops.

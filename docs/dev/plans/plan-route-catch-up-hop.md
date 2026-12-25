@@ -366,6 +366,8 @@ most: the low orbit between the station and the moon takes the turn `w_ground en
 rest, up to a twentieth. Without a low orbit the coast takes both. The part of the path before the way goes over is turned with the ground, like a launch
 without a station. `AddNextStation` reads the station after the first dock (`ReadLaterStation`, what `MeetsBothStations` asks too), the first station is
 the one a launch is late for (`MoonDock.WayOut`), and `NextLeftoverSeconds` says how late it is at the second.
+Only the ship's own stop on the ground between its station and the moon counts there (`StandsOnGround`): air it brakes in and a stage it drops do not hold the
+station to the ground. A station that passes over the ground less than once in 20 years leaves the flight its old timing.
 
 **Drawing.** `LoopPathTurn.Between(fromUT, before, untilUT, after)` changes the turn where a way goes over, and `PathWait` carries the ship round while the clock stands. A head placed for the time
 after the wait is turned back into one flown at the game's time, so map lines, markers, Tracking Station and flight view ask the same `LoopTurnBack`. An orbit that begins where

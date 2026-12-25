@@ -74,7 +74,9 @@ namespace Parsek
             // One it docks with on the way there comes before both.
             StationEnd first = from != null && !from.IsStart ? from : back != null && (met == null || met.IsStart) ? back : met;
             MoonMeeting meeting = MoonMeeting.TryBuild(moon, passes, trip, outWay, homeWay, out reason, companions,
-                first == null || first == met ? MoonDock.AtTheMoon : first == from ? MoonDock.WayOut : MoonDock.WayHome);
+                first == null || first == met ? MoonDock.AtTheMoon : first == from ? MoonDock.WayOut : MoonDock.WayHome,
+                !several && back != null && back != first && next.HaveMeeting && next.Meeting.UT == back.Lock.Meeting.UT
+                    ? MoonDock.WayHome : MoonDock.AtTheMoon);
             if (meeting == null)
                 return null;
             refusal = null;
@@ -148,8 +150,14 @@ namespace Parsek
                 reason = "the planet's turning is not known";
                 return null;
             }
-            bool leavesGround = MeetsGround(pieces, planetName, double.NegativeInfinity, outUT, request.Committed);
-            bool landsOnGround = !double.IsNaN(homeUT) && MeetsGround(pieces, planetName, homeUT, double.PositiveInfinity, request.Committed);
+            uint goesOut = trip.ShipCrossings[0].Ship, comesHome = trip.ShipCrossings[trip.ShipCrossings.Length - 1].Ship;
+            double fromUT = from?.Lock.Meeting.UT ?? outUT, backUT = back?.Lock.Meeting.UT ?? homeUT;
+            // Between its station and the moon the ship may brake in the air, and a stage it drops there may fall: neither
+            // holds the station to the ground, only the ship's own stop there does.
+            bool leavesGround = MeetsGround(pieces, planetName, double.NegativeInfinity, fromUT, request.Committed)
+                || StandsOnGround(pieces, goesOut, planetName, fromUT, outUT);
+            bool landsOnGround = !double.IsNaN(homeUT) && (MeetsGround(pieces, planetName, backUT, double.PositiveInfinity, request.Committed)
+                || StandsOnGround(pieces, comesHome, planetName, homeUT, backUT));
             bool leaves = from != null || leavesGround, lands = !double.IsNaN(homeUT) && (back != null || landsOnGround);
             if (!TryReadTie(from, leavesGround, planet.Value, request, geometry, out PlanetTie outTie, out reason)
                 || !TryReadTie(back, landsOnGround, planet.Value, request, geometry, out PlanetTie homeTie, out reason))
@@ -158,9 +166,9 @@ namespace Parsek
                 return null;
             }
             LowOrbitWait outOrbit = !leaves ? null : LowOrbitWait.TryFind(
-                pieces, trip.ShipCrossings[0].Ship, planet.Value, outUT, out _, from?.Lock.Meeting.UT ?? double.NegativeInfinity);
+                pieces, goesOut, planet.Value, outUT, out _, from?.Lock.Meeting.UT ?? double.NegativeInfinity);
             LowOrbitWait homeOrbit = !lands ? null : LowOrbitWait.TryFind(
-                pieces, trip.ShipCrossings[trip.ShipCrossings.Length - 1].Ship, planet.Value,
+                pieces, comesHome, planet.Value,
                 back?.Lock.Meeting.UT ?? double.PositiveInfinity, out _, homeUT);
             var ways = new MoonBends.Ways
             {
@@ -204,6 +212,12 @@ namespace Parsek
                 MissionPeriodicity.LateLimitSecondsFor(end.Timing));
             if (passes == null)
                 return false;
+            // The longest wait of any launch (owner ruling 2026-12-24): past it the flight keeps the timing it had.
+            if (!(passes.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds))
+            {
+                reason = $"the station hardly ever passes over the recorded ground as it did [{passes}]";
+                return false;
+            }
             tie = PlanetTie.StationOverGround(passes, planet.RotationPeriod);
             return true;
         }
@@ -374,6 +388,21 @@ namespace Parsek
             foreach (MoonTrip.Piece piece in pieces)
                 if (MeetsGround(piece.Recording, bodyName, Math.Max(fromUT, piece.FromUT), Math.Min(untilUT, piece.ToUT), committed))
                     return true;
+            return false;
+        }
+
+        // Whether `ship` itself stops on the ground of the body in that time.
+        private static bool StandsOnGround(IReadOnlyList<MoonTrip.Piece> pieces, uint ship, string bodyName, double fromUT, double untilUT)
+        {
+            foreach (MoonTrip.Piece piece in pieces)
+                for (int s = 0; piece.Recording.VesselPersistentId == ship && s < (piece.Recording.TrackSections?.Count ?? 0); s++)
+                {
+                    TrackSection at = piece.Recording.TrackSections[s];
+                    if ((at.environment == SegmentEnvironment.SurfaceStationary || at.environment == SegmentEnvironment.SurfaceMobile)
+                        && at.endUT > Math.Max(fromUT, piece.FromUT) && at.startUT < Math.Min(untilUT, piece.ToUT)
+                        && string.Equals(GhostPlaybackLogic.SectionBody(at), bodyName, StringComparison.Ordinal))
+                        return true;
+                }
             return false;
         }
 

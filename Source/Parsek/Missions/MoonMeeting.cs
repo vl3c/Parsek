@@ -44,9 +44,7 @@ namespace Parsek
             public readonly MoonWay.FlownWay Out, Home;
             /// <summary>What its ships are aimed by.</summary>
             public readonly MoonLaunch Aim;
-            private readonly double leftoverAtTheMoon;
-
-            internal override double NextLeftoverSeconds => leftoverAtTheMoon;
+            internal override double NextLeftoverSeconds { get; }
 
             internal MetLaunch(
                 MoonMeeting meeting, double arrivesAfterSeconds, in MoonWay.FlownWay way, in MoonWay.FlownWay home,
@@ -56,7 +54,7 @@ namespace Parsek
                         : meeting.DocksAt == MoonDock.WayOut ? meeting.OutWay.LateAtStation(arrivesAfterSeconds, way) : leftoverSeconds, changes,
                     new LoopPathLaunch(arrivesAfterSeconds - way.Seconds, meeting.atTheMoonUT, changes, meeting.BodyAt))
             {
-                leftoverAtTheMoon = leftoverSeconds;
+                NextLeftoverSeconds = meeting.nextDocksAt == MoonDock.WayHome ? meeting.homeWay.LateAtStation(arrivesAfterSeconds, home) : leftoverSeconds;
                 Out = way;
                 Home = home;
                 Aim = new MoonLaunch(arrivesAfterSeconds, way.Way, home.Way);
@@ -98,6 +96,8 @@ namespace Parsek
 
         /// <summary>Where the station is that it docks with first.</summary>
         internal MoonDock DocksAt { get; private set; }
+        // The same for the station it goes on to.
+        private MoonDock nextDocksAt;
 
         /// <summary>False for a flight that meets no station there.</summary>
         internal bool MeetsAtTheMoon => met is StationOverhead;
@@ -132,7 +132,7 @@ namespace Parsek
         /// </summary>
         internal static MoonMeeting TryBuild(
             MoonTurn moon, StationOverhead station, in MoonTrip trip, MoonWay outWay, MoonWay homeWay, out string reason,
-            LowOrbitCompanions companions = null, MoonDock docksAt = MoonDock.AtTheMoon)
+            LowOrbitCompanions companions = null, MoonDock docksAt = MoonDock.AtTheMoon, MoonDock nextDocksAt = MoonDock.AtTheMoon)
         {
             reason = null;
             if (moon == null || (station != null && !moon.AnyTime))
@@ -142,7 +142,7 @@ namespace Parsek
             }
             var meeting = new MoonMeeting(moon, station ?? (ITurnedLaunchGrid)moon, trip, outWay, homeWay, companions)
             {
-                DocksAt = docksAt,
+                DocksAt = docksAt, nextDocksAt = nextDocksAt,
             };
             int good = 0, asked = 0;
             long probed = moon.StepsPerSearch ?? StepsProbed;
