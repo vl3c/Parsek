@@ -12396,7 +12396,9 @@ namespace Parsek.InGameTests
                 flags: default,
                 ctx: new FrameContext
                 {
-                    currentUT = 210.0,
+                    // Just past the end at 200: an end that warp left long behind passes without its effects
+                    // (GhostPlaybackEngine.IsCycleEndTooOldForEffects).
+                    currentUT = 200.25,
                     warpRate = 1f,
                     activeVesselPos = activeVessel.GetWorldPos3D(),
                     protectedIndex = -1,
