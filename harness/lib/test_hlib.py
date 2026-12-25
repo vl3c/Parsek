@@ -11358,20 +11358,20 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "EVA-26-quicksave-with-part-in-hand.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, FLT-2: F5 while a kerbal holds a part, then F9; owed: the first flight",
         "COL-1-two-ships-shed-in-one-collision.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, REC2-3 and REC2-5: two ships of one flight hit each other, each big piece recorded once and the nose cones not at all; owed: the first flight",
         "EVA-25-cut-keeps-removed-part-off.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row CUT-BRINGS-BACK-REMOVED-PARTS: a removed part stays off the ghost after the cut; owed: the first flight",
-        "SAT-1-four-satellites-one-stage.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo Missions feature completion milestones: one stage press lets go of four probes in orbit, rewind, four real satellites, a loop that draws all five ships; owed: the first flight",
+        "SAT-1-four-satellites-one-stage.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_1510`, tag `flown`), NOT debt; todo Missions feature completion milestones: one stage press lets go of four probes in orbit, rewind, four real satellites, a loop that draws all five ships; owed: the ordinary promotion call",
         "ASR-10-stock-lands-a-predicted-crash.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo ABANDONED-STAGE-LANES-OWED: the crash reconciler's live proof; owed: the first flight",
         "ASR-11-realchute-stage-ends-landed.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row ABANDONED-STAGE-REALCHUTE-LOADED: a loaded stage's RealChute canopies read by reflection; owed: the first flight",
-        "RFX-1-reentry-glow-on-replayed-descent.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a replayed descent; owed: the first flight",
-        "TSS-4-lander-below-zero-altitude-ground.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SPAWN-BELOW-ZERO-ALTITUDE; owed: the first flight",
+        "RFX-1-reentry-glow-on-replayed-descent.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_1513`, tag `flown`), NOT debt; todo LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a replayed descent; owed: the ordinary promotion call",
+        "TSS-4-lander-below-zero-altitude-ground.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_1454`, tag `flown`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SPAWN-BELOW-ZERO-ALTITUDE; owed: the ordinary promotion call",
         "DKN-10-eva-undock-rest-of-ship-has-parts.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, finding REC2-6: the rest of a ship undocked from EVA replays with its parts; owed: the first flight",
-        "DKN-9-one-key-decouple-and-undock.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SAME-FRAME-SEPARATION-DROPPED; owed: the first flight",
+        "DKN-9-one-key-decouple-and-undock.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_1458`, tag `flown`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SAME-FRAME-SEPARATION-DROPPED; owed: the ordinary promotion call",
         "CI-14-resumed-spawn-docked-rewind.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: a resumed spawn that a later flight docked with stands once after the rewind; owed: the first flight",
         "CI-15-refly-hold-from-own-world.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, finding SCN-1: a Re-Fly draws a held ship from its own world; owed: the first flight",
-        "DKN-8-undone-dock-ship-comes-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row DOCK-MARK-SURVIVES-UNDONE-DOCK; owed: the first flight",
+        "DKN-8-undone-dock-ship-comes-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_1456`, tag `flown`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row DOCK-MARK-SURVIVES-UNDONE-DOCK; owed: the ordinary promotion call",
         "KSG-2-one-recording-throws-others-play-on.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, findings GPE2-5 and PAT-6: a recording that throws does not stop the ones after it; owed: the first flight",
         "KSG-1-looped-craft-of-a-missing-part.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo PROJECT-REVIEW-2026-12-22, item PAT-4; owed: the first flight",
         "FW-41-map-focus-on-the-ending-copy.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row MAP-COPY-BOOKKEEPING; owed: the first flight",
-        "FW-40-far-watch-soi-turn-in-horizon.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row WATCH-MODE-EASE-SNAPS-ROLL; owed: the first flight",
+        "FW-40-far-watch-soi-turn-in-horizon.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 `2026-12-25_1544`, tag `flown`), NOT debt; todos WATCH-MODE-EASE-SNAPS-ROLL and SOI-TURN-STARTS-BEFORE-THE-HORIZON; owed: the ordinary promotion call",
         "NCF-1-ghost-playback-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; S1.4's injected corpus and GhostPlayback batch on the install without KSPCommunityFixes",
         "NCF-2-strategies-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; L3's StrategyLifecycle batch on the install without KSPCommunityFixes",
         "NCF-3-database-reload-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; CHEATDB-1's Database reload on the install without KSPCommunityFixes",
@@ -11544,7 +11544,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-76-firefly-ghost-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (Firefly's flames and smoke on 1 and 4 ghosts, todo FIREFLY-ON-GHOSTS); it lifts the frame cap and wants the PC quiet. LIVE-PROVEN 2026-12-25 (run 2026-12-25_0245)",
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
-        "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-61-part-parity-b9aero-air.toml": "tier=operator by PURPOSE, NOT debt: PP-5's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the jets, propellers and parachutes of PP-58's parts beside their Parsek ghosts over the KSC from a pad host over three contexts=air PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -11556,6 +11556,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-71-part-parity-firespitter-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-planes (todo FIRESPITTER-WINGS): the end poses of Firespitter's flap, slat, air brake and tilting engines beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25 (135 s)",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
+        "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
         "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
         "HUL-1-hull-cameras-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the HullcamVDS cameras of a watched ship on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1258); owed: the ordinary promotion call",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
@@ -16737,8 +16738,8 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3112")],
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:942"),
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3173")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -21186,7 +21187,7 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertIn('case "orbitcontract": args.Op = FarWatchOp.OrbitContract;', text)
 
     def test_the_vkey_op(self):
-        # FW-40: vkey runs the V key's body on the watched ghost and reads no key but op.
+        # vkey runs the V key's body on the watched ghost and reads no key but op.
         v = hlib.validate_far_watch_step
         self.assertEqual([], v(0, {"op": "vkey"}))
         errs = v(2, {"op": "vkey", "index": 1})
@@ -22525,7 +22526,9 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
                     "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader",
-                    "IRConnectionSystem", "DockingFunctions", "Trajectories", "CameraTools"}
+                    "IRConnectionSystem", "DockingFunctions", "Trajectories", "CameraTools",
+                    # Two still parts (Engineer7500, EngineerChip), read, not swept.
+                    "KerbalEngineer"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 
@@ -22715,6 +22718,53 @@ class PartParityUsiLanesShapeTests(unittest.TestCase):
                 batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
                 self.assertEqual(["UsiParts"] if label == "pp67" else [], batch)
                 self.assertEqual((2 if counts is None else 3) + len(batch), len(required))
+
+
+class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
+    """PP-77 (todo USI-FOUNDRIES-PARTS): the engines of the USI packs and Karbonite that burn
+    intake air or sea water, from a pad host, report-only."""
+
+    NAME = "PP-77-part-parity-usi-air-sea.toml"
+
+    def test_the_lane_sweeps_the_air_run_from_the_pad(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("modded-usi", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual(["pp77"], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
+        kind = {"label": "pp77", "contexts": "air", "fx": "all"}
+        self.assertEqual(dict(kind, op="reset"), sweeps[0]["args"])
+        self.assertEqual(2, len(sweeps[1:]))
+        for step in sweeps[1:]:
+            self.assertEqual(540, step["budget"])
+            self.assertEqual(dict(kind, op="run", source="UmbraSpaceIndustries", controls="true",
+                                  maxSeconds="480"), step["args"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+
+    def test_the_pins_match_the_tools_own_lines(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"]
+        head = "[Parsek][INFO][PartParity] "
+        lines = [
+            head + "PartParity step label=pp77 op=run ok=true label=pp77 done=true next=29 cases=29 "
+                   "complete=29 crashed=0 setupFaults=0 controls=ok wall=301.4",
+            "[Parsek][INFO][TestCommands] partparitysweep complete label=pp77 elapsed=301.4s "
+            "label=pp77 done=true next=29",
+            head + "fx cases: fx=all contexts=air install=29 (plume=28 rcs=1) planned=29",
+            head + "case ka.jet.stack.01--default--burn-full--air--0c14133b: held in the air at "
+                   "lat=-0.09000 lon=-74.53000 alt=1600m (fell 1.00m before the hold",
+            head + "case minisub.engine--default--burn-full--air--0c14133b: held in the sea at "
+                   "lat=-0.09000 lon=-74.20000 alt=-5m (fell 36.00m before the hold",
+        ]
+        for pin, line in zip(required, lines):
+            self.assertRegex(line, pin)
+        self.assertEqual(len(lines), len(required))
+        self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
+        self.assertNotRegex(lines[4].replace("the sea", "the air"), required[4])
 
 
 class FireflyLanesShapeTests(unittest.TestCase):

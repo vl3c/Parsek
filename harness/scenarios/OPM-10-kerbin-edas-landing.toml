@@ -4,7 +4,7 @@ id = "OPM-10-kerbin-edas-landing"
 # MINOR PLANETS: A LOOPED LANDING ON EDAS, A PLANET 4 KM ACROSS, MEETS IT ON THREE LAUNCHES (TODO
 # GHOST-FAST-ESCAPE-FROM-A-TINY-MOON).
 # AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0139` PASS (2e8d35846). READ IT FIRST of the lanes of Minor Planets Expansion: it reads the numbers.
-# 2026-12-25 RE-TIMED AFTER THAT FLIGHT, RE-FLIGHT OWED: a start from the ground no longer waits at Kerbin's edge, it leaves at the
+# 2026-12-25 RE-TIMED AFTER THAT FLIGHT, GREEN `2026-12-25_1511` (bf8734a180, 310 s): a start from the ground no longer waits at Kerbin's edge, it leaves at the
 # hour at which the ground has turned (`Reaim/GroundLaunch.cs`). The launches are 30,689,770.1, 49,071,162.0 and 67,452,511.0.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at

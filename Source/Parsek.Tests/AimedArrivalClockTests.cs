@@ -230,6 +230,58 @@ namespace Parsek.Tests
             finally { ShadowRenderDriver.Reset(); }
         }
 
+        // catches: the icon off its orbit until the next half-second map pass where the second half of a longer coast
+        // begins (FFL-68 2026-12-25_1336, 2,259 km), and a clock moved twice, or for another orbit, or for another ship.
+        [Fact]
+        public void WhereAnAimedCoastChangesItsClock_TheIconsClockGoesWithTheOrbit()
+        {
+            const uint pid = 4244;
+            const double shift = 1038039.6, longer = 8223.9;
+            OrbitSegment first = SunLeg(LoopUT(entry - 5000.0)), second = first, other = first;
+            second.aimedClockSeconds = other.aimedClockSeconds = longer;
+            other.semiMajorAxis *= 1.01;
+            void Stamp(int frame, OrbitSegment s) => ShadowRenderDriver.StampIntent(pid, frame,
+                new GhostRenderIntent(true, Treatment.StockConic, 0.0, s.bodyName, SegmentPayload.ForConic(s), null), false, default(GhostPlaybackLogic.LoopUnit));
+            void Applied(double at, double clock)
+            {
+                GhostMapPresence.ghostOrbitEpochShift[pid] = at;
+                GhostMapPresence.ghostOrbitAimedClock[pid] = clock;
+            }
+            double Now() => GhostMapPresence.GetGhostOrbitEpochShift(pid);
+            ShadowRenderDriver.Reset();
+            try
+            {
+                Applied(shift, 0.0);
+                Stamp(10, first);
+                Assert.Equal(shift, Now());
+                Stamp(11, second);
+                Assert.Equal(shift + longer, Now(), 6);
+                Stamp(12, second);
+                Assert.Equal(shift + longer, Now(), 6);
+                // A map pass was there first.
+                Stamp(13, first);
+                Applied(shift + longer, longer);
+                Stamp(14, second);
+                Assert.Equal(shift + longer, Now(), 6);
+                // The next orbit waits for the pass that applies it.
+                Applied(shift, 0.0);
+                Stamp(15, first);
+                Stamp(16, other);
+                Assert.Equal(shift, Now());
+                // A vessel without a clock gets none.
+                Stamp(17, first);
+                GhostMapPresence.ghostOrbitEpochShift.Remove(pid);
+                Stamp(18, second);
+                Assert.False(GhostMapPresence.ghostOrbitEpochShift.ContainsKey(pid));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+                GhostMapPresence.ghostOrbitEpochShift.Remove(pid);
+                GhostMapPresence.ghostOrbitAimedClock.Remove(pid);
+            }
+        }
+
         // catches: the drop, and the orbit put on the live clock in the seed's place, moved behind the drive call.
         [Fact]
         public void TheMapOrbit_DropsTheSeedBeforeItIsDriven()

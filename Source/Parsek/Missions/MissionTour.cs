@@ -28,6 +28,11 @@ namespace Parsek
         internal ulong StationsDigest { get; private set; }
         private List<Leg> legs;
         private Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn;
+        private Func<int, TourShipPlaces> placesOf;
+
+        /// <summary>Where member <paramref name="index"/> was round the Sun by its samples; null on a flight that meets no station
+        /// there.</summary>
+        internal TourShipPlaces PlacesOf(int index) => placesOf?.Invoke(index);
 
         // A recording of the ship. One of a ship it came with may go on when it has left: it is the ship's until then.
         private struct Leg
@@ -66,32 +71,59 @@ namespace Parsek
         internal static MissionTour Read(
             MissionThroughLineView view, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null)
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null,
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
                 return null;
             var known = new TourBodyMemo(bodies);
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                if (stations[i].Station.Body != null)
+                    known.Add(stations[i].Station.Body);
+            double besideFromUT = double.NegativeInfinity, firstTieUT = double.PositiveInfinity;
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                if (stations[i].Station.Body != null)
+                    firstTieUT = Math.Min(firstTieUT, stations[i].RecordedUT + StandMeetsSeconds);
+            // The station goes on round the Sun after the ship has left it, and so does what stays beside it: that is no way.
+            List<OrbitSegment> WaysOf(List<Leg> ship)
+            {
+                List<OrbitSegment> flown = OrbitsOf(ship, committed, windows);
+                if (stations != null)
+                    flown.RemoveAll(s => s.endUT > besideFromUT && known.Find(s.bodyName) is TourBody at && at.Parent == null && TourStationVisit.IsBeside(s, stations, at.Name, at.Mu));
+                return flown;
+            }
             var ways = new List<List<Leg>>();
             List<Leg> line = null;
             double last = double.NegativeInfinity;
-            foreach (MissionThroughLine ship in view.ByHeadId.Values)
+            FindTheLine();
+            if (line == null && !double.IsInfinity(firstTieUT))
             {
-                double left = LastRoundTheRootUT(OrbitsOf(LegsOf(ship, committed, windows, double.PositiveInfinity), committed, windows), known);
-                if (double.IsNegativeInfinity(left))
-                    continue;
-                List<Leg> way = WayOf(ship, view, committed, windows);
-                ways.Add(way);
-                if (left > last)
+                // A way there that was never much faster than the station looks like staying beside it. Without it no ship
+                // flies, so what was flown up to the first dock then counts as one.
+                besideFromUT = firstTieUT;
+                FindTheLine();
+            }
+            void FindTheLine()
+            {
+                foreach (MissionThroughLine ship in view.ByHeadId.Values)
                 {
-                    last = left;
-                    line = way;
+                    double left = LastRoundTheRootUT(WaysOf(LegsOf(ship, committed, windows, double.PositiveInfinity)), known);
+                    if (double.IsNegativeInfinity(left))
+                        continue;
+                    List<Leg> way = WayOf(ship, view, committed, windows);
+                    ways.Add(way);
+                    if (left > last)
+                    {
+                        last = left;
+                        line = way;
+                    }
                 }
             }
             if (line == null)
                 return null;
             foreach (List<Leg> way in ways)
-                if (!double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(Without(way, line), committed, windows), known)))
+                if (!double.IsNegativeInfinity(LastRoundTheRootUT(WaysOf(Without(way, line)), known)))
                 {
                     reason = ReasonTwoShips;
                     return null;
@@ -103,9 +135,11 @@ namespace Parsek
             ground.AddRange(GroundOf(others, committed, windows));
             List<KeyValuePair<string, double>> moons = MoonsOf(others, committed, windows, known);
             List<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = StandsOf(line, committed, windows);
+            TourShipPlaces Places(List<Leg> ship) => stations == null || rotations == null || !new List<TourTie>(stations).Exists(tie => tie.Station.Body != null)
+                ? null : PlacesOf(ship, committed, windows, rotations, known);
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
                 (from, until, maySomethingStand) => IsAlone(line, committed, windows, from, until, maySomethingStand),
-                (planet, from) => StaysAt(planet, from, others, committed, windows, known), stations);
+                (planet, from) => StaysAt(planet, from, others, committed, windows, known), stations, Places(line));
             if (plan == null)
                 return null;
             foreach (Leg other in others)
@@ -119,7 +153,7 @@ namespace Parsek
             {
                 Plan = plan, Bodies = known, Line = line.ConvertAll(leg => leg.Index), legs = line,
                 DigestWithoutStations = DigestOf(plan, orbits, ground, moons, line, spanStartUT, spanEndUT),
-                drawn = drawn,
+                drawn = drawn, placesOf = index => Places(new List<Leg> { new Leg { Index = index, FromUT = double.NegativeInfinity, UntilUT = double.PositiveInfinity } }),
             };
             for (int i = 0; stations != null && i < stations.Count; i++)
                 tour.StationsDigest = stations[i].Station.Mix(ReaimWindowDigest.Mix(tour.StationsDigest, stations[i].RecordedUT));
@@ -421,6 +455,52 @@ namespace Parsek
                     return false;
             }
             return true;
+        }
+
+        // The samples of a ship round the root: where its recordings hold any.
+        private static TourShipPlaces PlacesOf(List<Leg> ship, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations, ITourBodies bodies)
+        {
+            var covered = new List<KeyValuePair<double, double>>();
+            var by = new List<Recording>();
+            foreach (Leg leg in ship)
+            {
+                Recording rec = leg.Index >= 0 && leg.Index < committed.Count ? committed[leg.Index] : null;
+                if (rec == null)
+                    continue;
+                // A stage that rides on a member has no window of its own.
+                GhostPlaybackLogic.LoopUnit.MemberWindow window = windows.TryGetValue(leg.Index, out GhostPlaybackLogic.LoopUnit.MemberWindow drawn)
+                    ? drawn : new GhostPlaybackLogic.LoopUnit.MemberWindow(double.NegativeInfinity, double.PositiveInfinity);
+                foreach (TrackSection section in rec.TrackSections ?? new List<TrackSection>())
+                {
+                    List<TrajectoryPoint> samples = section.referenceFrame == ReferenceFrame.Relative ? section.bodyFixedFrames : section.frames;
+                    if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint || samples == null || samples.Count == 0
+                        || bodies.Find(samples[0].bodyName)?.Parent != null)
+                        continue;
+                    double from = Math.Max(Math.Max(section.startUT, samples[0].ut), Math.Max(leg.FromUT, window.StartUT));
+                    double until = Math.Min(Math.Min(section.endUT, samples[samples.Count - 1].ut), Math.Min(leg.UntilUT, window.EndUT));
+                    if (!(until > from))
+                        continue;
+                    covered.Add(new KeyValuePair<double, double>(from, until));
+                    by.Add(rec);
+                }
+            }
+            bool TryRead(double ut, out double readUT, out Vector3d place)
+            {
+                readUT = ut;
+                place = Vector3d.zero;
+                for (int i = 0; i < covered.Count; i++)
+                    if (ut >= covered[i].Key && ut <= covered[i].Value
+                        && StationMeetingPointMath.TryShipAt(by[i], ut, rotations, out StationMeetingPoint at) && bodies.Find(at.BodyName)?.Parent == null)
+                    {
+                        readUT = at.UT;
+                        place = at.Inertial;
+                        return true;
+                    }
+                return false;
+            }
+            return new TourShipPlaces(TryRead, covered);
         }
 
         private static double LastRoundTheRootUT(List<OrbitSegment> orbits, ITourBodies bodies)

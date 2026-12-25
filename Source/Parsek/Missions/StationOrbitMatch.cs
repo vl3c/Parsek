@@ -427,6 +427,16 @@ namespace Parsek
             return ut;
         }
 
+        /// <summary>
+        /// <paramref name="passUT"/> made exact. The nearest point is found to half the digits of a number, which round the Sun
+        /// is hundreds of metres of the orbit. Pure.
+        /// </summary>
+        internal static double RefinePassUT(in TwoBodyOrbit orbit, Vector3d target, double passUT)
+        {
+            orbit.GetStateAtUT(passUT, out Vector3d at, out Vector3d velocity);
+            return passUT + Vector3d.Dot(target - at, velocity) / velocity.sqrMagnitude;
+        }
+
         private static double UTOfEccentricAnomaly(in TwoBodyOrbit orbit, double eccentricAnomaly, double epoch)
         {
             double meanMotion = orbit.GetMeanMotion();
