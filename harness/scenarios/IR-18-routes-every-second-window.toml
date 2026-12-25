@@ -1,6 +1,6 @@
 schema = 1
 id = "IR-18-routes-every-second-window"
-# 2026-12-25 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE WAY IN TURNED TO THE STATION, RE-FLIGHT OWED
+# 2026-12-25 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE WAY IN TURNED TO THE STATION, FLOWN GREEN 2026-12-25_0423
 # (docs/dev/route-and-loop-rules.md, G7 and section 9): each transfer window now leaves some days before
 # or after its even step and flies a little shorter or longer than recorded, and the ship docks when the
 # station stands over the turned way in, without a wait. The Duna route's docks moved from UT 111640952.17, 131287213.58 (let go) and 150933474.99 to 109898760.57, 129133625.21
@@ -51,7 +51,7 @@ tier = "operator"
 #     reads, the counters exact. 8 tier operator (measured wall 885 s).
 #     9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RE-TIMED 2026-12-25 for the windows' own paths and the turned way in, RE-FLIGHT OWED (see the top of this file). IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 87715966.41 and 88397607.48); the Duna route on every second window delivers at 109898760.57, lets 129133625.21 go and delivers at 148876221.49. Tanks exact after each step."
+description = "RE-TIMED 2026-12-25 for the windows' own paths and the turned way in, FLOWN GREEN 2026-12-25_0423 (see the top of this file). IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 87715966.41 and 88397607.48); the Duna route on every second window delivers at 109898760.57, lets 129133625.21 go and delivers at 148876221.49. Tanks exact after each step."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "mun", "IR-18", "flown"]
 
