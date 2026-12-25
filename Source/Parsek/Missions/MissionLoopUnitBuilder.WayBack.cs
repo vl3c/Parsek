@@ -227,7 +227,7 @@ namespace Parsek
         {
             if (!launch.LaterDockLock.HaveCandidate)
                 return first;
-            LoopStationApproachPlan last = first;
+            LoopStationApproachPlan last = LastOf(first);
             for (int dock = 1; dock <= 1 + (launch.FurtherDockLocks?.Count ?? 0); dock++)
             {
                 LoopStationApproachPlan later = LaterApproach(

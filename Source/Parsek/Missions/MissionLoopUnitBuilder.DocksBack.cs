@@ -10,19 +10,18 @@ namespace Parsek
     {
         /// <summary>The unit's approaches with those at each dock after <paramref name="firstDockUT"/> with the station of
         /// <paramref name="first"/>. They carry the time error of the timed station
-        /// (<see cref="LoopStationApproachPlan.LaterDock"/> <paramref name="timedDock"/>).</summary>
+        /// (<see cref="LoopStationApproachPlan.LaterDock"/> <paramref name="timedDock"/>). Only those before
+        /// <paramref name="beforeUT"/>.</summary>
         private static LoopStationApproachPlan AddDocksBack(
             LoopStationApproachPlan approaches, in StationLockResult first, double firstDockUT, in LaunchPlanRequest request,
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int timedDock = 0)
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int timedDock = 0, double beforeUT = double.PositiveInfinity)
         {
             if (!(request.Bodies is IStationGeometrySource source))
                 return approaches;
-            LoopStationApproachPlan last = approaches;
-            while (last?.Next != null)
-                last = last.Next;
+            LoopStationApproachPlan last = LastOf(approaches);
             foreach (StationLockFocus dock in DocksBackAt(request.Trip ?? request.ReadTrip, first, firstDockUT))
             {
-                if (LeavesOutTimeBetween(firstDockUT, dock.DockUT, cuts))
+                if (!(dock.DockUT < beforeUT) || LeavesOutTimeBetween(firstDockUT, dock.DockUT, cuts))
                     break;
                 StationLockResult read = StationOriginLock.ReadDock(
                     dock, "the dock back at the station did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed, source);
@@ -56,10 +55,55 @@ namespace Parsek
             if (docks.Count == 0)
                 return approaches;
             double lastUT = docks[docks.Count - 1].DockUT;
-            if (((schedule.LadderGrid as LowOrbitMeeting)?.LastWaitBefore(lastUT) ?? double.NegativeInfinity) > firstDockUT
-                || !ReferenceEquals(schedule.PathTurn?.At(firstDockUT), schedule.PathTurn?.At(lastUT)))
+            return StaysWithItsStation(schedule, firstDockUT, lastUT)
+                ? AddDocksBack(approaches, timed, firstDockUT, request, launch.LoiterCuts, second ? 1 : 0) : approaches;
+        }
+
+        // Nothing between those two docks takes the ship off the station: no wait in another orbit, and no other turn.
+        private static bool StaysWithItsStation(MissionRelaunchSchedule schedule, double fromUT, double toUT)
+        {
+            var meeting = schedule.LadderGrid as LowOrbitMeeting;
+            return meeting?.WaitsBesideItsStation(fromUT, toUT) == true
+                || (!((meeting?.LastWaitBefore(toUT) ?? double.NegativeInfinity) > fromUT)
+                    && ReferenceEquals(schedule.PathTurn?.At(fromUT), schedule.PathTurn?.At(toUT)));
+        }
+
+        // The docks back at the station of a moon before the flight goes on to one round the planet. Where the flight
+        // started at the moon's station it left that one in its place, and the plan so far has the other one alone.
+        private static LoopStationApproachPlan AddDocksBackAtTheMoon(
+            LoopStationApproachPlan approaches, in StationLockResult first, in LaunchPlanRequest request, LaunchPlan launch)
+        {
+            if (approaches == null || !(launch.RelaunchSchedule.LadderGrid is MoonMeeting))
                 return approaches;
-            return AddDocksBack(approaches, timed, firstDockUT, request, launch.LoiterCuts, second ? 1 : 0);
+            bool goesOn = launch.LaterDockLock.HaveMeeting, startsThere = !goesOn && request.OriginRead && request.OriginLock.HaveMeeting;
+            if (!goesOn && !startsThere)
+                return approaches;
+            StationLockResult atTheMoon = goesOn ? first : request.OriginLock;
+            double fromUT = goesOn ? approaches.DockUT : atTheMoon.Meeting.UT;
+            double untilUT = goesOn ? launch.LaterDockLock.Meeting.UT : first.Meeting.UT;
+            List<StationLockFocus> docks = DocksBackAt(request.Trip ?? request.ReadTrip, atTheMoon, fromUT).FindAll(d => d.DockUT < untilUT);
+            if (docks.Count == 0 || !StaysWithItsStation(launch.RelaunchSchedule, fromUT, docks[docks.Count - 1].DockUT))
+                return approaches;
+            LoopStationApproachPlan back = AddDocksBack(
+                goesOn ? approaches : null, atTheMoon, fromUT, request, launch.LoiterCuts, beforeUT: untilUT);
+            if (goesOn || back == null)
+                return approaches;
+            for (LoopStationApproachPlan plan = back; plan != null; plan = plan.Next)
+                plan.IsStartDock = true;
+            LastOf(back).Next = approaches;
+            return back;
+        }
+
+        // A flight recorded from an orbit on, whose first dock is with the station of a moon it is timed to.
+        private static bool ComesToTheMoonsStationFirst(in LaunchPlanRequest request, LaunchPlan launch)
+            => launch.RelaunchSchedule.LadderGrid is MoonMeeting moon && !double.IsNaN(request.Trip?.StartDockUT ?? double.NaN)
+                && request.OriginLock.HaveMeeting && moon.IsAtTheMoon(request.OriginLock.Meeting.UT);
+
+        private static LoopStationApproachPlan LastOf(LoopStationApproachPlan plan)
+        {
+            while (plan?.Next != null)
+                plan = plan.Next;
+            return plan;
         }
 
         /// <summary>Laps left out between two recorded instants: they take a station off its recorded place at the
