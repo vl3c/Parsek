@@ -382,6 +382,9 @@ namespace Parsek
                 if (!info.transitionActive)
                 {
                     info.currentDeployed = deployed;
+                    // A retract seed (a split after the player closed it) stows a clip that still
+                    // stands in the model's own pose, though its fraction is 0 already.
+                    if (info.atStartPose) ApplyDeployableFraction(info, target);
                     ReplayEndedDeployClipMotion(state, info, evt.ut);
                 }
                 return HasDeployablePose(info) ? GhostPartEventOutcome.Applied : GhostPartEventOutcome.NoResolvedVisual;
