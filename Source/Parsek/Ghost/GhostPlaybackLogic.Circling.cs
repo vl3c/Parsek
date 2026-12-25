@@ -279,7 +279,7 @@ namespace Parsek
             int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
                 && !string.IsNullOrEmpty(sections[s].anchorRecordingId)
-                && unit.RelaunchSchedule.StationsMet?.Contains(sections[s].anchorRecordingId) != true;
+                && !unit.MeetsTheStationOf(sections[s].anchorRecordingId);
         }
 
         /// <summary>
