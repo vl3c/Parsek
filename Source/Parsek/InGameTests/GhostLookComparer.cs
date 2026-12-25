@@ -33,13 +33,13 @@ namespace Parsek.InGameTests
         // The same thing under another number, or a word for the log.
         private static readonly HashSet<string> NotCompared = new HashSet<string>(StringComparer.Ordinal)
         {
-            "engineAirSerial", "thrustAirSerial", "lastDecoupleBurstFrame",
+            "engineAirSerial", "thrustAirSerial", "fxAirSerial", "lastDecoupleBurstFrame",
             "followerReposeLogged", "rotorSpinLogged", "interpolationLogged",
             // A hand-over keeps the live entry glow and the dust in the air on purpose.
             "reentryFxInfo", "reentryFxPendingBuild", "reentryMpb", "launchDustInfo",
             "launchDustLogSignature", "launchDustLogKind",
             // The air and body last looked up, for an engine or a smoke that may be out by now.
-            "engineAir", "waterfallPlumes", "smokeDensityBodyName", "smokeDensityAltitude", "smokeDensity",
+            "engineAir", "fxAir", "waterfallPlumes", "smokeDensityBodyName", "smokeDensityAltitude", "smokeDensity",
             "cachedAudioBody", "cachedAudioBodyName",
             // The last heading with a usable speed; the test ghosts have none.
             "lastValidHorizonForward",

@@ -206,6 +206,8 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **B9 Aerospace, SXT Continued and Ven's Stock Revamp replay as the real parts:** engine flames and
+  smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
 - **Kerbal Foundries wheels, legs, landing gear and tracks roll, steer and fold on replays,** and
   the USI packs' airbags, floats and life boat inflate. (USI-FOUNDRIES-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**

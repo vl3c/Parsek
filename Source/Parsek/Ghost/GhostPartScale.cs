@@ -26,8 +26,8 @@ namespace Parsek
         PrefabParticle,
         /// <summary>A legacy <c>fx_*</c> system of one of the part's fxGroups.</summary>
         LegacyGroup,
-        /// <summary>A MODEL_MULTI_PARTICLE_PERSIST node (SmokeScreen). Rescaled hands SmokeScreen the
-        /// factor (<c>specialScale</c>); what that does to the plume was not read, so nothing is done.</summary>
+        /// <summary>A SmokeScreen node. SmokeScreen reads the factor off the resize module itself and
+        /// sizes the plume by it (<see cref="GhostSmokeScreenPlume.Evaluate"/>), so nothing is done here.</summary>
         SmokeScreen,
     }
 

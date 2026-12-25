@@ -15,8 +15,6 @@ namespace Parsek
         private const float LightsShowcaseVisualYOffset = 2f;
         /// <summary>The TryBuildHeatInfo source whose clip stock plays through ModuleAnimationSetter.</summary>
         internal const string HeatSourceAnimateHeat = "ModuleAnimateHeat";
-        private const float LightMinimumIntensity = 1f;
-        private const float LightMinimumRange = 8f;
         private const float LightShowcaseIntensityScale = 2f;
         private const float LightShowcaseRangeScale = 2f;
         private const float LightShowcaseMinimumIntensity = 2f;
