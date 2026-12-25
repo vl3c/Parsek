@@ -85,6 +85,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~LOOP-MOVED-FIRST-STATION-NOT-DRAWN: a loop between planets that starts at a station the player has moved since does not show the recorded station at the start~~ [FILED 2026-12-25 from the rule tests, with LOOP-STATIONS-OF-TWO-PLANETS; mission loops, small; FIXED 2026-12-25]
+
+- The launches and the ship were right, but the recorded station's own pieces stayed hidden as if the real one stood there, so the ship left an empty place.
+- Cause: `ApproachesBetweenPlanets` built the start station's plan as if every one is in its place. Fix: it takes what the launch's station was read as (`LaunchStation.AsRecorded`).
+
+---
+
 ## ~~LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING: a looped ship that brakes in the air of another planet and then docks there passes 1.1 km beside the station~~ [FILED 2026-12-25 from FFL-36's first flight `2026-12-25_0259`, with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; FIXED 2026-12-25]
 
 - The timing was right and both edges clean, but the last stretch did not take the ship onto the live station (`dock reached ... ghostToStation=1096.65m recorded=n/a`); up to 6.3 km on later launches, and a ship that stays docked drifted off by hundreds of km.
