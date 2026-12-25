@@ -227,12 +227,13 @@ namespace Parsek
                 v.transform.rotation, state.ghost.transform.rotation, out offset, out relativeRot);
         }
 
-        /// <summary>Where a held ship stands: the live station's pose applied to its last recorded offset.</summary>
+        /// <summary>Where a held ship stands: the live station's pose applied to its recorded offset at
+        /// <paramref name="heldUT"/>, at the latest the last one before its dock.</summary>
         private bool TryResolveDockedHoldPosition(
-            LoopStationApproachPlan plan, IPlaybackTrajectory carrier, out Vector3d position)
+            LoopStationApproachPlan plan, IPlaybackTrajectory carrier, double heldUT, out Vector3d position)
         {
             position = Vector3d.zero;
-            if (!GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d offset, out Quaternion offsetRot)
+            if (!GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d offset, out Quaternion offsetRot, heldUT)
                 || !TryResolveStationApproachPose(
                     plan.StationPid, plan.StationGuid, out Vector3d stationPos, out Quaternion stationRot))
                 return false;

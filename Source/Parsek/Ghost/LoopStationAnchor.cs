@@ -435,6 +435,10 @@ namespace Parsek
         internal bool IsLiveStretch => Stretch == StationApproachStretch.HandOver
             || Stretch == StationApproachStretch.Final;
 
+        /// <summary>True when the ship has reached the port and stands there until its clock gets to the dock (a launch
+        /// that arrives early).</summary>
+        internal bool StandsAtDock => IsLiveStretch && PositionUT >= DockUT;
+
         /// <summary>
         /// The body-fixed time shift the positioner derotates with: the knob's shift less the
         /// skew (and less a wrap, <see cref="WrapSeconds"/>), so a body-fixed sample drawn at

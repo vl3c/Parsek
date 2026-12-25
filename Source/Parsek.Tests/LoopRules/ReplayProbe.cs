@@ -247,8 +247,8 @@ namespace Parsek.Tests.LoopRules
             {
                 unit.Launches.TryGetActiveStationLeftover(live, docked.LaterDock, out _, out double leftover);
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
-                loopUT = docked.DockUT;
-                return GhostPlaybackLogic.DockedHoldFrame(docked, leftover);
+                loopUT = GhostPlaybackLogic.DockedHoldUT(unit, i, docked, live, loopUT);
+                return GhostPlaybackLogic.DockedHoldFrame(docked, leftover, loopUT);
             }
             var none = new LoopStationApproachFrame { Stretch = StationApproachStretch.None, PositionUT = loopUT, SectionIndex = -1, LastSectionIndex = -1 };
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)

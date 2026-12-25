@@ -161,7 +161,7 @@ namespace Parsek
             if (!StationLadder.TryBuildOverheadSchedule(
                     station, grid, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
                     pins, fromAnchor || !keepsChain ? default : mission.RouteLadderBase, mission.Id, buildUT, next: legOn,
-                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs))
+                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs, undocks: ReadUndocks(request)))
                 return false;
             if (request.Settings.AnnouncesLaunches && !fromAnchor && !double.IsNaN(buildUT))
                 StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
