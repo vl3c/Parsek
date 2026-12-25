@@ -47,7 +47,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - BUILT, from the ground over A to B: the ground launch's own passes, then the waits of `ReadWayOn`'s kind for B, read turned like a route's (`ReadGroundLegOn`), no circling and no launch refused for B. `kerbin-ground-two-stations` docks at B 52 m off instead of 1,440 km, after up to 6.8 hours docked at A.
 - BUILT, the late side: a launch takes a station behind its place only by as much as the ship is on its final approach, like a route (`StationLadderStrict.HalfWidthSeconds`), so the ship is within 200 m of the port when the run says docked. Before, it vanished up to 3.3 km short.
 - BUILT, the hand-over: a loop already running when the update arrives, or when a save of 1.0.5 or before is loaded, finishes its run on the old launches and takes the stations' from the next one (`MissionLoopUnitBuilder.HandOver`, `LaunchSettings.FollowsEarlierRules`, the same date as the transfer windows').
-- BUILT, on to Station C: `MissionLoopUnitBuilder.ReadWayOn`, the waits of a route's run on (docked at B, laps of the coast to C) without circling. The docked wait is read by `DockedOrbitReader`, which supply routes use too. C is left as recorded when the ship docks elsewhere before it, and when the flight goes back to A. Between undock and dock the ship is drawn on its own; a long docked wait at B shows only the station.
+- BUILT, on to Station C: `MissionLoopUnitBuilder.ReadWayOn`, the waits of a route's run on (docked at B, laps of the coast to C) without circling. The docked wait is read by `DockedOrbitReader`, which supply routes use too. Stations after C and ways back since then too (ROUTE-LATER-STATIONS-NOT-TIMED). Between undock and dock the ship is drawn on its own; a long docked wait at B shows only the station.
 - Chosen 2026-12-24, the owner may change it: an interval nobody set (10 s, Auto 30 s) asks for no copies, so the stations time an untouched loop too. `MissionLoopUnitBuilder.UntouchedIntervalAsksForCopies`.
 - BUILT, a loop with Station A's own row left in, which is what the player gets when he loops such a flight without touching its rows: it begins in space, docks with A and flies on. `MissionTrip.FromFirstStation` reads it as a start at A, for loops alone (a route's drawn part begins at its start), so the same schedule times it, and `StationApproachPlanBuilder.TryBuildStart` docks it with the real A and hides what the recording has of A and of the docked pair, also when the drawn part begins docked or right at the undock. The four `station-*-recorded` loops missed by up to 1,400 km; `station-direct` and `station-phasing` now dock at both and stand 34 km beside B at the undock (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP), `station-stay` 6.9 km beside A after the way back, `station-trio` misses C on some launches (below).
 - BUILT 2026-12-24: the docked wait at B (`ReadWayOn`) holds for every pair, also one that never lines up; B alone timed the loop there before, and nothing waited for a third station.
@@ -195,7 +195,7 @@ Fix. One question, `MissionLoopUnitBuilder.ShipsBeside(request, row)`: what do t
 (`LapsBesideOtherShips`, null without one). The stations of the trip are left out of it, whatever identity an undock gave them, and
 so is the ship before and after each dock. Whole laps are changed only where a ship met again is back within 100 m after the most
 laps that place may add (30 on a coast, 1,024 docked); circling, whose lap is its own, only where no such ship waits. The answer comes
-from the recording alone, so a run under way keeps it. Log: `laps of <row> asked beside <ship> free [...]`.
+from the recording alone, so a run under way keeps it. The legs to later stations (`.FurtherLegs.cs`) ask it too. Log: `laps of <row> asked beside <ship> free [...]`.
 
 Tests: `ALanderLetGoBetweenTwoStations_MeetsItsShip` (13), `AWalkBetweenTwoStations_IsShownWhole` (4), `TheDockedPair_IsNoOtherShip`
 (2); with the question switched off four of the first 17 fail.
@@ -254,12 +254,20 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## ROUTE-LATER-STATIONS-NOT-TIMED: a supply route flies to its fourth place and later ones as recorded, up to 3,000 km from the real station [FILED 2026-12-24 with ROUTE-GROUND-SECOND-STATION-NOT-TIMED; supply routes, medium; not built]
+## ~~ROUTE-LATER-STATIONS-NOT-TIMED~~: a supply route flies to its fourth place and later ones as recorded, up to 3,000 km from the real station [FILED and FIXED 2026-12-24 (1.0.6); supply routes and mission loops, medium; routes LSD-18 and LSD-14 green 2026-12-25, no lane with a fourth station]
 
-- Two docks of a run are timed: ground, A, B or A, B, C. The next ones are flown the recorded time after the last timed dock. The log says so: `later-stops-not-timed` in the lines `Docked stays:` and `Docked stay cuts:`. Until 2026-12-24 the third place was not timed either when more followed.
-- Nor is the second station of a flight that goes on to another body (`duna-two-stations-recorded`, Kerbin station then a Mun station): the next leg is timed round one body alone. Rows `Owner.SecondStation`.
-- A run that comes back after the next station (A, B, C, A or ground, A, B, A) does not wait for that station: the wait would give up the recorded phase to the station it comes back to. Log: `next=cannot-tell:comes-back-after-the-next-station`.
-- What it takes: a list of legs in place of the one `RouteNextDockUT` / `RouteLadderStay` on `Mission`, one search per leg in `MissionRelaunchSchedule` (each leg starts from the error the last one left), and an approach plan per dock. `StationLegOn` is the leg.
+- Before: two docks of a run were timed (ground, A, B or A, B, C). The next ones were flown the recorded time after the last timed dock, and a run that comes back to a station (A, B, C, A or ground, A, B, A) did not wait for the station between.
+- Fix: every dock after the first later one is a leg of its own (`MissionLoopUnitBuilder.FurtherLegs.cs`, `StationLadderInput.FurtherLegs`). After the launch is settled each leg takes the fewest laps, docked at the station before it or on the way, that bring its station in (`MissionRelaunchSchedule.LadderFurtherLegs.cs`), starting from the error the last one left. A launch from the ground on which a later station passes too far off is left out (tilted by 10 degrees: 31 launches in 100 days instead of 174). One no wait brings in is flown as recorded. Ways back are legs like the others; when a dock before one has nowhere to wait, the run makes no wait at all.
+- Each later station has its own reading, so any that is gone or moved holds the route, and its own approach plan. Loops use the same code. Log: `further=[...]` on the `station ladder:` line, `furtherErr=[...]` on each launch.
+- Tests: `GroundChainTests` (19 routes and 11 loops of up to five docks over 4 launches: every dock within 1 m, a gone station holds the route, a save during a run keeps every wait), `StationLadderNextStationTests.TheUnit_ThatComesBackWithNowhereToWait_FliesAsRecorded`, `RouteDockedStaysTests`.
+- Left: ROUTE-NEXT-STATION-ROUND-ANOTHER-BODY.
+
+---
+
+## ROUTE-NEXT-STATION-ROUND-ANOTHER-BODY: a route or loop that flies from a station to one round another body docks up to 1,020 km from the real second one [SPLIT 2026-12-24 from ROUTE-LATER-STATIONS-NOT-TIMED; supply routes and mission loops, medium; not built]
+
+- The next leg is timed round one body alone, so Station B round the Mun after Station A round Kerbin is flown to as recorded. Seen on `duna-two-stations-recorded` (1,020 km) and the made-up flights `kerbin-ground-station-mun-station` and `-base` (440 km). Rows `Owner.SecondStation`.
+- What it takes: the wait docked at A has to bring the moon or the window and Station B into place together, which is the planner's step 5.2.
 
 ---
 
@@ -911,7 +919,7 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 - What: when a docked pair in the background undocked (a kerbal outside clicks Undock), `BackgroundRecorder` wrote a `JointBreak` branch point with the cause `UNDOCK` and completed no cargo window, so the flight was refused as a route ("Cargo gained with no recorded source").
 - Fix: the background recorder writes what the flown ship's undock writes: type `Undock` with the undocked port, the cargo window closed through `RouteSplitStay.TryCompleteWindowAtUndock`, and the origin of a recording that started docked bound through `RouteSplitStay.TryBindStartDockedOrigin` (shared with the flown ship). Every reader that asks for the type `Undock` therefore sees it, with no second form to accept.
 - A port built onto the ship in the editor still writes `JointBreak` + `UNDOCK` in both recorders: no dock came before it. Flights recorded before the fix keep their rows and stay refused (committed recordings do not change).
-- Tests: `RouteSplitStayTests.UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute`, `BackgroundSplitTests`. Lane: `DKN-7-undock-of-a-pair-nobody-flies`, not flown yet.
+- Tests: `RouteSplitStayTests.UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute`, `BackgroundSplitTests`. Lane: `DKN-7-undock-of-a-pair-nobody-flies`, green 2026-12-24.
 
 ---
 

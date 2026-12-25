@@ -2194,14 +2194,22 @@ namespace Parsek.Logistics
             for (int i = destination.StopIndex + 1; i < route.Stops.Count; i++)
             {
                 RouteStop stop = route.Stops[i];
-                if (stop == null || stop.Endpoint.VesselPersistentId == 0 || !IsFiniteDockUT(stop.RecordedDockUT)
-                    || (next != null && Math.Abs(stop.RecordedDockUT - next.DockUT) <= StopDockMatchToleranceSeconds))
+                if (stop == null || stop.Endpoint.VesselPersistentId == 0 || !IsFiniteDockUT(stop.RecordedDockUT))
                     continue;
+                // The trip is in dock order: the next station stands where its dock is.
+                if (next != null && stop.RecordedDockUT >= next.DockUT - StopDockMatchToleranceSeconds)
+                {
+                    trip.AddStop(next.StationPid, next.StationGuid, next.DockUT, onGround: false);
+                    bool same = stop.RecordedDockUT <= next.DockUT + StopDockMatchToleranceSeconds;
+                    next = null;
+                    if (same)
+                        continue;
+                }
                 trip.AddStop(stop.Endpoint.VesselPersistentId, stop.Endpoint.LaunchGuid, stop.RecordedDockUT,
                     stop.Endpoint.IsSurface);
             }
             if (next != null)
-                trip.AddStop(next.StationPid, next.StationGuid, next.DockUT, onGround: false); // the run's last dock
+                trip.AddStop(next.StationPid, next.StationGuid, next.DockUT, onGround: false);
             return trip;
         }
 
@@ -3180,8 +3188,10 @@ namespace Parsek.Logistics
         {
             if (plan == null || (!plan.ReturnsToStart && plan.NextStation == null))
                 return;
-            mission.RouteGoesBack = plan.ReturnsToStart;
-            RouteDockedStay wait = plan.ReturnsToStart ? plan.ReturnStay : plan.NextStay;
+            // A run with a third station on its way waits for that one; its way back is a leg after it.
+            bool goesBack = plan.ReturnsToStart && plan.NextStation == null;
+            mission.RouteGoesBack = goesBack;
+            RouteDockedStay wait = goesBack ? plan.ReturnStay : plan.NextStay;
             if (wait != null)
                 mission.RouteLadderStay = new StationLadderStay
                 {
@@ -3189,9 +3199,9 @@ namespace Parsek.Logistics
                     StartUT = wait.OnRailsStartUT,
                     EndUT = wait.OnRailsEndUT,
                     LapSeconds = wait.OnRailsLapSeconds,
-                    HoldUT = plan.ReturnsToStart || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
+                    HoldUT = goesBack || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
                 };
-            mission.RouteNextDockUT = plan.ReturnsToStart ? double.NaN : plan.NextStation.DockUT;
+            mission.RouteNextDockUT = goesBack ? double.NaN : plan.NextStation.DockUT;
         }
 
         /// <summary>

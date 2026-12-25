@@ -198,9 +198,10 @@ namespace Parsek
         private static WaitPlace StartGrid(double periodSeconds, double biasSeconds)
             => new WaitPlace { Kind = WaitKind.StartGrid, StepSeconds = periodSeconds, BiasSeconds = biasSeconds };
 
+        // The places of the first later leg alone: the legs after it are timed once a launch is found.
         private static void AddLaterPlaces(StationLadderInput ladder, List<WaitPlace> places)
         {
-            for (int i = 0; i < ladder.Later.Length; i++)
+            for (int i = 0; i < ladder.LegPlaces; i++)
             {
                 LadderPlace p = ladder.Later[i];
                 places.Add(new WaitPlace

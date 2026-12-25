@@ -40,7 +40,7 @@ namespace Parsek
             in LoopUnit unit, int memberIndex, LoopStationApproachPlan plan, double currentUT)
             => !UnitMemberOverlaps(unit)
                 && !(unit.HasDescentTrigger && unit.IsDescentMember(memberIndex))
-                && unit.Launches.TryGetActiveStationLeftover(currentUT, plan.IsLaterDock, out _, out _);
+                && unit.Launches.TryGetActiveStationLeftover(currentUT, plan.LaterDock, out _, out _);
 
         /// <summary>Whether member <paramref name="memberIndex"/>'s docked hold reaches the ship's own next
         /// piece on the launch active now, so a watch on it goes on past the dock. Pure over the unit.</summary>

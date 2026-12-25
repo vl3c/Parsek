@@ -59,7 +59,7 @@ namespace Parsek
                 return false;
             }
             unit.Launches.TryGetActiveStationLeftover(
-                ctx.currentUT, plan.IsLaterDock, out long launch, out double leftover);
+                ctx.currentUT, plan.LaterDock, out long launch, out double leftover);
             if (plan.IsStartDock)
                 leftover = 0.0;
             double launchUT = unit.Launches.LaunchUT(launch);

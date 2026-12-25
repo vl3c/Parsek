@@ -232,8 +232,9 @@ the ladder carries its `Passes`. For a launch `x` seconds after the recorded one
 added after A's dock counts from there: `wrap(leftover_B(x) + added, T_B)`. That is the bias of B for this launch
 (`StationLadderStrict.BiasAt`), so the search of section 7 finds the docked laps, coast laps and circling as for a run that starts
 at a station. `LadderResolveOverhead` takes the first pass of A for which such a wait exists. Orbits after the wait stay turned
-by the launch offset only. A run whose first station is not its destination, one with a stop on the ground on the way, and one
-that comes back to A keep what they had. A loop from the ground can hand in the same `StationLegOn`.
+by the launch offset only. A run whose first station is not its destination, and one with a stop on the ground on the way
+keep what they had. One that comes back to A, or flies on after B, times those docks too since 2026-12-24 (todo
+ROUTE-LATER-STATIONS-NOT-TIMED). A loop from the ground hands in the same `StationLegOn`.
 
 Not done: the leftover (up to 5.7 s on the depot route) could be made zero, because every launch instant is valid here. A run
 under way on the old windows is dropped when a save is first loaded with this rule; the next one leaves on the next pass.

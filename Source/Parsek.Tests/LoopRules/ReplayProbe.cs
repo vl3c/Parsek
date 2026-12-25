@@ -235,7 +235,7 @@ namespace Parsek.Tests.LoopRules
                     GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting, out docked);
             if (held)
             {
-                unit.Launches.TryGetActiveStationLeftover(live, docked.IsLaterDock, out _, out double leftover);
+                unit.Launches.TryGetActiveStationLeftover(live, docked.LaterDock, out _, out double leftover);
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
                 loopUT = docked.DockUT;
                 return GhostPlaybackLogic.DockedHoldFrame(docked, leftover);
