@@ -45,6 +45,9 @@ namespace Parsek.Tests.LoopRules
                     yield return new object[] { m.Groups[1].Value, Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value,
                         spec.Contains("cmd = \"RouteCommand\"") };
             }
+            // No lane flies these yet: the loop does not reach the moons (LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS).
+            foreach (string name in ProbesToJool.Names)
+                yield return new object[] { ForgedSave.Prefix + name, "pad-runway-pair", false };
         }
 
         // On Windows the injected scenario block ends its lines with CRLF and the host save's own lines end with LF.

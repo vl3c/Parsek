@@ -199,6 +199,8 @@ namespace Parsek.Tests.LoopRules
             foreach (int i in f.Unit.MemberIndices)
                 byId[f.Committed[i].RecordingId] = i;
             MissionStructure structure = MissionStructureBuilder.Build(f.Tree);
+            if (f.AuditedShip != null)
+                return LineOf(f, MissionThroughLineBuilder.Build(structure), byId);
             HashSet<uint> stations = StationPids(f);
             bool Docked((int Member, double From, double To) m) => stations.Contains(f.Committed[m.Member].VesselPersistentId);
             double Length(List<(int Member, double From, double To)> l) => l.Sum(m => m.To - m.From);
@@ -268,6 +270,23 @@ namespace Parsek.Tests.LoopRules
                     ship.InsertRange(after ? ship.Count : 0, after ? docked.Concat(next) : next.Concat(docked));
                 }
             return ship;
+        }
+
+        // One ship's own recordings, and before it was let go those of the ship it came with.
+        private static List<(int Member, double From, double To)> LineOf(LoopFlight f, MissionThroughLineView view, Dictionary<string, int> byId)
+        {
+            var way = new List<(int Member, double From, double To)>();
+            double until = double.PositiveInfinity;
+            for (MissionThroughLine ship = view.ByHeadId.Values.Single(l => l.HeadLegId.StartsWith(f.AuditedShip, StringComparison.Ordinal)); ship != null;)
+            {
+                foreach (string id in ship.MemberLegIds)
+                    if (byId.TryGetValue(id, out int i) && f.Unit.MemberStartUT(i, f.Committed[i].StartUT) < until)
+                        way.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), Math.Min(until, f.Unit.MemberEndUT(i, f.Committed[i].EndUT))));
+                until = Math.Min(until, ship.StartUT);
+                string head = ship.HeadLegId;
+                ship = view.ByHeadId.Values.SingleOrDefault(l => l.OffshootHeadIds.Contains(head));
+            }
+            return way.OrderBy(m => m.From).ToList();
         }
 
         private static int Bodies(LoopFlight f, List<(int Member, double From, double To)> line)
