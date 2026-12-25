@@ -156,20 +156,19 @@ namespace Parsek
         {
             private static readonly double[] None = new double[0];
             internal double[] Turns = None;
-            private bool[] tried;
-            private MoonBend.Aim[][] aims;
+            /// <summary>Whether a turn was asked, and what it gave: null where some coast cannot be aimed.</summary>
+            internal bool[] Tried;
+            internal MoonBend.Aim[][] Aims;
+        }
 
-            internal MoonBend.Aim[] AimsAt(int k, MoonsArrivalAim owner, double offsetSeconds, int price)
+        private MoonBend.Aim[] AimsAt(Moment moment, int k, long step, int price)
+        {
+            if (!moment.Tried[k])
             {
-                tried = tried ?? new bool[Turns.Length];
-                aims = aims ?? new MoonBend.Aim[Turns.Length][];
-                if (!tried[k])
-                {
-                    tried[k] = true;
-                    aims[k] = owner.tour.AimAll(owner.bends, offsetSeconds, Turns[k] * Degree, price);
-                }
-                return aims[k];
+                moment.Tried[k] = true;
+                moment.Aims[k] = tour.AimAll(bends, step * stepSeconds, moment.Turns[k] * Degree, price);
             }
+            return moment.Aims[k];
         }
 
         // The moments stand on one clock, that of the recorded flight, for every window: a launch some seconds later finds
@@ -186,6 +185,8 @@ namespace Parsek
             if (TryTurnsNearAll(step * stepSeconds, near, out double from, out double to))
             {
                 moment.Turns = new double[TurnsAcross + 1];
+                moment.Tried = new bool[TurnsAcross + 1];
+                moment.Aims = new MoonBend.Aim[TurnsAcross + 1][];
                 for (int k = 0; k <= TurnsAcross; k++)
                 {
                     double degrees = OrbitArrivalTurn.Wrap180((from + (to - from) * k / TurnsAcross) / Degree);
@@ -231,7 +232,7 @@ namespace Parsek
                         bool known = found.TryGetValue(bucket, out Meeting best);
                         if (known && wait > best.FirstSeconds + stretchSeconds)
                             continue;
-                        MoonBend.Aim[] aims = moment.AimsAt(k, this, step * stepSeconds, price);
+                        MoonBend.Aim[] aims = AimsAt(moment, k, step, price);
                         if (aims == null)
                             continue;
                         double dearest = 0.0;
