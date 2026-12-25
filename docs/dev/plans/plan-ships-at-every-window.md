@@ -4,8 +4,8 @@ Step 7 of `plan-one-launch-planner.md` (section 4.4). Rules: `docs/dev/route-and
 a route sends a ship" and G6 (owner, 2026-12-24): only trips from one planet to another overlap, one ship per
 window, at most 20 of one flight at once; everything round one planet stays one ship at a time.
 
-State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes FFL-28 and FFL-29 (loops) green,
-FFL-30 red on an older fault of the map icon; FFL-50 to FFL-52 owed for routes.
+State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes FFL-28, FFL-29 and FFL-30 (loops)
+green; FFL-50 to FFL-52 owed for routes.
 
 ## What the game did without it
 
@@ -90,6 +90,11 @@ that the cargo of every ship under way will not fill, and the start station has 
 - A ship that stays home is remembered by its launch time (`HeldLaunch`) until its own next launch, k windows later.
   Until then the scenes leave out that ship's unit alone (`RouteLaunchGate.HoldsBack`, `Mission.StayedHome`,
   `MissionLoopUnitBuilder.WaitingOwners`); the others stay drawn.
+- The launch times are worked out again on every build, and move by up to a lap of the start station when that is
+  elsewhere on its orbit. The launch within a quarter of a window of the held time is the held one
+  (`HeldLaunchTolerance`). One that comes up again because it moved past the clock is checked again.
+- While a station is off its orbit the route holds and keeps the clock it had (`KeepsClockInPlace`): a loop built
+  without its start station docks weeks earlier, and docks still ahead would read as passed.
 - "Send once" and a pause after this run end when the runs under way are done; with none under way, with the next ship
   to dock. Until then a launch that comes up is not sent (`HeldLaunch.NotSent`): its window counts neither as held nor as delivered, also when the player takes the
   pause back.

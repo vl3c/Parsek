@@ -164,6 +164,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-airbrake-station-landing").Meets(),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-duna-station").Meets(),
             Row(Situations.StationToPlanet, Route, "kerbin-station-duna-station").Meets(),
+            Row(Situations.StationToPlanet, Loop, "kerbin-station-jool-station").Meets(),
+            Row(Situations.StationToPlanet, Route, "kerbin-station-jool-station").Meets(),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-duna-direct-landing").Meets(),
             Row(Situations.StationToPlanet, Route, "kerbin-station-duna-direct-landing").Refused("UndockedStartOrigin"),
             Row(Situations.StationToPlanet, Loop, "kerbin-ground-station-duna-station").Gap(S5Real, Dock(1.59e6), EdgeJump(1)).Gap(S5Stay, Wait(5.01e6)),
@@ -299,7 +301,11 @@ namespace Parsek.Tests.LoopRules
             ["burn-round-the-sun route kerbin-ground-jool-station-eeloo-station"] = 100.0,
         };
 
-        public static IEnumerable<object[]> Keys => AllRows.Where(r => !LongToSearch.ContainsKey(r.Key)).Select(r => new object[] { r.Key });
+        // Nineteen ships, each asked for its launches from the slow ground of Moho: the recorded ship and the further ones are held
+        // to the row apart.
+        private const string ManyShips = "planet-to-planet loop moho-eeloo-landing";
+
+        public static IEnumerable<object[]> Keys => AllRows.Where(r => !LongToSearch.ContainsKey(r.Key) && r.Key != ManyShips).Select(r => new object[] { r.Key });
         public static IEnumerable<object[]> Halves => LongToSearch.SelectMany(l => new[] { new object[] { l.Key, 0.0 }, new object[] { l.Key, l.Value } });
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
@@ -314,6 +320,15 @@ namespace Parsek.Tests.LoopRules
         {
             MatrixRow row = AllRows.Single(r => r.Key == key);
             Check(row, w => ForgedFlights.Play(w, row.Name, row.Mode == Route, switchedOnYearsLater), 3);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFlightOfManyShips_BreaksOnlyTheRulesItsRowNames(bool recordedShip)
+        {
+            MatrixRow row = AllRows.Single(r => r.Key == ManyShips);
+            Check(row, row.Load, Launches, recordedShip, !recordedShip);
         }
 
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
