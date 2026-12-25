@@ -46,6 +46,8 @@ Not released yet.
   a second later. (MAP-LINE-DARK-AFTER-A-BURN)
 - **After a time jump over a burn, a ghost coasting down to land is on its new orbit on the map,**
   no longer on the one from before the burn. (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
+- **A ghost on an orbit that dips into the planet shows on the map again** once you look at that
+  planet after looking elsewhere. (MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -90,6 +92,8 @@ Not released yet.
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights and routes past planets or moons, there and back, from or to Sun orbits meet
   every one of them** and their stations. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Probes let go on the way each meet their own planet or moon in a loop,** as four probes from
+  one carrier to four moons of Jool do. (LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)
 - **Loops and routes now meet a station in orbit round the Sun,** on the way there, on the way on
   or as their start: until now they missed it by millions of km. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up

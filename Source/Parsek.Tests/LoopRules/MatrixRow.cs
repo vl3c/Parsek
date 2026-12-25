@@ -216,8 +216,8 @@ namespace Parsek.Tests.LoopRules
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
+        // What the turn about Minmus's own orbit leaves at its edge, where the ship leaves the moon away from the planet.
+        internal const string MinmusEdge = "LOOP-STEP-AT-THE-EDGE-OF-MINMUS";
         internal const string DockedWaits = "SEVERAL-MOON-STATIONS-DOCKED-WAIT";
-        // A probe let go on the way to another planet: its way and the carrier's are not read as one flight, and nothing times it.
-        internal const string LetGoOnTheWay = "LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS";
     }
 }

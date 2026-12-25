@@ -601,6 +601,18 @@ namespace Parsek.Tests
                 Assert.Equal(leaves ? least / Orbit * 360.0 : 0.0, between.TurnDegrees, 6);
             }
 
+            // From a moon too, where the window solves with that moon as it stands then, and the turn is how far it has gone.
+            foreach (bool solves in new[] { true, false })
+            {
+                n = 0;
+                MoonWindowTurn there = new MoonLaunchTurns(w => 5.0e6, w => 0.0, Orbit, (w, ut) => new MoonTurnAnswer { PsiDeg = n++ % 2 == 0 ? 10.0 : 50.0 },
+                    solveFixedAt: (w, ut) => solves ? new MoonTurnAnswer() : new MoonTurnAnswer { Decline = "x" }).For(0);
+                Assert.Equal(solves ? null : MoonWindowTurn.ReasonNotSettled, there.Decline);
+                Assert.Equal(solves, there.ShiftSeconds > 0.0);
+                Assert.Equal(there.ShiftSeconds / Orbit * 360.0, there.TurnDegrees, 6);
+                Assert.InRange(there.TurnDegrees, solves ? 10.0 : 0.0, 50.0);
+            }
+
             // One refused window among turned ones: its own launch is the whole orbit, counted from the
             // unit's turned first launch, and each window is solved once.
             var whole = new MoonLaunchTiming("Mun", Orbit, 19645699.0, 20000.0);

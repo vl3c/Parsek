@@ -25,7 +25,7 @@ namespace Parsek
             var geometry = (IStationGeometrySource)request.Bodies;
             List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
-            List<MoonTrip.Piece> pieces = DrawnPieces(request.MemberWindowByIndex, request.Committed, riders);
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, riders);
             if (!MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason))
                 return null;
             // A planet met from a station round the Sun needs a new path every time (TimeByTour), not a wait for the same line-up.

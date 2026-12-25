@@ -18,6 +18,9 @@ namespace Parsek.Reaim
         /// (route-and-loop-rules.md, "Rare alignments" line 4).</summary>
         internal const double FitsCornerDeg = 10.0, FitsSpeed = 1000.0;
 
+        // What a moon out of reach counts for: such a launch does not fit, and is better than none.
+        private const double OutOfReachDeg = 2.0 * FitsCornerDeg;
+
         /// <summary>The years a loop may wait for a launch that fits, and those of a trip between two planets that line up less
         /// often than once in the first (Jool and Eeloo: every 34 years).</summary>
         internal const double WaitYears = 20.0, WaitYearsSlow = 30.0;
@@ -45,11 +48,12 @@ namespace Parsek.Reaim
         private readonly TourGrid grid;
         internal TourAimer Aimer => aimer;
 
-        internal TourSearch(TourPlan plan, ITourBodies bodies, double stepsPerLap = TourGrid.StepsPerLap, double[] shares = null)
+        /// <param name="from">Set for a ship that parts from another one: its first time and turn are that one's.</param>
+        internal TourSearch(TourPlan plan, ITourBodies bodies, double stepsPerLap = TourGrid.StepsPerLap, double[] shares = null, TourParting from = null)
         {
             this.shares = shares ?? (plan.StaysAtEach ? NearFlownTime : AnyTime);
             this.plan = plan;
-            aimer = new TourAimer(plan, bodies);
+            aimer = new TourAimer(plan, bodies, from);
             grid = new TourGrid(plan, aimer, stepsPerLap);
         }
 
@@ -75,9 +79,14 @@ namespace Parsek.Reaim
         private TourAim best;
         // On a trip between two planets that passes no other: the time between two windows, else 0.
         private double betweenWindows;
+        /// <summary>True when what is found is the best of one window, and later ones may have a better one.</summary>
+        internal bool TakesTheBestOfAWindow => betweenWindows > 0.0;
         private bool bestIsAtTheStart;
         // The launch being made exact, a piece of the work at a time.
         private IEnumerator<TourAim> refining;
+
+        /// <summary>Two launches nearer than this are one: a search from so much after a launch finds another.</summary>
+        internal double OneLaunchSeconds => near * grid.Step[0];
 
         /// <summary>The launch found, null while the search runs and when no path exists at all.</summary>
         internal TourAim Found { get; private set; }
@@ -89,15 +98,20 @@ namespace Parsek.Reaim
         /// </summary>
         internal void Start(double fromUT, double waitSeconds)
         {
+            if (aimer.StartIsGiven)
+            {
+                fromUT = aimer.StartsUT;
+                waitSeconds = 0.0;
+            }
             double lap = aimer.Planets[0].LapSeconds;
-            betweenWindows = plan.IsDirect && !plan.PassesOthers ? TourGrid.Synodic(lap, aimer.Planets[1].LapSeconds) : 0.0;
+            betweenWindows = plan.IsDirect && !plan.PassesOthers && !aimer.StartIsGiven ? TourGrid.Synodic(lap, aimer.Planets[1].LapSeconds) : 0.0;
             untilUT = fromUT + waitSeconds;
             if (betweenWindows > 0.0)
                 waitSeconds = Math.Min(waitSeconds, 1.05 * betweenWindows);
             this.fromUT = fromUT;
             first = (long)Math.Ceiling(fromUT / grid.Step[0]);
             near = Math.Max(1, (int)Math.Round(BestWithinLaps * lap / grid.Step[0]));
-            int count = Math.Max(2, (int)Math.Ceiling(waitSeconds / grid.Step[0]));
+            int count = aimer.StartIsGiven ? 1 : Math.Max(2, (int)Math.Ceiling(waitSeconds / grid.Step[0]));
             cost = new double[count];
             ways = new List<TourGrid.Way>[count];
             bound = plan.PassesOthers ? FirstBound : double.PositiveInfinity;
@@ -223,7 +237,7 @@ namespace Parsek.Reaim
 
         // What a launch costs, m/s: the speeds that do not fit, and what its corner is above the one that still fits, so
         // that of two launches as fast the one without a sharp corner wins.
-        private static double Score(TourAim aim)
+        internal static double Score(TourAim aim)
             => aim.SpeedMisfit + SpeedPerDegreeTooMuch * Math.Max(0.0, aim.CornerDeg - 0.95 * FitsCornerDeg);
 
         private static bool IsLowest(double[] cost, int at, int near)
@@ -235,6 +249,14 @@ namespace Parsek.Reaim
         }
 
         // ------------------------------------------------------------------ one launch made exact
+
+        // The times that stay where they are: none, but for the start of a ship that parts from another one.
+        private bool[] HeldAtFirst(int n)
+        {
+            var held = new bool[n];
+            held[0] = aimer.StartIsGiven;
+            return held;
+        }
 
         // Ends with the launch, or with null when it comes to nothing; null too after each part of the work. What an arc
         // costs on the grid is a guess, so while nothing fits the other kinds of arc are tried from the same times, and then
@@ -256,7 +278,7 @@ namespace Parsek.Reaim
                 double[] times = grid.TimesOf(way);
                 for (int a = 0; a < unrolled.Length; a++)
                     unrolled[a] ^= (others >> a & 1) != 0;
-                foreach (bool _ in Descend(times, t => aimer.RoughCost(t, unrolled), new bool[n], 1.0, fromUT))
+                foreach (bool _ in Descend(times, t => aimer.RoughCost(t, unrolled), HeldAtFirst(n), 1.0, fromUT))
                     yield return null;
                 // On a flight past others only a launch that fits is worth the work: this one is one of many.
                 double rough = aimer.RoughCost(times, unrolled);
@@ -276,7 +298,7 @@ namespace Parsek.Reaim
         private IEnumerable<TourAim> MakeExact(double[] times, double fromUT)
         {
             int n = times.Length;
-            var held = new bool[n];
+            bool[] held = HeldAtFirst(n);
             Vector3d[] hinges = aimer.ChooseHinges(times);
             foreach (bool _ in Descend(times, t => Cost(t, hinges, false), held, 0.25, fromUT))
                 yield return null;
@@ -343,6 +365,8 @@ namespace Parsek.Reaim
                 yield break;
             for (int i = 0; i < n; i++)
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
+            if (!aimer.ReachesItsMoon(aim))
+                aim.CornerDeg = Math.Max(aim.CornerDeg, OutOfReachDeg);
             yield return aim;
         }
 

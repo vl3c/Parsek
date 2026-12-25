@@ -63,7 +63,7 @@ namespace Parsek.Tests
             Loop loop = Load(fixture, tree, fromTheGround ? (Action<Mission>)null : OneAtATime);
             MoonTurn moon = loop.Moon;
             Assert.True(moon != null, Why());
-            List<MoonTrip.Piece> pieces = MissionLoopUnitBuilder.DrawnPieces(
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(
                 loop.Unit.MemberIndices.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(
                     loop.Unit.MemberStartUT(i, loop.Unit.SpanStartUT), loop.Unit.MemberEndUT(i, loop.Unit.SpanEndUT))),
                 loop.Committed, null);

@@ -73,7 +73,8 @@ namespace Parsek.Tests.LoopRules
 
         private readonly LoopWorld world;
         private readonly GhostPlaybackLogic.LoopUnitSet units;
-        private readonly GhostPlaybackLogic.LoopUnit unit;
+        // The ship last asked about: the ships that part from a flight each have a unit of their own.
+        private GhostPlaybackLogic.LoopUnit unit;
         private readonly List<Recording> committed;
         private readonly List<IPlaybackTrajectory> recorded;
         private readonly LoopTurnBackBodiesCache turnBodies = new LoopTurnBackBodiesCache();
@@ -86,12 +87,14 @@ namespace Parsek.Tests.LoopRules
 
         internal ReplayProbe(LoopFlight flight) : this(flight.World, flight.Units, flight.Committed) { }
 
-        internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed)
+        /// <param name="ship">Which of several units it draws; null for the only one.</param>
+        internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed, GhostPlaybackLogic.LoopUnit? ship = null)
         {
             this.world = world;
             this.units = units;
             this.committed = committed;
-            unit = units.UnitsByOwner.Values.Single();
+            oneShip = ship != null;
+            main = unit = ship ?? units.UnitsByOwner.Values.Single(u => !units.UnitsByOwner.Values.Any(o => o.Parted.Any(p => p.OwnerIndex == u.OwnerIndex)));
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
             positioner = NewPositioner(units, out host);
             marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
@@ -110,13 +113,21 @@ namespace Parsek.Tests.LoopRules
             return new ParsekFlightGhostPositioner(host);
         }
 
-        internal GhostPlaybackLogic.LoopUnit Unit => unit;
+        private readonly GhostPlaybackLogic.LoopUnit main;
+
+        internal GhostPlaybackLogic.LoopUnit Unit => main;
+
+        private readonly bool oneShip;
+
+        // The rows of one ship of several are counted from its own first, and only its own unit knows them.
+        private void Turn(int member) => unit = oneShip ? main : units.TryGetUnitForMember(member, out GhostPlaybackLogic.LoopUnit of)
+            || units.TryGetUnitForMember(committed[member].LoopSyncParentIdx, out of) ? of : main;
 
         /// <summary>Every ghost the flight scene draws of the unit at <paramref name="live"/>.</summary>
         internal List<ProbeGhost> Flight(double live)
         {
             var shown = new List<ProbeGhost>();
-            foreach (int i in unit.MemberIndices)
+            foreach (int i in oneShip ? main.MemberIndices : units.UnitsByOwner.Values.SelectMany(u => u.MemberIndices))
                 Member(i, live, shown);
             return shown;
         }
@@ -160,6 +171,7 @@ namespace Parsek.Tests.LoopRules
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
         {
+            Turn(i);
             (double start, double end, double firstOwnSample) = TimesOf(i);
             if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
             {
@@ -200,6 +212,7 @@ namespace Parsek.Tests.LoopRules
         {
             Recording rec = committed[i];
             int parent = rec.LoopSyncParentIdx;
+            Turn(i);
             if (!unit.MemberIndices.Contains(parent))
                 return;
             var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
@@ -318,6 +331,7 @@ namespace Parsek.Tests.LoopRules
         internal ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
             StartStationPhase startStation, double approachLead = double.NaN)
         {
+            Turn(i);
             if (!Asked(cycle))
                 return Unasked(i, ut, cycle);
             IPlaybackTrajectory drawn = Trajectory(i, live, copyCycle);
@@ -358,6 +372,7 @@ namespace Parsek.Tests.LoopRules
         /// approach of its own, relative to the Sun. False when refused.</summary>
         internal bool ReadAtJoint(int i, double live, double ut, out Vector3d pos)
         {
+            Turn(i);
             pos = Vector3d.zero;
             world.StandAt(live, world.Root);
             var state = new GhostPlaybackState();
@@ -449,6 +464,7 @@ namespace Parsek.Tests.LoopRules
         /// <c>SelectReaimCopyTrajectory</c> for the next one; a launch aimed at a moon on the way has its own coasts.</summary>
         internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
+            Turn(i);
             if (unit.DrawsEachLaunch)
                 return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, recorded[i], live, copyCycle);
             if (!unit.IsReaim)
@@ -516,6 +532,7 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Where the map and the Tracking Station show member <paramref name="i"/>; false when they hide it.</summary>
         internal bool Map(int i, double live, out ProbeGhost g)
         {
+            Turn(i);
             Recording rec = committed[i];
             double ut = GhostPlaybackLogic.ResolveTrackingStationSampleUT(i, rec.StartUT, rec.EndUT, live, units, out bool hidden);
             g = new ProbeGhost { Member = i, ReplayUT = ut, Body = hidden ? null : BodyAt(rec, ut) };
@@ -550,6 +567,7 @@ namespace Parsek.Tests.LoopRules
         /// reads it in place of the stock icon until the line of the climb has gone, a quarter of a second at any warp.</summary>
         internal bool PlacedIcon(int i, double ut, double live, out ProbeGhost g)
         {
+            Turn(i);
             g = new ProbeGhost { Member = i, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
             if (g.Body == null)
                 return false;

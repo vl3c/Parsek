@@ -70,7 +70,7 @@ namespace Parsek
         private MoonArrivalAim(
             string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, MoonPart part,
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double moonGravParameter, double moonReachMeters,
-            out string reason)
+            double? groundRadius, out string reason)
         {
             MoonName = moonName;
             this.planet = planet;
@@ -88,17 +88,17 @@ namespace Parsek
                 new MoonBend.Limits(
                     MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period),
                     part == MoonPart.StaysWithStation ? StationEdgeStep : MoonBend.MaxEdgeStep),
-                PlaceOnLap, out reason, ways: new MoonBends.Ways { MoonPartStays = part == MoonPart.StaysWithStation });
+                PlaceOnLap, out reason, ways: new MoonBends.Ways { MoonPartStays = part == MoonPart.StaysWithStation, GroundRadius = groundRadius });
         }
 
         /// <summary>
         /// The aim at the moon on <paramref name="moonOrbit"/> for the flight whose ships pass its edge as
         /// <paramref name="trip"/> says, or null with <paramref name="reason"/>. <paramref name="pieces"/> is
-        /// every recording drawn after the arrival. Pure.
+        /// every recording drawn after the arrival, <paramref name="groundRadius"/> the planet's <see cref="MoonBend.GroundRadius"/>. Pure.
         /// </summary>
         internal static MoonArrivalAim TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
-            double moonGravParameter, double moonReachMeters, MoonPart part, out string reason)
+            double moonGravParameter, double moonReachMeters, MoonPart part, out string reason, double? groundRadius = null)
         {
             if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
             {
@@ -119,8 +119,28 @@ namespace Parsek
                 return null;
             }
             var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, part, trip, pieces,
-                moonGravParameter, moonReachMeters, out reason);
+                moonGravParameter, moonReachMeters, groundRadius, out reason);
             return aim.bends == null ? null : aim;
+        }
+
+        /// <summary>The aim at <paramref name="moon"/> read from everything the unit draws from the arrival on, for its ships' ways to and
+        /// from it.</summary>
+        internal static MoonArrivalAim AimAtTheMoon(
+            string planet, string moon, double arrivalUT, MoonPart part,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
+            IBodyInfo bodies, out string reason, string moonOfTheMoon = null)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation? planetBody = (bodies as IStationGeometrySource)?.BodyRotationOf(planet);
+            if (!(bodies is IMoonOrbitSource orbits) || !planetBody.HasValue)
+            {
+                reason = "the moons' orbits are not known";
+                return null;
+            }
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
+            return TryRead(
+                MoonTrip.ReadNear(pieces, planet, moon, moonOfTheMoon: moonOfTheMoon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
+                bodies.GravParameter(moon), bodies.SoiRadius(moon), part, out reason, (bodies as ITourBodies)?.Find(planet)?.ClearRadius);
         }
 
         // One moon stands over a turned path at the same place of its lap in every window.

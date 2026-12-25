@@ -122,7 +122,9 @@ gating            = true
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 1, max = 1 } }
-spaceObjectParts  = { "UnknownComet" = { min = 1, max = 1 } }
+# By seed, not by name: stock calls every undiscovered comet `UnknownComet`, and on the flight of
+# 2026-12-25 (`2026-12-25_1809`) it spawned one of its own during the lane, which read as a copy.
+spaceObjectSeeds  = { "1197974246" = { min = 1, max = 1 } }
 spawnedVessels    = { min = 1, max = 1 }
 vesselNames       = { "AST Klaw" = { min = 1, max = 1 }, "AST Watcher" = { min = 1, max = 1 } }
 recordingNames    = { "AST Klaw" = { min = 2, max = 2 }, "UnknownComet" = { min = 0, max = 0 } }

@@ -90,6 +90,15 @@ namespace Parsek.Reaim
             return visits;
         }
 
+        /// <summary>A visit that only is where a ship parts from another one, at <paramref name="recordedUT"/>: nothing is flown
+        /// beside that one, and the way on begins there with its speed.</summary>
+        internal static TourStationVisit PartingFrom(TourStation ship, double recordedUT, double mu)
+            => new TourStationVisit
+            {
+                Station = ship, mu = mu, UntilUT = recordedUT,
+                ties = new List<TourTie> { new TourTie { Body = ship.Body.Name, RecordedUT = recordedUT, Station = ship, Undocks = true } },
+            };
+
         private static bool IsRoundTheRoot(List<OrbitSegment> segments, double ut, string root)
         {
             int next = segments.FindIndex(s => s.endUT >= ut);
