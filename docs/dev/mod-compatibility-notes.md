@@ -296,6 +296,33 @@ Known gaps. A leg moved during the recording keeps the length it started with, a
 
 **Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (8, FLIGHT, each skips without its mod) pass on the `modded-parts` install (lane PP-23, run `2026-12-22_0426`). Lanes PP-20 to PP-25 compare every part of the packs stowed and deployed with the real one, all green 2026-12-22; the end poses are compared, the motion between them is not.
 
+## Far Future Technologies and SpaceDust (with Kerbal Atomics, Cryogenic Engines, Cryo Tanks) - engines in pulses, bells, lamps
+
+Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Future Technologies 1.4.2 and SpaceDust 0.5.5. Kerbal Atomics, Cryogenic Engines and Cryo Tanks bring no module of their own that Parsek does not cover: their plumes are Waterfall's, their folding nozzles are Deployable Engines', their tank looks are B9PartSwitch's.
+
+| Mod module | On the ghost | Code |
+|---|---|---|
+| `ModulePulseEngineAnimator` (6 engines) | Each pulse runs the mod's clip, light, lasers and Waterfall plumes, stretched and spaced by the recorded throttle; the lasers of a sequence take turns. When the engine goes out everything is dark at once and the clip runs on to its end. | `GhostPulseEngines.cs`, `GhostPlaybackLogic.PulseEngines.cs`, `GhostVisualBuilder.PulseEngines.cs` |
+| `ModuleColorAnimator` | One named by an `FXModuleThrottleEffects` is a bell glow that moves to the throttle at the mod's own rate (`NozzleGlowInfo.rampsToLevel`; a stock colour changer runs to one end or the other). One a pulse engine names follows the pulses. The rest stand at their rest colour. | `GhostVisualBuilder.ColorAnimators.cs` |
+| `ModuleAntimatterTank` (7 tanks; the ring tank has no lamps) | Green lamp while the tank holds fuel and its containment is on, else the red one. | same |
+| `FusionReactor`, `ModuleFusionEngine` | Recorded as a light. Green lamp while it runs; else red, with one blue lamp more a step of its charge; the lamp of its fuel mode in that mode's colour. | `AppendFusionReactorLamps`, two `ModPartModuleTable` rows |
+| `ModuleSpaceDustHarvester`, `...Scanner`, `...Telescope` | Recorded as deploys; the harvester's fan turns while it works and stops where it stands. | three `ModPartModuleTable` rows |
+
+- **Waterfall's `custom` controllers.** The plumes of the pulsed engines hang on controllers Waterfall leaves to other modules. The plume reader draws them only when a pulse engine of the part names them (`WaterfallPlumeInput.Pushed`); any other custom controller still leaves its effect out.
+- **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPlaybackLogic.PulseSteadyShare`), as every steady flame does under warp.
+
+Known gaps, all small:
+
+- The ghost's pulses start at the recorded ignition, or where the ghost comes into view, so a replay is not flash for flash the flight.
+- The Orion's five explosion puffs, which it leaves behind in space, are not drawn; its flash, cloud and glow are. Its flash sits at the mod's full distance, also near the ground.
+- The lamps of an antimatter tank, and the charge and mode lamps of a reactor, are those of the last saved look of the ship: a tank that runs empty in the recording keeps its green lamp. The alert lamp, which blinks before a tank blows up, is not shown.
+- The charge of a `ModuleChargeableEngine` shows nothing: the mod itself does not light it.
+- Not Parsek's: the bell of the microfission engine never heats, in the game or on the replay (its colour animator names a shader colour the model's material lacks), and the pulse clip of the laser fusion engine holds one pose.
+- Not Parsek's: the thin steering rods of Kerbal Atomics' smallest engine (`ntr-sc-0625-1`) stand along the part's axis, the one direction in which stock's look-at leaves the turn about the rod open. The shine on them can sit on another side than on the ship.
+- The Orion's plate moves by its own stroke all the time it burns, so a picture of the ship and one of its replay show it at two heights.
+- Not Parsek's: the Harrier of Cryogenic Engines draws its old particle flames and its Waterfall plume together, because the pack's patch does not remove the first (`!EFFECTS` without braces).
+- SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
+
 ## DMagic Orbital Science - science parts that move on the mod's own modules
 Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
 
@@ -531,6 +558,19 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 **Not shown.** Zoom, filter and camera choice are the watcher's own; what the pilot looked through on the flight is not recorded. The mod's telescope science is untouched.
 
 **Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
+
+## Camera Tools Continued - video cameras in a Rewatch and a far watch
+Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.10.
+
+**The mod.** One addon per flight, `CameraTools.CamTools`, films `FlightGlobals.ActiveVessel`. `CameraActivate()` hangs stock's flight camera under an anchor of its own (`cameraParent`) and stops stock's camera; `RevertCamera()` gives it back and aims it at the active vessel, also when the mod is off. A camera whose parent it does not know makes it give up. The stationary camera moves in `Update` by `vessel.CoM - lastVesselCoM`, the chase camera in `FixedUpdate`, a path in either. Its keys are plain `Input` reads, which no KSP lock stops.
+
+**What Parsek reads and writes.** `CameraToolsBridge` finds the members by name: the mode and the path in use, the anchor, `lastVesselCoM`, the aim part, the ship's radius, the preset place, the velocity options, the chase camera's aim point, and the three flags for the return from the map. One missing member keeps the mod off in every watch, with one warning; giving the camera back still works.
+
+**What is patched.** `CameraActivate`, the two buttons of the path window that start the camera without it (`CreateNewKeyframe`, `ViewKeyframe(int)`), `RevertCamera` and the chase camera's step `UpdateDogfightCamera` (`CameraToolsWatchPatches`, optional: absent mod or renamed method, no patch). Outside a watch they run untouched.
+
+**Not covered.** The mod's random mode picks its camera at each vessel switch, which a watch does not make. Its engine sounds and shake read real vessels near the camera, so a ghost makes none. In normal flight the mod cannot aim at a ghost (owner's choice). On the launch pad the mod's chase camera stands under the pad's deck, for a real ship and a ghost alike: behind an upright ship is under it, and the mod lifts the camera to 5 m over the terrain only.
+
+**Status:** xUnit-proven (`CameraToolsWatchTests`; the member names were also checked in the 1.37.1 release DLL). Lanes on the `modded-parts` install: CAM-1 (orbit), CAM-2 (a launch) and CAM-3 (a distant watch: path, warp, next copy of a loop), all green 2026-12-25.
 
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.

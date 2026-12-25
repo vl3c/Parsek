@@ -304,8 +304,10 @@ namespace Parsek.Tests
             Assert.Equal((double)0.5f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.75f, 0f, 0.025f, 10.0), 4);
             Assert.Equal(0f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.75f, 0f, 0.025f, 1000.0));
             // SetScalar switches on at 0.5 exactly.
-            Assert.Equal(1f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0f, 0.5f, 1f, 2.0));
-            Assert.Equal(0f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0f, 0.499f, 1f, 2.0));
+            Assert.Equal(1f, GhostPlaybackLogic.ComputeNozzleGlowRamp(
+                0f, GhostPlaybackLogic.NozzleGlowRampEnd(0.5f), 1f, 2.0));
+            Assert.Equal(0f, GhostPlaybackLogic.ComputeNozzleGlowRamp(
+                0f, GhostPlaybackLogic.NozzleGlowRampEnd(0.499f), 1f, 2.0));
             Assert.Equal(0.3f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.3f, 1f, 1f, -1.0));
             Assert.Equal(0.3f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.3f, 1f, 1f, double.NaN));
             Assert.Equal(0.3f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.3f, 1f, 0f, 5.0));

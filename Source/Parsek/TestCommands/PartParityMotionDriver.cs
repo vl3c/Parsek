@@ -1641,7 +1641,10 @@ namespace Parsek.TestCommands
         private static void ReadPredicted(WaveCase wc, PartParityMotionRun m, double offset)
         {
             Part part = wc.Real.rootPart;
-            double playing = PlayingClipSeconds(part, out string anim, out string state);
+            // A mod's own part may run a loop beside the clip that deploys it: only the deploy clip counts.
+            string only = m.Option.Family == PartParityMotionRules.FamilyModDeploy
+                ? PartParityStateDriver.ModDeployClipName(part, m.Option.ModuleIndex) : null;
+            double playing = PlayingClipSeconds(part, only, out string anim, out string state);
             double servo = m.Option.Kind == PartParityMotionRules.KindServo
                 ? PartParityMotionPlan.ServoPredicted(m.Rest, m.Target, m.TraverseVelocity) : double.NaN;
             double surface = double.NaN;
@@ -1670,7 +1673,7 @@ namespace Parsek.TestCommands
             }
         }
 
-        private static double PlayingClipSeconds(Part part, out string anim, out string state)
+        private static double PlayingClipSeconds(Part part, string only, out string anim, out string state)
         {
             anim = null;
             state = null;
@@ -1680,7 +1683,8 @@ namespace Parsek.TestCommands
                 if (an == null || !an.isPlaying) continue;
                 foreach (AnimationState st in an)
                 {
-                    if (st == null || !an.IsPlaying(st.name) || !(st.length > 0f)) continue;
+                    if (st == null || !an.IsPlaying(st.name) || !(st.length > 0f)
+                        || (only != null && st.name != only)) continue;
                     double s = PartParityMotionRules.ClipSeconds(st.length, st.speed);
                     if (!double.IsNaN(s) && (double.IsNaN(best) || s > best))
                     {

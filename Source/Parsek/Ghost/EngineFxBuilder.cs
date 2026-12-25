@@ -847,7 +847,7 @@ namespace Parsek
                                     single ? mountScale : GhostVisualBuilder.FxMountLossyScale(
                                         firstMount, modelRoot, partSize.Factor),
                                     mountScale,
-                                    single || srcFxTransform == firstMount, Vector3.one);
+                                    single || srcFxTransform == firstMount, fxCurves.localScale);
                             }
                             GhostVisualBuilder.ApplyPlumeScale(fxInstance, PlumeOfNodeType(nodeType), partSize);
 
@@ -1236,6 +1236,8 @@ namespace Parsek
                     GhostVisualBuilder.ApplyFxNestScale(fxInstance.transform, ghostFxParent, ghostModelNode,
                         partSize.Factor, isStockAsset, false);
                     GhostVisualBuilder.ApplyPlumeScale(fxInstance, GhostPartScalePlume.PrefabParticle, partSize);
+                    if (fxCurves != null)
+                        fxInstance.transform.localScale = Vector3.Scale(fxInstance.transform.localScale, fxCurves.localScale);
                     fxInstance.transform.localPosition = localOffset;
 
                     Vector3 exhaustParentLocal = hasExhaustDir

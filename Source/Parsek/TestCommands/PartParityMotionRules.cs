@@ -218,6 +218,7 @@ namespace Parsek.TestCommands
         internal const string FamilyAnimateGeneric = PartParityStateRules.FamilyAnimateGeneric;
         internal const string FamilyAirbrake = PartParityStateRules.FamilyAirbrake;
         internal const string FamilyParachute = PartParityStateRules.FamilyParachute;
+        internal const string FamilyModDeploy = PartParityStateRules.FamilyModDeploy;
         internal const string FamilyRobotics = "robotics";
         internal const string FamilyControlSurface = "control-surface";
         internal const string FamilyLight = PartParityStateRules.FamilyLight;
@@ -228,7 +229,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
-            FamilyLight, FamilyCabinLight,
+            FamilyModDeploy, FamilyLight, FamilyCabinLight,
         };
 
         /// <summary>The P6 families whose state P7 reaches by motion (their P6 cases map to
@@ -236,7 +237,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] P6MotionFamilies =
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
-            FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute,
+            FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyModDeploy,
         };
 
         // ----- the motion= words (H.1) -----
@@ -249,6 +250,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
+            FamilyModDeploy,
         };
 
         /// <summary>Every word a <c>motion=</c> csv may name: the families and <c>light</c>
@@ -257,7 +259,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
-            ArgLight,
+            FamilyModDeploy, ArgLight,
         };
 
         /// <summary>The <c>motion=</c> word that selects a family.</summary>
@@ -346,7 +348,7 @@ namespace Parsek.TestCommands
             PartParityStateRules.ExcludeGroundDeploy, PartParityStateRules.ExcludeNoPose,
             PartParityStateRules.ExcludeFairingBay, PartParityStateRules.ExcludeBayDeployNotAnimated,
             PartParityStateRules.ExcludeNoAnimation, PartParityStateRules.ExcludeAutoDeploy,
-            PartParityStateRules.ExcludeNoControl,
+            PartParityStateRules.ExcludeNoControl, PartParityStateRules.ExcludeNoPress,
         };
 
         // ----- the frame schedule (H.2) -----
@@ -577,7 +579,7 @@ namespace Parsek.TestCommands
                         PartParityStateRules.ContextAlone));
                     continue;
                 }
-                if (s.Family == FamilyAnimateGeneric && IsColourOnlyClip(ModuleAt(part, s.ModuleIndex)))
+                if ((s.Family == FamilyAnimateGeneric || s.Family == FamilyModDeploy) && IsColourOnlyClip(ModuleAt(part, s.ModuleIndex)))
                 {
                     // Its clip moves no transform (colours only): no pose to time (P6's no-pose).
                     r.Exclusions.Add(Ex(name, s.Family, s.Module, s.ModuleIndex, PartParityStateRules.ExcludeNoPose,
