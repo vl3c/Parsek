@@ -44,6 +44,8 @@ namespace Parsek
             public double ReachMeters;
             public MoonBend.Limits Limit;
             public PlaceOnLap Place;
+            /// <summary>The flight's part there keeps its direction while the path turns.</summary>
+            public bool PartStays;
         }
 
         private struct ShipOrbit
@@ -108,19 +110,20 @@ namespace Parsek
         /// <summary>
         /// Reads the aimed coasts of <paramref name="trip"/>, one for every ship at every crossing. Null with
         /// <paramref name="reason"/> when one of them cannot be aimed. <paramref name="clearRadius"/> is
-        /// <see cref="MoonBend.ClearRadius"/>.
+        /// <see cref="MoonBend.ClearRadius"/>; <paramref name="moonPartTurns"/>: the flight's part at the moon
+        /// turns with the path.
         /// </summary>
         internal static MoonBends TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter,
             Func<string, double> gravParameterOf, double moonReachMeters, MoonBend.Limits limit, PlaceOnLap place,
-            out string reason, double clearRadius = double.PositiveInfinity)
+            out string reason, double clearRadius = double.PositiveInfinity, bool moonPartTurns = true)
         {
             return TryRead(trip, pieces, planetGravParameter, new[]
             {
                 new Target
                 {
                     Name = trip.MoonName, GravParameter = gravParameterOf(trip.MoonName), ReachMeters = moonReachMeters,
-                    Limit = limit, Place = place,
+                    Limit = limit, Place = place, PartStays = !moonPartTurns,
                 },
             }, out reason, clearRadius);
         }
@@ -363,7 +366,7 @@ namespace Parsek
                     for (int k = 0; k < LapSamples; k++)
                     {
                         place(crossing.UT, k / (double)LapSamples, out Vector3d at, out Vector3d moving, out double turn);
-                        if (!bend.TryAim(turn, turn, at, moving, out aim) || !limit.Allow(aim))
+                        if (!bend.TryAim(turn, moon.PartStays ? 0.0 : turn, at, moving, out aim) || !limit.Allow(aim))
                             continue;
                         good++;
                         burns += aim.BurnMetersPerSecond;

@@ -56,7 +56,7 @@ namespace Parsek
 
         public virtual bool Meets(double pathDeg) => Reaches(pathDeg);
 
-        public bool Reaches(double pathDeg) => AimsAt(pathDeg) != null;
+        public virtual bool Reaches(double pathDeg) => AimsAt(pathDeg) != null;
 
         public abstract TurnedBodies BodiesAt(string planet, double pathDeg);
 

@@ -174,7 +174,9 @@ namespace Parsek.Reaim
                 arrivalTurnDeg = landing.PsiDeg = only[0];
                 return;
             }
-            arrivalTurnDeg = groundTurns && !double.IsNaN(nearest) ? nearest : NextToNoTurnDeg;
+            // None in reach at all: a high station comes by seldom. It is still there at the dock, and the jump grows.
+            arrivalTurnDeg = !groundTurns ? NextToNoTurnDeg
+                : double.IsNaN(nearest) ? plan.LandingHold.TurnWithoutAPath(window) : nearest;
             if (only != null)
                 ParsekLog.InfoRateLimited("Reaim", "moons-out-of-reach-" + plan.TargetBody,
                     "no arrival leads to every moon of " + plan.TargetBody + ": window="
