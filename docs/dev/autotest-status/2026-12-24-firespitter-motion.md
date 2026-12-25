@@ -6,8 +6,22 @@ PP-70 and PP-71 were authored 2026-12-24 and are green on their first flights, 2
 
 2026-12-25, the regression check, each case that is not a pass judged by the same rules on the flight of 2026-12-23 too:
 
-- PP-30 (run `2026-12-25_1355` at `bf8734a180`, with PR 3708 in, 623 s): 1026 cases, 1008 pass, 5 warn, 5 fail, 8 setup faults. The F-86 wing's slat, a fail on 2026-12-23, passes: the replay sets it now. The other fails and the setup faults are the old ones (three gears' suspension, a collider and a second engine mode of OPT). One warn is new, `fscopterrotortail`, 120 pixels on its hub.
+- PP-30 (run `2026-12-25_1355` at `bf8734a180`, with PR 3708 in, 623 s): 1026 cases, 1008 pass, 5 warn, 5 fail, 8 setup faults. The F-86 wing's slat, a fail on 2026-12-23, passes: the replay sets it now. The other fails and the setup faults are the old ones, sorted below. One warn is new, `fscopterrotortail`, 120 pixels on its hub.
 - PP-31 (run `2026-12-25_0548` at `43bccd45`, the branch before its merge, 596 s): 242 cases, 216 pass, 14 warn, 12 fail; the seven new Firespitter cases pass, `PartPacks` 4 of 8 with 4 skipped as pinned. One fail is new, `m2x.mattockv2` stowed: 275 pixels of specks on the real engine's shroud, the ghost is clean.
+
+The red parts of PP-30, none of them a fault of the replay (todo PP-30-RED-PARTS):
+
+| Part | Seen | Cause |
+| --- | --- | --- |
+| `fsbomberlandinggear`, `fsfighterlandinggear`, `fslancasterenginegear` (fail) | the real wheel hangs 3.8, 2.9 and 6.3 cm lower | free-fall suspension droop, not modelled by the owner's ruling of 2026-11-22. The distance is the collider's suspension distance times the part's size, to the millimetre. The sweep did not know Firespitter's own wheel module, `FSwheel`; it does now, so they read `warn` as every other gear |
+| `fs.biplanewheel`, `biplanegear`, `blackhawkgear`, `miggear` (warn) | the same, 0.8 to 2 cm | the same droop, KSP's own wheel modules |
+| `fscopterrotortail` (warn) | 120 pixels on the hub | two faces in one place, as below |
+| `a.8m.cockpit` (fail) | `Ladder` missing on the ghost | the model has a renderer there and no mesh: nothing to draw on either side, 0 pixels differ. The sweep now marks such a renderer `no-mesh` |
+| `opt.vtol.hc1` (fail) | a plume on the real part, 46.7 % of the picture | the real part shows the plume of its unlit second engine mode at rest, a fault of the pack; the replay shows none |
+| `m2x.chinelong`, `m2x.chineshort` (5 setup faults) | skin not applied | Mk2 Expansion ships two parts under each name, so the real part never takes the skin |
+| `opt.vtol.egg`, `opt.vtol.heli1`, `opt.vtol.rudder1` (3 setup faults) | `depth-mask-unrepaired` | the pack names a depth mask its model does not have |
+
+The two changes to the sweep need a flight of PP-30 to show: expected then are 1 fail (`opt.vtol.hc1`), 8 warns and the same 8 setup faults.
 
 Both new differences look like two faces in one place that flicker, as on the two linear aerospikes, whose numbers change from flight to flight; neither part has a module of this family. Read from the pictures, not proven.
 

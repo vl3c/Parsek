@@ -250,6 +250,10 @@ Four parts Firespitter moves by code, with no animation clip: the F-86 wing (`FS
 
 Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures of every pose looked at, real part and replay match. The eighteenth case is no finding: the bomber wing extender has a `ModuleControlSurface` and no surface on its model, so nothing moves on the real part either and the sweep waits in vain. PP-30 and PP-31 flew again the same day as a regression check: nothing broke, and the F-86 wing's slat, wrong at rest on 2026-12-23, passes in PP-30.
 
+## ~~PP-30-RED-PARTS~~: the red parts of the aircraft packs at rest, sorted [FILED and CLOSED 2026-12-25; test tooling, low; a repeat of PP-30 shows it]
+
+PP-30 passes as a lane because part verdicts are reported and not judged. Its 5 fails, 5 warns and 8 setup faults of 2026-12-25 were read one by one: none is a fault of the replay. The table is in `docs/dev/autotest-status/2026-12-24-firespitter-motion.md`. Two were gaps of the sweep, both closed: Firespitter's own wheel module `FSwheel` was not known as a wheel, so its free-fall droop (not modelled, owner ruling 2026-11-22) read as a fail (`PartParityCaseRules.ContextDependentModules`); and a renderer without a mesh counted as missing on the ghost (`PartParityStructure.NonVisualNoMesh`). The rest are faults of the packs, nothing to do.
+
 ## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-58 to PP-61 flown 2026-12-25, their findings fixed; PP-59, PP-60 and PP-61 green, repeat of PP-58 owed]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
