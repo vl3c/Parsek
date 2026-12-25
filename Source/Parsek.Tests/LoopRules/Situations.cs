@@ -269,12 +269,14 @@ namespace Parsek.Tests.LoopRules
                         if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
                             && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
                             break;
+                        // One round the Sun is timed like a planet: the way on opens with the planet it leads to.
+                        if (w.Body == f.World.Root && audit.Events.Any(e => e.Kind == LoopEventKind.Edge && e.Entering && e.UT > w.ReplayUT))
+                            break;
                         // "Stays docked there until the moon is in reach, at most one lap of the moon."
                         LoopEvent undock = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Undock && e.UT > w.ReplayUT);
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked
                             && docked.LeaveUT > w.ReplayUT && docked.LeaveUT <= undock.UT + 1.0)
-                            most = (f.Unit.ReaimPlan.Value.NextStation is Reaim.StationMetNext next
-                                ? ComesByAgainIn(f, undock, audit.Events.First(e => e.Kind == LoopEventKind.Dock && e.StationPid == next.Pid)) : ComesRoundIn(f, audit, w.Body)) + undock.UT - w.ReplayUT;
+                            most = MostDocked(f, audit, undock, w.Body) + undock.UT - w.ReplayUT;
                         if (w.Seconds > most + 1.0)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
@@ -357,6 +359,16 @@ namespace Parsek.Tests.LoopRules
                 || f.World.ParentOf(w.Body) != f.World.Root || audit.Events[0].Kind != LoopEventKind.Liftoff || audit.Events[0].Body != w.Body)
                 return 0.0;
             return 1.0 / Math.Abs(1.0 / Lap(f, w) - 1.0 / f.World[w.Body].rotationPeriod) + StopSeconds;
+        }
+
+        private static double MostDocked(LoopFlight f, AuditResult audit, LoopEvent undock, string body)
+        {
+            if (!(f.Unit.ReaimPlan.Value.NextStation is Reaim.StationMetNext next))
+                return ComesRoundIn(f, audit, body);
+            LoopEvent dock = audit.Events.First(e => e.Kind == LoopEventKind.Dock && e.StationPid == next.Pid);
+            // "Until the moon is in reach and the station round it in place too, at most 20 laps of the moon."
+            return dock.Body == undock.Body ? ComesByAgainIn(f, undock, dock)
+                : OrbitWaitArrivalAim.MostLapsForAPlace * ComesRoundIn(f, audit, body);
         }
 
         // "Waits docked until the next station is in place": once in the time one of the two gains a lap on the other. A

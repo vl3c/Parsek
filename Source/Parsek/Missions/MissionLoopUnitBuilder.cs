@@ -674,15 +674,17 @@ namespace Parsek
                 TimeToTheStationAtTheTarget(ref request);
                 // Which way the launches are timed: LaunchMethods, one row per way.
                 LaunchPlan asRecorded = launch;
-                // Where one of two stations is met, the last one is: the wait docked at the first only takes a flight
+                // Where one of two stations alone is met, the last one is: the wait docked at the first only takes a flight
                 // that would meet neither.
-                bool toTheLast = DocksAtItsMoonToo(request)
+                bool toBoth = ReadStationAtItsMoon(ref request) && MeetsBothStations(ref request, asRecorded, out launch);
+                bool toTheLast = !toBoth && DocksAtItsMoonToo(request)
                     && MeetsThePlaceAtItsMoon(LaunchPlanner.Choose(LaunchMethods, asExtracted, asRecorded, false));
-                if (request.MoonPastTheStation != null)
+                if (!toBoth && request.MoonPastTheStation != null)
                     StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
-                if (!toTheLast)
+                if (!toBoth && !toTheLast)
                     launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
-                if (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch)))
+                if (!toBoth && (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch))
+                    || (request.MoonBeforeTheStation != null && !MeetsBothInOneTurn(ref request, launch))))
                 {
                     request = asExtracted;
                     launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
@@ -1163,6 +1165,8 @@ namespace Parsek
                 secondWait: docked == null ? null : new GhostPlaybackLogic.SecondWaitAtTarget(
                     docked.LeaveUT, docked.ShipRecordingId, docked.StayOrbit, docked.ReadShare,
                     window => docked.WaitSeconds(
+                        plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg),
+                    window => docked.MissesThePlace(
                         plan.LandingHold.ArrivalShiftSeconds(window), Decision(window).OrbitArrivalTurnDeg)));
         }
 
@@ -2083,11 +2087,17 @@ namespace Parsek
                     pid, anchorGuids[pid], out double period, out string body);
                 sb.Append(pid.ToString(ic)).Append('=')
                   .Append(found ? "1" : "0").Append(',')
-                  .Append(found ? System.Math.Floor(period).ToString("F0", ic) : "-").Append(',')
+                  .Append(found ? PeriodStep(period).ToString("F0", ic) : "-").Append(',')
                   .Append(found ? (body ?? "-") : "-").Append(';');
             }
             sb.Append('@');
         }
+
+        /// <summary>A lap in steps an orbit that trembles rarely crosses: whole seconds, for the laps of months round the Sun a
+        /// hundred-thousandth. A smaller push there is found when the station is next on rails (<c>Steady</c>), at the next
+        /// build. Pure.</summary>
+        internal static double PeriodStep(double period)
+            => System.Math.Floor(period / System.Math.Max(1.0, 1e-5 * System.Math.Pow(10.0, System.Math.Floor(System.Math.Log10(System.Math.Max(period, 1.0))))));
 
         /// <summary>Order-independent identity merge for the station-anchor digest: a non-null
         /// guid always beats null, and between two DIFFERENT non-null guids for one pid (the

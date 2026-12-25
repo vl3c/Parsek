@@ -4174,7 +4174,29 @@ const oldMoonPast = ({ c, Y }, R) => {
   const l = R.legs[R.cr + 1],
     m = l && l.Y.b;
   if (c.anc != "Sun" || c.m2 || Y.g || Y.b != c.k2 || !m || O[m].par != c.k2 || (l.Y.g && !locked(m)) || 2 * Y.o.T > O[m].T) return null;
-  return R.P.every((p) => p.b == m || (p.b == c.k2 ? !p.g : !up(p.b).includes(c.k2))) ? { l, m, wait: 1 / (1 / Y.o.T - 1 / O[m].T) } : null;
+  return R.P.every((p) => p.b == m || (p.b == c.k2 ? !p.g : !up(p.b).includes(c.k2)))
+    ? { l, m, wait: 1 / (1 / Y.o.T - 1 / O[m].T), most: l.Y.g ? O[m].T : MOSTFORBOTH * O[m].T }
+    : null;
+};
+// ... and docks with a station round that moon, which keeps its direction there: each pass of the moon's path is one chance. The
+// ship leaves so much sooner or later than the pass as has that station in place too, as far as a burn on the coast makes up for it, and
+// the path is turned by less than a quarter round, as for that station alone (oldStation). At most so many laps of the moon; where no
+// pass in that time will do, the one that asks the least over the limits
+const MOSTFORBOTH = 20;
+const oldPastWait = ({ l, m, wait, most }, sh) => {
+  const w0 = mod(-sh, wait),
+    { X, Y } = l;
+  let best = { w: w0 },
+    least = Infinity;
+  for (let w = w0; m && !Y.g && w < most; w += wait) {
+    const x = -near(sh + w, Y.o.T);
+    if (w + x <= 0) continue;
+    const off = Math.abs(near(sh + w + x, O[m].T)) / (O[m].T / 4),
+      over = Math.max(off, oldOver(l, 0, x * (X.o.w - TAU / O[m].T)));
+    if (over < least) [best, least] = [{ w: w + x, both: true }, over];
+    if (over <= 1) break;
+  }
+  return best;
 };
 // a flight that goes on from a station round another planet to a second one there, and to no ground or moon of that planet: the
 // ship stays docked until the second one stands to the first as in the flight. Not two on one orbit, which never come nearer,
@@ -4184,7 +4206,7 @@ const oldStationPast = ({ c, Y }, R) => {
   if (c.anc != "Sun" || c.m2 || Y.g || Y.b != c.k2 || !l || l.Y.b != c.k2) return null;
   if (R.P.some((p) => up(p.b).includes(c.k2) && (p.g || p.b != c.k2)) || R.legs.some((z, i) => i > R.cr && z.Y.o == Y.o)) return null;
   const wait = 1 / Math.abs(1 / Y.o.T - 1 / l.Y.o.T);
-  return isFinite(wait) ? { l, wait } : null;
+  return isFinite(wait) ? { l, wait, most: wait } : null;
 };
 const oldPast = (F, R) => oldMoonPast(F, R) || oldStationPast(F, R);
 // a dock with a station round another planet: the same, until that station has come round, for a flight that goes to no moon
@@ -4237,7 +4259,7 @@ function planetTrip(R) {
     turn: A || (F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5),
     slow: F === l0 && l0.X.g && l0.X.b == k1 && day > 1e5,
     // no wait there, no room for one
-    target: oldMeetsStation(F, R) && !oldLandsToo(F, R) ? F.Y.o.T + (past ? (past.m ? O[past.m].T : past.wait) : 0) : k2 && !oldTurnsIn(F) ? rot(k2) : 0,
+    target: oldMeetsStation(F, R) && !oldLandsToo(F, R) ? F.Y.o.T + (past ? past.most : 0) : k2 && !oldTurnsIn(F) ? rot(k2) : 0,
     lands: !!k2 && !oldTurnsIn(F) && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
   };
 }
@@ -4406,7 +4428,10 @@ const asFlown = (l, sh) => ({
 const OLDCOAST = 0.05,
   BEND = 0.35;
 // The burn for a coast that is x seconds longer and bent by `bent`, at its end near the planet (MoonBends.cs); null when it is more than the game allows.
-function oldAim(l, x, bent) {
+const oldAim = (l, x, bent) => oldAimed(l, x, bent).dv;
+// How many times its limit such a coast is at most, in length, bend or burn
+const oldOver = (l, x, bent) => oldAimed(l, x, bent).over;
+function oldAimed(l, x, bent) {
   const { c } = l,
     k = c.k1 ? 1 : 0,
     m = O[c.k1 || c.k2],
@@ -4417,8 +4442,10 @@ function oldAim(l, x, bent) {
     },
     p = end(Math.PI, c.tau),
     q = end(Math.PI + (k ? bent : -bent), c.tau + x),
-    dv = Math.hypot(q[0] - p[0], q[1] - p[1]);
-  return Math.abs(x) <= OLDCOAST * c.tau && Math.abs(bent) <= BEND && dv <= 100 + 1.5 * Math.sin(m.plane.inc) * ((TAU * m.a) / m.T) ? dv : null;
+    dv = Math.hypot(q[0] - p[0], q[1] - p[1]),
+    most = 100 + 1.5 * Math.sin(m.plane.inc) * ((TAU * m.a) / m.T),
+    over = Math.max(Math.abs(x) / (OLDCOAST * c.tau), Math.abs(bent) / BEND, dv / most);
+  return { dv: over <= 1 ? dv : null, over };
 }
 // The way out from a station: its ship first goes on round in the station's orbit, by as much as the moon has gone round, and what the station is behind
 // then is made up on the coast. {w, x}: those two times; null when the coast cannot.
@@ -4754,9 +4781,14 @@ function runsOld(R, N = 12) {
       }
     };
     const past = F && oldPast(F, R);
+    let both = false;
     const q = R.legs.map((l) => {
       const r = { l, x: 0, n: 0, nb: 0, due: 0 };
-      if (past && l === past.l) sh += mod(-sh, past.wait);
+      if (past && l === past.l) {
+        const wait = oldPastWait(past, sh);
+        sh += wait.w;
+        both = wait.both;
+      }
       if (l === F && undock != null) sh = undock;
       r.L = l.s0 + sh;
       r.G = r.L + (l.kind == "hop" ? 0 : l.X.up);
@@ -4790,7 +4822,7 @@ function runsOld(R, N = 12) {
       r.off = (Math.abs(e) / T) * 360;
       const aim = l === F && (hold > 1 || oldTurnsIn(F)) && !(l.c.m2 && !l.Y.g);
       // from the undock on the two stand to each other as in the flight
-      r.miss = past && R.legs.indexOf(l) > R.cr && ((!past.m && l === past.l) || l.Y.o == F.Y.o || (l.Y.g && l.Y.b == past.m))
+      r.miss = past && R.legs.indexOf(l) > R.cr && (((!past.m || both) && l === past.l) || l.Y.o == F.Y.o || (l.Y.g && l.Y.b == past.m))
         ? 0
         : lost(l, F, l === F ? sh - hold : sh)
         ? 1e9
@@ -4882,7 +4914,7 @@ const GAME = {
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet, the cheapest one within 20% of the recorded flight time. Arrives when the moon is in place, and one burn on the way meets a moon on a tilted or stretched orbit. A flight that first circled round the planet over its equator waits for the moon in that orbit. Down to Gilly the landing place is in place too. A station round that moon is in place at the dock too, unless the flight also lands on that moon. A flight that docks with a station of the planet on the way waits docked there until the moon is in reach. A few launches wait far out until the moon is in place.",
-    st: "Built. The wait in an orbit round the planet on the way is built, docked at a station of the planet too, but not with a station round the moon after it or down to Gilly.",
+    st: "Built. The wait in an orbit round the planet on the way is built, docked at a station of the planet too, also with a station round the moon after it, but not down to Gilly.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
@@ -4893,13 +4925,13 @@ const GAME = {
     st: "Not built.",
   },
   "to-sun-orbit": {
-    st: "Built for looped missions that end there. Not built for routes.",
+    st: "Built: the station is timed like a planet, also on the way from one such station to another.",
   },
   "own-ship": {
     st: "Built: no lap is left out or added while the lander is away.",
   },
   "past-a-far-moon": {
-    st: "Not built. The picture shows the path past the moon in a simple form.",
+    st: "Built for one moon passed before a level station round its planet. The picture shows the path past the moon in a simple form.",
   },
   "fits-no-rule": {
     old: "Turns every part near a planet and aims the paths round the Sun anew, for a launch that fits cleanly. This picture still shows the older game: flown as recorded, with the planets where they happen to be.",
@@ -4958,6 +4990,8 @@ function today(R, l, i, text) {
     if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
     if (l === F && oldMeetsMoon(l, R)) text = text.replace(/ Waits far out .*$/, l.c.C2[1] ? ` Arrives up to one lap of ${the(l.c.C2[1].m)} later, when both moons are in place, with no wait.` : " Arrives up to one lap of the moon later, when the moon is in place, with no wait.");
     if (l === F && oldMeetsStation(l, R)) text = text.replace(/ Waits far out .*$/, oldLandsToo(l, R) ? " Arrives up to 24 hours later, when the real station and the landing place are both in place, with no wait." : " Arrives up to one lap of the station later, when the real one is in place, with no wait.");
+    if (oldMoonPast(F, R)?.l === l && !l.Y.g)
+      return "Stays docked until the moon is in reach of the flown way there and the station round it is in place too, for some laps of the moon.";
     if (oldMoonPast(F, R)?.l === l) return "Stays docked until the moon is in reach of the flown way there, at most one lap of the moon.";
     if (oldStationPast(F, R)?.l === l) return "Stays docked until the next station is where the flown way there leads.";
     if (l === l0 && oldClimbs(R)) return "Lifts off on the last pass of the station over the launch site before the window, and waits docked there.";
@@ -5264,6 +5298,7 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["Hale station to Ovok station", () => [OR("Hale", 5), OR("Ovok", 8)], "opm"],
     ["Two stations at another planet", null],
     ["KSC, two Duna stations", () => [ksc(), DS(), OR("Duna", 300)]],
+    ["KSC, Duna station, Ike station", () => [ksc(), DS(), OR("Ike", 20)]],
   ];
 // ---- what the owner still has to decide: [question, recommended answer, the examples that show it]. Empty: all is answered
 const ASK = [

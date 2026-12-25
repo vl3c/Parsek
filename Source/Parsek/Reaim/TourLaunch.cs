@@ -49,6 +49,7 @@ namespace Parsek.Reaim
             List<TurnedPart> parts = PartsOf(plan, aim);
             if (aim.LowOrbit != null)
                 waits.Add(InThePieceBefore(aim.LowOrbit.ToInsert()));
+            List<StationStretch> beside = StretchesOf(plan, aim);
             foreach (TurnedPart part in parts)
                 foreach (OrbitSegment s in plan.Recorded)
                     if (s.startUT >= part.FromUT && s.startUT < part.UntilUT)
@@ -68,6 +69,8 @@ namespace Parsek.Reaim
                 else if (i < plan.Arcs.Count)
                     AddArc(plan, aim, i, cuts, waits, drawn);
             }
+            foreach (StationStretch stretch in beside)
+                AddBeside(plan, stretch, stretch.Visit.Coasts, stretch.Visit.Own, true, plan.StartUT, plan.EndUT, drawn);
             if (plan.FreeStart.Count > 0)
                 AddFreeStart(plan, aim, bodies, drawn);
             if (plan.FreeEnd.Count > 0)
@@ -79,6 +82,7 @@ namespace Parsek.Reaim
                 Aim = aim,
                 LaunchUT = aim.AnchorUT[0] + first.PlayedSinceAnchor(plan.StartUT) - (aim.LowOrbit?.Seconds ?? 0.0),
                 Parts = parts,
+                beside = beside,
                 Segments = drawn,
                 Timing = new LaunchTimingEntry
                 {
@@ -91,12 +95,63 @@ namespace Parsek.Reaim
             };
         }
 
+        // What is flown beside a station round the root, with how much later that is than recorded.
+        private struct StationStretch
+        {
+            internal TourStationVisit Visit;
+            internal double FromUT, UntilUT, LiveMinusRecorded;
+        }
+
+        private List<StationStretch> beside;
+
+        /// <summary>Adds the orbits a ship of the mission other than its line flies beside such stations.</summary>
+        internal void AddBesideStations(TourPlan plan, IReadOnlyList<OrbitSegment> recorded, TourShipPlaces places, double from, double until, List<OrbitSegment> to)
+        {
+            foreach (StationStretch stretch in beside)
+                AddBeside(plan, stretch, recorded, places, false, from, until, to);
+        }
+
+        private static void AddBeside(TourPlan plan, in StationStretch stretch, IReadOnlyList<OrbitSegment> recorded, TourShipPlaces places, bool ends,
+            double from, double until, List<OrbitSegment> to)
+        {
+            double start = Math.Max(from, stretch.FromUT), end = Math.Min(until, stretch.UntilUT);
+            if (double.IsInfinity(start))
+                start = plan.Recorded[0].startUT;
+            if (double.IsInfinity(end))
+                end = plan.Recorded[plan.Recorded.Count - 1].endUT;
+            if (end > start)
+                stretch.Visit.AddOrbits(to, recorded, places, ends, start, end, stretch.LiveMinusRecorded, plan.Root);
+        }
+
+        // While the clock stands in a stay the lookup finds the orbit before it.
+        private static List<StationStretch> StretchesOf(TourPlan plan, TourAim aim)
+        {
+            var stretches = new List<StationStretch>();
+            for (int i = 0; i < plan.Pieces.Count; i++)
+            {
+                TourPiece piece = plan.Pieces[i];
+                if (piece.Station == null)
+                    continue;
+                bool isAfter = i > 0 && plan.Arcs[i - 1].Stay != null, isBefore = i < plan.Arcs.Count && plan.Arcs[i].Stay != null;
+                stretches.Add(new StationStretch
+                {
+                    Visit = piece.Station,
+                    FromUT = piece.FromUT + (isAfter ? PastTheHoldSeconds : 0.0),
+                    UntilUT = piece.UntilUT + (isBefore ? PastTheHoldSeconds : 0.0),
+                    LiveMinusRecorded = aim.AnchorUT[i] - piece.AnchorUT,
+                });
+            }
+            return stretches;
+        }
+
         private static List<TurnedPart> PartsOf(TourPlan plan, TourAim aim)
         {
             var parts = new List<TurnedPart>();
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
                 double from = plan.FromUT(i);
+                if (plan.Pieces[i].Station != null)
+                    continue;
                 if (i == 0 && aim.LowOrbit != null)
                 {
                     parts.Add(new TurnedPart { FromUT = from, UntilUT = plan.LowOrbit.LeaveUT, Planet = plan.Pieces[i].Planet,
@@ -116,10 +171,10 @@ namespace Parsek.Reaim
                 return;
             if (longer < 0.0)
                 // The laps of a round orbit are left out a little after the clock stood there, so that it is before them then.
-                cuts.Add(new LoopCut { StartUT = stay.OnTheGround ? stay.AtUT + 0.5 * longer : stay.FromUT + (stay.Round.HasValue ? 0.5 * stay.LapSeconds : 0.0),
+                cuts.Add(new LoopCut { StartUT = !stay.IsLaps ? stay.AtUT + 0.5 * longer : stay.FromUT + (stay.Round.HasValue ? 0.5 * stay.LapSeconds : 0.0),
                     LengthSeconds = -longer });
             else
-                waits.Add(new LoopInsert { AtUT = stay.AtUT, Seconds = longer, LapSeconds = stay.LapSeconds, Holds = stay.OnTheGround });
+                waits.Add(new LoopInsert { AtUT = stay.AtUT, Seconds = longer, LapSeconds = stay.IsBesideAStation ? longer : stay.LapSeconds, Holds = !stay.IsLaps });
         }
 
         // The clock stands where the piece before ends, and the ship goes on round from there to where the piece after
@@ -227,7 +282,7 @@ namespace Parsek.Reaim
                 drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, until));
         }
 
-        private static OrbitSegment InRecordedTime(TwoBodyOrbit orbit, string root, double liveMinusRecorded, double from, double until)
+        internal static OrbitSegment InRecordedTime(TwoBodyOrbit orbit, string root, double liveMinusRecorded, double from, double until)
         {
             orbit.Epoch -= liveMinusRecorded;
             OrbitSegment drawn = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, root, from, until);
@@ -243,8 +298,9 @@ namespace Parsek.Reaim
             TourPiece piece = plan.Pieces[last];
             double leftUT = aim.AnchorUT[last] + piece.StaySeconds;
             bodies.Find(piece.Planet).StateAt(leftUT, out Vector3d position, out Vector3d velocity);
+            Vector3d Turned(Vector3d v) => piece.Station != null ? piece.Station.AsThen(v, piece.ExitUT, leftUT) : aim.Turn[last].Rotate(v);
             TwoBodyOrbit.TryCreate(
-                position + aim.Turn[last].Rotate(piece.ExitPos), velocity + aim.Turn[last].Rotate(piece.ExitVel),
+                position + Turned(piece.ExitPos), velocity + Turned(piece.ExitVel),
                 plan.RootMu, leftUT, out TwoBodyOrbit orbit);
             double liveMinusRecorded = leftUT - piece.ExitUT, from = piece.ExitUT;
             for (int k = 1; k < plan.FreeEnd.Count; k++)
@@ -267,8 +323,9 @@ namespace Parsek.Reaim
             TourPiece piece = plan.Pieces[0];
             double comesUT = aim.AnchorUT[0];
             bodies.Find(piece.Planet).StateAt(comesUT, out Vector3d position, out Vector3d velocity);
+            Vector3d Turned(Vector3d v) => piece.Station != null ? piece.Station.AsThen(v, piece.EntryUT, comesUT) : aim.Turn[0].Rotate(v);
             TwoBodyOrbit.TryCreate(
-                position + aim.Turn[0].Rotate(piece.EntryPos), velocity + aim.Turn[0].Rotate(plan.FreeStartVel),
+                position + Turned(piece.EntryPos), velocity + Turned(plan.FreeStartVel),
                 plan.RootMu, comesUT, out TwoBodyOrbit orbit);
             double liveMinusRecorded = comesUT - piece.EntryUT, until = piece.EntryUT;
             for (int k = plan.FreeStart.Count - 1; k > 0; k--)

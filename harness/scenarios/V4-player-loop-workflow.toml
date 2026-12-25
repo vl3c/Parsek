@@ -8,6 +8,8 @@ id = "V4-player-loop-workflow"
 # 25,154,214.1. Duna's edge is 30,416,400.7: the steps stand 185 s and 65 s before it, 135 s and
 # 31,756 s after it. The watch at the parked tail is still refused: on its orbit the ghost is
 # 977 km from the parked probe, over the ground at least 489 km, both past the 300 km limit. Every stop stands at the same moment of the flight as before.
+# 2026-12-25: the two steps before Duna's edge stand while this longer trip flies on round the Sun
+# with the clock held; run 2026-12-25_1349 read no seam-endpoint sample there. Fixed in the check.
 # UTs, run ids and readings named below are the even clock's and are history.
 # =====================================================================================
 # V4: THE PLAYER WORKFLOW, END TO END, UNATTENDED -- the first run that drives the

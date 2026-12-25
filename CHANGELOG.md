@@ -44,6 +44,8 @@ Not released yet.
   your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
 - **A ship's orbit line on the map is back at once when a replayed burn ends,** no longer up to half
   a second later. (MAP-LINE-DARK-AFTER-A-BURN)
+- **After a time jump over a burn, a ghost coasting down to land is on its new orbit on the map,**
+  no longer on the one from before the burn. (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -69,7 +71,7 @@ Not released yet.
 - **Loops and routes between planets leave the real station they start from** or go up to first, and
   dock with the real one at the other planet, no wait far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Those that go on from that station to a moon or second station there now wait docked** until it
-  is in reach, not far out from the planet. (LOOP-STATION-THEN-ITS-MOON)
+  is in reach; a station round that moon is met too. (LOOP-STATION-THEN-ITS-MOON)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
@@ -84,8 +86,10 @@ Not released yet.
   in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
-- **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
-  planet that bent their way** and their stations, as routes too. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Looped flights and routes past planets or moons, there and back, from or to Sun orbits meet
+  every one of them** and their stations. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Loops and routes now meet a station in orbit round the Sun,** on the way there, on the way on
+  or as their start: until now they missed it by millions of km. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
   to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to another planet flown much faster than usual now meets both planets** at its
@@ -445,6 +449,8 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Kerbal Engineer's "Switch to Target" button now works like a switch on the map:** it keeps your
+  recording and is blocked in a Re-Fly and a Rewatch. (KER-SWITCH-TO-TARGET-SKIPS-GATES)
 - **After Merge or Discard on a map switch, the new vessel starts with neutral controls.**
 - **Fly on a ship in orbit now records also when the flight takes over 10 seconds to load.**
   (FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
