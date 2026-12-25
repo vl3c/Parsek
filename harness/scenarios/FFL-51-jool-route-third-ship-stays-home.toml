@@ -126,11 +126,11 @@ required = [
   "(?s)MISSIONMARK label=ffl51-one-held (?:(?!MISSIONMARK label=ffl51-loaded ).)*?Loop units live at UT=[0-9.]+ scene=Flight: live=2 beforeFirstInstance=1 [^\\r\\n]* waitingForLaunch=1 \\[owner=#7\\] ",
   # The next window's ship as well.
   "LaunchCheck: route [^ \\r\\n]+ loopCycle=3 HELD kind=DestinationFull reason=on-the-way:LiquidFuel shortfall=0 launchUT=74469946\\.[0-9]+ otherShipsUnderWay=2 ",
-  "(?s)MISSIONMARK label=ffl51-loaded (?:(?!MISSIONMARK label=ffl51-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=75322117\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl51-loaded (?:(?!MISSIONMARK label=ffl51-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=7532211[678]\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl51-loaded (?:(?!MISSIONMARK label=ffl51-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=700 tankAfter=710 ",
-  "(?s)MISSIONMARK label=ffl51-docked1 (?:(?!MISSIONMARK label=ffl51-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=85486489\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl51-docked1 (?:(?!MISSIONMARK label=ffl51-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=854864(88|89|90)\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl51-docked1 (?:(?!MISSIONMARK label=ffl51-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=710 tankAfter=720 ",
-  "(?s)MISSIONMARK label=ffl51-docked2 (?:(?!MISSIONMARK label=ffl51-nothing ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 BLOCKED kind=DestinationFull [^\\r\\n]*skippedCycles=1 runUT=94288338\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl51-docked2 (?:(?!MISSIONMARK label=ffl51-nothing ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 BLOCKED kind=DestinationFull [^\\r\\n]*skippedCycles=1 runUT=9428833[789]\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl51-nothing (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL51 Jool Run' status=Active completed=2 skipped=1 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 paused=0 resumed=1 held=1 ",
 ]
 forbidden = [

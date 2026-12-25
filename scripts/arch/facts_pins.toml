@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 397
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -292,7 +292,6 @@ keys = [
     "Parsek.MilestoneStore::SaveMilestoneFile()",
     "Parsek.MissionGroupLink::IsMissionRootGroup(string)",
     "Parsek.MissionPeriodicity::NextJointNearCoincidenceUT(float64,float64,float64,System.Collections.Generic.IReadOnlyList`1<float64>,System.Collections.Generic.IReadOnlyList`1<float64>,int32,float64&,bool&)",
-    "Parsek.MissionRelaunchSchedule::get_HasPhasingKnob()",
     "Parsek.MissionRelaunchSchedule::get_LadderProbeCount()",
     "Parsek.MissionRelaunchSchedule::get_LadderResolvedCount()",
     "Parsek.MissionStructureListBuilder::SubjectSituationText(string)",

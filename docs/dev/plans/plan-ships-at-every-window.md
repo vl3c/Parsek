@@ -5,7 +5,7 @@ a route sends a ship" and G6 (owner, 2026-12-24): only trips from one planet to 
 window, at most 20 of one flight at once; everything round one planet stays one ship at a time.
 
 State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes FFL-28, FFL-29 and FFL-30 (loops)
-green; FFL-50 to FFL-52 owed for routes.
+green, for routes FFL-50 and FFL-52; FFL-51 is owed, and FFL-52 once more with new times.
 
 ## What the game did without it
 
@@ -94,7 +94,8 @@ that the cargo of every ship under way will not fill, and the start station has 
   elsewhere on its orbit. The launch within a quarter of a window of the held time is the held one
   (`HeldLaunchTolerance`). One that comes up again because it moved past the clock is checked again.
 - While a station is off its orbit the route holds and keeps the clock it had (`KeepsClockInPlace`): a loop built
-  without its start station docks weeks earlier, and docks still ahead would read as passed.
+  without its start station docks weeks earlier, and docks still ahead would read as passed. A flight committed
+  meanwhile or a changed "every N" does not end that.
 - "Send once" and a pause after this run end when the runs under way are done; with none under way, with the next ship
   to dock. Until then a launch that comes up is not sent (`HeldLaunch.NotSent`): its window counts neither as held nor as delivered, also when the player takes the
   pause back.

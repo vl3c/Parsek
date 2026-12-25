@@ -2561,15 +2561,15 @@
   "MissionPeriodicity": {
    "levels": {
     "INFO": 19,
-    "VERBOSE": 37,
+    "VERBOSE": 38,
     "WARN": 9
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 63,
+    "Missions": 64,
     "UI": 1
    },
-   "sites": 65
+   "sites": 66
   },
   "MissionRewatchTest": {
    "levels": {
@@ -3874,14 +3874,14 @@
   "StationApproach": {
    "levels": {
     "INFO": 11,
-    "VERBOSE": 8
+    "VERBOSE": 9
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 8,
-    "Missions": 8
+    "Missions": 9
    },
-   "sites": 19
+   "sites": 20
   },
   "StockPoolReference": {
    "levels": {
@@ -4479,7 +4479,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 243,
-  "sites": 13260,
+  "sites": 13262,
   "tags": 381
  }
 }

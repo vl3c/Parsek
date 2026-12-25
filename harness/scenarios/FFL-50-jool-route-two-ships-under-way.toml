@@ -2,7 +2,8 @@ schema = 1
 id = "FFL-50-jool-route-two-ships-under-way"
 # =====================================================================================
 # A SUPPLY ROUTE FROM KERBIN TO A STATION ROUND JOOL SENDS A SHIP AT EVERY WINDOW: TWO UNDER WAY AT ONCE, TWO DELIVERIES.
-# AUTHORED 2026-12-24, not flown yet.
+# AUTHORED 2026-12-24. Flown 2026-12-25 at 7653a99c (run 0537): both ships left, docked and delivered; the docks came 0.3 s
+# before the table's (the live station drifts a little on its rails), so a dock is read one second to each side.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route between planets sends one ship at every transfer window, also while
 # earlier ships are still under way. Design: docs/dev/plans/plan-ships-at-every-window.md. FFL-28 to FFL-30 are the same
@@ -32,9 +33,6 @@ id = "FFL-50-jool-route-two-ships-under-way"
 # A RED MEANS: at `created 2`, the scene draws the route's first ship alone; at an edge of `#ship1`, that ship drawn by the
 # first one's clock; at a cycle id or a tank, a lost or doubled delivery of ships that overlap.
 #
-# FIRST-FLIGHT WATCH ITEMS: the jump of 21 million s over two launches and a dock; the way back from the Tracking Station
-# into the pad vessel.
-#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no committed route is longer than its window; FFL-1 is the same preset family on a short flight.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is counted every 5 s, between two
@@ -46,7 +44,7 @@ id = "FFL-50-jool-route-two-ships-under-way"
 tier = "operator"
 description = "A supply route from the pad to a station round Jool (made-up flight, preset forged-kerbin-ground-jool-station) whose flight is longer than three transfer windows: ships leave at two consecutive windows, both are on the map at once, a save and a load keep them, and each docks under its own cycle id and leaves 10 LiquidFuel."
 instanceProfile = "stock-minimal"
-tags = ["FFL-50", "forged-flight", "logistics", "route", "route-delivery", "inter-body", "re-aim", "ships-at-every-window", "seam-census", "tracking-station", "time-jump", "kerbin", "jool", "pending-flight"]
+tags = ["FFL-50", "forged-flight", "logistics", "route", "route-delivery", "inter-body", "re-aim", "ships-at-every-window", "seam-census", "tracking-station", "time-jump", "kerbin", "jool"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -135,10 +133,10 @@ required = [
   "Loop units live at UT=[0-9.]+ scene=TrackingStation: live=2 beforeFirstInstance=2 ",
   "ParsekTrackingStation initialized: created 2 ghost vessel\\(s\\)",
   # Two deliveries, each under its own cycle id, after a load that both ships were under way in.
-  "(?s)MISSIONMARK label=ffl50-loaded (?:(?!MISSIONMARK label=ffl50-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=75322117\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl50-loaded (?:(?!MISSIONMARK label=ffl50-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=7532211[678]\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl50-loaded (?:(?!MISSIONMARK label=ffl50-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
   "(?s)MISSIONMARK label=ffl50-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL50 Jool Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 paused=0 resumed=1 held=0 ",
-  "(?s)MISSIONMARK label=ffl50-docked1 (?:(?!MISSIONMARK label=ffl50-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=85486489\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl50-docked1 (?:(?!MISSIONMARK label=ffl50-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=854864(88|89|90)\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl50-docked1 (?:(?!MISSIONMARK label=ffl50-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
   "(?s)MISSIONMARK label=ffl50-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL50 Jool Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 paused=0 resumed=1 held=0 ",
 ]

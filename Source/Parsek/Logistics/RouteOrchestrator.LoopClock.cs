@@ -531,11 +531,12 @@ namespace Parsek.Logistics
                 MissionCrossTreeDock.SuppressLogging = prevCrossTreeSuppress;
             }
 
-            string inputs = MissionLoopUnitBuilder.BuildSignature(
-                missionList, trees, committed, autoLoopIntervalSeconds, null, tbrMode, forceFaithful,
-                supersedes, EffectiveState.CurrentSupersedeStateVersion()) + "|" + topologySignature;
             bool stationMoved = RouteStationOrbitGate.TryGetHold(route, mission.Id, out string moved, out _, out _);
-            if (KeepsClockInPlace(route.CachedLoopUnit, route.LoopUnitInputsInPlace, inputs, stationMoved))
+            GhostPlaybackLogic.LoopUnit? shaped = stationMoved ? route.CachedLoopUnit : built ? unit : (GhostPlaybackLogic.LoopUnit?)null;
+            string inputs = shaped.HasValue
+                ? InputsInPlace(missionList, shaped.Value, trees, committed, autoLoopIntervalSeconds, tbrMode, forceFaithful, supersedes) + "|" + topologySignature
+                : null;
+            if (stationMoved && KeepsClockInPlace(route.CachedLoopUnit, route.LoopUnitInputsInPlace, inputs))
             {
                 unit = route.CachedLoopUnit.Value;
                 built = true;
@@ -567,10 +568,39 @@ namespace Parsek.Logistics
         /// to a month earlier, and a dock still ahead would read as passed and its run as lost. So the route
         /// keeps the clock it had, whatever else shaped it being the same, until the station is back. Pure.
         /// </summary>
-        internal static bool KeepsClockInPlace(
-            GhostPlaybackLogic.LoopUnit? cached, string inputsInPlace, string inputs, bool stationMoved)
-            => stationMoved && cached.HasValue && cached.Value.IsReaim
-                && inputsInPlace != null
+        internal static bool KeepsClockInPlace(GhostPlaybackLogic.LoopUnit? cached, string inputsInPlace, string inputs)
+            => cached.HasValue && cached.Value.IsReaim && inputsInPlace != null
                 && string.Equals(inputsInPlace, inputs, StringComparison.Ordinal);
+
+        /// <summary>
+        /// What the clock of <paramref name="unit"/> was built from, apart from where the stations and planets are and
+        /// from two things that change without changing it: "every N loops" (it only picks among the launches of a flight
+        /// between planets) and flights committed since, which stand behind the unit's own rows in the list.
+        /// </summary>
+        private static string InputsInPlace(
+            List<Mission> missionList, GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<RecordingTree> trees,
+            IReadOnlyList<Recording> committed, double autoLoopIntervalSeconds, TransitedBodyRotationMode rotationMode,
+            bool forceFaithful, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            Mission mission = missionList[0];
+            int rows = unit.OwnerIndex + 1;
+            for (int i = 0; unit.MemberIndices != null && i < unit.MemberIndices.Length; i++)
+                rows = Math.Max(rows, unit.MemberIndices[i] + 1);
+            var upToTheUnit = new List<Recording>(rows);
+            for (int i = 0; i < rows && i < committed.Count; i++)
+                upToTheUnit.Add(committed[i]);
+            double interval = mission.LoopIntervalSeconds;
+            mission.LoopIntervalSeconds = 0.0;
+            try
+            {
+                return MissionLoopUnitBuilder.BuildSignature(
+                    missionList, trees, upToTheUnit, autoLoopIntervalSeconds, null, rotationMode, forceFaithful,
+                    supersedes, EffectiveState.CurrentSupersedeStateVersion());
+            }
+            finally
+            {
+                mission.LoopIntervalSeconds = interval;
+            }
+        }
     }
 }

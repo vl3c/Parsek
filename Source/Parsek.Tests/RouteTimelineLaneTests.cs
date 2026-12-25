@@ -455,15 +455,25 @@ namespace Parsek.Tests
         // catches: a dock ahead read as passed, and its run as lost, while the start station is off its orbit: the loop is
         // timed without that station then, and its docks are weeks earlier.
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void ADockAhead_IsNotLost_WhileTheStartStationIsOffItsOrbitForAMoment(bool pushed)
+        [InlineData(false, "nothing", new[] { 0, 1 })]
+        [InlineData(true, "nothing", new[] { 0, 1 })]
+        [InlineData(true, "another flight is committed", new[] { 0, 1 })]
+        [InlineData(false, "every second window", new[] { 0 })]
+        [InlineData(true, "every second window", new[] { 0 })]
+        public void ADockAhead_IsNotLost_WhileTheStartStationIsOffItsOrbitForAMoment(bool pushed, string meanwhile, int[] brought)
         {
             moments["push"] = d => { if (pushed) d.World.PushStation(StartStation, 1.05); };
+            moments["meanwhile"] = d =>
+            {
+                if (meanwhile == "another flight is committed")
+                    RecordingStore.AddCommittedInternal(new Recording { RecordingId = "another", VesselName = "Another" });
+                else if (meanwhile == "every second window")
+                    RouteCadence.ApplyMultiplier(RouteStore.CommittedRoutes[0], 2, d.Now);
+            };
             moments["back"] = d => { if (pushed) d.World.PushStation(StartStation, 1.0 / 1.05); };
-            FlyBetweenStations("kerbin-station-jool-station", 500.0, "76500000", "push", "+76500010", "back", "+76500020", "78000000", "88060000");
+            FlyBetweenStations("kerbin-station-jool-station", 500.0, "76500000", "push", "+76500010", "meanwhile", "+76500020", "back", "+76500030", "78000000", "88060000");
             Assert.Equal(pushed, lines.Any(l => l.Contains("keeps the clock it had: origin-endpoint-station-off-orbit")));
-            Assert.True(Brought(77866791.2, 10093742.0).SequenceEqual(new[] { 0, 1 }), Story());
+            Assert.True(Brought(77866791.2, 10093742.0).SequenceEqual(brought), Story());
         }
 
         // catches: a press of "every N loops" on a running route paying its last run again, with no ship at the station

@@ -18,5 +18,3 @@ fits-no-rule route kerbin-past-eve-duna-station: FlightTime=102
 past-a-moon loop eve-gilly-recorded: LeavingEdge=19581
 past-a-moon loop urlum-past-wal-kerbin: EveryWindow=14
 planet-to-planet loop kerbin-past-duna-dres: FlightTime=23
-station-to-planet loop kerbin-ground-station-jool-station: LeavingEdge=20379
-station-to-planet route kerbin-ground-station-jool-station: LeavingEdge=20379
