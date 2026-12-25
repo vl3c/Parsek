@@ -2496,12 +2496,15 @@ namespace Parsek
         /// lives on whichever clock its epoch convention implies. Production is unconditionally on the
         /// director epoch-bake path (epoch = seg.epoch + loopShift, propagated at the LIVE clock), so
         /// the seam instant maps to <c>recordedSeamUT + loopShift</c>. The legacy raw-epoch path reads
-        /// the recorded clock directly. A conic matching NEITHER convention is the RE-AIMED case - the
-        /// producer's own synthesized arc - and the director still drives it at the live clock, so it
-        /// falls back to the baked mapping rather than skipping. That fallback is load-bearing: gating
+        /// the recorded clock directly. The epoch both are told by is the recorded leg's, and for a re-aimed
+        /// unit the seed's own, as its arc starts at its own departure. A conic matching NEITHER convention
+        /// is one the director still drives at the live clock, so it falls back to the baked mapping rather
+        /// than skipping. That fallback is load-bearing: gating
         /// on the epoch convention here (as the faithful parity lens does) would blind this instrument
         /// to precisely the members the defect lives in. The resolved convention is reported on the
-        /// line so a reader never has to guess which mapping was used.</para>
+        /// line so a reader never has to guess which mapping was used. A re-aimed arc on the raw epoch (the
+        /// first frame of a new map orbit) has its end read on the recorded clock and the destination on the
+        /// live one, the only clock it was aimed on.</para>
         ///
         /// <para><b>RE-TIMED ARRIVALS ARE NOT MEASURABLE HERE.</b> The clock mapping above moves the
         /// RECORDED seam instant onto the rendered clock; it does not move the seam INSTANT itself. A
@@ -2519,7 +2522,8 @@ namespace Parsek
         /// recorded tof) still measures. "Unknown" rather than "re-timed" because the seed's end is not
         /// itself a usable substitute: the seed is whichever arc the Director drives THIS frame, and on
         /// a two-burn departure that can be the re-phased heliocentric PARK, whose end is the departure
-        /// burn rather than the arrival.</para>
+        /// burn rather than the arrival. A window with a path of its own says how much earlier or later it
+        /// arrives (<see cref="GhostPlaybackLogic.ArrivesLaterSecondsAt"/>), so it is measured.</para>
         ///
         /// <para>Skips cleanly (no anomaly) on: no rendered orbit / recId, no recording or segments, no
         /// covering segment, a covering segment on a different body than the rendered conic, a
@@ -2562,7 +2566,7 @@ namespace Parsek
             // Recorded-timeline lookup clock, the same one the faithful lens resolves (rec.OrbitSegments
             // live on the recorded clock; a loop ghost's live clock lies loopShift beyond that span).
             double shift = (double.IsNaN(loopShift) || double.IsInfinity(loopShift)) ? 0.0 : loopShift;
-            double lookupUT = ResolveFaithfulLookupUT(currentUT, loopShift);
+            double lookupUT = ResolveSeamLookupUT(loopUnit, currentUT, loopShift);
 
             List<OrbitSegment> legs = DrawnLegs(rec);
             int coveringIndex = FindCoveringOrbitSegmentIndex(legs, lookupUT);
@@ -2606,48 +2610,12 @@ namespace Parsek
             if (IsFiniteSphere(toBody) && IsAncestorBody(toBody, renderedBody))
                 return SeamEndpointSample.Skip("exit-seam");
 
-            // Map the recorded seam instant onto the clock the RENDERED conic is read on. See the
-            // CLOCK paragraph above: the re-aimed (neither-convention) case deliberately falls through
-            // to the live mapping instead of skipping.
-            double seamUT = ResolveSeamUTOnRenderedClock(
-                renderedOrbit.epoch, covering.epoch, shift, recordedSeamUT, out string clockConvention);
-            // A re-aimed leg that is solved to arrive later is flown on, on the same clock, for that long.
-            if (loopUnit.HasValue)
-                seamUT += GhostPlaybackLogic.ArrivesLaterSecondsAt(loopUnit.Value, currentUT, recordedSeamUT);
-
-            string seedKind = ResolveSeamSeedKind(
-                intendedSeed, covering, legs, seedMayBeReaimed);
-            // The orbit still shows another recorded leg, not the one at the ghost's clock.
-            if (seedKind == null)
-                return SeamEndpointSample.Skip("seed-not-at-clock");
-            // The recorded ship burned before the seam, so this leg never led there. A re-aimed arc
-            // stands for the whole trip and is measured.
-            if ((seedKind == SeamSeedKindFaithful || seedKind == SeamSeedKindAdjusted)
-                && OrbitChangesBefore(legs, coveringIndex, nextIndex))
-                return SeamEndpointSample.Skip(SkipOrbitChangesBeforeSeam);
-
-            // RE-TIMED ARRIVAL GUARD (see the doc's RE-TIMED ARRIVALS paragraph). The clock mapping
-            // above relocates the recorded seam instant; it cannot discover that the producer moved
-            // the arrival. Refuse the sample instead of reporting a measurement taken at an instant
-            // the rendered arc never claimed the destination at.
-            if (intendedSeed.HasValue
-                && !IsRecordedSeamInstantUsable(seedKind, intendedSeed.Value.endUT, recordedSeamUT))
-                return SeamEndpointSample.Skip("reaimed-seam-instant-unknown");
-
-            // WHEN THE GHOST GETS THERE. seamUT is the seam on the rendered conic's OWN clock (its
-            // epoch baked with THIS frame's loop shift), so the conic read there is the arc's end. The
-            // destination must be read at the live instant the ghost's loop clock actually reaches the
-            // seam, which is seamUT only while the clock runs 1:1 from here to the seam. A hold in
-            // between (the launch hold's SOI-exit repay) stops the clock while live time runs, so the
-            // conic is re-baked later with a larger shift and the ghost arrives later by what is left
-            // of the hold; reading the destination at seamUT would place it that much earlier along its
-            // orbit, enough to push an arc that ends well inside the SOI over the tolerance. Live-clock
-            // conventions only; the raw convention reads the recorded clock, where no hold exists.
-            double destinationSeamUT = seamUT;
-            if (loopUnit.HasValue
-                && !string.Equals(clockConvention, SeamClockRaw, System.StringComparison.Ordinal))
-                destinationSeamUT = ResolveDestinationSeamUT(
-                    loopUnit.Value, currentUT, shift, recordedSeamUT, seamUT);
+            string notRead = ResolveSeamInstants(
+                renderedOrbit.epoch, legs, coveringIndex, nextIndex, recordedSeamUT, shift, currentUT,
+                intendedSeed, loopUnit, seedMayBeReaimed,
+                out double seamUT, out double destinationSeamUT, out string clockConvention, out string seedKind);
+            if (notRead != null)
+                return SeamEndpointSample.Skip(notRead);
 
             double endpointDist;
             try
@@ -2684,6 +2652,99 @@ namespace Parsek
                 true, null, result, covering.bodyName, next.bodyName,
                 recordedSeamUT, seamUT, clockConvention, seedKind,
                 tolerance.Source, tolerance.PhaseResidualSeconds, destinationSeamUT);
+        }
+
+        /// <summary>
+        /// Pure: when the leg at <paramref name="coveringIndex"/> of <paramref name="legs"/> reaches the seam, on
+        /// the drawn conic's own clock (<paramref name="seamUT"/>) and on the live one
+        /// (<paramref name="destinationSeamUT"/>). Returns null, or why this frame says nothing about the seam. internal
+        /// for xUnit.
+        /// </summary>
+        internal static string ResolveSeamInstants(
+            double renderedEpoch, List<OrbitSegment> legs, int coveringIndex, int nextIndex,
+            double recordedSeamUT, double shift, double currentUT, OrbitSegment? intendedSeed,
+            GhostPlaybackLogic.LoopUnit? loopUnit, bool seedMayBeReaimed,
+            out double seamUT, out double destinationSeamUT, out string clockConvention, out string seedKind)
+        {
+            // Map the recorded seam instant onto the clock the RENDERED conic is read on. See the
+            // CLOCK paragraph above: the neither-convention case deliberately falls through to the live
+            // mapping instead of skipping. A re-aimed arc has its own epoch, not the recorded leg's.
+            destinationSeamUT = double.NaN;
+            OrbitSegment covering = legs[coveringIndex];
+            double storedEpoch = seedMayBeReaimed && intendedSeed.HasValue ? intendedSeed.Value.epoch : covering.epoch;
+            seamUT = ResolveSeamUTOnRenderedClock(
+                renderedEpoch, storedEpoch, shift, recordedSeamUT, out clockConvention);
+            // A re-aimed leg that is solved to arrive later is flown on, on the same clock, for that long; one
+            // that is there earlier ends that much before the recorded instant.
+            double arrivesLater = loopUnit.HasValue
+                ? GhostPlaybackLogic.ArrivesLaterSecondsAt(loopUnit.Value, currentUT, recordedSeamUT) : 0.0;
+            seamUT += arrivesLater;
+
+            seedKind = ResolveSeamSeedKind(
+                intendedSeed, covering, legs, seedMayBeReaimed);
+            // The orbit still shows another recorded leg, not the one at the ghost's clock.
+            if (seedKind == null)
+                return "seed-not-at-clock";
+            // The recorded ship burned before the seam, so this leg never led there. A re-aimed arc
+            // stands for the whole trip and is measured.
+            if ((seedKind == SeamSeedKindFaithful || seedKind == SeamSeedKindAdjusted)
+                && OrbitChangesBefore(legs, coveringIndex, nextIndex))
+                return SkipOrbitChangesBeforeSeam;
+
+            // RE-TIMED ARRIVAL GUARD (see the doc's RE-TIMED ARRIVALS paragraph). The clock mapping
+            // above relocates the recorded seam instant; it cannot discover that the producer moved
+            // the arrival. Refuse the sample instead of reporting a measurement taken at an instant
+            // the rendered arc never claimed the destination at.
+            if (intendedSeed.HasValue
+                && !IsRecordedSeamInstantUsable(
+                    seedKind, intendedSeed.Value.endUT, recordedSeamUT + System.Math.Min(0.0, arrivesLater)))
+                return "reaimed-seam-instant-unknown";
+
+            // WHEN THE GHOST GETS THERE. seamUT is the seam on the rendered conic's OWN clock (its
+            // epoch baked with THIS frame's loop shift), so the conic read there is the arc's end. The
+            // destination must be read at the live instant the ghost's loop clock actually reaches the
+            // seam, which is seamUT only while the clock runs 1:1 from here to the seam. A hold in
+            // between (the launch hold's SOI-exit repay) stops the clock while live time runs, so the
+            // conic is re-baked later with a larger shift and the ghost arrives later by what is left
+            // of the hold; reading the destination at seamUT would place it that much earlier along its
+            // orbit, enough to push an arc that ends well inside the SOI over the tolerance. A recorded leg
+            // on the raw clock is read where it was recorded, where no hold exists. A re-aimed arc never led
+            // to where the destination was then: on the raw clock (a new map orbit, one frame before the
+            // icon drive moves it) its end is read there and the destination on the live clock.
+            bool onRawClock = string.Equals(clockConvention, SeamClockRaw, System.StringComparison.Ordinal);
+            destinationSeamUT = seamUT;
+            if (onRawClock && seedKind == SeamSeedKindReaimed)
+                destinationSeamUT += shift;
+            else if (onRawClock)
+                return null;
+            if (loopUnit.HasValue)
+                destinationSeamUT = ResolveDestinationSeamUT(
+                    loopUnit.Value, currentUT, shift, recordedSeamUT, destinationSeamUT);
+            return null;
+        }
+
+        /// <summary>
+        /// Pure: the recorded instant the seam lens looks the ghost's leg up at. The map's shift leaves out the
+        /// lead of a ship that flies on to its target while the loop clock stands
+        /// (<see cref="GhostPlaybackLogic.TryGetHoldFlownOnTo"/>), so the instant read from the shift runs on past
+        /// the end of the leg for that whole stand: there it is the one the clock stands at. Every other ghost, a
+        /// stage left behind on the same clock included (its shift has no lead), keeps
+        /// <see cref="ResolveFaithfulLookupUT"/>. internal for xUnit.
+        /// </summary>
+        internal static double ResolveSeamLookupUT(
+            in GhostPlaybackLogic.LoopUnit? loopUnit, double currentUT, double loopShift)
+        {
+            double headUT = ResolveFaithfulLookupUT(currentUT, loopShift);
+            if (!loopUnit.HasValue)
+                return headUT;
+            GhostPlaybackLogic.LoopUnit unit = loopUnit.Value;
+            if (!GhostPlaybackLogic.TryGetHoldFlownOnTo(
+                    unit, currentUT, unit.AimedArrivalUT, out LoopInsert hold)
+                || !GhostPlaybackLogic.TryComputeUnitLoopUT(unit, currentUT, out double loopUT, out _)
+                || !(System.Math.Abs(loopUT - hold.AtUT) <= 1e-3))
+                return headUT;
+            double leadSeconds = GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
+            return System.Math.Abs(loopUT + leadSeconds - headUT) <= 1.0 ? loopUT : headUT;
         }
 
         /// <summary>

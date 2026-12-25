@@ -86,7 +86,7 @@
  "generator": "scripts/arch/logtags.py",
  "nonLiteral": {
   "byKind": {
-   "call": 214,
+   "call": 215,
    "other": 33
   },
   "byMethod": {
@@ -213,7 +213,7 @@
    "Parsek.TestCommands.PartParityPoseDriver::ReportFrameRate": 1,
    "Parsek.TestCommands.PartParityStateDriver::AnimateUnseen": 1,
    "Parsek.TestCommands.PartParityStateDriver::AuthorFgvVesselNode": 2,
-   "Parsek.TestCommands.PartParityStateDriver::AuthorStowedPose": 1,
+   "Parsek.TestCommands.PartParityStateDriver::AuthorStowedPose": 2,
    "Parsek.TestCommands.PartParityStateDriver::AuthorVesselNode": 1,
    "Parsek.TestCommands.PartParityStateDriver::BuildStartGhost": 1,
    "Parsek.TestCommands.PartParityStateDriver::CaptureStartPair": 1,
@@ -1802,15 +1802,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 269,
-    "WARN": 24
+    "VERBOSE": 271,
+    "WARN": 25
    },
    "modules": {
-    "Ghost": 298,
+    "Ghost": 301,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 300
+   "sites": 303
   },
   "GhostWarpFx": {
    "levels": {
@@ -2104,6 +2104,16 @@
     "Patches": 9
    },
    "sites": 9
+  },
+  "KerbalEngineer": {
+   "levels": {
+    "INFO": 2,
+    "WARN": 1
+   },
+   "modules": {
+    "Patches": 3
+   },
+   "sites": 3
   },
   "KerbalHirePatch": {
    "levels": {
@@ -3033,7 +3043,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 68,
+    "INFO": 71,
     "VERBOSE": 22,
     "WARN": 4
    },
@@ -3041,10 +3051,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 54,
+    "Missions": 57,
     "Reaim": 24
    },
-   "sites": 94
+   "sites": 97
   },
   "ReaimArrival": {
    "levels": {
@@ -4156,16 +4166,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 517,
+    "INFO": 522,
     "VERBOSE": 237,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 961,
+    "InGameTests": 966,
     "TestCommands": 1
    },
-   "sites": 962
+   "sites": 967
   },
   "TestSub": {
    "levels": {
@@ -4481,8 +4491,8 @@
  },
  "totals": {
   "forwarders": 82,
-  "nonLiteralSites": 247,
-  "sites": 13281,
-  "tags": 381
+  "nonLiteralSites": 248,
+  "sites": 13295,
+  "tags": 382
  }
 }

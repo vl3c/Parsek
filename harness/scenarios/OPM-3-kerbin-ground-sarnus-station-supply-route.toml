@@ -3,7 +3,7 @@ id = "OPM-3-kerbin-ground-sarnus-station-supply-route"
 tier = "operator"
 # =====================================================================================
 # OUTER PLANETS: A SUPPLY ROUTE FROM KERBIN'S LAUNCH PAD TO A STATION ROUND SARNUS DELIVERS TWICE.
-# 2026-12-25 RE-TIMED TWICE, RE-FLIGHT OWED (a ship at every window, plan-ships-at-every-window.md; and route-and-loop-rules.md, section 9): the ship comes in turned to where the station
+# 2026-12-25 RE-TIMED TWICE, GREEN `2026-12-25_0538` AND `2026-12-25_1504` (a ship at every window, plan-ships-at-every-window.md; and route-and-loop-rules.md, section 9): the ship comes in turned to where the station
 # is, without a wait at the edge of Sarnus's space. The docks were 94709881.79 and 142446805.56.
 # AUTHORED 2026-12-24, FLOWN 2026-12-25: `2026-12-25_0040` (fcb143487, 345 s), launch, docks and tanks as computed. It read
 # red on one pattern of this file alone (`mode=Tight`, a word the game never writes for a looped flight); with `mode=Loose` the logged line fits. OPM-2 proved a route round one moon of the mod; this one crosses the Sun.

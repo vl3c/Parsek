@@ -5,7 +5,8 @@
 
 IR-16 and IR-18 dock at Duna at other times, because the way in is now turned to the station: 109898760.57, 129133625.21
 and 148876221.49 (were 109897597.92, 129131967.94 and 148874018.0). OPM-3 is re-timed for the same reason
-(`2026-12-24-sarnus-route.md`). IR-18 and OPM-3 owe a new flight.
+(`2026-12-24-sarnus-route.md`). Both flew green with the new times: IR-18 `2026-12-25_0423`,
+OPM-3 `2026-12-25_0538` and `2026-12-25_1504`.
 
 IR-16 `2026-12-25_0211` (d035daccf1) was red on a fault of the game: loaded onto the station two minutes before the dock,
 the ship was drawn 9 km off to the end. The guiding asked for the ship's place while its model was still being built and
