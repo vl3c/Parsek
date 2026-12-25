@@ -557,13 +557,16 @@ namespace Parsek.Tests.LoopRules
                         grid.Add(from + 1.5 * flight * n / GridPerLaunch);
                 }
                 Follow();
-                // A recording that starts after a hole in the flight can be shown and over between two instants of the grid.
+                // The first recording, or one that starts after a hole in the flight, can be shown and over between two
+                // instants of the grid.
                 bool more = false;
                 foreach ((int m, double start, double end) in line.Where(l => track.All(s => !s.Any || s.Member != l.Member)))
                 {
                     Shown before = track.LastOrDefault(s => s.Any && s.ReplayUT < start);
+                    if (!before.Any)
+                        before = track.FirstOrDefault(s => s.Any && s.ReplayUT > end);
                     double live = before.Live + 0.5 * (start + end) - before.ReplayUT;
-                    if (before.Any && live < to && At(cycle, live).Member == m)
+                    if (before.Any && live > from && live < to && At(cycle, live).Member == m)
                         more |= grid.Add(live);
                 }
                 if (more)
@@ -973,10 +976,16 @@ namespace Parsek.Tests.LoopRules
                 if (!Ship(cycle, from - D, out ProbeGhost g0) || !Ship(cycle, from, out ProbeGhost g1) || !Ship(cycle, to, out ProbeGhost g2)
                     || !Ship(cycle, to + D, out ProbeGhost g3) || !g0.Placed || !g1.Placed || !g2.Placed || !g3.Placed)
                     return double.NaN;
-                // Where it takes its place beside a station, or gives it up, what is known is how far it is from there.
+                // Where it takes its place beside a station, or gives it up, what is known is how far it is from there,
+                // beyond what it closes in on it at the speed before or after.
                 uint pid = g1.Beside != 0 ? g1.Beside : g2.Beside;
                 if (g1.Beside != g2.Beside)
-                    return Math.Abs((g2.Pos - f.World.StationPos(pid, to)).magnitude - (g1.Pos - f.World.StationPos(pid, from)).magnitude);
+                {
+                    double Off(in ProbeGhost g, double at) => (g.Pos - f.World.StationPos(pid, at)).magnitude;
+                    double off = Off(g2, to) - Off(g1, from), t = to - from;
+                    return Math.Min(Math.Abs(off - (Off(g1, from) - Off(g0, from - D)) / D * t),
+                        Math.Abs(off - (Off(g3, to + D) - Off(g2, to)) / D * t));
+                }
                 return Step(g0, g1, g2, g3, D, to - from);
             }
 
