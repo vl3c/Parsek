@@ -11,8 +11,8 @@ How to read it:
 - **Open** is what still needs his word, and proposals. The simulator shows a proposal in its Ideal view and says "proposed" there.
 - Loops and routes follow **the same timing rules in every situation** (12-23 21:04) for the ground, moons and planets: what he
   ruled for one also counts for the other. **Stations are the exception** (12-24 11:08 and 11:16): a loop goes on without the real station, a route holds, see
-  "Ghosts for loops, real ships for routes". Kept apart too, for routes only: circling between stations for up to 2% extra fuel, stops of
-  10 seconds, and one ship at a time but between planets. "Same as routes" or "Same as loops" in a Decided cell stands on this ruling.
+  "Ghosts for loops, real ships for routes". Kept apart too, for routes only: circling between stations for up to 2% extra fuel, and stops of
+  10 seconds. "Same as routes" or "Same as loops" in a Decided cell stands on this ruling.
 - The two columns are looped missions and supply routes. Both replay the flight that was flown.
   **As flown** is a loop: waits added or trimmed, no fuel to pay. **Ideal** is for routes: the
   direction in which each part of the flight is optimized, so that every dock and landing meets the real place and ships
@@ -106,7 +106,9 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
   ship already under way will fill does not count, and neither does cargo that the start station needs for that ship. On arrival the
   room is read again, and the start station pays for what lands (12-23).
 - A player can make a route rarer still with "Every N" (Advanced mode).
-- Loops are not affected: a loop starts a copy at every launch that fits.
+- Loops too: the next launch of a loop is the first fitting one after the flight has ended, with several under way only between planets (read from his
+  words of 12-24 11:03, and from 09-24 "a copy never starts before the recorded flight has ended"; it is what the game does). Until 12-25 this line
+  let a loop start a copy at every launch that fits. An interval the player sets by hand can still be shorter than the flight.
 
 **Today**: a loop or a route from one planet, or one of its moons, to another sends a ship at every window since 12-24, at most 20 at once. Everything
 else on a route is one ship at a time; so is a flight past several planets. Every launch of a route is checked against the room that all ships under way
@@ -237,7 +239,7 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   Aiming for a landing place, a launch site, or the direction of a tilted or stretched orbit may cost 100 m/s (12-24 11:15); above that the
   recorded way is turned into it.
 - **G6. At most 20 ships of one flight are under way** (12-24 11:15), as loops have it in the game today. Beyond that every second or third window is flown. Only
-  loops and trips from one planet to another overlap at all.
+  trips from one planet to another overlap at all, for loops too.
 - **G7. The flight time stays near the recorded one** (decided 12-24 11:04). Of each window the cheapest path is taken that takes within 20% of the flown time.
   It may cost as much more than the cheapest path of its window as the recorded flight did, and always 10% of the trip; when it would cost
   more, the path nearest to the flown time that stays within that. Where no path of the window stays within that, it is the cheapest within 20% of the flown time again:
