@@ -81,7 +81,10 @@ namespace Parsek
             }
             if (isLoop && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
             {
-                if (!Build(finishing, out unit, out memberArray))
+                // The window before its own next one is another ship's of the same flight.
+                bool ok = WindowsPerLaunch(mission, unit) > 1
+                    ? BuildOnce(finishing, out unit, out memberArray) : Build(finishing, out unit, out memberArray);
+                if (!ok)
                     return false;
                 // The next change of its stations is judged by the launches the player sees, not by the first build's.
                 StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
@@ -182,7 +185,7 @@ namespace Parsek
         {
             timing = default;
             string flight = FlightKey(mission, unit, committed);
-            StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight);
+            StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight)?.OnRowsOf(unit.OwnerIndex);
             bool betweenPlanets = MeetsAStationInItsWindows(unit) || (last != null && MeetsAStationInItsWindows(last.Unit));
             if (unit.RelaunchSchedule?.IsStationLocked != true && !betweenPlanets)
             {
@@ -192,7 +195,7 @@ namespace Parsek
             uint[] asRecorded = StationsAsFlown.ReadAsRecorded(mission.Id);
             var now = new StationLaunchCommitment.LoopRun
             {
-                Flight = flight, Unit = unit, StationsAsRecorded = asRecorded,
+                Flight = flight, Unit = unit, OwnClock = unit, StationsAsRecorded = asRecorded,
                 LaunchesFromUT = last?.LaunchesFromUT ?? 0.0, Finishing = last?.Finishing,
             };
             bool changed = last != null
@@ -209,15 +212,16 @@ namespace Parsek
                 changed = changed && !SameArrivalStation(last.Unit, unit);
             // With no ship in the air by either build there is nothing to finish, and a date to launch from would take
             // the next launch with it: from the ground it goes up to a day before the best time its window is counted by.
-            double untilUT = double.NaN;
-            bool underWay = changed && nowUT > 0.0 && TryGetRunUnderWay(flying, nowUT, out _, out untilUT);
-            if (underWay || (changed && nowUT > 0.0 && TryGetRunUnderWay(unit, nowUT, out _, out _)))
+            double untilUT = double.NaN, launchUT = double.NaN;
+            bool underWay = changed && nowUT > 0.0 && TryGetRunUnderWay(flying, nowUT, out launchUT, out untilUT);
+            if (underWay || (changed && nowUT > 0.0 && TryGetRunUnderWay(unit, nowUT, out launchUT, out _)))
             {
                 // The same run is still being finished: its end, worked out again, is the one the launches are counted from.
                 if (last.Finishing == null || !underWay || Math.Abs(untilUT - last.Finishing.UntilUT) > SameLaunchSeconds)
                 {
-                    now.LaunchesFromUT = underWay ? untilUT : nowUT;
-                    now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(flying, now.LaunchesFromUT, now.LaunchesFromUT);
+                    double overUT = underWay ? untilUT : nowUT;
+                    now.LaunchesFromUT = FromItsNextOwnWindow(mission, unit, launchUT, overUT);
+                    now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(flying, overUT, Math.Max(overUT, now.LaunchesFromUT));
                 }
                 if (!SuppressLogging)
                     ParsekLog.Info("Mission",
@@ -235,6 +239,19 @@ namespace Parsek
                 return false;
             timing = UnitTiming.From(now.LaunchesFromUT, now.Finishing);
             return true;
+        }
+
+        // One of several ships of a flight leaves again at its own next window, the one its launch at launchUT is
+        // followed by: the windows between are the other ships'. Half a window before it, as its own path may leave early.
+        private static double FromItsNextOwnWindow(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, double launchUT, double overUT)
+        {
+            int windows = WindowsPerLaunch(mission, unit);
+            if (windows <= 1 || double.IsNaN(launchUT))
+                return overUT;
+            double window = unit.CadenceSeconds / windows;
+            return unit.PhaseAnchorUT + (Math.Round((launchUT - unit.PhaseAnchorUT) / unit.CadenceSeconds) + 1.0) * unit.CadenceSeconds
+                - 0.5 * window;
         }
 
         private static bool SameStations(uint[] a, uint[] b)
@@ -299,8 +316,11 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
             sb.Append(mission.LoopAnchorUT.ToString("R", ic)).Append('|').Append(mission.LoopTimeUnit)
                 .Append('|').Append(mission.LoopIntervalSeconds.ToString("R", ic));
+            // The rows of a further ship follow the committed list: a recording merged since moves them all alike, which
+            // makes it no other flight.
+            int from = ShipRowId.ShipOf(mission.Id) > 0 ? unit.OwnerIndex : 0;
             foreach (int i in unit.MemberIndices)
-                sb.Append('|').Append(i).Append(':').Append(committed[i].RecordingId)
+                sb.Append('|').Append(i - from).Append(':').Append(committed[i].RecordingId)
                     .Append(':').Append(unit.MemberStartUT(i, double.NaN).ToString("R", ic))
                     .Append(':').Append(unit.MemberEndUT(i, double.NaN).ToString("R", ic));
             return sb.ToString();

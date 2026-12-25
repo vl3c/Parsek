@@ -218,6 +218,26 @@ namespace Parsek
             return copy;
         }
 
+        /// <summary>This mission over the rows of its ship <paramref name="ship"/>
+        /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
+        /// stored. Only a mission no route owns has further ships.</summary>
+        internal Mission ForShip(int ship)
+        {
+            Mission of = Clone(ShipRowId.Of(Id, ship));
+            of.Name = Name;
+            of.ExcludedIntervalKeys.Clear();
+            foreach (string key in ExcludedIntervalKeys)
+            {
+                // An interval key starts with the id of its recording.
+                int end = key == null ? -1 : key.IndexOfAny(IntervalKeyMarks);
+                of.ExcludedIntervalKeys.Add(end < 0
+                    ? ShipRowId.Of(key, ship) : ShipRowId.Of(key.Substring(0, end), ship) + key.Substring(end));
+            }
+            return of;
+        }
+
+        private static readonly char[] IntervalKeyMarks = { '/', '@' };
+
         public void Save(ConfigNode node)
         {
             node.AddValue("id", Id ?? "");

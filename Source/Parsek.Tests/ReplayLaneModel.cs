@@ -70,11 +70,28 @@ namespace Parsek.Tests
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out Unit);
+            if (!Built) return;
+            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(
+                new[] { Mission }, trees, Committed, 30.0, World.Bodies, TransitedBodyRotationMode.Loose);
+            PlaybackRows.Publish(all.Ships?.Rows);
             // The map asks these which way a launch's whole path is turned.
-            Units = Built ? new GhostPlaybackLogic.LoopUnitSet(
-                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
-                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null;
-            GhostMapPresence.NoteMapLoopUnits(Units);
+            GhostMapPresence.NoteMapLoopUnits(Units = all);
+            if (all.Ships != null && all.Ships.TryGet(Unit.OwnerIndex, out GhostPlaybackLogic.FlightShips ships))
+                for (int ship = 1; ship < ships.Count; ship++)
+                    FurtherShips.Add(new ReplayLaneModel(this, ship, ships[ship]));
+        }
+
+        /// <summary>The further ships of a flight that leaves at every window, each on rows of its own.</summary>
+        internal readonly List<ReplayLaneModel> FurtherShips = new List<ReplayLaneModel>();
+        private readonly int ship;
+
+        private ReplayLaneModel(ReplayLaneModel of, int ship, GhostPlaybackLogic.LoopUnit unit)
+        {
+            this.ship = ship;
+            Unit = unit;
+            Built = true;
+            Committed = PlaybackRows.All.ToList();
+            dir = of.dir; World = of.World; Mission = of.Mission; Tree = of.Tree; SwitchOnUT = of.SwitchOnUT; FlightState = of.FlightState;
         }
 
         public void Dispose()
@@ -219,7 +236,7 @@ namespace Parsek.Tests
             drawn.epoch += live - head - lead;
             census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
-                Pid = hidden ? 200000 + (uint)Committed.IndexOf(rec) : 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
+                Pid = (uint)ship * 1000000 + (hidden ? 200000 + (uint)Committed.IndexOf(rec) : 100000), RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
                 Conic = drawn, Seed = leg, OnConic = !hidden, Reaimed = Unit.IsReaim, Segments = Unit.DrawsEachLaunch ? segs : GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live), LaunchLegs = Unit.DrawsEachLaunch,
             }, Unit, live), found);
         }

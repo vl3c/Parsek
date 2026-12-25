@@ -139,7 +139,9 @@ namespace Parsek
         /// warn (the realistic same-tree case, since same-tree variants share the trunk root and so
         /// the same earliest/owner index); a stray shared member index is kept on its FIRST claimant
         /// in OwnerByIndex, so the engine's per-index dispatch always routes a shared index to one
-        /// unit.
+        /// unit. A flight with several ships under way adds a unit per further ship on rows after the
+        /// committed ones (<see cref="GhostPlaybackLogic.LoopUnitSet.Ships"/>), so a scene that draws by the
+        /// set publishes its rows first (<see cref="PlaybackRows.Publish"/>).
         /// </summary>
         internal static GhostPlaybackLogic.LoopUnitSet Build(
             IReadOnlyList<Mission> missions,
@@ -159,8 +161,8 @@ namespace Parsek
 
             var unitsByOwner = new Dictionary<int, GhostPlaybackLogic.LoopUnit>();
             var ownerByIndex = new Dictionary<int, int>();
+            var built = new List<KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>>();
             var ownerByMissionId = new Dictionary<string, int>(System.StringComparer.Ordinal);
-            int builtUnits = 0;
 
             for (int mi = 0; mi < missions.Count; mi++)
             {
@@ -205,17 +207,20 @@ namespace Parsek
                         "kept the first claimant (expected one loop per tree)");
 
                 unitsByOwner[unit.OwnerIndex] = unit;
+                built.Add(new KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>(mission, unit));
                 if (!string.IsNullOrEmpty(mission.Id) && !ownerByMissionId.ContainsKey(mission.Id))
                     ownerByMissionId.Add(mission.Id, unit.OwnerIndex);
-                builtUnits++;
             }
 
-            if (builtUnits == 0)
+            if (built.Count == 0)
                 return GhostPlaybackLogic.LoopUnitSet.Empty;
 
-            var units = new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId);
+            GhostPlaybackLogic.ShipUnits ships = AddShips(
+                built, trees, committed, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful,
+                supersedes, unitsByOwner, ownerByIndex);
+            var units = new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, ships);
             return bodyInfo is IStationGeometrySource stations
-                ? units.WithBesideStations(new BesideStationPaths(stations, trees, committed)) : units;
+                ? units.WithBesideStations(new BesideStationPaths(stations, trees, RowsOf(committed, ships))) : units;
         }
 
         /// <summary>

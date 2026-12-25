@@ -70,9 +70,13 @@ namespace Parsek
             if (double.IsNaN(ut) || double.IsInfinity(ut) || double.IsNaN(unit.PhaseAnchorUT) || !(unit.CadenceSeconds > 0.0))
                 return false;
             double day = unit.LaunchHoldEngaged ? Math.Abs(unit.LaunchBodyRotationPeriodSeconds) : 0.0;
+            double mostEarlier = day + (hours?.MostEarlierSeconds ?? paths.Terms.MaxShiftSeconds);
             // A launch is less than one step from its even one, on either side.
             for (long k = (long)Math.Floor((ut - unit.PhaseAnchorUT) / unit.CadenceSeconds) + 1; k >= 0; k--)
             {
+                // Working out a window that cannot have left yet can take a third of a second (GroundLaunch).
+                if (ut < unit.PhaseAnchorUT + k * unit.CadenceSeconds - mostEarlier)
+                    continue;
                 double evenUT = EvenUT(k);
                 // The turn of a window is worked out only where it decides.
                 if (ut < evenUT && !(day > 0.0 && ut >= evenUT - day && ut >= evenUT - EarlySeconds(k)))

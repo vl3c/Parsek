@@ -268,7 +268,7 @@ namespace Parsek.Tests
             Assert.Contains("replays: !replayScope.HoldsSpawn", ksc.Substring(call, dispatch - call));
 
             string flight = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "ParsekFlightPlaybackHost.cs")));
-            int engine = flight.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);", StringComparison.Ordinal);
+            int engine = flight.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, rowFlags, ctx);", StringComparison.Ordinal);
             int drive = flight.IndexOf("DriveFlagCatchUp(committed, flags, currentUT, activeReFlyMarker);", StringComparison.Ordinal);
             Assert.True(engine > 0 && drive > engine, "flight must ask after the engine's own walks");
         }
