@@ -28,16 +28,18 @@ namespace Parsek
         /// <summary>A launch <paramref name="leavesAfterSeconds"/> later than the recorded one.
         /// <paramref name="arrivesUT"/> is a recorded instant past its way out and before its way home, and
         /// <paramref name="comesBackUT"/> the same of a second visit; not a number for none. So is
-        /// <paramref name="onTheGroundUT"/>, on a visit whose part on the ground is turned by itself.
+        /// <paramref name="onTheGroundUT"/>, on a visit whose part on the ground is turned by itself, and
+        /// <paramref name="fromTheFirstStationUT"/>, on the way from one station of the planet to the next.
         /// <paramref name="bodyAt"/> says which body it is at when. While it waits at <paramref name="standsAtUT"/> it
         /// stands on the ground.</summary>
         internal LoopPathLaunch(
             double leavesAfterSeconds, double arrivesUT, PathChange[] changes, Func<double, string> bodyAt,
-            double standsAtUT = double.NaN, double comesBackUT = double.NaN, double onTheGroundUT = double.NaN)
+            double standsAtUT = double.NaN, double comesBackUT = double.NaN, double onTheGroundUT = double.NaN,
+            double fromTheFirstStationUT = double.NaN)
         {
             this.standsAtUT = standsAtUT;
             this.leavesAfterSeconds = leavesAfterSeconds;
-            arrivesUTs = Array.FindAll(new[] { arrivesUT, onTheGroundUT, comesBackUT }, ut => !double.IsNaN(ut));
+            arrivesUTs = Array.FindAll(new[] { fromTheFirstStationUT, arrivesUT, onTheGroundUT, comesBackUT }, ut => !double.IsNaN(ut));
             this.changes = changes;
             this.bodyAt = bodyAt;
         }

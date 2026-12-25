@@ -101,13 +101,13 @@ namespace Parsek
         /// (<paramref name="lateLimitSeconds"/>: how late, when that is less), and
         /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
         /// across to it. <paramref name="turnRadians"/>: how far the path has turned after an offset, where
-        /// it does not turn evenly with <paramref name="body"/>. Pure.
+        /// it does not turn evenly with <paramref name="body"/>, and <paramref name="turnedAtOnceRadians"/> how far at none. Pure.
         /// </summary>
         internal static StationOverhead TryBuild(
             in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation body,
             double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason,
-            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null)
+            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null, double turnedAtOnceRadians = 0.0)
         {
             reason = null;
             if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
@@ -135,7 +135,7 @@ namespace Parsek
             {
                 PeriodSeconds = period,
                 passStepsPerSecondLate = stationRate / rate,
-                BiasSeconds = biasSeconds * (stationRate / rate),
+                BiasSeconds = biasSeconds * (stationRate / rate) - turnedAtOnceRadians / rate,
                 StationRate = stationRate,
                 MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
                     live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,

@@ -26,6 +26,8 @@ namespace Parsek
             public readonly double LeftoverSeconds;
             /// <summary>The same at the station it flies on to, where it meets two.</summary>
             internal virtual double NextLeftoverSeconds => LeftoverSeconds;
+            /// <summary>The same at each of those, counted from 1.</summary>
+            internal virtual double LeftoverSecondsAt(int laterDock) => NextLeftoverSeconds;
             /// <summary>What it adds and leaves out, in the order it is flown.</summary>
             public readonly PathChange[] Changes;
             /// <summary>How that turns the parts of its path.</summary>
