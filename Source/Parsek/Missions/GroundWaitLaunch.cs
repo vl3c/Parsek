@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -13,6 +14,7 @@ namespace Parsek
         private readonly StationOverhead start;
         private readonly StationOverhead passes;
         private readonly double holdUT;
+        private readonly string bodyName;
         // The last pass found, for every leave from `soughtFrom` up to it.
         private double soughtFrom = double.NaN;
         private double foundAt = double.NaN;
@@ -24,37 +26,52 @@ namespace Parsek
 
         /// <summary>Waits at <paramref name="holdUT"/>, a recorded instant of the stay on the ground.</summary>
         internal GroundWaitLaunch(
-            StationOverhead start, StationOverhead passes, double daySeconds, double holdUT, LowOrbitCompanions companions)
-            : base(null, daySeconds, companions)
+            StationOverhead start, StationOverhead passes, string bodyName, double holdUT, LowOrbitCompanions companions)
+            : base(null, companions)
         {
             this.start = start;
             this.passes = passes;
             this.holdUT = holdUT;
+            this.bodyName = bodyName;
             PeriodSeconds = start.PeriodSeconds;
             BiasSeconds = start.BiasSeconds;
-            PathTurn = LoopPathTurn.StandingAt(holdUT);
+            // Over the ground on both sides of the wait, which each launch is turned for by itself.
+            PathTurn = LoopPathTurn.WithGround.Between(holdUT, LoopPathTurn.WithGround, double.NaN, null);
         }
 
-        internal override long StepOf(double leavesAfterSeconds, double waitSeconds) => base.StepOf(leavesAfterSeconds, 0.0);
+        internal override long StepOf(double leavesAfterSeconds, double arrivesAfterSeconds) => base.StepOf(leavesAfterSeconds, leavesAfterSeconds);
 
         internal override bool TryReadLaunch(long step, out Launch launch)
         {
-            launch = default;
+            launch = null;
             if (!start.TryReadExactPass(step, out double leaves) || !TryFindPass(leaves, out double arrives))
                 return false;
             // Leaving on a later pass it is there as soon, so it waits docked.
             for (long k = step + 1; k * PeriodSeconds - BiasSeconds <= arrives + PeriodSeconds; k++)
                 if (start.TryReadExactPass(k, out double later) && later <= arrives)
                     return false;
-            launch.LeavesAfterSeconds = launch.ArrivesAfterSeconds = leaves;
-            if (arrives - leaves > LoopTurnBack.MinSeconds)
-            {
-                TryWait(leaves, arrives - leaves, out launch.Wait);
-                launch.ArrivesAfterSeconds = arrives;
-            }
-            launch.LeftoverSeconds = LeftoverOrNaN(launch.ArrivesAfterSeconds);
+            launch = Make(leaves, arrives - leaves);
             return true;
         }
+
+        private Launch Make(double leaves, double seconds)
+        {
+            if (!(seconds > LoopTurnBack.MinSeconds))
+                seconds = 0.0;
+            LadderCircling wait = seconds > 0.0 ? new LadderCircling(holdUT, 1, seconds, 0.0) : null;
+            var changes = wait != null ? new[] { new PathChange { AtUT = holdUT, Seconds = seconds } } : new PathChange[0];
+            return new Launch(leaves, leaves + seconds, wait, LeftoverOrNaN(leaves + seconds), changes,
+                new LoopPathLaunch(leaves, double.PositiveInfinity, changes, ut => bodyName, standsAtUT: holdUT));
+        }
+
+        internal override Launch Restore(
+            double leavesAfterSeconds, LadderCircling circling, IReadOnlyList<LadderWait> later, out string problem)
+        {
+            problem = later?.Count > 0 ? later[0] + ": " + StationLadder.WaitPlaceGone : null;
+            return problem == null ? Make(leavesAfterSeconds, circling?.Seconds ?? 0.0) : null;
+        }
+
+        internal override double TurnedSecondsAtStation(Launch launch) => launch.ArrivesAfterSeconds;
 
         // The first pass of the station it goes to, at or after `from`.
         private bool TryFindPass(double from, out double arrives)
@@ -88,21 +105,7 @@ namespace Parsek
             return false;
         }
 
-        internal override bool TryWait(double leavesAfterSeconds, double seconds, out LadderCircling wait)
-        {
-            wait = new LadderCircling(holdUT, 1, seconds, 0.0);
-            return true;
-        }
-
-        protected override bool TryReadArrival(long step, out double arrivesAfterSeconds, out double leftoverSeconds)
-        {
-            bool read = TryReadLaunch(step, out Launch launch);
-            arrivesAfterSeconds = launch.ArrivesAfterSeconds;
-            leftoverSeconds = launch.LeftoverSeconds;
-            return read;
-        }
-
-        protected override double TurnForArrival(double arrivesAfterSeconds) => groundRate * arrivesAfterSeconds;
+        internal override string Name => "wait on the ground";
 
         public override bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
             => passes.TryReadPass(offsetSeconds, out leftoverSeconds, out missMeters);
