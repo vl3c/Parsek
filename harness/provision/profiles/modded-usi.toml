@@ -6,7 +6,7 @@ instanceDir = "automation/modded-usi"   # created by CLONE
 # modded-usi = modded-restock PLUS four part mods with their own moving pieces (2026-12-24,
 # todo USI-FOUNDRIES-PARTS), all PINNED in pins.toml: USI Exploration Pack, Freight Transport
 # Technologies, Karbonite (with Karbonite Plus) and Kerbal Foundries. The part ghost parity
-# lanes PP-66 to PP-69 photograph their parts beside their ghosts.
+# lanes PP-66 to PP-69 and PP-77 photograph their parts beside their ghosts.
 #
 # WHAT THEY NEED. USITools, Firespitter, CommunityResourcePack and CommunityCategoryKit (the
 # USI packs), the USI core parts (Freight Transport, Karbonite; the freighttransport pin owns

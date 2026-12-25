@@ -568,7 +568,7 @@ each folder has one pin: `usiexploration` owns `CommunityResourcePack` and `Comm
 Kerbal Foundries needs KSPWheel 0.16.14.33 and Textures Unlimited 1.6.4.30, pinned apart from the
 older copies its zip bundles, so any other profile whose mods run on KSPWheel can take the `kspwheel`
 pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPackProfileTests` asserts every other
-key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69.
+key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77.
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip

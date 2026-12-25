@@ -55,6 +55,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
 | PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
 | PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
+| PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
