@@ -12,8 +12,8 @@ tier = "operator"
 # too.
 #
 # No Waterfall on this install: the packs' engines name stock particle effects, which is
-# what is compared. An engine with nothing to burn in orbit (Karbonite's intake jets, the
-# ducted fans) reads as a setup fault.
+# what is compared. The engines that burn intake air or sea water cannot light in orbit: the
+# sweep leaves them out here since 2026-12-25, and PP-77 flies them.
 #
 # SIZING. About 60 parts carry an engine, RCS or a light, with a few cases each at 3 to 6 s,
 # plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds` and
