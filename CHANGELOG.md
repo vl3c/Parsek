@@ -222,6 +222,8 @@ Not released yet.
   smoke, intakes, nozzles, glowing engines and the turning ring. (B9-SXT-VEN-PARTS)
 - **Kerbal Foundries wheels, legs, landing gear and tracks roll, steer and fold on replays,** and
   the USI packs' airbags, floats and life boat inflate. (USI-FOUNDRIES-PARTS)
+- **The USI mini-sub's bubbles leave a replayed sub that stands still at their real speed,** not
+  twice as fast. (USI-FOUNDRIES-PARTS)
 - **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
   with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
 - **Far Future Technologies' engines pulse and glow on replays,** its reactors and tanks show their
