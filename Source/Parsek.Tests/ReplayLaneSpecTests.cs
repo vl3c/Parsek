@@ -87,7 +87,8 @@ namespace Parsek.Tests
             private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
             internal readonly List<(string Label, double At, long Cycle)> Launches = new List<(string, double, long)>();
             private double now;
-            private bool watching;
+            private bool watching, watchingNear; // a far watch, and a watch from the ship the player is on
+            private uint seat; // the station the player sits on
             private int watched = -1;
             private ReplayLaneModel watchedShip;
             private bool atSpaceCenter;
@@ -128,6 +129,7 @@ namespace Parsek.Tests
             // The player sits on this station from the load on: what is drawn of the first launches up to its dock.
             private void SitOn(uint station)
             {
+                seat = station;
                 docks.Clear();
                 docksElsewhere.Clear();
                 leaves.Clear();
@@ -219,6 +221,25 @@ namespace Parsek.Tests
                     + FlightGhostCensus.FormatLine(now, 1f, rows, FlightGhostCensus.FormatRows(rows), false));
             }
 
+            // The far watch hands back to the near one when the ship is near the player's on its body, and takes over from it when
+            // the ship is far away (FFL-43's first flight, 2026-12-25_1012: 85 km from its station).
+            private void CheckWatchRange()
+            {
+                if (!(watching || watchingNear) || watched < 0 || !m.World.StationPids.Contains(seat)) return;
+                ProbeGhost ship = new ReplayProbe(watchedShip.World, watchedShip.Units, watchedShip.Committed).Flight(now)
+                    .FirstOrDefault(g => g.Placed && g.Member == watched);
+                if (ship.Body == null || ship.Body != m.World.StationBody(seat)) return;
+                double away = (ship.Pos - m.World.StationPos(seat, now)).magnitude;
+                string where = " at " + now.ToString("F1", IC) + ", " + (away / 1000.0).ToString("F1", IC) + " km from the player's ship";
+                Assert.False(watching && FarWatchDecisions.ShouldHandBackForDistance(FarWatchState.Following, true, away),
+                    "the far watch hands back" + where);
+                if (watchingNear && away >= FarWatchDecisions.TakeoverDistanceMeters)
+                {
+                    (watchingNear, watching) = (false, true);
+                    log.Add("[Parsek][INFO][FarWatch] takeover requested rec=#" + watched.ToString(IC) + " id=" + watchedShip.Committed[watched].RecordingId);
+                }
+            }
+
             private void Follow()
             {
                 int at = watchedShip.WatchedRowAt(now, out string body, out double head, watchedId);
@@ -244,12 +265,12 @@ namespace Parsek.Tests
                 {
                     log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + watchedShip.Unit.OwnerIndex.ToString(IC) + " member #"
                         + watched.ToString(IC) + "->#" + at.ToString(IC) + " at loopUT=" + head.ToString("F2", IC) + " via=" + via);
-                    log.Add("[Parsek][INFO][FarWatch] follow re-keyed to the watched recording from=#" + watched.ToString(IC)
+                    if (watching) log.Add("[Parsek][INFO][FarWatch] follow re-keyed to the watched recording from=#" + watched.ToString(IC)
                         + " id=" + watchedShip.Committed[watched].RecordingId + " to=#" + at.ToString(IC) + " id=" + watchedShip.Committed[at].RecordingId);
                 }
                 watched = at;
                 // The game names the body once a watch and again when it changes, not at every row.
-                if (body == followBody) return;
+                if (body == followBody || !watching) return;
                 followBody = body;
                 log.Add("[Parsek][INFO][FarWatch] follow body=" + body + " recordingBody=" + body + " match=True rec=#" + at.ToString(IC) + " ");
             }
@@ -294,7 +315,8 @@ namespace Parsek.Tests
                                 double from = now;
                                 now = from + (to - from) * i / 200.0;
                                 NoteWaits(now);
-                                if (watching) Follow();
+                                if (watching || watchingNear) Follow();
+                                if (i % 10 == 0) CheckWatchRange();
                                 now = from;
                             }
                             log.AddRange(docks.Where(d => d.LiveUT > now && d.LiveUT <= to).Select(d => RouteLaneDryFlight.DockLine(d, m.Unit)));
@@ -328,7 +350,10 @@ namespace Parsek.Tests
                             log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(2, 1, 0, 1, s.Args["category"], "FLIGHT"));
                             break;
                         case "FarWatch":
+                            Assert.True(watching != (s.Args["op"] == "start"), "far watch " + s.Args["op"] + " at " + now.ToString("R", IC)
+                                + (watching ? " while one runs" : " with none running"));
                             watching = s.Args["op"] != "stop";
+                            watchingNear = false;
                             if (s.Args["op"] == "start")
                             {
                                 watched = -1;
@@ -338,8 +363,16 @@ namespace Parsek.Tests
                                 followBody = null;
                             }
                             if (watching) Follow();
+                            CheckWatchRange();
                             if (flightCensus && s.Args["op"] == "start") // up to 20 s until the drone flies
                                 CountNearLines(20.0, m.NearVesselLines(new ReplayProbe(m.World, m.Units, m.Committed), now).Count());
+                            break;
+                        case "EnterWatchMode":
+                            (watchingNear, watched, watchedShip, followBody) = (true, -1, m, null);
+                            watchedId = s.Args.TryGetValue("rec", out string named) ? named : null;
+                            Follow();
+                            CheckWatchRange();
+                            Assert.True(watchingNear, "the ship is too far away for a near watch at " + now.ToString("R", IC));
                             break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;
