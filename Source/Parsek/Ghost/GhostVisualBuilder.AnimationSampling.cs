@@ -999,7 +999,7 @@ namespace Parsek
             return !string.IsNullOrEmpty(animationName);
         }
 
-        private static bool TryGetStandaloneAnimateGenericDeployAnimation(
+        internal static bool TryGetStandaloneAnimateGenericDeployAnimation(
             Part prefab, out string animationName)
         {
             animationName = null;
@@ -1009,6 +1009,11 @@ namespace Parsek
             if (prefab.FindModuleImplementing<ModuleDeployablePart>() != null) return false;
             if (prefab.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null) return false;
             if (prefab.FindModuleImplementing<ModuleCargoBay>() != null) return false;
+            // The recorder writes no event for an animation beside a control surface
+            // (FlightRecorder.HasDedicatedAnimateHandler), so the part's deploy events are the
+            // surface's: SXT's folding wing must not fold when its flap goes down.
+            if (prefab.FindModuleImplementing<ModuleControlSurface>() != null
+                || prefab.FindModuleImplementing<ModuleAeroSurface>() != null) return false;
 
             bool hasAnimationGroup = false;
             for (int m = 0; m < prefab.Modules.Count; m++)
