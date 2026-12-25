@@ -1260,6 +1260,8 @@ namespace Parsek.Patches
         /// frame and none otherwise. Without one, the branch decides as before.
         /// A Placed carrier orbit (map icons step 8) is never the ghost's path: with no placement
         /// this frame (the pass did not see it) its line and icon stay off.
+        /// A Conic frame whose line rule holds a short piece
+        /// (<see cref="GhostStockLineRule.HeldShortPiece"/>) keeps the icon and draws no line.
         /// </summary>
         internal static void ResolveRendererState(
             bool hasPlacement,
@@ -1268,7 +1270,8 @@ namespace Parsek.Patches
             bool branchLineActive,
             OrbitRendererBase.DrawIcons branchIcons,
             out bool lineActive,
-            out OrbitRendererBase.DrawIcons icons)
+            out OrbitRendererBase.DrawIcons icons,
+            GhostStockLineRule lineRule = GhostStockLineRule.NotAsked)
         {
             if (!hasPlacement && carrierOrbit)
             {
@@ -1282,7 +1285,7 @@ namespace Parsek.Patches
                 icons = branchIcons;
                 return;
             }
-            lineActive = mode == GhostIconMode.Conic;
+            lineActive = GhostIconPlacement.IsStockLineShownByPlacement(true, mode, lineRule);
             switch (mode)
             {
                 case GhostIconMode.Conic: icons = branchIcons; break;
@@ -1340,7 +1343,7 @@ namespace Parsek.Patches
             bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
             ResolveRendererState(hasPlacement, GhostMapPresence.IsPlacedCarrierGhostPid(pid),
                 placement.Mode, d.LineActive, d.Icons,
-                out bool lineActive, out OrbitRendererBase.DrawIcons icons);
+                out bool lineActive, out OrbitRendererBase.DrawIcons icons, placement.LineRule);
             if (lineActive)
                 lineActive = !HoldLineAtDraw(__instance, pid, frame, d.Reason, hasPlacement);
             line.active = lineActive;

@@ -9,6 +9,7 @@ tier = "operator"
 # FIRST FLIGHT `2026-12-25_1648` (930a4597ea, two launches), red on one pattern: every edge clean but the Pol probe's way out of
 # Pol, on both launches `verdict=unmeasured why=not-drawn-after-seam`. No jump: that way dipped into Jool, so Parsek shows its line only cut to the
 # flown part, and stock had faded it out for a map looking at Kerbin (`lineRule=held-faded-out`). The map now looks at Jool there.
+# GREEN `2026-12-25_1938` (06ff55753c, three launches, 875 s).
 #
 # TODO: LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS. Before the fix no launch method took this flight and every probe passed
 # its moon by 1.7 to 344 of that moon's spheres.
@@ -39,12 +40,12 @@ tier = "operator"
 #   1 reuse: no recording has this shape; one boot, three launches.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 66 stops.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; 589 s for two launches.
+#   7 windows: exact recording count.          8 tier: operator; wall 875 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 description = "A made-up flight (preset forged-carrier-four-probes-jool-moons) whose carrier lets four probes go round the Sun, each to a close pass by another moon of Jool, looped for three launches running: every probe meets its own moon, with no step at any edge its record covers (todo LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-97", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "several-ships", "kerbin", "sun", "jool", "laythe", "vall", "pol", "bop", "map-render", "reading-run"]
+tags = ["FFL-97", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "several-ships", "kerbin", "sun", "jool", "laythe", "vall", "pol", "bop", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
