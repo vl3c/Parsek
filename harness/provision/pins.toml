@@ -662,6 +662,28 @@ sha256 = "ef30a528e7ce1b04e226f9b94f72ccd4461fbf6cac86d2d80294d20034613435"
 gamedataRoot = "Gamedata"
 gamedataFolders = ["Bluedog_DB", "DMagicScienceAnimate", "SimpleAdjustableFairings", "DeployableEngines", "SystemHeat", "Waterfall", "CommunityResourcePack"]
 
+[firefly]
+# Firefly 1.0.6 (MirageDev): reentry flames, sparks and smoke in place of stock's (2026-12-24,
+# todo FIREFLY-ON-GHOSTS). Parsek draws them on ghosts from the installed mod by reflection and
+# ships nothing of it. Code GPL-3.0, models and textures All Rights Reserved. It needs
+# ModuleManager and the fireflyapi pin. Hash equal to CKAN's recorded digest. 1412574 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.6"
+downloadUrl = "https://github.com/M1rageDev/Firefly/releases/download/1.0.6/Firefly-1.0.6.zip"
+sha256 = "27dfac2da215f9f2a83571720e71eed6857c5af445d57a99fe9fd52a8943360b"
+gamedataRoot = "Firefly-1.0.6/GameData"
+gamedataFolders = ["Firefly"]
+
+[fireflyapi]
+# FireflyAPI 1.0.0.0 (MirageDev), GPL-3.0: the plugin Firefly needs. Hash equal to CKAN's.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.0.0"
+downloadUrl = "https://github.com/M1rageDev/FireflyAPI/releases/download/1.0.0.0/FireflyAPI-1.0.0.0.zip"
+sha256 = "e58136ad0d22c7c4427b35061151ec367ea429592e798b4b8dff56a52b5fe2b0"
+gamedataFolders = ["FireflyAPI"]
+
 [contractconfigurator]
 # Contract Configurator 2.14.0.0 (KSP-RO, the maintained one), MIT: ResearchBodies needs it for its
 # four contracts. Hash equal to CKAN's recorded digest. 601502 bytes.
@@ -741,6 +763,18 @@ version = "2.4.5.6"
 downloadUrl = "https://github.com/linuxgurugamer/KSPTrajectories/releases/download/2.4.5.6/Trajectories-1.12.5-2.4.5.6.zip"
 sha256 = "7d0b7ca679407ddcf3db93dc9636d25037b016fc13007da30bcf15f1236e348e"
 gamedataFolders = ["Trajectories"]
+
+[cameratools]
+# Camera Tools Continued 1.37.1 (BrettRyland, GPLv3): chase, fly-by and path cameras for videos
+# (todo CAMERA-TOOLS-IN-WATCH, owner request 2026-12-24). It needs no other mod, adds no parts and
+# leaves the camera alone until its key or the seam starts it. The checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-24: GameData/CameraTools/. 3576314 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.37.1"
+downloadUrl = "https://github.com/BrettRyland/CameraTools/releases/download/v1.37.1/CameraTools.1.37.1.0_2025-10-22T10.51.54%2B00.00.zip"
+sha256 = "301b150f66203570c89738a82bda73054c2a1e1d7546680d5c204f1528c8d1b7"
+gamedataFolders = ["CameraTools"]
 
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.

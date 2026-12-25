@@ -15,7 +15,7 @@ namespace Parsek
     internal static partial class GhostVisualBuilder
     {
         /// <summary>The object name Waterfall gives an effect instance: <c>Waterfall_FX_{name}_{i}</c>.</summary>
-        internal const string WaterfallFxObjectPrefix = "Waterfall_FX_";
+        internal const string WaterfallFxObjectPrefix = GhostNotHull.WaterfallFxObjectPrefix;
 
         // Waterfall's shared template nodes by templateName and its effect models by path. The game's
         // own lookups walk every config and every model, once an effect of every part of every ghost
@@ -46,7 +46,7 @@ namespace Parsek
 
         /// <summary>Pure: whether an object name is a Waterfall effect instance root.</summary>
         internal static bool IsWaterfallFxObjectName(string name)
-            => name != null && name.StartsWith(WaterfallFxObjectPrefix, StringComparison.Ordinal);
+            => GhostNotHull.IsWaterfallFxObjectName(name);
 
         /// <summary>
         /// Whether a transform sits under a Waterfall effect instance (below <paramref name="stopAt"/>).
@@ -54,15 +54,7 @@ namespace Parsek
         /// not hull.
         /// </summary>
         internal static bool IsUnderWaterfallFx(Transform t, Transform stopAt)
-        {
-            Transform cur = t;
-            while (cur != null && cur != stopAt)
-            {
-                if (IsWaterfallFxObjectName(cur.name)) return true;
-                cur = cur.parent;
-            }
-            return false;
-        }
+            => GhostNotHull.IsUnderWaterfallFx(t, stopAt);
 
         /// <summary>
         /// Pure: the scale an effect object Waterfall parents with <c>SetParent(parent, true)</c>

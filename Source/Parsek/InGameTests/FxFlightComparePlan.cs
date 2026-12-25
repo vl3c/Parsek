@@ -192,6 +192,10 @@ namespace Parsek.InGameTests
         internal static readonly PoseSpec BoosterPose = new PoseSpec
         { Name = "booster", Frame = PoseFrame.VesselLocal, DirLocal = new Vector3d(1, 0, 0), DistanceM = 60.0, OnBooster = true };
 
+        /// <summary>Far to the side, for the smoke trail Firefly draws (up to 4 km long).</summary>
+        internal static readonly PoseSpec TrailPose = new PoseSpec
+        { Name = "trail", Frame = PoseFrame.VesselLocal, DirLocal = new Vector3d(0.9, 0.45, 0.0), DistanceM = 900.0 };
+
         /// <summary>The splash, low over the water from the east.</summary>
         internal static readonly PoseSpec SplashSidePose = new PoseSpec
         { Name = "splash", Frame = PoseFrame.Surface, ElevationDeg = 12.0, AzimuthDeg = 0.0, DistanceM = 30.0 };
@@ -233,9 +237,10 @@ namespace Parsek.InGameTests
         /// The shots of one aero mark, in the order the real leg takes them: the main pose's
         /// eight plain frames A1..A8, the two isolation frames B (aero off) and C (and glow off),
         /// D (restored, real only); the rear pose's A; with a loaded booster its pose's A and an
-        /// aero-off B (real only). The layers are aero = A1 - B, glow = B - C, body = C.
+        /// aero-off B (real only). The layers are aero = A1 - B, glow = B - C, body = C. On an
+        /// install with Firefly (lane PP-74) one more from afar, tA, for its smoke trail.
         /// </summary>
-        internal static List<ShotPlan> AeroMarkShots(bool boosterLoaded)
+        internal static List<ShotPlan> AeroMarkShots(bool boosterLoaded, bool firefly = false)
         {
             var list = new List<ShotPlan>();
             for (int i = 1; i <= ConsecutiveFrames; i++)
@@ -244,6 +249,8 @@ namespace Parsek.InGameTests
             list.Add(new ShotPlan { Kind = "C", Pose = MainPose, Real = RealIsolation.AeroAndBlackbodyOff, Ghost = GhostIsolation.FireShellAndGlow, OnGhost = true });
             list.Add(new ShotPlan { Kind = "D", Pose = MainPose });
             list.Add(new ShotPlan { Kind = "rA", Pose = RearPose, OnGhost = true, KeepForDiff = true });
+            if (firefly)
+                list.Add(new ShotPlan { Kind = "tA", Pose = TrailPose, OnGhost = true, KeepForDiff = true });
             if (boosterLoaded)
             {
                 list.Add(new ShotPlan { Kind = "bA", Pose = BoosterPose, OnGhost = true, KeepForDiff = true });

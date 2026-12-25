@@ -862,10 +862,10 @@ for instructions, and the leaks of the headless ones (`*`):
 | Rendering | 219 | 24% | 15% | 9% | 17,564 | 44% | 20% |  |
 | Display | 395 | 24% | 18% | 6% | 35,103 | 48% | 42% |  |
 | UI | 2,466 | 36% | 23% | 13% | 138,692 | 56% | 41% |  |
-| Ghost | 5,255 | 34% | 23% | 11% | 394,931 | 57% | 44% |  |
-| Controllers | 5,540 | 42% | 28% | 14% | 410,037 | 63% | 47% |  |
+| Ghost | 5,341 | 34% | 23% | 11% | 400,126 | 57% | 44% |  |
+| Controllers | 5,614 | 43% | 29% | 14% | 412,745 | 64% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,314 | 66% | 48% | 17% | 58,729 | 79% | 64% |  |
+| Patches | 1,340 | 65% | 48% | 17% | 59,059 | 79% | 64% |  |
 At the pin: 399 leaks in 191 methods, 126 seam calls.
 The live things leaked to most: `CelestialBody` 84, `Orbit` 68, `UnityEngine.Object` 60, `Vessel` 25, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
