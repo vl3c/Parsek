@@ -535,7 +535,7 @@ keys = [
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
     "Parsek.ReFlyInvokeHold::Classify",
-    "Parsek.Reaim.OrbitArrivalTurn::DecideMoonArrival",
+    "Parsek.Reaim.OrbitDepartureTurn::DecideEligibility",
     "Parsek.Reaim.ReaimClassifier::Classify",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments",
     "Parsek.Reaim.TourPlan::Read",

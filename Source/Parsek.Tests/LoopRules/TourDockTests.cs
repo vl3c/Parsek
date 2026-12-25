@@ -51,6 +51,7 @@ namespace Parsek.Tests.LoopRules
                 case "twice to a station, laps between, then on to Eve": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Orbit("Duna", 300e3, 20), Stop.Again("D"), Stop.Orbit("Eve", 150e3) };
                 case "to two stations": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Station("E", "Eve", 200e3) };
                 case "to two stations of one planet": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Station("E", "Duna", 300e3) };
+                case "to a station at home, then to one of another planet": return new[] { Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3) };
                 case "to a base and back": return new[] { Pad(), Stop.AtBase("B", "Duna"), Pad() };
                 default: throw new ArgumentException(name);
             }
@@ -159,6 +160,53 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(docks[docks.Length - 1].MissMeters, 0.0, 5.0);
         }
 
+        // A visit left the station where it was, on laps a quarter of a metre wider: nothing today, kilometres in some years.
+        // catches: launches still timed to the orbit it had before.
+        [Fact]
+        public void AStationVisited_IsMetByLaunchesYearsLaterToo()
+        {
+            LoopFlight f = Fly("past Eve to a station as it came", true);
+            double asFlown = FromTheStationOnItsOwnPath(f, Audit(f, 1).Of(LoopEventKind.Dock).First());
+            double now = LaunchTable.First(f.Unit, 1)[0].UT - 1000.0;
+            uint pid = world.StationPids.First();
+            OrbitSegment orbit = world.StationOrbit(pid);
+            orbit.meanAnomalyAtEpoch = (orbit.meanAnomalyAtEpoch + 2.0 * Math.PI / StationPeriod(orbit) * (now - orbit.epoch)) % (2.0 * Math.PI);
+            orbit.epoch = now;
+            orbit.semiMajorAxis *= 1.0 + 6e-7;
+            world.AddStation(pid, null, "visited", orbit);
+            world.ClockUT = now;
+            LoopFlight after = new LoopFlight
+            {
+                World = world, Name = f.Name, Tree = f.Tree, Trees = f.Trees, Committed = f.Committed, Mission = f.Mission, Route = f.Route, NowUT = now,
+            }.Build();
+            AuditResult audit = Audit(after, 3);
+            DocksEveryTime(after, audit);
+            foreach (AuditRow dock in audit.Of(LoopEventKind.Dock))
+                Assert.InRange(FromTheStationOnItsOwnPath(after, dock), asFlown - 50.0, asFlown + 50.0);
+        }
+
+        // The last stretch is drawn against the live station, so the audit's dock is met on any path: how far the launch's own
+        // orbit is from the station at the end of the last orbit before the dock.
+        private double FromTheStationOnItsOwnPath(LoopFlight f, AuditRow dock)
+        {
+            OrbitSegment Last(IEnumerable<OrbitSegment> orbits)
+                => orbits.Where(s => s.bodyName == dock.Event.Body && s.startUT < dock.Event.UT).OrderBy(s => s.startUT).Last();
+            Vector3d Place(OrbitSegment orbit, double ut)
+            {
+                world.AddStation(1u, null, "the ship", orbit);
+                Vector3d at = world.StationPos(1u, ut) - world.BodyPos(orbit.bodyName, ut);
+                world.RemoveStation(1u);
+                return at;
+            }
+            Vector3d Station(double ut) => world.StationPos(dock.Event.StationPid, ut) - world.BodyPos(dock.Event.Body, ut);
+            List<OrbitSegment> recorded = f.Committed[dock.Event.Member].OrbitSegments;
+            OrbitSegment flown = Last(f.Unit.PathOf(dock.Launch).OrbitsOf(dock.Event.Member, recorded));
+            double before = dock.Event.UT - Math.Min(flown.endUT, dock.Event.UT);
+            double apart = (Place(flown, dock.Event.UT - before) - Station(dock.LiveUT - before)).magnitude;
+            output.WriteLine("launch " + dock.Launch + " on its own path " + apart.ToString("F0") + " m from the station, " + before.ToString("F1") + " s before the dock");
+            return apart;
+        }
+
         // The station is gone from its orbit: a loop flies on with a ghost of it, a supply route holds.
         // catches: a kept unit that does not notice; a loop timed anew, or to where the station is now; a route sent to a
         // station that is not there.
@@ -201,6 +249,7 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("to two stations", true)]
         [InlineData("to two stations of one planet", false)]
+        [InlineData("to a station at home, then to one of another planet", false)]
         public void ARouteToTwoStations_NoticesAndHoldsForEither(string way, bool aimed)
         {
             LoopFlight f = Fly(way, true);

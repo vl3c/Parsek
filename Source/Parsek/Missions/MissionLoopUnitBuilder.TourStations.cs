@@ -9,6 +9,9 @@ namespace Parsek
     // thing the part of the flight near its planet has to find in place, like the ground of a landing.
     internal static partial class MissionLoopUnitBuilder
     {
+        // As long as a loop waits for a launch at the most (TourSearch.WaitYearsSlow), in seconds of Kerbin's years.
+        private const double YearsAhead = TourSearch.WaitYearsSlow * 9203545.0;
+
         private static readonly Dictionary<string, TourStation> tourStations = new Dictionary<string, TourStation>(StringComparer.Ordinal);
 
         /// <summary>
@@ -77,8 +80,11 @@ namespace Parsek
             StationLockResult? says = null;
             foreach (StationLockResult dock in read)
             {
+                // A lock that names two stations has read neither (StationLockState.MultipleStations).
                 if (!dock.HaveMeeting || StationLoopCancel.IsGroundMeeting(dock.Candidate)
-                    || request.StationLock.HaveCandidate && dock.Candidate.StationPid == request.StationLock.Candidate.StationPid)
+                    || request.StationLock.HaveMeeting && MissionPeriodicity.IsSameAnchorIdentity(
+                        dock.Candidate.StationPid, dock.Candidate.StationGuid,
+                        request.StationLock.Candidate.StationPid, request.StationLock.Candidate.StationGuid))
                     continue;
                 bool isOff = dock.Match.Class != StationOrbitClass.Match;
                 if (says == null || isOff)
@@ -109,16 +115,18 @@ namespace Parsek
             {
                 Body = read.Meeting.BodyName, RecordedUT = recordedUT, Undocks = undocks,
                 Station = Steady(request.Mission.Id + "|" + recordedUT.ToString("R", CultureInfo.InvariantCulture),
-                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT), live.Elements.epoch),
+                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT), live),
             });
             return null;
         }
 
         // The orbit of a ship that is loaded trembles, and a search is seconds of work: the last reading is kept while the new
-        // one says the same of where it is at the time it is read.
-        private static TourStation Steady(string dock, TourStation read, double readUT)
+        // one says the same of where it is at the time it is read. On rails it no longer trembles, and a lap a little longer
+        // grows over the years to the launches found, so there both must agree that far ahead too.
+        private static TourStation Steady(string dock, TourStation read, in StationLiveOrbit live)
         {
-            if (tourStations.TryGetValue(dock, out TourStation known) && known.SameAs(read, readUT))
+            if (tourStations.TryGetValue(dock, out TourStation known) && known.SameAs(read, live.Elements.epoch)
+                && (!live.Packed || known.SameAs(read, live.Elements.epoch + YearsAhead)))
                 return known;
             if (tourStations.Count >= MaxToursKept)
                 tourStations.Clear();
