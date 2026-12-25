@@ -30,6 +30,9 @@ namespace Parsek
         public bool ScheduleRejectedForOverlap;
         /// <summary>The live reading of the dock the run flies on to from its destination.</summary>
         public StationLockResult LaterDockLock;
+        /// <summary>The same for every dock after that one the launches are timed to, in order
+        /// (<see cref="StationLadderInput.FurtherLegs"/>); null for none.</summary>
+        public IReadOnlyList<StationLockResult> FurtherDockLocks;
 
         /// <summary>The path aimed anew for every window between planets, and those windows.</summary>
         public ReaimMissionPlan? Reaim;

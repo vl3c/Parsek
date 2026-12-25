@@ -66,7 +66,7 @@ namespace Parsek.Tests
                 Mode = StationApproachMode.LiveApproach, StationPid = station, CarrierIndex = carrier,
                 CarrierRecordingId = "m" + carrier, RampStartUT = ramp, MeetingUT = meeting, HandOverEndUT = handOverEnd,
                 DockUT = dock, SectionIndex = 0, SectionStartUT = meeting, SectionEndUT = dock,
-                DockBranchPointId = "bp" + carrier, IsLaterDock = later, HiddenAfterDockMembers = hidden,
+                DockBranchPointId = "bp" + carrier, LaterDock = later ? 1 : 0, HiddenAfterDockMembers = hidden,
             };
 
         // Members: 0 flies to the first dock, 1 is the docked stay, 2 the station's piece the
@@ -266,7 +266,7 @@ namespace Parsek.Tests
             double docked = l.LaunchUT + 19500.0 + extra;
             LiveStations live = Live(100u, 200u);
 
-            Assert.Equal(met, s.TryGetLaterStationLeftoverSeconds(0, out double leftover));
+            Assert.Equal(met, s.TryGetLaterStationLeftoverSeconds(0, 1, out double leftover));
             Assert.Equal(met, GhostPlaybackLogic.LaunchMeetsStation(u, first.Next, docked));
             Assert.Equal(met, GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(u, 4, docked, Clock(u, docked), live));
             Assert.Equal(met, GhostPlaybackEngine.ResolveCarrierStartStationPhase(u, 3, undock + 100.0).IsSet);
@@ -291,11 +291,11 @@ namespace Parsek.Tests
         {
             MissionRelaunchSchedule s = N.Build(N.Ladder(N.TC).Take(2).ToList(), null);
             Assert.True(s.TryGetStationLeftoverSeconds(0, out _));
-            Assert.False(s.TryGetLaterStationLeftoverSeconds(0, out double none));
+            Assert.False(s.TryGetLaterStationLeftoverSeconds(0, 1, out double none));
             Assert.True(double.IsNaN(none));
             s = N.Build(N.Ladder(N.TC), null);
-            Assert.False(s.TryGetLaterStationLeftoverSeconds(-5, out _));
-            Assert.True(s.TryGetLaterStationLeftoverSeconds(3, out double error));
+            Assert.False(s.TryGetLaterStationLeftoverSeconds(-5, 1, out _));
+            Assert.True(s.TryGetLaterStationLeftoverSeconds(3, 1, out double error));
             Assert.Equal(N.Get(s, 3).NextErrorSeconds, error);
         }
 
@@ -424,7 +424,7 @@ namespace Parsek.Tests
             StationLockResult reading = StationOriginLock.ReadReturn(trip, f.Tree, windows, f.Committed, f.Source);
             Assert.True(reading.LeadSeconds > 0.0);
             LoopStationApproachPlan Later(LoopStationApproachPlan previous, out string why)
-                => StationApproachPlanBuilder.TryBuildLater(reading, previous, f.Tree, windows, f.Committed, out why);
+                => StationApproachPlanBuilder.TryBuildLater(reading, 1, previous, f.Tree, windows, f.Committed, out why);
 
             LoopStationApproachPlan plan = Later(null, out _);
             Assert.True(plan.IsLaterDock);
