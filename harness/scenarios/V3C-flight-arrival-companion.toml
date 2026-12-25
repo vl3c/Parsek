@@ -3,9 +3,11 @@ id = "V3C-flight-arrival-companion"
 # 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. The injected loop now
-# launches at UT 25064953.5 (even step 24306768.4) at the hour at which its ground points it the
-# right way, leaves Kerbin's sphere at 25154214.1 without a wait there and reaches Duna's edge at
-# 30416400.7 (was 28781184.5), 877,032 s of it a longer flight. The live
+# launches at UT 25075169.2 (even step 24299389.8, 36 days before), turned as a whole where it
+# stands: it holds orbits only, no path on the ground, so no hour of the day is looked for. It
+# leaves Kerbin's sphere at 25164429.8 without a wait there and reaches Duna's edge at 30426616.4
+# (was 28781184.5), 877,031 s of it a longer flight. Read off run 2026-12-25_1321, whose stops
+# stood at the edge of a launch timed to its ground (30416400.7), 10,216 s too early. The live
 # DD1 flies the window its own planner picks and commits near 29.2 million, before that edge, so
 # two warp steps after the mission bring the same ghost over the same edge of the same launch. The
 # readings named below are the even clock's and are history.
@@ -266,13 +268,13 @@ steps = [
   { phase = "mission",  expect = "MISSION-OK", budget = 4200 },
   # THE GHOST'S EDGE AT DUNA, after the mission (2026-12-24). On the even step the
   # ghost crossed it mid-mission (28,781,184.52, ~435 ks before the commit); on its
-  # own path it crosses at 30,416,400.7, about 1.2 million s after the commit, so the
+  # own path it crosses at 30,426,616.4, about 1.2 million s after the commit, so the
   # lane warps on from the park with the map still open. The last stretch is at 10x:
   # over 1x keeps the far ghost placed (the #171 exemption), and a frame of 0.2 s
   # leaves only metres of plain motion in the measured jump. The ghost ends at
-  # 30,448,443. The required SEAM token below is the anti-vacuity pin.
-  { cmd = "WarpToUT", args = { ut = "30416355", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "30416455", maxRate = "10" }, expect = "OK", budget = 120 },
+  # 30,458,659. The required SEAM token below is the anti-vacuity pin.
+  { cmd = "WarpToUT", args = { ut = "30426570", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "30426670", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 

@@ -141,8 +141,8 @@ Not released yet.
   their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
 - **Each launch to another planet flies the cheapest path near your flight time,** within 20% of it,
   in loops and routes. Fast trips stay fast. (LOOP-WINDOWS-FLY-THEIR-OWN-PATH)
-- **Loops and routes between planets leave from and dock with the real stations at both ends,** wait
-  docked for a moon or second station, and dock there too. (LOOP-STATIONS-OF-TWO-PLANETS)
+- **Loops and routes between planets leave from and dock with the real stations at both ends,** also
+  a second one there or a round trip, and wait docked, not far out. (LOOP-STATIONS-OF-TWO-PLANETS)
 - **Looped flights between planets no longer jump where they leave, arrive, brake or land.** A few
   still jump once, where they enter or leave a planet or moon. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped landings on other planets come down on their spot without waiting far out,** on moons

@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    // The later docks of a flight that comes back to the station its launches are timed to. Nothing between the two docks
+    // changes how the ship and the station stand to each other, so it is there in time; but on a tilted or oval orbit the
+    // turned path passes some kilometres beside it, and the last stretch is drawn against the real one as at the first dock.
+    internal static partial class MissionLoopUnitBuilder
+    {
+        /// <summary>The unit's approaches with those at each dock after <paramref name="firstDockUT"/> with the station of
+        /// <paramref name="first"/>. They carry the time error of the timed station
+        /// (<see cref="LoopStationApproachPlan.LaterDock"/> 0).</summary>
+        private static LoopStationApproachPlan AddDocksBack(
+            LoopStationApproachPlan approaches, in StationLockResult first, double firstDockUT, in LaunchPlanRequest request,
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts)
+        {
+            if (!(request.Bodies is IStationGeometrySource source))
+                return approaches;
+            LoopStationApproachPlan last = approaches;
+            while (last?.Next != null)
+                last = last.Next;
+            foreach (StationLockFocus dock in DocksBackAt(request.Trip ?? request.ReadTrip, first, firstDockUT))
+            {
+                if (LeavesOutTimeBetween(firstDockUT, dock.DockUT, cuts))
+                    break;
+                StationLockResult read = StationOriginLock.ReadDock(
+                    dock, "the dock back at the station did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed, source);
+                LoopStationApproachPlan back = LaterApproach(
+                    read, 0, last, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                if (back == null)
+                    continue;
+                GuideOntoTheStation(back, read, request);
+                if (last == null)
+                    approaches = back;
+                else
+                    last.Next = back;
+                last = back;
+            }
+            return approaches;
+        }
+
+        // The same for a flight round one planet. Where its launches time a later dock by itself that one has its approach
+        // already, and one that waits, or is turned otherwise, between the two docks comes back as that says.
+        private static LoopStationApproachPlan AddDocksBackHere(
+            LoopStationApproachPlan approaches, in StationLockResult first, in LaunchPlanRequest request, LaunchPlan launch)
+        {
+            if (approaches == null || launch.LaterDockLock.HaveCandidate)
+                return approaches;
+            MissionRelaunchSchedule schedule = launch.RelaunchSchedule;
+            double firstDockUT = approaches.DockUT;
+            List<StationLockFocus> docks = DocksBackAt(request.Trip ?? request.ReadTrip, first, firstDockUT);
+            if (docks.Count == 0)
+                return approaches;
+            double lastUT = docks[docks.Count - 1].DockUT;
+            if (((schedule.LadderGrid as LowOrbitMeeting)?.LastWaitBefore(lastUT) ?? double.NegativeInfinity) > firstDockUT
+                || !ReferenceEquals(schedule.PathTurn?.At(firstDockUT), schedule.PathTurn?.At(lastUT)))
+                return approaches;
+            return AddDocksBack(approaches, first, firstDockUT, request, launch.LoiterCuts);
+        }
+
+        /// <summary>Laps left out between two recorded instants: they take a station off its recorded place at the
+        /// second one. Pure.</summary>
+        internal static bool LeavesOutTimeBetween(double fromUT, double toUT, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts)
+            => GhostPlaybackLogic.CompressSpanUT(toUT, cuts) - GhostPlaybackLogic.CompressSpanUT(fromUT, cuts)
+                < toUT - fromUT - StationOriginLock.UndockMatchSeconds;
+
+        /// <summary>The docks with the station of <paramref name="first"/> after <paramref name="firstDockUT"/>, in order: at
+        /// the end of a flight away from it and back, and at later stops there. Pure.</summary>
+        internal static List<StationLockFocus> DocksBackAt(MissionTrip trip, in StationLockResult first, double firstDockUT)
+        {
+            var docks = new List<StationLockFocus>();
+            uint pid = first.Candidate.StationPid;
+            string guid = first.Candidate.StationGuid;
+            foreach (MissionTripStop stop in trip?.Stops ?? new List<MissionTripStop>())
+            {
+                if (stop.OnGround || !stop.Station.Is(pid, guid))
+                    continue;
+                Add(stop, stop.DockUT);
+                foreach (KeyValuePair<double, double> away in stop.Away)
+                    Add(stop, away.Value);
+            }
+            return docks;
+
+            void Add(MissionTripStop stop, double dockUT)
+            {
+                if (dockUT > firstDockUT + StationOriginLock.UndockMatchSeconds)
+                    docks.Add(new StationLockFocus { StationPid = stop.StationPid, StationGuid = stop.StationGuid, DockUT = dockUT });
+            }
+        }
+    }
+}
