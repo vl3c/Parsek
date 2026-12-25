@@ -237,6 +237,10 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 
 8. Docks, for loops and routes (`TourDockTests`, `ForgedMatrixTests`), lanes `FFL-91` to `FFL-93`.
 
+9. One moon passed before a dock round its planet, on a flight between two planets (`PastAMoonToAStationTests`,
+   `ForgedMatrixTests`), lane `FFL-94`. No tour: the arrival at that moon (`docs/parsek-missions-design.md` 7.5, "Past a moon
+   to a station round its planet").
+
 After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); the docks left out in "Docks".
 
 ## 5. Measured

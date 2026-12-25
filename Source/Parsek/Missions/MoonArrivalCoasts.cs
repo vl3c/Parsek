@@ -58,6 +58,16 @@ namespace Parsek
 
         public virtual bool Reaches(double pathDeg) => AimsAt(pathDeg) != null;
 
+        /// <summary>How many times its limit the dearest burn on such a path is, or the sharpest corner, to choose the least
+        /// of several that are over it.</summary>
+        internal double OverTheLimit(double pathDeg)
+        {
+            double over = 0.0;
+            foreach (MoonBend.Aim a in AimsAt(pathDeg) ?? new[] { new MoonBend.Aim { BurnMetersPerSecond = double.PositiveInfinity } })
+                over = Math.Max(over, Math.Max(a.BurnMetersPerSecond / Bends.Limit.BurnMetersPerSecond, a.EdgeStep / Bends.Limit.EdgeStep));
+            return over;
+        }
+
         public abstract TurnedBodies BodiesAt(string planet, double pathDeg);
 
         // Nothing waits on the way: the path turns by one angle up to the moon.
@@ -66,6 +76,8 @@ namespace Parsek
             fromUT = double.NaN;
             return 0.0;
         }
+
+        public bool MissesTheStation(double pathDeg) => false;
 
         public abstract string Describe(double pathDeg);
 

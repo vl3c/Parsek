@@ -776,6 +776,19 @@ downloadUrl = "https://github.com/BrettRyland/CameraTools/releases/download/v1.3
 sha256 = "301b150f66203570c89738a82bda73054c2a1e1d7546680d5c204f1528c8d1b7"
 gamedataFolders = ["CameraTools"]
 
+[kerbalengineer]
+# Kerbal Engineer Redux 1.1.9.5 (jrbudda, GPLv3): its "Switch to Target" button (todo
+# KER-SWITCH-TO-TARGET-SKIPS-GATES). It needs no other mod, patches no part and adds two parts of
+# its own (Engineer7500, EngineerChip), still ones. The checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-25: KerbalEngineer/ at the top, no GameData/
+# folder. 931206 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.9.5"
+downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9.5/KerbalEngineer-1.1.9.5.zip"
+sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
+gamedataFolders = ["KerbalEngineer"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
