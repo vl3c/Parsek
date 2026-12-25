@@ -4194,14 +4194,15 @@ const oldMoons = (shift, C2) => {
 };
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
 // Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
-// third station. Every place after those two is flown as recorded.
+// third station. At every station after that it waits docked for whole laps until the next one is in place (oldLaps).
 // `up`: the shift of a turned launch from the ground (oldTurned), whose first trip is flown as recorded.
 function oldCircling(R, d, up = 0) {
   const o = [];
   R.legs.forEach((l, i) => {
     const on = i ? i < 2 && oldNext(R) : !up;
     const pd = i ? o[i - 1].dock : d,
-      sh = i ? pd - R.legs[i - 1].e0 : up;
+      turn = (up * R.P[0].o.w) / l.Y.o.w,
+      sh = i ? pd - R.legs[i - 1].e0 + (i > 1 && oldNext(R) ? oldLaps(l, pd - R.legs[i - 1].e0 - turn) : 0) : up;
     let r = on ? fly(l, i ? pd + (l.X.stay || 0) : pd) : null;
     if (!r) {
       const climb = l.kind == "hop" ? 0 : l.X.up,
@@ -4214,7 +4215,7 @@ function oldCircling(R, d, up = 0) {
     }
     // a turned flight comes to its recorded place over the ground, where a station is again after a pass
     const T = l.Y.o.T,
-      e = l.Y.g && up ? near(r.dock - l.e0 - up, T) : near(r.dock - l.e0 - (up * R.P[0].o.w) / l.Y.o.w, T);
+      e = l.Y.g && up ? near(r.dock - l.e0 - up, T) : near(r.dock - l.e0 - turn, T);
     r.off = (Math.abs(e) / T) * 360;
     r.miss = up && on
       ? 0
@@ -4227,11 +4228,16 @@ function oldCircling(R, d, up = 0) {
   });
   return o;
 }
-// Is the second trip timed: from the first station (after the one it starts at, or the ground) on to another. Not when the
-// route comes back later to a station it was at, or to the ground: the wait would throw that off, so it is flown as recorded.
+// The time in whole laps docked at the station of trip l that bring the next one within a 120th of its lap of its recorded
+// place, `late` seconds behind it without them. 0 when 1,024 laps do not: the trip is then flown as recorded.
+function oldLaps(l, late) {
+  for (let n = 0; n <= 1024; n++) if (Math.abs(near(late + n * l.X.o.T, l.Y.o.T)) <= l.Y.o.T / 120) return n * l.X.o.T;
+  return 0;
+}
+// Are the trips after the first one timed: from the first station (after the one it starts at, or the ground) on to another, and
+// so on, also back to one the route was at. Not when it lands later: it is then flown as recorded.
 const oldNext = (R) =>
-  R.cr < 0 && R.legs.length > 1 && R.legs[1].kind == "same" && !R.legs[1].X.g &&
-  !R.P.some((p, i) => i > 1 && (p.g || (i > 2 && (p.o == R.P[0].o || p.o == R.P[1].o))));
+  R.cr < 0 && R.legs.length > 1 && R.legs[1].kind == "same" && !R.legs[1].X.g && !R.P.some((p, i) => i > 1 && p.g);
 // From the ground to a station, for a route that never leaves its planet, or to the ground of a moon over the equator:
 // the whole recorded flight is turned with the planet and leaves whenever the station or the moon is in place. A stop on the
 // ground on the way is cut short, and such a route keeps its windows.
@@ -4516,11 +4522,11 @@ const GAME = {
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel. The last coast is bent a little, so that the ship reaches the next one where it is.",
-    st: "Built for the first two trips of a route round one body. A looped mission that starts at the first station waits until both line up, and never circles.",
+    st: "Built for a route round one body. A looped mission that starts at the first station waits until both line up, and never circles.",
   },
   "next-station": {
     old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
-    st: "Built for the first two trips of a route round one body. A looped mission waits docked at the second station for the third, and never circles. While docked the ship stands on the real station's port and leaves from there, for routes and looped missions (not in flights recorded without a place beside the station).",
+    st: "Built for a route round one body. A looped mission waits docked at every station for the next one, and never circles. While docked the ship stands on the real station's port and leaves from there, for routes and looped missions (not in flights recorded without a place beside the station).",
   },
   "orbit-to-landing": {
     old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
@@ -4582,7 +4588,7 @@ const GAME = {
     st: "Built, except the choice of the windows and the arrival without a wait. That choice is a proposal.",
   },
 };
-// Today's game times only a part of a route: the trip to the first other body, else the first station, or the first two trips
+// Today's game times only a part of a route: the trip to the first other body, else the first station, or every trip
 // between stations. The rest is flown as recorded. This says for one trip what runsOld does.
 function today(R, l, i, text) {
   const l0 = R.legs[0],
@@ -4620,8 +4626,8 @@ function today(R, l, i, text) {
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
   }
   if (both(l0) || (i && oldTurned(R)))
-    return i < 2 && both(l) && (!i || oldNext(R))
-      ? text
+    return both(l) && (!i || oldNext(R))
+      ? i > 1 ? "Waits docked for whole laps until the next station is in place." : text
       : both(l0) || !(l.Y.g || l.Y.o == R.P[1].o)
         ? none
         : "Turned with the launch, so it ends at its recorded place.";

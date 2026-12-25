@@ -84,6 +84,7 @@ namespace Parsek.Tests
             private double now;
             private bool watching;
             private int watched = -1;
+            private readonly LoopCirclingLog circling = new LoopCirclingLog("map");
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
             private double nearLines; // [GhostNearVessel] lines so far: one a frame at 60 frames a second
 
@@ -121,6 +122,10 @@ namespace Parsek.Tests
                 now = ut;
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
+                if (GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out double loopUT, out _))
+                    foreach (int i in m.ShipRows())
+                        circling.Note(m.Committed[i].RecordingId, loopUT >= m.Committed[i].StartUT && loopUT <= m.Committed[i].EndUT
+                            && GhostPlaybackLogic.TryGetCirclingOrbit(m.Unit, m.Committed[i], now, loopUT, out LoopCircling round) ? round : null);
                 if (!flightCensus) return;
                 List<FlightGhostCensusRow> rows = m.RowsAt(now);
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] "
@@ -244,6 +249,11 @@ namespace Parsek.Tests
                             .Append((m.LiveAt(cycle, e.UT) - at).ToString("F1", IC)).Append(' ').Append(c.Verdict).Append(' ')
                             .Append(c.Ratio.ToString("F4", IC));
                     }
+                    if (m.Unit.Launches.TryGetActiveTiming(at + 1.0, out _, out LaunchTimingEntry timing))
+                        foreach (LoopInsert wait in timing.Inserts ?? new LoopInsert[0])
+                            if (wait.Circling)
+                                o.Append("\n  ").Append(label).Append(" circles at ").Append(wait.AtUT.ToString("F1", IC)).Append(" from +")
+                                    .Append((m.LiveAt(cycle, wait.AtUT - 0.1) - at).ToString("F1", IC)).Append(" for ").Append(wait.Seconds.ToString("F1", IC));
                     foreach (KeptFirstLeg.LeftOutTurns cut in m.Unit.ReaimPlan?.KeptLeg?.Cuts ?? Array.Empty<KeptFirstLeg.LeftOutTurns>())
                         o.Append("\n  ").Append(label).Append(" turns left out +").Append((m.LiveAt(cycle, cut.StartUT - 0.1) - at).ToString("F1", IC))
                             .Append(" of ").Append(cut.LengthSeconds.ToString("F1", IC));
@@ -262,10 +272,10 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>Every LP, FFL and OPM lane that switches a loop on. Read from the specs, so a new lane is flown here with
+        /// <summary>Every LP, FFL and OPM lane, and V8, that switches a loop on. Read from the specs, so a new lane is flown here with
         /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
         public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
             .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
 
         [Theory]
@@ -320,7 +330,7 @@ namespace Parsek.Tests
                         missing.Add("nothing forbids " + verdict + " for " + l);
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
-                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
+                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
         }
 
         /// <summary>The made-up flight a lane injects, or null.</summary>
