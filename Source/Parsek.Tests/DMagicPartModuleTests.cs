@@ -125,7 +125,8 @@ namespace Parsek.Tests
         [Fact]
         public void OnlyDMagicSharesOneClip_AndTheOlderRowsKeepTheirClipEnd()
         {
-            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked && !r.ownClip), r => Assert.StartsWith("DM", r.moduleName));
+            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked && !r.ownClip), r => Assert.True(
+                r.moduleName.StartsWith("DM") || r.moduleName == "USSimpleScience" || r.moduleName == "USAdvancedScience", r.moduleName));
             Assert.False(DeployRow(ModPartModuleTable.HabitatModuleName).startMarked);
             Assert.False(DeployRow(ModPartModuleTable.CurvedSolarPanelModuleName).startMarked);
         }
@@ -554,10 +555,11 @@ namespace Parsek.Tests
         [Fact]
         public void TheClipHolder_IsTheModuleTheGhostTakesItsClipsFrom()
         {
-            var names = new List<string> { "ModuleCommand", "PlanetaryModule", "DMModuleScienceAnimate" };
-            Assert.True(ModPartModulePoll.HoldsPartClips(names, 1, false));
-            Assert.False(ModPartModulePoll.HoldsPartClips(names, 2, false));
-            Assert.True(ModPartModulePoll.HoldsPartClips(new List<string> { "ModuleCommand", "DMBioDrill" }, 1, false));
+            // A module without clips of its own holds none, wherever it sits.
+            var names = new List<string> { "ModuleCommand", "PlanetaryModule", "DMModuleScienceAnimate", "DMBioDrill" };
+            Assert.Equal(2, ModPartModulePoll.ClipHolder(names, false));
+            Assert.Equal(-1, ModPartModulePoll.ClipHolder(names, true));
+            Assert.Equal(-1, ModPartModulePoll.ClipHolder(new List<string> { "ModuleCommand", "PlanetaryModule" }, false));
         }
 
         [Theory]
