@@ -36,6 +36,8 @@ def build():
         text("today.js"),
         text("methods.js"),
         text("examples.js"),
+        "const PLAYED = " + text("game.json").strip() + ";",
+        text("game.js"),
         text("routes-view.js"),
         "})();",
     ])

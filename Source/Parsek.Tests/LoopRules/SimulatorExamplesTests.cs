@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -92,7 +93,24 @@ namespace Parsek.Tests.LoopRules
             Flown("KSC, Duna station, Ike station", "kerbin-duna-station-ike-station"),
         };
 
-        private static string SourceFile => Path.Combine(MatrixTests.DocsDev, "..", "..", "tools", "route-simulator", "src", "examples.js");
+        /// <summary>The stock examples that have a flight: the name on the page, the first flight of it, and the heights of the
+        /// page's stations in metres, in order; NaN for the station round the Sun, which has none there.</summary>
+        internal static IEnumerable<(string Name, string Flight, double[] Heights)> FlownExamples()
+        {
+            List<KeyValuePair<string, string>> page = Stock(File.ReadAllText(SourceFile));
+            for (int k = 0; k < Table.Length; k++)
+                if (Table[k].Flights.Length > 0)
+                    yield return (Table[k].Name, Table[k].Flights[0], Height.Matches(page[k].Value).Cast<Match>().Select(HeightOf).ToArray());
+        }
+
+        // The heights the short ways to write a station have when they say none.
+        private static readonly Dictionary<string, double> UsualKm = new Dictionary<string, double> { ["KS"] = 150, ["MS"] = 20, ["NS"] = 20, ["DS"] = 60 };
+        private static readonly Regex Height = new Regex(@"OR\(""\w+"", (?<km>[\d.]+)|\b(?<short>KS|MS|NS|DS)\((?<km>[\d.]*)|(?<sun>DOT)");
+
+        private static double HeightOf(Match m) => m.Groups["sun"].Success ? double.NaN
+            : 1e3 * (m.Groups["km"].Value.Length > 0 ? double.Parse(m.Groups["km"].Value, CultureInfo.InvariantCulture) : UsualKm[m.Groups["short"].Value]);
+
+        internal static string SourceFile => Path.Combine(MatrixTests.DocsDev, "..", "..", "tools", "route-simulator", "src", "examples.js");
 
         // An example is ["name", () => [ its stops ], "the planets it needs", "a note"], on one line or on several; a heading has no stops.
         private static readonly Regex Entry = new Regex(
