@@ -2,7 +2,7 @@ schema = 1
 id = "OPM-11-havous-kiki-landing"
 # =====================================================================================
 # MINOR PLANETS: A LOOPED FLIGHT FROM AN ORBIT OF HAVOUS TO ITS SMALL TILTED MOON KIKI, DOWN ON IT, MEETS IT ON THREE LAUNCHES.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0128` PASS (2e8d35846, 159 s), the moon's edge clean on three launches.
 #
 # RULES (docs/dev/route-and-loop-rules.md): planet to its own moon: the launch waits until the moon is back at its recorded
 # place. KiKi is 10.6 km across, on an orbit tilted 11 degrees and stretched by 0.11.
@@ -31,7 +31,7 @@ id = "OPM-11-havous-kiki-landing"
 tier = "operator"
 description = "A made-up flight (preset forged-mpe-havous-kiki-landing) from an orbit of Havous to a landing on its small, tilted moon KiKi, two bodies of Minor Planets Expansion, looped for three launches running: no step at the moon's edge."
 instanceProfile = "modded-minor-planets"
-tags = ["OPM-11", "pending-flight", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "player-loop", "loop-playback", "planet-to-moon", "seam-census", "map-render"]
+tags = ["OPM-11", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "player-loop", "loop-playback", "planet-to-moon", "seam-census", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
