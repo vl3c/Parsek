@@ -8,7 +8,7 @@ tier = "operator"
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14 and "Four cases that had no rule", case 4): a pass of a moon is like one
 # of a planet, so Tylo has to be in place, and the station has to be where the flight docks with it. The ship arrives up to
-# a few laps of Tylo later, on a turn of its whole way in that leads past the one and to the other.
+# one lap of Tylo later, on a turn of its whole way in that leads past the one and to the other.
 #
 # THE FLIGHT IS MADE UP: `kerbin-past-tylo-jool-station` of `ForgedFlights`. No recording of ours passes a moon on the way to
 # a station. The preset `forged-kerbin-past-tylo-jool-station` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair`

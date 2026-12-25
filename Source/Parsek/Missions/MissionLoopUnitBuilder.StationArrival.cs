@@ -221,12 +221,18 @@ namespace Parsek
             return stop != null;
         }
 
-        // A second station, round that moon: the wait docked at the first has the moon in place, not that station.
+        // A second station, round that moon: launches timed to the planet's own have the moon in place, not that station.
         private static bool DocksAtItsMoonToo(in LaunchPlanRequest request)
-            => request.MoonPastTheStation != null && TryFindStay(request, request.TargetStation, out MissionTripStop stay)
-                && MoonStationLock.Read(request.MoonPastTheStation, stay.UndockUTs.Find(ut => ut > stay.DockUT), request.Tree,
-                    MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
-                    request.Committed, request.Bodies as IStationGeometrySource).HaveMeeting;
+        {
+            double afterUT = double.NegativeInfinity;
+            if (request.MoonPastTheStation != null && TryFindStay(request, request.TargetStation, out MissionTripStop stay))
+                afterUT = stay.UndockUTs.Find(ut => ut > stay.DockUT);
+            else if (request.MoonBeforeTheStation == null)
+                return false;
+            return MoonStationLock.Read(request.MoonPastTheStation ?? request.MoonBeforeTheStation, afterUT, request.Tree,
+                MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
+                request.Committed, request.Bodies as IStationGeometrySource).HaveMeeting;
+        }
 
         // Every launch has that moon in place and what the flight meets there.
         private static bool MeetsThePlaceAtItsMoon(LaunchPlan launch)

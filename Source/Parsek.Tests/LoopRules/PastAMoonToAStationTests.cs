@@ -22,6 +22,7 @@ namespace Parsek.Tests.LoopRules
         private static readonly Stop Pad = Stop.Ground("Kerbin", -0.0972, -74.5577);
         private readonly ITestOutputHelper output;
         private readonly LoopWorld world;
+        private ForgedFlight forged;
         private readonly List<string> log = new List<string>();
 
         public PastAMoonToAStationTests(ITestOutputHelper output)
@@ -48,6 +49,9 @@ namespace Parsek.Tests.LoopRules
             ["down on Vall"] = new[] { Pad, Stop.Ground("Vall"), Stop.Station("J", "Jool", 3000e3) },
             ["Ike's orbit"] = new[] { Pad, Stop.Orbit("Ike", 30e3, 2), Stop.Station("J", "Duna", 300e3) },
             ["Tylo from a station"] = new[] { Stop.Station("K", "Kerbin", 100e3), Stop.FlyBy("Tylo", 50e3), Stop.Station("J", "Jool", 3000e3) },
+            ["a low orbit first"] = new[] { Pad, Stop.Orbit("Jool", 1000e3, 2), Stop.Orbit("Tylo", 100e3, 2), Stop.Station("J", "Jool", 3000e3) },
+            ["a high one"] = new[] { Pad, Stop.FlyBy("Tylo", 50e3), Stop.Station("J", "Jool", 25000e3) },
+            ["a station round Ike first"] = new[] { Pad, Stop.Station("I", "Ike", 45e3), Stop.Station("D", "Duna", 300e3) },
             ["Tylo to a tilted one"] = new[] { Pad, Stop.FlyBy("Tylo", 50e3), Stop.Station("J", "Jool", 3000e3, 25.0) },
         };
 
@@ -63,6 +67,7 @@ namespace Parsek.Tests.LoopRules
         private LoopFlight Played(string flight, bool route, Func<OrbitSegment, OrbitSegment> moved = null)
         {
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Flights[flight]);
+            forged = f;
             f.Name = "past a moon to a station";
             f.AddStationsTo(world);
             f.PutInStore();
@@ -79,14 +84,15 @@ namespace Parsek.Tests.LoopRules
             return l;
         }
 
-        private void HasBothInPlace(LoopFlight l)
+        // jumpsAtTheEdge: how many of the launches may have no path to a turn with both in place.
+        private void HasBothInPlace(LoopFlight l, int jumpsAtTheEdge = 0)
         {
             Assert.True(l.Refusal == null, l.Refusal);
             Assert.True(l.Unit.ReaimPlan.Value.MeetsItsMoonFirst);
             Assert.False(l.Unit.ReaimPlan.Value.WaitsDockedAtItsStation);
             AuditResult audit = Said(() => RuleAudit.Run(l, Launches));
             output.WriteLine(audit.Table());
-            Assert.InRange(audit.WorstEdgeFraction, 0.0, 0.01);
+            Assert.InRange(audit.Of(LoopEventKind.Edge).Where(r => r.SphereFraction > 0.01).Select(r => r.Launch).Distinct().Count(), 0, jumpsAtTheEdge);
             List<AuditRow> docks = audit.Of(LoopEventKind.Dock).Where(r => r.Event.StationPid == l.Unit.ReaimPlan.Value.ArrivalStationPid).ToList();
             Assert.Equal(Launches, docks.Count);
             Assert.All(docks, r => Assert.True(r.MissMeters < 5.0, r.Event.Name + " of launch " + r.Launch + " misses by " + r.MissMeters.ToString("F1", IC) + " m " + r.Reason));
@@ -103,8 +109,15 @@ namespace Parsek.Tests.LoopRules
         [InlineData("down on Vall", true)]
         [InlineData("Ike's orbit", false)]
         [InlineData("Tylo from a station", false)]
+        [InlineData("a low orbit first", false)]
         public void EveryLaunch_HasTheMoonAndTheStationInPlace(string flight, bool route)
             => HasBothInPlace(Played(flight, route));
+
+        // A station that goes round only three times in a lap of the moon leaves two turns to choose from, so now and then a
+        // launch has a path to neither. That one jumps at the edge, and still has both in place.
+        [Fact]
+        public void AHighStation_IsMetByEveryLaunch()
+            => HasBothInPlace(Played("a high one", false), 1);
 
         // The same orbit, but the station is somewhere else on it than when the flight met it.
         [Theory]
@@ -142,6 +155,22 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Played("Tylo to Jool", true, moved ? Higher : (Func<OrbitSegment, OrbitSegment>)null);
             Assert.Equal(moved, RouteStationOrbitGate.TryGetHold(l.Route, l.Mission.Id, out _, out _, out _));
             Assert.Equal(moved, l.Unit.ReaimPlan.Value.ArrivalStationAsRecorded);
+        }
+
+        // With one station round the moon and one round the planet the launches go by the moon's own.
+        // catches: a way in turned to the planet's station, with empty space where the ship docks at the moon.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStationRoundTheMoonItself_ComesFirst(bool route)
+        {
+            LoopFlight l = Played("a station round Ike first", route);
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.False(l.Unit.ReaimPlan.Value.MeetsItsMoonFirst);
+            AuditResult audit = Said(() => RuleAudit.Run(l, Launches));
+            output.WriteLine(audit.Table());
+            uint atIke = forged.Stations.First().Pid;
+            Assert.All(audit.Of(LoopEventKind.Dock).Where(r => r.Event.StationPid == atIke), r => Assert.True(r.MissMeters < 5.0, r.Event.Name + " of launch " + r.Launch + " misses by " + r.MissMeters.ToString("F1", IC) + " m " + r.Reason));
         }
 
         // The path keeps the moon's place only when it turns about the pole, and a tilted station is not on a path turned so.
