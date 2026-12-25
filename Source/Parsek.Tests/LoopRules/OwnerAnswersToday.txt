@@ -12,7 +12,6 @@ fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
 fits-no-rule loop sun-orbit-duna-orbit-jool: EveryWindow=3
-moon-to-moon loop mun-minmus-stations-and-home: LeavingEdge=102931
 past-a-moon loop eve-gilly-recorded: LeavingEdge=19581
 past-a-moon loop urlum-past-wal-kerbin: EveryWindow=14
 planet-to-planet loop kerbin-past-duna-dres: FlightTime=23

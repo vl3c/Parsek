@@ -741,6 +741,11 @@ class V17SeedTests(unittest.TestCase):
     P_VALL_LIVE = 105_962.08889392366       # Vall period, scaled from live Laythe
     PHASE_L0 = 28_922_988.685945            # first scheduled launch (phaseAnchor)
 
+    # --- THE LAUNCHES SINCE 2026-12-24 (`MoonTour`): each time Laythe and Vall stand to each
+    # other as recorded, by the real builder over this fixture. The stops count from them.
+    TOUR_L0 = 28_922_988.025187
+    TOUR_EVERY = 105_961.428135
+
     TREE = "9aa3c87c95a147388e6220bd36796fd9"
     RECORDING = "625d63e022c449d6a44b5269c8b54a21"
     # ALL FOUR READ FROM `fixtures/saves/vall-transfer-recorded`.
@@ -802,8 +807,15 @@ class V17SeedTests(unittest.TestCase):
         cls.m = _spec("V17M-laythe-vall-player-loop.toml")
         cls.t = _spec("V17T-laythe-vall-ts-arrival.toml")
 
+    def _at(self, ut):
+        """A stop, written as seconds after a launch, on the game's clock."""
+        import re
+        m = re.fullmatch(r"\$\{s(\d)\.relaunchUt\+(\d+)\}", ut)
+        self.assertIsNotNone(m, ut)
+        return self.TOUR_L0 + int(m.group(1)) * self.TOUR_EVERY + int(m.group(2))
+
     def _jump_uts(self, spec):
-        return [float(s["args"]["ut"]) for s in spec["driver"]["steps"]
+        return [self._at(s["args"]["ut"]) for s in spec["driver"]["steps"]
                 if s.get("cmd") == "TimeJump"]
 
     def _synodic(self):
@@ -913,17 +925,14 @@ class V17SeedTests(unittest.TestCase):
         self.assertGreater(self.P_VALL_LIVE, self.UNIT_SPAN)
         self.assertGreater(self.PHASE_L0, self.ANCHOR_UT)
 
-    def test_the_jump_table_is_derived_from_the_PREDICTED_phase_lock_clock(self):
-        """Re-pinned 2026-11-10 off the moon-rooted phase-lock clock (the H3
-        derivation it replaces stepped by `ANCHOR_UT + instance * span/20` over
-        instances 1 and 21)."""
+    def test_the_jump_table_is_derived_from_the_recorded_flight(self):
+        """Every stop is a place in the recorded flight, counted from the launch."""
         uts = self._jump_uts(self.m)
         self.assertEqual(8, len(uts))
         for cycle in (0, 1):
-            relaunch = self._phase_launch(cycle)
-            arrival = relaunch + self.SEAM_OFF
-            want = [round(arrival - 180.0), round(arrival - 60.0),
-                    round(arrival + 140.0), round(relaunch + self.PARK_OFF)]
+            relaunch = self.TOUR_L0 + cycle * self.TOUR_EVERY
+            want = [relaunch + round(off) for off in (
+                self.SEAM_OFF - 180.0, self.SEAM_OFF - 60.0, self.SEAM_OFF + 140.0, self.PARK_OFF)]
             self.assertEqual(want, uts[cycle * 4:cycle * 4 + 4], cycle)
 
     def test_the_previous_H1_table_overshot_the_real_arrival(self):
@@ -1037,7 +1046,8 @@ class V17SeedTests(unittest.TestCase):
         self.assertAlmostEqual(c2_seam - c1_seam, self.P_VALL_LIVE, delta=0.05)
         # and the printed figure must agree with the jumps derived from it
         uts = self._jump_uts(self.m)
-        self.assertAlmostEqual(round(c2_seam - 180.0), uts[4], delta=0.5)
+        # (the header's seam is the older clock's, 1.3 s later).
+        self.assertAlmostEqual(c2_seam - 180.0, uts[4], delta=2.0)
 
     def test_the_ts_ghost_forbid_is_retired_on_BOTH_lanes(self):
         """THE INVERSION of this cell's own pre-flight assertion, which required
@@ -1136,11 +1146,11 @@ class V17SeedTests(unittest.TestCase):
             for i, step in enumerate(steps):
                 args = step.get("args") or {}
                 if step.get("cmd") == "TimeJump":
-                    last_jump = float(args["ut"])
+                    last_jump = self._at(args["ut"])
                 elif step.get("cmd") == "WarpToUT" and args.get("maxRate") == "1":
                     if steps[i + 1].get("cmd") == "FarWatch":
                         continue
-                    out.append(float(args["ut"]) - last_jump)
+                    out.append(self._at(args["ut"]) - last_jump)
             return out
         m_dwells = dwells(self.m)
         t_dwells = dwells(self.t)

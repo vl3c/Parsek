@@ -49,6 +49,9 @@ namespace Parsek.Tests
         /// <summary>What the scenes draw of the routes, for a lane that reads it.</summary>
         internal RouteShipsLaneScene Drawn;
 
+        /// <summary>In the map with <c>mapRenderTracing</c> on: what the crossing census writes at an instant the lane stops at.</summary>
+        internal Func<double, IEnumerable<string>> Crossed;
+
         /// <summary>What the flight scene does with the route's launches on a frame: it says when the first one leaves
         /// (<c>MissionLoopUnitBuilder.ResolveLiveUnits</c>).</summary>
         internal Action<double> Frame;
@@ -68,7 +71,7 @@ namespace Parsek.Tests
         private readonly double saveUT;
         private Save launch, split, quick;
         private uint loaded;
-        private bool tracing;
+        private bool tracing, mapTracing, inMap;
         private string scene = "Flight";
 
         /// <summary>A save: its routes and route rows, and what the stations held.</summary>
@@ -195,6 +198,9 @@ namespace Parsek.Tests
                 log.Add(line);
             Now = ut;
             Drawn?.Look(Now, scene);
+            if (inMap && mapTracing && Crossed != null)
+                foreach (string line in Crossed(ut))
+                    log.Add("[Parsek][VERBOSE][MapRender] " + line);
         }
 
         // An in-session load: into the scene the step asks for.
@@ -244,7 +250,11 @@ namespace Parsek.Tests
                 string Arg(string name) => s.Args.TryGetValue(name, out string v) ? v : null;
                 switch (s.Cmd)
                 {
+                    case "EnterMapView":
+                        inMap = true;
+                        break;
                     case "LoadGame":
+                        inMap = false;
                         loaded = Arg("focusPid") == null ? 0u : uint.Parse(Arg("focusPid"), IC);
                         if (quick != null)
                         {
@@ -268,6 +278,7 @@ namespace Parsek.Tests
                         break;
                     case "SetSetting":
                         if (Arg("name") == "ghostRenderTracing") tracing = Arg("value") == "true";
+                        if (Arg("name") == "mapRenderTracing") mapTracing = Arg("value") == "true";
                         break;
                     case "MissionMark":
                         Info(TestCommandMissionMark.FormatMarkMessage(Arg("label"), Now));
@@ -311,6 +322,7 @@ namespace Parsek.Tests
                     case "LaunchFromEditor":
                     case "ExitToSpaceCenter":
                         loaded = 0u;
+                        inMap = false;
                         To(Now + SceneSeconds, 1.0);
                         break;
                     case "StartRecording":

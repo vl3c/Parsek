@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Logistics;
+using Parsek.MapRender;
 using Parsek.Tests.LoopRules;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
@@ -197,6 +198,9 @@ namespace Parsek.Tests
                     if (dry.Drawn == null && RouteStore.CommittedRoutes.Count > 0 && RouteStatusPolicy.GhostDriving(RouteStore.CommittedRoutes[0].Status))
                         live = MissionLoopUnitBuilder.ResolveLiveUnits("Flight", drawn.Units, live, ut);
                 };
+                m.Show(drawn.Unit);
+                SeamCrossingTracker census = m.NewCensus();
+                dry.Crossed = ut => m.ObserveAt(census, ut).Select(c => SeamCrossingTracker.FormatCrossing(c));
                 dry.Env.Install();
                 if (drawn.Route.Stops.Count > 1) dry.Env.InstallEveryStop();
                 dry.Fly(steps);
@@ -307,6 +311,8 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", false)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", true)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", false)]
         [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
         [InlineData("FFL-24-forged-duna-base-route.toml", false)]

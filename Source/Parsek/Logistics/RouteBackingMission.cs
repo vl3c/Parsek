@@ -1979,25 +1979,15 @@ namespace Parsek.Logistics
             bool originStation = HasOrbitalOriginStation(route);
             RouteDestinationStation destination = ResolveDestinationStation(route);
 
-            // A route between two orbiting stations runs the station ladder (lock plan 4.6): its
-            // chain starts at the route's base, or at one derived from its cursors on the first
-            // ladder build (an existing route switches at once, owner ruling Q5). A route from the ground
-            // counts its launches the same way when its first stop is a station.
+            // Every route counts its launches on from its base, or from one derived from its cursors on the
+            // first such build (an existing route switches at once, owner ruling Q5): the station ladder (lock
+            // plan 4.6) and the timing to a moon (MoonTurn, MoonMeeting) read it, also for a route from a station
+            // to a base, so a station that is pushed moves no launch that has left. On any other route nothing reads it.
+            CopyLadderChain(route, mission, currentUT);
             bool fromGround = destination.Found && StationLadder.GroundLaunchesTurn && destination.StopIndex == 0
                 && (route.IsKscOrigin || route.Origin.IsSurface);
-            if (originStation && destination.Found)
-            {
-                CopyLadderChain(route, mission, currentUT);
-            }
-            else if (fromGround)
-            {
-                CopyLadderChain(route, mission, currentUT);
+            if (fromGround)
                 mission.RouteLaunchesFromGround = true;
-            }
-            // A route to a moon may be timed by it (MoonTurn, MoonMeeting), also one that lands before
-            // its station, and counts its launches the same way; on any other route nothing reads it.
-            else if (!originStation)
-                CopyLadderChain(route, mission, currentUT);
 
             // The docked time the loop leaves out. Handed over only while the route runs the cut
             // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.

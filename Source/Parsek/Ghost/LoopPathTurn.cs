@@ -19,6 +19,8 @@ namespace Parsek
         private readonly Dictionary<string, double> shares;
         // The path's real turn after an offset over what its mean rate gives; null: they are the same.
         private readonly Func<double, double> overMean;
+        // The same share after an offset, for a body whose part of the path turns by itself; null for none.
+        private readonly Dictionary<string, Func<double, double>> ownShares;
         // Up to and from these recorded instants the path turns otherwise.
         private readonly double fromUT = double.NegativeInfinity;
         private readonly double untilUT = double.PositiveInfinity;
@@ -26,16 +28,20 @@ namespace Parsek
         private readonly LoopPathTurn after;
 
         /// <summary>The turn whose rate at a body is <paramref name="shares"/> of the body's own; 1 at a
-        /// body it does not name.</summary>
-        internal LoopPathTurn(Dictionary<string, double> shares, Func<double, double> overMean = null)
+        /// body it does not name. <paramref name="ownShares"/>: the bodies whose part of the path is turned by
+        /// itself, to a station there, and the share after an offset.</summary>
+        internal LoopPathTurn(
+            Dictionary<string, double> shares, Func<double, double> overMean = null,
+            Dictionary<string, Func<double, double>> ownShares = null)
         {
+            this.ownShares = ownShares != null && ownShares.Count > 0 ? ownShares : null;
             this.shares = shares;
             this.overMean = overMean;
             WithoutAfter = this;
         }
 
         private LoopPathTurn(LoopPathTurn at, double fromUT, LoopPathTurn before, double untilUT, LoopPathTurn after)
-            : this(at.shares, at.overMean)
+            : this(at.shares, at.overMean, at.ownShares)
         {
             this.fromUT = fromUT;
             this.before = before;
@@ -93,7 +99,8 @@ namespace Parsek
         /// <summary>How much of the body's own turning the path takes there, on a replay
         /// <paramref name="offsetSeconds"/> behind the live clock. Pure.</summary>
         internal double ShareAt(string bodyName, double offsetSeconds)
-            => shares == null || bodyName == null || !shares.TryGetValue(bodyName, out double share) ? 1.0
+            => ownShares != null && bodyName != null && ownShares.TryGetValue(bodyName, out Func<double, double> own) ? own(offsetSeconds)
+                : shares == null || bodyName == null || !shares.TryGetValue(bodyName, out double share) ? 1.0
                 : overMean == null ? share : share * overMean(offsetSeconds);
 
         /// <summary>The seconds of the body's turning a body-fixed sample is drawn back by, for a
@@ -117,11 +124,14 @@ namespace Parsek
 
         private string Own()
         {
-            if (shares == null || shares.Count == 0)
+            if ((shares == null || shares.Count == 0) && ownShares == null)
                 return "with the ground";
             var parts = new List<string>();
-            foreach (KeyValuePair<string, double> s in shares)
+            foreach (KeyValuePair<string, double> s in shares ?? new Dictionary<string, double>())
                 parts.Add(s.Key + "=" + s.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            if (ownShares != null)
+                foreach (string body in ownShares.Keys)
+                    parts.Add(body + "=station");
             parts.Sort(StringComparer.Ordinal);
             return string.Join(",", parts.ToArray());
         }
