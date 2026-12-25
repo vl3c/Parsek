@@ -197,8 +197,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 2. Planet trips from the real start station and to a real station (`plan-route-catch-up-hop.md`
    section 8, H1 to H5, row R9b). Built 2026-12-24 for the first dock at the other planet and the start
    station, a station round a moon of the launch planet too, and a flight from the ground up to a station, which
-   waits docked there for the window; no lane flown. Left: a docked stay that waits for a moon at the other
-   planet, circling, a dock at a tilted station with a landing after it. For H2: leave the real A at most one A lap before the window; the
+   waits docked there for the window; no lane flown. A docked stay at the other planet waits
+   for the one moon the flight goes on to (lane FFL-39). Left: circling, a dock at a tilted station with a landing after it. For H2: leave the real A at most one A lap before the window; the
    rest of a lap is no longer spent at the edge.
 3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions). To a station round the
    moon the rest is waited out in the low orbit, or flown on a longer or shorter coast (section 11, built 2026-12-24 both ways, stations round the
@@ -239,8 +239,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
     2026-12-23 23:15Z), instead of laps for up to 56 days at Moho. Tilted orbits: see the rules file.
 13. A flight that circled round the other planet before it went on to its moon waits there for the moon
     (owner, 2026-12-24 10:57 and 2026-12-23 20:36). Built 2026-12-24 for the moon alone
-    (`Missions/OrbitWaitArrivalAim.cs`, lane LP-16). Open: the same with a station round that moon or a
-    ground that turns by itself, which needs a second wait at the moon; a tilted orbit keeps arriving later.
+    (`Missions/OrbitWaitArrivalAim.cs`, lane LP-16). The same docked at a station of
+    the planet: built 2026-12-24 (lane FFL-39). Open: with a station round that moon or a ground that turns by itself, which needs a second wait at the moon; a tilted orbit keeps arriving later.
 
 Items 9 and 10 were decided on 2026-12-23 (21:33Z "sounds good", 21:49Z "35-38 look good"), with the two
 cases added to step 6 below: examples 35 to 38 of the simulator, for loops and routes alike.

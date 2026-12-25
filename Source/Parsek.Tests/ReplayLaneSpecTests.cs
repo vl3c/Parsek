@@ -345,6 +345,9 @@ namespace Parsek.Tests
                 }
                 foreach ((string label, double at, long cycle) in Launches)
                 {
+                    foreach (AuditRow d in docks?.Where(d => d.Launch == cycle) ?? Enumerable.Empty<AuditRow>())
+                        o.Append("\n  ").Append(label).Append(" dock +").Append((d.LiveUT - at).ToString("F1", IC)).Append(" recorded ")
+                            .Append(d.Event.UT.ToString("F2", IC));
                     foreach (ReplayLaneModel.Edge e in m.Edges())
                     {
                         SeamCrossingTracker.Crossing c = m.Cross(e, cycle);
@@ -373,11 +376,11 @@ namespace Parsek.Tests
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
                     double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))
-                        o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(' ').Append(GhostPlaybackEngine.FormatRecordingIdShort(m.Committed[i].RecordingId)).Append(" ends +")
+                        o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(' ').Append(m.Committed[i].RecordingId).Append(" ends +")
                             .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC)).Append(" after ")
                             .Append((m.Committed[i].EndUT - m.Committed[i].StartUT).ToString("F1", IC));
                     foreach (int i in m.Unit.MemberIndices.Except(m.ShipRows()).Where(r => !m.Committed[r].IsDebris && m.Committed[r].EndUT > from))
-                        o.Append("\n  ").Append(label).Append(" beside it ").Append(GhostPlaybackEngine.FormatRecordingIdShort(m.Committed[i].RecordingId)).Append(" from +")
+                        o.Append("\n  ").Append(label).Append(" beside it ").Append(m.Committed[i].RecordingId).Append(" from +")
                             .Append((m.LiveAt(cycle, Math.Max(from, m.Committed[i].StartUT) + 0.1) - at).ToString("F1", IC)).Append(" to +")
                             .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC));
                 }

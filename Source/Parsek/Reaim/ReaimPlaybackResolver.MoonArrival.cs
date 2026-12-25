@@ -21,6 +21,11 @@ namespace Parsek.Reaim
         private const double HiddenCornerDeg = 90.0;
         private const string ReasonOutOfReach = "moon-out-of-reach";
 
+        // The station such a window is timed to is in its recorded place, but its moon is not: it waits docked for that
+        // one as every other window does, which a window that reads as not turned would not.
+        private static bool NeedsATurnToWaitDocked(in ReaimMissionPlan plan, double turnDeg)
+            => plan.WaitsDockedForItsMoon && turnDeg == 0.0;
+
         // Only a turn that was asked for is refused; the one a window comes to by itself is not known yet.
         private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, long window, double? psiDeg, out string why)
         {
@@ -105,12 +110,12 @@ namespace Parsek.Reaim
         // The window's own answer leaves the moon out of reach, or turns the way in to where its path does not
         // lead: that would jump at the edge, where another turn can have both. Where the ground turns by itself the
         // window's own turn has the landing place under it only by chance. To a moon of a moon it may also leave a wait:
-        // no one turn has both moons in place at any instant. One that waits in an orbit takes what turn it has: the
-        // wait makes up for it.
+        // no one turn has both moons in place at any instant. One that waits in an orbit, or docked at a station, takes
+        // what turn it has: the wait makes up for it.
         private static bool NeedsAnotherWayToTheMoon(
             in ReaimMissionPlan plan, long window, in LandingAim.Window landing, bool aimed, double turnDeg)
             => plan.LandingHold.GroundTurnsByItself
-                || plan.MoonAim != null && !plan.LandingHold.WaitsInOrbit && (!MeetsItsMoon(plan, window, turnDeg)
+                || plan.MoonAim != null && !plan.LandingHold.WaitsInOrbit && !plan.WaitsDockedForItsMoon && (!MeetsItsMoon(plan, window, turnDeg)
                     || (landing.TurnsTheWayIn && (!aimed || plan.LandingHold.HoldSeconds(window, turnDeg) > 0.0)));
 
         /// <summary>

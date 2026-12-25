@@ -12,6 +12,9 @@ namespace Parsek
         /// the clock is added here and reaches every reader. Pure.
         /// </summary>
         internal static SpanLoopFrame ComputeUnitLoopFrame(in LoopUnit unit, double ut)
+            => WithSecondWait(unit, ut, ComputeUnitLoopFrameWithoutSecondWait(unit, ut));
+
+        private static SpanLoopFrame ComputeUnitLoopFrameWithoutSecondWait(in LoopUnit unit, double ut)
         {
             if (ut == lastFrameUT && SameClock(unit, lastFrameUnit))
                 return lastFrame;
