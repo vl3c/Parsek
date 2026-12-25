@@ -27,6 +27,10 @@ id = "LP-17-ike-station-three-launches"
 # writes, and prints the new stops when they move. The second stop at Duna's edge is 30 s after it and not 180: the path
 # can have a sharp corner there, and the census reads both orbits at the later stop, 1.4 km further apart for every second.
 #
+# WHICH SHIP: each far watch names the ship that docks (`rec`), 36c7688b round Duna and e20bd4f7 round Ike. By `tree` it takes
+# the first live ghost of the mission: a probe at the first dock, and right after a jump the ship of the first dock, whose
+# ghost is still there for a second (run 2026-12-25_1344).
+#
 # THE DOCKS: `ghostRenderTracing` goes on before the far watch starts and off after it stops, because the watch refuses
 # SetSetting. It writes a line a frame for a ship within 500 m of a station and stops at 8000 lines a scene: so the approach
 # runs at 10x, the dwell is 10 s, and the lane loads its own save once half way.
@@ -78,7 +82,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+7420446}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "36c7688b8e5141f7809e2d4dbe9dc094", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7420566}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lp17-depot0" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7420576}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -90,7 +94,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+7440871}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "e20bd4f72c2743118d5508dbc2061140", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7440991}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lp17-dock0" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7441001}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -114,7 +118,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+7172242}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "36c7688b8e5141f7809e2d4dbe9dc094", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+7172362}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lp17-depot1" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+7172372}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -131,7 +135,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+8283976}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "e20bd4f72c2743118d5508dbc2061140", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8284096}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lp17-dock1" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8284106}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -155,7 +159,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6858826}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "36c7688b8e5141f7809e2d4dbe9dc094", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6858946}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lp17-depot2" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6858956}", maxRate = "1" }, expect = "OK", budget = 180 },
@@ -167,7 +171,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+7544210}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", rec = "e20bd4f72c2743118d5508dbc2061140", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+7544330}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "lp17-dock2" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+7544340}", maxRate = "1" }, expect = "OK", budget = 180 },
