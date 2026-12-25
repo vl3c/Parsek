@@ -131,7 +131,7 @@ namespace Parsek.Reaim
                 h = Mix(h, schedule.MoonLaunch.LaunchMoon);
                 h = Mix(h, schedule.MoonLaunch.TurnPeriodSeconds);
                 if (schedule.MoonLaunch.Ground != null)
-                    h = Mix(h, schedule.MoonLaunch.Ground.Planet);
+                    h = Mix(Mix(h, schedule.MoonLaunch.Ground.Planet), schedule.MoonLaunch.Ground.LongDay);
                 LaunchStation station = schedule.MoonLaunch.Station;
                 if (station != null)
                 {

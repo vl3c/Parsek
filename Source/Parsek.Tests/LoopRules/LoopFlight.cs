@@ -29,6 +29,10 @@ namespace Parsek.Tests.LoopRules
         internal string Refusal;
         /// <summary>The live clock the loop is switched on at: the recording's own end.</summary>
         internal double NowUT;
+        /// <summary>How the ground of a body it lands on is timed. The game always builds in
+        /// <see cref="ParsekSettings.LandingBodyAlignmentMode"/>; the rows of the matrices are still read in the builder's
+        /// default (todo LOOP-MATRIX-READS-ANOTHER-LANDING-MODE).</summary>
+        internal TransitedBodyRotationMode Mode = TransitedBodyRotationMode.Tight;
 
         internal static void ResetProduct()
         {
@@ -206,7 +210,7 @@ namespace Parsek.Tests.LoopRules
         {
             World.BuildUT = NowUT;
             KeepToursOf(World);
-            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
+            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
             Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
             if (Refusal == null)
                 Unit = Units.UnitsByOwner.Values.Single();

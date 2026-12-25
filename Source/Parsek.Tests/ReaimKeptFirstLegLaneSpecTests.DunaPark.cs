@@ -66,8 +66,11 @@ namespace Parsek.Tests
                     output.WriteLine("w" + w + " turned " + psi.ToString("F3", IC) + ", Duna is " + off.ToString("F6", IC) + " degrees off that at the descent");
                     Assert.NotEqual(0.0, psi);
                     Assert.InRange(Math.Abs(off), 0.0, 0.006); // 1 s of its day
-                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, unit.LaunchUTForCycle(w) + 1.0, down, out double landed));
-                    Assert.Equal(down - air, landed - live, 3);
+                    // Down to the ground at the recorded pace, read off the clock (the live time above is found to 1 ms).
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double fromAir, out _));
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live + (down - air), out double landed, out _));
+                    Assert.InRange(fromAir - air, 0.0, 1e-3);
+                    Assert.Equal(down - air, landed - fromAir, 3);
                 }
 
                 IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolveForFrame(unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments),
@@ -85,7 +88,7 @@ namespace Parsek.Tests
                     forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
                 Assert.Equal(14, want.Count);
                 foreach (string p in want)
-                    Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p);
+                    Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p + "\n" + string.Join("\n", lines.Where(l => l.Contains("landing place"))));
                 foreach (string p in forbidden)
                     Assert.False(lines.Any(l => Regex.IsMatch(l, p)), "a good run writes " + p);
                 foreach (string b in new[]
