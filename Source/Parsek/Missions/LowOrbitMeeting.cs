@@ -23,6 +23,8 @@ namespace Parsek
             public readonly LadderCircling Wait;
             /// <summary>How late it is at the station it docks with, else at the moon.</summary>
             public readonly double LeftoverSeconds;
+            /// <summary>The same at the station it flies on to, where it meets two.</summary>
+            internal virtual double NextLeftoverSeconds => LeftoverSeconds;
             /// <summary>What it adds and leaves out, in the order it is flown.</summary>
             public readonly PathChange[] Changes;
             /// <summary>How that turns the parts of its path.</summary>

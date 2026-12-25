@@ -166,6 +166,7 @@ forbidden = [
   "(?s)MISSIONMARK label=ffl38-active (?:(?!MISSIONMARK label=ffl38-at-duna1 ).)*?Delivery write: [^\\r\\n]* dest=Forged Station D ",
   "(?s)Delivery write: [^\\r\\n]* dest=Forged Station D .*Delivery write: [^\\r\\n]* dest=Forged Station D ",
   "(?s)Delivery write: [^\\r\\n]* dest=Forged Station K (?:(?!MISSIONMARK label=).)*?Delivery write: [^\\r\\n]* dest=Forged Station K ",
+  "(?s)cycle=cycle-0 cMin=0 last dock reached.*cycle=cycle-0 cMin=[0-9]+ last dock reached",
   "StationApproach\\] station lost mid-cycle",
   "ghostToStation=[0-9]{3,}\\.",
 ]

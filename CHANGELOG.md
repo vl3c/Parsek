@@ -77,7 +77,7 @@ Not released yet.
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
-  fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
+  fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
