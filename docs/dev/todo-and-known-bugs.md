@@ -335,7 +335,7 @@ Tests: `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversNothin
 - A route's run ends at its last dock, so the ship's line ends `Docked` and not `Landed`, and the way in was not aimed at the ground: it waited at the edge (40,900 s at Duna, 1.14 million s at Moho) and entered one sphere off.
 - Fix: `OrbitArrivalTurn.LineEndsOnTargetSurface` takes a line that ends docked there on the ground, or while still coming down onto the port, for a landing. Docked in orbit it stays none.
 - Tests: `LandingTurnTests.Eligibility_ADockWithABase_IsALanding`, the `-base` route rows of `ForgedMatrixTests` at Duna and Moho.
-- Flown: the supply route to a base on Duna's ground (FFL-24), green on its first flight (`2026-12-24_2236`).
+- Flown: the supply route to a base on Duna's ground (FFL-24), green on its first flight (`2026-12-24_2236`); owes a new flight since each window flies its own path (new times, dry run green).
 
 ## ~~LP-8-ICON-JUMP-AFTER-TS-LOAD~~: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631), FIXED 2026-12-24 (1.0.6), LP-8 green `2026-12-24_0754`; map, loops, low]
 

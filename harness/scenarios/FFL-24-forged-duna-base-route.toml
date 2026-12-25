@@ -4,6 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE PAD TO A BASE ON THE GROUND OF DUNA DELIVERS ON TWO WINDOWS RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_2236` PASS on its first flight (747bb0dbe2, 552 s).
+# PINS RE-TIMED 2026-12-25, RE-FLIGHT OWED: each window flies its own path (rule G7, PR 3712), so launches and docks move.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route to another planet leaves at each launch window, Parsek turns the flown
 # arcs onto Duna as it stands on that day, and the ship waits in orbit until the landing site has turned to where it was.
@@ -18,18 +19,18 @@ tier = "operator"
 # THE DRIVE: make and start the route on the pad, warp from the Space Center, read the base's tank after both docks. The
 # base is never loaded: it is made up at the height of the flight, not of Duna's ground, and would fall or be buried.
 #
-# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 24764910.91 and 44421051.46,
-# over Duna's edge 30303213.78 and 49970889.81, docks 30362141.87 and 50029817.90.
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 24872681.61 and 44571755.39,
+# docks 31081036.85 and 51271714.98.
 #
 # WHAT IT PROVES: 1. a dock at a base on another planet makes a route. 2. The route's arc and its landing are aimed (`landing turn
-# ELIGIBLE`, and a dock 58,928 s after Duna's edge both times). 3. 10 LiquidFuel arrive in the unloaded base at each dock, once.
+# ELIGIBLE`, and a dock at the modelled second both times). 3. 10 LiquidFuel arrive in the unloaded base at each dock, once.
 # A RED MEANS: at `create`, the game refuses the base as a stop; at `landing turn` or a FIRED time, the route lost its
 # aim; at the tank, a lost, doubled or part delivery.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: IR-16 flies to a station round Duna; no route of ours ends on another planet's ground.
-#   2 explicit-UT waits only.                  3 dwells: about 40 and 30 game s at 10x round each dock.
-#   4 39,300,000 game s at 100000x from the Space Center (about 400 s wall). 5 no burn, no coast.
+#   2 explicit-UT waits only.                  3 dwells: about 45 and 35 game s at 10x round each dock.
+#   4 40,600,000 game s at 100000x from the Space Center (about 400 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
 #   8 tier operator; measured wall 552 s. 9 flight_efficiency.py owed.
 # =====================================================================================
@@ -57,17 +58,17 @@ steps = [
   { cmd = "RouteCommand", args = { action = "activate", route = "FFL24 Duna Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl24-active" }, expect = "OK" },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
-  # The first run: launch 24764910.91, dock 30362141.87.
-  { cmd = "WarpToUT", args = { ut = "30350000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "30362100", maxRate = "1000" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "30362170", maxRate = "10" }, expect = "OK", budget = 120 },
+  # The first run: launch 24872681.61, dock 31081036.85.
+  { cmd = "WarpToUT", args = { ut = "31068900", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "31080990", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "31081070", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl24-docked1" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
-  # The second: launch 44421051.46, dock 50029817.90.
-  { cmd = "WarpToUT", args = { ut = "50017700", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "50029780", maxRate = "1000" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "50029850", maxRate = "10" }, expect = "OK", budget = 120 },
+  # The second: launch 44571755.39, dock 51271714.98.
+  { cmd = "WarpToUT", args = { ut = "51259600", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "51271670", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "51271750", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl24-docked2" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2", expect = "OK" },
@@ -91,10 +92,10 @@ required = [
   "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL24 Duna Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   "MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\): ",
   "MissionLoopUnit: mission='[^']*' departure turn ELIGIBLE \\(Kerbin->Duna\\)",
-  "(?s)MISSIONMARK label=ffl24-active (?:(?!MISSIONMARK label=ffl24-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=3036214[12](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl24-active (?:(?!MISSIONMARK label=ffl24-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=3108103[67](?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=ffl24-active (?:(?!MISSIONMARK label=ffl24-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Duna Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
   "(?s)MISSIONMARK label=ffl24-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL24 Duna Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ffl24-docked1 (?:(?!MISSIONMARK label=ffl24-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=5002981[78](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl24-docked1 (?:(?!MISSIONMARK label=ffl24-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=5127171[45](?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=ffl24-docked1 (?:(?!MISSIONMARK label=ffl24-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Duna Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=unloaded ",
   "(?s)MISSIONMARK label=ffl24-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL24 Duna Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
 ]
