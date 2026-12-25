@@ -567,6 +567,47 @@ namespace Parsek.Tests
             }
         }
 
+        [Theory]
+        [InlineData(40.0, false)] // a gap that began after another part of the flight
+        [InlineData(10.0, true)]  // the seam right after the orbit: held, and its seed with it
+        public void DropConicLeftBehind_TakesTheOldOrbitAwayInTheSameFrame(double gapStartUT, bool kept)
+        {
+            // catches: the orbit of before a clock jump driving icon and line for the frames its seed stays fresh.
+            const uint pid = 4014u;
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = lines.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            try
+            {
+                var orbit = new RenderSegment(SegmentKind.Loiter, Treatment.StockConic, 0, 10, "Kerbin",
+                    SegmentPayload.ForConic(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 700000 }));
+                GhostRenderIntent prior = GhostRenderDirector.Decide(
+                    GhostSample.InSegment(orbit, 0, 5), default(GhostRenderIntent), "X");
+                ShadowRenderDriver.StampIntent(pid, 70, prior, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                GhostSample gap = GhostSample.Gap(gapStartUT + 1.0, gapStartUT);
+                GhostRenderIntent now = GhostRenderDirector.Decide(gap, prior, "X");
+                ShadowRenderDriver.DropConicLeftBehind(pid, "rec-jump", in gap, in prior, in now);
+
+                Assert.Equal(kept, ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 71, out _, out _));
+                Assert.Equal(!kept, lines.Exists(l => l.Contains("[MapRender]") && l.Contains("Held orbit left behind: pid=4014")
+                    && l.Contains("orbitEndUT=10.0 gapStartUT=40.0 seedDropped=True")));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        [Fact]
+        public void RunFrame_DropsTheConicLeftBehind_SourceGate()
+        {
+            string normalized = CollapseWhitespace(StripLineComments(ReadShadowRenderDriverSource()));
+            Assert.Contains("priorIntentByPid[pid] = intent; DropConicLeftBehind(pid, traj.RecordingId, in sample, in prior, in intent);",
+                normalized);
+        }
+
         [Fact]
         public void StampIntent_KeepsTheLoopUnitOnlyWhileTheGhostIsInOne()
         {

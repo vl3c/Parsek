@@ -44,6 +44,8 @@ Not released yet.
   your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
 - **A ship's orbit line on the map is back at once when a replayed burn ends,** no longer up to half
   a second later. (MAP-LINE-DARK-AFTER-A-BURN)
+- **After a time jump over a burn, a ghost coasting down to land is on its new orbit on the map,**
+  no longer on the one from before the burn. (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays

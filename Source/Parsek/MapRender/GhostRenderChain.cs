@@ -25,6 +25,8 @@ namespace Parsek.MapRender
         internal double WindowEndUT { get; }
         /// <summary>Solver declined re-aim for this window → assembled from the recorded trajectory as-is (design §6.9).</summary>
         internal bool IsFaithfulFallback { get; }
+        /// <summary>The coasts kept out of <see cref="Segments"/> because their orbit dips under the ground (FIX #27).</summary>
+        internal IReadOnlyList<(double startUT, double endUT)> LeftOutCoasts { get; }
 
         internal GhostRenderChain(
             string recordingId,
@@ -33,7 +35,8 @@ namespace Parsek.MapRender
             IReadOnlyList<RenderSegment> segments,
             double windowStartUT,
             double windowEndUT,
-            bool isFaithfulFallback = false)
+            bool isFaithfulFallback = false,
+            IReadOnlyList<(double startUT, double endUT)> leftOutCoasts = null)
         {
             RecordingId = recordingId;
             CommittedIndex = committedIndex;
@@ -42,6 +45,7 @@ namespace Parsek.MapRender
             WindowStartUT = windowStartUT;
             WindowEndUT = windowEndUT;
             IsFaithfulFallback = isFaithfulFallback;
+            LeftOutCoasts = leftOutCoasts ?? System.Array.Empty<(double startUT, double endUT)>();
         }
 
         internal int SegmentCount => Segments.Count;
@@ -92,6 +96,27 @@ namespace Parsek.MapRender
                 return Coverage.InSegment;
             }
             return Coverage.InInteriorGap;
+        }
+
+        /// <summary>Where the gap holding <paramref name="ut"/> begins: the end of the last segment before it,
+        /// or the window's start when no segment comes first. NaN on a coast that was left out: the ship is on an
+        /// orbit of its own there, whatever was drawn up to it.</summary>
+        internal double GapStartUT(double ut)
+        {
+            if (IsOnLeftOutCoast(LeftOutCoasts, ut))
+                return double.NaN;
+            for (int i = Segments.Count - 1; i >= 0; i--)
+                if (Segments[i].StartUT <= ut)
+                    return Segments[i].EndUT;
+            return WindowStartUT;
+        }
+
+        internal static bool IsOnLeftOutCoast(IReadOnlyList<(double startUT, double endUT)> coasts, double ut)
+        {
+            for (int i = 0; i < coasts.Count; i++)
+                if (ut >= coasts[i].startUT && ut <= coasts[i].endUT)
+                    return true;
+            return false;
         }
     }
 }

@@ -1359,6 +1359,17 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
+## ~~MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP~~: after a time jump over a burn, a ghost coasting into the ground is drawn on its orbit of before the jump, line and icon [FILED and FIXED 2026-12-25 from lane LCO-2 `2026-12-25_1230`; map, every ghost, medium; re-flight of LCO-2 owed]
+
+LCO-2 (Dres low capture and landing) went red on one `line-blink`. The dark frame itself is harmless: the map looks at Kerbin and the line there has faded out. It showed a real fault. The lane jumps the clock over the capture and the deorbit burn into the coast down to the landing burn, and for the whole 60 s of that coast the map ghost was driven on the way in to Dres (sma -5978 km, ecc 25.8) instead of its own orbit (809 km, 0.854). A coast whose orbit dips under the ground is in no segment of the map chain (FIX #27), so it is a gap, and `GhostRenderDirector` held in a gap whatever was drawn in the frame before it.
+
+- Who sees it: any ghost, looped or not, after `Warp to...` and the fast forward buttons (they jump the clock), and at a time warp so fast that the burn passes between two frames (about 1000x and up, worked out and not flown). At low warp the burn is drawn first, as a flown path, and holding that is right. The rule is from June 2026, so 1.0.5 has it too.
+- The same without a jump: a coast into the ground that follows another orbit with no burn between them, such as a steep return from a moon, kept the orbit up to the moon's edge. Found by the test below on `kerbin-soden-orbit`.
+
+Fix: a gap holds an orbit only when that orbit runs up to the gap, and never on a coast the chain leaves out; the old seed is dropped in the same frame, and the orbit applied to the map vessel is drawn, as after a scene load (`GhostSample.GapStartUT`, `GhostRenderChain.LeftOutCoasts`, `ShadowRenderDriver.DropConicLeftBehind`; contract in `design-map-ts-render-architecture.md`, "What a gap in the chain holds"). `MarkerMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` tries every orbit of a flight before every gap of it, over all 522 situation rows: 337 failed before, none now.
+
+---
+
 ## ~~MAP-LINE-DARK-AFTER-A-BURN~~: a ghost's orbit line and icon come back up to half a second after every burn [FILED and FIXED 2026-12-25 from lane FFL-41 `2026-12-25_0028`, PR 3734 (1.0.6); map, every ghost, low]
 
 FFL-41 went red on three `line-blink`, one at each 20 s burn between two orbits. Over a burn the ghost stands on its flown points and has no applied orbit, so its orbit line is out by design and the flown path is drawn. The reseed on the crossing frame (LOOP-MAP-LINE-DARK-AT-JOIN) reads applied orbits only, so at the end of a burn it never asked: the next orbit was applied by the half-second timer, and until then neither line showed. For every ghost, at any warp, in flight and in the Tracking Station (a quarter of a second there).

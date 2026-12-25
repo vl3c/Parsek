@@ -32,18 +32,32 @@ namespace Parsek.MapRender
                         driveUT: sample.DriveUT,
                         frameBodyName: sample.FrameBodyName,
                         payload: sample.Segment.Payload,
-                        label: label);
+                        label: label,
+                        segmentEndUT: sample.Segment.EndUT);
 
                 case Coverage.InInteriorGap:
-                    // Hold the last intent: no blink, no retire, no icon jump. The held surface stays
-                    // put until coverage resumes; an interior gap is a brief, off-camera flexible-SOI
-                    // seam by construction (design §3.3 / §6.4). With nothing drawn yet, stay hidden.
-                    return priorIntent.Visible ? priorIntent : GhostRenderIntent.Hidden(label);
+                    // Hold the last intent: no blink, no retire, no icon jump. With nothing drawn yet,
+                    // stay hidden.
+                    return priorIntent.Visible && !IsConicTheShipHasLeft(sample, priorIntent)
+                        ? priorIntent
+                        : GhostRenderIntent.Hidden(label);
 
                 default: // OutsideWindow → pre-launch / past end / inter-cycle tail → render nothing
                     return GhostRenderIntent.Hidden(label);
             }
         }
+
+        /// <summary>
+        /// PURE: is the held conic another one than the orbit the ship is on in the gap? A gap is no brief
+        /// seam only: a coast whose orbit dips under the ground is in no segment, for hours (FIX #27), and the
+        /// clock can come into it past the part flown before it, by a jump or a frame of fast warp, or straight
+        /// from the orbit before it at a sphere of influence. That conic is not the ship's any more, so nothing is held
+        /// and the orbit applied to the map vessel is drawn, as after a scene load. A held traced leg draws no orbit and stays. The segment before a gap at the start
+        /// of a recording is the last one of the recording before, whose end is a sample away at most.
+        /// </summary>
+        private static bool IsConicTheShipHasLeft(GhostSample gap, GhostRenderIntent held)
+            => held.Treatment == Treatment.StockConic
+                && !(System.Math.Abs(held.SegmentEndUT - gap.GapStartUT) <= ProximityRateSelector.MidInterval);
 
         /// <summary>
         /// Phase 3 (migration plan §5): the typed-spine entry point. Samples a <see cref="PhaseChain"/>

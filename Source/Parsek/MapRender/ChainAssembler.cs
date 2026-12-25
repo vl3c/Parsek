@@ -88,12 +88,17 @@ namespace Parsek.MapRender
                 GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(orbitSegs, surface, sections);
 
             // (1) Conic segments: above-surface orbit segments clamped to the window → StockConic.
+            var leftOutCoasts = new List<(double startUT, double endUT)>();
             int shortCheckpointBridges = 0;
             for (int i = 0; i < orbitSegs.Count; i++)
             {
                 OrbitSegment seg = orbitSegs[i];
                 if (seg.endUT <= seg.startUT) continue;
-                if (GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(seg, surface)) continue; // -> traced (FIX #27; a predicted orbit-owned tail conic stays StockConic)
+                if (GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(seg, surface))
+                {
+                    leftOutCoasts.Add((seg.startUT, seg.endUT));
+                    continue; // -> traced (FIX #27; a predicted orbit-owned tail conic stays StockConic)
+                }
                 if (ShortCheckpointBridge.IsBridgeSegment(seg, sections))
                 {
                     shortCheckpointBridges++;
@@ -140,7 +145,8 @@ namespace Parsek.MapRender
                     : string.Empty));
 
             return new GhostRenderChain(
-                traj.RecordingId, committedIndex, instanceKey, withSeams, windowStartUT, windowEndUT, faithfulFallback);
+                traj.RecordingId, committedIndex, instanceKey, withSeams, windowStartUT, windowEndUT, faithfulFallback,
+                leftOutCoasts);
         }
 
         private static void AppendTracedRuns(

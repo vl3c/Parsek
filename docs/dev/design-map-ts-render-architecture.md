@@ -1859,6 +1859,16 @@ inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerT
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
 step 5. The bullets above name the two old resolvers as they were on 2026-11-21.
 
+**What a gap in the chain holds (2026-12-25, todo MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP).** A gap keeps the
+intent of the frame before it, so a seam between two parts never blinks. A held conic must be the orbit the ship is
+on, though, and a gap can last for hours: a coast whose orbit dips under the ground is in no segment of the chain
+(FIX #27, `GhostRenderChain.LeftOutCoasts`). `GhostSample.GapStartUT` says where the gap began, and
+`GhostRenderDirector.Decide` holds a conic only when its segment ends there, within one sample
+(`ProximityRateSelector.MidInterval`), and never on a left-out coast. Otherwise nothing is held and the orbit applied to
+the map vessel is drawn, as after a scene load; `ShadowRenderDriver.DropConicLeftBehind` drops the old seed in the
+same frame. A held traced leg draws no stock orbit and stays. `MarkerMatrixTests` puts every gap of every
+situation row after every orbit of its flight.
+
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle
 evaluates an orbit tail at its loop UT, so the inertial tail sits where it was in space while
 the planet has turned under it by the replay offset. A predicted path that ends on the ground

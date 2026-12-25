@@ -39,7 +39,7 @@ namespace Parsek.Tests
         public void Gap_WithVisiblePrior_HoldsPrior()
         {
             var prior = GhostRenderDirector.Decide(GhostSample.InSegment(ConicSeg(0, 10), 0, 9), default(GhostRenderIntent), "X");
-            var held = GhostRenderDirector.Decide(GhostSample.Gap(driveUT: 11), prior, "X");
+            var held = GhostRenderDirector.Decide(GhostSample.Gap(driveUT: 11, gapStartUT: 10), prior, "X");
             Assert.True(held.Visible);                       // not blinked off
             Assert.Equal(prior.Treatment, held.Treatment);    // same surface held
             Assert.Equal(prior.DriveUT, held.DriveUT);        // frozen at last drawn point (no jump)
@@ -48,7 +48,7 @@ namespace Parsek.Tests
         [Fact]
         public void Gap_WithNoPrior_IsHidden()
         {
-            var intent = GhostRenderDirector.Decide(GhostSample.Gap(driveUT: 11), default(GhostRenderIntent), "X");
+            var intent = GhostRenderDirector.Decide(GhostSample.Gap(driveUT: 11, gapStartUT: 10), default(GhostRenderIntent), "X");
             Assert.False(intent.Visible);
         }
 
@@ -70,6 +70,67 @@ namespace Parsek.Tests
             Assert.Equal(Treatment.StockConic, a.Treatment);
             Assert.Equal(Treatment.TracedPath, b.Treatment);
             Assert.NotEqual(a.Treatment, b.Treatment);
+        }
+
+        private static GhostRenderIntent GapAfter(RenderSegment drawn, double gapStartUT)
+        {
+            var prior = GhostRenderDirector.Decide(GhostSample.InSegment(drawn, 0, drawn.EndUT), default(GhostRenderIntent), "X");
+            return GhostRenderDirector.Decide(GhostSample.Gap(gapStartUT + 1.0, gapStartUT), prior, "X");
+        }
+
+        // catches: a clock jump over the burn before a coast into the ground (lane LCO-2) kept the orbit of before it.
+        [Fact]
+        public void Gap_ReachedPastTheOrbitDrawnLast_HoldsNoOrbit()
+        {
+            Assert.False(GapAfter(ConicSeg(0, 10), gapStartUT: 40).Visible);
+            Assert.False(GapAfter(ConicSeg(50, 60), gapStartUT: 40).Visible); // rewound or the next launch
+        }
+
+        // catches: a blink at the seam between two recordings of one ship, a sample apart.
+        [Fact]
+        public void Gap_ASampleAfterTheOrbitDrawnLast_HoldsIt()
+        {
+            Assert.True(GapAfter(ConicSeg(0, 10), gapStartUT: 10.4).Visible);
+        }
+
+        // A traced leg draws no stock orbit, so a held one shows none the ship has left.
+        [Fact]
+        public void Gap_AfterATracedLeg_HoldsItWhereverItEnds()
+        {
+            Assert.True(GapAfter(TracedSeg(0, 10), gapStartUT: 10).Visible);
+            Assert.True(GapAfter(TracedSeg(0, 10), gapStartUT: 40).Visible);
+        }
+
+        // catches: a steep return from a moon drawn on the way out of the moon's sphere until it reaches the air.
+        [Fact]
+        public void ACoastIntoTheGround_RightAfterAnotherOrbit_HoldsNoOrbit()
+        {
+            OrbitSegment Orbit(double s, double e, double sma, double ecc) => new OrbitSegment
+                { startUT = s, endUT = e, bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = ecc };
+            var traj = new MockTrajectory
+            {
+                RecordingId = "rec-coast",
+                OrbitSegments = new System.Collections.Generic.List<OrbitSegment>
+                    { Orbit(0, 100, 800000, 0), Orbit(100, 900, 800000, 0.5) },
+            };
+            Display.GhostTrajectoryPolylineRenderer.BodySurfaceProvider kerbin =
+                (string b, out Display.GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+                {
+                    info = new Display.GhostTrajectoryPolylineRenderer.BodySurfaceInfo { radius = 600000 };
+                    return b == "Kerbin";
+                };
+            PhaseChain chain = PhaseFactory.BuildPhaseChain(traj, 0, 0, 0, 1000, surface: kerbin);
+            var units = GhostPlaybackLogic.LoopUnitSet.Empty;
+            GhostRenderIntent before = GhostRenderDirector.Decide(chain, 50, units, default(GhostRenderIntent), "X");
+            Assert.True(before.Visible);
+
+            Assert.Equal(Coverage.InInteriorGap, ChainSampler.Sample(chain, 100.5, units).Coverage);
+            Assert.False(GhostRenderDirector.Decide(chain, 100.5, units, before, "X").Visible);
+            Assert.False(GhostRenderDirector.Decide(chain, 800, units, before, "X").Visible);
+
+            // The chain without types answers the same.
+            GhostRenderChain geometry = ChainAssembler.Build(traj, 0, 0, 0, 1000, surface: kerbin);
+            Assert.False(GhostRenderDirector.Decide(ChainSampler.Sample(geometry, 100.5, units), before, "X").Visible);
         }
 
         // ---- Review N16: the headless twin of WarpThroughInteriorGapSpineInGameTest's warp sequence ----

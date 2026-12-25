@@ -307,6 +307,24 @@ namespace Parsek.MapRender
             return !seedByPid.ContainsKey(pid);
         }
 
+        /// <summary>
+        /// When the Director stops holding the last conic inside a gap
+        /// (<see cref="GhostRenderDirector.Decide(GhostSample, GhostRenderIntent, string)"/>), drops its seed too:
+        /// it would stay fresh for <see cref="SeedFreshnessFrames"/> more frames, and the drive and the line are to
+        /// read the orbit applied to the map vessel from this frame on.
+        /// </summary>
+        internal static void DropConicLeftBehind(
+            uint pid, string recordingId, in GhostSample sample, in GhostRenderIntent prior, in GhostRenderIntent intent)
+        {
+            if (sample.Coverage != Coverage.InInteriorGap || intent.Visible || !prior.Visible)
+                return;
+            bool dropped = seedByPid.Remove(pid);
+            seedLoopUnitByPid.Remove(pid);
+            ParsekLog.Verbose("MapRender", string.Format(CultureInfo.InvariantCulture,
+                "Held orbit left behind: pid={0} rec={1} driveUT={2:F1} body={3} orbitEndUT={4:F1} gapStartUT={5:F1} seedDropped={6}",
+                pid, recordingId ?? "?", sample.DriveUT, prior.FrameBodyName ?? "?", prior.SegmentEndUT, sample.GapStartUT, dropped));
+        }
+
         // Above the noise of a shift worked out anew each frame, below any step an icon shows.
         private const double SeedClockMovedSeconds = 0.01;
 
@@ -541,6 +559,7 @@ namespace Parsek.MapRender
                         pid, traj.RecordingId, idx, currentUT, in prior, in intent,
                         sample.Coverage, sample.SegmentIndex, spineDroveTypedChain: phaseChain != null);
                     priorIntentByPid[pid] = intent;
+                    DropConicLeftBehind(pid, traj.RecordingId, in sample, in prior, in intent);
 
                     // C1 RETIRE-NOT-HELD raise (design §6.4 / §10.7): a member whose sample resolved
                     // OUTSIDE its window (it should RETIRE this frame) yet was kept VISIBLE because the
