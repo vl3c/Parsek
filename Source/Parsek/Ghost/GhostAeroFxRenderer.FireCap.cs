@@ -20,6 +20,7 @@ namespace Parsek
             public int visibleMeshes;
             public bool inReach;
             public GhostAeroSheathDecision decision;
+            public float fireflyStrength;
         }
 
         private readonly List<OfferEval> evals = new List<OfferEval>();
@@ -43,7 +44,7 @@ namespace Parsek
         /// rank distance. Returns the candidate count.
         /// </summary>
         private int EvaluateOffers(Vector3 cameraPos, float reach, bool mapView, bool thermalDebug,
-            int detailLevel, bool ready, int frame)
+            int detailLevel, bool ready, int frame, bool useFirefly)
         {
             evals.Clear();
             int candidates = 0;
@@ -55,7 +56,16 @@ namespace Parsek
                     evals.Add(default);
                     continue;
                 }
-                int visibleMeshes = TryGhostBounds(o.info, fxLayerMask, out Bounds bounds);
+                float fireflyStrength = 0f;
+                float fx = o.fx;
+                Bounds bounds;
+                int visibleMeshes;
+                if (useFirefly)
+                {
+                    visibleMeshes = EvaluateFirefly(o, TimeWarp.deltaTime, out fireflyStrength, out bounds);
+                    fx = fireflyStrength >= GhostFireflyFx.MinVisibleStrength ? 1f : 0f;
+                }
+                else visibleMeshes = TryGhostBounds(o.info, fxLayerMask, out bounds);
                 bool haveBounds = visibleMeshes > 0;
                 Vector3 center = haveBounds ? bounds.center : o.root.position;
                 float radius = haveBounds ? bounds.extents.magnitude : Mathf.Max(1f, o.info.vesselLength * 0.5f);
@@ -63,12 +73,12 @@ namespace Parsek
                 // Only last frame's winners: a ghost that stopped burning for a while starts over.
                 bool drewLastFrame = o.info.fullFireFrame == lastSelectionFrame && lastSelectionFrame == frame - 1;
                 bool inReach = GhostAeroFx.WithinReach(distance, radius, GhostAeroFx.ReachFor(reach, drewLastFrame));
-                GhostAeroSheathDecision decision = GhostAeroFx.DecideSheath(o.fx, mapView, thermalDebug,
+                GhostAeroSheathDecision decision = GhostAeroFx.DecideSheath(fx, mapView, thermalDebug,
                     detailLevel, ready, inReach, visibleMeshes, o.isolated);
                 evals.Add(new OfferEval
                 {
                     valid = true, bounds = bounds, distance = distance, visibleMeshes = visibleMeshes,
-                    inReach = inReach, decision = decision,
+                    inReach = inReach, decision = decision, fireflyStrength = fireflyStrength,
                 });
                 if (decision != GhostAeroSheathDecision.Draw) continue;
                 if (candidates == candidateOffer.Length)

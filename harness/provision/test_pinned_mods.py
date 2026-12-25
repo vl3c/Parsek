@@ -327,6 +327,17 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
                           "modded-b9aero.toml"}, holders)
 
+    def test_the_firefly_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest (todo FIREFLY-ON-GHOSTS).
+        want = {
+            "firefly": ("1.0.6", "27dfac2da215f9f2a83571720e71eed6857c5af445d57a99fe9fd52a8943360b", ["Firefly"]),
+            "fireflyapi": ("1.0.0.0", "e58136ad0d22c7c4427b35061151ec367ea429592e798b4b8dff56a52b5fe2b0", ["FireflyAPI"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+
     def test_the_procedural_part_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
         want = {

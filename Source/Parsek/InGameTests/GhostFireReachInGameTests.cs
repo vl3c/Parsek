@@ -37,7 +37,7 @@ namespace Parsek.InGameTests
             this.runner = runner;
         }
 
-        private sealed class Burner
+        internal sealed class Burner
         {
             public GameObject Root;
             public ReentryFxInfo Info;
@@ -90,7 +90,7 @@ namespace Parsek.InGameTests
                 int most = 0;
                 foreach (int n in GhostFireReachTiming.BurningCounts) most = Math.Max(most, n);
                 for (int g = 0; g < most; g++)
-                    burners.Add(BuildBurner(vessel, g, altitude));
+                    burners.Add(BuildBurner(runner, vessel, g, altitude));
                 ParsekLog.Info(Tag, string.Format(IC,
                     "Fire reach rig: body={0} speed={1:F0}m/s altitude={2:F0}m meshesPerGhost={3} " +
                     "shippedReach={4:F0}m oldReach={5:F0}m screen={6}x{7} quality={8}",
@@ -188,7 +188,7 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Holds the ghosts side by side above the horizon at one distance, flying across the view.</summary>
-        private static void Pose(List<Burner> burners, int count, float distance, float speed)
+        internal static void Pose(List<Burner> burners, int count, float distance, float speed)
         {
             Transform cam = FlightCamera.fetch.mainCamera.transform;
             Vector3 velocity = cam.right * speed;
@@ -203,14 +203,14 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static void Burn(GhostPlaybackEngine engine, List<Burner> burners, int count)
+        internal static void Burn(GhostPlaybackEngine engine, List<Burner> burners, int count)
         {
             for (int g = 0; g < count; g++)
                 engine.UpdateReentryFx(recIdx: burners[g].Index, burners[g].State,
                     vesselName: burners[g].Name, warpRate: 1f);
         }
 
-        private Burner BuildBurner(Vessel vessel, int slot, float altitude)
+        internal static Burner BuildBurner(InGameTestRunner runner, Vessel vessel, int slot, float altitude)
         {
             string name = "FireReach" + slot.ToString(IC);
             var root = new GameObject("ParsekTestGhost_" + (FirstGhostIndex + slot).ToString(IC));
@@ -259,7 +259,7 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>The surface speed that saturates stock's scalar at a quarter of the atmosphere's depth.</summary>
-        private static float FindFullFireSpeed(CelestialBody body, out float altitude)
+        internal static float FindFullFireSpeed(CelestialBody body, out float altitude)
         {
             altitude = (float)(body.atmosphereDepth * 0.25);
             double pressure = body.GetPressure(altitude);

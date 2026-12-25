@@ -720,7 +720,7 @@ Done:
 
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
   replayed engines draw the Waterfall plume itself), ReStock and
-  ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+  ReStock+, Firefly reentry flames (from 1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing.
