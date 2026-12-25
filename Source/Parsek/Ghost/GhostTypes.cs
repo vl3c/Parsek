@@ -404,6 +404,9 @@ namespace Parsek
         // GhostPlaybackLogic.ClampDeployableClipSeconds. Unreadable clip -> the 3 s default, which
         // still animates rather than snapping.
         public float clipLengthSeconds = 3f;
+        /// <summary>The clip's length on the way back, for a module that folds at another speed; NaN
+        /// when it is <see cref="clipLengthSeconds"/>.</summary>
+        public float retractClipSeconds = float.NaN;
         /// <summary>The second clip of a module that deploys two (null for one), and the part of the
         /// motion each takes.</summary>
         public string secondClip;
@@ -633,6 +636,9 @@ namespace Parsek
         CopyPosition = 3,
         /// <summary>Bluedog's ModuleAdvancedLookAtConstraint: rotation = LookRotation(target - mover, target.up).</summary>
         LookAtTargetUp = 4,
+        /// <summary>KSPWheelConstraints LOOKLOCK: the mover turns about one of its own axes until its
+        /// main axis points at the target.</summary>
+        LookLocked = 5,
     }
 
     /// <summary>
@@ -655,6 +661,10 @@ namespace Parsek
         public Transform upReference;
         /// <summary>The target hangs under a mover that a later constraint of the list turns, so one pass aims at a stale point.</summary>
         public bool aimsAtLaterMover;
+        /// <summary>LookLocked only: the axis the mover turns about (0 = X, 1 = Y, 2 = Z), and the angle
+        /// from the axis the library measures to the mover's main one.</summary>
+        public int lockedAxis;
+        public float lockedOffsetDegrees;
     }
 
     /// <summary>
@@ -813,6 +823,8 @@ namespace Parsek
         public List<ModPoseGhostInfo> modPoses;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
+        /// <summary>The parts whose wheels are KSPWheel's (Kerbal Foundries).</summary>
+        public KspWheelGhostSet kspWheels;
 
         internal bool IsEmpty =>
             (gimbals == null || gimbals.Count == 0)
@@ -822,7 +834,8 @@ namespace Parsek
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
-            && (attachedMeshes == null || attachedMeshes.Count == 0);
+            && (attachedMeshes == null || attachedMeshes.Count == 0)
+            && (kspWheels == null || kspWheels.parts.Count == 0);
     }
 
     /// <summary>One transform's pose at one sampled phase of a looping animation clip.</summary>
@@ -876,7 +889,8 @@ namespace Parsek
         /// non-converter one (ModuleResourceScanner, ModuleGPS, ModuleOrbitalSurveyor) reports
         /// active as soon as the deploy enables it; <c>alwaysActive</c> does the same. Driven by
         /// the DeployableExtended / Retracted events and the snapshot's isDeployed instead of the
-        /// converter edges (the M4435 orbital scanner's 'miniscanner' / ReStock 'Spin').
+        /// converter edges (the M4435 orbital scanner's 'miniscanner' / ReStock 'Spin'), and only
+        /// from the end of the deploy motion on, as stock waits for its deploy clip to stop.
         /// </summary>
         public bool followsDeploy;
         /// <summary>True while the part's converter is running and the loop should advance.</summary>

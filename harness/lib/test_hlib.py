@@ -22666,6 +22666,57 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                 self.assertEqual(1 if states else 0, len(counts), required)
 
 
+class PartParityUsiLanesShapeTests(unittest.TestCase):
+    """PP-66 to PP-69 (todo USI-FOUNDRIES-PARTS): one lane per kind of sweep over the parts of the
+    USI packs, Karbonite and Kerbal Foundries on modded-usi, report-only."""
+
+    MODS = "UmbraSpaceIndustries,KerbalFoundries"
+    # Lane -> (label, selection, reset arguments beside label and op, run steps, counts line).
+    LANES = {
+        "PP-66-part-parity-usi-stowed.toml": ("pp66", {"skins": "all"}, {}, 2, None),
+        "PP-67-part-parity-usi-states.toml": ("pp67", {"states": "all"}, {}, 2,
+                                              "state cases: states=all contexts=none install=61 (a=1)"),
+        "PP-68-part-parity-usi-motion.toml": ("pp68", {"motion": "all"}, {"motion": "all"}, 2,
+                                              "motion cases: motion=all contexts=none install=61 (a=1)"),
+        "PP-69-part-parity-usi-fx.toml": ("pp69", {"fx": "all"}, {}, 3,
+                                          "fx cases: fx=all contexts=none install=61 (a=1)"),
+    }
+
+    def test_each_lane_sweeps_both_mod_folders_in_resumable_steps(self):
+        for name, (label, selection, reset, runs, counts) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-usi", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                steps = spec["driver"]["steps"]
+                sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
+                self.assertEqual(runs, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    args = dict(step["args"])
+                    self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                    self.assertEqual(dict(selection, source=self.MODS, label=label, op="run",
+                                          controls="true"), args)
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                        sum(int(s.get("budget", 0) or 0) for s in steps))
+                required = spec["expectations"]["logContracts"]["required"]
+                line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                        "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                        "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
+                self.assertEqual(0, sum(bool(re.search(p, line.replace("crashed=0", "crashed=1")))
+                                        for p in required))
+                if counts is not None:
+                    self.assertEqual(1, sum(bool(re.search(p, "[Parsek][INFO][PartParity] " + counts))
+                                            for p in required))
+                batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
+                self.assertEqual(["UsiParts"] if label == "pp67" else [], batch)
+                self.assertEqual((2 if counts is None else 3) + len(batch), len(required))
+
+
 class FireflyLanesShapeTests(unittest.TestCase):
     """PP-73 to PP-76 (todo FIREFLY-ON-GHOSTS): the four lanes that need Firefly, on the one
     install that has it."""

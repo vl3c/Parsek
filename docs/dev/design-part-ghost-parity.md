@@ -1255,7 +1255,10 @@ The thirteenth family, `mod-deploy` (2026-12-24, todo NERTEA-PARTS-2), covers th
 modules: every Deploy row of `ModPartModuleTable` that names its button in `pressEvent`. The state is
 `deployed`, the press that KSPEvent with electric charge authored, the done signal the row's own state
 reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the events come from
-`ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. Neither
+`ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. A row
+whose button sits on another module names both (`pressModules`), one that folds without a clip names
+the state text that ends its motion (`pressDoneValue`), and one that a lone part starts deployed names
+the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears. Neither
 committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
@@ -1363,8 +1366,8 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
   which made the two thrust reversers cases).
 - `no-pose` and `no-control` of `module-pose`: D.13.
 - `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`, or a
-  `mod-deploy` module that names no clip.
-- `no-press`: a mod's deploying module whose table row names no `pressEvent` yet; the in-game cells of
+  `mod-deploy` module that names no clip and no `pressDoneValue`.
+- `no-press`: a mod's deploying module whose table row names no `pressEvent` yet, or whose button's module the part lacks; the in-game cells of
   its mod check it instead.
 - `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
   the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
