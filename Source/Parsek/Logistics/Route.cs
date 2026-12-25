@@ -756,8 +756,8 @@ namespace Parsek.Logistics
         /// mission): the loaded clock for a route whose loop position came from a save, so a run under way
         /// there is finished on the clock it was started with. NaN once the route runs today's clock
         /// (<c>RouteOrchestrator.SettleHandOver</c>, every restart of the loop). Never saved: the save's
-        /// cursor clock (<see cref="BackingCadenceSeconds"/>, absent in a save of an earlier release or in
-        /// the middle of a hand-over) says which clock its cursors count.
+        /// cursor clock (<see cref="BackingCadenceSeconds"/>) and <see cref="RunsTodaysTiming"/>, both absent
+        /// in a save of an earlier release or in the middle of a hand-over, say which clock its cursors count.
         /// </summary>
         internal double TrueWindowsFromUT = double.NaN;
 
@@ -776,6 +776,29 @@ namespace Parsek.Logistics
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
             && !double.IsNaN(BackingPhaseAnchorUT);
 
+        /// <summary>
+        /// What a tick last read the cursors of a route on a launch list against: the launch that was up
+        /// (-1 before the first), its UT (<see cref="CountedLaunchUT"/>) and the tick's own
+        /// (<see cref="CountedUntilUT"/>). The cursors are places in that list, and a list with more launches
+        /// or fewer (a station whose orbit changed) has the same launch at another place
+        /// (<c>RouteOrchestrator.MoveCursorsOntoChangedSchedule</c>). Unset on every other clock and after a
+        /// cursor reset. Sparse in the codec (additive keys).
+        /// </summary>
+        public long CountedLaunch = -1;
+
+        /// <summary>The UT of <see cref="CountedLaunch"/>; NaN before the first launch.</summary>
+        public double CountedLaunchUT = double.NaN;
+
+        /// <summary>The newest launch whose first dock had passed at that tick, -1 for none.</summary>
+        public long CountedDock = -1;
+
+        /// <summary>The UT of the tick that noted <see cref="CountedLaunch"/>.</summary>
+        public double CountedUntilUT = double.NaN;
+
+        /// <summary>True when the cursors count a known launch list.</summary>
+        internal bool HasCountedLaunch =>
+            !double.IsNaN(CountedUntilUT) && (CountedLaunch < 0 || !double.IsNaN(CountedLaunchUT));
+
         /// <summary>True once a scheduled tick looked for cursors parked at the old launch cap
         /// (<c>RouteOrchestrator.ReleaseCursorsParkedAtOldLaunchCap</c>). Never saved: only a save
         /// can bring a parked cursor in, so a load starts it false and
@@ -789,6 +812,10 @@ namespace Parsek.Logistics
             BackingCadenceSeconds = double.NaN;
             BackingPhaseAnchorUT = double.NaN;
             BackingLaunches = null;
+            CountedLaunch = -1;
+            CountedLaunchUT = double.NaN;
+            CountedDock = -1;
+            CountedUntilUT = double.NaN;
         }
 
         /// <summary>
@@ -864,6 +891,25 @@ namespace Parsek.Logistics
 
         /// <summary>True when the cursors count a launch chain, or wait for its first launch.</summary>
         internal bool CountsLaunchChain => HasLadderBase || HasLadderNext;
+
+        /// <summary>
+        /// True once the route settled on today's launch timing: a restart of its loop, a finished hand-over, or a
+        /// tick that read its cursors on today's launches. Saved (sparse, additive), because the clock stamp does
+        /// not say it for a route on a launch list, which has none: without it every load would take the route for
+        /// one of 1.0.5 and finish its run on a clock it never flew.
+        /// </summary>
+        public bool RunsTodaysTiming;
+
+        /// <summary>True when the save itself says that the cursors count today's launches: 1.0.5 wrote neither the
+        /// flag nor a counted launch, and a run finished on its earlier clock writes neither.</summary>
+        internal bool CountsTodaysLaunches => RunsTodaysTiming || CountsLaunchChain || HasCountedLaunch;
+
+        /// <summary>Puts the route on today's launch timing for good: no earlier run is left to finish.</summary>
+        internal void SettleOnTodaysTiming()
+        {
+            TrueWindowsFromUT = double.NaN;
+            RunsTodaysTiming = true;
+        }
 
         /// <summary>True when the route counted a launch chain until its cursors were reset, as a rewind does
         /// before it reads what the save's cursors count. Not saved.</summary>

@@ -9,6 +9,7 @@ using Parsek.InGameTests;
 using Parsek.Logistics;
 using Parsek.TestCommands;
 using Xunit;
+using Parsek.Tests.LoopRules;
 using F = Parsek.Tests.RouteDestinationLockTests;
 using W = Parsek.Tests.RouteWarpLaneFixtureTests;
 
@@ -39,15 +40,24 @@ namespace Parsek.Tests
         /// <summary>With <c>ghostRenderTracing</c> on: the ghosts near the loaded vessel at an instant, a line each.</summary>
         internal Func<double, IEnumerable<string>> Near;
 
-        /// <summary>The docks between two instants that the player sees from the station: what
-        /// <c>GhostPlaybackEngine.LogStationDockReached</c> writes of each.</summary>
+        /// <summary>With the same setting: the flight ghost census at the end of a step.</summary>
+        internal Func<double, string> Census;
+
+        /// <summary>The docks between two instants that the player sees from the station: the <see cref="DockLine"/> of each.</summary>
         internal Func<double, double, IEnumerable<string>> Docked;
 
         /// <summary>What the scenes draw of the routes, for a lane that reads it.</summary>
         internal RouteShipsLaneScene Drawn;
 
+        /// <summary>What the flight scene does with the route's launches on a frame: it says when the first one leaves
+        /// (<c>MissionLoopUnitBuilder.ResolveLiveUnits</c>).</summary>
+        internal Action<double> Frame;
+
         /// <summary>The vessel the player is in, 0 for none.</summary>
         internal uint Loaded => loaded;
+
+        /// <summary>The world of a flight made from one save, whose stations SetVesselOrbit moves.</summary>
+        internal LoopWorld World;
 
         /// <summary>The flight a lane makes its route of when its save is no committed fixture.</summary>
         internal RecordingTree Source;
@@ -123,7 +133,9 @@ namespace Parsek.Tests
         }
 
         // A line of the running game: every fixed piece of it must stand in the file that writes it.
-        private void Typed(string source, string tag, string line, params string[] pieces)
+        private void Typed(string source, string tag, string line, params string[] pieces) => log.Add(TypedLine(source, tag, line, pieces));
+
+        private static string TypedLine(string source, string tag, string line, params string[] pieces)
         {
             string text = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", source));
             foreach (string p in pieces)
@@ -131,8 +143,16 @@ namespace Parsek.Tests
                 Assert.Contains(p, text);
                 Assert.Contains(Regex.Replace(p, @"\{[^}]*\}.*$", ""), line);
             }
-            log.Add("[Parsek][INFO][" + tag + "] " + line);
+            return "[Parsek][INFO][" + tag + "] " + line;
         }
+
+        /// <summary>What <c>GhostPlaybackEngine.LogStationDockReached</c> writes of a dock the player sees from the station.</summary>
+        internal static string DockLine(LoopRules.AuditRow dock, in GhostPlaybackLogic.LoopUnit unit)
+            => TypedLine("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", "dock reached: member=#" + dock.Event.Member.ToString(IC)
+                + " \"ship\" cycle=" + dock.Launch.ToString(IC) + " mode=" + unit.StationApproachOf(dock.Event.Member).Mode + " origin=window-end dockUT="
+                + dock.Event.UT.ToString("F2", IC) + " positionUT=0 ghostToStation=" + (dock.MissMeters + dock.Event.StationDistance).ToString("F2", IC)
+                + "m recorded=" + dock.Event.StationDistance.ToString("F2", IC) + "m ",
+                "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
 
         private void OnCargoMoved(uint pid, string resource, double amount, double before)
         {
@@ -166,21 +186,14 @@ namespace Parsek.Tests
             for (double at = Now; tracing && Near != null && at < ut; at += 2.0)
                 foreach (string line in Near(at))
                     log.Add("[Parsek][VERBOSE][GhostNearVessel] " + line);
+            if (Frame != null)
+                for (double at = Now; at < ut; at += Math.Max(0.5, (ut - Now) / 200.0))
+                    Frame(at);
+            if (tracing && Census != null)
+                log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] " + Census(ut));
             foreach (string line in Docked?.Invoke(Now, ut) ?? Enumerable.Empty<string>())
-                Typed("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", line,
-                    "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
+                log.Add(line);
             Now = ut;
-            Drawn?.Look(Now, scene);
-        }
-
-        // The clock is set and the next tick finds everything the jump passed.
-        private void JumpTo(double ut)
-        {
-            Assert.True(ut > Now, "a jump back: " + ut.ToString("R", IC) + " from " + Now.ToString("R", IC));
-            ParsekLog.ResetRateLimitsForTesting(); // the stop before a jump lasts longer than any of them
-            RouteOrchestrator.NoteTimeJump("epoch-shift", Now, ut);
-            Now = ut;
-            RouteOrchestrator.Tick(Now, Env);
             Drawn?.Look(Now, scene);
         }
 
@@ -196,6 +209,25 @@ namespace Parsek.Tests
                     + " ghost vessel(s), fixed 0 orbit renderer(s), ", "ParsekTrackingStation initialized: created ", " ghost vessel(s), ");
             Typed("TestCommands/ParsekTestCommandAddon.cs", "TestCommands", "loadgame complete scene=" + (into == null ? "FLIGHT" : "TRACKSTATION")
                 + " save=s game-loaded=true expected=" + scene, "loadgame complete scene=", " game-loaded=true expected=");
+        }
+
+        // TimeJumpManager.ExecuteJump: the clock is set, the route tick is told, and the next one flies what the skipped time
+        // owes. A loaded ship in orbit keeps its place meanwhile and its orbit is told anew, so a station jumped beside
+        // is no longer where its route meets it; every other ship flies on.
+        private void Jump(string ut)
+        {
+            double target = TestCommandTimeJump.ResolveTargetUt(Now, ut, null, out string error);
+            Assert.True(error == null && TestCommandTimeJump.IsForwardJump(Now, target), "a jump refused: " + ut + " from " + Now.ToString("R", IC) + " " + error);
+            Assert.False(loaded != 0u && RouteStore.CommittedRoutes.Any(r => Env.Pid(r.Origin) == loaded || r.Stops.Any(x => Env.Pid(x.Endpoint) == loaded)),
+                "a jump beside a station of the route moves it on its orbit: " + ut);
+            ParsekLog.ResetRateLimitsForTesting(); // the stop before a jump lasts longer than any of them
+            RouteOrchestrator.NoteTimeJump("epoch-shift", Now, target);
+            Now = target;
+            RouteOrchestrator.Tick(Now, Env);
+            Frame?.Invoke(Now);
+            Drawn?.Look(Now, scene);
+            Typed("TestCommands/ParsekTestCommandAddon.TimeJumpKscAction.cs", "TestCommands", "timejump complete reachedUT=" + Now.ToString("R", IC),
+                "timejump complete reachedUT=");
         }
 
         private void Relocated(double clock)
@@ -271,7 +303,7 @@ namespace Parsek.Tests
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
                         break;
                     case "TimeJump":
-                        JumpTo(double.Parse(Arg("ut"), IC));
+                        Jump(Arg("ut"));
                         break;
                     case "SetVesselOrbit":
                         MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));
@@ -320,13 +352,17 @@ namespace Parsek.Tests
         private void MoveStation(uint pid, string op, string dDeg)
         {
             Assert.Equal("phase", op);
-            StationLiveOrbit o = f.Source.Live[pid];
+            StationLiveOrbit o = World != null ? ((IStationGeometrySource)World.Bodies).ReadStationOrbit(pid, null) : f.Source.Live[pid];
             double degrees = double.Parse(dDeg, IC), a = o.Elements.semiMajorAxis,
                 ahead = TestCommandSetVesselOrbit.PhaseAheadSeconds(degrees, 2.0 * Math.PI * Math.Sqrt(a * a * a / o.BodyGravParameter));
-            RouteStationLadderFixtureTests.ShiftStationPhase(f, pid, ahead);
-            // The body's radius is stock Kerbin's, as every fixture test here has it.
+            if (World != null)
+                World.PutStationAhead(pid, ahead);
+            else
+                RouteStationLadderFixtureTests.ShiftStationPhase(f, pid, ahead);
+            string body = World != null ? World.StationBody(pid) : "Kerbin";
             var e = new TestCommandSetVesselOrbit.OrbitElements { SemiMajorAxis = a, Eccentricity = o.Elements.eccentricity, Inclination = o.Elements.inclination };
-            Info(TestCommandSetVesselOrbit.FormatAppliedLine(op, pid, Names[pid], "Kerbin", Now, false, true, 0.0, 0.0, e, e, 600000.0, 1.0,
+            Info(TestCommandSetVesselOrbit.FormatAppliedLine(op, pid, Names[pid], body, Now, false, true, 0.0, 0.0, e, e,
+                World != null ? World[body].Radius : 600000.0, 1.0,
                 "new", degrees, ahead));
         }
 

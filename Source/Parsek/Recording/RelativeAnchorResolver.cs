@@ -355,6 +355,20 @@ namespace Parsek
             liveBoundAnchorRecIds.Add(recordingId);
         }
 
+        /// <summary>True when a ghost bound <paramref name="recordingId"/> to its live vessel in this frame.</summary>
+        internal static bool IsLiveBoundThisFrame(string recordingId)
+            => !string.IsNullOrEmpty(recordingId) && liveBoundAnchorRecIds.Contains(recordingId)
+                && liveBoundAnchorFrame == ResolveLiveBindFrame();
+
+        /// <summary>Takes this frame's bind of <paramref name="recordingId"/> back: the ghost that asked is not drawn
+        /// beside the live vessel after all, so the recorded one is no double of it. Only for a caller that saw
+        /// <see cref="IsLiveBoundThisFrame"/> false before it asked, or another ghost's bind is lost.</summary>
+        internal static void TakeBackLiveBind(string recordingId)
+        {
+            if (IsLiveBoundThisFrame(recordingId))
+                liveBoundAnchorRecIds.Remove(recordingId);
+        }
+
         /// <summary>
         /// True when <paramref name="recordingId"/> was resolved as a LIVE docking
         /// anchor (Step-1 source=live bind) during the current or immediately

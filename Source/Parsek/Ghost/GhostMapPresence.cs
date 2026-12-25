@@ -614,6 +614,12 @@ namespace Parsek
             return ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift) ? shift : 0.0;
         }
 
+        /// <summary>The clock the vessel's last conic was put on, NaN for a vessel that has none now. One that was
+        /// Placed since lost its clock (<see cref="MarkGhostVesselPlaced"/>) but can still have that conic's seed, as
+        /// when circling ends and the next orbit is applied in the same frame. Pure.</summary>
+        internal static double StoredEpochShift(uint vesselPid)
+            => ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift) ? shift : double.NaN;
+
         /// <summary>
         /// Per-pid: the epoch a loop-shifted ghost's orbit was given with the shift already in it
         /// (recorded epoch + shift). Such an orbit is read at the live clock; a drive that read it at
@@ -679,6 +685,27 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// For a map vessel whose orbit and clock change together: drops the Director's seed of the last frame
+        /// (<see cref="Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock"/>) and puts
+        /// <paramref name="applied"/> on the live clock in its place, so the drive that follows places the icon as
+        /// the Director's own drive does from the next frame on. Without a seed that drive reads the recorded epoch
+        /// at loop time, and stock's <c>Orbit.UpdateFromUT</c> turns the place by <c>Planetarium.ZupAtT</c> of the
+        /// time it is given while the body's frame rotates: the icon stands off its orbit by the body's turn over
+        /// the whole shift. True when a seed was dropped; nothing changes otherwise, and the live clock is not read.
+        /// <paramref name="shiftBefore"/> is the vessel's <see cref="StoredEpochShift"/>.
+        /// </summary>
+        internal static bool ReplaceSeedOfAnotherClock(
+            uint vesselPid, int frame, Orbit orbit, OrbitSegment applied, CelestialBody body,
+            double shiftBefore, double shiftNow, Func<double> liveUT)
+        {
+            if (!Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock(
+                    vesselPid, frame, applied, shiftBefore, shiftNow))
+                return false;
+            SeedOrbitOnLiveClock(vesselPid, orbit, applied, body, shiftNow, liveUT(), "clock-moved");
+            return true;
+        }
+
         // The loop units of the scene's latest map lifecycle pass, the ones the epoch shifts above
         // were resolved with: a conic seed reads its member's phasing knob from them
         // (ResolveMapConicTurnBack), the per-tick drive included, which has no units of its own.
@@ -689,6 +716,22 @@ namespace Parsek
         internal static void NoteMapLoopUnits(GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
             mapLoopUnits = loopUnits;
+        }
+
+        /// <summary>
+        /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
+        /// ones (a window of a re-aimed loop turns its launch orbits), read from the units the scene seeds its conics
+        /// with. <paramref name="leg"/> is the one that covers recorded time <paramref name="recordedUT"/>, null for none.
+        /// </summary>
+        internal static bool TryGetOwnLegOfTheLaunch(
+            int index, Recording rec, double liveUT, double recordedUT, out OrbitSegment? leg)
+        {
+            leg = null;
+            List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(index, rec, liveUT, mapLoopUnits);
+            if (drawn == null || ReferenceEquals(drawn, rec.OrbitSegments))
+                return false;
+            leg = TrajectoryMath.FindOrbitSegment(drawn, recordedUT);
+            return true;
         }
 
         /// <summary>The exact UT a ghost's OrbitDriver was propagated at by the icon-drive Prefix,
@@ -859,6 +902,39 @@ namespace Parsek
         // Loop-shifted ghosts whose applied end was crossed and whose head has not been inside a
         // conic since.
         private static readonly HashSet<uint> loopShiftedEdgeSpentPids = new HashSet<uint>();
+
+        /// <summary>
+        /// True when a live map ghost that stands on its flown points (a burn), and so has no applied conic,
+        /// reached the start of its next one between <paramref name="previousUT"/> and
+        /// <paramref name="currentUT"/>. <see cref="AnyGhostHeadCrossedAppliedSegmentEdge"/> reads applied bounds
+        /// and cannot see that: the orbit line stayed out until the timed reseed, up to half a second after every
+        /// burn (todo MAP-LINE-DARK-AFTER-A-BURN). An edge too, so it asks once.
+        /// </summary>
+        internal static bool AnyGhostHeadReachedItsNextConic(double previousUT, double currentUT)
+        {
+            foreach (var kvp in nextConicStartUTByPid)
+                if (previousUT < kvp.Value && currentUT >= kvp.Value && !ghostOrbitBounds.ContainsKey(kvp.Key))
+                    return true;
+            return false;
+        }
+
+        /// <summary>Notes when a ghost put on its state vectors at the replay time <paramref name="ut"/> reaches its
+        /// next conic, on the live clock.</summary>
+        internal static void NoteNextConicStart(
+            uint pid, List<OrbitSegment> segments, double ut, double loopEpochShiftSeconds)
+        {
+            double next = double.PositiveInfinity;
+            if (segments != null)
+                foreach (OrbitSegment segment in segments)
+                    if (segment.startUT > ut && segment.startUT < next)
+                        next = segment.startUT;
+            if (double.IsPositiveInfinity(next))
+                nextConicStartUTByPid.Remove(pid);
+            else
+                nextConicStartUTByPid[pid] = next + loopEpochShiftSeconds;
+        }
+
+        private static readonly Dictionary<uint, double> nextConicStartUTByPid = new Dictionary<uint, double>();
 
         /// <summary>
         /// O(1) check used by all guard code throughout the codebase.
@@ -1388,12 +1464,30 @@ namespace Parsek
             double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
+                ReplayOffsetSeconds = loopEpochShiftSeconds,
                 PathTurn = pathTurn,
                 ConicsTurnFromUT = conicsTurnFromUT,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
                 PathWait = GhostPlaybackLogic.UnitPathWait(index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
             };
+        }
+
+        /// <summary>
+        /// The recorded leg <paramref name="leg"/> of committed recording <paramref name="index"/> with the bounds of
+        /// the piece of it that the launch in the air flies at <paramref name="recordedUT"/>: a launch aimed again on the
+        /// way leaves only the rest of a coast as recorded. The leg itself for every other launch, and where the launch
+        /// flies another orbit.
+        /// </summary>
+        internal static OrbitSegment PieceOfLegFlownAt(int index, Recording rec, OrbitSegment leg, double recordedUT)
+        {
+            OrbitSegment? flown = AimedOrbitAt(index, rec, recordedUT, CurrentUTNow(), mapLoopUnits);
+            if (flown.HasValue && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(flown.Value, leg))
+            {
+                leg.startUT = flown.Value.startUT;
+                leg.endUT = flown.Value.endUT;
+            }
+            return leg;
         }
 
         /// <summary>
@@ -1653,6 +1747,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Clear();
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
+            nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
@@ -1967,6 +2062,7 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Clear();
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
+            nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             ghostIconDrivePropagation.Clear();

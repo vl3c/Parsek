@@ -419,8 +419,10 @@ namespace Parsek
             if (src == FarWatchFollowSource.Trajectory)
                 NotePredictedTailFollow(index, rec, playbackUT);
             // Past the followed recording's end nothing is authored: the drone holds where it
-            // last followed the ghost, as the near watch's camera stays on the ended ghost.
+            // last followed the ghost, as the near watch's camera stays on the ended ghost. A ship held
+            // docked is on the live station all the time, and its last sample may lie before its dock.
             if (src == FarWatchFollowSource.Trajectory
+                && host.WatchedGhostStateForFarWatch(index)?.dockedHold == null
                 && FarWatchGapDecisions.IsPastRecordingEnd(playbackUT, rec.StartUT, FollowEndUT(rec)))
             {
                 HoldPastRecordingEnd(index, rec, playbackUT);

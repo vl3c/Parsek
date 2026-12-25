@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.MapRender;
 using Parsek.Reaim;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -48,12 +49,12 @@ namespace Parsek.Tests
 
         private sealed class Geometry : SeamCrossingTracker.IGeometry
         {
-            private readonly StockReaimBodies stock;
-            internal Geometry(StockReaimBodies stock) { this.stock = stock; }
+            private readonly Func<string, CelestialBody> stock;
+            internal Geometry(Func<string, CelestialBody> stock) { this.stock = stock; }
 
             internal Vector3d Place(OrbitSegment s, double readUT, double liveUT)
             {
-                CelestialBody body = stock[s.bodyName];
+                CelestialBody body = stock(s.bodyName);
                 Vector3d p = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                     s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(readUT);
                 return s.bodyName == "Sun" ? p : p + body.orbit.getRelativePositionAtUT(liveUT);
@@ -67,7 +68,7 @@ namespace Parsek.Tests
             }
 
             public double SoiRadius(string bodyName)
-                => bodyName == "Sun" ? double.PositiveInfinity : stock[bodyName].sphereOfInfluence;
+                => bodyName == "Sun" ? double.PositiveInfinity : stock(bodyName).sphereOfInfluence;
             public double PhaseLockAllowance(string bodyName, double shift) => 0.0;
             public bool TryNextRecording(string recId, out string nextRecId, out IReadOnlyList<OrbitSegment> legs)
             { nextRecId = null; legs = null; return false; }
@@ -78,16 +79,16 @@ namespace Parsek.Tests
             internal string Name;
             internal GhostPlaybackLogic.LoopUnit Unit;
             internal Recording Transfer;
-            internal StockReaimBodies Stock;
+            internal Func<string, CelestialBody> Stock;
             // Instead of the clock's own time during the wait: the control, a ship that stands short of the leg.
             internal double? HeldAt;
 
             internal ReaimMissionPlan Plan => Unit.ReaimPlan.Value;
             internal double Arrival => Unit.ArrivalHoldAtUT;
-            internal CelestialBody Planet => Stock[Plan.TargetBody];
+            internal CelestialBody Planet => Stock(Plan.TargetBody);
 
             // Live time of the SOI entry of window w: the sphere exit and everything after it, up to here, are on the baseline.
-            internal double Entry(long w) => Unit.PhaseAnchorUT + w * Unit.CadenceSeconds
+            internal double Entry(long w) => (Unit.MoonLaunch != null ? Unit.LaunchUTForCycle(w) : Unit.PhaseAnchorUT + w * Unit.CadenceSeconds)
                 + GhostPlaybackLogic.CompressSpanUT(Arrival, Unit.LoiterCuts) - Unit.SpanStartUT;
 
             // The wait itself, from the unit's own numbers.
@@ -96,7 +97,7 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.ResolveSpanLoopHoldsAndSlack(Unit.SpanEndUT - Unit.SpanStartUT, Unit.CadenceSeconds, w,
                     Unit.PhaseAnchorUT, Unit.SpanStartUT, Unit.LoiterCuts, Unit.ArrivalHoldSeconds, Unit.ArrivalHoldAtUT,
                     Unit.ArrivalAlignPeriodSeconds, Unit.ArrivalJointSecondaryPeriodSeconds, Unit.ArrivalJointSecondaryToleranceSeconds,
-                    Unit.ArrivalJointMaxWholeHoldPeriods, out _, out double hold, Unit.ArrivalTurnSource);
+                    Unit.ArrivalJointMaxWholeHoldPeriods, out _, out double hold, Unit.ArrivalTurnSource, Unit.MoonLaunch);
                 return hold;
             }
 
@@ -172,8 +173,17 @@ namespace Parsek.Tests
         {
             Reset();
             ParsekLog.SuppressLogging = true;
-            return new Wait { Name = fixture, Stock = stock,
+            return new Wait { Name = fixture, Stock = n => stock[n],
                 Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t, edit), Transfer = t };
+        }
+
+        // The loop as the game flies it: every window its own path.
+        private static Wait LoadLane(LoopWorld world, string fixture, double anchor)
+        {
+            Reset();
+            ParsekLog.SuppressLogging = true;
+            return new Wait { Name = fixture, Stock = n => world[n],
+                Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t, bodies: world.Bodies), Transfer = t };
         }
 
         // Every committed re-aimed unit with an arrival wait (the interbody route's needs its station alive), and
@@ -206,7 +216,7 @@ namespace Parsek.Tests
                     if (MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0, bodies,
                             TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit)
                         && unit.IsReaim && unit.ArrivalHoldSeconds > 0.0)
-                        yield return new Wait { Name = fixture, Unit = unit, Transfer = committed[unit.TransferMemberIndex], Stock = stock };
+                        yield return new Wait { Name = fixture, Unit = unit, Transfer = committed[unit.TransferMemberIndex], Stock = n => stock[n] };
                 }
             }
             foreach (string fixture in new[] { "eve-orbit-recorded", "eeloo-orbit-recorded", "duna-direct-recorded",
@@ -221,7 +231,7 @@ namespace Parsek.Tests
                         lowerOrbitRevs: ending == DescentTriggerDirectPathHazardTests.Ending.Landing ? 1 : 0);
                     if (s.U.Unit.ArrivalHoldSeconds > 0.0)
                         yield return new Wait { Name = fixture + "+" + ending, Unit = s.U.Unit,
-                            Transfer = s.U.Committed[s.U.TransferMemberIndex], Stock = stock };
+                            Transfer = s.U.Committed[s.U.TransferMemberIndex], Stock = n => stock[n] };
                 }
         }
 
@@ -396,10 +406,16 @@ namespace Parsek.Tests
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(specName);
             Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
-            using (var stock = new StockReaimBodies(230.0))
+            using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
             {
-                Wait x = Load(stock, fixture, anchor);
-                double entry = x.Entry(0), leaves = entry + x.Seconds(0);
+                Wait x = LoadLane(world, fixture, anchor);
+                Assert.NotNull(x.Unit.PathClock);
+                double Live(double loopUT)
+                {
+                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(x.Unit, x.Unit.ReaimSchedule.Value.DepartureUTForWindow(0) + 1.0, loopUT, out double live));
+                    return live;
+                }
+                double entry = Live(x.Stand(0)), leaves = Live(x.Arrival);
                 string target = x.Plan.TargetBody;
                 bool Mine(string p) => p.Contains("from=Sun to=" + target + " verdict=");
                 string required = Assert.Single(DepartureTurnLaneSyncTests.Patterns(spec, "required"), Mine);
@@ -434,7 +450,7 @@ namespace Parsek.Tests
                 }
                 List<string> said = x.Fly(frames);
                 output.WriteLine(specName + " entry=" + entry.ToString("F1", IC) + " leaves=" + leaves.ToString("F1", IC)
-                    + " window 1 " + x.Entry(1).ToString("F1", IC) + " " + (x.Entry(1) + x.Seconds(1)).ToString("F1", IC) + "\n  " + string.Join("\n  ", said));
+                    + "\n  " + string.Join("\n  ", said));
                 Assert.Single(said, l => Regex.IsMatch(l, required));
                 Assert.DoesNotContain(said, l => Regex.IsMatch(l, forbidden));
                 x.HeldAt = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(x.Arrival) - 1);

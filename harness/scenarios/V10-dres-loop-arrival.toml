@@ -1,5 +1,23 @@
 schema = 1
 id = "V10-dres-loop-arrival"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
+# transfer window leaves some days before or after its even step and flies a little shorter or longer
+# than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
+# way, so it no longer waits short of the edge of Kerbin's sphere. The loop is switched
+# on after the even step of a window (UT 19,883,839.52) but before that window's own launch, so launch 0
+# takes that window. It is at UT 20,974,670.10 (was 31,217,119.9), leaves Kerbin's sphere at
+# 21,029,332.25 (was 31,276,742.83), flies 624,010 s shorter and is at Dres at 32,291,224.22 (was
+# 43,162,644.65). The stops of leg (b) look where the wait used to be: the ship must be on Kerbin's leg
+# and cross at D0 clean. Every stop on launch 0 stands at the same moment of the flight as
+# before. The centre solve of this window leans 4.1261 degrees, inside the 5.5 bound, so its tilt
+# line reads `state=noop reason=in-plane`. The lane's headline, a plane out of reach that is RETAINED,
+# is read on launch 1 (leaves the sphere at 43,191,403.94, at Dres at 57,454,486.13, leans 50.4610):
+# one more jump, to the middle of its way, step (f).
+# A TRAP FOR WHOEVER READS THE LOG: the build first counts from the next even step (31,276,742.83) and
+# drops that loop for the sooner one, and its lines are written too, up to `the window before the first is
+# still open` (`window 0 turn=-143.025deg ... D0=32413363.6`). They are of a loop that never flies.
+# UTs, run ids and readings named below are the even clock's and are history.
 # =====================================================================================
 # V10: THE DRES PROGRAM'S FINAL MEASUREMENT. V9's workflow with a driver that actually
 # TIME-JUMPS INTO the re-aimed transfer, so the per-window synthesizer runs and the
@@ -202,7 +220,7 @@ id = "V10-dres-loop-arrival"
 # ABSORBED V9-dres-player-loop 2026-12-22 (lane review): it stopped after StartLoopPlayback; its classification,
 # schedule and loiter-cut pins are below.
 tier = "operator"
-description = "The Dres program's final measurement, ARMED -- TimeJump into the re-aimed Kerbin->Dres transfer so the per-window synthesizer runs, to read the tilt disposition at Dres's 5 deg inclination, the seam-endpoint census at the arrival, and the cycle-0 re-aimed-transfer-ready line. ITERATION 5: both instrument blockers closed upstream, so iteration 3's escape bracket is restored and the census pair (evaluated=1 outsideSoi=0) is ARMED alongside the synth-geometry claim. Since the departure turn (2026-12-22) it also reads the clean Kerbin SOI crossing at 1x and the mid-course bend; the pre-D0 jumps lie in the turned ship's wait and no line-blink of either kind is expected."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). The Dres program's final measurement, ARMED -- TimeJump into the re-aimed Kerbin->Dres transfer so the per-window synthesizer runs, to read the tilt disposition at Dres's 5 deg inclination (in plane on launch 0, retained out of reach on launch 1), the seam-endpoint census at the arrival, and the cycle-0 re-aimed-transfer-ready line. ITERATION 5: both instrument blockers closed upstream, so iteration 3's escape bracket is restored and the census pair (evaluated=1 outsideSoi=0) is ARMED alongside the synth-geometry claim. Since the departure turn (2026-12-22) it also reads the clean Kerbin SOI crossing at 1x and the mid-course bend; the pre-D0 jumps lie on Kerbin's own leg and no line-blink of either kind is expected."
 instanceProfile = "stock-minimal"
 tags = ["V10", "dres", "loop", "playback", "reaim", "tilt", "flown"]
 
@@ -243,7 +261,7 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "f0c17a694f214fe7a759ea255ef4634a" }, expect = "OK", budget = 300 },
 
   # (a) Cycle-0 just after the relaunch: the Kerbin ascent leg of the replay.
-  { cmd = "TimeJump", args = { ut = "31222200" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "20979750" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
 
@@ -262,28 +280,29 @@ steps = [
   # `line-blink ... sinceFrames=1 body=Sun` -- the proto line toggling because the CLOCK
   # left its window rather than the body changing. That is now recognised as the
   # legitimate window transition it always was. Until 2026-12-22 the two jumps made this lane
-  # the live regression floor for that exemption; since the departure turn they lie in the turned
-  # ship's wait on Kerbin's leg, no longer on the edge of the Sun leg's window, and no toggle happens
-  # (run 2026-12-22_2200 printed no line-blink line). They stay as the check that the wait is quiet.
+  # the live regression floor for that exemption; since the departure turn they lie on
+  # Kerbin's own leg, no longer on the edge of the Sun leg's window, and no toggle happens
+  # (run 2026-12-22_2200 printed no line-blink line). Until 2026-12-24 the ship waited there; now it flies
+  # out to the edge. They stay as the check that its last 15 minutes at Kerbin are quiet.
   # `allowedAnomalies` stays [] -- the detector got sharper, nothing got exempted.
-  { cmd = "TimeJump", args = { ut = "31275842" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21028432" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # Since PR #2017's 25 ms seam polls the two probes after each jump last ~50 ms, and run
   # 2026-10-12_2131 printed no line-blink line at all: the map probe's Tier-B snapshot is
   # rate-limited (0.5 s), so the off state before the window edge may never be sampled.
   # A 1 s 1x hold after each of the two bracketing jumps restores a sampled frame there.
-  { cmd = "WarpToUT", args = { ut = "31275843", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "31276442" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "21028433", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "21029032" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "31276443", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "21029033", maxRate = "1" }, expect = "OK", budget = 120 },
   # Across D0 at 1x, D0 - 60 to D0 + 60 (added 2026-12-22, first flown _2200, clean): the seam-crossing census
   # measures a re-aimed body change only when the ghost was drawn on both sides within 600 s, so the
   # jump over D0 below cannot be the measurement.
-  { cmd = "WarpToUT", args = { ut = "31276683", maxRate = "10" }, expect = "OK", budget = 180 },
-  { cmd = "WarpToUT", args = { ut = "31276803", maxRate = "1" }, expect = "OK", budget = 240 },
-  { cmd = "TimeJump", args = { ut = "31277342" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "21029272", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "21029392", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "TimeJump", args = { ut = "21029932" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
 
@@ -291,7 +310,7 @@ steps = [
   # clock in the middle of the re-aimed heliocentric leg (D0 + tof/2) so
   # ReaimPlaybackResolver resolves it and the per-window synthesizer -- and with it
   # the tilt gate -- actually runs.
-  { cmd = "TimeJump", args = { ut = "37219693" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "26660278" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
 
@@ -306,19 +325,26 @@ steps = [
   # so the re-aimed arc's own seam IS the recorded arrival again: soiEntryUT =
   # 31,276,742.826743945 + 11,885,901.821472509 = 43,162,644.648216456, and the bracket
   # returns to iteration 1's instant, -190 / -60 / +180 off it.
-  { cmd = "TimeJump", args = { ut = "43162455" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32291034" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "43162585" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32291164" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "43162825" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32291404" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
 
   # (e) Parked tail, INSIDE the rendered window (which ends 43,179,214.7 by the
   # identity above). Deliberately not past it -- that is the V8 _0810 line-blink shape.
-  { cmd = "TimeJump", args = { ut = "43179094" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "32307674" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+
+  # (f) Launch 1, the middle of its way to Dres (added 2026-12-24, NOT FLOWN): its centre solve is out of Dres's
+  # plane, which launch 0's no longer is, so the tilt disposition this lane was written for is read here.
+  { cmd = "TimeJump", args = { ut = "50322945" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
   # M-A7 RENDER-COMPOSITION CAPTURE (Phase 3C, Wave A, 2026-08-26). PLACEMENT IS THE
   # ARGUMENT and it is pinned by `test_every_declarer_exports_immediately_before_teardown`:
@@ -395,11 +421,17 @@ required = [
   "seam-join pid=\\d+ recId=[\\w-]+ cycle=[uo]0 body=Sun verdict=clean gap=[0-9]+m tol=1000m",
   # THE MID-COURSE BEND (S8, plan-reaim-transfer-plane.md, owner ruling 2026-12-22). Window 0
   # flies two arcs: the mid-transfer jump and every later one are on the second.
-  # The values of 2026-12-22_2200, with both ends turned (T5: the first arc starts at the turned SOI
-  # exit, 0.04 degrees off the ship's course).
-  "transfer plane: member=[\\w-]+ window=0 legs=two reason=fold-smaller foldUT=34488179\\.7 mid=4\\.07 arrive=4\\.07 depart=0\\.04",
+  # Both ends turn (T5: the first arc starts at the turned SOI exit, 0.05 degrees off the ship's course).
+  # Launch 0 comes to Dres 14.56 degrees off the recorded way in, up or down (3.51 before): one arc would
+  # come in worse, and the leg still ends on Dres's sphere (plan-reaim-transfer-plane.md section 2).
+  "transfer plane: member=[\\w-]+ window=0 legs=two reason=fold-smaller foldUT=21257009\\.[0-9] mid=2\\.35 arrive=14\\.56 depart=0\\.05",
   # Tilt disposition at 5 deg -- the lane's headline.
-  "tilt-correction inc-before=13.1958 bound=5.5000 targetInc=5.0000 incAch=3.6426 inc-after=NaN state=retained reason=unreachable-plane",
+  # RE-PINNED 2026-12-24 by headless prediction, here and below: the last digits are left free until a flight
+  # reads them (the even clock's own pins came out the same way to 1e-7 s and 0.01 m).
+  # Launch 0 is in plane; launch 1's plane is out of reach and is kept.
+  "tilt-correction inc-before=4.1261 bound=5.5000 targetInc=5.0000 incAch=NaN inc-after=4.1261 state=noop reason=in-plane",
+  "tilt-correction inc-before=50.4610 bound=5.5000 targetInc=5.0000 incAch=4.3046 inc-after=NaN state=retained reason=unreachable-plane",
+  "re-aimed transfer ready: departUT=43191403\\.9404",
   # The arrival geometry: the re-aimed conic reaches Dres, to the metre.
   # sma, ecc and the xfer-vs-Dres lines below are the synthesizer's centre-to-centre solve, which still
   # runs first and prints as before, so the departure turn moves none of them (read headless 2026-12-22).
@@ -413,27 +445,31 @@ required = [
   # constrained -- so the hole was narrow -- but it was real, and it is cheap to close.
   # Armed as SEPARATE key=value fragments, so a token inserted between them on this line
   # cannot break the lane.
-  "sma=30673044261.607815",
-  "ecc=0.5893",
+  "sma=26283755206\\.",
+  "ecc=0.4845",
   "xfer-vs-Dres@arrival=0m",
-  "xfer-vs-Dres@soi=32832839m \\(SOI=32832840\\)",
+  # Stock's encounter check answers at the sphere, the sampled one at Dres, 0m; which one does turns on a
+  # millisecond of the departure (V11A). The leg drawn ends on the sphere either way: arriveAnchor=shell.
+  "xfer-vs-Dres@soi=(3283283[0-9]|0)m \\(SOI=32832840\\)",
+  "window=0 re-aimed transfer ready: .* arriveAnchor=shell",
   # THE CENSUS PAIR (armed iteration 5): the renderer's own arrival proof.
   "seam-endpoint summary evaluated=[1-9]\\d* outsideSoi=0",
   # NO `line-blink-suppressed` TOKEN since 2026-12-22_2200 (header): the turned ship has no pre-D0
   # window-exit toggle left to suppress. A real line-blink still reds through `allowedAnomalies = []`.
   # Cycle 0 re-aims to a real Dres encounter with no deviation.
-  "re-aimed transfer ready: departUT=31276742.826743945",
+  "re-aimed transfer ready: departUT=21029332\\.2471",
   "devFromRecorded=0s",
   "encounter=Dres",
   # THE DEPARTURE TURN (todo REAIM-SOI-EDGE-DEPARTURE-JUMP, plan-reaim-departure-restitch.md), armed
-  # 2026-12-22; the values of run _2200. DepartureTurnLaneSyncTests builds the same numbers and holds these
+  # 2026-12-22. DepartureTurnLaneSyncTests builds the same numbers and holds these
   # patterns to the code's own formatters. The window turns its launch side (left = the bend that stays
-  # at the edge, advance = how much earlier the ship lifts off),
-  # the loop starts that much before its anchor (31,222,080.7), and
+  # at the edge) by its launch time: it lifts off at the hour Kerbin's ground stands psiD further round
+  # (2026-12-24; offBest = seconds from the best hour), and
   # the ghost crosses Kerbin's SOI edge without a jump: before the turn the same step reads
   # verdict=jump with a ratio near 1.
-  "departure turn engaged member=[\\w-]+ window=0 psiD=-134\\.038 left=0\\.04 advance=4960\\.8",
-  "startloopplayback initiated: mission=.* relaunchUt=31217119\\.",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=117\\.829 left=0\\.05 ground=Kerbin offBest=3373\\.2",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch Kerbin->Dres TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s cadence=22785806\\.6s",
+  "startloopplayback initiated: mission=.* relaunchUt=20974670\\.",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
   # ABSORBED from V9-dres-player-loop (lane review 2026-12-22):

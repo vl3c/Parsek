@@ -1013,11 +1013,18 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.BackingCadenceSeconds):
                 case nameof(Route.BackingPhaseAnchorUT):
                 case nameof(Route.BackingLaunches):
+                case nameof(Route.CountedLaunch):
+                case nameof(Route.CountedLaunchUT):
+                case nameof(Route.CountedDock):
+                case nameof(Route.CountedUntilUT):
                 case nameof(Route.TrueWindowsFromUT):
                 case nameof(Route.ShipsFromUT):
                 case nameof(Route.OpenRuns):
                 case nameof(Route.DroppedRunIds):
                 case nameof(Route.HasBackingClock):
+                case nameof(Route.HasCountedLaunch):
+                case nameof(Route.RunsTodaysTiming):
+                case nameof(Route.CountsTodaysLaunches):
                 case nameof(Route.LadderBaseCycle):
                 case nameof(Route.LadderBaseUT):
                 case nameof(Route.LadderBaseRung):

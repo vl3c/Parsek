@@ -103,8 +103,15 @@ namespace Parsek.Logistics
 
         private static void SwitchRunning(Route route, double currentUT)
         {
+            // Most routes leave nothing out: the plan the tick's own look at the unit made says so, and
+            // asking for the unit again costs a whole signature per tick.
+            if (route.StayCutPlan != null && route.StayCutPlan.Cuts.Count == 0 && !route.HasCutRun)
+            {
+                StateOf(route).WaitLaunchUT = double.NaN;
+                return;
+            }
             GhostPlaybackLogic.LoopUnit? unitOpt = RouteOrchestrator.ResolveLoopUnit(route, currentUT);
-            if (!unitOpt.HasValue || !TryResolveRunLength(route, currentUT, out double runLength))
+            if (!unitOpt.HasValue || !TryResolveRunLength(route, unitOpt.Value, currentUT, out double runLength))
                 return;
             RouteStaySwitchState state = StateOf(route);
             if (SameRun(route.RunLengthSeconds, runLength))
@@ -197,15 +204,22 @@ namespace Parsek.Logistics
         {
             runLength = double.NaN;
             GhostPlaybackLogic.LoopUnit? current = RouteOrchestrator.ResolveLoopUnit(route, currentUT);
+            return current.HasValue && TryResolveRunLength(route, current.Value, currentUT, out runLength);
+        }
+
+        private static bool TryResolveRunLength(
+            Route route, in GhostPlaybackLogic.LoopUnit current, double currentUT, out double runLength)
+        {
+            runLength = double.NaN;
             RouteStayCutPlan plan = route.StayCutPlan;
-            if (!current.HasValue || plan == null)
+            if (plan == null)
                 return false;
             double cutRun = route.TransitDuration - plan.CutSeconds;
             if (plan.Cuts.Count == 0 || !(cutRun > 0.0))
                 return true;
             if (route.HasCutRun)
             {
-                if (GhostPlaybackLogic.LeavesOutDockedTime(current.Value))
+                if (GhostPlaybackLogic.LeavesOutDockedTime(current))
                     runLength = cutRun;
                 return true;
             }
@@ -214,9 +228,9 @@ namespace Parsek.Logistics
             // A scheduled unit is asked, never built dry: a dry build would announce its launches at
             // the cut spacing under this route's name, and the live build would then find none of
             // the launches it has flown or announced.
-            if (current.Value.Launches.IsListed)
+            if (current.Launches.IsListed)
             {
-                if (ScheduleTakesCuts(route, plan, current.Value, state, key))
+                if (ScheduleTakesCuts(route, plan, current, state, key))
                     runLength = cutRun;
                 return true;
             }

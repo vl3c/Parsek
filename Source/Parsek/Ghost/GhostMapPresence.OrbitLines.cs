@@ -90,8 +90,8 @@ namespace Parsek
                 return unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded) ?? recorded;
             }
             if (GhostPlaybackLogic.TryGetAimedLaunch(
-                    unit, liveCurrentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out long aimedCycle)
-                && moon.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
+                    unit, liveCurrentUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out long aimedCycle)
+                && aim.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
             {
                 windowIndex = aimedCycle;
                 return aimed;
@@ -197,7 +197,7 @@ namespace Parsek
                     out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
                 return null;
             TurnedBodies bodies = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
-                plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
             if (bodies.IsNone)
                 return null;
             targetBodies = bodies;
@@ -291,7 +291,7 @@ namespace Parsek
                     out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
                 return null;
             TurnedBodies bodies = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
-                plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
             if (bodies.IsNone)
                 return null;
             targetBodies = bodies;
@@ -1274,8 +1274,11 @@ namespace Parsek
             if (unit.DrawsEachLaunch)
                 return OrbitListDigest(unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded));
             // Cycles count from 0 again on another schedule, so the launch itself is the key.
-            if (unit.Launches.TryGetAimedLaunch(windowIndex, out _, out double offsetSeconds))
-                return (ulong)System.BitConverter.DoubleToInt64Bits(offsetSeconds) | 1UL;
+            if (GhostPlaybackLogic.TryGetAimedLaunch(
+                    unit, double.NaN, windowIndex, out IAimedLaunch aim, out double offsetSeconds, out _))
+                return (ulong)System.BitConverter.DoubleToInt64Bits(offsetSeconds) * 31UL
+                    ^ (aim.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out _, out List<OrbitSegment> coasts)
+                        ? OrbitListDigest(coasts) : 0UL) | 1UL;
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             return key.Eligible
                 ? key.Digest

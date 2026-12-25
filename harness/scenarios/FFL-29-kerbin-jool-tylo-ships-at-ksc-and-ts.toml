@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-29-kerbin-jool-tylo-ships-at-ksc-and-ts"
 # =====================================================================================
 # THE SHIPS OF A LOOPED FLIGHT TO JOOL THAT LEAVES AT EVERY WINDOW, SEEN FROM THE SPACE CENTER AND THE TRACKING STATION.
-# AUTHORED 2026-12-24, not flown yet.
+# AUTHORED 2026-12-24. First flight 2026-12-25_0112 red on one false alarm of the faithful map check, fixed since; flies again.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a trip from one planet to another (or its moon) sends one ship at every
 # transfer window, also while earlier ships are under way. Design: docs/dev/plans/plan-ships-at-every-window.md.
@@ -34,7 +34,7 @@ id = "FFL-29-kerbin-jool-tylo-ships-at-ksc-and-ts"
 tier = "operator"
 description = "Loops the recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded), which now leaves at every window, and looks at its three ships from the Space Center and the Tracking Station: each lifts off and crosses the edge without a step."
 instanceProfile = "stock-minimal"
-tags = ["FFL-29", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "ksc-scene", "tracking-station", "kerbin", "jool", "map-render", "pending-flight"]
+tags = ["FFL-29", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "ksc-scene", "tracking-station", "kerbin", "jool", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/jool-tylo-recorded"
@@ -57,24 +57,24 @@ steps = [
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s0", expect = "OK", budget = 300 },
   # The recorded ship, Kerbin to Sun: 60 s before the edge, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+40964}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40976}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+41204}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+41216}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39475}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39487}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39715}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39727}", maxRate = "1" }, expect = "OK", budget = 180 },
   # 30 s before ship 1 leaves the pad, to the Space Center. The loads are refused while a recorder runs.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10086803}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10065185}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10086863}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10065245}", maxRate = "1" }, expect = "OK", budget = 180 },
   # The Tracking Station: ship 1 over Kerbin's edge, and a window later ship 2, launched while the scene is open.
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10131866}", maxRate = "1000" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10132106}", maxRate = "5" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20222767}", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20223007}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10104690}", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10104930}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20126949}", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20127189}", maxRate = "5" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

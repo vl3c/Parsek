@@ -2741,7 +2741,7 @@ namespace Parsek
             if (slotTraj != null && unit.DrawsEachLaunch)
                 return unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT, copyCycle))
                     ?.Of(index, Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTraj)) ?? slotTraj;
-            if (slotTraj != null && unit.Launches.AimsItsCoasts)
+            if (slotTraj != null && GhostPlaybackLogic.AimsEachLaunch(unit))
                 return GhostPlaybackLogic.AimedCopyTrajectory(unit, slotTraj, currentUT, copyCycle);
             if (slotTraj == null || !unit.IsReaim)
                 return slotTraj;
@@ -2810,7 +2810,7 @@ namespace Parsek
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
-                int idx = set.TurnedIndices[k];
+                int idx = unit.RowOfPlan(set.TurnedIndices[k]);
                 if (idx < 0 || idx >= trajectories.Count || trajectories[idx] == null)
                     continue;
                 IPlaybackTrajectory inner = trajectories[idx];
@@ -3090,6 +3090,8 @@ namespace Parsek
         internal static Quaternion ResolveAnchorResolverBodyWorldRotation(TrajectoryPoint point)
         {
             CelestialBody body = ParsekFlight.FindBodyForAnchorResolver(point.bodyName);
+            if (body != null && ParsekFlight.PlaybackBodyRotationForTesting != null)
+                return ParsekFlight.PlaybackBodyRotationForTesting(body);
             return body != null && body.bodyTransform != null
                 ? body.bodyTransform.rotation
                 : Quaternion.identity;

@@ -846,6 +846,7 @@ lifecycleDestroyedThisTick = "process: per-tick diagnostic counter, zeroed by Em
 lifecycleUpdatedThisTick = "process: per-tick diagnostic counter, zeroed by EmitLifecycleSummary"
 ghostOrbitLiveClockEpoch = "scene: the epoch a loop-shifted map vessel's orbit was given with the shift in it, read only while the orbit still carries it; dropped with the ghost's epoch shift, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 loopShiftedEdgeSpentPids = "scene: the loop-shifted map vessels whose applied conic end already forced a reseed; dropped with each ghost map vessel, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+nextConicStartUTByPid = "scene: the live time at which a map vessel standing on its flown points reaches its next orbit; dropped with each ghost map vessel, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 placedCarrierGhostPids = "scene: map icons step 8, the map vessels on a Placed carrier orbit; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting"
 placedFinalPoseHoldPids = "scene: map icons step 9, the Placed map vessels held at their final pose for a pending real spawn; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting"
 flightPlacedMapVessels = "scene: map icons step 8, the flight map vessels in Placed mode by committed index; cleared with each ghost map vessel, by ClearFlightMapPresenceState and by ResetForTesting, shifted with the committed list"
@@ -1496,3 +1497,9 @@ reason = "the screen messages that wait for the next settled scene"
 pending = "process: the queue the poster coroutine empties once a scene has settled; a message that belongs to one save checks that itself when it is about to post (SettledSceneNotice.StillWanted)"
 sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers it"
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
+
+[[type]]
+name = "Parsek.Reaim.WindowPaths"
+reason = "the paths of a unit's windows, worked out from the terms they are asked with"
+[type.fields]
+kept = "process: at most 64, found again only by equal terms (orbits, times and room), so a load can never read another save's"

@@ -15,6 +15,7 @@ namespace Parsek
         {
             public Mission Mission;
             public GhostPlaybackLogic.LoopUnit Recorded;
+            public GhostPlaybackLogic.LoopUnit Clock; // Recorded before its stations made it finish a run
             public int Ships;         // the recorded flight's own among them
             public int Stride;        // windows between two launches of the flight
             public int Windows;       // windows between two launches of one ship
@@ -131,6 +132,8 @@ namespace Parsek
                     plans.Add(new ShipPlan
                     {
                         Mission = built[i].Key, Recorded = built[i].Value, Ships = ships, Stride = stride, Windows = windows,
+                        Clock = TripTiming.KnowsItsStations(built[i].Key) ? built[i].Value
+                            : StationLaunchCommitment.OwnClockOf(built[i].Key.Id, built[i].Value),
                     });
             }
             if (plans.Count == 0)
@@ -197,6 +200,17 @@ namespace Parsek
             return new GhostPlaybackLogic.ShipUnits(shipRows, flights);
         }
 
+        /// <summary>The rows the units of a set count by: the committed ones, then those of the further ships.</summary>
+        private static IReadOnlyList<Recording> RowsOf(IReadOnlyList<Recording> committed, GhostPlaybackLogic.ShipUnits ships)
+        {
+            if (ships == null || ships.Rows.Count == 0)
+                return committed;
+            var all = new List<Recording>(committed);
+            for (int i = 0; i < ships.Rows.Count; i++)
+                all.Add(ships.Rows[i]);
+            return all;
+        }
+
         // The rows a further ship needs: the unit's members and what rides on them, by committed index.
         private static void CollectShipRows(
             ShipPlan plan, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> committed,
@@ -236,19 +250,22 @@ namespace Parsek
         {
             unit = default;
             firstLaunch = 0;
-            GhostPlaybackLogic.LoopUnit recorded = plan.Recorded;
+            GhostPlaybackLogic.LoopUnit recorded = plan.Clock;
             double window = recorded.ReaimSchedule.Value.SynodicPeriodSeconds;
+            // Launches are numbered from the first one the recorded flight's unit has left.
+            long gone = (long)Math.Round((plan.Recorded.PhaseAnchorUT - recorded.PhaseAnchorUT) / (plan.Windows * window));
             // Windows from the recorded flight's own first one, always the ship's own place between its launches.
             // While that flight still finishes a run on an earlier clock the ship may leave before it.
             long first = (long)ship * plan.Stride;
-            double late = (ShipsLeaveFrom(plan.Mission, recorded, window) - (recorded.PhaseAnchorUT + first * window))
+            double leaveFromUT = ShipsLeaveFrom(plan.Mission, recorded, window);
+            double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
                 / (plan.Windows * window);
             long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
             if (turns < 0
                 && (recorded.EarlierRun == null || LaunchSettings.For(plan.Mission).ShipsFollowTheFirst))
                 turns = 0;
             first += turns * plan.Windows;
-            firstLaunch = ship + turns * plan.Ships;
+            firstLaunch = ship + (turns - gone) * plan.Ships;
 
             Mission mission = plan.Mission.ForShip(ship);
             List<RecordingTree> shipTrees = TreesOfShip(plan, ship, trees, rows, indexById);
@@ -259,28 +276,64 @@ namespace Parsek
 
             // Half a window before the one wanted, then once more by as many windows as it came out off:
             // the build keeps a day or a moon orbit of room before its first launch.
-            double notBeforeUT = recorded.PhaseAnchorUT + (first - 0.5) * window;
-            for (int attempt = 0; attempt < 2; attempt++)
+            string TryBuildFrom(
+                double notBeforeUT, double noLaunchBeforeUT, GhostPlaybackLogic.EarlierLoopRun finishing,
+                ref long firstWindow, ref long number, out GhostPlaybackLogic.LoopUnit built)
             {
-                bool ok;
-                int[] members;
-                using (ParsekLog.SuppressScope())
-                    ok = TryBuildMissionUnit(
-                        mission, shipTrees, rows, counting, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
-                        forceFaithful, null, null, shipSupersedes, UnitTiming.From(notBeforeUT).AsTrial(), out unit, out members);
-                if (!ok)
-                    return "no unit";
-                if (!unit.IsReaim || !unit.ReaimSchedule.HasValue
-                    || Math.Abs(unit.CadenceSeconds - recorded.CadenceSeconds) > SameClockSeconds)
-                    return "another cadence " + unit.CadenceSeconds.ToString("F0", CultureInfo.InvariantCulture);
-                if (members.Length != recorded.MemberIndices.Length)
-                    return "other members " + members.Length.ToString(CultureInfo.InvariantCulture);
-                double off = Math.Round((unit.PhaseAnchorUT - recorded.PhaseAnchorUT) / window) - first;
-                if (off == 0.0)
-                    return null;
-                notBeforeUT -= off * window;
+                built = default;
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    bool ok;
+                    int[] members;
+                    using (ParsekLog.SuppressScope())
+                        ok = TryBuildMissionUnit(
+                            mission, shipTrees, rows, counting, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                            forceFaithful, null, null, shipSupersedes, UnitTiming.From(notBeforeUT, finishing).AsTrial(),
+                            out built, out members);
+                    if (!ok)
+                        return "no unit";
+                    if (!built.IsReaim || !built.ReaimSchedule.HasValue
+                        || Math.Abs(built.CadenceSeconds - recorded.CadenceSeconds) > SameClockSeconds)
+                        return "another cadence " + built.CadenceSeconds.ToString("F0", CultureInfo.InvariantCulture);
+                    if (members.Length != recorded.MemberIndices.Length)
+                        return "other members " + members.Length.ToString(CultureInfo.InvariantCulture);
+                    double off = Math.Round((built.PhaseAnchorUT - recorded.PhaseAnchorUT) / window) - firstWindow;
+                    if (off != 0.0)
+                    {
+                        notBeforeUT -= off * window;
+                        continue;
+                    }
+                    // A window's own path may leave some days before its even step, and so before the ships may.
+                    if (!(built.Launches.LaunchUT(0) < noLaunchBeforeUT))
+                        return null;
+                    firstWindow += plan.Windows;
+                    number += plan.Ships;
+                    notBeforeUT += plan.Windows * window;
+                }
+                return "not at its window";
             }
-            return "not at its window";
+
+            string refused = TryBuildFrom(
+                recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, null, ref first, ref firstLaunch, out unit);
+            if (TripTiming.KnowsItsStations(plan.Mission))
+                return refused;
+            if (refused != null)
+            {
+                StationLaunchCommitment.ForgetRun(mission.Id);
+                return refused;
+            }
+            // Under way when its stations changed its launches, it finishes that run first, as the recorded flight does.
+            if (!FinishesItsRun(mission, unit, rows, bodyInfo as IStationGeometrySource, out UnitTiming timing))
+                return null;
+            GhostPlaybackLogic.EarlierLoopRun run = timing.EarlierRun;
+            double fromUT = timing.FloorLaunches(0.0);
+            long skipped = (long)Math.Round((fromUT + 0.5 * window - unit.PhaseAnchorUT) / (plan.Windows * window));
+            first += skipped * plan.Windows;
+            firstLaunch += skipped * plan.Ships;
+            refused = TryBuildFrom(fromUT, run.UntilUT, run, ref first, ref firstLaunch, out unit);
+            if (refused == null)
+                StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
+            return refused;
         }
 
         /// <summary>

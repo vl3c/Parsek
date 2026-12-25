@@ -52,16 +52,73 @@ namespace Parsek
             return one.Applied ? one : own;
         }
 
+        /// <summary>
+        /// Whether the unit's launches turn to the moon their hold waits for, with the station they dock with there
+        /// in place too when that can be had (<see cref="MoonStationLock"/>); without the station when it cannot, for
+        /// the reason logged and, where the station alone was asked for, in <paramref name="amber"/>.
+        /// </summary>
         private static string DecideMoonArrival(
             in OrbitArrivalTurn.LandingEligibilityInputs unit, in ArrivalHoldPlanner.ArrivalHoldResult hold,
-            IReadOnlyCollection<int> memberIndices, IReadOnlyList<Recording> committed, IBodyInfo bodies,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            in LaunchPlanRequest request, in DestinationConstraintExtractor.DestinationConstraintSet destination,
+            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock, out string amber)
+        {
+            amber = null;
+            string held = destination.Constraints != null && destination.Constraints.Count == 1 ? destination.Constraints[0].BodyName : null;
+            StationLockResult station = MoonStationLock.Read(held, unit.RecordedArrivalUT, request.Tree,
+                MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
+                request.Committed, request.Bodies as IStationGeometrySource);
+            StationLockMemo.Remember(MoonStationLock.MemoKey(request.Mission.Id), station);
+            LandingTurnHold.PlaceAtMoon dock = MoonStationLock.ClockOf(station);
+            string without = null;
+            if (dock.PeriodSeconds > 0.0)
+            {
+                without = DecideMoonArrival(unit, hold, dock, request, outcome, ref plan, out clock);
+                if (without == null)
+                {
+                    LogMoonStation(request.Mission, station, "timed: every launch takes a turn that has it at the dock");
+                    return null;
+                }
+                outcome.TurnedCompanions.Clear();
+                outcome.TurnedRiderIds.Clear();
+                outcome.DeclinedCompanionId = outcome.DeclinedRiderId = null;
+            }
+            else if (station.HaveCandidate)
+                without = station.Reason ?? station.State.ToString();
+            string decline = DecideMoonArrival(
+                unit, hold, default(LandingTurnHold.PlaceAtMoon), request, outcome, ref plan, out clock);
+            if (without != null)
+                LogMoonStation(request.Mission, station, "not timed: " + without);
+            if (destination.MoonStation.HasValue)
+                amber = "station round '" + held + "': " + (without ?? "the flight does not dock with it") + "; the launches wait for the moon alone";
+            return decline;
+        }
+
+        private static void LogMoonStation(Mission mission, in StationLockResult station, string what)
+        {
+            if (SuppressLogging)
+                return;
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            ParsekLog.InfoRateLimited("Reaim", "moon-station-" + (mission.Id ?? "") + "-" + what,
+                $"MissionLoopUnit: mission='{mission.Name}' station={station.Candidate.StationPid.ToString(ic)} round " +
+                $"{station.Meeting.BodyName ?? "?"} {what} (dock={station.Candidate.UT.ToString("F1", ic)} class={station.Match.Class} " +
+                $"lap={station.Match.PeriodSeconds.ToString("F1", ic)}s ahead={station.Match.BiasSeconds.ToString("F1", ic)}s)", 60.0);
+        }
+
+        private static string DecideMoonArrival(
+            in OrbitArrivalTurn.LandingEligibilityInputs unit, in ArrivalHoldPlanner.ArrivalHoldResult hold,
+            in LandingTurnHold.PlaceAtMoon station, in LaunchPlanRequest request,
             OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
         {
             IMoonAim aimed = null;
             ClockOfTheTurn aimedClock = default(ClockOfTheTurn);
             string target = unit.TargetBody;
             double arrivalUT = unit.RecordedArrivalUT;
+            IReadOnlyList<Recording> committed = request.Committed;
+            IReadOnlyCollection<int> memberIndices = request.MemberIndices;
+            IBodyInfo bodies = request.Bodies;
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = request.MemberWindowByIndex;
+            bool toStation = station.PeriodSeconds != 0.0;
+            uint transferShip = unit.TransferMember?.VesselPersistentId ?? 0u;
             HashSet<string> touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, memberIndices, committed);
             IReadOnlyList<Recording> riders = unit.LoopRiders;
             string decline = OrbitArrivalTurn.DecideMoonArrival(new OrbitArrivalTurn.MoonArrivalInputs
@@ -73,7 +130,10 @@ namespace Parsek
                 OffTheTurnOf = m => ReaimPlaybackResolver.MoonOffPoleTurn(m, arrivalUT, bodies.OrbitPeriod(m)),
                 AimAt = (m, outerMoon) =>
                 {
-                    MoonArrivalAim one = AimAtTheMoon(outerMoon ?? target, m, arrivalUT, touched.Contains(m) && !GroundTurnsByItself(m),
+                    MoonArrivalAim one = AimAtTheMoon(outerMoon ?? target, m, arrivalUT,
+                        toStation ? MoonArrivalAim.MoonPart.StaysWithStation
+                            : touched.Contains(m) && !GroundTurnsByItself(m) ? MoonArrivalAim.MoonPart.TurnsWithGround
+                            : MoonArrivalAim.MoonPart.TurnsWithPath,
                         memberWindows, committed, riders, memberIndices, bodies, out string why);
                     if (one == null)
                         return why;
@@ -82,7 +142,7 @@ namespace Parsek
                     aimedClock.PathDegreesOf = one.PathDegrees;
                     if (outerMoon == null)
                         return null;
-                    MoonArrivalAim other = AimAtTheMoon(target, outerMoon, arrivalUT, false,
+                    MoonArrivalAim other = AimAtTheMoon(target, outerMoon, arrivalUT, MoonArrivalAim.MoonPart.TurnsWithPath,
                         memberWindows, committed, riders, memberIndices, bodies, out why, m);
                     if (other == null)
                         return why;
@@ -93,6 +153,7 @@ namespace Parsek
                     return null;
                 },
                 Touched = touched,
+                StationLapSeconds = station.PeriodSeconds,
             }, outcome, out string moon, out string outerOne);
             clock = default(ClockOfTheTurn);
             if (decline != null)
@@ -106,9 +167,30 @@ namespace Parsek
             clock = aimedClock;
             if (aimed != null && !SuppressLogging)
                 ParsekLog.Info("Reaim", $"MissionLoopUnit: the ships are aimed at {aimed} of {target} on their last coast");
-            if (touched.Contains(moon) && GroundTurnsByItself(moon))
-                clock.GroundDaySeconds = bodies.RotationPeriod(moon);
+            clock.Place = station;
+            if (!toStation && touched.Contains(moon) && GroundTurnsByItself(moon))
+                clock.Place.PeriodSeconds = bodies.RotationPeriod(moon);
+            // What has to be there beside the moon needs a second wait, which one hold of the clock does not give.
+            if (outerOne == null && clock.Place.PeriodSeconds == 0.0)
+                WaitInTheOrbit(ref plan, ref clock);
             return null;
+
+            void WaitInTheOrbit(ref ReaimMissionPlan p, ref ClockOfTheTurn c)
+            {
+                string m = p.ArrivalMoon;
+                MoonArrivalAim.MoonPart part = touched.Contains(m)
+                    ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath;
+                OrbitWaitArrivalAim waits = WaitForTheMoon(p.MoonAim as MoonArrivalAim, target, m, arrivalUT, part, transferShip,
+                    memberWindows, committed, riders, memberIndices, bodies, out string why);
+                if (!SuppressLogging)
+                    ParsekLog.Info("Reaim", waits != null
+                        ? $"MissionLoopUnit: the clock waits for {m} in the orbit round {target}: {waits}"
+                        : $"MissionLoopUnit: no wait for {m} in an orbit round {target}: {why}");
+                if (waits == null)
+                    return;
+                p.MoonAim = waits;
+                c = new ClockOfTheTurn { DegreesOf = waits.ClockDegrees, PathDegreesOf = waits.PathDegrees, WaitsInOrbit = true };
+            }
 
             bool GroundTurnsByItself(string m) => !OrbitArrivalTurn.KeepsItsSide(bodies.OrbitPeriod(m), bodies.RotationPeriod(m));
         }
@@ -118,13 +200,15 @@ namespace Parsek
         {
             public Func<double, double, double> DegreesOf;
             public Func<double, double> PathDegreesOf;
-            /// <summary><see cref="LandingTurnHold.Terms.GroundDaySeconds"/>.</summary>
-            public double GroundDaySeconds;
+            /// <summary>What has to be in place at the moon as well.</summary>
+            public LandingTurnHold.PlaceAtMoon Place;
+            /// <summary><see cref="LandingTurnHold.Terms.WaitsInOrbit"/>.</summary>
+            public bool WaitsInOrbit;
         }
 
         // Everything the unit draws from the arrival on, read for its ships' ways to and from the moon.
         private static MoonArrivalAim AimAtTheMoon(
-            string planet, string moon, double arrivalUT, bool groundTurnsWithMoon,
+            string planet, string moon, double arrivalUT, MoonArrivalAim.MoonPart part,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
             IBodyInfo bodies, out string reason, string moonOfTheMoon = null)
@@ -135,15 +219,41 @@ namespace Parsek
                 reason = "the moons' orbits are not known";
                 return null;
             }
+            List<MoonTrip.Piece> pieces = PiecesFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
+            return MoonArrivalAim.TryRead(
+                MoonTrip.ReadNear(pieces, planet, moon, moonOfTheMoon: moonOfTheMoon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
+                bodies.GravParameter(moon), bodies.SoiRadius(moon), part, out reason);
+        }
+
+        // The aim at the moon (read here when a turn alone leads to it) with the wait in the orbit the ship flew
+        // round the planet before; null with the reason when it flew none it can wait in.
+        private static OrbitWaitArrivalAim WaitForTheMoon(
+            MoonArrivalAim aim, string planet, string moon, double arrivalUT, MoonArrivalAim.MoonPart part, uint ship,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
+            IBodyInfo bodies, out string reason)
+        {
+            reason = null;
+            aim = aim ?? AimAtTheMoon(planet, moon, arrivalUT, part, memberWindows, committed, riders, memberIndices, bodies, out reason);
+            TrajectoryMath.BoundaryFrame.BodyRotation? planetBody = (bodies as IStationGeometrySource)?.BodyRotationOf(planet);
+            if (aim == null || !planetBody.HasValue)
+                return null;
+            List<MoonTrip.Piece> pieces = PiecesFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
+            return OrbitWaitArrivalAim.TryRead(
+                aim, pieces, ship, planetBody.Value, MoonTrip.ReadNear(pieces, planet, moon).CrossingUTs[0], out reason);
+        }
+
+        private static List<MoonTrip.Piece> PiecesFrom(
+            double arrivalUT, IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices)
+        {
             var pieces = new List<MoonTrip.Piece>();
             foreach (MoonTrip.Piece whole in DrawnPieces(memberWindows, committed, new List<Recording>()))
                 Add(whole);
             foreach (Recording rider in riders)
                 if (OrbitArrivalTurn.RidesUnitClock(rider, memberIndices))
                     Add(DrawnPiece(rider, double.NegativeInfinity, double.PositiveInfinity));
-            return MoonArrivalAim.TryRead(
-                MoonTrip.ReadNear(pieces, planet, moon, moonOfTheMoon: moonOfTheMoon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
-                bodies.GravParameter(moon), bodies.SoiRadius(moon), groundTurnsWithMoon, out reason);
+            return pieces;
 
             void Add(MoonTrip.Piece piece)
             {
@@ -156,14 +266,14 @@ namespace Parsek
         // The set the playback's loop turn-back reads (GhostPlaybackLogic.CollectLoopReplayedSet).
         private static HashSet<string> SurfaceCoupledBodiesOf(
             IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed, string turnsInTheAirOf = null)
         {
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in members)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed, turnsInTheAirOf: turnsInTheAirOf);
             foreach (Recording r in riders)
                 if (OrbitArrivalTurn.RidesUnitClock(r, memberIndices))
-                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed);
+                    GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, committed, turnsInTheAirOf: turnsInTheAirOf);
             return coupled;
         }
     }

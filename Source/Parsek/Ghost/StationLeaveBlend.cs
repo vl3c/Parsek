@@ -35,17 +35,77 @@ namespace Parsek
             if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count
                 || sections[sectionIndex].referenceFrame != ReferenceFrame.Relative)
                 return false;
-            int last = sectionIndex, first = sectionIndex;
+            int last = sectionIndex;
             for (int next = last; next >= 0; next = NextBeside(sections, last, 1, recordings))
                 last = next;
             if (last + 1 >= sections.Count || sections[last + 1].referenceFrame == ReferenceFrame.Relative)
                 return false;
-            for (int before = first; before >= 0; before = NextBeside(sections, first, -1, recordings))
-                first = before;
+            int first = FirstBeside(sections, sectionIndex, recordings);
             endUT = sections[last].endUT;
             startUT = Math.Max(sections[first].startUT,
                 Math.Min(LastInstantClose(sections, first, last), endUT - LoopStationAnchor.MinHandOverSeconds));
             return endUT > startUT;
+        }
+
+        /// <summary>When the stretch beside one station that Relative section <paramref name="sectionIndex"/>
+        /// belongs to begins. Pure.</summary>
+        internal static double StretchStartUT(
+            IReadOnlyList<TrackSection> sections, int sectionIndex, IReadOnlyDictionary<string, Recording> recordings)
+            => sections[FirstBeside(sections, sectionIndex, recordings)].startUT;
+
+        /// <summary>The samples of the ship's own path that place it at <paramref name="ut"/> in Relative section
+        /// <paramref name="k"/>: the section's own where they reach, else the two on either side of the section's
+        /// edge (written to <paramref name="pair"/>), since a coasting ship is sampled seconds apart, a section can
+        /// end long after its last sample, and one a frame long holds a single one. Null when there are not two. Pure.</summary>
+        internal static List<TrajectoryPoint> OwnSamplesAt(
+            IReadOnlyList<TrackSection> sections, int k, double ut, List<TrajectoryPoint> pair)
+        {
+            List<TrajectoryPoint> own = sections[k].bodyFixedFrames;
+            if (own == null || own.Count == 0)
+                return null;
+            bool past = ut > own[own.Count - 1].ut;
+            if (own.Count >= 2 && !past && ut >= own[0].ut)
+                return own;
+            TrajectoryPoint edge = past ? own[own.Count - 1] : own[0];
+            int step = past ? 1 : -1;
+            if (TryFirstSampleBeyond(sections, k, step, edge, out TrajectoryPoint other)
+                || (own.Count < 2 && TryFirstSampleBeyond(sections, k, step = -step, edge, out other)))
+            {
+                pair.Clear();
+                pair.Add(step > 0 ? edge : other);
+                pair.Add(step > 0 ? other : edge);
+                return pair;
+            }
+            return own.Count >= 2 ? own : null;
+        }
+
+        // The sample nearest to edge in the section that section k touches on that side.
+        private static bool TryFirstSampleBeyond(
+            IReadOnlyList<TrackSection> sections, int k, int step, TrajectoryPoint edge, out TrajectoryPoint sample)
+        {
+            sample = default(TrajectoryPoint);
+            int j = k + step;
+            if (j < 0 || j >= sections.Count
+                || Math.Abs(step > 0 ? sections[j].startUT - sections[k].endUT : sections[k].startUT - sections[j].endUT)
+                    > LoopStationAnchor.RunGapToleranceSeconds)
+                return false;
+            List<TrajectoryPoint> samples = sections[j].referenceFrame == ReferenceFrame.Relative ? sections[j].bodyFixedFrames
+                : sections[j].referenceFrame == ReferenceFrame.Absolute ? sections[j].frames : null;
+            for (int i = step > 0 ? 0 : (samples?.Count ?? 0) - 1; samples != null && i >= 0 && i < samples.Count; i += step)
+                if ((samples[i].ut - edge.ut) * step > 1e-6)
+                {
+                    sample = samples[i];
+                    return string.Equals(sample.bodyName, edge.bodyName, StringComparison.Ordinal);
+                }
+            return false;
+        }
+
+        private static int FirstBeside(
+            IReadOnlyList<TrackSection> sections, int first, IReadOnlyDictionary<string, Recording> recordings)
+        {
+            for (int before = first; before >= 0; before = NextBeside(sections, first, -1, recordings))
+                first = before;
+            return first;
         }
 
         /// <summary>How far the anchor stands on the live station at <paramref name="ut"/>: 1 up to
@@ -56,6 +116,38 @@ namespace Parsek
                 return 1.0;
             return ut >= endUT ? 0.0 : 1.0 - LoopStationAnchor.Smoothstep((ut - startUT) / (endUT - startUT));
         }
+
+        /// <summary>Where a stretch recorded beside a live station stands (<see cref="Settle"/>).</summary>
+        internal enum Side { Beside, FarBeside, HandingOver, OwnPath }
+
+        /// <summary>
+        /// Settles the anchor of a stretch recorded beside a live station: <paramref name="position"/> and
+        /// <paramref name="rotation"/> come in as the live station's and go out as what the ship is drawn from.
+        /// It is the anchor of the ship's own path (<paramref name="ownPosition"/>) where the station is too far
+        /// from there: farther than <see cref="MaxGapMeters"/> on a plain replay (<paramref name="visits"/> null),
+        /// out of docking range for a loop or route that does not bring its ship to that very station (false),
+        /// since what comes before and after the stretch is then drawn on the ship's own path. Otherwise the live
+        /// one, going over by <paramref name="liveWeight"/>. The flight scene and the map both ask here. Pure.
+        /// </summary>
+        internal static Side Settle(
+            double liveWeight, bool? visits, Vector3d ownPosition, Quaternion ownRotation,
+            ref Vector3d position, ref Quaternion rotation, out double gapMeters)
+        {
+            gapMeters = (ownPosition - position).magnitude;
+            if (IsOutOfDockingRange(gapMeters) && (visits == false || (visits == null && gapMeters > MaxGapMeters)))
+            {
+                position = ownPosition;
+                rotation = ownRotation;
+                return Side.OwnPath;
+            }
+            if (gapMeters > MaxGapMeters)
+                return Side.FarBeside;
+            return liveWeight < 1.0 && TryApply(liveWeight, ownPosition, ownRotation, ref position, ref rotation, out _)
+                ? Side.HandingOver : Side.Beside;
+        }
+
+        /// <summary>Whether <see cref="Settle"/> asks if the launch brings its ship to the station. Pure.</summary>
+        internal static bool IsOutOfDockingRange(double gapMeters) => gapMeters > LoopStationAnchor.DockingApproachMeters;
 
         /// <summary>Moves <paramref name="position"/> and <paramref name="rotation"/> (the live station)
         /// towards the recorded pose of the ship's own path by <paramref name="liveWeight"/>. False, with both untouched, when the
@@ -103,6 +195,67 @@ namespace Parsek
                     return SameStation(sections[k].anchorRecordingId, sections[j].anchorRecordingId, recordings) ? j : -1;
             }
             return -1;
+        }
+
+        /// <summary>
+        /// The section that draws <paramref name="ut"/>. The one recorded there, except for a piece of the ship's own
+        /// path no longer than <see cref="LoopStationAnchor.RunGapToleranceSeconds"/> between two stretches beside the
+        /// same station: a few seconds after an undock the recorder loses the station for a frame or two, and on its
+        /// own path the ship would stand kilometres from the live station for that long. The nearer of the two
+        /// stretches draws it, with the offset at its end. The flight scene and every reader of the drawn place ask
+        /// here. -1 when no section is recorded at <paramref name="ut"/>. Pure.
+        /// </summary>
+        internal static int DrawnSectionAt(List<TrackSection> sections, double ut)
+        {
+            int at = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            if (at <= 0 || at + 1 >= sections.Count || sections[at].referenceFrame != ReferenceFrame.Absolute
+                || sections[at - 1].referenceFrame != ReferenceFrame.Relative
+                || sections[at + 1].referenceFrame != ReferenceFrame.Relative)
+                return at;
+            double from = sections[at - 1].endUT, to = sections[at + 1].startUT;
+            if (!(to - from <= LoopStationAnchor.RunGapToleranceSeconds)
+                || !SameStation(sections[at - 1].anchorRecordingId, sections[at + 1].anchorRecordingId, null))
+                return at;
+            return ut - from <= to - ut ? at - 1 : at + 1;
+        }
+
+        /// <summary>Whether section <paramref name="k"/> is such a piece (<see cref="DrawnSectionAt"/>). Pure.</summary>
+        internal static bool IsDrawnByItsNeighbours(List<TrackSection> sections, int k)
+            => k > 0 && k + 1 < sections.Count && sections[k].referenceFrame == ReferenceFrame.Absolute
+                && DrawnSectionAt(sections, 0.5 * (sections[k].startUT + sections[k].endUT)) != k;
+
+        /// <summary>
+        /// The body-fixed samples around <paramref name="ut"/> in such a piece (<see cref="DrawnSectionAt"/>), of the
+        /// piece and the two stretches beside it: where the ship is when the station has no pose, so it does not
+        /// vanish there. False when <paramref name="sectionIndex"/> is not the stretch that draws the piece, or there
+        /// is no sample on one side. Pure.
+        /// </summary>
+        internal static bool TryGetSamplesAcross(
+            List<TrackSection> sections, int sectionIndex, double ut, out TrajectoryPoint before, out TrajectoryPoint after)
+        {
+            before = after = default(TrajectoryPoint);
+            int piece = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            if (piece < 0 || piece == sectionIndex || DrawnSectionAt(sections, ut) != sectionIndex)
+                return false;
+            bool hasBefore = false, hasAfter = false;
+            for (int k = piece - 1; k <= piece + 1; k++)
+            {
+                List<TrajectoryPoint> samples = k == piece ? sections[k].frames : sections[k].bodyFixedFrames;
+                for (int i = 0; samples != null && i < samples.Count; i++)
+                {
+                    if (samples[i].ut <= ut && (!hasBefore || samples[i].ut > before.ut))
+                    {
+                        before = samples[i];
+                        hasBefore = true;
+                    }
+                    if (samples[i].ut >= ut && (!hasAfter || samples[i].ut < after.ut))
+                    {
+                        after = samples[i];
+                        hasAfter = true;
+                    }
+                }
+            }
+            return hasBefore && hasAfter;
         }
 
         // The station's own recording is cut where something docks with it or leaves it.

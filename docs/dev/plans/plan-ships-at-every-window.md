@@ -4,14 +4,14 @@ Step 7 of `plan-one-launch-planner.md` (section 4.4). Rules: `docs/dev/route-and
 a route sends a ship" and G6 (owner, 2026-12-24): only trips from one planet to another overlap, one ship per
 window, at most 20 of one flight at once; everything round one planet stays one ship at a time.
 
-State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes owed: FFL-28 to FFL-30
-for loops, FFL-50 and up for routes.
+State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes FFL-28 and FFL-29 (loops) green,
+FFL-30 red on an older fault of the map icon; FFL-50 to FFL-52 owed for routes.
 
 ## What the game did without it
 
 A flight longer than the time between two windows left at every k-th window (`ReaimWindowPlanner.Plan`:
 cadence = k windows, k = whole windows that hold the flight and its wait). Dres was every 2nd, Jool every 3rd,
-Eeloo every 5th, a long flight to Moho every 18th.
+Eeloo every 5th, a long flight to Moho every 3rd.
 
 ## The idea: k ships
 
@@ -53,9 +53,10 @@ The clones share the recorded data and are never saved, listed, spawned, scored 
 - One owner builds ships and rows together (`MissionLoopUnitBuilder.Build`), so flight, map, Tracking Station
   and Space Center agree.
 
-What it costs: the 18 ships of the Moho flight are 216 rows; the loop clock answers them in about 0.5 ms for a
-whole pass (one answer kept per unit), and a rebuild of the units takes about 0.4 s, which happens when a loop
-is switched on or changed and after a commit.
+What it costs, measured with 18 ships of 12 rows each (the recorded Moho flight, before the whole turns it waited
+round the Sun were left out): the loop clock answers the 216 rows in about 0.5 ms for a whole pass (one answer kept
+per unit), and a rebuild of the units takes about 0.4 s, which happens when a loop is switched on or changed and after
+a commit.
 
 ## Routes (part 2, built)
 

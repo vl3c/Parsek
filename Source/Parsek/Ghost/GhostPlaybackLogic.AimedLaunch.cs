@@ -3,8 +3,8 @@ using System.Collections.Generic;
 namespace Parsek
 {
     // The launches of a loop or route whose ships are aimed again at a moon on the way
-    // (LaunchTimings.TryGetAimedLaunch): each has orbits of its own on the coasts there, as every
-    // window of a re-aimed transfer does. Flight and map ask here, so both draw the same ones.
+    // (LaunchTimings.TryGetAimedLaunch) or at the place their station has now (StationApproachCoast):
+    // each has orbits of its own on the coasts there, as every window of a re-aimed transfer does. Flight and map ask here, so both draw the same ones.
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
@@ -12,29 +12,97 @@ namespace Parsek
         /// <paramref name="copyCycle"/>, or the primary's. False when that one is flown as recorded. Pure.
         /// </summary>
         internal static bool TryGetAimedLaunch(
-            in LoopUnit unit, double liveUT, long copyCycle, out MoonTurn moon, out double offsetSeconds, out long cycle)
+            in LoopUnit unit, double liveUT, long copyCycle, out IAimedLaunch aim, out double offsetSeconds, out long cycle)
         {
-            moon = null;
+            aim = null;
             offsetSeconds = double.NaN;
             cycle = copyCycle;
-            if (!unit.Launches.AimsItsCoasts)
+            IStationCoast toStation = StationCoastOf(unit);
+            if (!unit.Launches.AimsItsCoasts && toStation == null)
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
                 return false;
-            return unit.Launches.TryGetAimedLaunch(cycle, out moon, out offsetSeconds);
+            if (toStation == null)
+            {
+                if (!unit.Launches.TryGetAimedLaunch(cycle, out MoonTurn moon, out MoonLaunch launch))
+                    return false;
+                aim = moon.Of(launch);
+                offsetSeconds = launch.OffsetSeconds;
+                return true;
+            }
+            aim = StationCoastLaunch(unit, toStation, cycle, out offsetSeconds);
+            return aim != null;
+        }
+
+        private static IStationCoastLaunch StationCoastLaunch(
+            in LoopUnit unit, IStationCoast toStation, long cycle, out double offsetSeconds)
+        {
+            offsetSeconds = double.NaN;
+            return unit.Launches.TryGetStationTurn(cycle, out offsetSeconds, out double turnedSeconds, out double leftover)
+                ? toStation.ForLaunch(offsetSeconds, turnedSeconds, leftover) : null;
+        }
+
+        /// <summary>Whether the aimed coasts of launch <paramref name="cycle"/> bring the ship to
+        /// <paramref name="plan"/>'s station on time, so that its approach runs on the loop's own clock. Pure.</summary>
+        internal static bool CoastArrivesOnTime(in LoopUnit unit, LoopStationApproachPlan plan, long cycle)
+        {
+            IStationCoast toStation = plan.Coast == null ? null : StationCoastOf(unit);
+            return toStation != null && ReferenceEquals(toStation, plan.Coast)
+                && StationCoastLaunch(unit, toStation, cycle, out _)?.OnTime == true;
+        }
+
+        // The coasts to a real station; a unit aimed at a moon keeps the moon's.
+        private static IStationCoast StationCoastOf(in LoopUnit unit)
+        {
+            if (unit.Launches.AimsItsCoasts)
+                return null;
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.Coast != null && !plan.AsRecorded)
+                    return plan.Coast;
+            return null;
         }
 
         /// <summary>The orbits of <paramref name="rec"/> on the launch in the air, about the unturned planet:
         /// the recorded list itself where nothing is aimed again. Pure.</summary>
         internal static List<OrbitSegment> AimedOrRecordedSegments(in LoopUnit unit, Recording rec, double liveUT)
-            => TryGetAimedLaunch(unit, liveUT, PrimaryCopyCycle, out MoonTurn moon, out double offsetSeconds, out _)
-                && moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _)
+            => TryGetAimedLaunch(unit, liveUT, PrimaryCopyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                && aim.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _)
                     ? aimed : rec.OrbitSegments;
+
+        /// <summary>
+        /// Recording <paramref name="rec"/> as the map draws it for the launch in the air at
+        /// <paramref name="liveUT"/>, or for the copy <paramref name="copyCycle"/>: with that launch's own burns
+        /// and approach where they are not the recorded ones (<see cref="IAimedLaunch.DrawnRecording"/>), or
+        /// itself, and its stretches beside a real station there (<see cref="BesideStationPaths"/>).
+        /// <paramref name="headUT"/> is the recorded time a copy is drawn at. A view is made for each call and
+        /// holds for that frame.
+        /// </summary>
+        internal static Recording DrawnRecording(
+            LoopUnitSet units, int memberIndex, Recording rec, double liveUT, long copyCycle = PrimaryCopyCycle,
+            double headUT = double.NaN)
+        {
+            if (rec == null || rec.ViewPathKey != 0 || units == null || !units.TryGetUnitForMember(memberIndex, out LoopUnit unit))
+                return rec;
+            Recording aimed = TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                ? aim.DrawnRecording(rec, offsetSeconds) : rec;
+            return units.BesideStations?.Drawn(units, memberIndex, unit, rec, aimed, liveUT, copyCycle, headUT) ?? aimed;
+        }
+
+        /// <summary>The recording behind <paramref name="slotTrajectory"/> where the unit's launches are aimed one
+        /// by one: what a reader may keep from launch to launch. Any other trajectory as it is. Pure.</summary>
+        internal static IPlaybackTrajectory RecordedOfAimedLaunch(
+            LoopUnitSet units, int memberIndex, IPlaybackTrajectory slotTrajectory)
+            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && AimsEachLaunch(unit)
+                ? Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTrajectory) : slotTrajectory;
 
         /// <summary>True when the unit's launches have orbits of their own: what is drawn is not measured
         /// against the recorded ones.</summary>
         internal static bool DrawsOwnOrbits(in LoopUnit unit)
-            => unit.FliesAimedOrbits || unit.Launches.AimsItsCoasts;
+            => unit.FliesAimedOrbits || AimsEachLaunch(unit);
+
+        /// <summary>True when a launch of the unit may be aimed again (<see cref="TryGetAimedLaunch"/>).</summary>
+        internal static bool AimsEachLaunch(in LoopUnit unit)
+            => unit.Launches.AimsItsCoasts || StationCoastOf(unit) != null;
 
         internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && DrawsOwnOrbits(unit);
@@ -48,12 +116,12 @@ namespace Parsek
             in LoopUnit unit, double liveUT, IList<IPlaybackTrajectory> trajectories)
         {
             if (trajectories == null
-                || !TryGetAimedLaunch(unit, liveUT, PrimaryCopyCycle, out MoonTurn moon, out double offsetSeconds, out _))
+                || !TryGetAimedLaunch(unit, liveUT, PrimaryCopyCycle, out IAimedLaunch aim, out double offsetSeconds, out _))
                 return 0;
             int substituted = 0;
             for (int i = 0; i < trajectories.Count; i++)
             {
-                IPlaybackTrajectory aimed = moon.AimedTrajectory(trajectories[i], offsetSeconds);
+                IPlaybackTrajectory aimed = aim.AimedTrajectory(trajectories[i], offsetSeconds);
                 if (ReferenceEquals(aimed, trajectories[i]))
                     continue;
                 trajectories[i] = aimed;
@@ -68,8 +136,8 @@ namespace Parsek
             in LoopUnit unit, IPlaybackTrajectory slotTrajectory, double liveUT, long copyCycle)
         {
             IPlaybackTrajectory recorded = Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTrajectory);
-            return TryGetAimedLaunch(unit, liveUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out _)
-                ? moon.AimedTrajectory(recorded, offsetSeconds) : recorded;
+            return TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                ? aim.AimedTrajectory(recorded, offsetSeconds) : recorded;
         }
     }
 }

@@ -18,11 +18,11 @@ id = "FFL-52-jool-route-two-stops-five-runs"
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`), on the unit the real builder makes:
 #   run      launch        dock round Kerbin   dock at Jool
-#   cycle-0  40462073.4    40463586.4          77887369.7
-#   cycle-1  50547204.4    50548717.4          87978271.4
-#   cycle-2  60632335.3    60633848.4          98069173.1   (not waited for)
-#   cycle-3  70717466.3    70718979.4
-#   cycle-4  80824146.7    80825659.8
+#   cycle-0  40009535.4    40011048.4          75839858.6
+#   cycle-1  50094666.4    50096179.4          86014325.5
+#   cycle-2  60158248.0    60159761.0          94563845.8   (not waited for)
+#   cycle-3  70221829.5    70223342.6
+#   cycle-4  80285411.1    80286924.2
 #
 # WHAT IT PROVES:
 #   1. A ship leaves at every window while the earlier ones are between the two stations: three docks round Kerbin before
@@ -70,14 +70,14 @@ steps = [
   # A few minutes with the route on, so that it checks every launch from the first.
   { cmd = "WarpToUT", args = { ut = "37525100", maxRate = "50" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl52-active" }, expect = "OK" },
-  # The first ship at the station round Kerbin, 40463586.4.
-  { cmd = "TimeJump", args = { ut = "40463627" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "40463639", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The first ship at the station round Kerbin, 40011048.4.
+  { cmd = "TimeJump", args = { ut = "40011089" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "40011101", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl52-k1" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1k", expect = "OK" },
-  # The second (50548717.4) and the third (60633848.4) in one jump: three have docked there and none at Jool.
-  { cmd = "TimeJump", args = { ut = "60633889" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "60633901", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The second (50096179.4) and the third (60159761.0) in one jump: three have docked there and none at Jool.
+  { cmd = "TimeJump", args = { ut = "60159801" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "60159813", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl52-three-under-way" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:690", tolerance = "0.01" }, label = "r2k", expect = "OK" },
@@ -87,22 +87,22 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "60633979", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "60159891", maxRate = "10" }, expect = "OK", budget = 180 },
   # Back in flight from the same save: a save and a load with three runs under way.
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl52-loaded" }, expect = "OK" },
-  # The fourth ship at Kerbin, 70718979.4, and the first at Jool, 77887369.7, in one jump.
-  { cmd = "TimeJump", args = { ut = "77887410" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "77887422", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The fourth ship at Kerbin, 70223342.6, and the first at Jool, 75839858.6, in one jump.
+  { cmd = "TimeJump", args = { ut = "75839899" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "75839911", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl52-jool1" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:700", tolerance = "0.01" }, label = "r3k", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r3j", expect = "OK" },
-  # The fifth at Kerbin, and the second at Jool, 87978271.4.
-  { cmd = "TimeJump", args = { ut = "87978312" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "87978324", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The fifth at Kerbin, and the second at Jool, 86014325.5.
+  { cmd = "TimeJump", args = { ut = "86014366" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "86014378", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ffl52-jool2" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:710", tolerance = "0.01" }, label = "r4k", expect = "OK" },
@@ -128,22 +128,22 @@ required = [
   "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL52 Jool Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   "MissionLoopUnit: mission='FFL52 Jool Run' longer than its windows: every 4 windows \\(10090902s each\\) flies ships=4 one each 1 window\\(s\\) ",
   # A launch at every window, with every earlier ship on its way.
-  "LaunchCheck: route [^ \\r\\n]+ loopCycle=0 leaves launchUT=40462073\\.[0-9]+ otherShipsUnderWay=0 ",
-  "LaunchCheck: route [^ \\r\\n]+ loopCycle=1 leaves launchUT=50547204\\.[0-9]+ otherShipsUnderWay=1 ",
-  "LaunchCheck: route [^ \\r\\n]+ loopCycle=3 leaves launchUT=70717466\\.[0-9]+ otherShipsUnderWay=3 ",
-  "(?s)MISSIONMARK label=ffl52-active (?:(?!MISSIONMARK label=ffl52-k1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=40463586\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl52-k1 (?:(?!MISSIONMARK label=ffl52-three-under-way ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=50548717\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl52-k1 (?:(?!MISSIONMARK label=ffl52-three-under-way ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-2 cMin=2 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=60633848\\.[0-9]+",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=0 leaves launchUT=40009535\\.[0-9]+ otherShipsUnderWay=0 ",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=1 leaves launchUT=50094666\\.[0-9]+ otherShipsUnderWay=1 ",
+  "LaunchCheck: route [^ \\r\\n]+ loopCycle=3 leaves launchUT=70221829\\.[0-9]+ otherShipsUnderWay=3 ",
+  "(?s)MISSIONMARK label=ffl52-active (?:(?!MISSIONMARK label=ffl52-k1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=40011048\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl52-k1 (?:(?!MISSIONMARK label=ffl52-three-under-way ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=50096179\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl52-k1 (?:(?!MISSIONMARK label=ffl52-three-under-way ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-2 cMin=2 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=6015976[01]\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl52-three-under-way (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL52 Jool Run' status=Active completed=0 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=2,-1 dispatched=3 debited=0 pickedUp=0 delivered=3 paused=0 resumed=1 held=0 ",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "ParsekTrackingStation initialized: created 3 ghost vessel\\(s\\)",
   # Each run ends at Jool under the id it began with, after a load that three were under way in.
-  "(?s)MISSIONMARK label=ffl52-loaded (?:(?!MISSIONMARK label=ffl52-jool1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-3 cMin=3 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=70718979\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl52-loaded (?:(?!MISSIONMARK label=ffl52-jool1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=77887369\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl52-loaded (?:(?!MISSIONMARK label=ffl52-jool1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-3 cMin=3 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=70223342\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl52-loaded (?:(?!MISSIONMARK label=ffl52-jool1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=75839858\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl52-loaded (?:(?!MISSIONMARK label=ffl52-jool1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
   "(?s)MISSIONMARK label=ffl52-jool1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL52 Jool Run' status=Active completed=1 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=3,0 dispatched=4 debited=0 pickedUp=0 delivered=5 paused=0 resumed=1 held=0 ",
-  "(?s)MISSIONMARK label=ffl52-jool1 (?:(?!MISSIONMARK label=ffl52-jool2 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-4 cMin=4 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=80825659\\.[0-9]+",
-  "(?s)MISSIONMARK label=ffl52-jool1 (?:(?!MISSIONMARK label=ffl52-jool2 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=87978271\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl52-jool1 (?:(?!MISSIONMARK label=ffl52-jool2 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-4 cMin=4 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=80286924\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl52-jool1 (?:(?!MISSIONMARK label=ffl52-jool2 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=86014325\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl52-jool1 (?:(?!MISSIONMARK label=ffl52-jool2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station J pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
   "(?s)MISSIONMARK label=ffl52-jool2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL52 Jool Run' status=Active completed=2 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=4,1 dispatched=5 debited=0 pickedUp=0 delivered=7 paused=0 resumed=1 held=0 ",
 ]

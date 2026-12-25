@@ -14,17 +14,21 @@ namespace Parsek
     internal sealed class LoopCircling
     {
         /// <summary>The orbit flown (<see cref="LoopInsert.Orbit"/>), in the recording's stored
-        /// element frame.</summary>
+        /// element frame, on a launch of a tour turned to where it is flown (<see cref="InSpace"/>).</summary>
         internal readonly OrbitSegment Orbit;
+        /// <summary>True when <see cref="Orbit"/> takes no further turn
+        /// (<see cref="LoopTurnBackBodies.DrawnInSpace"/>).</summary>
+        internal readonly bool InSpace;
         /// <summary>The recorded instant the clock stands at.</summary>
         internal readonly double HoldUT;
         /// <summary>The seconds flown since the clock stopped.</summary>
         internal readonly double LeadSeconds;
         internal readonly double LapSeconds;
 
-        internal LoopCircling(in LoopInsert insert, double leadSeconds)
+        internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null)
         {
-            Orbit = insert.Orbit;
+            InSpace = inSpace != null;
+            Orbit = InSpace ? inSpace.Whole.Turn(insert.Orbit) : insert.Orbit;
             HoldUT = insert.AtUT;
             LeadSeconds = leadSeconds;
             LapSeconds = insert.LapSeconds;
@@ -120,6 +124,10 @@ namespace Parsek
         /// stands. Pure.</summary>
         internal Vector3d Place(Vector3d bodyWorld, Vector3d drawnWorld)
             => bodyWorld + to + turn.Rotate(drawnWorld - bodyWorld - from);
+
+        /// <summary>The place that <see cref="Place"/> carries to this one. Pure.</summary>
+        internal Vector3d PlaceBack(Vector3d bodyWorld, Vector3d carriedWorld)
+            => bodyWorld + from + turn.Inverse().Rotate(carriedWorld - bodyWorld - to);
 
         /// <summary>The same for a world attitude. Pure.</summary>
         internal Quaternion Turn(Quaternion drawnWorld)

@@ -32,6 +32,17 @@ namespace Parsek
             return unit.PhaseAnchorForCycle(launch) + launch * cadence + playedSpan + hold;
         }
 
+        /// <summary>A flight between planets that is drawn against the stations it docks with leaves and arrives
+        /// when each is in its place, so nothing is left over.</summary>
+        internal override bool TryGetActiveStationLeftover(
+            double ut, int laterDock, out long launch, out double leftoverSeconds)
+        {
+            leftoverSeconds = 0.0;
+            if (unit.StationApproach != null && unit.ReaimPlan.HasValue && TryGetActive(ut, out launch))
+                return true;
+            return base.TryGetActiveStationLeftover(ut, laterDock, out launch, out leftoverSeconds);
+        }
+
         internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
         {
             typicalSeconds = longestSeconds = GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);

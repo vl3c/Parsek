@@ -32,7 +32,7 @@ namespace Parsek
             if (host.loggedRecordedRelativeStart.Add(relKey))
             {
                 string sectionUt = sectionIdx >= 0
-                    ? $"[{traj.TrackSections[sectionIdx].startUT:F1},{traj.TrackSections[sectionIdx].endUT:F1}]"
+                    ? $"[{section.startUT:F1},{section.endUT:F1}]"
                     : "[fallback]";
                 ParsekLog.Info("Playback",
                     $"RELATIVE playback started: recording #{index} \"{traj.VesselName}\" " +
@@ -736,9 +736,18 @@ namespace Parsek
             samples = null;
             drawnIndex = sectionIndex;
             seamScope = default(CoastArcScope);
-            if (trajectory == null
-                || trajectory.ParentAnchorRecordingId != null
-                || !DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+            if (trajectory == null || trajectory.ParentAnchorRecordingId != null)
+                return false;
+            if (StationLeaveBlend.TryGetSamplesAcross(
+                    trajectory.TrackSections, sectionIndex, targetUT, out TrajectoryPoint from, out TrajectoryPoint to))
+            {
+                pair.Clear();
+                pair.Add(from);
+                pair.Add(to);
+                samples = pair;
+                return true;
+            }
+            if (!DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
                     trajectory.TrackSections, sectionIndex, targetUT,
                     out int neighbourIndex, out bool neighbourCovers,
                     out TrajectoryPoint before, out TrajectoryPoint after))

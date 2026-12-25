@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -64,13 +65,13 @@ namespace Parsek.Tests
         {
             string source = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..",
                 "Source", "Parsek", "Ghost", "GhostPlaybackLogic.UnitClock.cs"));
-            int from = source.IndexOf("lastFrame = ComputeSpanLoopFrame(", StringComparison.Ordinal);
-            string read = source.Substring(from, source.IndexOf(");", from, StringComparison.Ordinal) - from);
+            int from = source.IndexOf("lastFrame = unit.PathClock != null", StringComparison.Ordinal);
+            string read = source.Substring(from, source.IndexOf(";", from, StringComparison.Ordinal) - from);
             from = source.IndexOf("bool SameClock(", StringComparison.Ordinal);
             string compared = source.Substring(from, source.IndexOf(";", from, StringComparison.Ordinal) - from);
             List<string> settings = System.Text.RegularExpressions.Regex.Matches(read, @"unit\.(\w+)")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToList();
-            Assert.True(settings.Count >= 17);
+            Assert.True(settings.Count >= 19);
             Assert.All(settings, s => Assert.Matches(@"a\." + s + @"\b.*b\." + s + @"\b", compared.Replace("\n", " ")));
         }
 
@@ -161,7 +162,6 @@ namespace Parsek.Tests
         private static readonly string[] ExpectedShips =
         {
             "dres-orbit-recorded f0c17a69 ships=2 rows=6",
-            "duna-park-recorded ced78481 ships=2 rows=14",
             "duna3-landing-stock 3b58b100 ships=2 rows=10",
             "eeloo-orbit-recorded d4ce5c45 ships=5 rows=24",
             "eve-gilly-recorded 16af6b5e ships=2 rows=9",
@@ -175,8 +175,7 @@ namespace Parsek.Tests
             "jool-tylo-recorded 6ec68e87 ships=3 rows=16",
             "jool-vall-recorded 6ec68e87 ships=3 rows=12",
             "kerbin-return-recorded 6c0002fe ships=4 rows=3",
-            // Kerbin to Moho has a window every 100 Kerbin days or so, and this flight stands on Moho for years.
-            "moho2-landing-stock c173a690 ships=18 rows=204",
+            "moho2-landing-stock c173a690 ships=3 rows=24",
         };
 
         // Every committed flight between planets: where its launches lie more than one window apart, one ship
@@ -215,6 +214,90 @@ namespace Parsek.Tests
             Assert.Equal(ExpectedShips, rows);
         }
 
+        // A ship that finishes its run keeps the unit it left with, on rows that a recording merged since has moved.
+        // catches: a part of it that still names the old rows, which are another recording's by then.
+        [Theory]
+        [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
+        [InlineData("jool-laythe-recorded")]
+        public void AUnitOnMovedRows_IsTheOneBuiltThere(string fixture)
+        {
+            // The clocks and the plan's pieces are shared with the unit it was: these are asked through it below.
+            string[] shared = { "rowsMovedBy", "untouched", "<LineIndices>", "<AcceptedIndices>", "<TurnedIndices>", "unit" };
+            using (new StockReaimBodies())
+            {
+                World world = Load(fixture);
+                Mission[] loops = world.Trees.Select(t => Loop(t, 1.0, 1.0)).ToArray();
+                GhostPlaybackLogic.LoopUnitSet before = Build(world, loops);
+                int count = world.Committed.Count;
+                world.Committed.Add(new Recording { RecordingId = "other", VesselName = "other" });
+                GhostPlaybackLogic.LoopUnitSet then = Build(world, loops);
+                var all = new List<Recording>(world.Committed);
+                for (int i = 0; i < then.Ships.Rows.Count; i++)
+                    all.Add(then.Ships.Rows[i]);
+                string[] Text(GhostPlaybackLogic.LoopUnit unit) => new UnitText(all, count + 1, shared).Lines(unit);
+                int compared = 0;
+                foreach (GhostPlaybackLogic.LoopUnit old in before.UnitsByOwner.Values.Where(u => u.OwnerIndex >= count))
+                {
+                    GhostPlaybackLogic.LoopUnit moved = old.WithRowsMoved(1), built = then.UnitsByOwner[old.OwnerIndex + 1];
+                    Assert.Equal("", string.Join("\n", Text(built).Zip(Text(moved), (b, m) => b == m ? null : b + " | " + m).Where(d => d != null).Take(8)));
+                    Assert.Equal(Text(built).Length, Text(moved).Length);
+                    Assert.NotEqual(Text(built), Text(old));
+                    foreach (int row in built.MemberIndices)
+                        for (long cycle = 0; cycle < 3; cycle++)
+                            foreach (double ut in new[] { built.SpanStartUT + 1.0, built.ReaimPlan.Value.RecordedArrivalUT + 1.0 })
+                                Assert.Equal(built.LaunchCutForCycle(cycle, row)?.ShiftAt(ut), moved.LaunchCutForCycle(cycle, row)?.ShiftAt(ut));
+                    int[] turned = built.ReaimPlan.Value.LaterPieces?.TurnedIndices ?? new int[0];
+                    Assert.Equal(turned.Select(built.RowOfPlan), (moved.ReaimPlan.Value.LaterPieces?.TurnedIndices ?? new int[0]).Select(moved.RowOfPlan));
+                    output.WriteLine(fixture + " " + all[built.OwnerIndex].RecordingId + " turned=" + turned.Length);
+                    compared++;
+                }
+                Assert.True(compared > 0);
+            }
+        }
+
+        // No recorded flight is long enough against its windows to come near the limit of 20: the flight of lane FFL-30 is made up.
+        [Fact]
+        public void TheMadeUpFlightToEeloo_HasTheMostShipsUnderWay()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = ForgedFlights.Play(world, "moho-eeloo-landing", false);
+                Assert.Equal(19, f.Ships);
+                // Moho turns slowly, so each launch is asked for 31 hours: a build after the first asks none again.
+                int solved = Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves;
+                GhostPlaybackLogic.LoopUnitSet again = MissionLoopUnitBuilder.Build(
+                    new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, f.World.Bodies);
+                Assert.Equal(18, again.Ships.Rows.Count / f.Unit.MemberIndices.Length);
+                Assert.Equal(solved, Parsek.Reaim.ReaimPlaybackResolver.Shared.MoonTurnSolves);
+            }
+        }
+
+        // A window's best day and its hour move a launch by weeks from the even step.
+        // catches: a launch that is taken for one that cannot have left yet, and so starts late, in the middle of its flight.
+        [Theory]
+        [InlineData("moho-eeloo-landing", 4)]
+        [InlineData("kerbin-eeloo-orbit", 16)]
+        [InlineData("kerbin-jool-orbit", 16)]
+        [InlineData("kerbin-dres-orbit", 16)]
+        public void ALaunchHasLeftFromItsOwnTimeOn(string flight, int launches)
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                GhostPlaybackLogic.LoopUnit unit = ForgedFlights.Play(world, flight, false).Unit;
+                double earliest = 0.0;
+                for (long k = 1; k < launches; k++)
+                {
+                    double ut = unit.Launches.LaunchUT(k);
+                    earliest = Math.Min(earliest, ut - unit.PhaseAnchorUT - k * unit.CadenceSeconds);
+                    Assert.True(unit.Launches.TryGetActive(ut + 1.0, out long after) && after == k, "launch " + k + " has not left: " + after);
+                    Assert.True(unit.Launches.TryGetActive(ut - 1.0, out long before) && before == k - 1, "launch " + k + " left early: " + before);
+                }
+                output.WriteLine(flight + " earliest " + earliest.ToString("F0", IC));
+                Assert.InRange(earliest, double.NegativeInfinity, -21600.0);
+            }
+        }
+
         private void Check(string row, World world, RecordingTree tree, GhostPlaybackLogic.LoopUnitSet set,
             GhostPlaybackLogic.FlightShips ships, int windows, List<string> bad)
         {
@@ -250,6 +333,10 @@ namespace Parsek.Tests
 
                 GhostPlaybackLogic.LoopUnit alone = Alone(
                     world, Loop(tree, unit.PhaseAnchorUT - 0.3 * window, unit.PhaseAnchorUT - 0.3 * window));
+                // A launch works its turn out when it is first asked: both have been asked the same ones here.
+                for (long cycle = 0; cycle < 6; cycle++)
+                    if (Math.Abs(unit.Launches.LaunchUT(cycle) - alone.Launches.LaunchUT(cycle)) > 1e-3)
+                        bad.Add(row + " ship " + ship + " launch " + cycle + " leaves at another time than alone");
                 string[] of1 = new UnitText(all, world.Committed.Count).Lines(unit), of0 = new UnitText(all, world.Committed.Count).Lines(alone);
                 output.WriteLine(row + " ship " + ship + " values=" + of1.Length.ToString(IC));
                 Assert.True(of1.Length > 200, row + " values=" + of1.Length.ToString(IC));
@@ -316,6 +403,48 @@ namespace Parsek.Tests
                         }
                         Assert.InRange(ships.NextLaunchUT(fromUT), fromUT, fromUT + 2.1 * window);
                     }
+                }
+            }
+        }
+
+        // A window's own path may leave up to a fifth of a window before its even step.
+        // catches: such a ship leaving weeks before the hand-over and so being found in the middle of its flight.
+        [Theory]
+        [InlineData("kerbin-jool-orbit", 60, 0.083)]
+        [InlineData("kerbin-eeloo-orbit", 12, 0.42)]
+        public void LoopThatRanBefore_NoShipLeavesEarlyOnItsWindowsOwnPath(string flight, int dates, double step)
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = ForgedFlights.Play(world, flight, false);
+                RecordingTree tree = f.Trees.Single();
+                GhostPlaybackLogic.LoopUnitSet On(double fromUT)
+                {
+                    Mission m = Loop(tree, 1.0, fromUT);
+                    world.BuildUT = m.LoopTrueWindowsFromUT;
+                    return MissionLoopUnitBuilder.Build(
+                        new[] { m }, f.Trees, f.Committed.ToList(), 30.0, world.Bodies, TransitedBodyRotationMode.Loose);
+                }
+                GhostPlaybackLogic.LoopUnit first = On(1.0).UnitsByOwner.Values.First(u => u.OwnerIndex < f.Committed.Count);
+                Assert.NotNull(first.PathClock);
+                double window = first.ReaimSchedule.Value.SynodicPeriodSeconds;
+                for (int at = 0; at < dates; at++)
+                {
+                    double fromUT = first.SpanEndUT + (at + 0.37) * step * window;
+                    string row = flight + " from=" + fromUT.ToString("F0", IC);
+                    Assert.True(On(fromUT).Ships.TryGet(first.OwnerIndex, out GhostPlaybackLogic.FlightShips ships), row);
+                    for (int s = 1; s < ships.Count; s++)
+                        Assert.True(ships[s].Launches.LaunchUT(0) >= fromUT, row + " ship " + s + " leaves at " +
+                            ships[s].Launches.LaunchUT(0).ToString("F0", IC));
+                    // Every launch still belongs to one ship, and the ships still take turns in time.
+                    double lastUT = double.NegativeInfinity;
+                    for (long launch = 0; launch < 4 * ships.Count; launch++)
+                        if (ships.TryGetShip(launch, out int ship, out long cycle))
+                        {
+                            double ut = ships[ship].Launches.LaunchUT(cycle);
+                            Assert.True(ut > lastUT + 0.4 * window, row + " launch " + launch);
+                            lastUT = ut;
+                        }
                 }
             }
         }
@@ -414,7 +543,14 @@ namespace Parsek.Tests
             private readonly List<string> lines = new List<string>();
             private readonly HashSet<object> seen = new HashSet<object>(new ByReference());
 
-            internal UnitText(List<Recording> rows, int committed) { this.rows = rows; this.committed = committed; }
+            private readonly string[] without;
+
+            internal UnitText(List<Recording> rows, int committed, params string[] without)
+            {
+                this.rows = rows;
+                this.committed = committed;
+                this.without = without;
+            }
 
             internal string[] Lines(GhostPlaybackLogic.LoopUnit unit)
             {
@@ -464,7 +600,14 @@ namespace Parsek.Tests
                 for (Type t = type; t != null && t != typeof(object); t = t.BaseType)
                     foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public
                         | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                        Write(name + "." + field.Name.Replace("k__BackingField", ""), field.GetValue(value), depth + 1);
+                    {
+                        // When the loop was switched on, which is not the same day for the two.
+                        if (value is Parsek.Reaim.MoonLaunchTiming && field.Name.Contains("NotBeforeUT"))
+                            continue;
+                        string part = field.Name.Replace("k__BackingField", "");
+                        if (!without.Contains(part))
+                            Write(name + "." + part, field.GetValue(value), depth + 1);
+                    }
             }
 
             private static string Clean(string s)

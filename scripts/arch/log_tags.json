@@ -42,6 +42,7 @@
   "Parsek.Logistics.RouteLoadReconcile::RestoreLoopPositionFromSave -> Info+Verbose(arg 6)",
   "Parsek.Logistics.RouteLoadReconcile::RestoreRunLengthFromSave -> Info(arg 2)",
   "Parsek.Logistics.RouteRewindClassifier::ReconcileStoreAtRewind -> Info(arg 4)",
+  "Parsek.Logistics.RouteSplitStay::TryBindStartDockedOrigin -> Verbose(arg 9)",
   "Parsek.ModPartModulePoll::BindSharers -> VerboseRateLimited(arg 3)",
   "Parsek.ModPartModulePoll::Cache -> VerboseRateLimited+WarnRateLimited(arg 1)",
   "Parsek.ModPartModulePoll::CollectPart -> VerboseRateLimited+WarnRateLimited(arg 1)",
@@ -304,18 +305,18 @@
    "sites": 14
   },
   "BgRecorder": {
-   "helperSites": 8,
+   "helperSites": 9,
    "levels": {
-    "INFO": 90,
-    "VERBOSE": 113,
+    "INFO": 91,
+    "VERBOSE": 114,
     "WARN": 27,
     "mixed": 7
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 236
+    "Recording": 238
    },
-   "sites": 237
+   "sites": 239
   },
   "Boundary": {
    "levels": {
@@ -1360,20 +1361,20 @@
    "sites": 21
   },
   "Flight": {
-   "helperSites": 1,
+   "helperSites": 2,
    "levels": {
     "ERROR": 3,
     "INFO": 267,
-    "VERBOSE": 213,
+    "VERBOSE": 212,
     "WARN": 128
    },
    "modules": {
-    "Controllers": 579,
+    "Controllers": 578,
     "Ghost": 8,
     "Logistics": 22,
     "Recording": 2
    },
-   "sites": 611
+   "sites": 610
   },
   "FlightCutShort": {
    "levels": {
@@ -1774,15 +1775,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 256,
+    "VERBOSE": 257,
     "WARN": 24
    },
    "modules": {
-    "Ghost": 285,
+    "Ghost": 286,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 287
+   "sites": 288
   },
   "GhostWarpFx": {
    "levels": {
@@ -2513,16 +2514,16 @@
   "Mission": {
    "levels": {
     "INFO": 52,
-    "VERBOSE": 65,
+    "VERBOSE": 69,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 1,
-    "Missions": 84,
+    "Ghost": 2,
+    "Missions": 87,
     "UI": 44
    },
-   "sites": 132
+   "sites": 136
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2536,15 +2537,15 @@
   "MissionPeriodicity": {
    "levels": {
     "INFO": 19,
-    "VERBOSE": 36,
-    "WARN": 8
+    "VERBOSE": 37,
+    "WARN": 9
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 61,
+    "Missions": 63,
     "UI": 1
    },
-   "sites": 63
+   "sites": 65
   },
   "MissionRewatchTest": {
    "levels": {
@@ -2855,14 +2856,14 @@
    "helperSites": 1,
    "levels": {
     "INFO": 77,
-    "VERBOSE": 57,
+    "VERBOSE": 58,
     "WARN": 13
    },
    "modules": {
     "Controllers": 115,
-    "Ghost": 32
+    "Ghost": 33
    },
-   "sites": 147
+   "sites": 148
   },
   "PostFlightDialog": {
    "levels": {
@@ -3005,7 +3006,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 58,
+    "INFO": 66,
     "VERBOSE": 21,
     "WARN": 4
    },
@@ -3013,10 +3014,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 45,
+    "Missions": 53,
     "Reaim": 22
    },
-   "sites": 83
+   "sites": 91
   },
   "ReaimArrival": {
    "levels": {
@@ -3505,17 +3506,17 @@
   "Route": {
    "helperSites": 1,
    "levels": {
-    "ERROR": 3,
-    "INFO": 182,
-    "VERBOSE": 191,
-    "WARN": 79
+    "ERROR": 4,
+    "INFO": 184,
+    "VERBOSE": 194,
+    "WARN": 81
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 450
+    "Logistics": 458
    },
-   "sites": 455
+   "sites": 463
   },
   "RouteEventLog": {
    "levels": {
@@ -3848,15 +3849,15 @@
   },
   "StationApproach": {
    "levels": {
-    "INFO": 7,
-    "VERBOSE": 6
+    "INFO": 11,
+    "VERBOSE": 8
    },
    "modules": {
-    "Controllers": 2,
-    "Ghost": 6,
-    "Missions": 5
+    "Controllers": 3,
+    "Ghost": 8,
+    "Missions": 8
    },
-   "sites": 13
+   "sites": 19
   },
   "StockPoolReference": {
    "levels": {
@@ -4128,16 +4129,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 506,
-    "VERBOSE": 236,
+    "INFO": 507,
+    "VERBOSE": 237,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 949,
+    "InGameTests": 951,
     "TestCommands": 1
    },
-   "sites": 950
+   "sites": 952
   },
   "TestSub": {
    "levels": {
@@ -4452,9 +4453,9 @@
   }
  },
  "totals": {
-  "forwarders": 81,
+  "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13177,
+  "sites": 13210,
   "tags": 379
  }
 }

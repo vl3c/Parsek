@@ -320,7 +320,7 @@ namespace Parsek.Logistics
             // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
             // the unit's.
             route.ClearBackingClock();
-            route.TrueWindowsFromUT = double.NaN;
+            route.SettleOnTodaysTiming();
             route.ShipsFromUT = double.NaN;
             route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the

@@ -11,7 +11,7 @@ control; the cabin's own instruments are stock's 3D props.
 
 SURFACE CHANGE 2026-12-24, Trajectories in a watch (owner request, todo TRAJECTORIES-OFF-IN-WATCH,
 `docs/dev/mod-compatibility-notes.md` "Trajectories"): only with that mod. While a watch or a rewatch
-runs, the mod's own toolbar button is in stock's greyed state and its lines, window and navball marks
+runs, the mod's own toolbar button takes no click (same icon) and its lines, window and navball marks
 are hidden. Nothing drawn by Parsek, no text.
 
 SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,
@@ -19,6 +19,10 @@ SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-
 box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in place of `[Free]` /
 `[Horizon]`, and a V press that picks one posts `Camera: NavCam (2 of 4)` where the two modes post
 theirs. No new window, dialog, overlay or control.
+
+SURFACE CHANGE 2026-12-24, a paused route's Every cell (todo ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH): on
+launch windows it reads as an active one does: `window` / `2nd window` in Basic, the greyed interval
+field with the window's name in Advanced, and the same hovers. No new control or text.
 
 SURFACE CHANGE 2026-12-24, the time between two runs (owner, design rule 4 of
 `docs/dev/route-and-loop-rules.md`, todo ROUTE-TIME-BETWEEN-RUNS): wording only, in texts that were

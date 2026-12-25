@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Parsek.MapRender;
 using Parsek.Reaim;
 using Parsek.Tests.Generators;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -52,7 +53,7 @@ namespace Parsek.Tests
             return rec;
         }
 
-        private static GhostPlaybackLogic.LoopUnit Unit(double switchOnUT, out Recording rec)
+        private static GhostPlaybackLogic.LoopUnit Unit(double switchOnUT, IBodyInfo bodies, out Recording rec)
         {
             rec = LoadPreset(out RecordingTree tree);
             var mission = new Mission("m-moho", tree.Id, MohoDirectLandingFixture.VesselName)
@@ -61,9 +62,10 @@ namespace Parsek.Tests
                 LoopAnchorUT = switchOnUT, LoopTrueWindowsFromUT = switchOnUT,
             };
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, new List<RecordingTree> { tree },
-                new List<Recording> { rec }, 30.0, new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true),
+                new List<Recording> { rec }, 30.0, bodies,
                 TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
             Assert.True(unit.IsReaim);
+            Assert.NotNull(unit.PathClock); // every window its own path, as the game flies them
             return unit;
         }
 
@@ -71,7 +73,7 @@ namespace Parsek.Tests
         {
             internal long Index;
             internal string Way;
-            internal double Psi, Wait, Launch, Entry, CoastEnd, Touchdown;
+            internal double Psi, Wait, Later, Launch, Entry, CoastEnd, Touchdown;
             internal List<OrbitSegment> Segments;
         }
 
@@ -93,8 +95,7 @@ namespace Parsek.Tests
             return new Window
             {
                 Index = w, Way = Token(line, "way"), Psi = double.Parse(Token(line, "psi"), IC), Wait = double.Parse(Token(line, "wait"), IC),
-                Launch = unit.LaunchUTForCycle(w) - GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT,
-                    w, unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource),
+                Launch = unit.LaunchUTForCycle(w), Later = unit.ReaimSchedule.Value.TofForWindow(w) - unit.ReaimSchedule.Value.TofSeconds,
                 Entry = Live(unit, w, arrival + 1.0) - 1.0, CoastEnd = Live(unit, w, coastEnd),
                 Touchdown = Live(unit, w, coastEnd + MohoDirectLandingFixture.DescentSeconds), Segments = segs,
             };
@@ -160,14 +161,14 @@ namespace Parsek.Tests
         /// <summary>
         /// The looped preset flies every window straight in: nothing waits at Moho's edge, the way in is turned
         /// to the recorded landing place, and the coast ends where the recorded descent begins, over the same
-        /// ground, in windows 0 to 3. The numbers of windows 0 and 1 are the lane's.
+        /// ground, in windows 0 to 3. The numbers of windows 0 and 2 are the lane's.
         /// </summary>
         [Fact]
         public void EveryWindow_TurnsItsWayInToTheRecordedGround_AndWaitsForNothing()
         {
-            using (var stock = new StockReaimBodies())
+            using (LoopWorld stock = LoopWorld.StockAsTheGameReadsIt())
             {
-                GhostPlaybackLogic.LoopUnit unit = Unit(SwitchOnUT, out Recording rec);
+                GhostPlaybackLogic.LoopUnit unit = Unit(SwitchOnUT, stock.Bodies, out Recording rec);
                 ReaimMissionPlan plan = unit.ReaimPlan.Value;
                 Assert.True(plan.LandingTurnEligible, plan.LandingTurnDecline);
                 Assert.True(plan.LandingHold.EveryWindowTurns);
@@ -182,12 +183,13 @@ namespace Parsek.Tests
                 {
                     Window x = Resolve(unit, rec, w);
                     flown.Add(x);
-                    output.WriteLine(string.Format(IC, "w{0} way={1} psi={2:F3} wait={3:F1} launch={4:F1} entry={5:F1} coastEnd={6:F1} touchdown={7:F1}",
-                        w, x.Way, x.Psi, x.Wait, x.Launch, x.Entry, x.CoastEnd, x.Touchdown));
+                    output.WriteLine(string.Format(IC, "w{0} way={1} psi={2:F3} wait={3:F1} launch={4:F1} entry={5:F1} coastEnd={6:F1} touchdown={7:F1} later={8:F1}",
+                        w, x.Way, x.Psi, x.Wait, x.Launch, x.Entry, x.CoastEnd, x.Touchdown, x.Later));
                     Assert.StartsWith("turned-way-in", x.Way);
                     Assert.Equal(0.0, x.Wait);
                     double before = Live(unit, w, plan.RecordedArrivalUT - 1.0);
-                    Assert.Equal(1.0, x.Entry - before, 3);
+                    // Nothing waits: only a window that flies longer arrives after its clock got there, by just that much.
+                    Assert.InRange(x.Entry - before - (x.Later > 0.0 ? 1.0 + x.Later : 0.0), -0.01, 0.01);
 
                     // The ground: where the turned coast leaves the ship is where the recorded descent takes it.
                     TrajectoryPoint at = MohoDirectLandingFixture.Sample(first.ut, MohoDirectLandingFixture.OverGround(
@@ -204,15 +206,17 @@ namespace Parsek.Tests
                     Assert.True(Math.Abs(off) < 0.0005 / 360.0 * 1210000.0 + 0.01, "w" + x.Index + " " + off.ToString("R", IC));
                 }
 
-                Assert.Equal(new[] { "turned-way-in", "turned-way-in-edge-jump", "turned-way-in", "turned-way-in-edge-jump" }, flown.Select(x => x.Way));
-                Assert.Equal(new[] { -63.516, 84.753 }, flown.Take(2).Select(x => x.Psi));
-                Assert.Equal(new[] { 6217795.7, 9135696.2 }, flown.Take(2).Select(x => Math.Round(x.Launch, 1)));
-                Assert.Equal(new[] { 8717044.0, 11635390.4 }, flown.Take(2).Select(x => Math.Round(x.Entry, 1)));
-                Assert.Equal(new[] { 8720545.4, 11638891.8 }, flown.Take(2).Select(x => Math.Round(x.Touchdown, 1)));
+                Assert.Equal(new[] { "turned-way-in", "turned-way-in", "turned-way-in-edge-jump", "turned-way-in-edge-jump" }, flown.Select(x => x.Way));
+                Assert.Equal(new[] { -51.100, 46.338, -76.909 }, flown.Take(3).Select(x => x.Psi));
+                Assert.Equal(new[] { 6153348.7, 9286115.8, 12116600.0 }, flown.Take(3).Select(x => Math.Round(x.Launch, 1)));
+                Assert.Equal(new[] { 8758774.7, 11506273.2, 14722025.9 }, flown.Take(3).Select(x => Math.Round(x.Entry, 1)));
+                Assert.Equal(new[] { 8762276.0, 11509774.5, 14725527.3 }, flown.Take(3).Select(x => Math.Round(x.Touchdown, 1)));
             }
         }
 
         private const string Lane = "V3M-moho-landing-loop.toml";
+        // One launch of each kind of way in; launch 1 is of the first kind again.
+        private static readonly long[] Flown = { 0L, 2L };
 
         private sealed class Stop
         {
@@ -228,7 +232,7 @@ namespace Parsek.Tests
             List<OrbitSegment> coasts = rec.OrbitSegments.Where(o => o.bodyName == "Moho").ToList();
             double burn = coasts[coasts.Count - 2].endUT, arrival = unit.ReaimPlan.Value.RecordedArrivalUT;
             var stops = new List<Stop>();
-            for (long w = 0; w <= 1; w++)
+            foreach (long w in Flown)
             {
                 double Off(double recordedUT) => Math.Round(Live(unit, w, recordedUT) - unit.PhaseAnchorUT);
                 double edge = Off(arrival + 1.0) - 1.0, leaves = Off(coasts.Last().endUT);
@@ -251,12 +255,12 @@ namespace Parsek.Tests
 
         // The ghost on every frame of the traced warps with the map open (0.02 to 0.04 s a frame), through the map's
         // crossing census and the flight view's teleport check; returns the teleports by launch.
-        private Dictionary<long, int> Fly(GhostPlaybackLogic.LoopUnit unit, Recording rec, StockReaimBodies stock,
+        private Dictionary<long, int> Fly(GhostPlaybackLogic.LoopUnit unit, Recording rec, LoopWorld stock,
             IReadOnlyList<Stop> stops, double frameSeconds)
         {
-            var geometry = new ReaimKeptFirstLegLaneSpecTests.StockGeometry(stock);
+            var geometry = new ReaimKeptFirstLegLaneSpecTests.StockGeometry(n => stock[n]);
             var census = new SeamCrossingTracker(geometry);
-            var raised = new Dictionary<long, int> { { 0L, 0 }, { 1L, 0 } };
+            var raised = new Dictionary<long, int> { { 0L, 0 }, { 2L, 0 } };
             Vector3d lastPlace = default(Vector3d);
             double lastLive = double.NaN, lastHead = double.NaN;
             int frame = 0, lastFrame = -1, lastLeg = -1;
@@ -269,6 +273,8 @@ namespace Parsek.Tests
                     frame++;
                     double live = unit.PhaseAnchorUT + at;
                     Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double head, out long cycle));
+                    // While the clock stands before the edge the ship flies on round the Sun.
+                    double lead = GhostPlaybackLogic.ComputeUnitLoopFrame(unit, live).CoastLeadSeconds;
                     Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
                         unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                         unit.ReaimPlan.Value, unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _));
@@ -276,19 +282,19 @@ namespace Parsek.Tests
                     if (i < 0)
                         continue; // on recorded samples
                     OrbitSegment leg = segs[i], drawn = leg;
-                    drawn.epoch += live - head;
+                    drawn.epoch += live - head - lead;
                     var found = new List<SeamCrossingTracker.Crossing>();
-                    census.Observe(new SeamCrossingTracker.Sample
+                    census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
                     {
-                        Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head, Shift = live - head,
+                        Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
                         Conic = drawn, Seed = leg, OnConic = true, Reaimed = true, Segments = rec.OrbitSegments,
-                    }, found);
+                    }, unit, live), found);
                     lines.AddRange(found.Select(c => "[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c)));
                     if (census.TryGetJoin(out SeamCrossingTracker.Join join))
                         lines.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatJoin(join));
 
                     // The flight view's world stands on Kerbin, where the lane's ship is.
-                    Vector3d place = geometry.Place(leg, head, live) - stock["Kerbin"].orbit.getRelativePositionAtUT(live);
+                    Vector3d place = geometry.Place(leg, head + lead, live) - stock["Kerbin"].orbit.getRelativePositionAtUT(live);
                     double speed = leg.bodyName == "Sun" ? 0.0 : stock[leg.bodyName].orbit.getOrbitalVelocityAtUT(live).magnitude;
                     if (lastFrame >= 0 && i != lastLeg && GhostRenderTrace.IsLoopSeamTeleport((place - lastPlace).magnitude,
                             speed + ParsekFlightGhostPositioner.LoopSeamGhostSpeedAllowanceMps, live - lastLive, frame, lastFrame, -1, head - lastHead))
@@ -312,19 +318,19 @@ namespace Parsek.Tests
         public void V3M_StopsAtBothEdges_AndItsPatternsReadTheCodesOwnLines()
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(Lane);
-            using (var stock = new StockReaimBodies())
+            using (LoopWorld stock = LoopWorld.StockAsTheGameReadsIt())
             {
-                GhostPlaybackLogic.LoopUnit unit = Unit(SwitchOnUT, out Recording rec);
+                GhostPlaybackLogic.LoopUnit unit = Unit(SwitchOnUT, stock.Bodies, out Recording rec);
                 List<Stop> stops = Stops(unit, rec);
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + " cadence " + unit.CadenceSeconds.ToString("R", IC));
                 foreach (Stop s in stops)
                     output.WriteLine("  +" + s.At.ToString("F0", IC) + " @" + s.Rate.ToString("F0", IC));
-                // The step is one teleport of the flight view at launch 1's edge and none at launch 0's, at any frame rate.
+                // The step is one teleport of the flight view at launch 2's edge and none at launch 0's, at any frame rate.
                 foreach (double frameSeconds in new[] { 0.02, 0.0333, 0.04 })
                 {
                     Dictionary<long, int> raised = Fly(unit, rec, stock, stops, frameSeconds);
                     Assert.Equal(0, raised[0]);
-                    Assert.Equal(1, raised[1]);
+                    Assert.Equal(1, raised[2]);
                 }
                 Assert.Contains("\nallowedAnomalies = [\"loop-seam-teleport\"]\n", spec);
 
@@ -338,11 +344,11 @@ namespace Parsek.Tests
                 double jump = double.Parse(Regex.Match(spec, "\"TimeJump\", args = \\{ ut = \"(\\d+)\"").Groups[1].Value, IC);
                 Assert.InRange(SwitchOnUT - jump, 1.0, 60.0);
                 Assert.True(jump > rec.EndUT);
-                Assert.Equal(unit.PhaseAnchorUT, Unit(SwitchOnUT + 100000.0, out _).PhaseAnchorUT);
+                Assert.Equal(unit.PhaseAnchorUT, Unit(SwitchOnUT + 100000.0, stock.Bodies, out _).PhaseAnchorUT);
 
                 // Lines only a running game writes, in the code's own wording.
                 double relaunch = MissionsWindowUI.ComputeNextRelaunchUT(unit, SwitchOnUT);
-                Assert.Equal(6217795.7, relaunch, 1);
+                Assert.Equal(6153348.7, relaunch, 1);
                 lines.Add("missionconfig applied: mission='Moho Direct Lander' tree=" + MohoDirectLandingFixture.TreeId
                     + " loop=True intervalSeconds=0 anchorUt=4350010 unitBuilt=True phaseAnchorUt=" + unit.PhaseAnchorUT.ToString("R", IC));
                 lines.Add("startloopplayback initiated: mission='Moho Direct Lander' tree=" + MohoDirectLandingFixture.TreeId
@@ -357,7 +363,7 @@ namespace Parsek.Tests
                 List<string> required = DepartureTurnLaneSyncTests.Patterns(spec, "required"),
                     forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
                 Assert.Equal(13, required.Count);
-                Assert.Equal(21, forbidden.Count);
+                Assert.Equal(23, forbidden.Count);
                 foreach (string p in required)
                     Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p);
                 foreach (string p in forbidden)
@@ -365,15 +371,17 @@ namespace Parsek.Tests
                 const string id = MohoDirectLandingFixture.RecordingId;
                 foreach (string bad in new[]
                 {
-                    LandingAim.FormatLine(id, 0, LandingWay.WaitAtEdge, -63.516, 213483.1, 1.0, 2.0, null),
-                    LandingAim.FormatLine(id, 1, LandingWay.JumpsFromCentre, 84.753, 0.0, 1.0, 2.0, "unreachable-plane"),
-                    LandingAim.FormatLine(id, 1, LandingWay.KeepsRecordedPath, 84.753, 0.0, double.NaN, double.NaN, "no-path"),
-                    LandingAim.FormatLine(id, 1, LandingWay.JumpsAtEdge, 84.753, 12.5, 1.0, 2.0, "not-inbound"),
+                    LandingAim.FormatLine(id, 0, LandingWay.WaitAtEdge, -51.100, 213483.1, 1.0, 2.0, null),
+                    LandingAim.FormatLine(id, 2, LandingWay.JumpsFromCentre, -76.909, 0.0, 1.0, 2.0, "unreachable-plane"),
+                    LandingAim.FormatLine(id, 2, LandingWay.KeepsRecordedPath, -76.909, 0.0, double.NaN, double.NaN, "no-path"),
+                    LandingAim.FormatLine(id, 2, LandingWay.JumpsAtEdge, -76.909, 12.5, 1.0, 2.0, "not-inbound"),
                     "MissionLoopUnit: mission='x' landing cadence RESERVED Kerbin->Moho",
+                    "MissionLoopUnit: mission='x' ground launch Kerbin->Moho keeps whole days: reason=no-room",
+                    "MissionLoopUnit: mission='x' ground launch turn not eligible reason=parked: leaves Kerbin on whole days of it",
                     "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Moho verdict=jump ratio=1.5801 tol=",
-                    "seam-crossing pid=1 recId=0a cycle=u1 from=Sun to=Moho verdict=jump ratio=0.9995 tol=",
-                    "seam-crossing pid=1 recId=0a cycle=u1 from=Sun to=Moho verdict=clean ratio=0.0001 tol=",
-                    "seam-crossing pid=1 recId=0a cycle=u1 from=Sun to=Moho verdict=unmeasured why=x ratio=n/a",
+                    "seam-crossing pid=1 recId=0a cycle=u2 from=Sun to=Moho verdict=jump ratio=0.9995 tol=",
+                    "seam-crossing pid=1 recId=0a cycle=u2 from=Sun to=Moho verdict=clean ratio=0.0001 tol=",
+                    "seam-crossing pid=1 recId=0a cycle=u2 from=Sun to=Moho verdict=unmeasured why=x ratio=n/a",
                     "phase=Anomaly reason=loop-seam-teleport member=0 seg=12->13 body=Moho jump=9646663m soi=9646663m reaim=true",
                     "phase=Anomaly reason=loop-seam-teleport member=0 seg=3->4 body=Sun jump=15240000m soi=NaNm reaim=true",
                     "seam-join pid=1 recId=0a cycle=u0 body=Sun verdict=gap gap=5000m",

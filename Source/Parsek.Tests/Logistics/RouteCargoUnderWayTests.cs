@@ -558,6 +558,41 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(500.0, world[B], 6);
         }
 
+        // Launches every 400 from 1000 on, found when the test says so.
+        private sealed class SlowSearch : ISearchedLaunches
+        {
+            internal int Found = 1;
+            public string RootBody => "Kerbin";
+            public int Count => Found;
+            public double LaunchUTOf(int index) => 1000.0 + 400.0 * index;
+            public LaunchTimingEntry TimingOf(int index) =>
+                new LaunchTimingEntry { WithinTolerance = true, EffectiveSpanSeconds = 300.0 };
+            public int IndexAt(double liveUT) => Math.Min(Found - 1, (int)Math.Floor((liveUT - 1000.0) / 400.0));
+            public bool IsKnownAfter(double liveUT) => LaunchUTOf(Found - 1) > liveUT;
+            public bool WorkOut(double liveUT, Func<bool> mayGoOn) => false;
+        }
+
+        // catches: a launch that the search finds after its time (a big time warp) counting as sent unchecked.
+        [Fact]
+        public void ALaunchFoundLateIsStillChecked()
+        {
+            var search = new SlowSearch();
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: 400.0, phaseAnchorUT: 1000.0, overlapCadenceSeconds: 400.0, memberWindows: null,
+                relaunchSchedule: new MissionRelaunchSchedule(search, 1000.0, "slow"));
+            world.Place(B, 0.0, 1000.0);
+            Route route = Add("searched", unit, null, Stop(B, 1200.0, drop: 1000.0));
+            Tick(1000.0, 1200.0);
+            Assert.Equal(1000.0, world[B], 6);
+
+            Tick(1390.0, 1450.0);
+            search.Found = 3;
+            Tick(1451.0);
+            Assert.True(RouteLaunchGate.ShowsNoShip(route, 1451.0));
+            Assert.Equal(Kind.DestinationFull, route.LastHoldKind);
+        }
+
         // catches: a route saved before the launch check sending its first ship unchecked.
         [Fact]
         public void ARouteWithoutTheKeysHasItsFirstLaunchChecked()

@@ -110,9 +110,11 @@ namespace Parsek.Tests.LoopRules
 
         internal const int Launches = 5;
 
-        internal void Check(MatrixRow row)
+        internal void Check(MatrixRow row) => Check(row, row.Load, Launches);
+
+        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches)
         {
-            LoopFlight f = row.Load(world);
+            LoopFlight f = load(world);
             if (row.Refusal != null)
             {
                 output.WriteLine(f.Refusal ?? "a route");
@@ -130,8 +132,8 @@ namespace Parsek.Tests.LoopRules
             var tables = new System.Text.StringBuilder();
             foreach (LoopFlight of in ships)
             {
-                AuditResult audit = RuleAudit.Run(of, Launches);
-                Assert.Equal(Launches, audit.Launches.Count);
+                AuditResult audit = RuleAudit.Run(of, launches);
+                Assert.Equal(launches, audit.Launches.Count);
                 Assert.Equal(row.Situation, Situations.Of(of, audit));
                 if (f.Ships > 1 && everyLaunch == null)
                     everyLaunch = f.LaunchesOfAllShips(audit.Launches.Max(l => l.EndUT - l.LaunchUT));
@@ -197,26 +199,21 @@ namespace Parsek.Tests.LoopRules
         // Entries of docs/dev/todo-and-known-bugs.md.
         internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
 
-        // A flight that is in space before it meets Station A, and one that goes on from a Station B timed alone.
+        // A flight that is in space before it meets Station A, and one that goes on to a third station no wait brings.
         internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
         // The launch fits the second station within a tolerance, and after its undock there the ship is on its own path.
         internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";
+        // A last orbit tilted a hair is left at another place than recorded: up to 2.4 km beside it where the way down begins.
+        internal const string LandingStep = "LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP";
         // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
         // looped or route ship is hidden there. No bridge spans two recordings.
         internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";
-        // A next station is timed round one body alone; one round another body, or a later one, is flown to as recorded.
-        internal const string SecondStation = "ROUTE-LATER-STATIONS-NOT-TIMED";
+        // A next station is timed round one body alone; one round another body is flown to as recorded.
+        internal const string SecondStation = "ROUTE-NEXT-STATION-ROUND-ANOTHER-BODY";
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
 
-        // A docked base is a vessel to meet, and a vessel without an orbit is no station to time a launch by
-        // (MissionPeriodicity.ClassifyVesselOrbitalConstraint): the flight is refused whole (UnsupportedRendezvous), and the
-        // launch waits for neither the pad nor the moon, though both were found. The same flight without the dock is timed.
-        internal const string BaseNotTimed = "LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT";
-        // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
-        // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
-        internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
         // An approach recorded with the station placed beside the ship, not the ship beside the station, is drawn where it was
         // flown over the moon: it ends beside the live station by what the station passes the meeting point off.
         internal const string OldApproach = "MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING";

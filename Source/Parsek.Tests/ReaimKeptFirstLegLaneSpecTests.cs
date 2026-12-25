@@ -55,12 +55,12 @@ namespace Parsek.Tests
 
         internal sealed class StockGeometry : SeamCrossingTracker.IGeometry
         {
-            private readonly StockReaimBodies stock;
-            internal StockGeometry(StockReaimBodies stock) { this.stock = stock; }
+            private readonly Func<string, CelestialBody> stock;
+            internal StockGeometry(Func<string, CelestialBody> stock) { this.stock = stock; }
 
             internal Vector3d Place(OrbitSegment s, double ut, double liveUT)
             {
-                CelestialBody body = stock[s.bodyName];
+                CelestialBody body = stock(s.bodyName);
                 Vector3d at = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                     s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
                 return s.bodyName == "Sun" ? at : at + body.orbit.getRelativePositionAtUT(liveUT);
@@ -71,7 +71,7 @@ namespace Parsek.Tests
                 m = (Place(a, aUT, liveUT) - Place(b, bUT, liveUT)).magnitude;
                 return true;
             }
-            public double SoiRadius(string b) => b == "Sun" ? double.PositiveInfinity : stock[b].sphereOfInfluence;
+            public double SoiRadius(string b) => b == "Sun" ? double.PositiveInfinity : stock(b).sphereOfInfluence;
             public double PhaseLockAllowance(string b, double shift) => 0.0;
             public bool TryNextRecording(string rec, out string next, out IReadOnlyList<OrbitSegment> legs)
             {
@@ -90,7 +90,7 @@ namespace Parsek.Tests
         }
 
         // The ghost on the map at each instant, as the probe hands it to the census.
-        private void Fly(GhostPlaybackLogic.LoopUnit unit, Recording rec, StockReaimBodies stock,
+        private void Fly(GhostPlaybackLogic.LoopUnit unit, Recording rec, Func<string, CelestialBody> stock,
             IEnumerable<(double At, string Body, long Cycle)> stops)
         {
             var census = new SeamCrossingTracker(new StockGeometry(stock));
@@ -170,7 +170,7 @@ namespace Parsek.Tests
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + " cadence " + unit.CadenceSeconds.ToString("R", IC) + " stops "
                     + string.Join(" ", want.Select(s => s.Jump.ToString("F0", IC))));
                 foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("transfer plane"))) output.WriteLine(l);
-                Fly(unit, rec, stock, want.SelectMany(s => new[] { (s.Jump, s.Body, s.Cycle), (s.Until, s.Body, s.Cycle) }));
+                Fly(unit, rec, n => stock[n], want.SelectMany(s => new[] { (s.Jump, s.Body, s.Cycle), (s.Until, s.Body, s.Cycle) }));
                 foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
                 Assert.Equal(want.Select(s => s.Jump), Stops(spec, "TimeJump"));
                 Assert.Equal(want.Select(s => s.Until), Stops(spec, "WarpToUT"));
@@ -209,7 +209,7 @@ namespace Parsek.Tests
                 double entry = Math.Round(unit.LaunchUTForCycle(0) - unit.PhaseAnchorUT
                     + GhostPlaybackLogic.CompressSpanUT(unit.ReaimPlan.Value.RecordedArrivalUT, unit.LoiterCuts) - unit.SpanStartUT);
                 output.WriteLine("Kerbin's edge " + entry.ToString("F0", IC));
-                Fly(unit, rec, stock, new[] { (entry - 60.0, "Sun", 0L), (entry + 180.0, "Kerbin", 0L) });
+                Fly(unit, rec, n => stock[n], new[] { (entry - 60.0, "Sun", 0L), (entry + 180.0, "Kerbin", 0L) });
                 Assert.Equal(new[] { entry - 60.0 }, Stops(spec, "TimeJump"));
                 Assert.Equal(new[] { entry + 180.0 }, Stops(spec, "WarpToUT"));
                 lines.Add("[Parsek][INFO][GhostMap] " + GhostMapPresence.FormatVesselIdRefill(1));
@@ -264,7 +264,7 @@ namespace Parsek.Tests
                 }
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + "\n" + string.Join("\n", jumps.Zip(untils, (a, b) => a.ToString("F0", IC) + " " + b.ToString("F0", IC))));
                 foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("MissionLoopUnit") || l.Contains("departure turn"))) output.WriteLine(l);
-                Fly(unit, rec, stock, onMap);
+                Fly(unit, rec, n => stock[n], onMap);
                 foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
                 IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolveForFrame(unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments),
                     rec, plan, unit.ReaimSchedule.Value, 0, out _);
@@ -284,7 +284,7 @@ namespace Parsek.Tests
                 string nose = lines.First(l => l.Contains("source=as-recorded"));
                 List<string> pinned = DepartureTurnLaneSyncTests.Patterns(spec, "required");
                 Assert.Contains(pinned, p => Regex.IsMatch(nose, p));
-                Check(spec, 15,
+                Check(spec, 16,
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=launch-moon exitUT=1",
                     "seam-crossing pid=1 recId=0a cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",

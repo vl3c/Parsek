@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-24
+# Pinned from Parsek.dll 2026-12-25
 
 [crossTypeStaticWrites]
 bound = 56
@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 398
+bound = 400
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -349,7 +349,6 @@ keys = [
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Reaim.TourLaunches::get_Item(int32)",
     "Parsek.Reaim.TourPath::TryGetTurnAt(float64,Parsek.TrajectoryMath/AxisTurn&)",
-    "Parsek.Reaim.TourSearch::get_Aimer()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
     "Parsek.Recording::CapturePreReFlyAnchorTrajectory(string)",
     "Parsek.RecordingEndpointResolver::GetPreferredEndpointBodyName(Parsek.Recording)",
@@ -537,7 +536,10 @@ keys = [
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
     "Parsek.ReFlyInvokeHold::Classify",
+    "Parsek.Reaim.OrbitDepartureTurn::DecideEligibility",
+    "Parsek.Reaim.ReaimClassifier::Classify",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments",
+    "Parsek.Reaim.TourPlan::Read",
     "Parsek.Reaim.TourSearch::MakeExact",
     "Parsek.RecordThresholdBook::Credit",
     "Parsek.RecordingOptimizer::BuildTransientStateSeeds",

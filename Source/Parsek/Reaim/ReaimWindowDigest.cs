@@ -69,6 +69,11 @@ namespace Parsek.Reaim
                 {
                     h = Mix(h, plan.LandingHold.GroundDaySeconds);
                     h = Mix(h, plan.LandingHold.FirstArrivalShiftSeconds);
+                    if (plan.LandingHold.GroundKeepsItsDirection)
+                    {
+                        h = Mix(h, true);
+                        h = Mix(h, plan.LandingHold.GroundAheadSeconds);
+                    }
                 }
             }
 
@@ -77,6 +82,7 @@ namespace Parsek.Reaim
             {
                 h = Mix(h, plan.KeptLeg.ExitUT);
                 h = Mix(h, plan.KeptLeg.BurnUT);
+                h = Mix(h, plan.KeptLeg.LeftOutSeconds);
                 h = Mix(h, plan.DepartureTurnInPlace);
                 h = Mix(h, plan.KeptLeg.Orbits.Count);
                 for (int i = 0; i < plan.KeptLeg.Orbits.Count; i++)
@@ -88,6 +94,17 @@ namespace Parsek.Reaim
             // Only a flight that ends at a moon of its target carries it, so every other digest is unchanged.
             if (plan.ArrivalMoon != null)
                 h = Mix(h, plan.ArrivalMoon);
+            if (plan.ArrivalStationPid != 0)
+                h = Mix(h, plan.ArrivalStationPid);
+            if (plan.ArrivalAxis != null)
+            {
+                h = Mix(h, plan.ArrivalAxis.Normal.x);
+                h = Mix(h, plan.ArrivalAxis.Normal.y);
+                h = Mix(h, plan.ArrivalAxis.Normal.z);
+            }
+            if (plan.ArrivalLap != null)
+                foreach (double number in plan.ArrivalLap.TellsApart)
+                    h = Mix(h, number);
             if (plan.ArrivalOuterMoon != null)
                 h = Mix(h, plan.ArrivalOuterMoon);
             if (plan.MoonAim != null)
@@ -105,13 +122,27 @@ namespace Parsek.Reaim
             h = Mix(h, schedule.Prograde);
             if (plan.ParkingKeepsRecordedFlightTime)
                 h = Mix(h, plan.ParkingKeepsRecordedFlightTime);
+            if (schedule.Paths != null)
+                foreach (double number in schedule.Paths.Terms.TellsApart)
+                    h = Mix(h, number);
             // Only a moon launch carries these, so every other digest is unchanged.
             if (schedule.MoonLaunch != null)
             {
                 h = Mix(h, schedule.MoonLaunch.LaunchMoon);
                 h = Mix(h, schedule.MoonLaunch.TurnPeriodSeconds);
                 if (schedule.MoonLaunch.Ground != null)
-                    h = Mix(h, schedule.MoonLaunch.Ground.Planet);
+                    h = Mix(Mix(h, schedule.MoonLaunch.Ground.Planet), schedule.MoonLaunch.Ground.LongDay);
+                LaunchStation station = schedule.MoonLaunch.Station;
+                if (station != null)
+                {
+                    h = Mix(h, (double)station.Pid);
+                    h = Mix(h, station.LateSeconds);
+                    h = Mix(h, station.UndockUT);
+                    h = Mix(h, station.WholeLapsOnly);
+                    foreach (double number in station.Lap.TellsApart)
+                        h = Mix(h, number);
+                    h = Mix(h, schedule.MoonLaunch.FirstExitShiftSeconds);
+                }
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)
                     h = Mix(Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds), schedule.MoonLaunch.FirstExitShiftSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);
