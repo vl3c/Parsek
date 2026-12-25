@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-56-kerbin-tylo-laythe-landing"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO AN ORBIT ROUND TYLO AND ON TO THE GROUND OF LAYTHE: ALL FIVE EDGES ON THREE LAUNCHES.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0038, on be33409b8).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11, moons of another planet): the ship does not wait at the edge of
 # Jool's space. It arrives up to one lap of the slowest of its moons later, at a time when one turn of the whole way in
@@ -23,13 +23,13 @@ id = "FFL-56-kerbin-tylo-laythe-landing"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 500 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 windows: exact recording count.          8 tier: operator; measured wall 416 s.
+#   9 flight_efficiency.py owed (the archive is on the PC).
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-tylo-laythe-landing) from the pad to an orbit round Tylo and on to the ground of Laythe, looped for three launches running: no step at any of the five edges."
+description = "LIVE-PROVEN 2026-12-25. A made-up flight (preset forged-kerbin-tylo-laythe-landing) from the pad to an orbit round Tylo and on to the ground of Laythe, looped for three launches running: no step at any of the five edges."
 instanceProfile = "stock-minimal"
-tags = ["FFL-56", "forged-flight", "player-loop", "loop-playback", "re-aim", "planet-to-far-moon", "moon-to-moon", "aimed-coast", "seam-census", "kerbin", "jool", "tylo", "laythe", "map-render", "pending-flight"]
+tags = ["FFL-56", "forged-flight", "player-loop", "loop-playback", "re-aim", "planet-to-far-moon", "moon-to-moon", "aimed-coast", "seam-census", "kerbin", "jool", "tylo", "laythe", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
