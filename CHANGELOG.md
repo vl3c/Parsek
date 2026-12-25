@@ -10,6 +10,10 @@ Not released yet.
 
 ### Ghosts
 
+- **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
+  ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
+- **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
+  off, no longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
   trails, as your real ship does. (FIREFLY-ON-GHOSTS)
 - **A ship you flew on after its replay, then docked to later, no longer appears twice** after a

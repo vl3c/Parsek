@@ -31,7 +31,7 @@ function named(R) {
   for (const p of R.P)
     p.name = p.own
       ? "the mother ship"
-      : (p.b == DOT ? "the Sun station" : isKSC(p) ? "the Space Center" : `${p.b} ${p.g ? "base" : "station" + (more(p) ? " at " + km(p.h) : "")}`) + ` (${p.o.no})`;
+      : (p.b == DOT ? "the Sun station" : isKSC(p) ? (p.o.no > 1 ? "the depot at the Space Center" : "the Space Center") : `${p.b} ${p.g ? "base" : "station" + (more(p) ? " at " + km(p.h) : "")}`) + ` (${p.o.no})`;
 }
 const isKSC = (s) => s.g && s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6,
   nm = (p) => p.name || "a low orbit round " + the(p.b),
@@ -549,8 +549,8 @@ let ENDS = {},
 const when = (r) => (loop() ? r.L : r.got || r.end),
   cad = (Q) => (Q.c !== undefined ? Q.c : Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
 const gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
-const noToday = () => (RU.game ? !RU.game.Q : loop() || notToday(R)),
-  whyNot = () => (RU.game ? RU.game.no : loop() && !find(same2) ? "For looped missions today's game is here for the numbered examples and for the trips of the tab All trips only" : "Not worked out for this example"),
+const noToday = () => (RU.game ? !RU.game.Q : notToday(R)),
+  whyNot = () => (RU.game ? RU.game.no : find(same2) ? "Not worked out for this example" : `Not worked out for a ${loop() ? "looped mission" : "route"} of this kind`),
   // when the recorded flight ended: the game's test flight of an example was flown at another time than the one of the page
   startOf = (m) => (m == "old" && RU.game && RU.game.T0) || RU.T0;
 function lines() {
@@ -781,7 +781,7 @@ function whyOld(R, c, tot, more) {
     if (day > 0.1 * time[0] && Math.abs(k - Math.round(k)) > 0.06)
       return `${start} Today's game launches only after whole turns of ${the(l0.X.b)} (${dur(day)} each), so that makes ${dur(c)} on average.`;
     if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
-    return start + (Math.abs(k - 1) < 0.06 ? " One ship flies each time." : ` With the waits that makes ${dur(c)} on average.`);
+    return start + (Math.abs(k - 1) < 0.06 ? ` One ${loop() ? "copy" : "ship"} flies each time.` : ` With the waits that makes ${dur(c)} on average.`);
   }
   if (!(R.cr < 0 && l0.kind == "same" && !l0.X.g && !l0.Y.g) && R.legs.some((l) => l.kind != "hop")) {
     // today every one of these has to be back where the recording had it (runsOld)
@@ -800,7 +800,7 @@ function whyOld(R, c, tot, more) {
   if (more) return more.trim();
   const idle = c - tot,
     ends = `it has ${R.P[R.P.length - 1].g ? "landed" : "docked"}`;
-  return `One ship at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
+  return `One ${loop() ? "copy" : "ship"} at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
 }
 // How much more a launch burns than the recorded flight to leave for its first planet, m/s. The path past other planets is another
 // one in every launch, and no fuel is charged for that, so the page has to say it.
@@ -930,7 +930,7 @@ function nums() {
 // T0: the end of the recorded flight, where the charts start; ENDS: where they end.
 function workOut(R) {
   const n = edges(runsNew(R, 6)),
-    o = notToday(R) || loop() ? [] : runsOld(R, 6),
+    o = notToday(R) ? [] : runsOld(R, 6),
     T0 = R.end0,
     L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
   let END = L(n) || L(o);
