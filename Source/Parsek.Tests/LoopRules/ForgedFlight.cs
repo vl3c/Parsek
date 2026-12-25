@@ -32,7 +32,9 @@ namespace Parsek.Tests.LoopRules
         }
 
         internal double StartUT => pieces[0].StartUT;
-        internal double EndUT => pieces[pieces.Count - 1].EndUT;
+        /// <summary>Of a flight of several ships: when the last of them ends; the pieces are those of the first.</summary>
+        internal double OtherShipsEndUT;
+        internal double EndUT => Math.Max(pieces[pieces.Count - 1].EndUT, OtherShipsEndUT);
         internal IReadOnlyList<FlightForge.Piece> Pieces => pieces;
 
         /// <summary>Where the ship truly is at a time of the flight: the body, and the place relative to it in the stored frame

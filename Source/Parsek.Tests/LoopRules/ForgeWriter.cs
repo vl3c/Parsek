@@ -20,7 +20,7 @@ namespace Parsek.Tests.LoopRules
     /// so the way down to it and up from it are body-fixed samples too; only the first second after an undock is relative to it,
     /// while both ships hop (rover-relay-recorded, rover-relay-c-recorded). The rows are then cut by the product's commit pass.
     /// </summary>
-    internal sealed class ForgeWriter
+    internal sealed partial class ForgeWriter
     {
         internal const uint ShipPid = 2710511000u, BasePid = 2710519000u;
         private const double BurnHalfSeconds = 10.0, BesideSeconds = 10.0, EdgeSeconds = 0.02;
