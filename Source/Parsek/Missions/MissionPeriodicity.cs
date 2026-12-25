@@ -3485,6 +3485,9 @@ namespace Parsek
 
         /// <summary>Station ladder only: the launch's circling, null for none.</summary>
         public LadderCircling Circling;
+
+        /// <summary>Loops between stations only: <see cref="LadderLaunch.UndockWaits"/>.</summary>
+        public double[] UndockWaits;
     }
 
     /// <summary>
@@ -4307,7 +4310,7 @@ namespace Parsek
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0 || l.Later != null));
+                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0 || l.Later != null || l.UndockWaits != null));
         }
 
         /// <summary>

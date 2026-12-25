@@ -107,7 +107,7 @@ namespace Parsek
                 MissionRelaunchSchedule sched = StationLadder.TryBuildLoopSchedule(
                     stations.Constraints, stations.UT0, request.ReferenceUT, cadence, mission.Id, out reason,
                     stay, coastOn, committedLaunches: StationLaunchCommitment.For(mission.Id, cadence, stations.UT0), buildUT: buildUT,
-                    further: further.Legs);
+                    further: further.Legs, undocks: ReadUndocks(request));
                 if (sched != null)
                 {
                     launch.PhaseLocked = true;
@@ -156,6 +156,11 @@ namespace Parsek
             coastOn = null;
             MissionTrip trip = request.Trip;
             StationLockFocus next = StationNextLock.FocusFor(request.Mission, trip);
+            // Only back to the start station, straight from the destination.
+            bool back = !next.IsSet && trip.ReturnFocus.IsSet && trip.DestinationIndex + 1 < trip.Stops.Count
+                && trip.Stops[trip.DestinationIndex + 1].DockUT == trip.ReturnDockUT;
+            if (back)
+                next = trip.ReturnFocus;
             if (!next.IsSet)
                 return null;
             string words = next.StationPid.ToString(CultureInfo.InvariantCulture) + " ";
@@ -173,6 +178,17 @@ namespace Parsek
             coastOn = ReadCoastBack(
                 request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
                 request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast, beside);
+            if (back)
+            {
+                nextLock = StationLadder.TryAppendReturnConstraint(ref stations, reading) ? reading : default;
+                if (!nextLock.HaveCandidate)
+                {
+                    stay = default;
+                    coastOn = null;
+                }
+                return words + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
+                    $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
+            }
             FurtherStations after = ReadFurtherLegs(request, next, reading, fromGround: false, HasLaps(stay) || coastOn != null);
             if (!after.MayWait)
             {

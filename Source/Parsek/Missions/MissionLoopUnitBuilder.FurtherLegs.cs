@@ -166,5 +166,69 @@ namespace Parsek
             stay = StayBeside(stay, beside);
             return stay.IsSet ? null : "another ship moves meanwhile";
         }
+
+        // The stations in orbit a loop's ship docks at once and leaves again, and how much each stay may change.
+        // One read as recorded is drawn by the flight itself and is where the ship leaves it. The ground turns on
+        // under a ship that leaves seconds later: with a descent after it, the stay is as recorded.
+        private static List<StationUndock> ReadUndocks(in LaunchPlanRequest request)
+        {
+            var undocks = new List<StationUndock>();
+            if (!request.Settings.CountsFromItsAnchor || request.Settings.FollowsEarlierRules || request.Trip == null)
+                return undocks;
+            var source = request.Bodies as IStationGeometrySource;
+            double flownAloftUT = LastNearTheGroundUT(request);
+            foreach (MissionTripStop stop in request.Trip.Stops)
+            {
+                if (stop.OnGround || stop.Docks != 1 || !(stop.UndockUT < request.SpanEndUT))
+                    continue;
+                bool changes = stop.UndockUT >= flownAloftUT
+                    && !StationLockMemo.IsReadAsRecorded(request.Mission.Id, stop.StationPid, stop.StationGuid, source);
+                int ship = ShipLeaving(request, stop.UndockUT);
+                StationUndock undock = StationUndock.Of(
+                    stop.DockUT, stop.UndockUT, request.Span, ship >= 0 ? ShipsBeside(request, ship) : null);
+                if (!changes || ship < 0)
+                    undock.WaitUT = double.NaN;
+                undocks.Add(undock);
+            }
+            return undocks;
+        }
+
+        // Any row of the undock's: the ship's or the station's, both its own to ShipsBeside.
+        private static int ShipLeaving(in LaunchPlanRequest request, double undockUT)
+        {
+            foreach (BranchPoint bp in request.Tree?.BranchPoints ?? new List<BranchPoint>())
+                if (bp != null && bp.Type == BranchPointType.Undock && Math.Abs(bp.UT - undockUT) <= 1.0)
+                    for (int i = 0; i < (bp.ChildRecordingIds?.Count ?? 0); i++)
+                    {
+                        string id = bp.ChildRecordingIds[i];
+                        foreach (int row in request.MemberIndices)
+                            if (id != null && row >= 0 && row < request.Committed.Count && request.Committed[row]?.RecordingId == id)
+                                return row;
+                    }
+            return -1;
+        }
+
+        // When a ship of the flight last flies in the air, or comes down on the ground.
+        private static double LastNearTheGroundUT(in LaunchPlanRequest request)
+        {
+            double last = double.NegativeInfinity;
+            var flew = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int pass = 0; pass < 2; pass++)
+                foreach (int row in request.MemberIndices)
+                {
+                    Recording rec = row >= 0 && row < request.Committed.Count ? request.Committed[row] : null;
+                    if (rec == null || rec.IsDebris || rec.TrackSections == null)
+                        continue;
+                    string ship = MissionStayCuts.KeyOf(rec) ?? "";
+                    foreach (TrackSection section in rec.TrackSections)
+                        if (section.environment == SegmentEnvironment.Atmospheric)
+                            last = Math.Max(last, section.startUT);
+                        else if (section.environment != SegmentEnvironment.SurfaceMobile && section.environment != SegmentEnvironment.SurfaceStationary)
+                            flew[ship] = flew.TryGetValue(ship, out double before) ? Math.Min(before, section.startUT) : section.startUT;
+                        else if (pass == 1 && flew.TryGetValue(ship, out double from) && section.startUT > from)
+                            last = Math.Max(last, section.startUT);
+                }
+            return last;
+        }
     }
 }

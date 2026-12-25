@@ -34,7 +34,7 @@ namespace Parsek
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT, double minSpacingSeconds,
             string tag, out string reason, StationLadderStay stay = default,
             StationLadderCoast coastBack = null, IReadOnlyList<StationCommittedLaunch> committedLaunches = null, double buildUT = double.NaN,
-            IReadOnlyList<StationLegOn> further = null)
+            IReadOnlyList<StationLegOn> further = null, IReadOnlyList<StationUndock> undocks = null)
         {
             if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, stay: stay, coastBack: coastBack, further: further))
             {
@@ -56,6 +56,7 @@ namespace Parsek
                 input.StayReason = LoopTwoLaterStations;
                 input.SearchesLater = false;
             }
+            ApplyUndocks(input, undocks);
             var schedule = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, default, committedLaunches, buildUT);
             if (double.IsNaN(schedule.FirstLaunchUT))
