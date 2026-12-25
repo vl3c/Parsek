@@ -1,0 +1,171 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek.InGameTests
+{
+    /// <summary>
+    /// The live check of todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE: the real engine with the real flight
+    /// positioner plays a made-up probe that came off its ship, through two sections recorded beside
+    /// the ship that end after their last sample (0.04 s with samples next, 1 s on a coast sampled every
+    /// 3 s with an orbit next). The ghost is drawn in every frame and stays on the probe's straight
+    /// path; one hidden frame ended a watch, and with it a Mission Rewatch.
+    /// </summary>
+    public class SectionTailHoleInGameTest
+    {
+        private const double Start = 1000.0, ShortHole = 1010.0, SecondStart = 1010.04;
+        private const double LongHole = 1022.04, SecondEnd = 1023.04;
+        private const double LonPerSecond = 0.001;
+        private const double PathLimitMeters = 1.0;
+        private const int MaxBuildFrames = 240;
+
+        [InGameTest(Category = "SectionTailHole", Scene = GameScenes.FLIGHT,
+            Description = "A probe's ghost stays drawn, on its path, where a section recorded beside its ship ends after its last sample (0.04 s and 1 s)")]
+        public IEnumerator ProbeGhost_StaysDrawnThroughTheHoles()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekFlight flight = ParsekFlight.Instance;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (flight == null || active == null || active.mainBody == null)
+            {
+                InGameAssert.Skip("needs a FLIGHT scene with a ParsekFlight instance and an active vessel");
+                yield break;
+            }
+            string part = PartLoader.getPartInfoByName("mk1pod.v2") != null ? "mk1pod.v2" : active.rootPart.partInfo.name;
+            CelestialBody body = active.mainBody;
+            double lat = active.latitude, lon = active.longitude, alt = active.altitude + 400.0;
+            Recording probe = Probe(part, body.bodyName, lat, lon, alt);
+            var trajectories = new IPlaybackTrajectory[] { probe };
+            var engine = new GhostPlaybackEngine(flight.Positioner);
+            GameObject ghost = null;
+            int frames = 0, inHoles = 0, hidden = 0;
+            double worst = 0.0;
+            string firstHidden = null;
+            try
+            {
+                for (int i = 0; i < MaxBuildFrames && !IsShown(engine); i++)
+                {
+                    Frame(engine, trajectories, Start + 1.0);
+                    yield return null;
+                }
+                InGameAssert.IsTrue(IsShown(engine), "the probe's ghost was never drawn");
+                ghost = engine.ghostStates[0].ghost;
+                foreach (double ut in FrameTimes())
+                {
+                    Frame(engine, trajectories, ut);
+                    frames++;
+                    bool hole = (ut > ShortHole && ut < SecondStart) || (ut > LongHole && ut < SecondEnd);
+                    if (hole) inHoles++;
+                    if (!IsShown(engine))
+                    {
+                        hidden++;
+                        firstHidden = firstHidden ?? ut.ToString("F3", ic);
+                    }
+                    else
+                    {
+                        Vector3d on = body.GetWorldSurfacePosition(lat, lon + LonPerSecond * (ut - Start), alt);
+                        worst = Math.Max(worst, ((Vector3d)engine.ghostStates[0].ghost.transform.position - on).magnitude);
+                    }
+                    yield return null;
+                }
+                ParsekLog.Info("TestRunner", string.Format(ic,
+                    "SectionTailHole: frames={0} inHoles={1} hidden={2} firstHiddenUT={3} worstOffPathM={4:F3}",
+                    frames, inHoles, hidden, firstHidden ?? "none", worst));
+                InGameAssert.IsTrue(inHoles >= 10, "only " + inHoles + " frames fell into the holes");
+                InGameAssert.AreEqual(0, hidden, "the ghost was hidden, first at ut=" + firstHidden);
+                InGameAssert.IsLessThan(worst, PathLimitMeters, "the ghost left the probe's path");
+            }
+            finally
+            {
+                flight.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
+                engine.DestroyAllGhosts();
+                engine.Dispose();
+            }
+        }
+
+        // Close together in and around the holes, a second apart elsewhere.
+        private static IEnumerable<double> FrameTimes()
+        {
+            for (double ut = Start + 1.0; ut < ShortHole - 0.05; ut += 1.0) yield return ut;
+            for (double ut = ShortHole - 0.05; ut < SecondStart + 0.05; ut += 0.005) yield return ut;
+            for (double ut = SecondStart + 0.05; ut < LongHole - 0.1; ut += 1.0) yield return ut;
+            for (double ut = LongHole - 0.1; ut < SecondEnd; ut += 0.04) yield return ut;
+        }
+
+        private static bool IsShown(GhostPlaybackEngine engine)
+            => engine.ghostStates.TryGetValue(0, out GhostPlaybackState s) && s?.ghost != null && s.ghost.activeInHierarchy;
+
+        private static void Frame(GhostPlaybackEngine engine, IPlaybackTrajectory[] trajectories, double ut)
+            => engine.UpdatePlayback(trajectories,
+                new[]
+                {
+                    new TrajectoryPlaybackFlags
+                    {
+                        recordingId = trajectories[0].RecordingId, chainEndUT = trajectories[0].EndUT,
+                        vesselPersistentId = 999002,
+                    },
+                },
+                new FrameContext
+                {
+                    currentUT = ut, warpRate = 1f, warpRateIndex = 0,
+                    activeVesselPos = FlightGlobals.ActiveVessel.transform.position,
+                    protectedIndex = -1, protectedLoopCycleIndex = -1, autoLoopIntervalSeconds = 120.0,
+                });
+
+        private static Recording Probe(string part, string body, double lat, double lon, double alt)
+        {
+            var vessel = new ConfigNode("VESSEL");
+            vessel.AddValue("name", "ParsekTest_TailHole");
+            vessel.AddValue("persistentId", "999002");
+            vessel.AddValue("root", "0");
+            ConfigNode node = vessel.AddNode("PART");
+            node.AddValue("name", part);
+            node.AddValue("persistentId", "100000");
+            node.AddValue("parent", "0");
+            node.AddValue("position", "0,0,0");
+            node.AddValue("rotation", "0,0,0,1");
+            var rec = new Recording
+            {
+                RecordingId = "ingame-tail-hole-probe", VesselName = "Tail hole probe", VesselPersistentId = 999002,
+                ParentAnchorRecordingId = "ingame-tail-hole-ship", PlaybackEnabled = true, GhostVisualSnapshot = vessel,
+                ExplicitEndUT = SecondEnd + 60.0,
+            };
+            TrajectoryPoint At(double ut) => new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon + LonPerSecond * (ut - Start), altitude = alt,
+                bodyName = body, rotation = Quaternion.identity,
+            };
+            // Metres beside the ship: read as a latitude and a longitude they are far off the path.
+            TrajectoryPoint Offset(double ut) => new TrajectoryPoint
+            {
+                ut = ut, latitude = 12.0 + ut - Start, longitude = -40.0, altitude = 5.0,
+                bodyName = body, rotation = Quaternion.identity,
+            };
+            TrackSection Beside(double startUT, double endUT, params double[] uts)
+            {
+                var section = new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.Relative, startUT = startUT, endUT = endUT,
+                    anchorRecordingId = "ingame-tail-hole-ship",
+                    frames = new List<TrajectoryPoint>(), bodyFixedFrames = new List<TrajectoryPoint>(),
+                };
+                foreach (double ut in uts)
+                {
+                    section.frames.Add(Offset(ut));
+                    section.bodyFixedFrames.Add(At(ut));
+                    rec.Points.Add(Offset(ut));
+                }
+                return section;
+            }
+            rec.TrackSections.Add(Beside(Start, SecondStart, Start, Start + 5.0, ShortHole - 0.5, ShortHole));
+            rec.TrackSections.Add(Beside(SecondStart, SecondEnd, SecondStart, LongHole - 9.0, LongHole - 6.0, LongHole - 3.0, LongHole));
+            rec.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = SecondEnd, endUT = SecondEnd + 60.0,
+            });
+            return rec;
+        }
+    }
+}

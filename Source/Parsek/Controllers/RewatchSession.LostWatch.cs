@@ -4,8 +4,9 @@ namespace Parsek
 {
     /// <summary>
     /// A watch that was lost is not the ship's end (docs/dev/design-mission-rewatch.md 14.1 rule 8):
-    /// when the far watch ends while the watched ship's line has another recording flying at the
-    /// clock, the visit stays in Watching and the camera goes on to that recording. Only when the
+    /// when the far watch ends while the watched ship's line has a recording flying at the clock,
+    /// the visit stays in Watching and the camera goes on to that recording, or back to the same one
+    /// when its ghost was only gone for a moment. Only when the
     /// hand-over does not take within <see cref="LostWatchRealSeconds"/> does the end run as
     /// before.
     /// </summary>
@@ -26,8 +27,8 @@ namespace Parsek
         internal static bool LostWatchActive => lostWatchActive;
 
         /// <summary>
-        /// The watched line's recording flying at the clock when it is not the watched one, from
-        /// the visit's cached Profile lines; null when the line is over, between two recordings or
+        /// The watched line's recording flying at the clock, the watched one included, from the
+        /// visit's cached Profile lines; null when the line is over, between two recordings or
         /// unknown.
         /// </summary>
         private static string FlyingPieceOfWatchedLine(string watchedId, double now)
@@ -35,13 +36,12 @@ namespace Parsek
             if (string.IsNullOrEmpty(watchedId) || double.IsNaN(now))
                 return null;
             RewatchMemberLine line = RewatchJumpRows.FindMemberLine(ReadWatchedLineEnd(watchedId).MemberLines, watchedId);
-            string piece = RewatchJumpFollow.CoveringPieceAt(line, now);
-            return string.Equals(piece, watchedId, StringComparison.Ordinal) ? null : piece;
+            return RewatchJumpFollow.CoveringPieceAt(line, now);
         }
 
         /// <summary>
         /// The far watch's end in Watching (from <see cref="RequestEnd"/>, a state change only): held
-        /// while the watched ship still flies in another recording of its line.
+        /// while the watched ship still flies in a recording of its line.
         /// </summary>
         private static bool HoldEndForLostWatch()
         {
@@ -79,9 +79,7 @@ namespace Parsek
             double now = NowUT();
             if (!string.IsNullOrEmpty(watched) && !string.Equals(watched, lostWatchFromId, StringComparison.Ordinal))
             {
-                ParsekLog.Info(Tag, string.Format(ic, "Lost watch found again from={0} to={1} now={2} realS={3}",
-                    lostWatchFromId, watched, RewatchDecisions.FormatUT(now), (real - lostWatchStartReal).ToString("0.00", ic)));
-                ResetLostWatch();
+                FoundLostWatch(watched, now, real);
                 return false;
             }
             string piece = FlyingPieceOfWatchedLine(lostWatchFromId, now);
@@ -116,7 +114,17 @@ namespace Parsek
                 : TransferToRecordingCore(piece, LostWatchVia);
             ParsekLog.Info(Tag, string.Format(ic, "Lost watch hand-over to={0} from={1} took={2} now={3}",
                 piece, lostWatchFromId, took, RewatchDecisions.FormatUT(now)));
+            // The same recording: the followed id does not change, so the entry that took is the sign.
+            if (took && string.Equals(piece, lostWatchFromId, StringComparison.Ordinal))
+                FoundLostWatch(piece, now, real);
             return true;
+        }
+
+        private static void FoundLostWatch(string to, double now, float real)
+        {
+            ParsekLog.Info(Tag, string.Format(ic, "Lost watch found again from={0} to={1} now={2} realS={3}",
+                lostWatchFromId, to, RewatchDecisions.FormatUT(now), (real - lostWatchStartReal).ToString("0.00", ic)));
+            ResetLostWatch();
         }
 
         private static void ResetLostWatch()
