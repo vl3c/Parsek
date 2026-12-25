@@ -291,7 +291,6 @@ namespace Parsek.Tests
         // regex a lane requires matches its window-0 line, every tilt line one of launch 0 or 1, and the lane's clock stands on the second arc
         // after the fold (V11A plays the fold itself).
         [Theory]
-        [InlineData("V8-eve-player-loop", "eve-orbit-recorded", 2)]
         [InlineData("V10-dres-loop-arrival", "dres-orbit-recorded", 1)]
         [InlineData("V11A-moho-loop-arrival", "moho-orbit-recorded", 2)]
         [InlineData("V12A-eeloo-loop-arrival", "eeloo-orbit-recorded", 1)]

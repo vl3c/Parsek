@@ -16,7 +16,6 @@ burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: LeavingEdge=2
 fits-no-rule loop duna-one-recorded: LeavingEdge=21171
 fits-no-rule loop duna3-landing-stock: LeavingEdge=4960 EveryWindow=2
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
-fits-no-rule loop kerbin-duna-orbit-and-back: FlightTime=44
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
 fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
@@ -25,6 +24,7 @@ fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
 fits-no-rule loop kerbin-past-tekto-slate: LeavingEdge=21314 EveryWindow=5
 fits-no-rule loop kerbin-past-tylo-jool-station: LeavingEdge=17514 EveryWindow=4
 fits-no-rule loop kerbin-past-tylo-laythe: LeavingEdge=13871 EveryWindow=3
+fits-no-rule loop sun-orbit-duna-orbit-jool: EveryWindow=3
 fits-no-rule route kerbin-past-tylo-jool-station: LeavingEdge=17514 EveryWindow=4
 moon-to-moon loop minmus-station-mun-station: LeavingEdge=36341
 moon-to-moon loop mun-minmus-stations-and-home: LeavingEdge=102931
@@ -38,8 +38,7 @@ moon-to-planet loop tal-orbit-kerbin-orbit: EveryWindow=14
 moon-to-planet loop tekto-ground-kerbin-orbit: EveryWindow=7
 moon-to-planet route minmus-station-bop-station: EveryWindow=4
 past-a-moon loop eve-gilly-recorded: LeavingEdge=9909 EveryWindow=2
-past-a-moon loop eve-orbit-recorded: LeavingEdge=9909 EveryWindow=2
-past-a-moon loop urlum-past-wal-kerbin: LeavingEdge=38140 EveryWindow=13
+past-a-moon loop urlum-past-wal-kerbin: EveryWindow=14
 planet-to-far-moon loop duna-ike-recorded: LeavingEdge=20249
 planet-to-far-moon loop duna-station-ike-recorded: LeavingEdge=19691
 planet-to-far-moon loop ike-station-recorded: LeavingEdge=19578

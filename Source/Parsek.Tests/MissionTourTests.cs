@@ -46,7 +46,7 @@ namespace Parsek.Tests
         }
 
         // Kerbin[ground Kerbin] Duna[moon Ike, ground Duna]
-        private static string Shape(TourPlan plan) => string.Join(" ", plan.Pieces.Select(p => p.Planet + "["
+        private static string Shape(TourPlan plan) => (plan.FreeStart.Count > 0 ? "from there " : "") + string.Join(" ", plan.Pieces.Select(p => p.Planet + "["
             + string.Join(", ", p.Ties.Select(t => (t.Ground ? "ground " : "moon ") + t.Body).Distinct()) + "]"))
             + (plan.FreeEnd.Count > 0 ? " and on" : "");
 
@@ -57,7 +57,8 @@ namespace Parsek.Tests
         [InlineData("jool-tour-recorded", "Kerbin[ground Kerbin] Jool[moon Laythe, moon Vall, moon Tylo]")]
         [InlineData("kerbin-return-recorded", "Jool[] Kerbin[]")]
         [InlineData("minmus-ground-duna-recorded", "Kerbin[ground Minmus, moon Minmus] Duna[]")]
-        [InlineData("eve-gilly-recorded", "Kerbin[ground Kerbin, moon Mun] Eve[moon Gilly]")]
+        // The Mun says when the ship leaves its low orbit, and the ground when it launches into it.
+        [InlineData("eve-gilly-recorded", "Kerbin[moon Mun] Eve[moon Gilly]")]
         public void ARecordedMission_IsReadAsPiecesAndArcs(string fixture, string shape)
         {
             MissionTour tour = Read(LoopFlight.Fixture(world, fixture), out string reason);
@@ -75,6 +76,9 @@ namespace Parsek.Tests
         // a way out that leads to no planet.
         [InlineData("kerbin-vall-orbit-and-back", "Kerbin[ground Kerbin] Jool[moon Vall] Kerbin[ground Kerbin]")]
         [InlineData("kerbin-duna-orbit-sun-orbit", "Kerbin[ground Kerbin] Duna[] and on")]
+        // From an orbit round the Sun: it leads to wherever the first planet is when the way on suits.
+        [InlineData("sun-orbit-duna-orbit-jool", "from there Duna[] Jool[]")]
+        [InlineData("sun-orbit-duna-orbit-sun-orbit", "from there Duna[] and on")]
         // Duna hardly turned the path: left out, as if the ship had never been near it.
         [InlineData("kerbin-past-duna-jool", "Kerbin[ground Kerbin] Jool[]")]
         [InlineData("kerbin-past-duna-dres", "Kerbin[ground Kerbin] Dres[]")]
@@ -127,6 +131,28 @@ namespace Parsek.Tests
             Assert.All(tour.Plan.FreeEnd, s => Assert.Equal("Sun", s.bodyName));
             Assert.NotEmpty(tour.Plan.FreeEnd);
             Assert.False(tour.Plan.IsDirect);
+        }
+
+        // A ship round the Sun is recorded as samples until the player warps, and again after: the launch draws those times too.
+        [Fact]
+        public void TheOrbitsRoundTheSun_ReachBothEndsOfTheFlight()
+        {
+            LoopFlight f = Forged("sun-orbit-duna-orbit-sun-orbit");
+            List<OrbitSegment> first = f.Committed[0].OrbitSegments, last = f.Committed[f.Committed.Count - 1].OrbitSegments;
+            OrbitSegment s = first[0];
+            s.startUT += 600.0;
+            first[0] = s;
+            s = last[last.Count - 1];
+            s.endUT -= 600.0;
+            last[last.Count - 1] = s;
+            MissionTour tour = Read(f, out string reason);
+            Assert.Null(reason);
+            Assert.Equal(first[0].startUT - 600.0, tour.Plan.StartUT, 3);
+            Assert.Equal(s.endUT + 600.0, tour.Plan.EndUT, 3);
+            var search = new TourSearch(tour.Plan, tour.Bodies);
+            TourLaunch launch = TourLaunch.Build(tour.Plan, search.Next(tour.Plan.EndUT, 1e9), tour.Bodies);
+            Assert.Equal(tour.Plan.StartUT, launch.Segments.Min(x => x.startUT));
+            Assert.Equal(tour.Plan.EndUT, launch.Segments.Max(x => x.endUT));
         }
 
         [Fact]

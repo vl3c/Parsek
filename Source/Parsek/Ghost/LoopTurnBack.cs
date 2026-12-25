@@ -392,13 +392,13 @@ namespace Parsek
         /// the clock stops: the ship's body-fixed samples are drawn <see cref="BodyFixedShiftFor"/> back
         /// from the ground's turn, an orbit the whole replay offset. None where the samples are drawn as
         /// they stood in space; one value for the whole wait, since shift and offset grow by the same
-        /// seconds. Pure.
+        /// seconds. None for an orbit that is where it is flown already. Pure.
         /// </summary>
-        internal BodyFixedTurn CirclingOrbitTurn(string bodyName)
+        internal BodyFixedTurn CirclingOrbitTurn(LoopCircling circling)
         {
-            if (!IsActive)
+            if (!IsActive || circling.InSpace)
                 return default(BodyFixedTurn);
-            BodyFixedTurn samples = BodyFixedShiftFor(bodyName);
+            BodyFixedTurn samples = BodyFixedShiftFor(circling.Orbit.bodyName);
             return samples.WithSeconds(samples.Seconds - ReplayOffsetSeconds);
         }
 
