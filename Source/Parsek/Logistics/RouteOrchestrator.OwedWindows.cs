@@ -275,6 +275,8 @@ namespace Parsek.Logistics
             }
 
             route.CursorSeedPending = false;
+            // The launches of the time that owes nothing are not checked afterwards.
+            CountLaunchesAsChecked(route, unit, tickUT);
             ParsekLog.Info(Tag,
                 $"Route cursor seed: route {ShortIdForLog(route)} seeded at ut={tickUT.ToString("R", IC)} " +
                 $"newestDockCycle={newest.ToString(IC)} lastObserved {prevObserved.ToString(IC)}->" +

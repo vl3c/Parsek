@@ -331,7 +331,8 @@ namespace Parsek
                         traj.TrackSections,
                         splineSectionIdx,
                         out List<TrajectoryPoint> bridgedFrames,
-                        out string bridgedFrameSource))
+                        out string bridgedFrameSource,
+                        ut))
                 {
                     bodyFixedFrames = bridgedFrames;
                     pointFrameSource = bridgedFrameSource;

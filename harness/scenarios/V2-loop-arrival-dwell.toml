@@ -1,5 +1,13 @@
 schema = 1
 id = "V2-loop-arrival-dwell"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. Launch 0 leaves Kerbin's
+# sphere at UT 25,150,258.87 (was 24,396,028.99), flies 877,031 s longer and is at Duna at
+# 30,412,445.51 (was 28,781,184.52). The mission still works each moment out as the anchor plus
+# the recorded offset; the three `...LaterSeconds` parameters add the window's own seconds
+# (ReplayLaneSpecTests works them out). Every stop stands at the same moment of the flight as
+# before. UTs, run ids and readings named below are the even clock's and are history.
 # =====================================================================================
 # V2: LOOP-ARRIVAL MAP DWELL over the committed duna-direct recording -- Tier 2 of
 # the arrival-validation lane, and the FIRST time a looped interplanetary mission
@@ -63,7 +71,7 @@ id = "V2-loop-arrival-dwell"
 #   the V2 spec itself diffed empty.
 #
 tier = "operator"
-description = "Arm mission-level loop on the committed duna-direct tree (MissionConfig seam verb) and dwell the map camera through the recorded Kerbin->Sun and Sun->Duna handoffs and the parked Duna tail with mapRenderTracing armed: the Tier-2 playback half of the re-aim option-3 validation lane. Flown + armed 2026-08-06: re-aim engages, both handoffs sweep clean at map scale, and the Duna-frame arrival hand-off is a hard-required token - a red here is a real regression, not an expected calibration outcome."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Arm mission-level loop on the committed duna-direct tree (MissionConfig seam verb) and dwell the map camera through the recorded Kerbin->Sun and Sun->Duna handoffs and the parked Duna tail with mapRenderTracing armed: the Tier-2 playback half of the re-aim option-3 validation lane. Flown + armed 2026-08-06: re-aim engages, both handoffs sweep clean at map scale, and the Duna-frame arrival hand-off is a hard-required token - a red here is a real regression, not an expected calibration outcome."
 instanceProfile = "stock-minimal"
 tags = ["V2", "flown", "loop-arrival", "interplanetary", "reaim", "map-dwell"]
 
@@ -104,6 +112,10 @@ treeId               = "ccb5e4afd7974dbe9118090468ac00ae"
 departOffsetSeconds  = 89448.917
 arriveOffsetSeconds  = 4474604.451
 parkOffsetSeconds    = 4506361.140
+# Launch 0 leaves 754,229.881 s after its even step and flies 877,031 s longer (header, 2026-12-24).
+departsLaterSeconds  = 754229.881
+arrivesLaterSeconds  = 1631260.989
+parksLaterSeconds    = 1631260.989
 # 120 -> 30 per docs/dev/research/harness-dwell-and-shared-flight-audit-2026-10-14.md (A4): both handoff tokens fire within ~1 s of the
 # window instant, still inside [window-30, window+60]. Confirmed green 2026-10-14_0124 (321 s).
 dwellLeadSeconds     = 30
@@ -197,11 +209,11 @@ required  = [
   #   half per the todo's validation standard.
   "phase=body-orbit surface=ProtoOrbitLine pid=\\d+ recId=[\\w-]+ frame=\\d+ currentUT=[0-9.]+ effUT=[0-9.]+ body=Duna",
   # THE DEPARTURE TURN (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), armed 2026-12-22, FLOWN GREEN 2026-12-22 (build 1ca784aa75, PASS); numbers
-  # and patterns held by DepartureTurnLaneSyncTests. The window turns its launch side by psiD (81
+  # and patterns held by DepartureTurnLaneSyncTests. The window turns its launch side by psiD (66
   # degrees off before, 1 after) and lifts off `advance` seconds before the anchor; the depart dwell
   # already holds D0 - 30 to D0 + 60 at 1x, so the crossing census measures the ghost over Kerbin's SOI
   # edge. Before the turn the same dwell reads verdict=jump with a ratio near 1.
-  "departure turn engaged member=[\\w-]+ window=0 psiD=81\\.1[0-9]{2} left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=66\\.1[0-9]{2} left=1\\.[23][0-9] advance=1758[0-9]\\.[0-9]",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
 ]

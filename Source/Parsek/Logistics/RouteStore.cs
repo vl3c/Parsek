@@ -291,7 +291,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// M4b Phase B2 (plan D11 / OQ7): the RAM-ONLY cargo escrow map.
-        /// Shape: <c>routeId -&gt; vesselPid -&gt; resourceName -&gt; reserved amount</c>.
+        /// Shape: <c>route and run -&gt; vesselPid -&gt; resourceName -&gt; reserved amount</c>.
         /// A per-resource sub-map per <c>(routeId, pid)</c> so a depot can reserve
         /// LiquidFuel and Oxidizer against the same source vessel independently.
         ///
@@ -304,9 +304,9 @@ namespace Parsek.Logistics
         /// <c>dispatchAlready</c> resume of an in-flight cycle whose escrow was cleared
         /// re-establishes the still-un-fired windows' reservation
         /// (<see cref="RouteOrchestrator.ReEstablishEscrowForUnfiredWindows"/>, M4b B3
-        /// C1), idempotent via <see cref="HasEscrow"/>. The SINGLE-STOP path has no
-        /// gap (reserve and release fire inside one <c>EmitLoopCycle</c>), so it needs
-        /// no recompute.</para>
+        /// C1), idempotent via <see cref="HasEscrow"/>. A ship that has left and not reached
+        /// its first dock reserves nothing of its own: a competing run's gate counts it at that
+        /// moment (<c>RouteOrchestrator.CheckRunEligibility</c>).</para>
         ///
         /// <para><b>Pure RAM - reads NO ERS/ELS.</b> The escrow holds nothing from
         /// the committed-recording set or the ledger action list; it is a plain
@@ -318,8 +318,50 @@ namespace Parsek.Logistics
         /// debit's revert is the rewind quicksave + event-log replay keys. The
         /// clear sites only RELEASE reservations.</para>
         /// </summary>
-        private static readonly Dictionary<string, Dictionary<uint, Dictionary<string, double>>>
-            cargoEscrow = new Dictionary<string, Dictionary<uint, Dictionary<string, double>>>(StringComparer.Ordinal);
+        private static readonly Dictionary<EscrowRun, Dictionary<uint, Dictionary<string, double>>>
+            cargoEscrow = new Dictionary<EscrowRun, Dictionary<uint, Dictionary<string, double>>>();
+
+        /// <summary>
+        /// Whose reservation it is: a run of a route, so two ships of one route in the air at once
+        /// hold their cargo against each other too. A null run stands for the route as a whole: a
+        /// caller that names no run reads and drops every run of its route.
+        /// </summary>
+        private readonly struct EscrowRun : IEquatable<EscrowRun>
+        {
+            internal readonly string RouteId;
+            internal readonly string RunId;
+
+            internal EscrowRun(string routeId, string runId)
+            {
+                RouteId = routeId;
+                RunId = runId;
+            }
+
+            /// <summary>True when the reservation is <paramref name="runId"/>'s own (a null run on
+            /// either side matches every run of the route).</summary>
+            internal bool BelongsTo(string routeId, string runId) =>
+                string.Equals(RouteId, routeId, StringComparison.Ordinal)
+                && (runId == null || RunId == null || string.Equals(RunId, runId, StringComparison.Ordinal));
+
+            public bool Equals(EscrowRun other) =>
+                string.Equals(RouteId, other.RouteId, StringComparison.Ordinal)
+                && string.Equals(RunId, other.RunId, StringComparison.Ordinal);
+
+            public override bool Equals(object obj) => obj is EscrowRun other && Equals(other);
+
+            public override int GetHashCode() =>
+                (RouteId == null ? 0 : StringComparer.Ordinal.GetHashCode(RouteId)) * 397
+                ^ (RunId == null ? 0 : StringComparer.Ordinal.GetHashCode(RunId));
+        }
+
+        private static List<EscrowRun> EscrowRunsOf(string routeId, string runId)
+        {
+            List<EscrowRun> found = null;
+            foreach (EscrowRun run in cargoEscrow.Keys)
+                if (run.BelongsTo(routeId, runId))
+                    (found = found ?? new List<EscrowRun>()).Add(run);
+            return found;
+        }
 
         /// <summary>
         /// Add a route. Idempotent on <see cref="Route.Id"/>: a second call
@@ -916,7 +958,8 @@ namespace Parsek.Logistics
         /// (e.g. two same-pid windows under <see cref="RouteEndpoint"/> OQ6).
         /// Non-positive amounts and null/empty keys are ignored. Pure RAM.
         /// </summary>
-        internal static void ReserveCargo(string routeId, uint pid, string resourceName, double amount)
+        internal static void ReserveCargo(
+            string routeId, uint pid, string resourceName, double amount, string runId = null)
         {
             if (string.IsNullOrEmpty(routeId) || string.IsNullOrEmpty(resourceName))
             {
@@ -928,10 +971,11 @@ namespace Parsek.Logistics
             if (!(amount > 0.0))
                 return; // nothing to reserve (also filters NaN)
 
-            if (!cargoEscrow.TryGetValue(routeId, out var byPid))
+            var run = new EscrowRun(routeId, runId);
+            if (!cargoEscrow.TryGetValue(run, out var byPid))
             {
                 byPid = new Dictionary<uint, Dictionary<string, double>>();
-                cargoEscrow[routeId] = byPid;
+                cargoEscrow[run] = byPid;
             }
             if (!byPid.TryGetValue(pid, out var byResource))
             {
@@ -957,7 +1001,8 @@ namespace Parsek.Logistics
         /// and a later net read sees no residual. Non-positive amounts and missing
         /// keys are no-ops (logged Verbose). Pure RAM.
         /// </summary>
-        internal static void ReleaseCargo(string routeId, uint pid, string resourceName, double amount)
+        internal static void ReleaseCargo(
+            string routeId, uint pid, string resourceName, double amount, string runId = null)
         {
             if (string.IsNullOrEmpty(routeId) || string.IsNullOrEmpty(resourceName))
             {
@@ -969,7 +1014,8 @@ namespace Parsek.Logistics
             if (!(amount > 0.0))
                 return;
 
-            if (!cargoEscrow.TryGetValue(routeId, out var byPid)
+            var run = new EscrowRun(routeId, runId);
+            if (!cargoEscrow.TryGetValue(run, out var byPid)
                 || !byPid.TryGetValue(pid, out var byResource)
                 || !byResource.TryGetValue(resourceName, out double cur))
             {
@@ -984,7 +1030,7 @@ namespace Parsek.Logistics
             {
                 byResource.Remove(resourceName);
                 if (byResource.Count == 0) byPid.Remove(pid);
-                if (byPid.Count == 0) cargoEscrow.Remove(routeId);
+                if (byPid.Count == 0) cargoEscrow.Remove(run);
                 next = 0.0;
             }
             else
@@ -1006,20 +1052,26 @@ namespace Parsek.Logistics
         /// physical debit (if any already fired) is reverted by the rewind quicksave
         /// + event-log replay, never here. A no-op when the route holds no escrow. Pure RAM.
         /// <paramref name="reservedAgain"/>: the run goes on and reserves again at once, so the
-        /// line is verbose.
+        /// line is verbose. <paramref name="runId"/>: only that run's reservation, the route's other
+        /// ships keep theirs; null drops them all.
         /// </summary>
-        internal static void DropRouteEscrow(string routeId, bool reservedAgain = false)
+        internal static void DropRouteEscrow(string routeId, bool reservedAgain = false, string runId = null)
         {
             if (string.IsNullOrEmpty(routeId))
                 return;
-            if (!cargoEscrow.TryGetValue(routeId, out var byPid))
+            List<EscrowRun> runs = EscrowRunsOf(routeId, runId);
+            if (runs == null)
                 return;
 
-            int pids = byPid.Count;
+            int pids = 0;
             int resourceEntries = 0;
-            foreach (var kv in byPid)
-                resourceEntries += kv.Value != null ? kv.Value.Count : 0;
-            cargoEscrow.Remove(routeId);
+            foreach (EscrowRun run in runs)
+            {
+                foreach (var kv in cargoEscrow[run])
+                    resourceEntries += kv.Value != null ? kv.Value.Count : 0;
+                pids += cargoEscrow[run].Count;
+                cargoEscrow.Remove(run);
+            }
 
             string line =
                 $"DropRouteEscrow routeId={ShortId(routeId)} droppedPids={pids} droppedResourceEntries={resourceEntries}";
@@ -1063,8 +1115,10 @@ namespace Parsek.Logistics
         /// caller wraps its live stored-amount reader as
         /// <c>name =&gt; max(0, liveReader(name) - OtherRoutesReservedFor(routeId, pid, name))</c>.
         /// Pure RAM - reads only the escrow dict.</para>
+        /// <paramref name="forRunId"/>: the run that asks, whose route's other ships count as others.
         /// </summary>
-        internal static double OtherRoutesReservedFor(string forRouteId, uint pid, string resourceName)
+        internal static double OtherRoutesReservedFor(
+            string forRouteId, uint pid, string resourceName, string forRunId = null)
         {
             if (string.IsNullOrEmpty(resourceName) || cargoEscrow.Count == 0)
                 return 0.0;
@@ -1072,10 +1126,10 @@ namespace Parsek.Logistics
             double sum = 0.0;
             foreach (var routeEntry in cargoEscrow)
             {
-                // A route never subtracts its OWN reservation - it owns what it
-                // reserved (the crux of the net: only competing routes reduce the
-                // amount this route sees).
-                if (string.Equals(routeEntry.Key, forRouteId, StringComparison.Ordinal))
+                // A run never subtracts its OWN reservation - it owns what it
+                // reserved (the crux of the net: only competing ships reduce the
+                // amount this one sees).
+                if (routeEntry.Key.BelongsTo(forRouteId, forRunId))
                     continue;
                 var byPid = routeEntry.Value;
                 if (byPid == null) continue;
@@ -1100,7 +1154,8 @@ namespace Parsek.Logistics
         /// reads only the escrow dict, never ERS/ELS.
         /// </summary>
         internal static bool TryGetReservingRoute(uint pid, string resourceName,
-            string excludeRouteId, out string reservingRouteId, out double reservedAmount)
+            string excludeRouteId, out string reservingRouteId, out double reservedAmount,
+            string excludeRunId = null)
         {
             reservingRouteId = null;
             reservedAmount = 0.0;
@@ -1109,7 +1164,7 @@ namespace Parsek.Logistics
 
             foreach (var routeEntry in cargoEscrow)
             {
-                if (string.Equals(routeEntry.Key, excludeRouteId, StringComparison.Ordinal))
+                if (routeEntry.Key.BelongsTo(excludeRouteId, excludeRunId))
                     continue;
                 var byPid = routeEntry.Value;
                 if (byPid == null || !byPid.TryGetValue(pid, out var byResource) || byResource == null)
@@ -1119,9 +1174,9 @@ namespace Parsek.Logistics
                 if (reservingRouteId == null
                     || reserved > reservedAmount
                     || (reserved == reservedAmount
-                        && string.CompareOrdinal(routeEntry.Key, reservingRouteId) < 0))
+                        && string.CompareOrdinal(routeEntry.Key.RouteId, reservingRouteId) < 0))
                 {
-                    reservingRouteId = routeEntry.Key;
+                    reservingRouteId = routeEntry.Key.RouteId;
                     reservedAmount = reserved;
                 }
             }
@@ -1130,17 +1185,21 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The amount route <paramref name="routeId"/> has reserved on
-        /// <c>(pid, resourceName)</c> (0 when absent). Pure RAM.
+        /// <c>(pid, resourceName)</c> (0 when absent), or one run of it when <paramref name="runId"/>
+        /// names it. Pure RAM.
         /// </summary>
-        internal static double ReservedByRoute(string routeId, uint pid, string resourceName)
+        internal static double ReservedByRoute(
+            string routeId, uint pid, string resourceName, string runId = null)
         {
             if (string.IsNullOrEmpty(routeId) || string.IsNullOrEmpty(resourceName))
                 return 0.0;
-            if (cargoEscrow.TryGetValue(routeId, out var byPid)
-                && byPid.TryGetValue(pid, out var byResource)
-                && byResource.TryGetValue(resourceName, out double v))
-                return v;
-            return 0.0;
+            double sum = 0.0;
+            foreach (var entry in cargoEscrow)
+                if (entry.Key.BelongsTo(routeId, runId)
+                    && entry.Value.TryGetValue(pid, out var byResource)
+                    && byResource.TryGetValue(resourceName, out double v))
+                    sum += v;
+            return sum;
         }
 
         /// <summary>
@@ -1148,10 +1207,11 @@ namespace Parsek.Logistics
         /// <see cref="ReserveCargo"/>: a run in flight with nothing left to reserve must not
         /// read its stops again on every tick (<see cref="HasOpenEscrow"/>).
         /// </summary>
-        internal static void OpenRouteEscrow(string routeId)
+        internal static void OpenRouteEscrow(string routeId, string runId = null)
         {
-            if (!string.IsNullOrEmpty(routeId) && !cargoEscrow.ContainsKey(routeId))
-                cargoEscrow[routeId] = new Dictionary<uint, Dictionary<string, double>>();
+            var run = new EscrowRun(routeId, runId);
+            if (!string.IsNullOrEmpty(routeId) && !cargoEscrow.ContainsKey(run))
+                cargoEscrow[run] = new Dictionary<uint, Dictionary<string, double>>();
         }
 
         /// <summary>
@@ -1160,9 +1220,9 @@ namespace Parsek.Logistics
         /// re-establish-on-resume path (M4b B3 C1): only a run whose reservation a scene switch
         /// (<c>ClearAllEscrow</c>) or a reload dropped reserves again.
         /// </summary>
-        internal static bool HasOpenEscrow(string routeId)
+        internal static bool HasOpenEscrow(string routeId, string runId = null)
         {
-            return !string.IsNullOrEmpty(routeId) && cargoEscrow.ContainsKey(routeId);
+            return !string.IsNullOrEmpty(routeId) && EscrowRunsOf(routeId, runId) != null;
         }
 
         /// <summary>
@@ -1173,7 +1233,10 @@ namespace Parsek.Logistics
         {
             if (string.IsNullOrEmpty(routeId))
                 return false;
-            return cargoEscrow.TryGetValue(routeId, out var byPid) && byPid != null && byPid.Count > 0;
+            foreach (var entry in cargoEscrow)
+                if (entry.Value.Count > 0 && entry.Key.BelongsTo(routeId, null))
+                    return true;
+            return false;
         }
 
         /// <summary>Test/diagnostic read: number of routes currently holding any escrow.</summary>

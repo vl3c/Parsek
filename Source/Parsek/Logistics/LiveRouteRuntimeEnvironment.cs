@@ -102,7 +102,8 @@ namespace Parsek.Logistics
             if (!OriginProvenanceHasCargo(route, forecast.OriginFrom(0), out lackingResource, out shortfall))
                 return false;
 
-            return PickupSourcesHaveCargo(route, forecast, out lackingResource, out shortfall);
+            return route.JudgesLaunch
+                || PickupSourcesHaveCargo(route, forecast, out lackingResource, out shortfall);
         }
 
         /// <summary>
@@ -187,9 +188,10 @@ namespace Parsek.Logistics
             // multi-stop route reserved here, leaving that route short.
             uint originPid = originVessel.persistentId;
             string routeId = route.Id;
+            string runId = RouteOrchestrator.RunIdOfCheck(route);
             bool covered = RoutePickupSourceGate.OriginCoversNetOfOtherRoutes(
                 due.Resources, probe.ProbeResourceStored,
-                name => RouteStore.OtherRoutesReservedFor(routeId, originPid, name),
+                name => RouteStore.OtherRoutesReservedFor(routeId, originPid, name, runId),
                 out string shortResource, out double resourceShortfall,
                 out bool escrowCausedShort, out double rawStored, out double nettedStored);
             if (!covered)
@@ -199,7 +201,7 @@ namespace Parsek.Logistics
                 double reservedByRoute = 0.0;
                 if (escrowCausedShort
                     && RouteStore.TryGetReservingRoute(originPid, shortResource, routeId,
-                        out reservingRouteId, out reservedByRoute))
+                        out reservingRouteId, out reservedByRoute, runId))
                 {
                     string reservingName = RouteStore.TryGetRoute(reservingRouteId, out Route reservingRoute)
                             && !string.IsNullOrEmpty(reservingRoute.Name)
@@ -240,7 +242,7 @@ namespace Parsek.Logistics
                 var inventoryWriter = new LiveInventoryPickupWriter(originVessel, originIsLoaded, originScope);
                 bool inventoryCovered = RouteOriginCargoCheck.HasRequiredInventory(
                     due.Parts,
-                    hash => PartsNetOfOtherRoutes(routeId, originPid, hash, inventoryWriter.CountStored(hash)),
+                    hash => PartsNetOfOtherRoutes(routeId, runId, originPid, hash, inventoryWriter.CountStored(hash)),
                     out string shortIdentity, out int shortInventory);
                 if (!inventoryCovered)
                 {
@@ -270,10 +272,10 @@ namespace Parsek.Logistics
 
         /// <summary>The stored parts of one kind a route may rely on: what the vessel holds
         /// less what other runs in flight reserved there.</summary>
-        private static int PartsNetOfOtherRoutes(string routeId, uint pid, string identityHash, int stored)
+        private static int PartsNetOfOtherRoutes(string routeId, string runId, uint pid, string identityHash, int stored)
         {
             return (int)Math.Round(RoutePickupSourceGate.NettedAvailable(stored,
-                RouteStore.OtherRoutesReservedFor(routeId, pid, RouteOrchestrator.PartEscrowKey(identityHash))));
+                RouteStore.OtherRoutesReservedFor(routeId, pid, RouteOrchestrator.PartEscrowKey(identityHash), runId)));
         }
 
         /// <summary>
@@ -348,12 +350,13 @@ namespace Parsek.Logistics
                     // byte-behaviour-identical to B1.
                     uint sourcePid = vessel.persistentId;
                     string routeId = route.Id;
+                    string runId = RouteOrchestrator.RunIdOfCheck(route);
                     Func<string, double> liveReader = probe.ProbeResourceStored;
                     Func<string, double> nettedReader = name =>
                     {
                         double live = liveReader(name);
                         double reservedByOthers =
-                            RouteStore.OtherRoutesReservedFor(routeId, sourcePid, name);
+                            RouteStore.OtherRoutesReservedFor(routeId, sourcePid, name, runId);
                         // The net itself is the pure RoutePickupSourceGate.NettedAvailable
                         // (same expression, one definition): its doc comment carries the
                         // pre-image identity the headless tests pin, so the live reader and
@@ -372,7 +375,7 @@ namespace Parsek.Logistics
                     Func<string, string> reservingRouteNameLookup = name =>
                     {
                         if (!RouteStore.TryGetReservingRoute(sourcePid, name, routeId,
-                                out string reservingRouteId, out double reservedAmount))
+                                out string reservingRouteId, out double reservedAmount, runId))
                             return null;
                         escrowReservingRouteId = reservingRouteId;
                         escrowReservedAmount = reservedAmount;
@@ -389,7 +392,7 @@ namespace Parsek.Logistics
                         sourcePid,
                         vessel.vesselName,
                         nettedReader,
-                        hash => PartsNetOfOtherRoutes(routeId, sourcePid, hash, inventoryWriter.CountStored(hash)),
+                        hash => PartsNetOfOtherRoutes(routeId, runId, sourcePid, hash, inventoryWriter.CountStored(hash)),
                         liveReader,
                         reservingRouteNameLookup)
                         .WithPartScopeKey(EndpointPartScope.KeyOf(sourceScope));

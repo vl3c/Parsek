@@ -82,7 +82,7 @@ namespace Parsek.Tests
         public void ArrivingLater_IsPricedAgainstTheWindowsOwnPath()
         {
             Func<double, Vector3d> still = ut => Vector3d.zero;
-            var none = default(LandingAim.End);
+            var none = default(TripCost.End);
             // 1000 m/s now; 100 s later 600 km in 200 s: 3000 m/s at both ends.
             Assert.Equal(4000.0, LandingAim.ExtraCostOfArrivingLater(Inputs(t => true), still, 100.0, none, none), 6);
             Assert.Equal(0.0, LandingAim.ExtraCostOfArrivingLater(Inputs(t => true), still, 0.0, none, none));
@@ -97,10 +97,10 @@ namespace Parsek.Tests
         public void ABurnNearABody_CostsLessThanTheSpeedItAdds()
         {
             const double kerbinMu = 3.5316e12, kerbinRadius = 600000.0;
-            double slow = LandingAim.BurnMetersPerSecond(1000.0, kerbinMu, kerbinRadius);
-            double fast = LandingAim.BurnMetersPerSecond(1100.0, kerbinMu, kerbinRadius);
+            double slow = TripCost.BurnMetersPerSecond(1000.0, kerbinMu, kerbinRadius);
+            double fast = TripCost.BurnMetersPerSecond(1100.0, kerbinMu, kerbinRadius);
             Assert.InRange(fast - slow, 1.0, 100.0);
-            Assert.Equal(1000.0, LandingAim.BurnMetersPerSecond(1000.0, 0.0, 0.0));
+            Assert.Equal(1000.0, TripCost.BurnMetersPerSecond(1000.0, 0.0, 0.0));
         }
 
         // catches: a cheap window that stops waiting, a dear or unsolved one that keeps waiting, and a slow

@@ -131,6 +131,7 @@ GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
 GroundWaitLaunch                        cut 1
 GroupHierarchyStore                     core
+HeldLaunch                              core
 IGhostMapScene                          core
 IMergeFlowHost                          cut 2
 IParsekUIWindows                        cut 2
@@ -415,6 +416,7 @@ RouteHistoryBuilder                     core
 RouteIds                                cut 4
 RouteIntervalSwitch                     core
 RouteLadderChain                        cut 4
+RouteLaunchGate                         cut 4
 RouteLegibility                         core
 RouteLoadReconcile                      core
 RouteLoopClock                          cut 4
@@ -426,6 +428,7 @@ RoutePriority                           cut 4
 RouteProofCapture                       core
 RouteProofMetadata                      with InventoryPayloadItem
 RouteRewindClassifier                   core
+RouteRoomClaims                         core
 RouteRunCargo                           core
 RouteRunForecast                        core
 RouteRunPrompt                          core
@@ -468,6 +471,7 @@ SessionSuppressionState                 core
 SettingsWindowPresentation              cut 2
 SettingsWindowUI                        core
 ShadowRenderDriver                      core
+ShipInTheAir                            cut 4
 SidecarVersionResolution                core
 SlotInteractionSeal                     core
 SmoothingPipeline                       core
@@ -579,4 +583,5 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
+WindowPathLaunches                      cut 1
 Work                                    cut 3
