@@ -21,7 +21,7 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 
 Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
 ("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today` or `&two=...` behind it. `#examples` and `#trips` open those
-tabs; `#trips&from=Mun%20base&to=Duna&by=off` narrows the trips to a start and an end (a body, or one place) and sorts them (`off`: largest difference first, `rare`: rarest today first). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
+tabs; `#trips&from=Mun%20base&to=Duna&by=off` narrows the trips to a start and an end (a body, or one place) and sorts them (`off`: largest difference first, `rare`: rarest today first, `wrong`: faults first). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it
 
@@ -36,6 +36,10 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 `src/trips.json` goes the same way: `SimulatorTripsTests` fails and names a trip. `PARSEK_SIMULATOR_TRIPS_WRITE=1/1` plays all 946 trips twice (about 25 minutes of
 work). `1/4`, `2/4`, `3/4` and `4/4` in four runs at once, each with a `TMPDIR` of its own, share it: they write into the same file. A test run compares every 32nd trip only, so
 write the whole file, not the trips that failed.
+
+`SimulatorTripFaultsTests` then reads the paths in `src/trips.json`: a trip that jumps, turns too sharply or misses its dock and is not in
+`Source/Parsek.Tests/LoopRules/TripFaultsToday.txt` is a new fault, and a line whose fault is gone goes out with `PARSEK_TRIP_FAULTS_WRITE=1`. The page shows
+the same faults with a dot and a sentence (`wrongs` in `src/game.js`, which has the same limits).
 
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
