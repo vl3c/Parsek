@@ -114,10 +114,12 @@ namespace Parsek
         }
 
         // Debris on the ship's clock left the ship before P and is carried round with it: it has no
-        // orbit of its own in the wait. A ship that goes on alone there keeps its own orbit, however near.
+        // orbit of its own in the wait. A ship that goes on alone there keeps its own orbit, however near; one
+        // that does so at another wait of the launch (before a landing) rides this one.
         private static bool RidesCirclingOrbit(in LoopUnit unit, IPlaybackTrajectory traj, in LoopInsert insert)
             => traj != null && (traj.LoopSyncParentIdx >= 0
-                || (!unit.Launches.PlaysOnAfterWait(traj.RecordingId, out _) && IsCirclingShip(traj, insert)));
+                || (!(unit.Launches.PlaysOnAfterWait(traj.RecordingId, out double waitUT) && waitUT == insert.AtUT)
+                    && IsCirclingShip(traj, insert)));
 
         /// <summary>
         /// Tells the ship from the other members of its unit that are recorded at P (the start

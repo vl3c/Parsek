@@ -31,10 +31,10 @@ namespace Parsek
     internal interface IStationCoast
     {
         /// <summary>What the launch flown <paramref name="offsetSeconds"/> after the recorded one is aimed at,
-        /// turned with the planet when <paramref name="turns"/>. <paramref name="leftoverSeconds"/> is its time
+        /// its path turned as far as the planet turns in <paramref name="turnedSeconds"/>. <paramref name="leftoverSeconds"/> is its time
         /// error at the station (positive: the ship is late). Null when it flies the recorded coasts. The same
         /// object for the same launch.</summary>
-        IStationCoastLaunch ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds);
+        IStationCoastLaunch ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds);
     }
 
     /// <summary>One launch of <see cref="IStationCoast"/>.</summary>

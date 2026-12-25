@@ -497,7 +497,12 @@ namespace Parsek
                 if (sp.Start >= cursor)
                     continue; // fully inside the stretch already walked
                 if (!sp.InSpace)
+                {
+                    // Another ship that stands on the ground while this one flies ends nothing.
+                    if (spans.Exists(o => o.InSpace && o.Start < cursor && o.End >= cursor - LeadGapToleranceSeconds))
+                        continue;
                     break;
+                }
                 cursor = sp.Start;
                 any = true;
                 if (!double.IsNaN(capSeconds) && capSeconds > 0.0 && meetingUT - cursor >= capSeconds)

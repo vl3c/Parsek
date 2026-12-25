@@ -36,6 +36,8 @@ Not released yet.
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped or route ship no longer blinks away for a frame** a few seconds after it undocks from
   your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
+- **A ship's orbit line on the map is back at once when a replayed burn ends,** no longer up to half
+  a second later. (MAP-LINE-DARK-AFTER-A-BURN)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -62,6 +64,8 @@ Not released yet.
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
   launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
+- **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
+  in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
@@ -315,6 +319,7 @@ Not released yet.
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or from another station. (LOOPS-FOLLOW-STATIONS)
+- **Loops and routes from one station by the ground to another now land and dock without jumps.**
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**

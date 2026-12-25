@@ -167,7 +167,7 @@ function whyPad(c) {
   if (c.park) {
     const m = (R) => (R.length > 1 ? (R[R.length - 1].dock - R[0].dock) / (R.length - 1) : 0),
       wait = Math.max(...RN.slice(0, 200).map((r) => r.G - r.L - c.up));
-    return `Your recorded flight went up into a low orbit first, so the ship can wait there. It takes off, circles for at most ${dur(wait)} and flies on when the station will be at the meeting point. The station comes there once in every lap, every <b>${dur(c.TB)}</b>. One delivery every <b>${dur(m(RN))}</b> on average.${m(RE) ? ` Straight up it would be one every ${dur(m(RE))}, because the station rarely passes the launch site at the right height.` : ""} Takeoff and climb always stay on their ground. Not built in the game.`;
+    return `Your recorded flight went up into a low orbit first, so the ship can wait there. It takes off, circles for at most ${dur(wait)} and flies on when the station will be at the meeting point. The station comes there once in every lap, every <b>${dur(c.TB)}</b>. One delivery every <b>${dur(m(RN))}</b> on average.${m(RE) ? ` Straight up it would be one every ${dur(m(RE))}, because the station rarely passes the launch site at the right height.` : ""} Takeoff and climb always stay on their ground. Today's game does this too.`;
   }
   const p =
     c.pass > 100 * KD

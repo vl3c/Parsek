@@ -43,8 +43,7 @@ namespace Parsek.Tests
         /// <summary>With the same setting: the flight ghost census at the end of a step.</summary>
         internal Func<double, string> Census;
 
-        /// <summary>The docks between two instants that the player sees from the station: what
-        /// <c>GhostPlaybackEngine.LogStationDockReached</c> writes of each.</summary>
+        /// <summary>The docks between two instants that the player sees from the station: the <see cref="DockLine"/> of each.</summary>
         internal Func<double, double, IEnumerable<string>> Docked;
 
         /// <summary>The vessel the player is in, 0 for none.</summary>
@@ -126,7 +125,9 @@ namespace Parsek.Tests
         }
 
         // A line of the running game: every fixed piece of it must stand in the file that writes it.
-        private void Typed(string source, string tag, string line, params string[] pieces)
+        private void Typed(string source, string tag, string line, params string[] pieces) => log.Add(TypedLine(source, tag, line, pieces));
+
+        private static string TypedLine(string source, string tag, string line, params string[] pieces)
         {
             string text = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", source));
             foreach (string p in pieces)
@@ -134,8 +135,16 @@ namespace Parsek.Tests
                 Assert.Contains(p, text);
                 Assert.Contains(Regex.Replace(p, @"\{[^}]*\}.*$", ""), line);
             }
-            log.Add("[Parsek][INFO][" + tag + "] " + line);
+            return "[Parsek][INFO][" + tag + "] " + line;
         }
+
+        /// <summary>What <c>GhostPlaybackEngine.LogStationDockReached</c> writes of a dock the player sees from the station.</summary>
+        internal static string DockLine(LoopRules.AuditRow dock, in GhostPlaybackLogic.LoopUnit unit)
+            => TypedLine("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", "dock reached: member=#" + dock.Event.Member.ToString(IC)
+                + " \"ship\" cycle=" + dock.Launch.ToString(IC) + " mode=" + unit.StationApproachOf(dock.Event.Member).Mode + " origin=window-end dockUT="
+                + dock.Event.UT.ToString("F2", IC) + " positionUT=0 ghostToStation=" + (dock.MissMeters + dock.Event.StationDistance).ToString("F2", IC)
+                + "m recorded=" + dock.Event.StationDistance.ToString("F2", IC) + "m ",
+                "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
 
         private void OnCargoMoved(uint pid, string resource, double amount, double before)
         {
@@ -172,8 +181,7 @@ namespace Parsek.Tests
             if (tracing && Census != null)
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] " + Census(ut));
             foreach (string line in Docked?.Invoke(Now, ut) ?? Enumerable.Empty<string>())
-                Typed("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", line,
-                    "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
+                log.Add(line);
             Now = ut;
         }
 
