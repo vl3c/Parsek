@@ -143,6 +143,14 @@ namespace Parsek.Tests.Logistics
                     + " - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(
                     DestinationFull, "destination-full-LiquidFuel", 0.0)));
+            c.Add(C("DestinationFilledByShipsOnTheWay",
+                "ships on the way will fill the destination's room for LiquidFuel"
+                    + " - delivers when there is more",
+                LogisticsHoldPresentation.DescribeHold(DestinationFull, "on-the-way:LiquidFuel", 0.0)));
+            c.Add(C("DestinationFilledByShipsOnTheWayStoredPart",
+                "ships on the way will fill the destination's room for radialDrill"
+                    + " - delivers when there is more",
+                LogisticsHoldPresentation.DescribeHold(DestinationFull, "on-the-way:stored-part:radialDrill", 0.0)));
 
             // -- EndpointLost --
             c.Add(C("EndpointLostOrigin",
@@ -316,6 +324,9 @@ namespace Parsek.Tests.Logistics
             c.Add(C("CompactDestinationNoRoomForResource", "no room for LiquidFuel",
                 LogisticsHoldPresentation.CompactHold(
                     DestinationFull, "destination-full-LiquidFuel", 0.0)));
+
+            c.Add(C("CompactShipsOnTheWay", "LiquidFuel on the way",
+                LogisticsHoldPresentation.CompactHold(DestinationFull, "on-the-way:LiquidFuel", 0.0)));
 
             c.Add(C("CompactEndpointLostOrigin", "origin vessel lost",
                 LogisticsHoldPresentation.CompactHold(EndpointLost, "origin-no-live-vessel", 0.0)));

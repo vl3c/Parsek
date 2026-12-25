@@ -22,6 +22,17 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL~~: supply routes send ships to a station that is full or that ships on the way will fill [FILED from the owner's words of 2026-12-24 and FIXED 2026-12-24 (1.0.6); supply routes, medium; computed with the production tick, no flight yet]
+
+- A run was checked only at its first dock, against the room of that moment. Nothing was checked at the launch, so two routes to one station, or a second ship of one route, left for the same room. No cargo was lost: the ship that came to a full station delivered nothing and its depot paid nothing.
+- ~~Fix:~~ each launch is checked in the tick's run queue (`RouteOrchestrator.Launches.cs`) against the room less what the ships on the way will put there; a held launch uses up its run at its first dock. At the source, what earlier ships still have to load is kept for them, and reservations are per run. A launch that the search of a flight's launches finds after its time (a big time warp) is checked when it is found. Rules: design doc 6.5 rules 4 and 7.
+- Changed for a single route too: its ship stays home when the station is full as it leaves, also when room appears on the way. A station that is filled to the top just before a launch is served by the launch after that one.
+- Left for the thread that builds several ships of one route in the air at once: the cycle id `cycle-(completed + skipped)` names two multi-stop runs under way the same, and the span clock gives one dock at a time. The counts here go by cycle already. What the scenes draw goes by the route's newest launch (`RouteLaunchGate`); the held launches are kept each by its own UT.
+- The start station is asked at the launch too: with less than the stops have room for, the ship stays home (rules file, "start station empty").
+- The ship of a held launch is not drawn in any scene (design 10.4), and the countdown passes over its dock. "Send once" to a full station pauses at the launch instead of days later.
+- In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
+- Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Flights owed. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
+
 ## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
 
 - Measured on steam-mirror (MRW-11, `2026-12-24_1545`): peaks up to 1.46 of full scale for 18 s after the flight loaded, at `MASTER_VOLUME = 0`. A stock copy measured exactly 0.
@@ -648,11 +659,13 @@ Between that recording's leaf check line and the next one's there is no file rea
 
 ---
 
-## GHOST-STANDS-STILL-AT-A-SECTION-END: past a section's last sample the ghost stands still over the ground for up to 3 seconds, then jumps [FOUND 2026-12-24 with MarkerMatrixTests at 400 instants a row; computed, not looked at in the game; ghosts, low; OPEN]
+## ~~GHOST-STANDS-STILL-AT-A-SECTION-END~~: past a section's last sample the ghost stood still over the ground for up to 3 seconds, then jumped [FOUND 2026-12-24 with MarkerMatrixTests; FIXED 2026-12-24 (1.0.6); ghosts, low]
 
-- What the player sees, in a loop and in a plain replay: far from a planet the ground sweeps the ghost sideways (106 km in 1 s near Jool, `jool-pol-recorded`, 89 km in the other Jool flights), in low orbit it falls behind (5.5 km after 3 s, `depot-route-recorded`; `eve3-landing-stock` 7 km, `jool-laythe-bop-recorded` 1.4 km, `eve-gilly-recorded` 1.1 km). The map marker goes on and is right.
-- Cause: `ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback` lends the section one sample of the next one. It finds none when the next section is an orbit checkpoint, and one that is still seconds before the section's end when the two overlap.
-- Fix idea: lend samples until the section's end is covered, and look past orbit checkpoints of a few seconds.
+- What the player saw, in a loop and in a plain replay: far from a planet the ground swept the ghost sideways (up to 167 km near Jool), in low orbit it fell behind (5.3 km in `depot-route-recorded`, 7.6 km at Eve in `eve3-landing-stock`), then it jumped onto the next piece. The map marker went on and was right.
+- Cause: an Absolute section borrowed one sample of the next one. It found none when an orbit checkpoint came next, and one still seconds before the section's end when the two overlapped. A re-aimed window also had no place for the ship in the hole of about a second between a section and the orbit after it.
+- Fix: `ParsekFlightGhostPositioner.FramesPastSectionEnd` lends samples until the section's end is covered and, before an orbit, moves the last sample on as the recorded orbit moves (`TrackSection.recordedCheckpoints` keeps it on a piece turned for one launch, whose samples are not turned with its orbits); `ReaimedTrajectory.TryFindLandingTurnSection` gives a hole under 8 s to the section before it. Recordings do not change.
+- Left: a recording's own last section still holds its last sample to its end (1 to 3 s in about 40 fixture recordings), and a stretch of 8 s or more without samples before an orbit is still held (one old debris recording, 22 s).
+- Tests: `SectionEndFramesTests`; `MarkerMatrixTests` reads every such stretch of every row and holds the ship to the speed it came in with.
 
 ---
 
@@ -951,17 +964,17 @@ Owner 2026-12-23: round the Sun only the last part of a turn stays. Step 5 of `p
 
 Step 6, the same day: a trip of more than a turn with no burn on the way (`duna-slow-trip-recorded`, 1.61 turns, until then not aimed at all and 322 of Duna's spheres off) is kept up to the end of its whole turns, which are left out, and aimed from there (`KeptFirstLeg.WholeTurnsOfTransfer`). It leaves at every window and meets both edges within a metre (lane LP-15).
 
-First flights, 2026-12-24: LH-3 (`2026-12-24_1336`, PARSEK-FAIL) found that a probe left in orbit round Kerbin moved 2,554 km on the map at the instant the turn was left out; what the ship left behind now flies on from where it is (`KeptFirstLeg.RunOnOverTheCuts`). LP-6 (`2026-12-24_1325`) failed only on the last digit of the left-out time its own pattern asked for. LP-15 is green on its first flight (`2026-12-24_1456`: the edges of three launches are 8 m at Kerbin and at most 0.0015 of a sphere at Duna), and so are LH-1 (`2026-12-24_1503`), FFL-3 (`2026-12-24_1505`), FFL-13 (`2026-12-24_1509`) and, with that pattern loosened, LP-6 (`2026-12-24_1516`).
+First flights, 2026-12-24: LH-3 (`2026-12-24_1336`, PARSEK-FAIL) found that a probe left in orbit round Kerbin moved 2,554 km on the map at the instant the turn was left out; what the ship left behind now flies on from where it is (`LeftBehindShips.RunOnOverTheCuts`). LP-6 (`2026-12-24_1325`) failed only on the last digit of the left-out time its own pattern asked for. LP-15 is green on its first flight (`2026-12-24_1456`: the edges of three launches are 8 m at Kerbin and at most 0.0015 of a sphere at Duna), and so are LH-1 (`2026-12-24_1503`), FFL-3 (`2026-12-24_1505`), FFL-13 (`2026-12-24_1509`) and, with that pattern loosened, LP-6 (`2026-12-24_1516`).
 
 LH-3's second flight (`2026-12-24_1448`, PARSEK-FAIL) kept the probe on its orbit but drew its icon 1,066 km (52.41 degrees) off for one frame, the one in which the turn is left out. There the map vessel's clock and orbit change together, so the refresh drops the Director's seed of the frame before, and its own drive then read the orbit at loop time. That is the fault of GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN at another place: with a ship on Kerbin the frame turns, and stock's `Orbit.UpdateFromUT` turns the position by the body's rotation at the time it is given, here 2,808,302,678 s too early. Fix: `GhostMapPresence.ReplaceSeedOfAnotherClock` puts the applied orbit on the live clock when it drops the seed. LH-3 is green with it (`2026-12-24_2201`). Test with the flight's numbers: `ReaimKeptFirstLegTests.WhereTheClockJumps_TheIconOfTheProbeStaysOnItsOrbit`.
 
-Open: a wait with a small course correction in it flies up to two part turns; waits round one planet; a ship left behind with no orbit round the launch planet (a probe at the Mun) still moves at the cut; laps left out of a parking orbit at the target move a ship left round the launch planet the same way (`duna-park-recorded`: the probe round Kerbin moves 2,157 km when 7,993 s of laps round Duna are left out; older than this item, see LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT).
+Open: a wait with a small course correction in it flies up to two part turns; waits round one planet; a ship left behind with no orbit round the launch planet (a probe at the Mun) still moves at the cut (LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT).
 
 ---
 
-## LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT: a probe left round the launch planet moves on the map when a loop leaves out laps of the target's parking orbit [FOUND 2026-12-24 by review of PR 3678; re-aim, loops and routes, small]
+## ~~LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT~~: a probe left round the launch planet moves on the map when a loop leaves out laps of the target's parking orbit [FOUND by review of PR 3678 and FIXED 2026-12-24; re-aim, loops and routes, small]
 
-Every ship of a mission shares the loop clock. Laps left out of one ship's parking orbit are no whole laps of another ship's orbit, so the other ship jumps at that instant: 2,157 km for the probe of `duna-park-recorded`. The turns round the Sun are handled (`KeptFirstLeg.RunOnOverTheCuts`). Fix: the same for every cut of the clock, for every ship whose orbit is not the one the cut was made in. Also: the later pieces of such an orbit keep their own predicted flag and attitude, and points recorded between two pieces of the same orbit (a visit to the probe) move with them.
+Every ship of a mission shares the loop clock. Laps left out of one ship's parking orbit are no whole laps of another ship's orbit, so the other ship jumps at that instant: 2,157 km for the probe of `duna-park-recorded`. Its orbit now runs on over every cut of the loop clock, laps and turns round the Sun alike (`Reaim/LeftBehindShips.cs`, stamped cuts `ReaimMissionPlan.ClockCuts`). LH-3 stops over that instant and is green (`2026-12-24_2309`). Open: a ship left with no orbit round the launch planet (a probe at the Mun); points recorded between two pieces of the same orbit after a cut (a visit to the probe) are where they were recorded; loops that are not aimed anew (to the Mun) are not covered; a loop clock that stands (a wait at an edge) stops every ship of the loop; a dropped stage whose predicted fall spans a whole cut would end above the ground (no fixture does).
 
 ---
 

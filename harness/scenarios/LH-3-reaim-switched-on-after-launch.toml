@@ -118,6 +118,10 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13522365}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13522593}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13522605}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # As its capture burn ends the clock leaves laps round Duna out: neither the ship nor the probe it left
+  # round Kerbin moves (todo LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT).
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13559727}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13559743}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Beside the ship from the last orbit through the air to the ground.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13589855}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },

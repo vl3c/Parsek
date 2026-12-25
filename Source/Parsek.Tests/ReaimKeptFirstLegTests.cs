@@ -824,20 +824,21 @@ namespace Parsek.Tests
         }
 
         // Flight LH-3, 2026-12-24: the probe left round Kerbin jumped 2,554 km on the map as the ship's turn round the Sun
-        // was left out. Every piece that does not ride the leg goes on from where it is.
+        // was left out, and 2,157 km as laps round Duna were. It goes on from where it is over every cut of the clock.
         [Theory]
-        [InlineData("duna-park-recorded", 1)]
+        [InlineData("duna-park-recorded", 2)]
         [InlineData("moho2-landing-stock", 0)]
         [InlineData("duna-slow-trip-recorded", 0)]
-        public void WhatTheShipLeftBehind_GoesOnOverTheCut(string fixture, int leastPieces)
+        [InlineData("duna-long-park-landing-recorded", 0)]
+        public void WhatTheShipLeftBehind_GoesOnOverEveryCut(string fixture, int leastPieces)
         {
             using (var stock = new StockReaimBodies())
             {
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
-                KeptFirstLeg.LeftOutTurns cut = Assert.Single(u.Plan.KeptLeg.Cuts);
                 Recording t = u.Committed[u.TransferMemberIndex];
                 ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
                 int seen = 0;
+                foreach (GhostPlaybackLogic.LoopCut cut in u.Unit.LoiterCuts)
                 foreach (Recording piece in u.Committed.Where(r => r != t && r.OrbitSegments != null))
                 {
                     if (!piece.OrbitSegments.Any(s => s.startUT < cut.StartUT && s.endUT > cut.StartUT)
@@ -860,7 +861,7 @@ namespace Parsek.Tests
                         }
                     }
                 }
-                output.WriteLine(fixture + " pieces over the cut: " + seen);
+                output.WriteLine(fixture + " cuts " + u.Unit.LoiterCuts.Count + ", pieces over them: " + seen);
                 Assert.True(seen >= leastPieces);
             }
         }
@@ -939,6 +940,7 @@ namespace Parsek.Tests
             double turn = Period(14e9);
             KeptFirstLeg leg = LegOf(2.5 * turn, 3.0 * turn, (0.0, 2.5 * turn, 14e9));
             KeptFirstLeg.LeftOutTurns cut = Assert.Single(leg.Cuts);
+            var cuts = new[] { cut };
             OrbitSegment Piece(double from, double to, double a) => new OrbitSegment
                 { bodyName = "Kerbin", startUT = from, endUT = to, semiMajorAxis = a, epoch = from, meanAnomalyAtEpoch = 1.0 };
             var orbits = new List<OrbitSegment>
@@ -954,7 +956,7 @@ namespace Parsek.Tests
             };
             List<OrbitSegment> segments = orbits;
             List<TrackSection> flown = sections;
-            leg.RunOnOverTheCuts(ref segments, ref flown);
+            LeftBehindShips.RunOnOverTheCuts(cuts, ref segments, ref flown);
             foreach (List<OrbitSegment> list in new[] { segments, flown.Where(s => s.checkpoints != null).SelectMany(s => s.checkpoints).ToList() })
             {
                 Assert.Equal(new[] { (-1e5, cut.StartUT), (cut.StartUT, cut.EndUT + 1e5), (cut.EndUT + 1e5, cut.EndUT + 2e5), (cut.EndUT + 2e5, cut.EndUT + 3e5) },
@@ -969,7 +971,7 @@ namespace Parsek.Tests
             // A ship that lands, or changes its orbit, in the time left out has nothing to go on with.
             List<OrbitSegment> other = new List<OrbitSegment> { Piece(-1e5, cut.StartUT + 1e6, 1584504.0), Piece(cut.StartUT + 1e6, cut.EndUT + 1e6, 1.7e6) }, same = other;
             List<TrackSection> none = null;
-            leg.RunOnOverTheCuts(ref other, ref none);
+            LeftBehindShips.RunOnOverTheCuts(cuts, ref other, ref none);
             Assert.Same(same, other);
             Assert.Null(none);
         }

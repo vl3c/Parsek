@@ -207,6 +207,15 @@ namespace Parsek.Logistics
         /// run's gate, which takes out what the origin has no tank for, to its dispatch. Never saved.</summary>
         internal Dictionary<string, double> PendingCirclingFuel;
 
+        /// <summary>The room at the stops that ships already on the way will fill, while a launch of this
+        /// route is checked (<c>RouteOrchestrator.CheckLaunch</c>); null at every other time. Never saved.</summary>
+        internal RouteRoomClaims PendingRoomClaims;
+
+        /// <summary>True while a launch of this route is checked: the start station is asked for its cargo,
+        /// the pickup sources on the way are not, for they may fill up before the ship is there. Never
+        /// saved.</summary>
+        internal bool JudgesLaunch;
+
         // --- Linking ---
 
         /// <summary>Paired route for round-trip; null if standalone.</summary>
@@ -655,6 +664,45 @@ namespace Parsek.Logistics
         /// codec (omitted when false), so a route node without it stays byte-identical.
         /// </summary>
         public bool CursorSeedPending;
+
+        /// <summary>
+        /// Up to when this route's launches have been checked for room at their stops
+        /// (<c>RouteOrchestrator.CheckLaunch</c>). A game time and not a cycle number, so a change of the
+        /// loop clock leaves it valid. A run that left at or before it is in the air until its last dock
+        /// fires, unless it is in <see cref="HeldLaunches"/>. NaN (a route saved before the check, a
+        /// rewind that restores no loop position) = the next tick counts every ship then in the air as
+        /// sent. Sparse in the codec (omitted when NaN; additive key).
+        /// </summary>
+        public double LaunchesCheckedUT = double.NaN;
+
+        /// <summary>The launches that did not leave, each by its own UT, oldest first: those whose first dock is
+        /// still ahead, and the newest launch checked when it is one of them, for which the scenes draw no ship
+        /// (<see cref="RouteLaunchGate"/>). Null or empty = none. Sparse in the codec (one <c>HELD_LAUNCH</c>
+        /// node each).</summary>
+        internal List<HeldLaunch> HeldLaunches;
+
+        /// <summary>The next launch, looked at just before its time so that the scenes show or hide its ship
+        /// from its first moment: when it is, and whether it is held. A loop that starts anew is held from its
+        /// anchor on until its first launch is checked. NaN = none looked at. Never saved.</summary>
+        internal double NextLaunchUT = double.NaN;
+        internal bool NextLaunchHeld;
+
+        /// <summary>Copies the launch check's state, which goes with the loop cursors.</summary>
+        internal void CopyLaunchChecksFrom(Route other)
+        {
+            LaunchesCheckedUT = other.LaunchesCheckedUT;
+            HeldLaunches = other.HeldLaunches == null ? null : new List<HeldLaunch>(other.HeldLaunches);
+            NextLaunchUT = double.NaN;
+        }
+
+        /// <summary>Starts the launch check anew: launches after <paramref name="checkedUT"/> are checked, and a
+        /// ship then in the air counts as sent. NaN = the next tick says from when.</summary>
+        internal void ClearLaunchChecks(double checkedUT = double.NaN)
+        {
+            LaunchesCheckedUT = checkedUT;
+            HeldLaunches = null;
+            NextLaunchUT = double.NaN;
+        }
 
         /// <summary>
         /// The loop clock the cursors (<see cref="LastObservedLoopCycleIndex"/>, every stop's
