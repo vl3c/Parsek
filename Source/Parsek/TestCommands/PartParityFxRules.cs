@@ -37,8 +37,14 @@ namespace Parsek.TestCommands
         /// <summary>A heat case's target scalar (0.5 or 0.999); NaN for every other family.</summary>
         internal double HeatScalar = double.NaN;
 
-        /// <summary>The engine breathes air (a <c>PROPELLANT</c> named <c>IntakeAir</c>).</summary>
+        /// <summary>The engine breathes air (a <c>PROPELLANT</c> named one of
+        /// <see cref="PartParityFxRules.AirPropellants"/>).</summary>
         internal bool AirBreathing;
+
+        /// <summary>The engine or thruster burns sea water
+        /// (<see cref="PartParityFxRules.WaterPropellant"/>): its case is an air-run case held under
+        /// the sea off the KSC (<see cref="PartParityAirPlan.SeaHoldAltitudeM"/>).</summary>
+        internal bool NeedsWater;
 
         /// <summary>The engine's <c>throttleLocked</c> (every solid booster).</summary>
         internal bool ThrottleLocked;
@@ -64,6 +70,10 @@ namespace Parsek.TestCommands
         /// <summary>A glow of the part reads the vessel's main throttle while this engine runs
         /// (<see cref="PartParityFxRules.GlowReadsMainThrottle"/>).</summary>
         internal bool MainThrottleGlow;
+
+        /// <summary>How long the part's slowest propeller runs up before its disc stands for its
+        /// blades (<see cref="PartParityFxRules.DiscSwapSecondsFor"/>); 0 without such a disc.</summary>
+        internal double DiscSwapSeconds;
 
         // ----- P9 burst and dust cases (design Appendix G); unset on every P8 case -----
 
@@ -365,6 +375,15 @@ namespace Parsek.TestCommands
         /// <summary>The propellant that makes an engine air-breathing.</summary>
         internal const string AirPropellant = "IntakeAir";
 
+        /// <summary>Every propellant that makes an engine air-breathing: stock's, and Community
+        /// Resource Pack's <c>IntakeAtm</c> (Karbonite's jets, Freight Transport's fans).</summary>
+        internal static readonly string[] AirPropellants = { AirPropellant, "IntakeAtm" };
+
+        /// <summary>Community Resource Pack's sea water. An engine on it has stock's
+        /// <c>atmChangeFlow</c>, and <c>ModuleAquaticEngine</c> (USITools) shuts it down every
+        /// physics step its vessel does not touch water.</summary>
+        internal const string WaterPropellant = "IntakeLqd";
+
         /// <summary>The <c>fx.reference</c> of a plume or rcs case of a part with a
         /// <c>ModuleWaterfallFX</c>, in sweeps from before ghosts drew the Waterfall plume (E.6).
         /// The sweep writes none any more; the analyzer still reads it.</summary>
@@ -378,17 +397,21 @@ namespace Parsek.TestCommands
         internal const string ExcludeNeedsAir = "fx-needs-air";
         internal const string ExcludeThrottleLocked = "fx-throttle-locked";
 
+        /// <summary>An orbit run leaves out an engine or RCS that burns sea water: it runs in the
+        /// air run, held under the sea.</summary>
+        internal const string ExcludeNeedsWater = "fx-needs-water";
+
         /// <summary>A <c>ModuleLight</c> on a part with no <c>Light</c> component: nothing to
         /// photograph on a plate (ReStock's <c>telescopicLadderBay</c>).</summary>
         internal const string ExcludeNoLight = "fx-no-light";
 
-        /// <summary>Every FX exclusion reason. The enumeration writes the last four per
+        /// <summary>Every FX exclusion reason. The enumeration writes the last five per
         /// module; reentry fire and blackbody glow are out of every part case (R1 covers
         /// them), so no part names them.</summary>
         internal static readonly string[] ExclusionReasons =
         {
             ExcludeReentryCamera, ExcludeBlackbody, ExcludeAblatorChar, ExcludeNeedsAir,
-            ExcludeThrottleLocked, ExcludeNoLight,
+            ExcludeThrottleLocked, ExcludeNoLight, ExcludeNeedsWater,
         };
 
         // ----- drive (E.2) -----
@@ -401,6 +424,11 @@ namespace Parsek.TestCommands
         /// <c>TurboJetHeat</c>, responseSpeed 0.0005) close on the throttle by 1/80 a second, so the
         /// bell is half hot by then; at the end of a spool it is a fifth to a third.</summary>
         internal const double MainThrottleGlowBurnSeconds = 60.0;
+
+        /// <summary>The margin after a propeller's disc swap, and the longest swap a case waits
+        /// for (a slower propeller is photographed on its blades).</summary>
+        internal const double DiscSwapPadSeconds = 2.0;
+        internal const double MaxDiscSwapSeconds = 30.0;
 
         /// <summary>The <c>currentThrottle</c> a plume's done signal reads within this of the request.</summary>
         internal const double ThrottleDoneTolerance = 0.01;
@@ -436,6 +464,10 @@ namespace Parsek.TestCommands
 
         /// <summary>A nozzle fires when its force is above this.</summary>
         internal const double RcsFireEpsilon = 0.01;
+
+        /// <summary>Stock gives a nozzle no force at or under this share of the input (decompiled
+        /// <c>ModuleRCS.CalculateThrust</c>: <c>totalForce &gt; EPSILON</c>, 0.05).</summary>
+        internal const double RcsStockDeadband = 0.05;
 
         // ----- warm-up and plateau (E.2) -----
 
@@ -633,8 +665,9 @@ namespace Parsek.TestCommands
         /// throttle-locked engine: <c>burn-full</c> only, <c>fx-throttle-locked</c>), and the same
         /// two on the vessel's main throttle (<c>main-full</c>, <c>main-low</c>; none for a
         /// throttle-locked engine, which ignores it), in the
-        /// <c>air</c> context when it breathes air (<c>fx-needs-air</c> for an orbit run). RCS:
-        /// every <c>as ModuleRCS</c> module, <c>rcs-fire</c>. Heat: every module named
+        /// <c>air</c> context when it breathes air or burns sea water (<c>fx-needs-air</c>,
+        /// <c>fx-needs-water</c> for an orbit run). RCS: every <c>as ModuleRCS</c> module,
+        /// <c>rcs-fire</c>, in the <c>air</c> context when it burns sea water. Heat: every module named
         /// <c>ModuleAnimateHeat</c> (<c>PollAnimateHeat</c>), <c>heat-medium</c> and
         /// <c>heat-hot</c>. A lamp: the first <c>ModuleLight</c> (the recorder's light check),
         /// <c>lit</c> in the <c>plate</c> context (<c>fx-no-light</c> when the prefab has no
@@ -659,9 +692,13 @@ namespace Parsek.TestCommands
                 if (m.Implements(TypeEngines)) AddPlume(part, name, m, engineKey++, multiMode, cases, r);
                 if (m.Implements(TypeRcs))
                 {
-                    PartParityFxOption rcs = Option(FamilyRcs, m, StateRcsFire, PartParityStateRules.ContextAlone);
+                    bool water = HasPropellant(m, WaterPropellant);
+                    PartParityFxOption rcs = Option(FamilyRcs, m, StateRcsFire,
+                        water ? PartParityStateRules.ContextAir : PartParityStateRules.ContextAlone);
                     rcs.RecorderKeyIndex = rcsKey++;
+                    rcs.NeedsWater = water;
                     cases.Add(rcs);
+                    if (water) r.Exclusions.Add(NotInOrbit(name, FamilyRcs, m, ExcludeNeedsWater));
                 }
                 if (m.Named(ModuleAnimateHeat))
                 {
@@ -691,9 +728,10 @@ namespace Parsek.TestCommands
         private static void AddPlume(PartParityStatePart statePart, string part, PartParityStateModule m, int keyIndex,
             bool multiMode, List<PartParityFxOption> cases, PartParityFxEnumeration r)
         {
-            bool air = HasPropellant(m, AirPropellant);
+            bool air = BreathesAir(m), water = HasPropellant(m, WaterPropellant);
             bool locked = PartParityStateRules.ParseBool(m.Value(KeyThrottleLocked), false);
-            string context = air ? PartParityStateRules.ContextAir : PartParityStateRules.ContextAlone;
+            string context = air || water ? PartParityStateRules.ContextAir : PartParityStateRules.ContextAlone;
+            int first = cases.Count;
             PartParityFxOption full = PlumeOption(m, StateBurnFull, BurnFullThrottle, context, air, locked, multiMode);
             full.RecorderKeyIndex = keyIndex;
             cases.Add(full);
@@ -721,12 +759,27 @@ namespace Parsek.TestCommands
                     cases.Add(main);
                 }
             }
-            if (air)
-                r.Exclusions.Add(new PartParityFxExclusion
-                {
-                    Part = part, Family = FamilyPlume, Module = m.Name, ModuleIndex = m.Index,
-                    Reason = ExcludeNeedsAir, Context = PartParityStateRules.ContextAlone,
-                });
+            for (int i = first; i < cases.Count; i++)
+            {
+                cases[i].NeedsWater = water;
+                cases[i].DiscSwapSeconds = DiscSwapSecondsFor(statePart, cases[i].EngineAccelerationSpeed);
+            }
+            if (air || water)
+                r.Exclusions.Add(NotInOrbit(part, FamilyPlume, m, water ? ExcludeNeedsWater : ExcludeNeedsAir));
+        }
+
+        private static PartParityFxExclusion NotInOrbit(string part, string family, PartParityStateModule m, string reason)
+            => new PartParityFxExclusion
+            {
+                Part = part, Family = family, Module = m.Name, ModuleIndex = m.Index,
+                Reason = reason, Context = PartParityStateRules.ContextAlone,
+            };
+
+        /// <summary>Whether the engine burns one of <see cref="AirPropellants"/>.</summary>
+        internal static bool BreathesAir(PartParityStateModule m)
+        {
+            foreach (string p in AirPropellants) if (HasPropellant(m, p)) return true;
+            return false;
         }
 
         private static PartParityFxOption PlumeOption(PartParityStateModule m, string state, double throttle,
@@ -932,7 +985,36 @@ namespace Parsek.TestCommands
         /// <summary>The least time a case burns from its press before its ghosts are built (0 for
         /// none).</summary>
         internal static double MinBurnSeconds(PartParityFxOption o)
-            => o != null && o.MainThrottle && o.MainThrottleGlow ? MainThrottleGlowBurnSeconds : 0.0;
+        {
+            if (o == null) return 0.0;
+            double glow = o.MainThrottle && o.MainThrottleGlow ? MainThrottleGlowBurnSeconds : 0.0;
+            double disc = o.DiscSwapSeconds > 0.0 && o.DiscSwapSeconds <= MaxDiscSwapSeconds
+                ? o.DiscSwapSeconds + DiscSwapPadSeconds : 0.0;
+            return Math.Max(glow, disc);
+        }
+
+        /// <summary>
+        /// The longest run-up to the disc among the part's Firespitter propellers, beside an engine
+        /// of this acceleration. The module closes its share of full speed on 1 by
+        /// <c>engineAccelerationSpeed / spinUpTime</c> a second and shows the disc above
+        /// <c>rotorDiscFadeInStart</c> (decompiled <c>FSplanePropellerSpinner.Update</c>, with its
+        /// field defaults). A case built before the swap compares blades with a disc.
+        /// </summary>
+        internal static double DiscSwapSecondsFor(PartParityStatePart part, double engineAccelerationSpeed)
+        {
+            double longest = 0.0;
+            if (part?.Modules == null || !(engineAccelerationSpeed > 0.0)) return longest;
+            foreach (PartParityStateModule m in part.Modules)
+            {
+                if (m == null || m.Name != ModPartModuleTable.FirespitterPropellerModuleName
+                    || ParseDouble(m.Value("useRotorDiscSwap"), 0.0) != 1.0) continue;
+                double from = ParseDouble(m.Value("rotorDiscFadeInStart"), 0.5);
+                double seconds = ParseDouble(m.Value("spinUpTime"), 10.0);
+                if (!(from > 0.0) || !(from < 1.0) || !(seconds > 0.0)) continue;
+                longest = Math.Max(longest, -Math.Log(1.0 - from) * seconds / engineAccelerationSpeed);
+            }
+            return longest;
+        }
 
         /// <summary>The <c>independentThrottlePercentage</c> a plume case authors: 100 or 30.</summary>
         internal static int IndependentThrottlePercentageFor(PartParityFxOption o)
@@ -1051,7 +1133,7 @@ namespace Parsek.TestCommands
         /// <summary>
         /// The RCS input that fires the most nozzles evenly (E.2), over the prefab's thrusters
         /// in the reference frame, before the spawn (so no trial input fires). Stock fires nozzle
-        /// i at <c>Max(Dot(axis_i, input), 0)</c> and skips an inactive thruster or one at the
+        /// i at <c>Dot(axis_i, input)</c> above its deadband (<see cref="RcsStockDeadband"/>) and skips an inactive thruster or one at the
         /// world origin (decompiled <c>ModuleRCS.FixedUpdate</c>, E0 U2). A direction with a
         /// component on an axis the module disables (<paramref name="enableX"/> gates the
         /// reference x, <paramref name="enableZ"/> y, <paramref name="enableY"/> z, as
@@ -1103,14 +1185,15 @@ namespace Parsek.TestCommands
             return c;
         }
 
-        /// <summary>One nozzle's force for a unit input direction: 0 for a thruster stock skips.</summary>
+        /// <summary>One nozzle's force for a unit input direction: 0 for a thruster stock skips or
+        /// leaves under its deadband (<see cref="RcsStockDeadband"/>).</summary>
         internal static double RcsNozzleForce(PartParityRcsThruster t, double[] d)
         {
             if (t == null || !t.Active || t.AtOrigin || t.Axis == null || t.Axis.Length != 3 || d == null) return 0.0;
             double n = Math.Sqrt(t.Axis[0] * t.Axis[0] + t.Axis[1] * t.Axis[1] + t.Axis[2] * t.Axis[2]);
             if (n <= 0.0 || double.IsNaN(n)) return 0.0;
             double dot = (t.Axis[0] * d[0] + t.Axis[1] * d[1] + t.Axis[2] * d[2]) / n;
-            return Math.Max(dot, 0.0);
+            return dot > RcsStockDeadband ? dot : 0.0;
         }
 
         private const double RcsScoreEpsilon = 1e-9;

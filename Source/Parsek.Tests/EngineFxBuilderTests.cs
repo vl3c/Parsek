@@ -593,6 +593,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void WorldSpaceEmitterFloor_SlowPlumeWithItsOwnSpeed_Unchanged()
+        {
+            // The USI mini-sub's bubbles.mu: world space, 2 m/s, times a speed curve of 1.5. The
+            // floor made them leave a standing ghost at 6 m/s (PP-77, 2026-12-25).
+            Assert.False(GhostVisualBuilder.TryComputeWorldSpaceEmitterVelocityFloor(
+                useWorldSpace: true, localVelocity: new Vector3(0f, 0f, 2f),
+                exhaustAxisEmitterLocal: new Vector3(0f, 0f, 1f), out Vector3 floored));
+            AssertVector3Close(new Vector3(0f, 0f, 2f), floored);
+        }
+
+        [Fact]
         public void WorldSpaceEmitterFloor_LocalSpace_NeverFloored()
         {
             // Every stock engine FX emitter is local-space (the stock no-op guarantee);

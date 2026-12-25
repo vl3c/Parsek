@@ -53,7 +53,8 @@ namespace Parsek.Tests.LoopRules
                 rows[0].ParentAnchorRecordingId = main[at].RecordingId;
                 if (at == main.Count - 1) main[at].ChildBranchPointId = off.Id;
             }
-            return new ForgedFlight(w.tree, w.Commit(), new List<ForgedStation>(), events, carrier.Pieces, sky) { Name = name };
+            return new ForgedFlight(w.tree, w.Commit(), new List<ForgedStation>(), events, carrier.Pieces, sky)
+                { Name = name, OtherShipsEndUT = letGo.Max(s => s.Rows[s.Rows.Length - 1].To) };
         }
 
         private List<Recording> ShipRows(ForgedShip ship, int salt)

@@ -390,12 +390,13 @@ namespace Parsek.Tests.LoopRules
         {
             arc = default(ForgeConic);
             if (!UvLambert.Solve(mu, r1, r2, t2 - t1, true, normal, out Vector3d v1, out _)) return false;
-            return TryAim(mu, r1, v1, t1, r2, t2, 4, out arc);
+            return TryAim(mu, r1, v1, t1, r2, t2, 4, false, out arc);
         }
 
         /// <summary>The orbit from one place to another in a given time that is nearest to the one with the speed
-        /// <paramref name="v1"/>, found by shooting: it goes round as often as that one.</summary>
-        internal static bool TryAim(double mu, Vector3d r1, Vector3d v1, double t1, Vector3d r2, double t2, int shots, out ForgeConic arc)
+        /// <paramref name="v1"/>, found by shooting: it goes round as often as that one. <paramref name="shorten"/>: a step that
+        /// would overshoot is halved, which a way that goes round more than once needs.</summary>
+        internal static bool TryAim(double mu, Vector3d r1, Vector3d v1, double t1, Vector3d r2, double t2, int shots, bool shorten, out ForgeConic arc)
         {
             arc = ForgeConic.FromState(mu, r1, v1, t1);
             for (int i = 0; i < shots; i++)
@@ -411,9 +412,8 @@ namespace Parsek.Tests.LoopRules
                 if (det == 0.0 || double.IsNaN(det)) return false;
                 Vector3d step = new Vector3d(Vector3d.Dot(miss, Vector3d.Cross(jy, jz)), Vector3d.Dot(jx, Vector3d.Cross(miss, jz)),
                     Vector3d.Dot(jx, Vector3d.Cross(jy, miss))) / det;
-                // A whole step can overshoot on a way that goes round more than once.
                 double share = 1.0;
-                while (share > 1e-3 && !((r2 - ForgeConic.FromState(mu, r1, v1 + share * step, t1).Pos(t2)).magnitude < miss.magnitude)) share *= 0.5;
+                while (shorten && share > 1e-3 && !((r2 - ForgeConic.FromState(mu, r1, v1 + share * step, t1).Pos(t2)).magnitude < miss.magnitude)) share *= 0.5;
                 v1 += (share > 1e-3 ? share : 1.0) * step;
                 arc = ForgeConic.FromState(mu, r1, v1, t1);
             }
