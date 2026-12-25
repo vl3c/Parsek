@@ -973,13 +973,13 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
-## LOOP-MAP-ICON-STEPS-WHERE-A-COAST-CHANGES-CLOCK: the map icon of a looped ship jumps aside for up to half a second where the second half of a longer or shorter coast begins [FILED 2026-12-25 from FFL-68 `2026-12-25_1336`; loops and supply routes, map view, low; OPEN]
+## LOOP-MAP-ICON-STEPS-WHERE-A-COAST-CHANGES-CLOCK: the map icon of a looped ship jumps aside for up to half a second where the second half of a longer or shorter coast begins [FILED 2026-12-25 from FFL-68 `2026-12-25_1336`; loops and supply routes, map view, low; BUILT 2026-12-25, FFL-68 owed]
 
 - What the player sees: with the map open at 1x, the icon stands up to thousands of km off for a moment, then is right again. The ship itself, its docks and the line after it are right.
 - FFL-68, second coast, UT 1406753.447: the drawn orbit is the new half on frame 20194, `icon-teleport` 2,259 km on frame 20195, and on frame 20200 the clock shift goes from 1038039.6 to 1046263.5 and the icon is back.
 - Cause, read from the code: `ShadowRenderDriver` hands the new half to the icon drive on the frame it begins, and `GhostOrbitIconDrivePatch` reads it with the stored `ghostOrbitEpochShift`, which only the half-second map pass renews (`MapOrbitUpdateIntervalSec`). Under time warp and across a jump in time that pass runs at once, so there it does not show; at 1x it should show at most such places. FFL-66 jumped in time over its own.
 - On main since the halves carry their own clocks (`OrbitSegment.aimedClockSeconds`, FFL-66's fix); before that the icon stayed wrong for the whole rest of the coast.
-- Fix to build: renew the shift together with the seed, or run the map pass at once at 1x too when the head passes from one half to the other. Then FFL-68 again.
+- Built: the stored shift goes to the other half's clock on the frame the Director's seed does (`ShadowRenderDriver.MoveClockToTheOtherHalf`, `GhostMapPresence.MoveGhostOrbitClock`), and the half-second pass finds it there. FFL-68 to fly again.
 
 ---
 
