@@ -58,6 +58,13 @@ namespace Parsek
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return;
             BindModPartStowedObjects(partNode, modelRoot, modelNode, cloneMap, persistentId, partName, deployable, row);
+            int holder = ModPartModulePoll.ClipHolder(
+                ModPartModulePoll.ModuleNames(prefab), FlightRecorder.StockPosesDeploy(prefab));
+            if (holder >= 0 && row.clips == null)
+            {
+                module = prefab.Modules[holder];
+                ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out row);
+            }
             if (!row.startMarked && row.clips == null) return;
 
             var materials = new HashSet<Material>(

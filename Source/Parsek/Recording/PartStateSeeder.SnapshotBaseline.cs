@@ -343,7 +343,9 @@ namespace Parsek
                 // ModuleDeployablePart is abstract: the persisted node names are the
                 // concrete subclasses (ModuleDeployableSolarPanel / Antenna / Radiator,
                 // plus any mod subclass). Match on the KEY rather than the class name so
-                // a differently-named subclass still resolves.
+                // a differently-named subclass still resolves. A covered mod module that saves the
+                // same key is read by its own row.
+                if (ModPartModuleTable.Covers(moduleName)) continue;
                 if (firstDeployable < 0)
                 {
                     string deployState = module.GetValue("deployState");
@@ -569,8 +571,7 @@ namespace Parsek
             // The first one stands for the part; with a second, each is also kept by its index.
             if (!deploys) baseline.animateGenericDeployed = state;
             deploys = true;
-            if (row.brokenField != null
-                && TryParseSnapshotBool(module.GetValue(row.brokenField), out bool broken) && broken)
+            if (row.brokenField != null && row.ReadsBroken(module.GetValue(row.brokenField)) == true)
                 baseline.deployableBroken = true;
             string spinField = row.savedSpinField ?? row.spinField;
             if (spinField != null && !baseline.modSpinning.HasValue
@@ -581,7 +582,7 @@ namespace Parsek
                 if (row.clips[c].levelField == null
                     || !TryParseSnapshotFloat(module.GetValue(row.clips[c].levelField), out float number)) continue;
                 if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
-                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number));
+                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number - row.clips[c].levelStart));
             }
         }
 

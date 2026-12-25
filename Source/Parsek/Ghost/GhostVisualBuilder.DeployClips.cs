@@ -169,11 +169,13 @@ namespace Parsek
             {
                 DeployClipModule module = modules[i];
                 string label = module.row != null ? module.row.moduleName : "AnimateGeneric";
+                float share = module.row == null ? 1f
+                    : DeployLimitShare(partNode, prefab, prefab.Modules[module.moduleIndex], module.row);
                 float? stop = module.row != null || module.cargoBay
                     ? null : AnimateGenericStop(prefab, partNode, module.animationName);
                 DeployableGhostInfo clip = module.cargoBay ? bayClip : module.oneWay ? null : ResolveSampledStatesToDeployableInfo(
                     prefab, module.row != null
-                        ? SampleModPartClipStates(prefab, module.animationName, module.row.StowedTime, module.row.deployedTime)
+                        ? SampleDeployRowStates(prefab, partNode, module.row, module.animationName, module.row.deployedTime * share)
                         : SampleStandaloneAnimateGenericStates(prefab, module.animationName, stop),
                     modelNode, persistentId, partName, label, logUnresolved: true);
                 bool moves = clip != null;
@@ -185,7 +187,7 @@ namespace Parsek
                     };
                 JoinDeployClip(clips, clip, prefab, module);
                 if (module.row != null && module.row.startMarked)
-                    StampStartMarkedDeploy(clip, module.row, prefab.Modules[module.moduleIndex]);
+                    StampStartMarkedDeploy(clip, module.row, prefab.Modules[module.moduleIndex], share);
                 if (!moves) continue;
                 built++;
                 if (!clip.startSeedSnaps && !module.cargoBay)
@@ -309,10 +311,13 @@ namespace Parsek
             return surfaces;
         }
 
-        /// <summary>A start-marked row's event starts its clip, at the module's own speed.</summary>
-        private static void StampStartMarkedDeploy(DeployableGhostInfo info, ModPartModuleRow row, PartModule module)
+        /// <summary>A start-marked row's event starts its clip, at the module's own speed, over the
+        /// share of it the part opens to.</summary>
+        private static void StampStartMarkedDeploy(
+            DeployableGhostInfo info, ModPartModuleRow row, PartModule module, float share)
         {
-            info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
+            info.clipLengthSeconds = share * ResolveModPartClipSeconds(
+                info.clipLengthSeconds, row.speedField, 1f, module);
             if (row.retractSpeed != 1f) info.retractClipSeconds = info.clipLengthSeconds / row.retractSpeed;
             info.startSeedSnaps = true;
         }

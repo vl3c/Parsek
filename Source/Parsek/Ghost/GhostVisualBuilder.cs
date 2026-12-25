@@ -1596,6 +1596,7 @@ namespace Parsek
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                PoseWindTurbineHead(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }

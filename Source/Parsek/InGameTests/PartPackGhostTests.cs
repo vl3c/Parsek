@@ -69,7 +69,7 @@ namespace Parsek.InGameTests
             return moved;
         }
 
-        private static int DrawnBelow(Transform root)
+        internal static int DrawnBelow(Transform root)
         {
             int drawn = 0;
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(false))
@@ -79,9 +79,11 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every Bluedog, Tundra and Firespitter animation module moves its part on its own event")]
-        public void EveryClipModuleMovesItsPart() => OnEveryPart("clips", ClipModules, ClipProblem);
+        public void EveryClipModuleMovesItsPart()
+            => OnEveryPart("clips", ClipModules, ClipProblem);
 
-        /// <summary>What is wrong with a part whose clip modules should each move it on their own event.</summary>
+        /// <summary>What is wrong with a part each of whose clip modules has to move it on its own event;
+        /// null for nothing.</summary>
         internal static string ClipProblem(Part prefab)
         {
             // A stock panel with a clip of its own keeps the part (bluedog.LTV, a known gap).
@@ -406,7 +408,7 @@ namespace Parsek.InGameTests
                 return null;
             });
 
-        private static string SwitchProblem(GhostSwitchPlan plan, GhostPlaybackState state)
+        internal static string SwitchProblem(GhostSwitchPlan plan, GhostPlaybackState state)
         {
             Transform root = state.ghost.transform;
             foreach (MeshSwitchRule rule in plan.Meshes)

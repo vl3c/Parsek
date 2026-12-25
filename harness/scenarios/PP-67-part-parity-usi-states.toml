@@ -13,13 +13,18 @@ tier = "operator"
 #
 # WHAT GETS A CASE. `states=all` with no `contexts=` plans every orbit state case of the
 # module families the sweep knows (animations, animation groups such as Karbonite's drills
-# and scoops, cargo bays, wheels, lights, panels, control surfaces) and no stowed one. A
-# module it does not know gets no case and no line: KSPWheel's, which move everything of
-# Kerbal Foundries, and USITools' (airbags, floats, life raft, landing frame). The closing
-# UsiParts batch checks those, one ghost of every loaded part that carries one, and logs what a
-# dozen of each wheel cost per frame beside KSP's own wheels (`UsiParts wheel cost`).
+# and scoops, cargo bays, wheels, lights, panels, control surfaces) and no stowed one. The
+# mods' own modules are its `mod-deploy` family: USITools' airbags, floats, life raft and
+# landing frame, and Kerbal Foundries' three legs and four landing gears, which start folded
+# and are pressed on the module that folds them. No sweep drives over ground, so the closing
+# UsiParts batch checks that wheels and tracks roll, one ghost of every loaded part that
+# carries one, and logs what a dozen of each cost per frame beside KSP's own wheels
+# (`UsiParts wheel cost`).
 #
-# SIZING. About 90 parts have such a module; at 2.2 to 4 s per case that is 3 to 6 minutes,
+# CONTROLS. Their stock parts (fuelTank, spotLight1, longAntenna) are changed by none of the
+# four mods: read in the configs and patches of the pinned versions.
+#
+# SIZING. About 110 parts have such a module; at 2.2 to 4 s per case that is 3 to 6 minutes,
 # plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds` and
 # the next one resumes where it stopped; a step after the sweep is done answers at once. If
 # the last step answers `done=false` the run reads INVALID(parity-incomplete): add run

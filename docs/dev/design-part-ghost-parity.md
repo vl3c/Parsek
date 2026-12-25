@@ -1231,6 +1231,7 @@ this order: `deployable`, `gear`, `ladder`, `animation-group`, `cargo-bay`, `ani
 | Family | Predicate (the poller's own) | State word | Stock action pressed | Done signal (the stock field the recorder classifies) | Recorder event (poller) | Stock / modded cases |
 | --- | --- | --- | --- | --- | --- | --- |
 | Deployable panel, antenna, radiator | `FindModuleImplementing<ModuleDeployablePart>` and `DeployableHasNoPoseAnimation` false (`PollDeployables`) | `deployed` | KSPEvent `Extend` | `deployState == EXTENDED`; sun trackers also settle (D.3) | `DeployableExtended` | 19 / 22 |
+| Each further deployable of the part (solar trusses) | every later `ModuleDeployablePart` with a clip of its own (`PartStateSeeder.IsFurtherDeployable`) | `deployed-m<index>` | KSPEvent `Extend` of that module | as above, for that module | `DeployableExtended` midx | none / the HabTech2 trusses, 5 Bluedog parts |
 | Landing gear, legs, deploying wheels | `as ModuleWheels.ModuleWheelDeployment`, first per part (`PollGear`) | `deployed` | KSPEvent `EventToggle` (when retracted) | `FlightRecorder.ClassifyGearState(stateString)` deployed | `GearDeployed` | 8 / 9 |
 | Ladder | `moduleName == "RetractableLadder"`, first per part (`PollLadders`) | `deployed` | KSPEvent `Extend` | `TryClassifyRetractableLadderState` deployed | `DeployableExtended` midx | 2 / 2 |
 | Animation group, in-orbit parts | `moduleName == "ModuleAnimationGroup"`, every module (`PollAnimationGroups`), not on a `ModuleGroundPart` part, not `autoDeploy` | `deployed` | KSPEvent `DeployModule` | `TryClassifyAnimationGroupState` deployed AND the module's own deploy clip finished (D.3) | `DeployableExtended` midx | 4 / 4 |
@@ -1247,7 +1248,10 @@ The thirteenth family, `mod-deploy` (2026-12-24, todo NERTEA-PARTS-2), covers th
 modules: every Deploy row of `ModPartModuleTable` that names its button in `pressEvent`. The state is
 `deployed`, the press that KSPEvent with electric charge authored, the done signal the row's own state
 reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the events come from
-`ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. Neither
+`ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. A row
+whose button sits on another module names both (`pressModules`), one that folds without a clip names
+the state text that ends its motion (`pressDoneValue`), and one that a lone part starts deployed names
+the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears. Neither
 committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
@@ -1354,8 +1358,8 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
   cargo bay's own deploy module (no part of either install since todo THRUST-REVERSER-NOT-RECORDED,
   which made the two thrust reversers cases).
 - `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`, or a
-  `mod-deploy` module that names no clip.
-- `no-press`: a mod's deploying module whose table row names no `pressEvent` yet; the in-game cells of
+  `mod-deploy` module that names no clip and no `pressDoneValue`.
+- `no-press`: a mod's deploying module whose table row names no `pressEvent` yet, or whose button's module the part lacks; the in-game cells of
   its mod check it instead.
 - `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
   the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
@@ -6620,7 +6624,8 @@ scanner switches its screen colour only) is `no-pose` too: the live builder samp
 the prefab's model (`GhostVisualBuilder.ClipMovesTransforms`, the rest-state sample the ghost
 builder reads) into `PartParityStateModule.ClipMovesNoTransform`, which the pure enumeration reads
 (todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS; the committed part lists carry no such field, so
-their counts are unchanged). Its colour is judged by the still deployed state.
+their counts are unchanged). Its colour is judged by the still deployed state. A stock deployable whose
+clip moves nothing (the joint locks of HabTech2's ISS trusses) is `no-pose` the same way.
 
 Not in P7, each a manifest exclusion with its reason (never silently dropped). An exclusion names
 a MOTION, not a part: `synthesized-from-trajectory` and `loop-phase` also stand beside a case of the

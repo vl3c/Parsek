@@ -11,9 +11,11 @@ tier = "operator"
 # Transport install brings the USI core parts (Kontainers, ReactorPack), so they are swept
 # too.
 #
-# The module families are PP-67's, and so is what is left out.
+# The module families are PP-67's. A Kerbal Foundries landing gear and two of the legs fold
+# without a clip of their own: the sweep follows what the replay moves (struts, doors, wheel)
+# and ends when the wheel module says DEPLOYED.
 #
-# SIZING. About 70 cases at 5 s each, plus 150 s of boot, load and controls (PP-15: 444 s
+# SIZING. About 90 cases at 5 s each, plus 150 s of boot, load and controls (PP-15: 444 s
 # for 106). A run step stops itself after its `maxSeconds` and the next one resumes where it
 # stopped; a step after the sweep is done answers at once. If the last step answers
 # `done=false` the run reads INVALID(parity-incomplete): add run steps, never a longer step.
