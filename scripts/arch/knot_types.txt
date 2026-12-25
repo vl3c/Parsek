@@ -169,6 +169,7 @@ LaunchPlanner                           core
 LaunchSettings                          core
 LaunchSiteExclusionZones                core
 LaunchSiteOnlyGhost                     core
+LaunchStation                           with LaunchStation
 LaunchTimingEntry                       cut 1
 LaunchTimings                           cut 1
 Ledger                                  core
@@ -267,6 +268,7 @@ NoSaveSceneExit                         cut 3
 OneLaunch                               cut 1
 OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
+OrbitWaitArrivalAim                     cut 1
 OrbitalCheckpointDensifier              core
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
@@ -500,6 +502,7 @@ StationDockedHoldBuilder                core
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
+StationLap                              with LaunchStation
 StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
 StationLeaveInversion                   core

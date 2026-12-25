@@ -156,6 +156,7 @@ namespace Parsek.Tests.LoopRules
             Add("moho-ground-kerbin-orbit", "planet-to-planet", () => S(Down("Moho"), Low("Kerbin", 120e3, 2)));
             Add("eeloo-ground-kerbin-orbit", "planet-to-planet", () => S(Down("Eeloo"), Low("Kerbin", 120e3, 2)));
             Add("kerbin-duna-airbrake-station", "planet-to-planet", () => S(Pad(), Stop.AirBrake("Duna", 15e3, 2000e3), Stop.Station("D", "Duna", 100e3)));
+            Add("kerbin-duna-airbrake-station-landing", "planet-to-planet", () => S(Pad(), Stop.AirBrake("Duna", 15e3, 2000e3), Stop.Station("D", "Duna", 100e3, 0.0), Down("Duna")));
             Add("kerbin-station-duna-station", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-station-duna-direct-landing", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Down("Duna")));
             Add("kerbin-ground-station-duna-station", "station-to-planet next-station", () => S(Pad(), Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
