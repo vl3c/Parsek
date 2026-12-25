@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
+  trails, as your real ship does. (FIREFLY-ON-GHOSTS)
 - **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
   rewind to before that dock. (RESIDUALS-OF-ENTRIES-ARCHIVED)
 - **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
@@ -79,7 +81,7 @@ Not released yet.
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
-  planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  planet that bent their way** and their stations, as routes too. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
   to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to another planet flown much faster than usual now meets both planets** at its

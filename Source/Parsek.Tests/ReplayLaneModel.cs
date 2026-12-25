@@ -192,9 +192,32 @@ namespace Parsek.Tests
 
         private List<Edge> MostEdges(out List<int> flownBy)
         {
+            List<Edge> best = MostEdges(Unit.MemberIndices, out flownBy);
+            // A ship that docked on the way goes on as a recording of its own after the undock.
+            for (int again = 0; again < 8; again++)
+            {
+                List<int> before = flownBy;
+                List<Edge> onward = MostEdges(Unit.MemberIndices.Where(i => LeftAStationOf(before, Committed[i])), out List<int> rows);
+                if (onward.Count == 0 || onward[0].UT <= best.LastOrDefault().UT)
+                    break;
+                best.AddRange(onward);
+                flownBy.AddRange(rows.Except(before).ToList());
+            }
+            return best;
+        }
+
+        private bool LeftAStationOf(List<int> rows, Recording ship)
+        {
+            BranchPoint from = Tree.BranchPoints?.Find(b => b.Id == ship.ParentBranchPointId);
+            return !ship.IsDebris && from != null && from.Type == BranchPointType.Undock && !rows.Contains(Committed.IndexOf(ship))
+                && rows.Any(r => from.ParentRecordingIds.Contains(Committed[r].RecordingId));
+        }
+
+        private List<Edge> MostEdges(IEnumerable<int> starts, out List<int> flownBy)
+        {
             var best = new List<Edge>();
             flownBy = new List<int>();
-            foreach (int start in Unit.MemberIndices)
+            foreach (int start in starts)
             {
                 var edges = new List<Edge>();
                 var rows = new List<int>();
