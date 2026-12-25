@@ -1,0 +1,97 @@
+schema = 1
+id = "KER-1-kerbal-engineer-switch-to-target"
+# =====================================================================================
+# KER-1: KERBAL ENGINEER'S "SWITCH TO TARGET" BUTTON TAKES PARSEK'S SWITCH RULES.
+# AUTHORED 2026-12-25 (branch `agent/project-thread-nicrzm`, todo KER-SWITCH-TO-TARGET-SKIPS-GATES;
+# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux"). NEVER FLOWN.
+#
+# THE HOST. TRJ-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km, `Kerbal X Probe`
+# pid 2614652043 16 m beside it), two real ships in physics range. The install is `modded-parts`,
+# which pins the mod.
+#
+# THE ACT is one in-game cell, KerbalEngineerSwitch. It calls the mod's own
+# `FlightEngineerCore.SwitchToVessel(target, active)`, which is all its button does:
+#   1. in a Re-Fly that owns neither ship (the live session is faked): nothing switches, then or later;
+#   2. while recording: the mod switches to the probe, the segment starts on the probe, and
+#      Kerbal X becomes the probe's target (the mod's own hand-over);
+#   3. back: the probe's segment is decided first (autoMerge on, so no dialog), that step makes the
+#      switch, and the probe becomes Kerbal X's target.
+# It discards what it recorded.
+#
+# WHAT IS GATED. The mod found in the shape it was read in, the refusal line, the route line of
+# each of the three presses, the decision before the third, and the cell itself. Not here: the
+# refusal in a Mission Rewatch (no test batch runs inside one; `Decide` is unit-tested), a ghost as
+# the target (GhostVesselSwitchPatch, unchanged) and a mouse click on the mod's window.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no lane holds this mod
+# and two loaded ships without a flight of its own; TRJ-1 changes its settings and rewatches, so the
+# cell would join a 300 s lane it has nothing to do with. 2 one explicit-UT WarpToUT, to settle.
+# 3 dwells: 2 s twice, inside the cell. 4/5 no burns, no coasts. 6 retry "none". 7 exact count 0.
+# 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-25, NEVER FLOWN (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). On eva2-lko-crewed with Kerbal Engineer Redux, the mod's Switch to Target request between Kerbal X and the probe beside it is refused in a Re-Fly, switches with a new segment while recording, and back after the segment left behind is decided; the ship left becomes the target each time."
+instanceProfile = "modded-parts"
+tags = ["KER-1", "kerbal-engineer", "modded-parts", "vessel-switch", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "KerbalEngineerSwitch" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[KerbalEngineer\\] Kerbal Engineer found: version=",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=KerbalEngineerSwitch scene=FLIGHT",
+  "PASSED: KerbalEngineerInGameTests\\.SwitchToTarget_TakesTheSwitchRules ",
+  # 1. The press in a Re-Fly: refused, dropped, and Kerbal X still flown a second later.
+  "(?s)Switch refused sess=ker-ingame-test path=kerbalEngineer target=2614652043 .*?\\[KerbalEngineer\\] Kerbal Engineer Switch to Target targetPid=2614652043 route=RefuseReFly modSwitches=False intentArmed=False.*?Kerbal Engineer refused in a Re-Fly: active=3620499050 ",
+  # 2. Recording: the mod's own switch with the intent armed, a segment on the probe, Kerbal X its target.
+  "(?s)Kerbal Engineer Switch to Target targetPid=2614652043 route=FlightGates modSwitches=True intentArmed=True.*?Kerbal Engineer switch while recording: active=2614652043 target=3620499050 recording=True session=2614652043 intent=False",
+  # 3. Back: the probe's segment is decided first and that step switches, not the mod.
+  "(?s)pre-switch auto-resolve: resolution=(?:Merge|Discard) case=A-session .*?targetPid=3620499050.*?Kerbal Engineer Switch to Target targetPid=3620499050 route=FlightGates modSwitches=False intentArmed=False.*?Kerbal Engineer switch back: active=3620499050 target=2614652043 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Kerbal Engineer has another shape than the version read",
+  "pre-switch-dialog opening",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

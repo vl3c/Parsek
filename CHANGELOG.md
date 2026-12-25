@@ -445,6 +445,8 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Kerbal Engineer's "Switch to Target" button now works like a switch on the map:** it keeps your
+  recording and is blocked in a Re-Fly and a Rewatch. (KER-SWITCH-TO-TARGET-SKIPS-GATES)
 - **After Merge or Discard on a map switch, the new vessel starts with neutral controls.**
 - **Fly on a ship in orbit now records also when the flight takes over 10 seconds to load.**
   (FLY-INTENT-EXPIRES-ON-SLOW-LOAD)

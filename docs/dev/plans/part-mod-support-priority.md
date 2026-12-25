@@ -210,8 +210,8 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
-that reading, except that its "Switch to Target" button skips Parsek's switch rules (todo
-KER-SWITCH-TO-TARGET-SKIPS-GATES). It was not tried in game.
+that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
+(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, flight owed).
 
 ### Far Future Technologies (Nertea)
 
