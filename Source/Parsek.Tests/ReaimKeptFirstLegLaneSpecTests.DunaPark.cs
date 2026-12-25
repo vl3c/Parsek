@@ -54,7 +54,7 @@ namespace Parsek.Tests
                 }
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + "\n" + string.Join("\n", jumps.Zip(untils, (a, b) => a.ToString("F0", IC) + " " + b.ToString("F0", IC))));
                 foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("MissionLoopUnit") || l.Contains("departure turn"))) output.WriteLine(l);
-                Fly(unit, rec, stock, onMap);
+                Fly(unit, rec, n => stock[n], onMap);
                 foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
 
                 // The descent starts over the ground it was flown over: Duna has turned as far as the ship's way in.
