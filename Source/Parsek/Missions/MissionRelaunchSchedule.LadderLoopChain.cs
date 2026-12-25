@@ -236,8 +236,9 @@ namespace Parsek
         // The step to launch at, and the laps the ship stays docked for after its first dock, and flies on the coast
         // after it, until the next station is in place too, or the start station on the way back: of those laps the
         // ones that add the least time, a lap left out counted like one more (as a route picks them), docked ones first
-        // among equals. A later step whose run is over sooner goes first, and before that one that meets the stations
-        // after the next too. Three stations on almost one orbit line up two by two on many launches in a row and all
+        // among equals. A later step whose run is over sooner goes first, one that is over at the same pass
+        // of the last station when it waits less on the way, and before all that one that meets the stations after the
+        // next too. Three stations on almost one orbit line up two by two on many launches in a row and all
         // three once in years: with none in one search, or with no later station to read, the first step, its later leg
         // flown as recorded (`steps` null), so a loop never stands still for a station no launch meets.
         private bool LoopTryFindLaunch(long from, out long k, out long[] steps)
@@ -250,15 +251,20 @@ namespace Parsek
                 return true;
             bool goesOn = !ladder.LoopTakesClosest && !double.IsNaN(ladder.Strict[j].PeriodSeconds), all = false;
             long last = from + (long)(ladder.LoopSearchSeconds / ladder.OriginPeriodSeconds), first = k, step = k;
-            double soonest = double.PositiveInfinity;
-            for (int i = 0; i < LoopLaunchesPerSearch && !(all && (step - first) * ladder.OriginPeriodSeconds >= soonest); i++)
+            double soonest = double.PositiveInfinity, longer = double.PositiveInfinity;
+            // Runs over at one pass of a station differ by no more than they are early or late there.
+            double samePass = 2.0 * ladder.Strict[j].ToleranceSeconds;
+            for (int i = 0; i < LoopLaunchesPerSearch && !(all && (step - first) * ladder.OriginPeriodSeconds > soonest + samePass); i++)
             {
                 LoopWayOn way = LoopWayOnFrom(step, ladder.Strict[j]);
                 double over = (step - first) * ladder.OriginPeriodSeconds + way.LongerSeconds;
-                if (way.Steps != null && (way.MeetsAll == all ? over < soonest : way.MeetsAll))
+                bool better = way.MeetsAll != all ? way.MeetsAll
+                    : over < soonest - samePass || over <= soonest + samePass && way.LongerSeconds < longer;
+                if (way.Steps != null && better)
                 {
+                    soonest = way.MeetsAll != all ? over : Math.Min(soonest, over);
                     all = way.MeetsAll;
-                    soonest = over;
+                    longer = way.LongerSeconds;
                     k = step;
                     steps = (long[])way.Steps.Clone();
                 }
