@@ -5528,6 +5528,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
              "recordingNames": {},
              # The host save's own untracked asteroid, parked around the Sun.
              "spaceObjectParts": {"Ast. VPA-167": 1},
+             "spaceObjectSeeds": {"1594241639": 1},
              # The capsule's pilot.
              "crewAboard": {"Jebediah Kerman": 1},
              # Recorded long before looped station dock step 4.
@@ -5884,6 +5885,25 @@ class SpaceObjectPartCensusFacetTests(unittest.TestCase):
         self.assertEqual(saveparse.STATUS_FAIL, r.status)
         self.assertEqual(("recordings.structure.spaceObjectParts.Ast. VPA-167 2 != 1",),
                          r.mismatches)
+
+    def test_a_second_comet_of_the_same_name_is_another_seed(self):
+        # COM-1's flight 2026-12-25_1809: stock spawned an `UnknownComet` of its own.
+        grabbed = ("AST Klaw", "Probe", [("PotatoComet", ("ModuleComet", "seed", "1197974246"))])
+        spawned = ("UnknownComet", "SpaceObject", [("PotatoComet", ("ModuleComet", "seed", "183550753"))])
+        copy = ("UnknownComet", "SpaceObject", [("PotatoComet", ("ModuleComet", "seed", "1197974246"))])
+        exp = {"recordings": {"structure": {"gating": True, "spaceObjectSeeds": {"1197974246": 1}}}}
+        self.assertEqual([], saveparse.validate_structure_expectations(exp["recordings"]["structure"]))
+        snap, _obs = self._obs([grabbed, spawned])
+        self.assertEqual({"1197974246": 1, "183550753": 1}, saveparse.space_object_seed_counts(snap))
+        self.assertEqual((), saveparse.evaluate_save_structure(exp, snap).mismatches)
+        snap, _obs = self._obs([grabbed, spawned, copy])
+        self.assertEqual(("recordings.structure.spaceObjectSeeds.1197974246 2 != 1",),
+                         saveparse.evaluate_save_structure(exp, snap).mismatches)
+
+    def test_a_never_loaded_rock_is_seeded_by_its_part_uid(self):
+        snap = saveparse.parse_parsek_scenario(
+            _read(os.path.join(FIXTURE_SAVES_DIR, "com-klaw-lko", "persistent.sfs")))
+        self.assertEqual({"1197974246": 1}, saveparse.space_object_seed_counts(snap))
 
     def test_a_module_less_rock_inside_a_ship_reads_unnamed(self):
         _snap, obs = self._obs([
