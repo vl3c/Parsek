@@ -1203,6 +1203,7 @@ namespace Parsek
                 : (prefab.partInfo?.name ?? "unknown");
             GameObject partRoot = new GameObject($"ghost_part_{partLabel}");
             partRoot.transform.SetParent(root, false);
+            partRoot.AddComponent<GhostPartTag>().partName = prefab.partInfo?.name ?? partName;
 
             Vector3 localPos;
             if (TryParseVector3(GetPartPositionRaw(partNode), out localPos))
@@ -1358,7 +1359,17 @@ namespace Parsek
 
                 Transform leaf = MirrorTransformChain(mr.transform, modelRoot, modelNode.transform, cloneMap);
                 leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterials = mr.sharedMaterials;
+                MeshRenderer clone = leaf.gameObject.AddComponent<MeshRenderer>();
+                clone.sharedMaterials = mr.sharedMaterials;
+                // A flame shape Firefly's patches add to a part (a shuttle, an Apollo pod): Firefly
+                // hides it on the real ship and draws flames on it, and so do ghosts.
+                if (GhostFireflyFx.IsEnvelopeName(mr.name))
+                {
+                    clone.enabled = false;
+                    ParsekLog.VerboseRateLimited("GhostVisual", $"flame-shape-{partName}-{mr.name}",
+                        $"    Part '{partName}' pid={persistentId}: flame shape '{mr.name}' kept hidden", 60.0);
+                    continue;
+                }
                 meshCount++;
                 added = true;
             }
@@ -1591,6 +1602,7 @@ namespace Parsek
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                PoseWindTurbineHead(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }

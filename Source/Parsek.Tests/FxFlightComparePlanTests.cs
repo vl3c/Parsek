@@ -178,6 +178,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AeroMarkShots_TheTrailFromAfarOnlyWithFirefly()
+        {
+            Assert.DoesNotContain(Plan.AeroMarkShots(true), s => s.Pose == Plan.TrailPose);
+            Plan.ShotPlan trail = Assert.Single(Plan.AeroMarkShots(true, true), s => s.Pose == Plan.TrailPose);
+            Assert.True(trail.OnGhost && trail.KeepForDiff);
+            Assert.Equal(Plan.AeroMarkShots(true).Count + 1, Plan.AeroMarkShots(true, true).Count);
+        }
+
+        [Fact]
         public void AeroMarkShots_TheBoosterPoseOnlyWithALoadedBooster()
         {
             List<Plan.ShotPlan> shots = Plan.AeroMarkShots(true);

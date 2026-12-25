@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
+  trails, as your real ship does. (FIREFLY-ON-GHOSTS)
 - **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
   rewind to before that dock. (RESIDUALS-OF-ENTRIES-ARCHIVED)
 - **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
@@ -18,6 +20,8 @@ Not released yet.
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **V also puts you in the cockpit of a crewed ship you watch,** with the flight outside the
   windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
+- **Camera Tools Continued films the ship you watch** in a Mission Rewatch and when you watch a
+  far ship: chase, fly-by and path cameras. (CAMERA-TOOLS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit, and so does its map line. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **A ghost no longer stands still for up to three seconds where one recorded piece ends,** and
@@ -214,6 +218,8 @@ Not released yet.
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
+- **Universal Storage's bays, instruments and decouplers and Planetside's wind turbines move,**
+  and each Universal Storage part has the height and look you picked. (STATION-PACKS)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
   a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek

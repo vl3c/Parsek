@@ -272,7 +272,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
              "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
              "infernalroboticsnext", "irconnectionsystem", "dockingfunctions",
-             "hullcamvds", "trajectories"]
+             "hullcamvds", "trajectories", "cameratools"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -321,7 +321,7 @@ class PartPackProfileTests(unittest.TestCase):
                            "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
                            "kspcommunitypartmodules"],
-        "modded-bluedog": ["bluedogdesignbureau"],
+        "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
                               "routils", "serializationfix"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
@@ -335,7 +335,7 @@ class PartPackProfileTests(unittest.TestCase):
                            "Firespitter", "KerbalReusabilityExpansion", "KSPCommunityPartModules"},
         "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
                            "DeployableEngines", "SystemHeat", "Waterfall",
-                           "CommunityResourcePack"},
+                           "CommunityResourcePack", "Firefly", "FireflyAPI"},
         "modded-procedural": {"ROUtils", "000_SerializationFix"},
         "modded-stations": {"htRobotics", "HabTechProps", "Benjee10_sharedAssets",
                             "CommunityResourcePack"},

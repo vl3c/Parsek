@@ -5,7 +5,8 @@ namespace Parsek
 {
     internal static partial class GhostVisualBuilder
     {
-        // The mesh and texture switch modules of Firespitter, Interstellar Fuel Switch, Bluedog and Tundra on
+        // The mesh and texture switch modules of Firespitter, Interstellar Fuel Switch, Bluedog, Tundra,
+        // Universal Storage 2 and HabTech2 on
         // a part's ghost (rules: GhostMeshSwitches). The prefab the ghost clones shows every variant, so
         // the snapshot's choice is applied to the clone.
 
@@ -15,7 +16,7 @@ namespace Parsek
             ConfigNode partConfig, ConfigNode partNode, Transform modelRoot,
             Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
         {
-            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(partConfig, partNode);
+            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(partConfig, partNode, StoredPartConfig);
             if (plan == null || modelRoot == null || cloneMap == null) return;
             int hiddenCount = 0, shownCount = 0;
             foreach (MeshSwitchRule rule in plan.Meshes)
@@ -32,6 +33,26 @@ namespace Parsek
                 $"  Part '{partName}' pid={persistentId}: switch modules meshes={plan.Meshes.Count} " +
                 $"hidden={hiddenCount} shown={shownCount} textures={textures} textures not found={missing}", 60.0);
         }
+
+        /// <summary>The model's objects the part's mesh switches hide; null for a part without one.</summary>
+        private static HashSet<Transform> SwitchedOffObjects(ConfigNode partConfig, ConfigNode partNode, Transform modelRoot)
+        {
+            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(partConfig, partNode, StoredPartConfig);
+            if (plan == null || modelRoot == null) return null;
+            var off = new HashSet<Transform>();
+            foreach (MeshSwitchRule rule in plan.Meshes)
+            {
+                rule.Split(name => FindTransformRecursive(modelRoot, name) != null,
+                    out List<string> hidden, out List<string> shown);
+                foreach (string name in hidden) off.UnionWith(SwitchedTransforms(modelRoot, name, rule.EveryMatch));
+                foreach (string name in shown) off.ExceptWith(SwitchedTransforms(modelRoot, name, rule.EveryMatch));
+            }
+            return off;
+        }
+
+        private static ConfigNode StoredPartConfig(string partName)
+            => string.IsNullOrEmpty(partName) ? null
+                : PartLoader.getPartInfoByName(partName.Replace('_', '.'))?.partConfig;
 
         private static int SetSwitchedObjects(
             List<string> names, bool active, bool everyMatch, Transform modelRoot,

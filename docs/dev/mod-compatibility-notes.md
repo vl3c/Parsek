@@ -323,6 +323,27 @@ Known gaps, all small:
 - Not Parsek's: the Harrier of Cryogenic Engines draws its old particle flames and its Waterfall plume together, because the pack's patch does not remove the first (`!EFFECTS` without braces).
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 
+## Station, shuttle and surface part packs (HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2)
+
+Todo STATION-PACKS. Read from the configs and the decompiled plugins of HabTech2 1.1.0, Planetside Exploration Technologies 1.0.2, Shuttle Orbiter Construction Kit 1.1.8 and Universal Storage 2 4.0.4. The shuttle kit has no plugin and only stock modules. HabTech2's large solar trusses and triple radiator carry three to six stock deployables each, every one recorded by its module index (SECOND-DEPLOYABLE-NOT-RECORDED).
+
+| Mod module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModulePETTurbine` (Planetside's wind turbines) | deployed, broken, and a rotor that turns while the real one's speed is above 0.01 | the unfolding clip and a turning rotor, no top once broken; the head faces the way it was saved (`PoseWindTurbineHead`) |
+| `USAnimateGeneric` (Universal Storage 2's doors) | one clip per door, each to the opening limit set on the part | the clip on every shape the part shows (`everyAnimation`) |
+| `USSimpleScience`, `USAdvancedScience` (its instruments) | deployed; the advanced one also a clip per sample taken | the instrument's clip and the sample clips |
+| `USDecouple` | open from the moment its clip runs (the mod's own flag follows after a wait) | the clip of the opening covers |
+| `USMeshSwitch`, `USSolarSwitch`, `USModuleGreeble`, the details of `USAdvancedScience` | nothing | the saved shape, solar cells and details; a detail that checks its bottom node shows while something hangs on it (`GhostMeshSwitches`) |
+| `ModuleHabTechSolarPanel` (four HabTech2 parts) | nothing | the mounts of the roll-out array, only while the array is stored in that slot (`GhostMeshSwitches`) |
+
+Known gaps:
+
+- The wind's strength is not recorded: a rotor turns at one rate, and the head does not follow a turn of the wind.
+- HabTech2's roll-out solar array stays rolled up. The mod adds its panel module while the game runs, so neither the part's config nor its prefab has it.
+- A sample that was returned or thrown away stays drawn on its instrument.
+- Universal Storage 2's two micro satellites have a stock antenna, which owns the part's deploy events, so their doors and instruments are not recorded beside it.
+- One of a part's further solar panels that breaks is not recorded as broken.
+
 ## DMagic Orbital Science - science parts that move on the mod's own modules
 Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
 
@@ -342,7 +363,7 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 | `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
 | `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
 
-`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the first one's clips are recorded and shown (`ModPartModulePoll.HoldsPartClips`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the clips of the first one that has any are recorded and shown (`ModPartModulePoll.ClipHolder`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
 
 NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
 
@@ -537,6 +558,19 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 
 **Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
 
+## Camera Tools Continued - video cameras in a Rewatch and a far watch
+Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.10.
+
+**The mod.** One addon per flight, `CameraTools.CamTools`, films `FlightGlobals.ActiveVessel`. `CameraActivate()` hangs stock's flight camera under an anchor of its own (`cameraParent`) and stops stock's camera; `RevertCamera()` gives it back and aims it at the active vessel, also when the mod is off. A camera whose parent it does not know makes it give up. The stationary camera moves in `Update` by `vessel.CoM - lastVesselCoM`, the chase camera in `FixedUpdate`, a path in either. Its keys are plain `Input` reads, which no KSP lock stops.
+
+**What Parsek reads and writes.** `CameraToolsBridge` finds the members by name: the mode and the path in use, the anchor, `lastVesselCoM`, the aim part, the ship's radius, the preset place, the velocity options, the chase camera's aim point, and the three flags for the return from the map. One missing member keeps the mod off in every watch, with one warning; giving the camera back still works.
+
+**What is patched.** `CameraActivate`, the two buttons of the path window that start the camera without it (`CreateNewKeyframe`, `ViewKeyframe(int)`), `RevertCamera` and the chase camera's step `UpdateDogfightCamera` (`CameraToolsWatchPatches`, optional: absent mod or renamed method, no patch). Outside a watch they run untouched.
+
+**Not covered.** The mod's random mode picks its camera at each vessel switch, which a watch does not make. Its engine sounds and shake read real vessels near the camera, so a ghost makes none. In normal flight the mod cannot aim at a ghost (owner's choice). On the launch pad the mod's chase camera stands under the pad's deck, for a real ship and a ghost alike: behind an upright ship is under it, and the mod lifts the camera to 5 m over the terrain only.
+
+**Status:** xUnit-proven (`CameraToolsWatchTests`; the member names were also checked in the 1.37.1 release DLL). Lanes on the `modded-parts` install: CAM-1 (orbit), CAM-2 (a launch) and CAM-3 (a distant watch: path, warp, next copy of a loop), all green 2026-12-25.
+
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
@@ -564,10 +598,16 @@ Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<na
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
 
-## Firefly - ghosts draw stock-style reentry flames
-Firefly 1.0.6 sets `GameSettings.AERO_FX_QUALITY` to 0 at startup and draws its own reentry flames on real vessels only, so a ghost that followed stock's detail level showed no flames, only its heat glow. Owner ruling 2026-12-02 ("Ghosts draw stock-style flames"): while a stock aero FX replacement mod is loaded (`GhostAeroFx.StockAeroFxReplacementAssemblies`, today `Firefly`; FireflyAPI and FireflyInstallChecker do not count) and stock's detail is 0, ghosts draw stock's sheath at detail 3 (`GhostAeroFx.GhostDetailLevel`), and stock's own setting stays 0, so Firefly keeps drawing the player's ship. A player who turned aero FX off with no such mod sees no ghost flames, as stock. Log line: `Ghost aero FX detail raised: ...` once per scene.
+## Firefly - ghosts burn with Firefly's own flames
+Firefly 1.0.6 turns stock's reentry flames off (`GameSettings.AERO_FX_QUALITY` = 0 at startup) and draws its own on real vessels only: it hooks vessels, and a ghost is none. Owner ruling 2026-12-24 ("Flames, sparks and smoke"): a ghost draws Firefly's own effect, from the player's installed copy. Parsek ships nothing of Firefly (its code is GPL 3, its textures all rights reserved): it reads the loaded assembly by reflection (`FireflyCompat.cs`), copies the loaded material per burning ghost and instantiates the loaded particle prefabs. Design: `design-part-ghost-parity.md` G.7 "Firefly's flames on ghosts".
 
-**Status:** xUnit (`GhostAeroFxTests`) and lane H52-reentry-fx with the replacement forced on (todo GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY); Firefly itself is on no harness install.
+What the player's Firefly settings do on a ghost: effects off, bow shock off, particles off, the length multiplier, the strength base, planet packs' body configs and per-part colours all apply, read again each second.
+
+Fallback. When Firefly is loaded but cannot be bound (another version with other members, no shader for this graphics API), one warning per scene names the missing piece (`Firefly is installed but its flames cannot be drawn on ghosts (...)`) and ghosts draw the stock-style flames of the owner ruling of 2026-12-02: with a stock aero FX replacement mod loaded (`GhostAeroFx.StockAeroFxReplacementAssemblies`, today `Firefly`; FireflyAPI and FireflyInstallChecker do not count) and stock's detail at 0, stock's sheath at detail 3 (`GhostAeroFx.GhostDetailLevel`, log line `Ghost aero FX detail raised: ...`). Stock's own setting stays 0, so Firefly keeps drawing the player's ship. A player who turned aero FX off with no such mod sees no ghost flames, as stock.
+
+Flame shapes. Firefly's patches and some part mods (Space Shuttle System, the Shuttle Orbiter Construction Kit, Bluedog's Apollo) add `atmofx_envelope` meshes to parts: shapes for the flames to wrap round, which Firefly hides on a real vessel. A ghost hides them too, with or without a usable Firefly, and its Firefly flames use them.
+
+**Status:** xUnit (`GhostFireflyFxTests`, `GhostAeroFxTests`); lane H52-reentry-fx covers the fallback with the replacement forced on (todo GHOST-REENTRY-FIRE-OFF-WITH-FIREFLY). Firefly 1.0.6 with FireflyAPI 1.0.0.0 is on the `modded-bluedog` install since 2026-12-24; lanes PP-73 to PP-76 are never flown (todo FIREFLY-ON-GHOSTS).
 
 ## Waterfall (incl. Stock Waterfall Effects) and ReStock / ReStock+ - ghost FX recovery
 

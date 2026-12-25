@@ -74,6 +74,19 @@ namespace Parsek.Tests.LoopRules
             Met(audit, "loop ");
         }
 
+        // The clock waits docked before the launch planet is left, and the ships are aimed at two moons at the other end.
+        // catches: the two waits of one launch counted twice, or one of the two aims left out.
+        [Fact]
+        public void UpToAStation_ThenToTwoMoonsOfAnotherPlanet_MeetsAllOnEveryLaunch()
+        {
+            LoopFlight f = Fly(false, Pad("Kerbin"), Station("K", "Kerbin", 200e3, 0.0, 0.0),
+                Stop.Orbit("Tylo", 50e3, 2), Stop.Orbit("Laythe", 80e3, 2), Stop.Ground("Laythe"));
+            AuditResult audit = Audit(f);
+            Assert.NotNull(f.Unit.MoonLaunch?.Climb);
+            Assert.IsType<MoonsArrivalAim>(f.Unit.ReaimPlan.Value.MoonAim);
+            Met(audit, "loop ");
+        }
+
         // catches: a flight the way up of which cannot be timed left without a word, or worse off than before.
         [Theory]
         [InlineData("two before", "docks more than once")]

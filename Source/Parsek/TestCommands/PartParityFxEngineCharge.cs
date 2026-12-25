@@ -10,7 +10,8 @@ namespace Parsek.TestCommands
     /// the tick it ignites unless the player prepared it first (decompiled): a
     /// <c>ModuleChargeableEngine</c> wants a full capacitor, a <c>ModuleFusionEngine</c> a running
     /// reactor, which in turn burns a trace of its own fuel every tick and stops without it. Pure:
-    /// it writes the authored MODULE node and names the fuels the part must carry.
+    /// it writes the authored MODULE node and names the fuels the part must carry. A part of
+    /// Universal Storage 2 with a choice of engines is saved with the case's engine chosen.
     /// </summary>
     internal static class PartParityFxEngineCharge
     {
@@ -57,6 +58,45 @@ namespace Parsek.TestCommands
             }
         }
 
+        internal const string EngineSwitch = "USEngineSwitch";
+
+        /// <summary>Chooses engine <paramref name="engine"/> (its place among the part's engine modules)
+        /// on a part with a <c>USEngineSwitch</c>, the way the editor's switch saves it: the mod keeps
+        /// every engine off but the chosen one, and none is chosen on a bare part (decompiled:
+        /// <c>selectedEngine = -1</c>). The meshes and tanks of the same <c>SwitchID</c> follow, or the
+        /// chosen engine has no nozzle. False for any other part.</summary>
+        internal static bool AuthorEngineChoice(ConfigNode partConfig, ConfigNode savedPart, int engine)
+        {
+            string id = ModuleConfig(partConfig, EngineSwitch)?.GetValue("SwitchID");
+            if (string.IsNullOrEmpty(id) || savedPart == null || engine < 0) return false;
+            string choice = engine.ToString(CultureInfo.InvariantCulture);
+            var seen = new Dictionary<string, int>();
+            foreach (ConfigNode saved in savedPart.GetNodes("MODULE"))
+            {
+                string name = saved.GetValue("name") ?? string.Empty;
+                seen.TryGetValue(name, out int ordinal);
+                seen[name] = ordinal + 1;
+                if (ModuleConfig(partConfig, name, ordinal)?.GetValue("SwitchID") != id) continue;
+                switch (name)
+                {
+                    case EngineSwitch:
+                        saved.SetValue("selectedEngine", choice, true);
+                        break;
+                    case "USFuelSwitch":
+                        // Both, or its start puts the choice back to the first.
+                        saved.SetValue("selectedTankModeOne", choice, true);
+                        saved.SetValue("selectedTankModeTwo", "0", true);
+                        break;
+                    case "USSwitchControl":
+                    case "USMeshSwitch":
+                    case "USDragSwitch":
+                        saved.SetValue("CurrentSelection", choice, true);
+                        break;
+                }
+            }
+            return true;
+        }
+
         /// <summary>The fuels of every mode of the part's reactor, each once, in config order.</summary>
         internal static List<string> ReactorFuels(ConfigNode partConfig)
         {
@@ -79,11 +119,12 @@ namespace Parsek.TestCommands
             => module != null && float.TryParse(module.GetValue("ChargeGoal"), NumberStyles.Float,
                 CultureInfo.InvariantCulture, out float goal) ? goal : 500000f;
 
-        private static ConfigNode ModuleConfig(ConfigNode partConfig, string moduleName)
+        private static ConfigNode ModuleConfig(ConfigNode partConfig, string moduleName, int ordinal = 0)
         {
             if (partConfig == null) return null;
             foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
-                if (string.Equals(module.GetValue("name"), moduleName, StringComparison.Ordinal)) return module;
+                if (string.Equals(module.GetValue("name"), moduleName, StringComparison.Ordinal)
+                    && ordinal-- == 0) return module;
             return null;
         }
     }
