@@ -3,7 +3,7 @@ id = "OPM-13-zore-stations-supply-route"
 tier = "operator"
 # =====================================================================================
 # MINOR PLANETS: A SUPPLY ROUTE BETWEEN TWO STATIONS ROUND ZORE, A PLANET 69 KM ACROSS, DOCKS AND DELIVERS TWICE.
-# AUTHORED 2026-12-24, NOT FLOWN YET. The first supply route at a body of Minor Planets Expansion (V, 2026-12-24: support
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0148` PASS (3ed22f780, 427 s). The first supply route at a body of Minor Planets Expansion (V, 2026-12-24: support
 # for the mod includes routes and loops).
 #
 # RULES (docs/dev/route-and-loop-rules.md): between two stations round one body the ship leaves docked, circles
@@ -39,7 +39,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-mpe-zore-two-stations) between two stations round Zore, a planet of Minor Planets Expansion, run as a supply route: the ship is seen leaving the low station, and it docks at the live high station on two launches running, 10 LiquidFuel each time."
 instanceProfile = "modded-minor-planets"
-tags = ["OPM-13", "pending-flight", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "logistics", "route", "station", "docking"]
+tags = ["OPM-13", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "logistics", "route", "station", "docking", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

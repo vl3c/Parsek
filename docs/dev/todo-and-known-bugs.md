@@ -1326,12 +1326,12 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod (rank 1) and calendar mods (rank 2) DONE 2026-12-22; Minor Planets Expansion (rank 1) BUILT 2026-12-24, lanes OPM-10 to OPM-13 to fly; the rest waits for the owner; mods, medium]
+## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod (rank 1) and calendar mods (rank 2) DONE 2026-12-22; Minor Planets Expansion (rank 1) DONE 2026-12-25; the rest waits for the owner; mods, medium]
 
 What: the ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
 
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
-- Minor Planets Expansion (owner request 2026-12-24, with loops and routes): install `modded-minor-planets`, `MinorPlanetsTable`, 46 made-up flights (`MinorPlanetsFlights`, `MinorPlanetsMatrixTests`); what the mod is and its own faults are in the plan, section 3.
+- Minor Planets Expansion (owner request 2026-12-24, with loops and routes): install `modded-minor-planets`, `MinorPlanetsTable`, 46 made-up flights (`MinorPlanetsFlights`, `MinorPlanetsMatrixTests`); what the mod is and its own faults are in the plan, section 3. Lanes OPM-10 to OPM-13 (three loops, one supply route) flew green 2026-12-25.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of the pack.
 - Found and not fixed for Outer Planets Mod (rows and stored points only, no replay stands wrong): `SplitRuleV4.BodyOf` / `IsParentOf` (`Recording/SplitRuleV4.Facts.cs`) read a frozen stock table, so a burn around a body of the pack is never cut and an SOI change into or out of one does not count; the same table keeps Eeloo as a planet of the Sun. A fix is a new rule version.
