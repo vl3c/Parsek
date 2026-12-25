@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -253,7 +254,7 @@ namespace Parsek
             long last = from + (long)(ladder.LoopSearchSeconds / ladder.OriginPeriodSeconds), first = k, step = k;
             double soonest = double.PositiveInfinity, longer = double.PositiveInfinity;
             // Runs over at one pass of a station differ by no more than they are early or late there.
-            double samePass = 2.0 * ladder.Strict[j].ToleranceSeconds;
+            double samePass = 2.0 * ladder.Strict.Max(s => s.ToleranceSeconds);
             for (int i = 0; i < LoopLaunchesPerSearch && !(all && (step - first) * ladder.OriginPeriodSeconds > soonest + samePass); i++)
             {
                 LoopWayOn way = LoopWayOnFrom(step, ladder.Strict[j]);
