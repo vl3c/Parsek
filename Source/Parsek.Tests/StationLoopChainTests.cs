@@ -601,12 +601,14 @@ namespace Parsek.Tests
         // The same launches in every build, whenever it is asked first, and for little: a fresh build is
         // asked where the ship is now after up to 300 years.
         [Theory]
-        [InlineData(0.0, 0.3)]
-        [InlineData(20.4, 0.5)]
-        [InlineData(23.0, 0.7)]
-        [InlineData(60.0, -0.4)]
-        [InlineData(500.0, -0.3)]
-        public void TheClosestLaunches_AreTheSameInEveryBuild_AndCheap(double years, double off)
+        [InlineData(0.0, 0.3, 5, 20)]
+        [InlineData(0.0, 0.3, 6, 20)]
+        [InlineData(0.0, 0.3, 7, 20)]
+        [InlineData(20.4, 0.5, 5, 60)]
+        [InlineData(23.0, 0.7, 5, 60)]
+        [InlineData(60.0, -0.4, 5, 60)]
+        [InlineData(500.0, -0.3, 5, 60)]
+        public void TheClosestLaunches_AreTheSameInEveryBuild_AndCheap(double years, double off, int seed, int asked)
         {
             Flight f = Rare(years, off);
             double year = BallisticExtrapolator.KerbinCalendarSecondsPerYear;
@@ -618,9 +620,9 @@ namespace Parsek.Tests
                 Assert.True(all.Count == 0 || l.Cycle > all[all.Count - 1].Cycle);
                 all.Add(l);
             }
-            var random = new Random(5);
+            var random = new Random(seed);
             int most = 0;
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < asked; i++)
             {
                 // Every other one in a year picked at random, else a launch: the long gaps too.
                 double at = f.Floor + 300.0 * year * random.NextDouble();
