@@ -269,6 +269,9 @@ namespace Parsek.Tests.LoopRules
                         if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
                             && !e.Entering && e.UT > w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root))
                             break;
+                        // One round the Sun is timed like a planet: the way on opens with the planet it leads to.
+                        if (w.Body == f.World.Root && audit.Events.Any(e => e.Kind == LoopEventKind.Edge && e.Entering && e.UT > w.ReplayUT))
+                            break;
                         // "Stays docked there until the moon is in reach, at most one lap of the moon."
                         LoopEvent undock = audit.Events.FirstOrDefault(e => e.Kind == LoopEventKind.Undock && e.UT > w.ReplayUT);
                         if (undock != null && f.Unit.IsReaim && f.Unit.ReaimPlan.Value.MoonAim is OrbitWaitArrivalAim docked && docked.IsDocked

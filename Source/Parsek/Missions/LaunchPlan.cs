@@ -32,6 +32,9 @@ namespace Parsek
         public StationLockResult LaterDockLock;
         /// <summary>The same of every dock in orbit of a flight past other planets, in order; null when it meets no station.</summary>
         public List<StationLockResult> TourDocks;
+        /// <summary>Of those round the Sun when the ship is drawn beside each from (<see cref="Reaim.TourPlan.BesideFromUT"/>), NaN for
+        /// the others.</summary>
+        public List<double> TourDocksBesideFromUT;
         /// <summary>The same for every dock after that one the launches are timed to, in order
         /// (<see cref="StationLadderInput.FurtherLegs"/>); null for none.</summary>
         public IReadOnlyList<StationLockResult> FurtherDockLocks;
