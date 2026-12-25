@@ -660,7 +660,9 @@ namespace Parsek
                 // epoch-shift) so GhostOrbitIconDrivePatch defers to stock at live UT instead of clamping the
                 // icon past-window on the parking orbit. continue skips the segment-apply tail below.
                 if (driveGapFromPoints
-                    && TryDriveFlightMapGapFromPoints(idx, rec, effUT, loopEpochShiftSeconds, ref orbitUpdates))
+                    && TryDriveFlightMapGapFromPoints(
+                        idx, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, currentUT), effUT,
+                        loopEpochShiftSeconds, ref orbitUpdates))
                     continue;
 
                 // No map-visible orbit at current UT — either we've truly left orbital
@@ -1139,21 +1141,25 @@ namespace Parsek
                         }
                     }
 
+                    // The path of the launch in the air. A read view of this frame: it is never kept.
+                    IPlaybackTrajectory drawn = traj is Recording recorded
+                        ? GhostPlaybackLogic.DrawnRecording(loopUnits, idx, recorded, currentUT) : traj;
+
                     // An unrecorded coast hole: the bracket point is the hole's first edge, so a
                     // state-vector reseed would hold the icon there (or draw it off the conic the
                     // ghost flies). Drive the map orbit from the bridge conic; the ghost stays
                     // state-vector tracked and the next recorded sample takes it back.
-                    if (CoastBridgePlayback.TryGetBridgeAtUT(traj, effUT, out OrbitSegment bridgeSegment, out _))
+                    if (CoastBridgePlayback.TryGetBridgeAtUT(drawn, effUT, out OrbitSegment bridgeSegment, out _))
                     {
                         GhostMapPresence.UpdateGhostOrbitForRecording(
                             idx, bridgeSegment,
                             loopEpochShiftSeconds: loopEpochShiftSeconds,
-                            effectiveOrbitSegments: CoastBridgePlayback.PlaybackOrbitSegments(traj));
+                            effectiveOrbitSegments: CoastBridgePlayback.PlaybackOrbitSegments(drawn));
                         CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteLifecycle);
                         continue;
                     }
 
-                    TrajectoryPoint? pt = TrajectoryMath.BracketPointAtUT(traj.Points, effUT, ref cached);
+                    TrajectoryPoint? pt = TrajectoryMath.BracketPointAtUT(drawn.Points, effUT, ref cached);
                     flightStateVectorCachedIndices[idx] = cached;
 
                     if (!pt.HasValue) continue;
@@ -1171,7 +1177,7 @@ namespace Parsek
                     // `UpdateGhostOrbitFromStateVectors` already dispatches on
                     // `referenceFrame` and resolves the world position via
                     // anchor + offset for that branch.
-                    bool inRelativeFrame = GhostMapPresence.IsInRelativeFrame(traj, effUT);
+                    bool inRelativeFrame = GhostMapPresence.IsInRelativeFrame(drawn, effUT);
                     // Same laziness as the tracking-station pass: no FlightGlobals read
                     // for a Relative-frame point.
                     double atmosRemove = inRelativeFrame
@@ -1199,7 +1205,7 @@ namespace Parsek
                         continue;
                     }
 
-                    if (GhostMapPresence.UpdateGhostOrbitFromStateVectors(idx, traj, pt.Value, effUT,
+                    if (GhostMapPresence.UpdateGhostOrbitFromStateVectors(idx, drawn, pt.Value, effUT,
                         loopEpochShiftSeconds: loopEpochShiftSeconds))
                     {
                         GhostMapPresence.RemoveGhostVesselForRecording(
@@ -1395,17 +1401,19 @@ namespace Parsek
         internal static void HandleFlightGhostCreatedMapPresence(
             GhostLifecycleEvent evt, GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
+            // Kept for as long as the vessel lives, over launches aimed differently: never one launch's path.
+            IPlaybackTrajectory traj = GhostPlaybackLogic.RecordedOfAimedLaunch(loopUnits, evt.Index, evt.Trajectory);
             NoteMapLoopUnits(loopUnits);
             // KEEP debris-only: this is the policy decision to NOT give debris
             // recordings their own tracking-station map presence / orbit lines.
             // Controlled-decoupled children (extension of the parent-anchor
             // contract) carry IsDebris=false and correctly pass this gate so
             // they continue to receive map presence as today.
-            if (evt.Trajectory == null || evt.Trajectory.IsDebris)
+            if (traj == null || traj.IsDebris)
             {
-                if (evt.Trajectory?.IsDebris == true)
+                if (traj?.IsDebris == true)
                     ParsekLog.VerboseRateLimited("Policy", $"skip-map-debris-{evt.Index}",
-                        $"Skipped ghost map for #{evt.Index} \"{evt.Trajectory?.VesselName}\" - debris",
+                        $"Skipped ghost map for #{evt.Index} \"{traj?.VesselName}\" - debris",
                         3.0);
                 return;
             }
@@ -1417,20 +1425,20 @@ namespace Parsek
 
             // The presence gate (map icons step 9): crash, landed and splashed endings keep a
             // map vessel for their life; only an ending that leaves no flight to show does not.
-            var terminal = ResolveGhostProtoPresenceTerminal(evt.Trajectory);
+            var terminal = ResolveGhostProtoPresenceTerminal(traj);
             if (!IsTerminalStateEligibleForGhostProtoPresence(terminal))
             {
                 ParsekLog.VerboseRateLimited("Policy", $"skip-map-terminal-{evt.Index}",
-                    $"Skipped ghost map for #{evt.Index} \"{evt.Trajectory.VesselName}\" " +
-                    $"rec={evt.Trajectory.RecordingId ?? "(none)"} - terminal={terminal.Value}");
+                    $"Skipped ghost map for #{evt.Index} \"{traj.VesselName}\" " +
+                    $"rec={traj.RecordingId ?? "(none)"} - terminal={terminal.Value}");
                 return;
             }
 
             // Accept recordings with terminal orbit data, orbit segments, or trajectory
             // points (physics-only suborbital recordings have points but no orbit data).
-            bool hasOrbitData = HasOrbitData(evt.Trajectory);
-            bool hasOrbitSegments = evt.Trajectory.HasOrbitSegments;
-            bool hasPoints = evt.Trajectory.Points != null && evt.Trajectory.Points.Count > 0;
+            bool hasOrbitData = HasOrbitData(traj);
+            bool hasOrbitSegments = traj.HasOrbitSegments;
+            bool hasPoints = traj.Points != null && traj.Points.Count > 0;
             if (!hasOrbitData && !hasOrbitSegments && !hasPoints)
                 return;
 
@@ -1448,7 +1456,7 @@ namespace Parsek
                         string.Format(CultureInfo.InvariantCulture,
                             "Ghost map for #{0} \"{1}\" deferred to per-instance overlap sweep " +
                             "(looped overlap recording / Mission-unit overlap member, director-drive on)",
-                            evt.Index, evt.Trajectory.VesselName ?? "(null)"),
+                            evt.Index, traj.VesselName ?? "(null)"),
                         3.0);
                     return;
                 }
@@ -1457,7 +1465,7 @@ namespace Parsek
             // Check whether the ghost starts in a map-visible source. Otherwise,
             // defer — the per-frame shared resolver will create it when it enters
             // an orbital segment or state-vector fallback range.
-            double startUT = evt.Trajectory.StartUT;
+            double startUT = traj.StartUT;
             int cachedStateVectorIndex = flightStateVectorCachedIndices.TryGetValue(evt.Index, out int cached)
                 ? cached
                 : -1;
@@ -1468,9 +1476,9 @@ namespace Parsek
             // pending queue and per-frame ResolveMapPresenceSampleUT compute effUT and the
             // accompanying loop epoch shift. Same reasoning as the TS-startup wrapper. Plan section 1.4.
             TrackingStationGhostSource source = ResolveMapPresenceGhostSource(
-                evt.Trajectory,
+                traj,
                 false,
-                IsMaterializedForMapPresence(evt.Trajectory),
+                IsMaterializedForMapPresence(traj),
                 startUT,
                 true,
                 "map-presence-initial-create",
@@ -1496,7 +1504,7 @@ namespace Parsek
             // byte-for-byte.
             double initialNowUT = Planetarium.GetUniversalTime();
             ResolveMapPresenceSampleUT(
-                evt.Index, evt.Trajectory.StartUT, evt.Trajectory.EndUT, initialNowUT,
+                evt.Index, traj.StartUT, traj.EndUT, initialNowUT,
                 loopUnits, out bool initialRenderHidden, out double initialLoopShift);
             bool deferForLoopAware =
                 ParsekPlaybackPolicy.ShouldDeferLoopShiftedMapPresence(initialLoopShift, initialRenderHidden);
@@ -1508,7 +1516,7 @@ namespace Parsek
             // pending; the pending create re-points then if the vessel is still alive).
             ChainRepointDecision chainDecision = source != TrackingStationGhostSource.None && !deferForLoopAware
                 ? TryRepointChainMapVessel(
-                    evt.Index, new PendingMapVessel(evt.Trajectory, false, null), evt.Trajectory,
+                    evt.Index, new PendingMapVessel(traj, false, null), traj,
                     source, segment, stateVectorPoint, startUT, initialLoopShift, initialNowUT, loopUnits)
                 : ChainRepointDecision.Create;
             if (chainDecision == ChainRepointDecision.Repoint)
@@ -1524,7 +1532,7 @@ namespace Parsek
             {
                 Vessel ghost = CreateGhostVesselFromSource(
                     evt.Index,
-                    evt.Trajectory,
+                    traj,
                     source,
                     segment,
                     stateVectorPoint,
@@ -1537,7 +1545,7 @@ namespace Parsek
                     // uses, so the per-frame pass resolves the source again on a later tick
                     // instead of waiting for another path (todo FLIGHT-GHOST-CREATED-MAP-SEED-NO-RETRY).
                     flightPendingMapVessels[evt.Index] = new PendingMapVessel(
-                        evt.Trajectory,
+                        traj,
                         allowSoiGapStateVectorFallback: false,
                         expectedSoiGapBody: null);
                     ParsekLog.VerboseRateLimited("Policy", $"retry-map-{evt.Index}",
@@ -1545,7 +1553,7 @@ namespace Parsek
                             "Queued ghost map vessel for #{0} \"{1}\" for retry: initial create refused " +
                             "with retryLater (source={2})",
                             evt.Index,
-                            evt.Trajectory.VesselName,
+                            traj.VesselName,
                             source),
                         3.0);
                 }
@@ -1554,14 +1562,14 @@ namespace Parsek
                     if (source == TrackingStationGhostSource.Placed)
                     {
                         flightPlacedMapVessels[evt.Index] = new PendingMapVessel(
-                            evt.Trajectory,
+                            traj,
                             allowSoiGapStateVectorFallback: false,
                             expectedSoiGapBody: null);
                         flightSoiGapStateVectorExpectedBodies.Remove(evt.Index);
                     }
                     else if (IsStateVectorGhostSource(source))
                     {
-                        flightStateVectorOrbitTrajectories[evt.Index] = evt.Trajectory;
+                        flightStateVectorOrbitTrajectories[evt.Index] = traj;
                         if (source != TrackingStationGhostSource.StateVectorSoiGap)
                             flightSoiGapStateVectorExpectedBodies.Remove(evt.Index);
                     }
@@ -1579,14 +1587,14 @@ namespace Parsek
                 // fallback. The per-frame CheckPendingMapVessels pass resolves the source at
                 // the loop-mapped effUT and creates with the live-frame epoch shift.
                 flightPendingMapVessels[evt.Index] = new PendingMapVessel(
-                    evt.Trajectory,
+                    traj,
                     allowSoiGapStateVectorFallback: false,
                     expectedSoiGapBody: null);
                 ParsekLog.VerboseRateLimited("Policy", $"defer-map-{evt.Index}",
                     string.Format(CultureInfo.InvariantCulture,
                         "Deferred ghost map vessel for #{0} \"{1}\": {2} (source={3} loopShift={4:F2} renderHidden={5})",
                         evt.Index,
-                        evt.Trajectory.VesselName,
+                        traj.VesselName,
                         deferForLoopAware
                             ? "loop-shifted member, deferring to loop-aware per-frame create"
                             : chainDecision == ChainRepointDecision.Wait

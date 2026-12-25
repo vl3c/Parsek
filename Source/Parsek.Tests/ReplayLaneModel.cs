@@ -154,7 +154,7 @@ namespace Parsek.Tests
         {
             if (Unit.DrawsEachLaunch)
                 return Unit.PathOf(cycle)?.OrbitsOf(Committed.IndexOf(rec), rec.OrbitSegments) ?? rec.OrbitSegments;
-            if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out MoonTurn moon, out double offsetSeconds, out _)
+            if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out IAimedLaunch moon, out double offsetSeconds, out _)
                 && moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _))
                 return aimed;
             if (Unit.IsReaim && ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
@@ -250,14 +250,16 @@ namespace Parsek.Tests
 
         /// <summary>What the flight census says of the loop's ships, all of them too far away to be drawn: the rows whose window
         /// the loop's clock is in.</summary>
-        internal List<FlightGhostCensusRow> RowsAt(double live)
+        internal List<FlightGhostCensusRow> RowsAt(double live) => RowsAt(Unit, Committed, live);
+
+        internal static List<FlightGhostCensusRow> RowsAt(GhostPlaybackLogic.LoopUnit unit, List<Recording> committed, double live)
         {
-            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _))
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double head, out long _))
                 return new List<FlightGhostCensusRow>();
-            return Unit.MemberIndices.Where(i => !Committed[i].IsDebris && Committed[i].StartUT <= head && head < Committed[i].EndUT)
+            return unit.MemberIndices.Where(i => !committed[i].IsDebris && committed[i].StartUT <= head && head < committed[i].EndUT)
                 .Select(i => new FlightGhostCensusRow
                 {
-                    Index = i, RecordingId = Committed[i].RecordingId, ShortId = GhostPlaybackEngine.FormatRecordingIdShort(Committed[i].RecordingId),
+                    Index = i, RecordingId = committed[i].RecordingId, ShortId = GhostPlaybackEngine.FormatRecordingIdShort(committed[i].RecordingId),
                     State = FlightGhostCensusState.Hidden, Reason = FlightGhostCensus.ReasonDistance, VisibleParts = -1,
                 }).ToList();
         }

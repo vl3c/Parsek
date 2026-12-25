@@ -17,7 +17,8 @@ namespace Parsek.Display
         internal static long ComputeContentHash(Recording rec)
         {
             if (rec == null) return 0;
-            long hash = 0;
+            // The times of a launch that is aimed again are the recorded ones, its places are not.
+            long hash = rec.ViewPathKey;
             int pointCount = rec.Points != null ? rec.Points.Count : 0;
             int segCount = rec.OrbitSegments != null ? rec.OrbitSegments.Count : 0;
             int sectionCount = rec.TrackSections != null ? rec.TrackSections.Count : 0;

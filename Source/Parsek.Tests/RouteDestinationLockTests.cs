@@ -938,7 +938,7 @@ namespace Parsek.Tests
 
                 // A moved: the origin reading holds the route first, the destination unchanged.
                 MoveStation(f, StationAPid, 5000.0);
-                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, f.Source);
+                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, null, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);
                 Assert.Equal(StationLockState.Locked, Read(focus).State);
@@ -1014,7 +1014,7 @@ namespace Parsek.Tests
                 Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
 
                 MoveStation(f, StationAPid, 5000.0);
-                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, f.Source);
+                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, null, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);
                 Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string originDetail, out int originStop, out _));

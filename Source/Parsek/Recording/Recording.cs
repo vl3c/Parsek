@@ -1691,6 +1691,27 @@ namespace Parsek
             GhostVisualSnapshot = recorded.GhostVisualSnapshot;
         }
 
+        /// <summary>Not 0 on a <see cref="CreateReadViewWithPath"/> view: names the path it holds, so that
+        /// whoever keeps something made from the samples can tell two views apart.</summary>
+        [NonSerialized] internal long ViewPathKey;
+
+        /// <summary>
+        /// <see cref="CreateReadViewWithTrackSections"/> with the samples and orbits of another path as well: what a
+        /// launch flies that is aimed again (<see cref="IAimedLaunch"/>). <paramref name="bridges"/> is kept
+        /// by the owner of the path, which outlives the view.
+        /// </summary>
+        internal Recording CreateReadViewWithPath(
+            List<TrajectoryPoint> points, List<OrbitSegment> segments, List<TrackSection> trackSections,
+            UnrecordedCoastBridgeCache bridges, long pathKey)
+        {
+            Recording view = CreateReadViewWithTrackSections(trackSections);
+            view.Points = points;
+            view.OrbitSegments = segments;
+            view.CoastBridgeCache = bridges;
+            view.ViewPathKey = pathKey;
+            return view;
+        }
+
         internal static Recording DeepClone(Recording source)
         {
             if (source == null) return null;
