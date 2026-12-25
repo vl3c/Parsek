@@ -71,13 +71,20 @@ namespace Parsek
         /// Recording <paramref name="rec"/> as the map draws it for the launch in the air at
         /// <paramref name="liveUT"/>, or for the copy <paramref name="copyCycle"/>: with that launch's own burns
         /// and approach where they are not the recorded ones (<see cref="IAimedLaunch.DrawnRecording"/>), or
-        /// itself. A view is made for each call and holds for that frame.
+        /// itself, and its stretches beside a real station there (<see cref="BesideStationPaths"/>).
+        /// <paramref name="headUT"/> is the recorded time a copy is drawn at. A view is made for each call and
+        /// holds for that frame.
         /// </summary>
         internal static Recording DrawnRecording(
-            LoopUnitSet units, int memberIndex, Recording rec, double liveUT, long copyCycle = PrimaryCopyCycle)
-            => rec != null && units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
-                && TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
-                    ? aim.DrawnRecording(rec, offsetSeconds) : rec;
+            LoopUnitSet units, int memberIndex, Recording rec, double liveUT, long copyCycle = PrimaryCopyCycle,
+            double headUT = double.NaN)
+        {
+            if (rec == null || rec.ViewPathKey != 0 || units == null || !units.TryGetUnitForMember(memberIndex, out LoopUnit unit))
+                return rec;
+            Recording aimed = TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                ? aim.DrawnRecording(rec, offsetSeconds) : rec;
+            return units.BesideStations?.Drawn(units, memberIndex, unit, rec, aimed, liveUT, copyCycle, headUT) ?? aimed;
+        }
 
         /// <summary>The recording behind <paramref name="slotTrajectory"/> where the unit's launches are aimed one
         /// by one: what a reader may keep from launch to launch. Any other trajectory as it is. Pure.</summary>
