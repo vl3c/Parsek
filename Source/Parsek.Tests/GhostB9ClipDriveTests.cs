@@ -223,5 +223,23 @@ namespace Parsek.Tests
             Assert.True(GhostVisualBuilder.AnyEngineIgnited(part));
             Assert.False(GhostVisualBuilder.AnyEngineIgnited(null));
         }
+
+        [Theory]
+        [InlineData(0f, true)]
+        [InlineData(0.02f, true)]
+        [InlineData(90f, false)]
+        public void OnlyADeployThatBringsEveryPartBack_CanBeALoop(float endsApartDeg, bool returns)
+        {
+            var still = new DeployableTransformState
+            {
+                stowedRot = UnityEngine.Quaternion.identity, deployedRot = UnityEngine.Quaternion.identity,
+                stowedScale = UnityEngine.Vector3.one, deployedScale = UnityEngine.Vector3.one,
+            };
+            DeployableTransformState turned = still;
+            turned.deployedRot = TrajectoryMath.PureAngleAxis(endsApartDeg, UnityEngine.Vector3.up);
+            Assert.True(GhostVisualBuilder.EveryMoveReturns(null));
+            Assert.Equal(returns, GhostVisualBuilder.EveryMoveReturns(
+                new List<DeployableTransformState> { still, turned }));
+        }
     }
 }

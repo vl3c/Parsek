@@ -127,12 +127,14 @@ namespace Parsek
             uint persistentId, string partName, List<ModClipGhostInfo> clips)
         {
             if (!row.startMarked || !row.ownClip || deployable == null || deployable.clips != null
-                || (deployable.transforms != null && deployable.transforms.Count > 0)) return;
+                || !EveryMoveReturns(deployable.transforms)) return;
             string clipName = ResolveModPartClipName(row, module);
             ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), clipName);
             if (samples == null || !samples.loops) return;
             ModClipGhostInfo info = BindModClip(samples, modelRoot, modelNode, cloneMap, materials);
             if (info == null) return;
+            // The deploy would play one turn and stop on it; the loop owns the transforms now.
+            deployable.transforms?.Clear();
             info.partPersistentId = persistentId;
             info.slot = NoModClipSlot;
             info.kind = ModClipKind.DeployLoop;
@@ -143,6 +145,22 @@ namespace Parsek
                     "    Mod clip '{0}' pid={1}: module={2} looping deploy clip='{3}' seconds={4:F2} transforms={5}",
                     partName, persistentId, row.moduleName, clipName, info.seconds, info.transforms.Count), 60.0);
         }
+
+        /// <summary>Pure: whether a deploy leaves every transform where it was (true with none).</summary>
+        internal static bool EveryMoveReturns(List<DeployableTransformState> transforms)
+        {
+            for (int i = 0; transforms != null && i < transforms.Count; i++)
+            {
+                DeployableTransformState m = transforms[i];
+                if ((m.deployedPos - m.stowedPos).sqrMagnitude > PoseDeltaPositionSqrThreshold
+                    || GhostPlaybackLogic.QuaternionAngleDeg(m.deployedRot, m.stowedRot) > LoopEndsRotationDeg
+                    || (m.deployedScale - m.stowedScale).sqrMagnitude > PoseDeltaScaleSqrThreshold) return false;
+            }
+            return true;
+        }
+
+        /// <summary>How far apart the two ends of a loop's turn may be authored.</summary>
+        private const float LoopEndsRotationDeg = 0.5f;
 
         /// <summary>A clip no recorded slot plays: it follows the deploy events.</summary>
         private const int NoModClipSlot = -1;

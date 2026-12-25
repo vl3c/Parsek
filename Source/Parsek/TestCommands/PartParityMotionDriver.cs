@@ -594,6 +594,10 @@ namespace Parsek.TestCommands
             switch (id)
             {
                 case TestCommandPartParitySweep.ControlMotionRealVsReal:
+                    part = PartParitySweepPlan.ChooseStockModelSubject(PartParityMotionRules.RealVsRealCandidates,
+                               n => ctx.EntriesByName.TryGetValue(n, out PartParityPartEntry c) ? c.Source : null)
+                           ?? PartParityMotionRules.ControlPart;
+                    state = PartParityMotionRules.StateDeployed; break;
                 case TestCommandPartParitySweep.ControlMotionGhostLate:
                     part = PartParityMotionRules.ControlPart; state = PartParityMotionRules.StateDeployed; break;
                 case TestCommandPartParitySweep.ControlMotionGhostSlow:
