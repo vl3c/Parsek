@@ -17,6 +17,13 @@ Green on the fix, `2026-12-25_0233` (b4e1ba0e54, 648 s), the ship 7.5 m from the
 FFL-35, FFL-36 and FFL-37 watch the edges from the ship on the pad, jump from there, and load onto the station 300 s before
 each dock: a `TimeJump` keeps every loaded ship where it stands, so a station the player sits on would fall out of step.
 
+FFL-37's first flight (2026-12-25_0505 at e7dcef35c3) read INVALID (driver-arg) at launch 1: its docks with the real
+station were right for launches 0 and 1 and launch 0's two edges clean, then the save it went back to had lost the ship
+on the pad. A ship just taken off rails reads as not landed until it touches the ground again (stock
+`Vessel.checkLanded`), so a save 0.2 s after a `TimeJump` stores it in flight and the next load puts it through the
+ground. The lane now runs a few seconds at 1x between a jump and what follows it; so should every lane that saves or
+jumps again right after one.
+
 FFL-36 `2026-12-25_0259` (b4e1ba0e54) was red in its first launch: both edges are clean, but the ship passed 1.1 km beside
 the station at the dock (fixed, todo LOOP-LAST-KILOMETRE-AFTER-AIR-BRAKING). The watch of the landing ended at once, because
 the ship comes down within 200 km of the station the player sat on: the lane now watches it from the pad. Green on the fix, `2026-12-25_0400`.
