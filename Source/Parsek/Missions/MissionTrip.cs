@@ -119,14 +119,14 @@ namespace Parsek
             }
         }
 
-        /// <summary>The first dock back at the start station after the destination, NaN without
-        /// one.</summary>
+        /// <summary>The first dock back at the start station after the destination, or on a flight that
+        /// docks with no other station in space; NaN without one.</summary>
         public double ReturnDockUT
         {
             get
             {
                 int d = DestinationIndex;
-                if (d < 0 || StartStation == null)
+                if (StartStation == null)
                     return double.NaN;
                 for (int i = d + 1; i < Stops.Count; i++)
                     if (!Stops[i].OnGround && ReferenceEquals(Stops[i].Station, StartStation))
@@ -191,6 +191,10 @@ namespace Parsek
         /// <summary>The start station again at the return dock; unset when the trip has none.</summary>
         internal StationLockFocus ReturnFocus => StartFocus.IsSet
             ? FocusOf(StartStationPid, StartStationGuid, ReturnDockUT) : StationLockFocus.None;
+
+        /// <summary>The station the reading of the flight is held to: the destination, or on a flight that docks
+        /// with no other than the one it left, that one at the return dock.</summary>
+        internal StationLockFocus LockFocus => DestinationIndex >= 0 ? DestinationFocus : ReturnFocus;
 
         /// <summary>The station in space whose stop begins with the dock at
         /// <paramref name="dockUT"/>; unset without one.</summary>

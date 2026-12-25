@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>What the planet's end of a flight to its moon stands on, and so when and how far turned it can be
+    /// flown: the turning ground, or a station that goes round by itself.</summary>
+    internal struct PlanetTie
+    {
+        /// <summary>The planet turns the path by this much a second (radians); 0 at a station, whose orbit stands
+        /// still in space.</summary>
+        public double TurnRate;
+        /// <summary>The station's lap; 0 on the ground, where any time will do.</summary>
+        public double LapSeconds;
+        /// <summary>How far the live station is ahead of the recorded one (seconds of its lap).</summary>
+        public double BiasSeconds;
+
+        internal static PlanetTie Ground(double daySeconds) => new PlanetTie { TurnRate = 2.0 * Math.PI / daySeconds };
+
+        internal static PlanetTie Station(double lapSeconds, double biasSeconds)
+            => new PlanetTie { LapSeconds = lapSeconds, BiasSeconds = biasSeconds };
+
+        internal bool IsStation => LapSeconds > 0.0;
+
+        /// <summary>How long after <paramref name="offsetSeconds"/> the station is next in its recorded place (0 to
+        /// one lap); 0 on the ground.</summary>
+        internal double SecondsToPlace(double offsetSeconds)
+        {
+            if (!IsStation)
+                return 0.0;
+            double past = (offsetSeconds + BiasSeconds) % LapSeconds;
+            return past > 0.0 ? LapSeconds - past : -past;
+        }
+
+        /// <summary>How the path at this end of the flight is turned about <paramref name="planetName"/>. Pure.</summary>
+        internal LoopPathTurn PathTurnAt(string planetName)
+            => !IsStation ? LoopPathTurn.WithGround
+                : new LoopPathTurn(new Dictionary<string, double>(StringComparer.Ordinal) { [planetName] = 0.0 });
+
+        public override string ToString()
+            => IsStation ? "station lap=" + LapSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s" : "ground";
+    }
+
+    // One of the two ways between a planet and its moon: out from where the flight starts to the moon, or home
+    // from the moon to where it ends (rules file section 6, plan-route-catch-up-hop.md section 11).
+    //
+    // The moon's end is fixed first: when the ship is there, a station of the moon stands where it is met, and the
+    // path is turned to where the moon is (MoonTurn). The planet's end stands on the turning ground or at a station,
+    // and those are somewhere else then. Two things bring the ends together, in the order the owner set:
+    //  - a round, level low orbit is left, or come down from, at another point of the lap (LowOrbitWait): any
+    //    angle fits, and the time follows from it;
+    //  - the coast is flown up to a twentieth longer or shorter (MoonBend): a ship comes to a launch site some
+    //    degrees off, or to a station some minutes off, with a small burn on the way.
+    // The home way is the way out seen backwards in time, so one rule serves both. Pure.
+    internal sealed class MoonWay
+    {
+        /// <summary>The most a coast is flown longer or shorter, as a share of it (owner ruling 2026-12-24).</summary>
+        internal const double MaxStretch = 0.05;
+
+        // The lengths a coast is tried at on each side of the recorded one.
+        private const int StretchSteps = 16;
+        // How many more laps in the low orbit are tried to come to a station in time.
+        private const int MostExtraLaps = 8;
+        // No launch within the burn's limit bends the path by more than this much (radians).
+        private const double MaxBend = 0.35;
+        // Shorter than this a ship neither waits nor coasts longer.
+        private const double SameTimeSeconds = 1e-3;
+        private const double TwoPi = 2.0 * Math.PI;
+
+        private readonly bool isHome;
+        private readonly PlanetTie tie;
+        private readonly MoonTurn moon;
+        private readonly LowOrbitWait lowOrbit;
+        private readonly double mostExtraSeconds;
+        private readonly List<MoonBend> bends = new List<MoonBend>();
+
+        /// <summary>What one launch changes on this way.</summary>
+        internal struct FlownWay
+        {
+            /// <summary>Null when the low orbit is left as recorded, and with none.</summary>
+            public LadderCircling Wait;
+            public MoonLaunch.Way Way;
+            public bool Changes => Wait != null || Way.ExtraSeconds != 0.0 || Way.PlanetSideTurn != 0.0;
+            public double Seconds => (Wait?.Seconds ?? 0.0) + Way.ExtraSeconds;
+        }
+
+        internal LowOrbitWait LowOrbit => lowOrbit;
+        internal PlanetTie Tie => tie;
+
+        /// <summary>The recorded instant at which the path goes over from the planet's end to the moon's turn, or
+        /// back.</summary>
+        internal double TurnsAtUT => lowOrbit?.LeaveUT ?? moon.Bends.JointUTOf(isHome ? MoonLeg.Home : MoonLeg.Out);
+
+        /// <summary>The recorded instant the clock first changes at on this way.</summary>
+        internal double ChangesFromUT => lowOrbit?.LeaveUT ?? bends[0].HoldUT;
+
+        /// <summary>True for a ship that flies this way.</summary>
+        internal bool Flies(uint ship) => lowOrbit != null ? lowOrbit.Ship == ship : bends.Exists(b => b.Ship == ship);
+
+        private MoonWay(bool isHome, in PlanetTie tie, MoonTurn moon, LowOrbitWait lowOrbit)
+        {
+            this.isHome = isHome;
+            this.tie = tie;
+            this.moon = moon;
+            this.lowOrbit = lowOrbit;
+            MoonLeg leg = isHome ? MoonLeg.Home : MoonLeg.Out;
+            double shortest = double.PositiveInfinity;
+            for (int i = 0; moon.Bends != null && i < moon.Bends.All.Count; i++)
+                if (moon.Bends.All[i].Leg == leg)
+                {
+                    bends.Add(moon.Bends.All[i]);
+                    shortest = Math.Min(shortest, moon.Bends.All[i].EndUT - moon.Bends.All[i].StartUT);
+                }
+            mostExtraSeconds = bends.Count > 0 && !double.IsNaN(bends[0].HoldUT) ? MaxStretch * shortest : 0.0;
+        }
+
+        /// <summary>
+        /// The way out, or <paramref name="isHome"/> the way home, of the flight <paramref name="moon"/> turns, from or
+        /// to <paramref name="tie"/>. <paramref name="lowOrbit"/> is null for one that flew none. Null with
+        /// <paramref name="reason"/> when nothing brings its two ends together. Pure.
+        /// </summary>
+        internal static MoonWay TryBuild(
+            bool isHome, in PlanetTie tie, MoonTurn moon, LowOrbitWait lowOrbit, out string reason)
+        {
+            var way = new MoonWay(isHome, tie, moon, lowOrbit);
+            bool aimedAlready = lowOrbit != null && way.bends.Exists(b => isHome ? b.EndUT > lowOrbit.LeaveUT : b.StartUT < lowOrbit.LeaveUT);
+            reason = aimedAlready ? "the ship is aimed at the moon before it leaves the low orbit"
+                : lowOrbit == null && way.bends.Count == 0 ? "the coast to the moon is not aimed" : null;
+            return reason == null ? way : null;
+        }
+
+        private double TieTurn(double offsetSeconds) => tie.TurnRate * offsetSeconds;
+
+        /// <summary>What a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded changes on this
+        /// way; false when it cannot be flown. Pure.</summary>
+        internal bool TryFly(double offsetSeconds, out FlownWay flown)
+            => lowOrbit != null ? TryFlyFromLowOrbit(offsetSeconds, out flown) : TryFlyStraight(offsetSeconds, out flown);
+
+        // The planet's end after its own changes, which come before the moon on the way out and after it at home.
+        private double EndOffset(double offsetSeconds, double seconds) => isHome ? offsetSeconds + seconds : offsetSeconds - seconds;
+
+        // How much further round a ship leaves the low orbit than it came into it, before the wait's own seconds.
+        private double Ahead(double offsetSeconds)
+        {
+            double ahead = moon.TurnRadians(offsetSeconds) - TieTurn(offsetSeconds);
+            return (isHome ? -ahead : ahead) % TwoPi;
+        }
+
+        // How much longer the way has to take for the station to be in its place: 0 to a lap.
+        private double SecondsToStation(double offsetSeconds, double seconds)
+        {
+            double left = tie.SecondsToPlace(EndOffset(offsetSeconds, seconds));
+            return isHome || left == 0.0 ? left : tie.LapSeconds - left;
+        }
+
+        /// <summary>How many seconds after the station a launch that changes <paramref name="flown"/> on this way
+        /// comes to its place there, negative before it: 0 as launched, not once the station was moved.</summary>
+        internal double LateAtStation(double offsetSeconds, in FlownWay flown)
+        {
+            double left = tie.SecondsToPlace(EndOffset(offsetSeconds, flown.Seconds));
+            return left <= 0.5 * tie.LapSeconds ? -left : tie.LapSeconds - left;
+        }
+
+        private bool TryFlyFromLowOrbit(double offsetSeconds, out FlownWay flown)
+        {
+            flown = default;
+            double ahead = Ahead(offsetSeconds);
+            double seconds = lowOrbit.SecondsFor(ahead, tie.TurnRate);
+            double lap = TwoPi / Math.Abs(lowOrbit.Rate - tie.TurnRate);
+            for (int laps = 0; laps <= (tie.IsStation ? MostExtraLaps : 0); laps++, seconds += lap)
+            {
+                double late = tie.IsStation ? SecondsToStation(offsetSeconds, seconds) : 0.0;
+                // The last digits of the station's lap: no coast is aimed again for them.
+                if (tie.IsStation && tie.LapSeconds - late < SameTimeSeconds)
+                    late = 0.0;
+                if (!TryStretch(offsetSeconds, late, out MoonLaunch.Way way))
+                    continue;
+                flown.Way = way;
+                return !(seconds > SameTimeSeconds) || lowOrbit.TryMake(seconds, ahead + tie.TurnRate * seconds, out flown.Wait);
+            }
+            return false;
+        }
+
+        // The coast `late` seconds longer, or as much shorter as brings it to the station's pass before.
+        private bool TryStretch(double offsetSeconds, double late, out MoonLaunch.Way way)
+        {
+            way = default;
+            if (late < SameTimeSeconds)
+                return true;
+            double early = late - tie.LapSeconds;
+            return TryCoast(offsetSeconds, late <= -early ? late : early, 0.0, out way, out _)
+                || TryCoast(offsetSeconds, late <= -early ? early : late, 0.0, out way, out _);
+        }
+
+        private bool TryCoast(double offsetSeconds, double extraSeconds, double sideTurn, out MoonLaunch.Way way, out double burn)
+        {
+            burn = 0.0;
+            way = new MoonLaunch.Way(extraSeconds, sideTurn);
+            if (!(Math.Abs(extraSeconds) <= mostExtraSeconds) || !(Math.Abs(sideTurn) <= MaxBend))
+                return false;
+            foreach (MoonBend bend in bends)
+            {
+                if (!moon.TryAimOne(bend, offsetSeconds, way, out MoonBend.Aim aim))
+                    return false;
+                burn += aim.BurnMetersPerSecond;
+            }
+            return true;
+        }
+
+        // Without a low orbit the ends meet at an angle, and the burn on the way takes it out: of the lengths the
+        // coast can have, the one that asks least of the ship.
+        private bool TryFlyStraight(double offsetSeconds, out FlownWay flown)
+        {
+            flown = default;
+            if (tie.IsStation)
+            {
+                double late = SecondsToStation(offsetSeconds, 0.0), turn = SideTurn(offsetSeconds, 0.0);
+                return TryCoast(offsetSeconds, late, turn, out flown.Way, out _)
+                    || TryCoast(offsetSeconds, late - tie.LapSeconds, turn, out flown.Way, out _);
+            }
+            double least = double.PositiveInfinity;
+            for (int i = -StretchSteps; i <= StretchSteps; i++)
+            {
+                double extra = i * mostExtraSeconds / StretchSteps;
+                if (TryCoast(offsetSeconds, extra, SideTurn(offsetSeconds, extra), out MoonLaunch.Way way, out double burn) && burn < least)
+                {
+                    least = burn;
+                    flown.Way = way;
+                }
+                if (mostExtraSeconds == 0.0)
+                    break;
+            }
+            return least < double.PositiveInfinity;
+        }
+
+        private double SideTurn(double offsetSeconds, double extraSeconds)
+        {
+            double turn = (TieTurn(EndOffset(offsetSeconds, extraSeconds)) - moon.TurnRadians(offsetSeconds)) % TwoPi;
+            return turn > Math.PI ? turn - TwoPi : turn < -Math.PI ? turn + TwoPi : turn;
+        }
+
+        internal bool WaitsAt(double ut) => lowOrbit != null && IsAt(ut, lowOrbit.LeaveUT);
+
+        internal bool StretchesAt(double ut) => bends.Count > 0 && IsAt(ut, bends[0].HoldUT);
+
+        private static bool IsAt(double ut, double placeUT) => Math.Abs(ut - placeUT) <= StationLadder.CommitmentMoveSlackSeconds;
+
+        /// <summary>This way as a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded flew
+        /// it, with such a wait and so much longer a coast. False when the recording has no place for them any
+        /// more. Pure.</summary>
+        internal bool TryRestore(double offsetSeconds, double waitSeconds, double extraSeconds, out FlownWay flown)
+        {
+            flown = new FlownWay
+            {
+                Way = new MoonLaunch.Way(extraSeconds, lowOrbit != null ? 0.0 : SideTurn(offsetSeconds, extraSeconds)),
+            };
+            return (extraSeconds == 0.0 || mostExtraSeconds > 0.0)
+                && (waitSeconds == 0.0 || (lowOrbit != null
+                    && lowOrbit.TryMake(waitSeconds, Ahead(offsetSeconds) + tie.TurnRate * waitSeconds, out flown.Wait)));
+        }
+
+        /// <summary>Adds what <paramref name="flown"/> changes on this way, in the order it is flown.</summary>
+        internal void AddChanges(in FlownWay flown, List<PathChange> changes)
+        {
+            if (!isHome && flown.Wait != null)
+                changes.Add(new PathChange { AtUT = flown.Wait.AtUT, Seconds = flown.Wait.Seconds });
+            if (flown.Way.ExtraSeconds != 0.0)
+                changes.Add(new PathChange { AtUT = bends[0].HoldUT, Seconds = flown.Way.ExtraSeconds });
+            if (isHome && flown.Wait != null)
+                changes.Add(new PathChange { AtUT = flown.Wait.AtUT, Seconds = flown.Wait.Seconds });
+        }
+
+        public override string ToString()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return tie + " " + (lowOrbit != null ? "low orbit=[" + lowOrbit + "]" : "no low orbit, turnsAt=" + TurnsAtUT.ToString("F2", ic))
+                + " stretch<=" + mostExtraSeconds.ToString("F1", ic) + "s";
+        }
+    }
+}

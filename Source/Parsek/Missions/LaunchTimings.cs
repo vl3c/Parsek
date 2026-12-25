@@ -184,25 +184,25 @@ namespace Parsek
         /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
         internal virtual LoopPathTurn PathTurn => null;
 
-        /// <summary>The same for <paramref name="recordingId"/>: a ship left behind where the others wait in a low
-        /// orbit keeps the turn it was brought up with, and one that stays up when they land keeps the later one.</summary>
+        /// <summary>The same for <paramref name="recordingId"/>: a ship left behind where the others wait or turn off
+        /// keeps the turn it was brought up with, and one that stays up when they land keeps the later one.</summary>
         internal virtual LoopPathTurn PathTurnOf(string recordingId) => PathTurn;
 
-        /// <summary>The wait in its low orbit of the launch up at <paramref name="ut"/>, with the head at recorded
-        /// time <paramref name="loopUT"/>; the default for one that flies none, and for a
-        /// <paramref name="member"/> that stands on the ground through it.</summary>
+        /// <summary>How the launch up at <paramref name="ut"/> brings the parts of its path together, with the head
+        /// at recorded time <paramref name="loopUT"/>; the default for one flown as recorded, and for a
+        /// <paramref name="member"/> that stands on the ground through all of it.</summary>
         internal virtual LoopPathTurn.Wait PathWait(double ut, double loopUT, int member) => default(LoopPathTurn.Wait);
 
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way, so
         /// each launch has orbits of its own.</summary>
         internal virtual bool AimsItsCoasts => false;
 
-        /// <summary>What aims the ships of launch <paramref name="launch"/> again, and how long after the
-        /// recorded one it leaves. False when it is flown as recorded.</summary>
-        internal virtual bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
+        /// <summary>What aims the ships of launch <paramref name="launch"/> again, and by how much. False when it is
+        /// flown as recorded.</summary>
+        internal virtual bool TryGetAimedLaunch(long launch, out MoonTurn moon, out MoonLaunch aim)
         {
             moon = null;
-            offsetSeconds = double.NaN;
+            aim = default;
             return false;
         }
 
@@ -341,7 +341,7 @@ namespace Parsek
             offsetSeconds = LaunchUT(launch) - spanStartUT;
             turnedSeconds = schedule.PathTurn == null ? 0.0 : offsetSeconds;
             leftoverSeconds = double.NaN;
-            return (schedule.TryGetTurnAfterTheWait(launch, ref turnedSeconds)
+            return (schedule.TryGetTurnAtMeeting(launch, ref turnedSeconds)
                     || (!schedule.LaunchRetimesCoast(launch)
                         && (schedule.PathTurn == null || ReferenceEquals(schedule.PathTurn, LoopPathTurn.WithGround))))
                 && schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds);
@@ -357,8 +357,7 @@ namespace Parsek
             if (!schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch))
                 return 0.0;
             bool retimed = schedule.LaunchRetimesCoast(launch);
-            // From its wait in a low orbit on, the path's own turn says how it stands over the ground.
-            if ((!retimed && !onStationClock) || schedule.TurnsByItsWait(member, loopUT))
+            if (!retimed && !onStationClock)
                 return 0.0;
             double shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                 schedule, member, launch, ut, launchUT, loopUT, spanStartUT);
@@ -394,8 +393,8 @@ namespace Parsek
             => schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch)
                 ? schedule.PathWait(launch, loopUT, (ut - launchUT) - (loopUT - spanStartUT), member) : default(LoopPathTurn.Wait);
         internal override bool AimsItsCoasts => schedule.AimsItsCoasts;
-        internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
-            => schedule.TryGetAimedLaunch(launch, out moon, out offsetSeconds);
+        internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out MoonLaunch aim)
+            => schedule.TryGetAimedLaunch(launch, out moon, out aim);
         internal override double MinIntervalSeconds => schedule.MinIntervalSeconds;
         internal override double MaxIntervalSeconds => schedule.MaxIntervalSeconds;
         internal override bool AllWithinTolerance => schedule.AllLaunchesWithinTolerance;

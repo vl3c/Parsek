@@ -395,6 +395,8 @@ namespace Parsek.Tests.LoopRules
             Vector3d station = (world.StationPos(pid, live + lead) - world.BodyPos(g.Body, live + lead)).xzy;
             Quaternion attitude = AttitudeOf(pid, live + lead);
             g.Beside = pid;
+            positioner.VisitsLiveStationForTesting = (r, from) =>
+                units.VisitsLiveStation(rec.RecordingId, r.VesselPersistentId, r.RecordedVesselGuid, from, live, committed);
             if (!positioner.SettleBesideLiveStation(committed.GroupBy(r => r.RecordingId).ToDictionary(r => r.Key, r => r.First()),
                 rec.RecordingId, anchor, sections, s, g.ReplayUT,
                 ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, g.ReplayUT), ref station, ref attitude))
@@ -521,6 +523,13 @@ namespace Parsek.Tests.LoopRules
             Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
                 ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
             return true;
+        }
+
+        /// <summary>The path the map's line of member <paramref name="i"/> is made from.</summary>
+        internal Recording DrawnOnTheMap(int i, double live)
+        {
+            world.StandAt(live, BodyAt(committed[i], committed[i].StartUT));
+            return GhostPlaybackLogic.DrawnRecording(units, i, committed[i], live);
         }
 
         /// <summary>Where the map's plain marker stands for the ghost <paramref name="shown"/>, at the time it replays: the

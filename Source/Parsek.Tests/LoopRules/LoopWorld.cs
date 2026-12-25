@@ -396,9 +396,9 @@ namespace Parsek.Tests.LoopRules
         internal double ClockUT;
 
         /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
-        internal void PushStationsAlong(double seconds)
+        internal void PushStationsAlong(double seconds, uint onlyPid = 0)
         {
-            foreach (Station s in stations.Where(x => !x.OnSurface))
+            foreach (Station s in stations.Where(x => !x.OnSurface && (onlyPid == 0 || x.Pid == onlyPid)))
             {
                 OrbitSegment o = s.Orbit;
                 o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * seconds;
@@ -532,7 +532,9 @@ namespace Parsek.Tests.LoopRules
                     Found = true, ReadUT = w.ClockUT,
                     Match = TestLiveVesselSet.Resolve(Identities.For(vesselPid, recordedGuid),
                         new List<TestLiveVessel> { TestLiveVessel.Of(s.Pid, s.Guid) }, out _, out _),
-                    LaunchGuid = s.Guid, VesselName = s.Name, OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
+                    LaunchGuid = s.Guid, VesselName = s.Name, VesselPid = s.Pid,
+                    // ReplayProbe.StationAttitude: it does not turn in space.
+                    SurfaceAttitude = TrajectoryMath.PureInverse(w.GroundAttitude(s.Orbit.bodyName, w.clock.time)), OnSurface = s.OnSurface, Packed = true, Elements = s.Orbit,
                     BodyGravParameter = b.gravParameter, BodyRadius = b.Radius, BodyHasAtmosphere = b.atmosphere,
                     BodyAtmosphereDepth = b.atmosphereDepth,
                 };
