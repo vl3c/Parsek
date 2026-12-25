@@ -20,8 +20,8 @@ id = "FFL-21-kerbin-gilly-landing"
 #
 # WHAT IT PROVES, on launch 0, 1 and 2:
 #   1. No step at the edge of Kerbin nor at Eve's.
-#   2. The far watch goes with the ship over the last change of rows, 24 s above Gilly's ground, 4,418,256, 4,437,039
-#      and 4,424,630 s after the launch. The row before it is flown over Eve's frame and the row after it over Gilly's
+#   2. The far watch goes with the ship over the last change of rows, 24 s above Gilly's ground, 4,418,234, 4,437,017
+#      and 4,424,608 s after the launch. The row before it is flown over Eve's frame and the row after it over Gilly's
 #      ground, so a moon or a ground out of place is a camera that jumps.
 # Launches 1 and 2 arrive later, when the moon is in place. Launch 0 waits 199,314 s (55 hours) at Eve's edge for it: the
 # path that arrives that much later bends too far out of the planets' plane (`way=edge-wait ... why=steeper-path`), and
@@ -80,10 +80,10 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4174356}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4174368}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: beside the ship from 300 s before its last change of rows above Gilly.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4417956}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4417934}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "fd3bf6a79b14533d10c83476466eb735", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4418268}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4418246}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -100,10 +100,10 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4392453}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4392465}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: beside the ship from 300 s before its last change of rows above Gilly.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4436739}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4436717}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "fd3bf6a79b14533d10c83476466eb735", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4437051}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4437029}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -120,10 +120,10 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4380044}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4380056}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: beside the ship from 300 s before its last change of rows above Gilly.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4424330}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4424308}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "fd3bf6a79b14533d10c83476466eb735", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4424642}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4424620}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
