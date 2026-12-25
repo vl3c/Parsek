@@ -79,7 +79,7 @@ Not released yet.
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
-  planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  planet that bent their way** and their stations, as routes too. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
   to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to another planet flown much faster than usual now meets both planets** at its

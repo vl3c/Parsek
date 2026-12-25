@@ -392,6 +392,9 @@ namespace Parsek
             /// (<see cref="PathOf"/>).</summary>
             internal bool DrawsEachLaunch => RelaunchSchedule != null && RelaunchSchedule.DrawsEachLaunch;
 
+            /// <summary>True when the launches meet the real station this recording is of (<see cref="MissionRelaunchSchedule.StationsMet"/>).</summary>
+            internal bool MeetsTheStationOf(string recordingId) => RelaunchSchedule?.StationsMet?.Contains(recordingId) == true;
+
             /// <summary>True when a launch flies orbits of its own between planets: aimed for its window, or for its
             /// launch of a tour.</summary>
             internal bool FliesAimedOrbits => IsReaim || DrawsEachLaunch;

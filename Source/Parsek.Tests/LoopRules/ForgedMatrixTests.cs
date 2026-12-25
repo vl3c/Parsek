@@ -238,6 +238,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Route, "kerbin-duna-and-back").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-duna-orbit-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-duna-orbit-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-duna-station-and-back").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-duna-station-and-back").Meets(),
             Row(Situations.FitsNoRule, Loop, "kerbin-duna-long-stay-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-duna-long-stay-and-back").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-ike-ground-and-back").Gap(S6, EdgeJump(0.363)),
@@ -283,15 +285,22 @@ namespace Parsek.Tests.LoopRules
 
         internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows);
 
-        // Five launches of it are over 20 s of play on a slow machine, so it is held to its row in two halves. Switched on 12 to
-        // 20 years later one launch in three takes 23 to 29% longer or shorter on an arc: no path within 20% fits its window.
-        private const string LongToSearch = "fits-no-rule loop kerbin-eve-orbit-duna-orbit-and-back";
+        // Five launches of these take 10 to 20 s of play on a slow machine, so each is held to its row in parts, a few launches
+        // from each of these times on, in years after the flight. Of the flight past Eve switched on 12 to 20 years later one
+        // launch in three takes 23 to 29% longer or shorter on an arc: no path within 20% fits its window.
+        private static readonly Dictionary<string, double[]> LongToSearch = new Dictionary<string, double[]>
+        {
+            ["fits-no-rule loop kerbin-eve-orbit-duna-orbit-and-back"] = new[] { 0.0, 25.0, 50.0 },
+            ["burn-round-the-sun loop kerbin-ground-jool-station-eeloo-station"] = new[] { 0.0, 68.0 },
+            ["burn-round-the-sun route kerbin-ground-jool-station-eeloo-station"] = new[] { 0.0, 100.0 },
+        };
 
         // Nineteen ships, each asked for its launches from the slow ground of Moho: the recorded ship and the further ones are held
         // to the row apart.
         private const string ManyShips = "planet-to-planet loop moho-eeloo-landing";
 
-        public static IEnumerable<object[]> Keys => AllRows.Where(r => r.Key != LongToSearch && r.Key != ManyShips).Select(r => new object[] { r.Key });
+        public static IEnumerable<object[]> Keys => AllRows.Where(r => !LongToSearch.ContainsKey(r.Key) && r.Key != ManyShips).Select(r => new object[] { r.Key });
+        public static IEnumerable<object[]> Parts => LongToSearch.SelectMany(l => l.Value.Select(years => new object[] { l.Key, years }));
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
 
@@ -300,12 +309,11 @@ namespace Parsek.Tests.LoopRules
         public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
 
         [Theory]
-        [InlineData(0.0)]
-        [InlineData(25.0)]
-        public void AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(double switchedOnYearsLater)
+        [MemberData(nameof(Parts))]
+        public void AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(string key, double switchedOnYearsLater)
         {
-            MatrixRow row = AllRows.Single(r => r.Key == LongToSearch);
-            Check(row, w => ForgedFlights.Play(w, row.Name, row.Mode == Route, switchedOnYearsLater), 3);
+            MatrixRow row = AllRows.Single(r => r.Key == key);
+            Check(row, w => ForgedFlights.Play(w, row.Name, row.Mode == Route, switchedOnYearsLater), LongToSearch[key].Length > 2 ? 2 : 3);
         }
 
         [Theory]
