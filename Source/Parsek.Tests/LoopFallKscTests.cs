@@ -461,8 +461,8 @@ namespace Parsek.Tests
             // it; stamped 0 it was read as cycle 0's copy and the first run's fall was never kept.
             string flat = src.Replace("\r\n", "\n");
             string oneLine = System.Text.RegularExpressions.Regex.Replace(flat, @"\s+", " ");
-            Assert.Contains("UpdateSingleGhostKsc(i, rec, currentUT, currentUT, GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,", oneLine);
-            Assert.DoesNotContain("UpdateSingleGhostKsc(i, rec, currentUT, currentUT, 0,", flat);
+            Assert.Contains("UpdateSingleGhostKsc(i, rec, currentUT, targetUT, GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,", oneLine);
+            Assert.DoesNotContain("UpdateSingleGhostKsc(i, rec, currentUT, targetUT, 0,", flat);
             string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
             AssertInOrder(member,
                 "HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: memberHasFall)",

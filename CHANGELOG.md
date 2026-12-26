@@ -12,8 +12,8 @@ Not released yet.
 
 - **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
-- **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** nor vanish over
-  a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** on the map too,
+  nor vanish over a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
 - **Looped missions and supply routes always show their ship,** also where nobody recorded it: it
   flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
 - **Watching a looped ship as it leaves its station at another planet no longer shows only stars**

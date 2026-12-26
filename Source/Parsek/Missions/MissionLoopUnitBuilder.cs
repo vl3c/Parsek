@@ -784,12 +784,12 @@ namespace Parsek
             // Where ships part, each is drawn until the last of them is there. How long that is on its own clock differs with
             // the laps each launch leaves out: its window is long enough for all, and LaunchTimings.FlightEndUT ends it.
             double restSeconds = launch.Parted == null ? 0.0 : spanEndUT - spanStartUT;
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = WithDrawnTails(
-                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = WithSeams(WithDrawnTails(
+                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex), committed);
             if (launch.Parted != null)
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
-                    ship.MemberWindows = WithDrawnTails(
-                        ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT + restSeconds, realStations, null, memberWindowByIndex);
+                    ship.MemberWindows = WithSeams(WithDrawnTails(
+                        ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT + restSeconds, realStations, null, memberWindowByIndex), committed);
             AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
             if (parted != null)
             {

@@ -2087,7 +2087,6 @@ namespace Parsek
         }
 
         private TrajectoryPlaybackFlags[] rowFlagsScratch;
-        private readonly SeamCarryTable seamCarries = new SeamCarryTable();
 
         /// <summary>
         /// The flags of every row the engine plays: the committed recordings' own, then those of the further
@@ -2267,7 +2266,6 @@ namespace Parsek
 
             // Pre-compute flags
             TrajectoryPlaybackFlags[] flags = ComputePlaybackFlags(committed, currentUT, activeReFlyMarker);
-            seamCarries.Stamp(flags, committed, RecordingStore.StateVersion);
 
             // Build frame context
             var ctx = new FrameContext
@@ -2303,6 +2301,7 @@ namespace Parsek
             for (int i = 0; i < rows.Count; i++)
                 cachedTrajectories.Add(rows[i]);
             TrajectoryPlaybackFlags[] rowFlags = AddShipRowFlags(flags, rows);
+            SeamCarryTable.StampRows(rowFlags);
 
             // === Re-aim per-window transfer substitution (Phase 3c) ===
             // For each looping mission classified as a cross-parent single-hop interplanetary transfer,
