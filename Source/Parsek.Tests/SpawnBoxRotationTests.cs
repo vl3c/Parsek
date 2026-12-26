@@ -574,8 +574,8 @@ namespace Parsek.Tests
         public void EverySpawnCaller_BuildsItsBoxFromTheRecordedAttitude()
         {
             string src = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek");
-            string spawner = VesselSpawnerSourceFiles.ReadAll(src);
-            string ghoster = SourceTextCache.ReadAllText(Path.Combine(src, "Ghost", "VesselGhoster.cs"));
+            string spawner = SourceScanText.StripCSharpComments(VesselSpawnerSourceFiles.ReadAll(src));
+            string ghoster = SourceScanText.ReadCode(Path.Combine(src, "Ghost", "VesselGhoster.cs"));
             foreach (string text in new[] { spawner, ghoster })
             {
                 Assert.Contains("ResolveSpawnBox(", text);

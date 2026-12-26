@@ -96,6 +96,7 @@ namespace Parsek.Tests.LoopRules
                     rows = f.Committed.Select(Row).OrderBy(r => r, StringComparer.Ordinal).ToList();
                 }
                 LoopFlight.ResetProduct();
+                Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForTesting(); // the loaded flight finds its own launches
                 using (LoopWorld world = ForgedSave.World(preset))
                 {
                     ConfigNode state = FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE");

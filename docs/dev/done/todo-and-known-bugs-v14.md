@@ -4,6 +4,38 @@ Entries moved out of `docs/dev/todo-and-known-bugs.md` on 2026-12-26, on the own
 
 ---
 
+## ~~TEST-SUITE-SLOW-LOOP-TABLES~~: the xUnit suite took more than three times as long again within ten days, and the 10 s limit per test did not see it [FILED 2026-12-26 on the owner's question after a first test run of 24 minutes on the PC; FIXED 2026-12-26; tests, CI, medium]
+
+Measured on main `67dcf0f` on a 4-core cloud box, four shards: 67,374 tests, 3,738 s of test time, 1,133 s wall. On 2026-12-22 the same box took about 300 s for the whole suite (TEST-SUITE-SLOW-FIXTURE-SWEEPS, archived).
+
+- Cause: the loop and route tables written since 2026-12-24 (`Source/Parsek.Tests/LoopRules`) take 64% of it. Four theories go over the same 500 rows, and each case made the flight, loaded it and searched for its launches again. Each case stays under 10 s, so the limit per test passed them all.
+- The shard weights (`scripts/test-shard-weights.txt`) were made on another machine and left out what came later, so the shards ended five minutes apart.
+
+**Fix,** no test removed, no check, step or seed changed:
+
+1. A made-up flight is worked out once per process (`FlightForge.Made.cs`); every caller still gets recordings, pieces and stations of its own.
+2. A row of the matrices is loaded once and all its checks run on it (`RowChecks`); each case still reports its own result and output. A refused flight now fails the three theories that returned early on it.
+3. The launches found for a flight are kept while the bodies stay the same (`LoopFlight.KeepSearchesOf`). With every kept answer worked out again beside it: 12,066 of 12,066 alike.
+4. Product code, the same digits as before: ships of one flight share the search for the cheapest path of a window (`WindowPaths.CheapestCost`), and an orbit takes the sines and cosines of its angles once (`TwoBodyOrbit.WithRotation`). The game's own launch search gains as well.
+5. `UndockStationHalfTests` reads its craft files through `FixtureCorpus.LoadSnapshotNode`.
+6. New shard weights from the timed run.
+7. The xUnit job now warns, and does not fail, when the whole suite takes 15% longer than `scripts/test-shard-weights.txt` says, and names the classes that grew most (`ci_test_timings.py --growth-from`; the machine's speed is taken out by the median class). Against the weights file of before this fix it warns on the slow run above (27% longer, with the loop tables on top) and not on the fixed one (9%).
+
+Result on the same box with the same four shards, main `90789c2a` joined: 67,443 tests, 0 failed, 3,252 s of test time, 851 s wall (1,133 before), the shards within 5% of each other. The four checks over the rows of the matrices went from 957 s to 415 s. GitHub's runners are slower than this box, and four processes at once slow each other down there: the slow tests took about twice as long in the suite as on their own. First run of the PR there: 1,244 s for the shards (main 1,429 s), 4,773 s of test time (5,314 s), then 8 minutes for the second measurement of 23 tests over 10 s. So two more changes:
+
+8. On GitHub's runners three machines share the suite, 12 shards in all (`CLOUD_TEST_PART`, `XUNIT_MACHINES` in `ci_pick_runner.py`). By the measured class times the 12 shards are within 2 s of each other. The gate job proves from every machine's discovery reports that each case ran in exactly one shard (`ci_test_parts.py`). The PC still runs the suite on one runner.
+9. The second measurement runs only the cases over the limit, not every row of their theories (`PARSEK_TEST_ONLY_CASES`, `OnlyCasesDiscoverer`): five such tests take 31 s where they took 275 s.
+
+First run with both (2026-12-26): the three machines took 11, 9 and 6.5 minutes from start to end, side by side, where the first run of the PR took 32 on one machine. The gate found each of the 43,870 discovered cases in exactly one of the 12 shards, and the whole suite 7% over its weights file. GitHub's machines differ by up to two times in speed (shards of 440 s on one, 230 s on another, with even weights), so the slowest one sets the time.
+
+Tried and dropped: a build with optimisation (no difference under mono), and .NET 8 in place of mono (1.9 times as fast on four of the heavy classes, but one class crashed it, and neither the game nor the PC runs the mod on it).
+
+- Proof: every case of the changed classes was compared with the run before, by name, result and printed output: nothing missing, no line different. The review found that the kept flights blinded the two rounding-error theories of `ForgedFlightSteadyTests` (the shake was not in the key); it is now, and with a shake of 1e-3 in place of 1e-14 36 of their cases fail. A planted fault in `GhostRenderDirector.IsPartTheShipHasLeft` (it never says yes) fails 88 cases of `AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` and none of the other three checks of the same rows.
+- The tests added since the audit of 2026-12-22 were read for weak ones in the same pass: 54 source gates that a commented-out line fooled, and a few others (`docs/dev/done/research/test-quality-audit-2026-12-26/`).
+- Left: the aim at a moon (`MoonBends.TryRead`) is worked out several times for one loop unit, a third of the time of `LoopTimingHandOverTests` and `ReaimMoonLaunchTests`.
+
+---
+
 ## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, LIVE-PROVEN by MRW-24 `2026-12-26_1942`]
 
 - Closed 2026-12-26 (todo tidy): done. The small cases it left are listed in LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26 in `docs/dev/todo-and-known-bugs.md`.
@@ -270,7 +302,7 @@ save read the new way too. Design: `design-mission-profile.md` 4.3. Tests: `Miss
 - Cause: in a gap the Director holds what the frame before drew. PR 3768 (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP) rightly drops an orbit the ship has left, and then had nothing to draw.
 - Flown on a first fix, which only made the Director keep the burn's path (`2026-12-26_0926`): still no line. The map draws a flown leg only while the ship is between its samples, and the way ahead stops where the next orbit starts, so in the gap neither has anything to draw. That was so at 1x too, for as long as the gap lasts (2 s in this flight), and before PR 3768.
 - **Fix:** (1) a gap that begins after a flown leg is decided as that leg when there is nothing to hold, or when what is held is another part of the flight (`GhostSample.BeforeGap`, `GhostRenderDirector.Decide`), also after a jump in time or a scene load; (2) the map goes on drawing the leg just flown until the next orbit starts (`GhostTrajectoryPolylineRenderer.FindGapLeg`, from where the Director's path of this very frame ends, `ShadowRenderDriver.TracedPathEndUTThisFrame`). An orbit before the gap is not drawn that way: tried, and it was up to 1,337 km off in 4 situation rows with long gaps.
-- Tests: `ShadowRenderDriverTests.AFrameJustPastABurn_IsStillOnTheBurnsPath` and `InAGap_TheLegBeforeItIsDrawn_AndNoOther`; `MarkerMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` now also asks every gap after a flown leg, over all situation rows, for its line.
+- Tests: `ShadowRenderDriverTests.AFrameJustPastABurn_IsStillOnTheBurnsPath` and `InAGap_TheLegBeforeItIsDrawn_AndNoOther`; `ForgedMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` now also asks every gap after a flown leg, over all situation rows, for its line.
 - Flown on the fix, a jump into the gap at 1x with the map open: no `line-blink`, the burn's leg drawn until the next orbit starts at 174653.1 (`2026-12-26_1017`), and the map dump in the gap lists that leg as an active line of 5 points (`2026-12-26_1020`); the same two runs without the fix had the blink and no line (`_0944`, `_0941`).
 
 ---
@@ -2410,7 +2442,7 @@ LCO-2 (Dres low capture and landing) went red on one `line-blink`. The dark fram
 - Who sees it: any ghost, looped or not, after `Warp to...` and the fast forward buttons (they jump the clock), and at a time warp so fast that the burn passes between two frames (about 1000x and up, worked out and not flown). At low warp the burn is drawn first, as a flown path, and holding that is right. The rule is from June 2026, so 1.0.5 has it too.
 - The same without a jump: a coast into the ground that follows another orbit with no burn between them, such as a steep return from a moon, kept the orbit up to the moon's edge. Found by the test below on `kerbin-soden-orbit`.
 
-Fix: the chain lists the coasts it leaves out, and the Director drives such a coast on its own orbit however the clock came there, also right after a scene load, where the way down to the ground was missing (`GhostRenderChain.LeftOutCoasts`; contract in `design-map-ts-render-architecture.md`, "What a gap in the chain draws"). In any other gap an orbit is held only when it runs up to the gap, else it is dropped with its seed (`ShadowRenderDriver.DropConicLeftBehind`). A burn flown into the coast stays held, as before. `MarkerMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` tries every orbit of a flight before every gap of it, over all 522 situation rows: 337 failed before, none now.
+Fix: the chain lists the coasts it leaves out, and the Director drives such a coast on its own orbit however the clock came there, also right after a scene load, where the way down to the ground was missing (`GhostRenderChain.LeftOutCoasts`; contract in `design-map-ts-render-architecture.md`, "What a gap in the chain draws"). In any other gap an orbit is held only when it runs up to the gap, else it is dropped with its seed (`ShadowRenderDriver.DropConicLeftBehind`). A burn flown into the coast stays held, as before. `ForgedMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` tries every orbit of a flight before every gap of it, over all 522 situation rows: 337 failed before, none now.
 
 - OPEN, low: when the map comes from a flown path into such a coast at the end of a recording (the burn into it, or a jump out of the climb), it shows no line for the coast, only the icon: the path is held and ends there. From an orbit, or after a scene load, it shows the coast's orbit.
 

@@ -40,11 +40,11 @@ namespace Parsek.Tests
         public void Controller_TicksItWhileTheWatchRuns()
         {
             string dir = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Controllers");
-            string controller = SourceTextCache.ReadAllText(Path.Combine(dir, "FarWatchController.cs"));
+            string controller = SourceScanText.ReadCode(Path.Combine(dir, "FarWatchController.cs"));
             int clear = controller.IndexOf("terrainReset.Clear();", StringComparison.Ordinal);
             int tick = controller.IndexOf("terrainReset.Tick();", StringComparison.Ordinal);
             Assert.True(clear > 0 && tick > clear);
-            string reset = SourceTextCache.ReadAllText(Path.Combine(dir, "FarWatchTerrainReset.cs"));
+            string reset = SourceScanText.ReadCode(Path.Combine(dir, "FarWatchTerrainReset.cs"));
             int changed = reset.IndexOf("ReferenceEquals(now, lastBody)", StringComparison.Ordinal);
             Assert.True(changed > 0 && reset.IndexOf("sphere.ResetAndWait();", StringComparison.Ordinal) > changed);
         }

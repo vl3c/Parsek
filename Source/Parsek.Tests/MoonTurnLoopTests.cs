@@ -442,7 +442,7 @@ namespace Parsek.Tests
             }
             Assert.True(stays > 0);
             // The drawing takes the ellipse through the same turn.
-            string source = SourceTextCache.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+            string source = SourceScanText.ReadCode(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs"));
             Assert.Contains("plan = TurnStayOrbit(scene, recordingId, plan);", source);
             Assert.Contains("body, \"stay-ellipse\", turnBack)", source);

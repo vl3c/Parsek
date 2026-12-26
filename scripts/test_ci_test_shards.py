@@ -64,6 +64,17 @@ class CheckTests(unittest.TestCase):
         reports, summaries = self.good()
         self.assertEqual(shards.check(reports, summaries), [])
 
+    def test_shards_of_a_larger_run_are_checked_at_their_own_place(self):
+        reports = [shards.parse_report(report(3, 4, 9, {"A": 2})), shards.parse_report(report(4, 4, 9, {"B": 1}))]
+        summaries = [shards.summarize_xml(ET.fromstring(results(["A", "A"]))),
+                     shards.summarize_xml(ET.fromstring(results(["B"])))]
+        self.assertEqual(shards.check(reports, summaries, first=3, of=4), [])
+        self.assertIn("shard 3/4: 2 tests", shards.render_summary(reports, summaries, 3, 4))
+        self.assertTrue(any("report is for shard 3/4" in p for p in shards.check(reports, summaries, first=1, of=4)))
+        summaries[1] = shards.summarize_xml(ET.fromstring(results(["C"])))
+        self.assertTrue(any("shard 4/4: 1 selected classes have no result, e.g. B" in p
+                            for p in shards.check(reports, summaries, first=3, of=4)))
+
     def test_disagreeing_totals_are_a_problem(self):
         reports, summaries = self.good()
         reports[1]["discovered"] = 6

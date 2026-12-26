@@ -19,6 +19,11 @@
 # shard. `-xml FILE` then receives all shards' results merged into one file
 # (the per-shard files sit beside it as FILE.shard<i>.xml); other result
 # formats (-xmlv1, -html, -nunit, -junit) are refused while sharded.
+# CLOUD_TEST_PART=P/M (with CLOUD_TEST_SHARDS=N) makes this run one of M that
+# share the suite, each on a machine of its own: it runs the N shards
+# (P-1)*N+1 to P*N of M*N and checks those. That the M runs together missed no
+# test is for the caller to prove from the discovery reports, which sit beside
+# the results as FILE.shard<i>.report.txt (scripts/ci_test_parts.py).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -148,6 +153,7 @@ run_sharded() {
 
   export MONO_GC_PARAMS="${CALLER_MONO_GC_PARAMS:-$SHARD_GC_PARAMS}"
   echo "== Running $SHARDS shards at once (MONO_GC_PARAMS=$MONO_GC_PARAMS)"
+  [ "$PARTS" = "1" ] || echo "== Part $PART of $PARTS: shards $((FIRST + 1)) to $((FIRST + SHARDS)) of $TOTAL"
   local i dir start_all pids=()
   start_all=$(date +%s)
   for i in $(seq 1 "$SHARDS"); do
@@ -156,10 +162,10 @@ run_sharded() {
     (
       start=$(date +%s)
       set +e
-      PARSEK_TEST_SHARD="$i/$SHARDS" PARSEK_TEST_SHARD_REPORT="$dir/report.txt" \
+      PARSEK_TEST_SHARD="$((FIRST + i))/$TOTAL" PARSEK_TEST_SHARD_REPORT="$dir/report.txt" \
       PARSEK_TEST_SHARD_WEIGHTS="$REPO_ROOT/scripts/test-shard-weights.txt" TMPDIR="$dir/tmp" \
         mono "$RUNNER" Parsek.Tests.dll -noappdomain -parallel none ${args[@]+"${args[@]}"} -xml "$dir/results.xml" 2>&1 \
-        | sed -u "s|^|[shard $i/$SHARDS] |"
+        | sed -u "s|^|[shard $((FIRST + i))/$TOTAL] |"
       echo "${PIPESTATUS[0]} $(( $(date +%s) - start ))" > "$dir/exit"
     ) &
     pids+=($!)
@@ -200,7 +206,7 @@ run_sharded() {
     dir="$RUN_TMP/shard$i"
     read -r rc wall < "$dir/exit" 2>/dev/null || { rc=255; wall="?"; }
     peak_kb=$(awk -v i="$i" '$1 == i {print $2}' "$RUN_TMP/rss.txt" 2>/dev/null || true)
-    echo "shard $i/$SHARDS: exit $rc, wall $wall s, peak RSS $(( ${peak_kb:-0} / 1024 )) MB"
+    echo "shard $((FIRST + i))/$TOTAL: exit $rc, wall $wall s, peak RSS $(( ${peak_kb:-0} / 1024 )) MB"
     [ "$rc" = "0" ] || failed=1
     reports+=("$dir/report.txt")
     xmls+=("$dir/results.xml")
@@ -209,11 +215,13 @@ run_sharded() {
 
   local check_args=(check --reports "${reports[@]}" --xml "${xmls[@]}")
   [ "$filtered" = "1" ] && check_args+=(--filtered)
+  [ "$PARTS" = "1" ] || check_args+=(--first "$((FIRST + 1))" --of "$TOTAL")
   python3 "$REPO_ROOT/scripts/ci_test_shards.py" "${check_args[@]}" || failed=1
 
   if [ -n "$xml_out" ]; then
     for i in $(seq 1 "$SHARDS"); do
-      [ -f "$RUN_TMP/shard$i/results.xml" ] && cp "$RUN_TMP/shard$i/results.xml" "$xml_out.shard$i.xml"
+      [ -f "$RUN_TMP/shard$i/results.xml" ] && cp "$RUN_TMP/shard$i/results.xml" "$xml_out.shard$((FIRST + i)).xml"
+      [ -f "$RUN_TMP/shard$i/report.txt" ] && cp "$RUN_TMP/shard$i/report.txt" "$xml_out.shard$((FIRST + i)).report.txt"
     done
     python3 "$REPO_ROOT/scripts/ci_test_shards.py" merge "$xml_out" "${xmls[@]}" || failed=1
   fi
@@ -233,7 +241,16 @@ fi
 case "$SHARDS" in
   ''|*[!0-9]*) echo "ERROR: CLOUD_TEST_SHARDS must be a whole number, got '$SHARDS'" >&2; exit 2 ;;
 esac
-if [ "$SHARDS" -gt 1 ]; then
+PART=1 PARTS=1
+if [ -n "${CLOUD_TEST_PART:-}" ]; then
+  if ! [[ "$CLOUD_TEST_PART" =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+    echo "ERROR: CLOUD_TEST_PART must be P/M with 1 <= P <= M, got '$CLOUD_TEST_PART'" >&2; exit 2
+  fi
+  PART="${BASH_REMATCH[1]}" PARTS="${BASH_REMATCH[2]}"
+fi
+FIRST=$(( (PART - 1) * SHARDS ))
+TOTAL=$(( PARTS * SHARDS ))
+if [ "$TOTAL" -gt 1 ]; then
   run_sharded "$@"
   exit $?
 fi

@@ -253,6 +253,13 @@ namespace Parsek.Reaim
             Clear();
         }
 
+        /// <summary>The same with the answers of <see cref="SolveMoonTurnAt"/> kept: they hold for every flight with that digest
+        /// among the same bodies, and are most of the work of a test that builds one again.</summary>
+        internal void ForgetWindowsForTesting()
+        {
+            ClearWindows();
+        }
+
         internal void ClearOverridesForTesting()
         {
             BuilderOverrideForTesting = null;
@@ -263,11 +270,16 @@ namespace Parsek.Reaim
 
         private void Clear()
         {
+            ClearWindows();
+            moonTurnAnswers.Clear();
+        }
+
+        private void ClearWindows()
+        {
             cacheByKey.Clear();
             entryCountByMember.Clear();
             pendingLogLines.Clear();
             failedBuilds.Clear();
-            moonTurnAnswers.Clear();
             tailed.Clear();
             useClock = 0;
         }

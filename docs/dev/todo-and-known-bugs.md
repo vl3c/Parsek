@@ -863,4 +863,8 @@ None of these was reported by the owner. Most were found by made-up flights or b
 - LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING: launch, dock, undock, at least one orbit on rails and a landing at home, as a supply route.
 - ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED: a real push of the docked pair during the recorded flight.
 
+**The unit tests**
+
+- TEST-SUITE-SLOW-LOOP-TABLES: the aim at a moon (`MoonBends.TryRead`) is worked out several times for one loop unit, a third of the time of `LoopTimingHandOverTests` and `ReaimMoonLaunchTests`. Finished after this list was made.
+
 ---

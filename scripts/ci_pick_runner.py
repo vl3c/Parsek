@@ -22,7 +22,11 @@ the PC, anything else or unset = automatic), PC_RUNNER_HEARTBEAT, IS_FORK
 (`true` for a pull request from another repository: always cloud, it gets no
 secrets and the PC refuses it anyway), NOW (unix time; defaults to the clock).
 
-Output: `runs_on=<json>` (xUnit), `runs_on_il=<json>` (IL graph) and
+On GitHub's runners the xUnit suite is split over XUNIT_MACHINES machines (one
+of them needs 25 minutes for it); the PC runs it on one runner.
+
+Output: `runs_on=<json>` (xUnit), `runs_on_il=<json>` (IL graph),
+`xunit_parts=<json>` ([1], or [1, 2, .. XUNIT_MACHINES]), `xunit_machines=<n>` and
 `reason=<text>` lines appended to $GITHUB_OUTPUT
 (printed when it is unset), for `runs-on: ${{ fromJSON(...) }}`.
 """
@@ -34,6 +38,7 @@ import time
 
 PC_LABELS = ["self-hosted", "parsek-pc"]
 CLOUD = "ubuntu-latest"
+XUNIT_MACHINES = 3
 FORCED = "CI_LOCAL_RUNNER=force"
 # The PC beats every 30 s; three minutes without one read as gone.
 MAX_AGE_SECONDS = 180
@@ -91,8 +96,9 @@ def main():
         os.environ.get("IS_FORK", "").strip().lower() == "true",
         now)
     runs_on_il = runs_on if reason == FORCED else CLOUD
-    lines = "runs_on=%s\nruns_on_il=%s\nreason=%s\n" % (
-        json.dumps(runs_on), json.dumps(runs_on_il), reason)
+    machines = XUNIT_MACHINES if runs_on == CLOUD else 1
+    lines = "runs_on=%s\nruns_on_il=%s\nxunit_parts=%s\nxunit_machines=%d\nreason=%s\n" % (
+        json.dumps(runs_on), json.dumps(runs_on_il), json.dumps(list(range(1, machines + 1))), machines, reason)
     target = os.environ.get("GITHUB_OUTPUT")
     if target:
         with open(target, "a") as f:

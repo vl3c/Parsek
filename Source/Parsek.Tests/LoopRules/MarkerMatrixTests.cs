@@ -12,6 +12,7 @@ namespace Parsek.Tests.LoopRules
     /// The map's plain marker held to the ship of the flight scene over every row of the matrices, as a loop and
     /// as a route, on a launch that no longer stands where it was flown: the marker reads the committed recording and the
     /// flight the trajectory the launch in the air draws, so each turn, aim and lap the one takes the other has to take too.
+    /// The matrix classes ask it of their rows (<see cref="RowCheck.Marker"/>, <see cref="RowCheck.NoOrbitLeft"/>).
     /// </summary>
     [Collection("Sequential")]
     public partial class MarkerMatrixTests : IDisposable
@@ -22,14 +23,6 @@ namespace Parsek.Tests.LoopRules
         // A ship led to its station along the station's orbit coasts there, and the map draws that coast on the ship's own
         // orbit (todo LOOP-MAP-MARKER-OFF-A-GUIDED-WAY-IN).
         private const double GuidedOffMetres = 15000.0;
-
-        private static IEnumerable<MatrixRow> AllRows
-            => SituationMatrixTests.AllRows.Concat(ForgedMatrixTests.AllRows).Concat(OuterPlanetsMatrixTests.AllRows)
-                // One loop there starts its next copy before the last has landed: LiveAt needs a clock that only goes up.
-                .Concat(MinorPlanetsMatrixTests.Rows.Where(r => r.Name != "crokslev-tilted-orbit-landing"))
-                .Where(r => r.Refusal == null);
-
-        public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
 
         private readonly ITestOutputHelper output;
 
@@ -44,26 +37,13 @@ namespace Parsek.Tests.LoopRules
         // catches: a marker on the recorded path of a coast that is aimed again (up to 1.7e8 km off), on a copy
         // read with another launch's aim, on a relative stretch that the drawn piece reads over the ground, or at
         // the recorded place of a station that is elsewhere now (1,485 km off).
-        [Theory]
-        [MemberData(nameof(Keys))]
-        public void TheMarker_StandsWithTheShip(string key)
+        internal static void TheMarkerStandsWithTheShip(LoopWorld world, LoopFlight f)
         {
-            MatrixRow row = AllRows.Single(r => r.Key == key);
-            using (LoopWorld world = WorldOf(row))
-            {
-                LoopFlight f = row.Load(world);
-                if (f.Refusal != null)
-                    return;
-                StandWithTheShip(world, f);
-                // Of a flight that leaves at every window the second ship as well.
-                if (f.Ships > 1)
-                    StandWithTheShip(world, f.FurtherShip(1));
-            }
+            StandWithTheShip(world, f);
+            // Of a flight that leaves at every window the second ship as well.
+            if (f.Ships > 1)
+                StandWithTheShip(world, f.FurtherShip(1));
         }
-
-        private static LoopWorld WorldOf(MatrixRow row)
-            => MinorPlanetsFlights.Names.Contains(row.Name) ? MinorPlanetsTable.World()
-                : OuterPlanetsFlights.Names.Contains(row.Name) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
         private static void StandWithTheShip(LoopWorld world, LoopFlight f)
         {
@@ -109,7 +89,6 @@ namespace Parsek.Tests.LoopRules
             }
             Assert.True(both > 0, "nothing compared");
             AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
-            AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
             Assert.True(worst < OffMetres, FormattableString.Invariant($"{f.Name}: {worst:G6} m off: {where}"));
         }
 
@@ -128,7 +107,7 @@ namespace Parsek.Tests.LoopRules
         {
             using (LoopWorld world = LoopWorld.Stock())
             {
-                LoopFlight f = AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
+                LoopFlight f = SituationMatrixTests.AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
                 var probe = new ReplayProbe(f);
                 LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
                 int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsDrawnByItsNeighbours(f.Committed[i].TrackSections, 1)
@@ -153,7 +132,7 @@ namespace Parsek.Tests.LoopRules
         {
             using (LoopWorld world = LoopWorld.Stock())
             {
-                LoopFlight f = AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
+                LoopFlight f = SituationMatrixTests.AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
                 var probe = new ReplayProbe(f);
                 LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
                 int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsDrawnByItsNeighbours(f.Committed[i].TrackSections, 1));
@@ -174,7 +153,7 @@ namespace Parsek.Tests.LoopRules
         {
             using (LoopWorld world = LoopWorld.Stock())
             {
-                LoopFlight f = AllRows.Single(r => r.Key == "long-wait route station-stay-recorded").Load(world);
+                LoopFlight f = SituationMatrixTests.AllRows.Single(r => r.Key == "long-wait route station-stay-recorded").Load(world);
                 var probe = new ReplayProbe(f);
                 LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
                 int circled = 0, placed = 0, most = 0;

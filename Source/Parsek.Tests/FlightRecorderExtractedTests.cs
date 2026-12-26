@@ -797,7 +797,7 @@ namespace Parsek.Tests
         [Fact]
         public void PackedStart_AsksTheSurfaceQuestionBeforeItOpensAnOrbit()
         {
-            string text = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+            string text = SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek",
                 "Recording", "FlightRecorder.StartRecording.cs")));
             int packed = text.IndexOf("if (v.packed)", System.StringComparison.Ordinal);

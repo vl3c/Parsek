@@ -105,7 +105,7 @@ namespace Parsek.Tests
         [Fact]
         public void BothWatches_CheckTheirLockEveryFrameTheyRun()
         {
-            string watch = Read("WatchModeController.cs");
+            string watch = SourceScanText.StripCSharpComments(Read("WatchModeController.cs"));
             int update = watch.IndexOf("internal void UpdateWatchCamera()", StringComparison.Ordinal);
             int notWatching = watch.IndexOf("if (watchedRecordingIndex < 0)", update, StringComparison.Ordinal);
             int suppressedExit = watch.IndexOf("WatchEndWarp.ReasonReFlySuppressed", update, StringComparison.Ordinal);
@@ -114,7 +114,7 @@ namespace Parsek.Tests
             Assert.True(update > 0 && notWatching > update && suppressedExit > notWatching
                 && reassert > suppressedExit && nextStep > reassert);
 
-            string far = Read("FarWatchController.cs");
+            string far = SourceScanText.StripCSharpComments(Read("FarWatchController.cs"));
             int farUpdate = far.IndexOf("internal void Update()", StringComparison.Ordinal);
             int notRunning = far.IndexOf("if (!IsRunning)", farUpdate, StringComparison.Ordinal);
             int farReassert = far.IndexOf("ReassertInputLock();", farUpdate, StringComparison.Ordinal);

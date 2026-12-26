@@ -23,6 +23,7 @@ namespace Parsek.Tests.LoopRules
         {
             ForgeTransfer.ShakeForTesting = 0.0;
             LoopFlight.ResetProduct();
+            LoopFlight.ForgetSearches();
         }
 
         /// <summary>The flights with stock planets the committed lanes fly.</summary>
@@ -74,6 +75,7 @@ namespace Parsek.Tests.LoopRules
         private static List<double> Plan(string name, double shake)
         {
             LoopFlight.ResetProduct();
+            LoopFlight.ForgetSearches();
             using (LoopWorld world = LoopWorld.Stock())
             {
                 ForgeTransfer.ShakeForTesting = shake;
@@ -120,6 +122,7 @@ namespace Parsek.Tests.LoopRules
         private static List<double> LineUps(string name, string planet, string moon, bool route, double shake)
         {
             LoopFlight.ResetProduct();
+            LoopFlight.ForgetSearches();
             using (var lane = new ReplayLaneModel("pad-runway-pair", forged: "forged-" + name))
             {
                 lane.World[planet].gravParameter *= 1.0 + shake;
