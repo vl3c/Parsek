@@ -176,17 +176,24 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void TheIdOfAFlight_IsTheOneTheLanesName()
         {
+            // Each spec is looked through once, not once for every flight.
+            ILookup<string, string> specs = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
+                .Select(SourceTextCache.ReadAllText)
+                .SelectMany(spec => Regex.Matches(spec, "(?m)^injectedRecordings\\s*=\\s*\"([^\"]+)\"").Cast<Match>().Select(m => (Preset: m.Groups[1].Value, Spec: spec)))
+                .ToLookup(x => x.Preset, x => x.Spec);
+            int named = 0;
             foreach (object[] lane in Lanes())
             {
                 var preset = (string)lane[0];
                 string id = ForgedSave.TreeId(preset);
                 Assert.Matches("^[0-9a-f]{32}$", id);
-                foreach (string file in Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml"))
+                foreach (string spec in specs[preset])
                 {
-                    string spec = SourceTextCache.ReadAllText(file);
-                    if (Regex.IsMatch(spec, @"(?m)^injectedRecordings\s*=\s*""" + preset + "\"")) Assert.Contains("tree = \"" + id + "\"", spec);
+                    Assert.Contains("tree = \"" + id + "\"", spec);
+                    named++;
                 }
             }
+            Assert.True(named > 40, named + " specs name a made-up flight");
         }
 
         [Fact]
