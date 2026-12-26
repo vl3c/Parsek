@@ -141,6 +141,12 @@ namespace Parsek
                 ? new MissionRelaunchSchedule.StayCuts(request.DockedCuts, 0, request.Span) : null;
         }
 
+        // The same for a flight of which nothing is timed after `lastTimedUT`.
+        private static MissionRelaunchSchedule.StayCuts StayCutsAfter(in LaunchPlanRequest request, double lastTimedUT)
+            => !request.LeavesDockedTimeOut || MissionRelaunchSchedule.StayCuts.Refuse(
+                    request.DockedCuts, request.LeadCuts, false, lastTimedUT, request.SpanStartUT, request.SpanEndUT) != null
+                ? null : new MissionRelaunchSchedule.StayCuts(request.DockedCuts, request.LeadCuts, request.Span);
+
         private static double PlayedSpan(MissionRelaunchSchedule.StayCuts stayCuts, double span)
             => stayCuts == null ? span : stayCuts.PlayedSeconds;
 

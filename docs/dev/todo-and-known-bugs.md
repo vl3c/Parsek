@@ -1650,6 +1650,24 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Left: the flight to such a station and back to the moon ("Minmus base to Kerbin station and back", every 50 days) has the same cause at both ends of its stay (`MoonRoundTrip`). It needs the same tie on two ways, with the docked time between them.
 - Tests: `LoopRules/MoonToPlanetStationTests`.
 
+## ~~EVE-TO-GILLY-BASE-SELDOM~~: a loop or route between a base on Eve and one on Gilly launched every 100 to 140 Kerbin days [FILED and FIXED 2026-12-26; found by the simulator's trips played in the game's own code; mission loops and supply routes, medium]
+
+- What was seen, hours between launches on average: Eve base to Gilly base 827, back 595, Minmus base to KSC 128. From and to stations at the same places it was 35 to 84.
+- Cause: with no station in orbit the flight was timed by `MoonTurn`, which launches when the planet's ground and the moon stand as recorded. Gilly and Minmus do not take their ground along as the Mun does, so that ground had to fit as well, by chance: 2 of 100 tries at Gilly.
+- **Fix:** such a flight is timed as one with stations is (`MoonMeeting`), by the moon's ground alone or, where a low orbit was flown round the moon, at any time; the other ground is waited for in the low orbit there or met on a coast up to 5% longer or shorter (`MissionLoopUnitBuilder.TwoGrounds.cs`, `ReadMeetingOfTwoGrounds`). It is taken only when launches come at least a tenth more often (`MeanGapSeconds`, one ship at a time), so KSC to a Minmus base keeps its launches, and every flight to a moon that takes its ground along does.
+- A round low orbit tilted by more than 2 degrees (5 at the simulator's Eve base) is waited in too on such a flight, until the ground is back under it within the limits of a landing from such an orbit (`LandingWait`). The wait is flown on the circle through the recorded place and the turned one (`LowOrbitWait.TryFindTilted`), which bends the course by at most 5 degrees at each end; on the recorded orbit itself the ship stepped by 4 to 16 km as it left. An orbit left on a course more than 5 degrees off the equator has no such circle: it is refused at once and the coast alone is used (looking for one took seconds at every rebuild; found in review).
+- Days docked at the last base are left out as before (10 seconds a stop): nothing of such a flight is timed after its last crossing, wait and change of path (`MoonMeeting.LastTimedUT`, `StayCutsAfter`). A loop that stays 400 days at Gilly leaves every 40 hours (before: 1,295).
+- Now, hours: Eve base to Gilly base 36, back 99, Minmus base to KSC 61. Both bases met within a metre, no jump.
+- Left: a flight from a tilted low orbit to a station round a moon does not use that wait yet: Eve base to Gilly station leaves every 54 hours, 48 with it.
+- Tests: `LoopRules/TwoGroundsTests`, `LowOrbitWaitTests.InATiltedOrbit_TheWaitEndsWhereThePathGoesOn`, lanes FFL-107 (loop) and FFL-108 (route), both flown dry, first flights owed.
+- Measured beside it: 64 trips between Slate, Eeloo and the other places round Sarnus. None is held back by a rule as these were; the slowest are Ovok station to Eeloo base (559 hours) and Tekto station to a Slate base (214). Starts from bases on those moons cannot be made up by the test forge and are not measured.
+
+## LOOP-STEP-AT-SARNUS-EDGE: some launches from the launch site to Slate's station and an Eeloo base step into Sarnus' space [FILED 2026-12-26 from the simulator's example of Outer Planets; mission loops and supply routes, low, computed]
+
+- Of the first five launches of "KSC, Slate station, Eeloo base" two reach the edge of Sarnus' space 4.7 and 5.2 million km (1.7 and 1.9 spheres) from where they go on inside it, with a corner of 116 and 145 degrees. The three others are within 3 m. All docks and landings are met.
+- What the log says: `every window flies the recorded flight time on the even step reason=no-room`. The mission is longer than its windows and keeps the recorded flight time of 4.9 Kerbin years at each, and the arrival is turned to when Slate and Eeloo can both be reached. Not looked into further: whether another flight time in those windows meets the turned arrival.
+- The owner accepts steps at these edges where no better way was found (2026-12-26).
+
 ## ~~MOON-TO-MOON-STATION-SELDOM~~: a loop or route from a moon to a station round another moon of the same planet launched too seldom [FILED and FIXED 2026-12-26 (1.0.6); found by the simulator's trips played in the game's own code; mission loops and supply routes, medium; FFL-57 flew it, green `2026-12-26_0809`]
 
 - What was seen, hours between launches on average: Laythe station to Tylo station 204, Tylo to Bop 402, Mun to Minmus 78, Minmus to Mun 89.

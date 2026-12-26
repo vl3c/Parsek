@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Xunit;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
@@ -63,6 +64,58 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a wait in a tilted orbit that ends beside the place its path goes on from, or turns the ship off its course by more
+        // than 5 degrees on the way in or out. A steep orbit has one only where the ship left it at its highest or lowest place.
+        [Theory]
+        [InlineData(3.0, 40.0, true)]
+        [InlineData(5.0, 0.0, true)]
+        [InlineData(5.0, 270.0, true)]
+        [InlineData(30.0, 90.0, true)]
+        [InlineData(30.0, 0.0, false)]
+        [InlineData(6.0, 0.0, false)]
+        [InlineData(90.0, 45.0, false)]
+        public void InATiltedOrbit_TheWaitEndsWhereThePathGoesOn(double tilt, double leavesAt, bool waits)
+        {
+            const double radius = 7e5;
+            OrbitSegment flown = Orbit(radius, 0.0, tilt, leavesAt, 0.0);
+            var ship = new Recording { VesselPersistentId = 7u, OrbitSegments = new List<OrbitSegment> { flown } };
+            var pieces = new List<MoonTrip.Piece> { new MoonTrip.Piece { Recording = ship, FromUT = flown.startUT, ToUT = flown.endUT } };
+            var kerbin = new TrajectoryMath.BoundaryFrame.BodyRotation { BodyName = "Kerbin", Rotates = true, RotationPeriod = KerbinDay, GravParameter = KerbinMu };
+            LowOrbitWait low = LowOrbitWait.TryFindTilted(pieces, 7u, kerbin, double.NegativeInfinity, double.PositiveInfinity, o => true);
+            // A steep orbit is refused at once: looking for a launch that can wait there took seconds.
+            Assert.Equal(waits, low != null);
+            if (low == null)
+                return;
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(flown, KerbinMu, out TwoBodyOrbit recorded));
+            recorded.GetStateAtUT(flown.endUT, out Vector3d place, out Vector3d course);
+            int waited = 0;
+            for (double asked = 5.0; asked < 360.0; asked += 5.0)
+            {
+                if (!low.TryWaitForGround(asked * Math.PI / 180.0, GroundRate, 1e-3, out LadderCircling wait) || wait == null)
+                    continue;
+                waited++;
+                Assert.InRange(wait.Seconds, 1e-3, 4.0 * KerbinDay);
+                Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(wait.Orbit, KerbinMu, out TwoBodyOrbit circle));
+                circle.GetStateAtUT(wait.Orbit.startUT, out Vector3d from, out Vector3d leaves);
+                circle.GetStateAtUT(wait.Orbit.startUT + wait.Seconds, out Vector3d to, out Vector3d arrives);
+                double turn = asked * Math.PI / 180.0 + GroundRate * wait.Seconds;
+                Assert.InRange((from - place).magnitude, 0.0, 1.0);
+                Assert.InRange((to - Turned(place, turn)).magnitude, 0.0, 1.0);
+                Assert.InRange(Degrees(leaves, course), 0.0, LandingWait.MaxTurnDegrees + 1e-3);
+                Assert.InRange(Degrees(arrives, Turned(course, turn)), 0.0, LandingWait.MaxTurnDegrees + 1e-3);
+            }
+            Assert.True(waited > 40, waited.ToString());
+            // One that is level is waited in at any point of its lap instead.
+            ship.OrbitSegments[0] = Orbit(radius, 0.0, 1.0, leavesAt, 0.0);
+            Assert.Null(LowOrbitWait.TryFindTilted(pieces, 7u, kerbin, double.NegativeInfinity, double.PositiveInfinity, o => true));
+        }
+
+        private static Vector3d Turned(Vector3d v, double radians)
+            => new Vector3d(Math.Cos(radians) * v.x - Math.Sin(radians) * v.y, Math.Sin(radians) * v.x + Math.Cos(radians) * v.y, v.z);
+
+        private static double Degrees(Vector3d a, Vector3d b)
+            => Math.Atan2(Vector3d.Cross(a, b).magnitude, Vector3d.Dot(a, b)) * 180.0 / Math.PI;
+
         // Near the height at which it stands above one place the ship would wait for months.
         [Fact]
         public void HighUp_TheWaitHasNoBound()
@@ -72,13 +125,17 @@ namespace Parsek.Tests
         }
 
         private static LowOrbitWait Leaving(double radius, double eccentricity, double inclination, double leavesAt, double periapsisAt)
+            => LowOrbitWait.AtTheEndOf(Orbit(radius, eccentricity, inclination, leavesAt, periapsisAt), 0u, KerbinMu);
+
+        // One lap that ends so far past the place where it crosses the equator northward.
+        private static OrbitSegment Orbit(double radius, double eccentricity, double inclination, double leavesAt, double periapsisAt)
         {
             double lap = 2.0 * Math.PI * Math.Sqrt(radius * radius * radius / KerbinMu);
-            return LowOrbitWait.AtTheEndOf(new OrbitSegment
+            return new OrbitSegment
             {
                 bodyName = "Kerbin", semiMajorAxis = radius, eccentricity = eccentricity, inclination = inclination,
                 argumentOfPeriapsis = leavesAt - periapsisAt, meanAnomalyAtEpoch = periapsisAt * Math.PI / 180.0, epoch = lap, startUT = 0.0, endUT = lap,
-            }, 0u, KerbinMu);
+            };
         }
     }
 }

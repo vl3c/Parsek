@@ -23,6 +23,10 @@ namespace Parsek
         /// <summary>The most the circle's speed may be off the ship's own at either end, as a share of it.</summary>
         internal const double MaxSpeedStep = 0.05;
 
+        // The same for a wait that joins its two places (JoinsItsPlaces): the course may bend there by as much as a ship may
+        // come down off its recorded one (LandingWait.MaxTurnDegrees).
+        private static readonly double MostSpeedStepWhereItJoins = 2.0 * Math.Sin(0.5 * LandingWait.MaxTurnDegrees * Math.PI / 180.0);
+
         // Two pieces of one orbit are of one size, but for this share of it.
         private const double SameOrbitShare = 0.005;
         // An orbit cut off by a change of warp goes on in the next piece this soon.
@@ -134,6 +138,28 @@ namespace Parsek
             return InWholeLapsOverGround(last, ship, body, out reason);
         }
 
+        /// <summary>
+        /// The wait for the ground of <paramref name="body"/> in the last round but tilted orbit <paramref name="ship"/> flew
+        /// there in that time, for a ship that goes on far: once the ground is back under the recorded place, within the limits
+        /// of <see cref="LandingWait"/>, it goes round on the circle through that place and the one it has turned to, and so
+        /// leaves without a step. Null when it flew none that <paramref name="isClear"/> of the ground, and for one it leaves on too
+        /// steep a course: both places lie equally far from the equator, so the circle through them bends the course by at least its
+        /// angle with the equator at one of the two. Pure.
+        /// </summary>
+        internal static LowOrbitWait TryFindTilted(
+            IReadOnlyList<MoonTrip.Piece> pieces, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation body,
+            double fromUT, double beforeUT, Func<OrbitSegment, bool> isClear)
+        {
+            LowOrbitWait wait = TryFindLast(pieces, ship, body.BodyName, fromUT, beforeUT, o => IsRound(o) && !IsLevel(o) && isClear(o), out OrbitSegment last)
+                ? InWholeLapsOverGround(last, ship, body, out _) : null;
+            if (wait == null)
+                return null;
+            wait.JoinsItsPlaces = true;
+            Vector3d east = new Vector3d(-wait.place.y, wait.place.x, 0.0).normalized;
+            double alongTheEquator = Math.Min(1.0, Math.Abs(Vector3d.Dot(wait.velocity.normalized, east)));
+            return 2.0 * Math.Sin(0.5 * Math.Acos(alongTheEquator)) <= MostSpeedStepWhereItJoins + 1e-9 ? wait : null;
+        }
+
         private static LowOrbitWait InWholeLapsOverGround(
             in OrbitSegment orbit, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation body, out string reason)
         {
@@ -207,7 +233,13 @@ namespace Parsek
             if (ahead < 0.0)
                 ahead += TwoPi;
             ahead += moreLaps * TwoPi;
-            double seconds = ahead / Math.Abs(rate);
+            return Settled(turnAtZeroRadians, turnRate, ahead / Math.Abs(rate));
+        }
+
+        // The wait near `seconds` whose circle brings the ship to its turned place.
+        private double Settled(double turnAtZeroRadians, double turnRate, double seconds)
+        {
+            double rate = Rate - turnRate;
             // The way over the pole side of a tilted lap is not quite the way round the axis: settle on it.
             // What asks may turn faster than the ship goes round, and then a longer wait falls behind.
             double gained = rate * Math.Sign(Rate);
@@ -283,6 +315,9 @@ namespace Parsek
         /// <summary>True for a stretched or tilted orbit, which the ship leaves at the recorded place alone.</summary>
         internal bool WholeLaps => recorded.HasValue;
 
+        /// <summary>True for one of <see cref="TryFindTilted"/>.</summary>
+        internal bool JoinsItsPlaces { get; private set; }
+
         // The orbit it goes round then, and how the recorded place there comes back over the turning ground; null for a
         // wait that no ground asks for.
         private OrbitSegment? recorded;
@@ -314,6 +349,8 @@ namespace Parsek
         {
             wait = null;
             double seconds;
+            if (JoinsItsPlaces)
+                return TryJoinPlaces(turnAtZeroRadians, turnRate, leastSeconds, out wait);
             if (passes == null)
             {
                 seconds = SecondsFor(turnAtZeroRadians, turnRate);
@@ -323,6 +360,23 @@ namespace Parsek
             else if (!passes.TryRead(turnAtZeroRadians / turnRate, out seconds, out _))
                 return false;
             return !(seconds > leastSeconds) || TryMake(seconds, turnAtZeroRadians + turnRate * seconds, out wait);
+        }
+
+        // The first pass whose circle keeps the ship near its course: a steep orbit has one only where the ship left it near its
+        // highest or lowest place.
+        private bool TryJoinPlaces(double turnAtZeroRadians, double turnRate, double leastSeconds, out LadderCircling wait)
+        {
+            wait = null;
+            double pass = 0.0;
+            for (double least = 0.0; passes.TryRead(turnAtZeroRadians / turnRate, least, out pass, out _); least = pass + 0.5 * passes.BetweenPasses)
+            {
+                if (pass <= leastSeconds)
+                    return true;
+                double seconds = Settled(turnAtZeroRadians, turnRate, pass);
+                if (TryMake(seconds, turnAtZeroRadians + turnRate * seconds, out wait))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>So many laps of the recorded orbit, for a wait in whole laps. Pure.</summary>
@@ -389,7 +443,7 @@ namespace Parsek
             wait = null;
             if (!(seconds > 0.0) || double.IsInfinity(seconds) || double.IsNaN(turnRadians))
                 return false;
-            if (passes != null)
+            if (passes != null && !JoinsItsPlaces)
             {
                 OrbitSegment round = recorded.Value;
                 round.startUT = LeaveUT;
@@ -471,7 +525,7 @@ namespace Parsek
         private bool TryFly(double seconds, double turn, in Vector3d leaves, in Vector3d arrives, out LadderCircling wait)
         {
             wait = null;
-            double most = MaxSpeedStep * velocity.magnitude;
+            double most = (JoinsItsPlaces ? MostSpeedStepWhereItJoins : MaxSpeedStep) * velocity.magnitude;
             double burn = (leaves - velocity).magnitude, back = (Turned(velocity, turn) - arrives).magnitude;
             if (!(burn <= most) || !(back <= most)
                 || !TwoBodyOrbit.TryCreate(place, leaves, gravParameter, LeaveUT, out TwoBodyOrbit orbit))

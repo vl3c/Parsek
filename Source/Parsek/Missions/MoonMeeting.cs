@@ -128,6 +128,27 @@ namespace Parsek
 
         internal override MoonTurn Moon => moon;
 
+        /// <summary>Between the grounds of the planet and the moon alone nothing is timed after <see cref="LastTimedUT"/>.</summary>
+        internal override bool LetsDockedTimeOut => MeetsGroundsAlone;
+
+        /// <summary>The flight meets no station, but the grounds of both bodies.</summary>
+        internal bool MeetsGroundsAlone { get; set; }
+
+        /// <summary>The recorded instant after which nothing of it is timed: the last crossing, change of its path and wait. From there on
+        /// it follows the ground it lands on.</summary>
+        internal double LastTimedUT
+        {
+            get
+            {
+                double last = Math.Max(trip.LastCrossingUT, moon.Bends?.LastEndUT ?? double.NegativeInfinity);
+                foreach (MoonWay way in new[] { OutWay, homeWay })
+                    if (way != null)
+                        last = Math.Max(last, Math.Max(way.LowOrbit?.LeaveUT ?? double.NegativeInfinity,
+                            double.IsNaN(way.TurnsAtUT) ? double.NegativeInfinity : way.TurnsAtUT));
+                return last;
+            }
+        }
+
         /// <summary>Where the station is that it docks with first.</summary>
         internal MoonDock DocksAt { get; private set; }
         // The same for the stations it goes on to, in order.
