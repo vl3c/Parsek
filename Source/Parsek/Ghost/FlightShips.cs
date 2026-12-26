@@ -7,7 +7,7 @@ namespace Parsek
     {
         /// <summary>
         /// The loop units of one flight that has several ships under way at once, one unit per ship
-        /// (docs/dev/plans/plan-ships-at-every-window.md). Every unit has one ship at a time and launches
+        /// (docs/dev/done/plans/plan-ships-at-every-window.md). Every unit has one ship at a time and launches
         /// every <see cref="Count"/>-th time; together they launch at every window they may. The launch
         /// numbers of the whole flight run over all of them: unit s flies the launches whose number leaves
         /// its own remainder. Immutable.

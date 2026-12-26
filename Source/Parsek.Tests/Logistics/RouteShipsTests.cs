@@ -11,7 +11,7 @@ namespace Parsek.Tests.Logistics
 {
     /// <summary>
     /// A supply route between planets sends a ship at every transfer window, several under way at once (owner
-    /// 2026-12-24, docs/dev/plans/plan-ships-at-every-window.md part 2), flown through the production tick with
+    /// 2026-12-24, docs/dev/done/plans/plan-ships-at-every-window.md part 2), flown through the production tick with
     /// production tank reads and writes.
     ///
     /// <para>The windows open at 1000, 1300, 1600, ...; a flight takes 700 s and docks 650 s after it leaves, so

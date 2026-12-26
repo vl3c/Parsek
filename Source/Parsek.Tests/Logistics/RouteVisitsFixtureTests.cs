@@ -7,7 +7,7 @@ namespace Parsek.Tests.Logistics
 {
     /// <summary>
     /// The negative checks of the repeated-dock visit rule over committed harness fixtures
-    /// (todo ROUTES-FINISH-1-0-6 item A7, <c>docs/dev/plans/plan-route-repeated-docking.md</c>
+    /// (todo ROUTES-FINISH-1-0-6 item A7, <c>docs/dev/done/plans/plan-route-repeated-docking.md</c>
     /// section 6 PR 5): flown trees with docks at DIFFERENT vessels, or a second dock that never
     /// completed, keep the stops they had before the fold existed. Every tree of the fixture's
     /// ParsekScenario node goes through the production analysis (Diagnostic mode).

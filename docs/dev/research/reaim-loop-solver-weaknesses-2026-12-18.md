@@ -34,7 +34,7 @@ patched-conic work.
 
 Every weakness below is 1.0.6 work by the owner's word of 2026-12-20; the order of what is still open is
 `docs/dev/plans/plan-one-launch-planner.md` section 4 (since 2026-12-23), and the state of each step is
-in the table of `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md`, track S. Where each stood on 2026-12-20:
+in the table of `docs/dev/done/plans/plan-1-0-6-loops-and-routes-sequence.md`, track S. Where each stood on 2026-12-20:
 
 - W1: orbit arrivals done (#3315); looped landings mostly done (#3324, #3333, #3335, #3340, #3348,
   #3350, #3352, #3354, #3355, #3357), dropped stages turning with the ship in PR #3358, the rest of
@@ -216,7 +216,7 @@ The player sees "this mission loops un-aimed": the transfer replays where the ta
 
 ### W5. Eccentric and inclined targets (the measured plan)
 
-One line each, detail in `docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md`:
+One line each, detail in `docs/dev/done/plans/plan-reaim-fixed-vinf-transfer-search.md`:
 
 - Newton in `UvLambert.Solve` leaves the single-revolution branch on arcs over 180 degrees
   (5 of 20 Eeloo windows); plan step 1, a bracketed fallback.

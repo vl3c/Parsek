@@ -5,7 +5,7 @@ tier = "operator"
 # LSD-21: A RE-FLY WHILE A SUPPLY ROUTE BETWEEN TWO ORBITING STATIONS RUNS. The route's ship is
 # under way when another craft comes apart on the pad; its delivery is taken back by the Re-Fly from
 # that separation, made once during the attempt, kept by the merge, and the next run goes on as
-# scheduled (todo ROUTES-FINISH-1-0-6 B10, plan docs/dev/plans/plan-routes-1-0-6.md T5.10, the
+# scheduled (todo ROUTES-FINISH-1-0-6 B10, plan docs/dev/done/plans/plan-routes-1-0-6.md T5.10, the
 # Re-Fly half; the Rewind half is LSD-20).
 #
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0744` PASS (main 2c8b7fb490).

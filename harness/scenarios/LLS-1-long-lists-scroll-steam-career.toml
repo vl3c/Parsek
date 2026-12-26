@@ -26,9 +26,9 @@ id = "LLS-1-long-lists-scroll-steam-career"
 # 7 count windows: at most 99 rows drawn of 100 or more; 8 tier: operator (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN. The Timeline, the Kerbals flights and the Recordings tab on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): only the rows in view are drawn at the top, in the middle and at the end of each list, and the frame time is read with each open and with no window."
+description = "LIVE-PROVEN 2026-12-26 (`2026-12-26_1938`). The Timeline, the Kerbals flights and the Recordings tab on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): only the rows in view are drawn at the top, in the middle and at the end of each list, and the frame time is read with each open and with no window."
 instanceProfile = "steam-mirror"
-tags = ["LLS-1", "ui", "performance", "career", "steam-mirror", "operator-local-fixture"]
+tags = ["LLS-1", "ui", "performance", "career", "steam-mirror", "operator-local-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/steam-c1-save42"

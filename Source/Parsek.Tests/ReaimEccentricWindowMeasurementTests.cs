@@ -11,7 +11,7 @@ using Xunit.Abstractions;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The measurement behind docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md: the re-aim
+    /// The measurement behind docs/dev/done/plans/plan-reaim-fixed-vinf-transfer-search.md: the re-aim
     /// window search of <c>ReaimPlaybackResolver.BuildWindowSegments</c>, direct-departure path, run
     /// headless over a run of loop windows for the two committed eccentric-target recordings
     /// (Kerbin to Moho, Kerbin to Eeloo).

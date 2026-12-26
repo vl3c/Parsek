@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # RVR-29: A SUPPLY ROUTE TRIMMED AT ITS END ONLY, so that it stops at an earlier stop of its
 # flight, serves that stop alone, on its own run length and its own launches (todo
-# ROUTES-FINISH-1-0-6 B3, plan docs/dev/plans/plan-routes-1-0-6.md T5.3). The start trims are
+# ROUTES-FINISH-1-0-6 B3, plan docs/dev/done/plans/plan-routes-1-0-6.md T5.3). The start trims are
 # RVR-24 / RVR-25 / MINE-16; no lane before this one passes an `end`.
 #
 # AUTHORED 2026-12-23, green 2026-12-23_0934.

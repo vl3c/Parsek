@@ -5,7 +5,7 @@ tier = "operator"
 # =====================================================================================
 # RDK-1: A SUPPLY ROUTE MADE FROM A FLIGHT THAT DOCKED TWICE AT ONE STATION HAS ONE STOP
 # THERE, CARRIES THE NET CARGO AND ENDS ITS RUN AT THE FIRST DOCK (todo ROUTES-FINISH-1-0-6
-# item A7, docs/dev/plans/plan-route-repeated-docking.md section 6 PR 5 lane 1; the fold
+# item A7, docs/dev/done/plans/plan-route-repeated-docking.md section 6 PR 5 lane 1; the fold
 # shipped in PR #3297, proven there by xUnit only).
 #
 # ITS FIXTURE: `bdock-redock-transfer-recorded`, harvested from RDK-0's `2026-12-18_2039` PASS

@@ -6,7 +6,7 @@ namespace Parsek.Logistics
 {
     /// <summary>
     /// Repeated docks at one vessel (todo ROUTES-FINISH-1-0-6 item A7,
-    /// <c>docs/dev/plans/plan-route-repeated-docking.md</c> 5.2): the analysis side of
+    /// <c>docs/dev/done/plans/plan-route-repeated-docking.md</c> 5.2): the analysis side of
     /// <see cref="RouteVisits"/>. Grouping reads only the recorded windows and the
     /// transport's harvest windows; nothing here writes to a recording or a window.
     /// </summary>
