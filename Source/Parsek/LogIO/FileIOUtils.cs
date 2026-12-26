@@ -541,10 +541,12 @@ namespace Parsek
         }
 
         /// <summary>A sharing or lock violation, or a refused access (what a file being deleted by
-        /// another program, or a read-only one, gives).</summary>
+        /// another program, or a read-only one, gives; .NET's folder rename gives it as an
+        /// <see cref="IOException"/> with ERROR_ACCESS_DENIED).</summary>
         internal static bool IsHeldFile(Exception ex)
         {
-            return ex is UnauthorizedAccessException || IsSharingViolation(ex as IOException);
+            return ex is UnauthorizedAccessException || IsSharingViolation(ex as IOException)
+                || (ex is IOException && (ex.HResult & 0xFFFF) == 5);
         }
 
         /// <summary>Clears a file's read-only attribute, as stock does before it deletes a save's

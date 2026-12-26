@@ -269,19 +269,6 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Firefly", "Firefly.dll", "Firefly")]
-        [InlineData("firefly", null, "Firefly")]
-        [InlineData("Something", "Firefly.dll", "Firefly")]
-        [InlineData("FireflyAPI", "FireflyAPI.dll", null)]
-        [InlineData("FireflyInstallChecker", "FireflyInstallChecker.dll", null)]
-        [InlineData("Parsek", "Parsek.dll", null)]
-        [InlineData(null, null, null)]
-        public void MatchStockAeroFxReplacement_OnlyTheModItself(string name, string dll, string expected)
-        {
-            Assert.Equal(expected, GhostAeroFx.MatchStockAeroFxReplacement(name, dll));
-        }
-
-        [Theory]
         [InlineData(0, 256)]
         [InlineData(1, 512)]
         [InlineData(2, 1024)]

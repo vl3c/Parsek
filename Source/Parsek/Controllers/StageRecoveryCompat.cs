@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -107,19 +106,6 @@ namespace Parsek
             EndRecovered,
         }
 
-        /// <summary>Pure: does <paramref name="assemblyNames"/> name the StageRecovery assembly?</summary>
-        internal static bool ContainsStageRecoveryAssembly(IEnumerable<string> assemblyNames)
-        {
-            if (assemblyNames == null)
-                return false;
-            foreach (string name in assemblyNames)
-            {
-                if (string.Equals(name, AssemblyName, StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-            return false;
-        }
-
         /// <summary>
         /// Pure: should a recovery event be noted for the live tree? Only in FLIGHT, only for a
         /// vessel the live tree records in the background, and only with StageRecovery loaded
@@ -170,33 +156,6 @@ namespace Parsek
         /// True when the StageRecovery plugin assembly is loaded. Read only when a live-tree
         /// background vessel is recovered in FLIGHT, so it is not cached.
         /// </summary>
-        internal static bool IsStageRecoveryLoaded()
-        {
-            try
-            {
-                return ContainsStageRecoveryAssembly(ReadLoadedAssemblyNamesCore());
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn(Tag,
-                    $"Loaded assembly scan failed: {ex.GetType().Name}: {ex.Message} - StageRecovery read as absent");
-                return false;
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static List<string> ReadLoadedAssemblyNamesCore()
-        {
-            var names = new List<string>();
-            if (AssemblyLoader.loadedAssemblies == null)
-                return names;
-            for (int i = 0; i < AssemblyLoader.loadedAssemblies.Count; i++)
-            {
-                var loaded = AssemblyLoader.loadedAssemblies[i];
-                if (loaded != null && !string.IsNullOrEmpty(loaded.name))
-                    names.Add(loaded.name);
-            }
-            return names;
-        }
+        internal static bool IsStageRecoveryLoaded() => LoadedMods.IsLoaded(AssemblyName);
     }
 }

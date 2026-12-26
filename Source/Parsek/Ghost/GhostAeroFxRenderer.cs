@@ -349,24 +349,12 @@ namespace Parsek
             if (!replacementModChecked)
             {
                 replacementModChecked = true;
-                replacementMod = FindStockAeroFxReplacementMod();
+                replacementMod = LoadedMods.Find(GhostAeroFx.StockAeroFxReplacementAssemblies)?.dllName;
                 ParsekLog.Info("ReentryFx", replacementMod != null
                     ? $"Stock aero FX replacement mod detected: {replacementMod}"
                     : "No stock aero FX replacement mod loaded");
             }
             return replacementMod != null;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static string FindStockAeroFxReplacementMod()
-        {
-            foreach (AssemblyLoader.LoadedAssembly loaded in AssemblyLoader.loadedAssemblies)
-            {
-                if (loaded == null) continue;
-                string match = GhostAeroFx.MatchStockAeroFxReplacement(loaded.name, loaded.dllName);
-                if (match != null) return match;
-            }
-            return null;
         }
 
         /// <summary>

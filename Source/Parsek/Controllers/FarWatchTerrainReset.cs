@@ -34,11 +34,8 @@ namespace Parsek
         private bool parallaxRead;
         private bool parallaxLoaded;
 
-        /// <summary>Pure: whether an assembly name is Parallax's (Continued loads as "Parallax", from ParallaxContinued.dll).</summary>
-        internal static bool IsParallaxAssembly(string name)
-        {
-            return name != null && name.StartsWith("Parallax", StringComparison.OrdinalIgnoreCase);
-        }
+        /// <summary>Parallax Continued is ParallaxContinued.dll with the KSPAssembly name "Parallax".</summary>
+        internal static readonly string[] ParallaxAssemblies = { "Parallax", "ParallaxContinued" };
 
         /// <summary>
         /// Pure: a left body's sphere is reset when it is kept alive but not active. An active one
@@ -100,11 +97,7 @@ namespace Parsek
             if (parallaxRead)
                 return parallaxLoaded;
             parallaxRead = true;
-            if (AssemblyLoader.loadedAssemblies != null)
-                for (int i = 0; i < AssemblyLoader.loadedAssemblies.Count; i++)
-                    if (AssemblyLoader.loadedAssemblies[i] != null
-                        && IsParallaxAssembly(AssemblyLoader.loadedAssemblies[i].name))
-                        parallaxLoaded = true;
+            parallaxLoaded = LoadedMods.IsLoaded(ParallaxAssemblies);
             return parallaxLoaded;
         }
     }

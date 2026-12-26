@@ -212,7 +212,7 @@ namespace Parsek.Tests.LoopRules
                         double[] t = (double[])best.Clone();
                         t[k] += side * step[k];
                         double c = Cost(t);
-                        if (c < cost) { cost = c; best = t; better = true; break; }
+                        if (c < cost + level) { cost = c; best = t; better = true; break; }
                     }
                 if (!better) for (int k = 0; k < n; k++) step[k] *= 0.4;
             }

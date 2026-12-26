@@ -30,6 +30,8 @@ namespace Parsek
         private static readonly Dictionary<string, WaterfallLightFxPartPlan> waterfallLightFxPlanCache =
             new Dictionary<string, WaterfallLightFxPartPlan>(StringComparer.Ordinal);
 
+        internal const string WaterfallShaderLoaderType = "Waterfall.ShaderLoader";
+        internal const string WaterfallGetShaderMethod = "GetShader";
         private static MethodInfo waterfallShaderLookup;
         private static bool waterfallShaderLookupResolved;
 
@@ -151,17 +153,9 @@ namespace Parsek
                 waterfallShaderLookupResolved = true;
                 try
                 {
-                    if (AssemblyLoader.loadedAssemblies != null)
-                        for (int i = 0; i < AssemblyLoader.loadedAssemblies.Count && waterfallShaderLookup == null; i++)
-                        {
-                            var loaded = AssemblyLoader.loadedAssemblies[i];
-                            if (loaded?.assembly == null
-                                || !string.Equals(loaded.name, "Waterfall", StringComparison.OrdinalIgnoreCase))
-                                continue;
-                            Type loader = loaded.assembly.GetType("Waterfall.ShaderLoader");
-                            waterfallShaderLookup = loader?.GetMethod("GetShader",
-                                BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
-                        }
+                    Type loader = LoadedMods.Find(WaterfallCompat.AssemblyName)?.assembly.GetType(WaterfallShaderLoaderType);
+                    waterfallShaderLookup = loader?.GetMethod(WaterfallGetShaderMethod,
+                        BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
                 }
                 catch (Exception e)
                 {
