@@ -104,7 +104,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ they draw only the rows in view through the same code (`UI/VisibleRowList.cs` around `UI/VisibleRowWindow.cs`; the Missions tab uses it too). A row out of view still counts where the next ones need it: the Timeline's "same as above" blanks in Funds and Science, the Recordings tab's `R` / `FF` shown once per folder. The Timeline picks its rows on the layout pass only, and a jump to a row draws them all once to measure it.
 - The Timeline's `Warp to` boxes are drawn after its list, and IMGUI knows the focused box only by its number in the draw order. While a box is open every row is drawn, and the box gets the focus and its caret back on the pass where the rows change (`UI/MovingFieldFocus.cs`).
 - The Recordings tab's folder, block and STASH headers have a draw method each (`DrawGroupHeaderRow`, `DrawRecordingBlockHeaderRow`, `DrawVirtualUnfinishedFlightsHeaderRow`), so a closed folder out of view costs nothing. The `Watch button` log line of a row comes when the row is next in view.
-- Owed: lane LLS-1-long-lists-scroll-steam-career, on the change and on main.
+- The Timeline at its very end printed no Funds and Science on its first row (seen in TL-3's picture on this change, not on main before it): the scroll position was held to the summed row heights, which leave out the padding below the last row, so the hidden row above counted as the first. ~~Fix:~~ the first row in view is found from the real scroll position (`VisibleRowWindow.BeginPass`).
+- Flown 2026-12-26 (LLS-1-long-lists-scroll-steam-career, 551 recordings, two other KSP copies running): 16.8 to 17.3 ms a frame in all three lists, 16.8 with no window; 19 to 23 rows drawn of 37 to 1270. Owed: the same lane alone on the PC, and on main from before the change.
+
+## TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF: the Timeline's first readable row can lack Funds and Science [FOUND 2026-12-26 in the LLS-1 pictures; GUI, display only, low; older than 1.0.6; OPEN]
+
+- The first row in view prints both numbers also when they equal the row above. A row counts as in view from half a pixel on, so while only a few pixels of it show, the numbers stand where they cannot be read.
+- Fix: count a row as the first one only when its text can be read (`VisibleRowWindow.Row`, `AtFirstRowInView`).
 
 ## LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; cause not proven; OPEN]
 
