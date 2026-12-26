@@ -126,6 +126,8 @@ Not released yet.
   back on their dates and are paid for once.
 - **Minor Planets Expansion works with replays, loops and supply routes,** at all 15 of its planets
   and moons. (PLANET-MOD-SUPPORT-PRIORITY)
+- **After a mod update, KSP.log says at startup if Parsek can no longer read something of that
+  mod,** so a part missing on replays can be explained. (MOD-UPDATE-CHECK-AT-START)
 - **Dates, durations, route intervals and Warp to time follow a modded calendar,** such as
   Kronometer's. (PLANET-MOD-SUPPORT-PRIORITY)
 
