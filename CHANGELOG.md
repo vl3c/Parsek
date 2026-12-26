@@ -189,6 +189,8 @@ Not released yet.
   fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
 - **Loops and routes from moons and to far moons launch far more often:** Mun to a Kerbin station
   every 2 days, Laythe to Tylo every 4, Eve to Gilly every 6. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
+- **Loops and routes between the ground of Eve and of Gilly launch every 6 to 17 days,** not every
+  100 to 140, and from the ground of Minmus home twice as often. (EVE-TO-GILLY-BASE-SELDOM)
 - **Loops and routes from Minmus or the Mun, ground or station, to a Kerbin station and back** meet
   each of them, and so do those to a Minmus station and then the ground there. (MOON-TURN)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
@@ -417,8 +419,8 @@ Not released yet.
 
 - **Large careers run smoother in flight, on the map and in the Tracking Station,** with fewer short
   freezes. (PER-FRAME-COSTS-2026-12-22)
-- **The Missions, Recordings and Timeline windows no longer slow the game** in a large career or a
-  save with Re-Fly points, and Missions scrolls smoothly. (RECORDINGS-WINDOW-SLOW-REFLY)
+- **Parsek's windows no longer slow the game** in a large career or with Re-Fly points, and the
+  Missions, Timeline, Kerbals and Recordings lists scroll smoothly. (RECORDINGS-WINDOW-SLOW-REFLY)
 - **Saving a large career stops the game for much less time,** most of all the first save after a
   load. (SAVE-FREEZE-MANY-RECORDINGS)
 - **No more long freezes** when you recover a ship full of science, leave time warp after
