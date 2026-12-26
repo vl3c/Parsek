@@ -12,6 +12,10 @@ Not released yet.
 
 - **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
+- **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** nor vanish over
+  a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **A probe that separates is on screen from its first moment** in new recordings, no longer half
+  a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
   off, no longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke

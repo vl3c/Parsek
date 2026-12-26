@@ -1006,7 +1006,49 @@ namespace Parsek
                 return false;
             }
 
-            Recording takeover = committed[takeoverIndex];
+            BeginContinuationCoast(evt.Index, rec, state, watched, takeoverIndex, takeoverUT, segment, encode, segmentSource);
+            return true;
+        }
+
+        /// <summary>
+        /// At the end of a chain piece whose next piece starts after a stretch nobody recorded (longer than a split,
+        /// <see cref="SeamCarry.MaxGapSeconds"/>): keep the ghost coasting on its end orbit until that piece starts
+        /// (todo SHIP-GONE-IN-A-CHAIN-PAUSE). <paramref name="nextPieceUT"/> is that start, NaN when there is no such pause.
+        /// False, and the caller holds the ghost where it ended, when it has no orbit that clears its body.
+        /// </summary>
+        internal bool TryStartChainPauseCoast(PlaybackCompletedEvent evt, bool watched, out double nextPieceUT)
+        {
+            nextPieceUT = double.NaN;
+            var committed = RecordingStore.CommittedRecordings;
+            if (evt == null || evt.LoopFirstRun || evt.Index < 0 || evt.Index >= committed.Count
+                || engine.IsLoopUnitMember(evt.Index))
+                return false;
+            Recording rec = committed[evt.Index];
+            int next = ResolveChainNextSlotIndex(evt.Index);
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || next < 0 || next >= committed.Count)
+                return false;
+            Recording piece = committed[next];
+            double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(piece);
+            if (!(startUT - rec.EndUT > SeamCarry.MaxGapSeconds) || !(evt.CurrentUT < startUT)
+                || !IsCoastTakeoverCandidate(piece, CurrentCoastEffectiveIds(), CurrentTimelineInactiveRecordingReasons(committed)))
+                return false;
+            nextPieceUT = startUT;
+            if (!engine.TryGetGhostState(evt.Index, out GhostPlaybackState state) || state == null)
+                return false;
+            if (!TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(evt.CurrentUT, rec.EndUT),
+                    out OrbitSegment segment, out bool encode, out string source, allowUnfinishedClearOrbit: true))
+            {
+                LogNoContinuationCoast(evt.Index, rec, watched, "chain pause without an orbit to coast on (" + source + ")");
+                return false;
+            }
+            BeginContinuationCoast(evt.Index, rec, state, watched, next, startUT, segment, encode, source);
+            return true;
+        }
+
+        private void BeginContinuationCoast(int index, Recording rec, GhostPlaybackState state, bool watched,
+            int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource)
+        {
+            Recording takeover = RecordingStore.CommittedRecordings[takeoverIndex];
             continuationCoastSerial++;
             var coast = new ContinuationCoast
             {
@@ -1027,9 +1069,8 @@ namespace Parsek
                 "{0} past its end for the later recording: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
                 "takeover=#{6} id={7} orbit={8} body={9}",
                 watched ? "Watch hold extended: the watched ghost coasts" : "Ghost coasts",
-                evt.Index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT,
+                index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT,
                 takeoverIndex, takeover.RecordingId, segmentSource, segment.bodyName ?? "(none)"));
-            return true;
         }
 
         private static void LogNoContinuationCoast(int index, Recording rec, bool watched, string why)
