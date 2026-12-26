@@ -3920,17 +3920,6 @@ class OwnershipEndpointTests(unittest.TestCase):
         self.assertTrue([f for f in fails(findings, rc.RULE_OWN)
                          if "outside every" in f.message])
 
-    def test_a_dwell_opened_in_a_gap_needs_no_publish(self):
-        # Fast warp stepped over the leg into the gap after it: the leg is drawn,
-        # but the head is on no leg, so there is nothing to publish.
-        _s, (findings, _u, _m) = rules_for(variant(
-            ("coverage = InSegment\n\t\t\tframeBody = Kerbin\n\t\t\townerIndex = 0\n"
-             "\t\t\topenUT = 14000.0\n\t\t\tcloseUT = 16000.0",
-             "coverage = InInteriorGap\n\t\t\tframeBody = Kerbin\n\t\t\townerIndex = 0\n"
-             "\t\t\topenUT = 16500.0\n\t\t\tcloseUT = 17000.0")))
-        self.assertEqual([], [f for f in fails(findings, rc.RULE_OWN)
-                              if "outside every" in f.message])
-
 
 class WarpHelperTests(unittest.TestCase):
     """The two shared RC-WARP primitives, so both halves ask one question."""

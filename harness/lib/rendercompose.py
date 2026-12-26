@@ -3696,11 +3696,7 @@ def _rule_own(ctx: _Ctx) -> None:
                     % (d.open_ut, d.close_ut))
             continue
         # Closed-interval overlap, the mirror of the publish->draw direction above.
-        # A dwell that opened in a gap stands for the leg before it (fast warp stepped
-        # over that leg, `GhostSample.BeforeGap`): the head is on no leg, so nothing is
-        # published, and the leg is painted as part of the run.
-        if d.coverage != "InInteriorGap" and not any(
-                hi >= d.open_ut and lo <= d.close_ut for lo, hi in spans):
+        if not any(hi >= d.open_ut and lo <= d.close_ut for lo, hi in spans):
             ctx.add(RULE_OWN, LEVEL_FAIL, "recId=%s" % d.rec_id,
                     "a visible TracedPath dwell [%r, %r] falls outside every "
                     "published ownership interval %r" % (d.open_ut, d.close_ut, spans))
