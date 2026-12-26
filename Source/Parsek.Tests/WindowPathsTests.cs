@@ -319,6 +319,37 @@ namespace Parsek.Tests
             Assert.True(default(ArrivalSide).Meets(Any()));
         }
 
+        // catches: a landing on a planet too slow to wait for, sent on a path from the side its landing place is not on. The way
+        // in stands over its ground there, so the time of arrival says where it begins; a planet that turns backwards mirrors it.
+        [Theory]
+        [InlineData(1210000.0)]
+        [InlineData(-1210000.0)]
+        public void AWayInOverItsGround_BeginsWhereTheGroundHasTurnedTo(double day)
+        {
+            const double at = 5e6;
+            var place = new Vector3d(-1.0, 0.0, 0.0);
+            var inward = new Vector3d(1.0, 0.0, 0.0);
+            ArrivalSide side = ArrivalSide.OverItsGround(place * 1e7, inward * 2000.0, at, day);
+            Assert.True(side.IsKnown);
+            Vector3d Speed(double deg) => new Vector3d(Math.Cos(deg * Math.PI / 180.0), Math.Sin(deg * Math.PI / 180.0), 0.0) * 3000.0;
+            for (int part = -8; part <= 24; part++)
+            {
+                double arrival = at + part / 8.0 * 1210000.0, turned = part * 45.0 * Math.Sign(day);
+                Assert.True(side.Meets(Speed(turned), arrival), "from outside " + part);
+                Assert.True(side.Meets(Speed(turned + 80.0), arrival) && side.Meets(Speed(turned - 80.0), arrival), "within 80 " + part);
+                Assert.False(side.Meets(Speed(turned + 100.0), arrival) || side.Meets(Speed(turned - 100.0), arrival), "past 100 " + part);
+                Assert.False(side.Meets(Speed(turned + 180.0), arrival), "through the planet " + part);
+            }
+            // A quarter day on the two ways round part: only the planet's own way meets the path.
+            Assert.False(side.Meets(Speed(-Math.Sign(day) * 100.0), at + 0.25 * 1210000.0));
+            // Too steep to turn to, whatever the ground does, and a way in that leaves there or a planet that does not turn.
+            Assert.False(side.Meets(new Vector3d(0.05, 0.0, 1.0) * 3000.0, at));
+            Assert.False(ArrivalSide.OverItsGround(place, -inward, at, day).IsKnown);
+            Assert.False(ArrivalSide.OverItsGround(place, inward, at, 0.0).IsKnown);
+            Assert.NotEqual(side, ArrivalSide.OverItsGround(place * 1e7, inward * 2000.0, at + 3600.0, day));
+            Assert.NotEqual(side.TellsApart, ArrivalSide.OverItsGround(place * 1e7, inward * 2000.0, at, 0.5 * day).TellsApart);
+        }
+
         [Theory]
         [InlineData(1000.0, 0.0, 1100.0)]
         [InlineData(1000.0, 60.0, 1100.0)]

@@ -117,8 +117,10 @@ namespace Parsek
                 // The longer way of a dear window may take what the others leave.
                 MaxLaterSeconds = spare - 2.0 * shift * part,
                 MayLeave = plan.MayLeaveTheSun, MayBend = ReaimPlaybackResolver.MayTurnArrival(plan),
-                Side = ReaimPlaybackResolver.MayTurnArrival(plan) && plan.ArrivalLeg.bodyName == plan.TargetBody
-                    ? ArrivalSide.Of(plan.ArrivalLeg, to.Mu, plan.RecordedArrivalUT) : default,
+                Side = !ReaimPlaybackResolver.MayTurnArrival(plan) || plan.ArrivalLeg.bodyName != plan.TargetBody ? default
+                    : plan.LandingTurnEligible && plan.LandingHold.EveryWindowTurns
+                    ? ArrivalSide.OverItsGround(plan.ArrivalLeg, to.Mu, plan.RecordedArrivalUT, bodies.RotationPeriod(plan.TargetBody))
+                    : ArrivalSide.Of(plan.ArrivalLeg, to.Mu, plan.RecordedArrivalUT),
                 FirstMaxEarlierSeconds = ground != null || request.LaunchNotBeforeUT > request.ReferenceUT ? earlier : Math.Max(0.0, earlier),
             };
             return null;

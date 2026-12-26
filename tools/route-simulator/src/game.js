@@ -31,7 +31,7 @@ const FAULTS = [
     "Known fault of the game: a loop that docks at a depot when it is home again waits until the station is back at its recorded place over it. Without that dock, and as a supply route, it leaves much more often.",
   ],
   [["KSC, Minmus station, Minmus base"], "", "The station lies level here. In the game a tilted one gets fewer launches: tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days."],
-  [["KSC straight down to Moho base"], "", "Known fault of the game: the path does not lead into Moho's space the way the ship came down in your flight, so there it jumps and turns sharply."],
+  [["KSC straight down to Moho base"], "", "At 2 of the first 12 launches no path within the fuel limit comes in on the side the ship came down on in your flight. There it jumps and turns sharply at the edge of Moho's space."],
 ];
 // What is wrong with the way of a trip in the game, worked out from the launches: [[what, how much], ...], what as in the test that has a list
 // of all of them (SimulatorTripFaultsTests, Faults), how much the worst of all launches. to: the body it goes to.

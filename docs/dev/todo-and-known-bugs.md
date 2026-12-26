@@ -22,6 +22,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION~~: in a pause nobody recorded the ship was drawn round the wrong body, and the watch never went on [FILED 2026-12-26 from a private flight on the fix of SHIP-GONE-IN-A-CHAIN-PAUSE, FIXED 2026-12-26 (1.0.6); ghosts, watch, map and CommNet, medium]
+
+- What the player saw: a probe left beside a moon or a planet drawn on an orbit round the Sun until its next piece, and a watch of it that ended 30 s after that piece began.
+- Cause of the wrong place: a flight committed with a predicted ending and flown on later loses the predicted part (`SplitRuleV4.DropPredictedPartAtLink`) but keeps the stored end orbit as commit evidence. That orbit is the prediction's, reached days or weeks after the piece ends and often round another body. The coast, the watch camera, the map icon and the CommNet node of a waiting ship all took it.
+- Cause of the missed hand-over: the coasting ghost and the next one were far apart, so the distance rule kept the next ghost's parts unloaded, and a watch goes over only to a ghost that is drawn. Where one split gave two recordings that begin together, the coast could also wait for the one that holds a single sample.
+- **Fix:** an end orbit dated after the recording's end is not used. The ship takes the orbit it was flown on: the orbit piece it ends in, else the last one or the stored one when the last recorded frames still fly it, else the orbit of those frames (`RecordedEndOrbit`). A coast whose seed comes from the last frames takes the same, because that seed is turned by the body's rotation since. A watched coast loads the next ghost itself after 1 s of waiting (`TryBuildWatchedTakeover`), and of two recordings that begin together the one that flies on takes over.
+- **Second fix, same day:** when the next piece of the chain holds a single moment, which is never drawn, the coast waits for the recording that goes on from it (`ResolvePieceThatFlies`). The flight on the first fix showed an unwatched ghost waiting 30 s for such a piece; a watched one would have lost its watch.
+- After the 30 s nothing changed: a watch holds 3 s, looks for a next recording once more and ends or goes to another ship; an unwatched ghost goes.
+- Nothing is rewritten in a save. The real ship at the end is not touched: such a piece never spawns one while the later flight stands, and its prediction comes back with `PredictedEndingRecovery` when that flight goes.
+- Left: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps to the next piece's place at its start.
+- Tests: `RecordedEndOrbitTests`, a made-up moon flyby with an end orbit round the Sun; `ChainPauseCoastTests` for the single moment. A private lane flew the first fix (2026-12-26): the probe coasted round its moon and handed the watch over, 0.21 m apart.
+
+---
+
+## TAIL-SEED-ROTATION-DRIFT-AT-SPAWN: an end orbit made from the last recorded frames is turned by the body's rotation up to the moment of the spawn [FILED 2026-12-26, found with CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION; spawn at the end of a recording, medium; read from the code and from a coast's log, no wrong spawn seen]
+
+- `OrbitSeedResolver.TryDeriveTailOrbitSeed` places the last frame, kept as latitude and longitude, on the body as it stands now and dates the orbit at the frame. Any time between the frame and the call turns the orbit: about 175 m a second at Kerbin's equator, far more round the Sun far out.
+- A spawn right at the end is off by a tick or two. One that waits (warp, a blocked spawn) is off by the whole wait.
+- Fix idea: build it in the stored frame of the frame's own moment, as `UnrecordedCoastBridge.TryBuildEndConic` does. It changes where real ships appear, so it needs its own lanes.
+
+---
+
 ## ~~SHIPS-BLINK-AT-DOCK-SEAM~~: no ship was drawn for a moment at a docking, an undocking, an EVA or a boarding [FILED 2026-12-26 by the owner's request to look for more faults like REWATCH-ENDS-IN-SECTION-TAIL-HOLE, FIXED 2026-12-26 (1.0.6); ghosts, medium; LIVE-PROVEN by SGH-3 `2026-12-26_0006`]
 
 - What the player saw: the ship gone for a few frames where its recording ends and the next ones begin. In a loop or a watch at every round.
@@ -37,6 +59,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What the player saw: the ghost gone one second after the first piece ended, and a watch of it over after 30 s, although the next piece was still to come. The pauses found last from 1.2 s to 3 min 53 s.
 - **Fix:** the ghost coasts on its end orbit until the next piece starts, and hands a watch over there: the continuation coast that already did this between two flights of a ship (`ParsekPlaybackPolicy.TryStartChainPauseCoast`). A ship with no orbit that clears its body stands where it ended, for a pause up to 5 s (`SeamCarry.StandingSeconds`), and a watch waits for the start of the next piece, 45 s of real time at most.
 - Left: on the ground or in the air a pause over 5 s still hides an unwatched ship. A looped one is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+- A piece whose stored end orbit belonged to a later prediction coasted in the wrong place: CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION.
 - Tests: `ChainPauseCoastTests`.
 
 ---
@@ -501,6 +524,27 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 Only a missing state field of a `ModPartModuleTable` row warns. A missing spin, broken, veto, presence or held-level member is dropped with no line (`ModPartModulePoll.BuildEntry`), a renamed module is never matched, renamed TweakScale keys read as an unscaled part, and a changed type or size of SCANsat's `Coverage` is skipped while the log says its maps are kept. "ResearchBodies not loaded" and the Contract Configurator line are also written when the mod is there and only its type was renamed.
 
 Fix: one check at startup per supported mod that finds its assembly and logs one WARN naming what is gone, optional row members included. It replaces the seven hand-written loaded-assembly scans (`FarWatchTerrainReset`, `StageRecoveryCompat`, `WaterfallCompat`, `GhostVisualBuilder.WaterfallLightFx`, `ScanSatProgress`, `GhostAeroFxRenderer`, `FlightRecorder.StartRecording`), which do not match names alike: KSP overwrites `LoadedAssembly.name` with the KSPAssembly name, so both `name` and `dllName` are to be read. With it: a test that every row with clips has its slots pinned. No new player-facing message.
+
+## FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END: the far watch stood still for about two steps where one recording ends and the next begins [FILED 2026-12-26; seen once in lane FFL-104, not measured; low]
+
+- What was seen: run `2026-12-26_0040`, launch 1, at 10x: `maxGhostDevM` rose from 0.5 m to 591.2 m as the followed recording ended (36.8 km over Moho, 1,508 m/s). The log has `follow past the recording end: drone hold=BodyFixed` and the re-key to the next recording 0.017 s later. Launch 0 crossed the same change with 0.7 m.
+- Likely cause (read from the log, not proven): the camera is held at the end of the recording for the step or two until the watch goes over to the next one, while the ship flies on: 1,508 m/s for 0.4 s is 603 m.
+- Not a matter of the ship's path. Fix: go over to the next recording of the same ship in the step the first one ends, before the hold is taken.
+
+---
+
+## ~~LOOP-MOHO-LANDING-FROM-THE-WRONG-SIDE~~: a flight straight down to Moho jumped at its edge at every second window [FILED and FIXED 2026-12-25 (1.0.6), computed; simulator example 53; loops and routes; lane FFL-104 green 2026-12-26]
+
+- What happened: straight down to a Moho base or landing, 4 of the first 8 launches met Moho's edge at a corner of 106 to 149 degrees and stepped 15,000 to 18,000 km there.
+- Why only Moho: on the other planets the ship arrives up to a day later, when the landing place has come round, so its way in needs no large turn. Moho's day is 56 Kerbin days; arriving that much later costs 700 to 25,000 m/s, over the limit of 100. So its way in is turned to the ground (owner, 12-23 20:23 and 21:15), and where it begins depends on the time of arrival alone. The search for a window's path did ask for the right side (LOOP-WINDOW-PATH-ARRIVAL-SIDE), but took the way in as free to turn to any path, so every path passed.
+- Fixed: for such a landing the side is the one its ground gives at the time of arrival (`ArrivalSide.OverItsGround`). A window takes the cheapest path from that side when it is within G7's 20% and price limit. 2 of the first 12 launches jump (before: 6), and 8 of 21 on the recorded Moho flight (before: 11); every window still flies and lands on its spot. No other simulator example changed.
+- Left by design: a window with no such path within the limits still jumps (owner, 12-23 21:22).
+- For the owner: such a window costs more fuel than it did, up to G7's limit, which is a tenth over the cheapest path or as much over it as the recorded flight was (launch 0: 6,643 m/s, the cheapest 4,957, the limit 6,739), while "no fuel is spent to avoid a jump" (12-23 21:20) was said before G7. Undo: `MissionLoopUnitBuilder.WindowPaths.cs`, `Side`.
+- Not covered: a landing with a burn round the Sun on the way and a flight that starts at a station or on a moon, which have no path of their own per window yet (LOOP-WINDOWS-FLY-THEIR-OWN-PATH).
+- Tests: `SlowGroundLandingTests`, `WindowPathsTests`, `MohoLandingLaneTests`.
+- Lane: `FFL-104-kerbin-moho-direct-base-loop` on preset `forged-kerbin-moho-direct-base`: launches 0 and 1, which stepped 1.44 and 1.66 of Moho's space, over the edge and down to the base (launches 2 and 3 jump by design), green on its first flight, `2026-12-26_0040`.
+
+---
 
 ## ~~LOOP-WINDOW-PATH-ARRIVAL-SIDE~~: a window's path could arrive on a side the recorded way in cannot be turned to [FILED and FIXED 2026-12-24 (1.0.6), computed; found by the Minor Planets flight `edas-ground-kerbin-orbit`]
 
