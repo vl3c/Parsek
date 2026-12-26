@@ -523,6 +523,7 @@ StationApproachInversion                core
 StationApproachPlanBuilder              core
 StationDockedHoldBuilder                core
 StationEnd                              cut 1
+StationHop                              cut 1
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
