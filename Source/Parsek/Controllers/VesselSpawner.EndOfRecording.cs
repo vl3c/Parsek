@@ -1582,8 +1582,8 @@ namespace Parsek
             // (owner ruling 2026-11-17, ResolveSplashedSpawnAltitude).
             // LANDED: trust the recorded altitude (it's where the vessel came to rest — the
             // terminal state proves it had settled). Only push UP if the recorded altitude is
-            // below the current PQS terrain (indicates the surface has shifted UP since
-            // recording — rare, e.g. KSP version change or terrain-mod changes). Do NOT
+            // below its recorded height over the current PQS terrain (the surface has shifted
+            // UP since recording — rare, e.g. KSP version change or terrain-mod changes). Do NOT
             // clamp DOWN to PQS terrain — that would bury vessels recorded on mesh objects
             // (Island Airfield, launchpad, KSC buildings) since body.TerrainAltitude() is
             // PQS-only and ignores placed colliders. Stock does not repair a wrong height here:
@@ -1608,7 +1608,8 @@ namespace Parsek
                     else
                     {
                         double pqsTerrain = LiveGround.ReadAltitude(body, lat, lon);
-                        alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName);
+                        alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName,
+                            ResolveRecordedRestClearance(rec, lat, lon, alt));
                     }
                 }
             }
@@ -1907,34 +1908,134 @@ namespace Parsek
         /// returns the raw planetary surface UNDER the mesh object. We must preserve both.</para>
         ///
         /// <para>The only case where clamping is needed: the PQS terrain has shifted UP
-        /// since recording (KSP update, terrain mod change). Then the recorded altitude may
-        /// be below the current terrain, and we push up by <see cref="UndergroundSafetyFloorMeters"/>.
+        /// since recording (KSP update, terrain mod change), so the ship is pushed up to
+        /// <see cref="LandedSpawnFloorClearance"/> over it: the height above the PQS terrain it
+        /// was recorded at rest with (<paramref name="recordedClearance"/>), so over unchanged
+        /// ground it stays exactly where it stood and where its ghost was drawn; the old
+        /// <see cref="UndergroundSafetyFloorMeters"/> only when that height is not known.
         /// Otherwise we return the recorded altitude unchanged: stock does not repair a wrong
-        /// one for a landed ship (see the note in <see cref="ResolveSpawnPosition"/>).</para>
+        /// one for a landed ship (see the note in <see cref="ResolveSpawnPosition"/>), and a
+        /// ship lifted while it stays packed (every spawn of a rewatch) hangs in the air.</para>
         /// </summary>
         internal static double ClampAltitudeForLanded(double alt, double pqsTerrainAlt,
-            int index, string vesselName)
+            int index, string vesselName, double recordedClearance = double.NaN)
         {
             var ic = CultureInfo.InvariantCulture;
-            double safetyFloor = pqsTerrainAlt + UndergroundSafetyFloorMeters;
+            double floorClearance = LandedSpawnFloorClearance(recordedClearance);
+            double floor = pqsTerrainAlt + floorClearance;
 
-            if (alt < safetyFloor)
+            // Rate-limited by spawn index so each spawn logs once, but repeated
+            // walkback substeps for the same spawn are deduped.
+            if (alt < floor - LandedSpawnFloorTolerance(floorClearance))
             {
-                // Rate-limited by spawn index so each spawn logs once, but repeated
-                // walkback substeps for the same spawn are deduped.
-                double delta = safetyFloor - alt;
+                double delta = floor - alt;
                 ParsekLog.VerboseRateLimited("Spawner", $"clamp-pqs-floor-{index}",
                     $"Clamped altitude for LANDED spawn #{index} ({vesselName}): " +
-                    $"{alt.ToString("F1", ic)} -> {safetyFloor.ToString("F1", ic)} " +
-                    $"(below-pqs-floor, delta=+{delta.ToString("F1", ic)}m, pqsTerrain={pqsTerrainAlt.ToString("F1", ic)})");
-                return safetyFloor;
+                    $"{alt.ToString("F1", ic)} -> {floor.ToString("F1", ic)} " +
+                    $"(below-pqs-floor, delta=+{delta.ToString("F1", ic)}m, pqsTerrain={pqsTerrainAlt.ToString("F1", ic)}" +
+                    (floorClearance < UndergroundSafetyFloorMeters
+                        ? $", recordedClearance={floorClearance.ToString("F2", ic)}m)" : ")"));
+                return floor;
             }
 
-            // Happy path (recorded altitude preserved) — no log. Walkback calls this
-            // once per substep, so logging the no-op case would spam hundreds of lines
-            // per spawn attempt. The diagnostic value is low; callers already log when
-            // they actually resolve the final spawn position.
+            if (alt < pqsTerrainAlt + UndergroundSafetyFloorMeters)
+            {
+                ParsekLog.VerboseRateLimited("Spawner", $"landed-rest-{index}",
+                    $"LANDED spawn #{index} ({vesselName}) keeps its recorded height: " +
+                    $"alt={alt.ToString("F2", ic)} pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} " +
+                    $"recordedClearance={recordedClearance.ToString("F2", ic)}m");
+            }
             return alt;
+        }
+
+        /// <summary>
+        /// How far under its recorded clearance over the terrain read now a landed ship may lie
+        /// and still be left where it was recorded: the terrain is the same, the difference is
+        /// the settling between its last sample and its snapshot.
+        /// </summary>
+        internal const double LandedSpawnRestToleranceMeters = 0.05;
+
+        /// <summary>
+        /// The tolerance under a floor of <paramref name="floorClearance"/>: only a recorded rest
+        /// height has one, the underground safety floor is exact.
+        /// </summary>
+        internal static double LandedSpawnFloorTolerance(double floorClearance)
+        {
+            return floorClearance < UndergroundSafetyFloorMeters ? LandedSpawnRestToleranceMeters : 0.0;
+        }
+
+        /// <summary>
+        /// The least height above the PQS terrain a landed ship spawns at: its recorded
+        /// clearance, never more than <see cref="UndergroundSafetyFloorMeters"/>, which is also
+        /// the floor when the clearance is unknown or lower than ground can give (the ghosts'
+        /// own limit, <c>GroundedGhostMinClearanceMeters</c>: the terrain mesh lies under the
+        /// PQS height on convex ground, so a small negative clearance is a real rest). Pure.
+        /// </summary>
+        internal static double LandedSpawnFloorClearance(double recordedClearance)
+        {
+            if (double.IsNaN(recordedClearance)
+                || recordedClearance < DistanceThresholds.GhostFlight.GroundedGhostMinClearanceMeters)
+                return UndergroundSafetyFloorMeters;
+            return Math.Min(UndergroundSafetyFloorMeters, recordedClearance);
+        }
+
+        /// <summary>How far the spawn position may lie from the last ground sample for that
+        /// sample's clearance to be the ship's rest there: height (metres) and lat / lon
+        /// (degrees, about 2 m on Kerbin).</summary>
+        internal const double RecordedRestMaxHeightDifferenceMeters = 0.25;
+        internal const double RecordedRestMaxAngleDifferenceDegrees = 2e-4;
+
+        /// <summary>
+        /// The height above the PQS terrain a landed ship was recorded at rest with, from the
+        /// recording's last body-fixed sample that has one
+        /// (<see cref="TrajectoryPoint.recordedGroundClearance"/>), or NaN when there is none or
+        /// that sample was not taken at the spawn position (the ship moved after it).
+        /// <see cref="Recording.TerrainHeightAtEnd"/> is not used: it can hold the top of the
+        /// ship itself or a read some tenths of a metre off this one. Pure.
+        /// </summary>
+        internal static double ResolveRecordedRestClearance(Recording rec, double lat, double lon, double alt)
+        {
+            if (rec == null || !TryGetLastGroundSample(rec, out TrajectoryPoint sample))
+                return double.NaN;
+            // Negated comparisons, so a NaN coordinate is refused.
+            if (!(Math.Abs(sample.altitude - alt) <= RecordedRestMaxHeightDifferenceMeters)
+                || !(Math.Abs(sample.latitude - lat) <= RecordedRestMaxAngleDifferenceDegrees)
+                || !(Math.Abs(sample.longitude - lon) <= RecordedRestMaxAngleDifferenceDegrees))
+                return double.NaN;
+            return sample.recordedGroundClearance;
+        }
+
+        /// <summary>The recording's last body-fixed sample with a finite ground clearance. A
+        /// Relative section's <c>frames</c> are metre offsets, so its body-fixed shadow is
+        /// read; the flat points only when there are no sections.</summary>
+        private static bool TryGetLastGroundSample(Recording rec, out TrajectoryPoint sample)
+        {
+            List<TrackSection> sections = rec.TrackSections;
+            if (sections == null || sections.Count == 0)
+                return TryGetLastGroundSample(rec.Points, out sample);
+            for (int i = sections.Count - 1; i >= 0; i--)
+            {
+                List<TrajectoryPoint> points = sections[i].referenceFrame == ReferenceFrame.Relative
+                    ? sections[i].bodyFixedFrames
+                    : sections[i].frames;
+                if (TryGetLastGroundSample(points, out sample))
+                    return true;
+            }
+            sample = default(TrajectoryPoint);
+            return false;
+        }
+
+        private static bool TryGetLastGroundSample(List<TrajectoryPoint> points, out TrajectoryPoint sample)
+        {
+            for (int i = (points?.Count ?? 0) - 1; i >= 0; i--)
+            {
+                sample = points[i];
+                if (!double.IsNaN(sample.recordedGroundClearance)
+                    && !double.IsInfinity(sample.recordedGroundClearance))
+                    return true;
+            }
+            sample = default(TrajectoryPoint);
+            return false;
         }
 
         /// <summary>

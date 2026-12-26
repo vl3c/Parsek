@@ -442,6 +442,8 @@ namespace Parsek
         // canopies to the ground and ends there quietly. A marker, not derived: a chute descent
         // that ends Destroyed is otherwise a crash (too fast under its canopies, which explodes),
         // and the stock deletion that tells them apart is not visible in the recorded data.
+        // Also a loaded vessel a mod removed whole, with no part exploding (KerbalFX BlastFX's
+        // cleanup of a lone separator, BackgroundRecorder.IsRemovalWithoutExplosion).
         // Persisted sparse as quietEnd (written only when true). Decided only through
         // StampTerminalState (the codec and the copy sites carry it); kept only with Destroyed.
         public bool QuietDestroyedEnd;
@@ -1299,8 +1301,11 @@ namespace Parsek
         /// carry out (<see cref="TerminalPredicted"/>) over a surviving remnant
         /// (<see cref="TerminalRemnantSurvives"/>), so the crew still sitting in it are not
         /// killed by it (owner ruling Q6b); only a kerbal whose part KSP destroyed dies.</para>
+        /// <para><paramref name="quietEnd"/>: the vessel was removed with no explosion
+        /// (<see cref="QuietDestroyedEnd"/>).</para>
         /// </summary>
-        internal void MarkDestroyedAtTerminal(double terminalUT, string source, bool vesselSurvives = false)
+        internal void MarkDestroyedAtTerminal(double terminalUT, string source, bool vesselSurvives = false,
+            bool quietEnd = false)
         {
             bool wasAlreadyDestroyed = VesselDestroyed
                 && TerminalStateValue == TerminalState.Destroyed
@@ -1309,7 +1314,7 @@ namespace Parsek
 
             VesselDestroyed = true;
             StampTerminalState(TerminalState.Destroyed, "MarkDestroyedAtTerminal:" + (source ?? "(none)"),
-                predicted: vesselSurvives, remnantSurvives: vesselSurvives);
+                predicted: vesselSurvives, remnantSurvives: vesselSurvives, quietEnd: quietEnd);
             ExplicitEndUT = terminalUT;
 
             // Clear surface-terminal data — leaving these set produces contradictory

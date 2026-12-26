@@ -22,6 +22,26 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REMOVED-SEPARATOR-EXPLODES-IN-REPLAY~~: a stack separator that a mod removed exploded in the replay [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; ghosts, low; unit tests only]
+
+- KerbalFX BlastFX takes a lone separator out of the game about a second after it comes off (`DespawnDetachedRingVessel`), with a direct `Vessel.Die`. Nothing explodes in the flight. The recording ends Destroyed in the air, and every Destroyed ending played the explosion. Two in the owner's flight, 0.90 and 0.92 s long; logs on the PC in `logs/flights/steam-2026-12-26_1644` and `logs/flights/steam-2026-12-26_1801-duna6-rewatches`.
+- ~~Fix:~~ the background recorder tells a removal from an explosion. Stock's `Part.explode` goes through `Part.Die`, which fires `onPartWillDie` before `Vessel.Die` (decompiled KSP 1.12.5), so a loaded, unpacked vessel that dies with no such event of its own in the same physics frame was removed whole. Its ending gets the existing `quietEnd` key (`BackgroundRecorder.IsRemovalWithoutExplosion`), which flight, Space Center, preview and the rewatch's line end already read.
+- Flights recorded before have no such mark. They are read at playback, never changed: a lone separator part, no part lost, ended Destroyed 0.5 to 1.5 s after it came off (`RemovedPieceEnding.IsRemovedSeparatorEnd`). A lone separator that really exploded within that second vanishes too.
+- Not covered: the ship the player flies, if a mod removes it whole.
+- Tests: `RemovedPieceQuietEndTests`.
+
+## ~~LANDED-SPAWN-HANGS-IN-THE-AIR~~: landed ships and dropped pieces appeared up to 2 m above the ground [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; spawn at the end of a recording, medium]
+
+- The owner's parachute debris rested 0.27 m above the terrain height and hung 1.7 m up. A real ship that appears at the end of its recording was raised to at least 2 m over the terrain (`UndergroundSafetyFloorMeters`, item 282), whatever it was recorded at. Near the player stock then settles it; during a rewatch every real ship is far from the active one and stays packed, so it kept hanging. The same rule as PLACED-PART-SPAWN-FLOATS, which exempted placed ground parts only.
+- ~~Fix:~~ the floor is the ground clearance of the recording's own last sample (`recordedGroundClearance`), at most 2 m, over the terrain as it is now; the recorded height is only ever raised. A recording without that number keeps the 2 m. `VesselSpawner.LandedSpawnFloorClearance`, read by the spawn and by `VesselGhoster.ApplyTerrainCorrection`.
+- Checked against eight landed recordings of the owner's career (clearances -0.69 to 1.29 m): each stays at its recorded height. `SpawnSafetyNetTests`.
+
+## ~~REWATCH-COUNTDOWN-BESIDE-THE-NEXT-SHIP~~: five seconds of countdown between a lander and the rover beside it [ASKED FOR by the owner and DONE 2026-12-26; mission rewatch, low]
+
+- Owner, 2026-12-26: "i don't think we really need it if we can make the transition smoothly".
+- ~~Fix:~~ no "Next: <ship> in N" text when the old ship is still drawn and the next one is on the same body within 250 m (`RewatchDecisions.IsQuietNextShip`). The camera moves at the same moment as before. After a crash and to a ship farther away the countdown stays (design-mission-rewatch.md 14.1 rule 3).
+- Tests: `MissionRewatchNextShipTests` (`S1d_`, `QuietNextShip_`).
+
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
 - Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.
