@@ -461,6 +461,8 @@ Not released yet.
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **The Mission Profile no longer has the Orbit / result column:** hover a row to read its orbit
   or landing, and long names get more room. (PROFILE-RESULT-COLUMN)
+- **The Mission Profile keeps each moon's fly-by in its own group,** and shows a ship that breaks
+  up as it is destroyed as one Breakup row. (PROFILE-FLYBY-GROUPS-AND-BREAKUP)
 - **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
   repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
 - **The Mission Profile reads orbits flown by hand better:** long RCS firings count as burns, and a

@@ -22,6 +22,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PROFILE-FLYBY-GROUPS-AND-BREAKUP~~: a probe's fly-by of Bop lost its group in the Mission Profile, and a probe that burned up at Jool read as two separations [FOUND by the owner and FIXED 2026-12-26; Mission Profile, display only, low]
+
+- Mission: a carrier with probes to Pol, Bop, Vall and Laythe of Jool (the owner's career; the save stays on his PC). Pol's fly-by was one group with `Entered` and `Left`; Bop's and Vall's rows stood loose, `Left Jool SOI` sat under `Sun orbit`, and the probe that burned up drew `Separated`, a header, `Flight` and `End: Destroyed` for each piece it fell into.
+- Cause of the first: the search for a fly-by's exit stopped at the first stretch in the low band or in the air, and took the first other body for the exit, so a planet's fly-by ended at its moon. A moon's fly-by was never put inside its planet's.
+- ~~Fix:~~ a fly-by runs from the entry to the exit from that body's SOI, however low, with its moons' fly-bys inside it; an SOI exit is a row of the leg or fly-by it ends; a leg from a Sun orbit past planets is `Transfer to <planet>`, no longer `Jool free return`; a probe released from an orbit starts on that orbit, so its first burn is named (was `In space`, `Burn`), and a burn's `<Moon> encounter` hover names the periapsis again when the moon is inside a planet's fly-by.
+- ~~Fix:~~ a ship destroyed as it comes apart, with every piece gone within 10 s, is one `Breakup (n pieces)` row and one `End: Destroyed` (design-mission-profile.md section 3, R5). A ship that flew on, or any piece that survived, keeps its rows. Recordings and ghosts are unchanged.
+- Checked on the owner's mission and on every committed fixture save, before against after: only the rows named above moved. Tests: `MissionPhaseStayTests`, `MissionPhaseChildLineTests`, `MissionProfileBuilderTests` (`ShipDestroyedAsItBrokeUp_*`, `SeparationThatIsNoBreakup_*`).
+
 ## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6); live flight owed]
 
 - The Missions tab drew every row of every open mission on every GUI pass, also the hundreds outside the view, and Unity runs at least two passes a frame and more while the mouse or its wheel moves. The cost grew with the career; nothing new in 1.0.6 caused it.
