@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM A STATION ROUND BOP TO A STATION ROUND DUNA, THE LAUNCH WHOSE WAY IN IS STEEP: IT COMES INTO DUNA'S SPACE
 # WITH NO JUMP, AND IS DRAWN ALL THE WAY TO ITS DOCK WITH THE REAL STATION.
-# AUTHORED 2026-12-26. Flown dry by `ReplayLaneSpecTests`. NEVER FLOWN.
+# AUTHORED 2026-12-26. Flown dry by `ReplayLaneSpecTests`. GREEN 2026-12-26 on its first flight (`2026-12-26_1607`, 272 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 8 and 10; todo LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION): on the first launch the
 # straight line between the two planets is 65 degrees steep. Until 2026-12-26 its way in was not turned: the ship hung at the
@@ -28,12 +28,12 @@ tier = "operator"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x an edge stop, 48 s
 #     before the edge of Bop, 15 s at the dock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 300 s.
+#   7 windows: exact recording count.          8 tier: operator; 272 s.
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-bop-station-duna-station) from a station round Bop to a station round Duna, looped: the first launch, whose way in is steep, enters the space of Duna cleanly and is drawn all the way to its dock with the real station (todo LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-140", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "bop", "jool", "duna", "map-render"]
+tags = ["FFL-140", "flown", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "bop", "jool", "duna", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

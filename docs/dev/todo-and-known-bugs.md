@@ -840,7 +840,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## ~~LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION~~: the first launch from Bop or Tylo to a station round Duna jumped and was not drawn at the dock [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 on the owner's word; mission loops and supply routes, computed, not flown in the game]
+## ~~LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION~~: the first launch from Bop or Tylo to a station round Duna jumped and was not drawn at the dock [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 on the owner's word; mission loops and supply routes, flown in the game by lane FFL-140]
 
 - What the simulator's replay showed, on `Bop base > Duna station`, `Bop station > Duna station` and `Tylo station > Duna station`: the first launch hung at the edge of Duna's space (5 minutes from the Bop base, about 40 from the two stations), jumped by the size of that space (48,000 km), and was not drawn from 150 s before the dock on (in a loop also not for the 10 minutes it is docked). Launches 2 to 5 came in cleanly.
 - Cause of the jump: on that window the straight line between the two planets stands steeper than 60 degrees, so one arc was refused before it was solved (`vinf-latitude`) and only a bend in mid-course turned the way in. The second solve, which turns the way out too, finds that bend next to nothing (`fold-too-small`), drops it, and dropped the turned way in with it.
@@ -849,7 +849,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - **Fix:** it asks what the window names. The ship is drawn beside its station also where its way in was not turned, except on a window whose braking burn was timed anew, which names no body (owner, 2026-12-26: a ship is always drawn, also where it jumps).
 - Measured on all 946 trips, as loops and as routes, five launches each: the three trips come in without a jump and no ship is out of sight anywhere. Only those three first launches arrive at another time (13 minutes earlier from the Bop base, 30 minutes later from the two stations), and the one from the Bop base leaves 96 s later; every other launch is as it was.
 - Left: `Bop base > Duna station` still waits about 18 minutes at Duna's edge on its first launch and comes in with a corner of 90 degrees. `KSC to Tal station` keeps two faults: 11 of 12 launches step by 0.14 to 0.52 radii as they come into Wal's space, with a corner of 1 to 3 degrees, so not the jump the owner accepts; and launches 5 and 6 jump by one radius as they leave Kerbin's.
-- Tests: `NoFrameBesideThePathTests`, `ReaimRecordedLaunchTests.BesideAVesselAfterTheArrival_TheRecordingIsDrawn`, `OrbitDepartureTurnFixtureTests.ASteepArrival_PassesTheGatesOfATurnedWayIn`. Lane `FFL-140` (`bop-station-duna-station`), not flown yet.
+- Tests: `NoFrameBesideThePathTests`, `ReaimRecordedLaunchTests.BesideAVesselAfterTheArrival_TheRecordingIsDrawn`, `OrbitDepartureTurnFixtureTests.ASteepArrival_PassesTheGatesOfATurnedWayIn`. Lane `FFL-140` (`bop-station-duna-station`), green on its first flight, 2026-12-26_1607.
 
 ## ~~LOOP-ONE-FRAME-BESIDE-ITS-PATH~~: for one frame at the edge of a planet's or moon's space a ship was drawn where the recorded flight was [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 on the owner's word; mission loops and supply routes, computed, not flown in the game]
 
