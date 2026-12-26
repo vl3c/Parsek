@@ -13,11 +13,9 @@ a heartbeat with no runner or with every runner busy: a job sent to the PC
 then waits in its queue, and with many pull requests open that wait passed an
 hour.
 
-The IL graph job always goes to the cloud (`force` aside). Measured
-2026-12-24 to 26: xUnit takes 7 to 8 minutes on the PC and 20 to 25 on
-GitHub, the IL graph 3 and 4 to 8. So the IL job on GitHub still ends no later
-than xUnit on the PC, and on the PC it would hold a runner that the next pull
-request's xUnit job needs.
+The IL graph job always goes to the cloud (`force` aside): it takes 4 to 8
+minutes there, less than the xUnit job takes anywhere, and on the PC it would
+hold a runner that the next pull request's xUnit job needs.
 
 Inputs (environment): CI_LOCAL_RUNNER (`off` = always cloud, `force` = always
 the PC, anything else or unset = automatic), PC_RUNNER_HEARTBEAT, IS_FORK

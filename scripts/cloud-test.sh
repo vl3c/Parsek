@@ -224,6 +224,12 @@ RUN_TMP="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/parsek-xunit.XXXXXX")"
 trap 'rm -rf "$RUN_TMP"' EXIT
 cd "$OUT"
 SHARDS="${CLOUD_TEST_SHARDS:-1}"
+# `auto` is the PC's CI runners: scripts/ci_runner_scaler.py writes how many
+# test processes the free memory allows; two when there is no such number.
+if [ "$SHARDS" = "auto" ]; then
+  SHARDS="$(cat "${PARSEK_SHARDS_FILE:-/run/parsek-ci/test-shards}" 2>/dev/null || true)"
+  case "$SHARDS" in [1-8]) ;; *) SHARDS=2 ;; esac
+fi
 case "$SHARDS" in
   ''|*[!0-9]*) echo "ERROR: CLOUD_TEST_SHARDS must be a whole number, got '$SHARDS'" >&2; exit 2 ;;
 esac

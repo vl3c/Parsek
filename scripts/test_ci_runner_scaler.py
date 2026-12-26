@@ -40,19 +40,19 @@ class CapacityTests(unittest.TestCase):
     def fits(self, win, wsl, used):
         return scaler.fitting(scaler.capacity(win, wsl, used)[1], 3)
 
-    def test_the_measured_evening_has_room_for_one(self):
+    def test_the_measured_evening_has_room_for_one_small_job(self):
         ksp, used = games(3)
-        self.assertEqual(self.fits(windows(6950, 990, *ksp, commit=17100), IDLE_WSL, used), 1)
+        self.assertEqual(self.fits(windows(6950, 990, *ksp, commit=17100), IDLE_WSL, used), (1, 3))
 
     def test_the_answer_is_the_same_while_the_job_runs(self):
         ksp, used = games(3)
         for free, held, wsl_used, jobs in ((3413, 4380, 3794, 2900), (3093, 4912, 4500, 3600),
                                            (3629, 4809, 4295, 3420)):
             wsl = {"total": 15992, "used": wsl_used, "jobs": jobs}
-            self.assertEqual(self.fits(windows(free, held, *ksp, commit=13500), wsl, used), 1, free)
+            self.assertEqual(self.fits(windows(free, held, *ksp, commit=13500), wsl, used), (1, 3), free)
 
-    def test_fewer_games_make_room_for_more_runners(self):
-        for count, expected in ((2, 2), (1, 3), (0, 3)):
+    def test_fewer_games_make_room_for_larger_jobs_then_more_runners(self):
+        for count, expected in ((2, (1, 5)), (1, (1, 6)), (0, (2, 4))):
             ksp, used = games(count)
             free = 6950 + (3 - count) * 3950
             self.assertEqual(self.fits(windows(free, 990, *ksp), IDLE_WSL, used), expected, count)
@@ -60,8 +60,8 @@ class CapacityTests(unittest.TestCase):
     def test_a_leased_copy_between_two_lanes_counts_in_full(self):
         ksp, used = games(3)
         closed = windows(6950 + 3950, 990, *ksp[:2])
-        self.assertEqual(self.fits(closed, IDLE_WSL, used), 1)
-        self.assertEqual(self.fits(closed, IDLE_WSL, {"stock-minimal", "stock-minimal-2"}), 2)
+        self.assertEqual(self.fits(closed, IDLE_WSL, used), (1, 3))
+        self.assertEqual(self.fits(closed, IDLE_WSL, {"stock-minimal", "stock-minimal-2"}), (1, 5))
 
     def test_a_loading_game_counts_what_it_will_still_take(self):
         loading = [(1000, AUTO % "stock-minimal")]
@@ -72,7 +72,7 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(scaler.ksp_growth([(3500, r"D:\Steam\Kerbal Space Program\KSP_x64.exe")], set())[0], 3500)
 
     def test_the_commit_limit_counts_too(self):
-        self.assertEqual(self.fits(windows(20000, 990, commit=4000), IDLE_WSL, set()), 0)
+        self.assertEqual(self.fits(windows(20000, 990, commit=4000), IDLE_WSL, set()), (0, 0))
 
     def test_the_release_build_keeps_its_memory_from_the_start(self):
         win = dict(windows(18700, 990), release=True)
@@ -80,27 +80,41 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(before, 18700 + 110 - 10000 - 1200)
         running = dict(win, free=18700 - 8000, testhosts=8000)
         self.assertEqual(scaler.capacity(running, IDLE_WSL, set())[0]["memory"], before)
-        self.assertGreaterEqual(before, scaler.need(1) + scaler.UP_SLACK_MB)
+        self.assertGreaterEqual(before, scaler.need((1, scaler.RELEASE_SHARDS)) + scaler.UP_SLACK_MB)
 
     def test_other_work_in_wsl_is_not_room_for_a_job(self):
         busy = {"total": 15992, "used": 9000, "jobs": 80}
-        self.assertEqual(self.fits(windows(12000, 9500), busy, set()), 1)
+        self.assertEqual(self.fits(windows(12000, 9500), busy, set()), (1, 3))
 
 
 class DecideTests(unittest.TestCase):
     def test_down_is_immediate(self):
-        self.assertEqual(scaler.decide(scaler.need(1), 3, 3, 1), (1, 0))
-        self.assertEqual(scaler.decide(0, 3, 2, 0), (0, 0))
-        self.assertEqual(scaler.decide(-5000, 3, 2, 0), (0, 0))
+        room = scaler.need((1, 3))
+        self.assertEqual(scaler.decide(room, 3, (2, 4), 1), ((1, 3), 0))
+        self.assertEqual(scaler.decide(room - 1, 3, (1, 5), 0), ((0, 0), 0))
+        self.assertEqual(scaler.decide(-5000, 3, (1, 3), 0), ((0, 0), 0))
 
     def test_up_needs_two_readings_and_room_to_spare(self):
-        room = scaler.need(2) + scaler.UP_SLACK_MB
-        self.assertEqual(scaler.decide(room, 3, 1, 0), (1, 1))
-        self.assertEqual(scaler.decide(room, 3, 1, 1), (2, 0))
-        self.assertEqual(scaler.decide(room - 1, 3, 1, 1), (1, 0))
+        room = scaler.need((1, 5)) + scaler.UP_SLACK_MB
+        self.assertEqual(scaler.decide(room, 3, (1, 3), 0), ((1, 3), 1))
+        self.assertEqual(scaler.decide(room, 3, (1, 3), 1), ((1, 5), 0))
+        self.assertEqual(scaler.decide(room - 1, 3, (1, 4), 1), ((1, 4), 0))
+        self.assertEqual(scaler.decide(room, 3, (0, 0), 1), ((1, 5), 0))
 
-    def test_never_more_than_installed(self):
-        self.assertEqual(scaler.decide(10 ** 6, 3, 2, 1), (3, 0))
+    def test_a_reading_at_the_edge_changes_nothing(self):
+        self.assertEqual(scaler.decide(scaler.need((1, 5)) + 10, 3, (1, 5), 0), ((1, 5), 0))
+
+    def test_never_more_than_allowed(self):
+        self.assertEqual(scaler.fitting(10 ** 6, 3), (3, scaler.MAX_SHARDS))
+        self.assertEqual(scaler.decide(10 ** 6, 1, (2, 4), 0, 3), ((1, 3), 0))
+
+    def test_a_second_runner_only_when_both_stay_fast(self):
+        self.assertEqual(scaler.fitting(scaler.need((2, 4)), 3), (2, 4))
+        self.assertEqual(scaler.fitting(scaler.need((2, 4)) - 1, 3), (1, 6))
+
+    def test_a_job_is_never_smaller_than_its_build(self):
+        self.assertEqual(scaler.job_mb(1), scaler.JOB_BUILD_MB)
+        self.assertGreater(scaler.job_mb(3), scaler.JOB_BUILD_MB)
 
 
 class LabelTests(unittest.TestCase):
@@ -194,10 +208,11 @@ class RerouteTests(unittest.TestCase):
                 mock.patch.object(scaler, "queued_jobs", lambda i: [self.job(600)]):
             scaler.reroute(False)
             scaler.reroute(False)
-            self.assertEqual((posts, scaler.read_cancelled()), (["actions/runs/1/cancel"], [1]))
+            # Still queued: the first cancel did not get through, so again.
+            self.assertEqual((posts, scaler.read_cancelled()), (["actions/runs/1/cancel"] * 2, [1]))
             state.update(status="completed", conclusion="cancelled")
             scaler.reroute(False)
-            self.assertEqual((posts[1:], scaler.read_cancelled()), (["actions/runs/1/rerun"], []))
+            self.assertEqual((posts[2:], scaler.read_cancelled()), (["actions/runs/1/rerun"], []))
 
 
 if __name__ == "__main__":

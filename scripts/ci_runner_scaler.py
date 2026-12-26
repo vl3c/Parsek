@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Follow the PC's free memory with the number of CI runners that take jobs.
+"""Follow the PC's free memory with the CI runners that take jobs and their size.
 
 Runs as root every 30 s in the WSL distro that hosts the `parsek-pc` runners
 (scripts/ci-runner-heartbeat.timer / .service, before the heartbeat). A runner
@@ -17,19 +17,24 @@ The rule (`decide`):
             + what WSL holds and does not need outside the CI jobs
             - what the KSP copies in use still have to grow
             - a margin
-    runners = the most for which one job at the build's peak and the others at
-              the tests' level fit in the room (`need`)
+    plan    = how many runners, and how many test processes (shards) each
+              one's xUnit job runs in, that fit in the room (`fitting`)
 
 It is worked out twice, for physical memory and for the commit limit (Windows
 refuses an allocation at the second one even with memory free), and once for
 the size of the WSL virtual machine; the smallest answer wins. A running job
 is inside "what WSL holds", so it counts in full from its first second. Only one
-runner builds at a time (PARSEK_BUILD_LOCK, scripts/cloud-test.sh); on a branch
-without that lock two builds can meet, and the margin is for that. A leased KSP copy with no game running (between two lanes) counts at
+runner builds at a time (PARSEK_BUILD_LOCK, scripts/cloud-test.sh). A job keeps
+the number of processes it started with, so when a KSP copy is claimed beside a
+large job, Windows pages until that job ends (the commit limit has the room). A leased KSP copy with no game running (between two lanes) counts at
 its full size, because the next lane starts it again within a minute.
 
 Going down is immediate, going up needs two readings in a row with
 UP_SLACK_MB to spare, so the count does not flap at a boundary.
+
+The number of test processes goes to SHARDS_FILE, which scripts/cloud-test.sh
+reads when a job's tests start (CLOUD_TEST_SHARDS=auto), and an idle runner's
+unit gets the memory limits that go with it.
 
 CI_LOCAL_RUNNER=off, or a file `.ci-runner-hold` in the umbrella's automation
 folder, takes the label from every runner: no new CI job starts on the PC (a
@@ -63,6 +68,7 @@ from datetime import datetime, timezone
 REPO = os.environ.get("PARSEK_REPO", "vl3c/Parsek")
 LABEL = os.environ.get("PARSEK_RUNNER_LABEL", "parsek-pc")
 UMBRELLA = os.environ.get("PARSEK_UMBRELLA", "/mnt/c/Users/vlad3/Documents/Code/Parsek")
+SHARDS_FILE = os.environ.get("PARSEK_SHARDS_FILE", "/run/parsek-ci/test-shards")
 STATE_FILE = os.environ.get("PARSEK_SCALER_STATE", "/run/parsek-ci-scaler.json")
 REROUTE_FILE = os.environ.get("PARSEK_REROUTE_STATE", "/var/lib/parsek-ci-scaler/reroute.json")
 TOKEN_FILE = os.environ.get("PARSEK_HEARTBEAT_TOKEN_FILE", "/etc/parsek-ci-heartbeat/token")
@@ -73,14 +79,23 @@ WORKFLOW = "tests.yml"
 
 # What one xUnit job takes from Windows, measured 2026-12-26 on parsek-pc-1 with
 # three KSP copies flying: free memory fell by 5.0 GB for some seconds of the
-# build and by 3.3 to 3.9 GB during the tests.
+# build and by 3.3 to 3.9 GB during the tests in two processes.
 JOB_BUILD_MB = 5200
-JOB_TESTS_MB = 4000
+JOB_BASE_MB = 100
+SHARD_MB = 1800
+# The whole suite is about 40 minutes of test time (2026-12-26): two processes
+# took 24 minutes on the PC, GitHub's four-core machines 15 to 25 in three.
+MIN_SHARDS = 3
+SHARED_SHARDS = 4
+MAX_SHARDS = 6
+# The runner units' own limits above a job's size (cgroup MemoryHigh, MemoryMax).
+UNIT_HIGH_MB = 1000
+UNIT_MAX_MB = 3000
 # Left free on Windows whatever runs: physical memory, and the commit limit.
 MARGIN_MB = 1200
 COMMIT_MARGIN_MB = 3000
-# Left free inside the WSL virtual machine.
-VM_MARGIN_MB = 500
+# Left free inside the WSL virtual machine, which has 4 GB of swap of its own.
+VM_MARGIN_MB = 0
 # A harness KSP copy once it has loaded: working set and commit.
 KSP_MB = 3800
 KSP_COMMIT_MB = 9400
@@ -91,6 +106,7 @@ PLAYER_KSP_MB = 7000
 # its timing-sensitive tests keep their CPU, and this much memory per host, an
 # estimate from the suite's size under mono.
 RELEASE_RUNNERS = 1
+RELEASE_SHARDS = 3
 RELEASE_HOSTS = 2
 RELEASE_HOST_MB = 5000
 # Room to spare before one more runner is let in, for UP_READINGS in a row.
@@ -201,23 +217,38 @@ def capacity(win, wsl, used):
     return rooms, min(rooms.values())
 
 
-def need(count):
-    """MB for `count` runners with a job each, one of them building."""
-    return 0 if count < 1 else JOB_BUILD_MB + (count - 1) * JOB_TESTS_MB
+def job_mb(shards):
+    """What one xUnit job in `shards` test processes takes from Windows."""
+    return max(JOB_BUILD_MB, JOB_BASE_MB + shards * SHARD_MB)
 
 
-def fitting(room, installed):
-    return max([n for n in range(installed + 1) if n == 0 or need(n) <= room])
+def need(plan):
+    """MB for a plan (runners, shards)."""
+    return plan[0] * job_mb(plan[1]) if plan[0] else 0
 
 
-def decide(room, installed, current, streak):
-    """(target, streak): how many runners take jobs. `current` have the label
-    now; `streak` readings in a row had room for more."""
-    fits = fitting(room, installed)
-    if fits <= current:
-        return fits, 0
-    roomy = fitting(room - UP_SLACK_MB, installed)
-    if roomy <= current:
+def fitting(room, most, max_shards=MAX_SHARDS):
+    """The plan (runners, shards) for this room. More processes make each run
+    shorter, more runners take more runs, and a run in few processes is no
+    faster here than on GitHub: so the first runner needs MIN_SHARDS and one
+    more is let in only when each still gets SHARED_SHARDS."""
+    for runners in range(most, 0, -1):
+        for shards in range(max_shards, 0, -1):
+            if need((runners, shards)) <= room:
+                if shards >= (MIN_SHARDS if runners == 1 else SHARED_SHARDS):
+                    return runners, shards
+                break
+    return 0, 0
+
+
+def decide(room, most, current, streak, max_shards=MAX_SHARDS):
+    """(plan, streak). `current` is the plan in force; `streak` readings in a
+    row had room for more."""
+    best = fitting(room, most, max_shards)
+    if need(current) > room or current[0] > most or current[1] > max_shards or need(best) < need(current):
+        return best, 0
+    roomy = fitting(room - UP_SLACK_MB, most, max_shards)
+    if need(roomy) <= need(current):
         return current, 0
     if streak + 1 < UP_READINGS:
         return current, streak + 1
@@ -335,12 +366,35 @@ def held(mode):
     return ""
 
 
-def read_streak():
+def read_state():
+    """(plan in force, streak); (0, 0), 0 when there is none."""
     try:
         with open(STATE_FILE) as f:
-            return int(json.load(f)["streak"])
+            state = json.load(f)
+        return (int(state["runners"]), int(state["shards"])), int(state["streak"])
     except (OSError, ValueError, KeyError, TypeError):
-        return 0
+        return (0, 0), 0
+
+
+def write_file(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        f.write(text)
+    os.chmod(path + ".tmp", 0o644)
+    os.replace(path + ".tmp", path)
+
+
+def set_limits(name, shards):
+    """The unit's memory limits for a job of this size, when they differ."""
+    high = job_mb(shards) + UNIT_HIGH_MB
+    try:
+        with open(os.path.join(CGROUP % name, "memory.high")) as f:
+            if f.read().strip() == str(high << 20):
+                return
+    except OSError:
+        return
+    run(["systemctl", "set-property", "--runtime", UNIT % name,
+         "MemoryHigh=%dM" % high, "MemoryMax=%dM" % (job_mb(shards) + UNIT_MAX_MB)])
 
 
 def scale(dry_run):
@@ -353,12 +407,17 @@ def scale(dry_run):
                         read_json_files(SLOT_LOCK_GLOB, ".ksp-slot-", ".lock"), now)
     rooms, room = capacity(win, wsl, used)
     why = held(local_mode())
-    most = min(len(runners), RELEASE_RUNNERS) if win["release"] else len(runners)
-    target, streak = (0, 0) if why else decide(room, most, current, read_streak())
+    most, max_shards = len(runners), MAX_SHARDS
+    if win["release"]:
+        most, max_shards = min(most, RELEASE_RUNNERS), RELEASE_SHARDS
+    before, streak = read_state()
+    plan, streak = ((0, 0), 0) if why else decide(room, most, before, streak, max_shards)
+    target, shards = plan
     add, remove, start = plan_labels(runners, target)
-    print("runners taking jobs: %d -> %d of %d (%d busy)%s | room MB: %s | Windows free %d, commit free %d, "
+    print("runners taking jobs: %d -> %d of %d (%d busy), test processes %d -> %d%s | room MB: %s | Windows free %d, commit free %d, "
           "WSL holds %d, used %d (jobs %d) | KSP running %d, copies in use %d%s%s" % (
-              current, target, len(runners), sum(1 for r in runners if r["busy"]), " [%s]" % why if why else "",
+              current, target, len(runners), sum(1 for r in runners if r["busy"]), before[1], shards,
+              " [%s]" % why if why else "",
               " ".join("%s=%d" % kv for kv in sorted(rooms.items())), win["free"], win["commit_free"],
               win["vm_resident"], wsl["used"], wsl["jobs"], len(win["ksp"]), len(used),
               " | release.py runs (at most %d, test hosts %d)" % (most, win["testhosts"]) if win["release"] else "",
@@ -369,13 +428,16 @@ def scale(dry_run):
     ids = {r["name"]: r["id"] for r in runners}
     for name in remove:
         gh_api("actions/runners/%d/labels/%s" % (ids[name], LABEL), "-X", "DELETE")
+    if shards:
+        write_file(SHARDS_FILE, "%d\n" % shards)
+        for r in runners:
+            if r["online"] and not r["busy"]:
+                set_limits(r["name"], shards)
     for name in add:
         gh_api("actions/runners/%d/labels" % ids[name], "-X", "POST", "-f", "labels[]=" + LABEL)
     for name in start:
         run(["systemctl", "start", UNIT % name])
-    with open(STATE_FILE + ".tmp", "w") as f:
-        json.dump({"streak": streak, "target": target, "at": int(now)}, f)
-    os.replace(STATE_FILE + ".tmp", STATE_FILE)
+    write_file(STATE_FILE, json.dumps({"runners": target, "shards": shards, "streak": streak, "at": int(now)}))
 
 
 def queued_jobs(run_id):
@@ -406,10 +468,7 @@ def read_cancelled():
 
 
 def write_cancelled(ids):
-    os.makedirs(os.path.dirname(REROUTE_FILE), exist_ok=True)
-    with open(REROUTE_FILE + ".tmp", "w") as f:
-        json.dump(ids, f)
-    os.replace(REROUTE_FILE + ".tmp", REROUTE_FILE)
+    write_file(REROUTE_FILE, json.dumps(ids))
 
 
 def reroute(dry_run):
@@ -433,14 +492,14 @@ def reroute(dry_run):
     if not no_room:
         return
     for run_id in stranded_runs(runs, queued_jobs, time.time()):
-        if run_id in cancelled:
-            continue
         print("run %d waits for a PC runner that takes no jobs: cancel it, then run it again" % run_id)
         if dry_run:
             continue
-        # Written first: a run cancelled and forgotten would stay red.
-        cancelled.append(run_id)
-        write_cancelled(cancelled)
+        # Written first: a run cancelled and forgotten would stay red. One that
+        # is on the list and still queued here is one whose cancel call failed.
+        if run_id not in cancelled:
+            cancelled.append(run_id)
+            write_cancelled(cancelled)
         gh_api("actions/runs/%d/cancel" % run_id, "-X", "POST")
 
 
