@@ -151,13 +151,21 @@ namespace Parsek
             return isFound;
         }
 
-        /// <summary>The flight of these missions that was being flown at a date, the one the ledger names before others.</summary>
+        /// <summary>
+        /// The flight of these missions that was being flown at a date, the one the ledger names before others. A Re-Fly only
+        /// when the ledger names it: the date may be of the flights it replaced.
+        /// </summary>
         private static Recording FlightDuring(IReadOnlyList<Recording> flights, HashSet<string> missions, string named, double ut)
         {
-            Recording best = null;
+            Recording best = null, namedFlight = FindById(flights, named);
             foreach (Recording rec in flights)
             {
-                if (missions.Contains(rec.TreeId ?? "") && IsDuring(rec, ut) && (best == null || rec.RecordingId == named))
+                if (!missions.Contains(rec.TreeId ?? "") || !IsDuring(rec, ut))
+                    continue;
+                // The optimizer may have cut the named one since.
+                bool isNamed = namedFlight != null && (rec == namedFlight
+                    || !string.IsNullOrEmpty(namedFlight.ChainId) && rec.ChainId == namedFlight.ChainId && rec.ChainBranch == namedFlight.ChainBranch);
+                if (isNamed || best == null && string.IsNullOrEmpty(rec.CreatingSessionId))
                     best = rec;
             }
             return best;

@@ -2497,7 +2497,8 @@ is shown as "unverified" and scores nothing. Notes from the review:
   crossing as well.
   - A dropped piece can cross first, also one that was never recorded (past the limit of recorded debris; stock's number
     of the launch, `mission` in the fact, tells its mission). The date is then that of a ship of its mission: by the orbit it was
-    left on, else the piece's own date when the mission was being flown then, else the moment a ship of the mission was
+    left on, else the piece's own date when the mission was being flown then (by a
+    Re-Fly only when the ledger names it), else the moment a ship of the mission was
     flown in over the border later on. With none of these it is unverified.
   - A Re-Fly has the ship and the launch of the flight it replaces, but it is another way. Being flown at the old date it
     shows nothing: the date counts only when the new flight left the ship on an orbit that leads there. When the new flight gets

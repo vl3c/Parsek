@@ -530,6 +530,19 @@ namespace Parsek.Tests.Race
                 Assert.StartsWith(FlightCover.NoFlight + " @", said);
         }
 
+        /// <summary>The Re-Fly is under way at the date of a piece that crossed before it: only a piece of its own counts.</summary>
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("probe", false)]
+        [InlineData("again", true)]
+        public void APieceWithNoFlight_AndTheShipIsFlownAgain_OnlyWhatTheNewFlightReachedCounts(string named, bool counts)
+        {
+            AddTree("t1", OfLaunch(Probe(orbit: LowOrbit())));
+            OfLaunch(FlyAgain(30000, LowOrbit()));
+            Reach(named, 8, Guid2, crossed: 19990.25, mission: Launch);
+            Assert.Equal(counts ? "counts @19990.25 again" : FlightCover.NoFlight + " @19990.25 ", OnTheBoardOfARival(Share()));
+        }
+
         public enum Arrival { InOneFlight, CutAtTheBorder, NotSeen }
 
         /// <summary>The ship was left on another orbit, and later flown in over the border: that is its own date.</summary>
