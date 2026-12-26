@@ -37,9 +37,12 @@ measurement lane wants that).
 
 `--reroute` is the second half, run after the heartbeat: a job that was
 already queued for the PC when the last runner lost its label would wait until
-memory frees up, so its run is cancelled and run again in full, which sends it
-to GitHub. Only the newest run of a branch is touched, only after
-REROUTE_AFTER_SECONDS in the queue and only while no runner has the label.
+memory frees up, so its run is cancelled and, on a later pass, run again in
+full, which sends it to GitHub. Only the newest run of a branch is touched,
+only after REROUTE_AFTER_SECONDS in the queue and only while no runner has the
+label. The cancelled runs that still have to be run again are kept in
+REROUTE_FILE until they are; one whose pull request got a newer run meanwhile is
+dropped, because running it again would cancel the newer one.
 
 Any reading that fails ends the script with an error before it changes
 anything; systemd then skips the heartbeat, which goes stale, and CI uses
@@ -61,28 +64,30 @@ REPO = os.environ.get("PARSEK_REPO", "vl3c/Parsek")
 LABEL = os.environ.get("PARSEK_RUNNER_LABEL", "parsek-pc")
 UMBRELLA = os.environ.get("PARSEK_UMBRELLA", "/mnt/c/Users/vlad3/Documents/Code/Parsek")
 STATE_FILE = os.environ.get("PARSEK_SCALER_STATE", "/run/parsek-ci-scaler.json")
+REROUTE_FILE = os.environ.get("PARSEK_REROUTE_STATE", "/var/lib/parsek-ci-scaler/reroute.json")
 TOKEN_FILE = os.environ.get("PARSEK_HEARTBEAT_TOKEN_FILE", "/etc/parsek-ci-heartbeat/token")
 POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 UNIT = "actions.runner.vl3c-Parsek.%s.service"
 CGROUP = "/sys/fs/cgroup/system.slice/" + UNIT
 WORKFLOW = "tests.yml"
 
-# One xUnit job, page cache included, measured 2026-12-26 on parsek-pc-1: 5.6 GB
-# for some seconds of the build, 3.7 to 4.4 GB during the tests.
-JOB_BUILD_MB = 5600
-JOB_TESTS_MB = 4200
+# What one xUnit job takes from Windows, measured 2026-12-26 on parsek-pc-1 with
+# three KSP copies flying: free memory fell by 5.0 GB for some seconds of the
+# build and by 3.3 to 3.9 GB during the tests.
+JOB_BUILD_MB = 5200
+JOB_TESTS_MB = 4000
 # Left free on Windows whatever runs: physical memory, and the commit limit.
-MARGIN_MB = 1500
+MARGIN_MB = 1200
 COMMIT_MARGIN_MB = 3000
 # Left free inside the WSL virtual machine.
 VM_MARGIN_MB = 500
 # A harness KSP copy once it has loaded: working set and commit.
-KSP_MB = 4000
+KSP_MB = 3800
 KSP_COMMIT_MB = 9400
 # A KSP from any other folder is the game Vlad plays, with more mods.
 PLAYER_KSP_MB = 7000
 # Room to spare before one more runner is let in, for UP_READINGS in a row.
-UP_SLACK_MB = 400
+UP_SLACK_MB = 300
 UP_READINGS = 2
 
 # harness/provision/leaseio.py and harness/lib/leases.py own these files.
@@ -92,13 +97,12 @@ SLOT_LOCK_SECONDS = 8 * 3600
 HOLD_FILE = ".ci-runner-hold"
 
 REROUTE_AFTER_SECONDS = 180
-CANCEL_WAIT_SECONDS = 60
 
 WINDOWS_PROBE = r"""
 $ErrorActionPreference = 'Stop'
 $o = Get-CimInstance Win32_OperatingSystem
 "mem|$([int64]$o.FreePhysicalMemory)|$([int64]$o.FreeVirtualMemory)"
-Get-Process vmmemWSL,vmmem -ErrorAction SilentlyContinue | ForEach-Object { "vm|$($_.PM)" }
+Get-Process vmmemWSL -ErrorAction SilentlyContinue | ForEach-Object { "vm|$($_.WS)|$($_.PM)" }
 Get-Process KSP_x64 -ErrorAction SilentlyContinue | ForEach-Object { "ksp|$($_.WS)|$($_.Path)" }
 "end"
 """
@@ -107,15 +111,17 @@ Get-Process KSP_x64 -ErrorAction SilentlyContinue | ForEach-Object { "ksp|$($_.W
 # ---- pure ----------------------------------------------------------------
 
 def parse_windows(text):
-    """The probe's lines as {free, commit_free, vm_held, ksp: [(MB, path)]}, in MB."""
-    out = {"free": None, "commit_free": None, "vm_held": 0, "ksp": []}
+    """The probe's lines as {free, commit_free, vm_resident, vm_commit, ksp:
+    [(MB, path)]}, in MB. The WSL machine is `vmmemWSL`; a plain `vmmem` is
+    some other virtual machine, whose memory no CI job can use."""
+    out = {"free": None, "commit_free": None, "vm_resident": 0, "vm_commit": 0, "ksp": []}
     ended = False
     for line in (text or "").splitlines():
         parts = line.strip().split("|")
         if parts[0] == "mem" and len(parts) == 3:
             out["free"], out["commit_free"] = int(parts[1]) // 1024, int(parts[2]) // 1024
-        elif parts[0] == "vm" and len(parts) == 2:
-            out["vm_held"] += int(parts[1]) // (1 << 20)
+        elif parts[0] == "vm" and len(parts) == 3:
+            out["vm_resident"], out["vm_commit"] = int(parts[1]) // (1 << 20), int(parts[2]) // (1 << 20)
         elif parts[0] == "ksp" and len(parts) == 3:
             out["ksp"].append((int(parts[1]) // (1 << 20), parts[2]))
         elif parts[0] == "end":
@@ -168,12 +174,12 @@ def capacity(win, wsl, used):
     """({limit name: room in MB}, the smallest): what CI jobs may use in all."""
     # WSL's memory outside the runners' jobs stays; everything else it holds
     # (a running job, page cache, memory not yet given back) serves a job.
-    for_ci = max(0, win["vm_held"] - max(0, wsl["used"] - wsl["jobs"]))
+    other = max(0, wsl["used"] - wsl["jobs"])
     grow, commit_grow = ksp_growth(win["ksp"], used)
     rooms = {
-        "memory": win["free"] + for_ci - grow - MARGIN_MB,
-        "commit": win["commit_free"] + for_ci - commit_grow - COMMIT_MARGIN_MB,
-        "wsl": wsl["total"] - max(0, wsl["used"] - wsl["jobs"]) - VM_MARGIN_MB,
+        "memory": win["free"] + max(0, win["vm_resident"] - other) - grow - MARGIN_MB,
+        "commit": win["commit_free"] + max(0, win["vm_commit"] - other) - commit_grow - COMMIT_MARGIN_MB,
+        "wsl": wsl["total"] - other - VM_MARGIN_MB,
     }
     return rooms, min(rooms.values())
 
@@ -218,6 +224,10 @@ def stranded_runs(runs, jobs_of, now):
     queued for the PC for REROUTE_AFTER_SECONDS. runs: newest first."""
     out, seen = [], set()
     for run in runs:
+        # A pending run has no jobs yet: on main it waits behind the run
+        # that may be the stranded one.
+        if run["status"] == "pending":
+            continue
         key = (run["event"], run["head_branch"])
         if key in seen:
             continue
@@ -332,7 +342,7 @@ def scale(dry_run):
           "WSL holds %d, used %d (jobs %d) | KSP running %d, copies in use %d%s" % (
               current, target, len(runners), sum(1 for r in runners if r["busy"]), " [%s]" % why if why else "",
               " ".join("%s=%d" % kv for kv in sorted(rooms.items())), win["free"], win["commit_free"],
-              win["vm_held"], wsl["used"], wsl["jobs"], len(win["ksp"]), len(used),
+              win["vm_resident"], wsl["used"], wsl["jobs"], len(win["ksp"]), len(used),
               "".join([" | +" + n for n in add] + [" | -" + n for n in remove]
                       + [" | start " + n for n in start])))
     if dry_run:
@@ -356,26 +366,63 @@ def queued_jobs(run_id):
              .replace(tzinfo=timezone.utc).timestamp()} for j in jobs]
 
 
+def rerun_decision(run, runs):
+    """`wait`, `rerun` or `drop` for a run this script cancelled. runs: the
+    newest runs of the workflow."""
+    if run["status"] != "completed":
+        return "wait"
+    if run["conclusion"] != "cancelled":
+        return "drop"
+    newer = any(r["id"] > run["id"] and r["event"] == run["event"] and r["head_branch"] == run["head_branch"]
+                for r in runs)
+    return "drop" if newer and run["event"] == "pull_request" else "rerun"
+
+
+def read_cancelled():
+    try:
+        with open(REROUTE_FILE) as f:
+            return [int(i) for i in json.load(f)]
+    except FileNotFoundError:
+        return []
+
+
+def write_cancelled(ids):
+    os.makedirs(os.path.dirname(REROUTE_FILE), exist_ok=True)
+    with open(REROUTE_FILE + ".tmp", "w") as f:
+        json.dump(ids, f)
+    os.replace(REROUTE_FILE + ".tmp", REROUTE_FILE)
+
+
 def reroute(dry_run):
-    if any(r["labelled"] and r["online"] for r in read_runners()):
-        return
-    if local_mode() == "force":
+    cancelled = read_cancelled()
+    no_room = not any(r["labelled"] and r["online"] for r in read_runners())
+    if no_room and local_mode() == "force":
         print("no runner takes jobs, but CI_LOCAL_RUNNER=force: a new run would queue here again")
+        no_room = False
+    if not cancelled and not no_room:
         return
     runs = gh_api("actions/workflows/%s/runs?per_page=60" % WORKFLOW)["workflow_runs"]
+    for run_id in list(cancelled):
+        decision = rerun_decision(gh_api("actions/runs/%d" % run_id), runs)
+        print("run %d, cancelled here: %s" % (run_id, decision))
+        if dry_run or decision == "wait":
+            continue
+        if decision == "rerun":
+            gh_api("actions/runs/%d/rerun" % run_id, "-X", "POST")
+        cancelled.remove(run_id)
+        write_cancelled(cancelled)
+    if not no_room:
+        return
     for run_id in stranded_runs(runs, queued_jobs, time.time()):
-        print("run %d waits for a PC runner that takes no jobs: cancel and run again on GitHub" % run_id)
+        if run_id in cancelled:
+            continue
+        print("run %d waits for a PC runner that takes no jobs: cancel it, then run it again" % run_id)
         if dry_run:
             continue
+        # Written first: a run cancelled and forgotten would stay red.
+        cancelled.append(run_id)
+        write_cancelled(cancelled)
         gh_api("actions/runs/%d/cancel" % run_id, "-X", "POST")
-        deadline = time.time() + CANCEL_WAIT_SECONDS
-        while time.time() < deadline:
-            time.sleep(3)
-            if gh_api("actions/runs/%d" % run_id)["status"] == "completed":
-                gh_api("actions/runs/%d/rerun" % run_id, "-X", "POST")
-                break
-        else:
-            print("run %d did not stop in %d s; run it again by hand" % (run_id, CANCEL_WAIT_SECONDS))
 
 
 def main(argv=None):

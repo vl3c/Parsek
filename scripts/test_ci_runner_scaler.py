@@ -4,9 +4,13 @@ Run by the `arch` job of .github/workflows/tests.yml:
     python3 -m unittest discover -s scripts -p 'test_ci_*.py' -q
 """
 
+import io
 import os
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -18,8 +22,9 @@ AUTO = r"C:\Users\x\Code\Parsek\automation\%s\KSP_x64.exe"
 IDLE_WSL = {"total": 15992, "used": 960, "jobs": 80}
 
 
-def windows(free, held, *ksp, commit=30000):
-    return {"free": free, "commit_free": commit, "vm_held": held, "ksp": list(ksp)}
+def windows(free, resident, *ksp, commit=30000):
+    return {"free": free, "commit_free": commit, "vm_resident": resident, "vm_commit": resident + 900,
+            "ksp": list(ksp)}
 
 
 def runner(n, online=True, busy=False, labelled=True):
@@ -37,12 +42,12 @@ class CapacityTests(unittest.TestCase):
 
     def test_the_measured_evening_has_room_for_one(self):
         ksp, used = games(3)
-        self.assertEqual(self.fits(windows(6950, 1860, *ksp, commit=17100), IDLE_WSL, used), 1)
+        self.assertEqual(self.fits(windows(6950, 990, *ksp, commit=17100), IDLE_WSL, used), 1)
 
     def test_the_answer_is_the_same_while_the_job_runs(self):
         ksp, used = games(3)
-        for free, held, wsl_used, jobs in ((3413, 5318, 3794, 2900), (3093, 6245, 4500, 3600),
-                                           (3629, 5667, 4295, 3420)):
+        for free, held, wsl_used, jobs in ((3413, 4380, 3794, 2900), (3093, 4912, 4500, 3600),
+                                           (3629, 4809, 4295, 3420)):
             wsl = {"total": 15992, "used": wsl_used, "jobs": jobs}
             self.assertEqual(self.fits(windows(free, held, *ksp, commit=13500), wsl, used), 1, free)
 
@@ -50,24 +55,24 @@ class CapacityTests(unittest.TestCase):
         for count, expected in ((2, 2), (1, 3), (0, 3)):
             ksp, used = games(count)
             free = 6950 + (3 - count) * 3950
-            self.assertEqual(self.fits(windows(free, 1860, *ksp), IDLE_WSL, used), expected, count)
+            self.assertEqual(self.fits(windows(free, 990, *ksp), IDLE_WSL, used), expected, count)
 
     def test_a_leased_copy_between_two_lanes_counts_in_full(self):
         ksp, used = games(3)
-        closed = windows(6950 + 3950, 1860, *ksp[:2])
+        closed = windows(6950 + 3950, 990, *ksp[:2])
         self.assertEqual(self.fits(closed, IDLE_WSL, used), 1)
         self.assertEqual(self.fits(closed, IDLE_WSL, {"stock-minimal", "stock-minimal-2"}), 2)
 
     def test_a_loading_game_counts_what_it_will_still_take(self):
         loading = [(1000, AUTO % "stock-minimal")]
-        self.assertEqual(scaler.ksp_growth(loading, {"stock-minimal"}), (3000, 7050))
+        self.assertEqual(scaler.ksp_growth(loading, {"stock-minimal"}), (2800, 6926))
         self.assertEqual(scaler.ksp_growth([(4800, AUTO % "stock-minimal")], set()), (0, 0))
 
     def test_the_players_game_keeps_more(self):
         self.assertEqual(scaler.ksp_growth([(3500, r"D:\Steam\Kerbal Space Program\KSP_x64.exe")], set())[0], 3500)
 
     def test_the_commit_limit_counts_too(self):
-        self.assertEqual(self.fits(windows(20000, 1860, commit=4000), IDLE_WSL, set()), 0)
+        self.assertEqual(self.fits(windows(20000, 990, commit=4000), IDLE_WSL, set()), 0)
 
     def test_other_work_in_wsl_is_not_room_for_a_job(self):
         busy = {"total": 15992, "used": 9000, "jobs": 80}
@@ -111,9 +116,9 @@ class LabelTests(unittest.TestCase):
 
 class ReadingTests(unittest.TestCase):
     def test_windows_probe(self):
-        text = "mem|7116800|17510400\r\nvm|1950351360\r\nksp|4152360960|%s\r\nend\r\n" % (AUTO % "stock-minimal-2")
+        text = "mem|7116800|17510400\r\nvm|1038090240|1950351360\r\nksp|4152360960|%s\r\nend\r\n" % (AUTO % "stock-minimal-2")
         self.assertEqual(scaler.parse_windows(text), {
-            "free": 6950, "commit_free": 17100, "vm_held": 1860, "ksp": [(3960, AUTO % "stock-minimal-2")]})
+            "free": 6950, "commit_free": 17100, "vm_resident": 990, "vm_commit": 1860, "ksp": [(3960, AUTO % "stock-minimal-2")]})
         self.assertEqual(scaler.ksp_slot(AUTO % "stock-minimal-2"), "stock-minimal-2")
         self.assertIsNone(scaler.ksp_slot(r"C:\Users\x\Code\Parsek\Kerbal Space Program\KSP_x64.exe"))
 
@@ -142,6 +147,46 @@ class RerouteTests(unittest.TestCase):
         runs = [self.run_of(9, "old", "completed"), self.run_of(1, "a"), self.run_of(2, "a"), self.run_of(3, "b"),
                 self.run_of(4, "c"), self.run_of(5, "d"), self.run_of(6, "old")]
         self.assertEqual(scaler.stranded_runs(runs, lambda i: jobs[i], NOW), [1])
+
+    def test_a_pending_run_does_not_hide_the_stranded_one_before_it(self):
+        runs = [self.run_of(8, "main", "pending"), self.run_of(7, "main")]
+        self.assertEqual(scaler.stranded_runs(runs, lambda i: [self.job(600)], NOW), [7])
+
+    def test_when_a_cancelled_run_runs_again(self):
+        def after(status, conclusion, event="pull_request", newer=False):
+            run = {"id": 5, "event": event, "head_branch": "a", "status": status, "conclusion": conclusion}
+            other = {"id": 6, "event": event, "head_branch": "a" if newer else "b"}
+            return scaler.rerun_decision(run, [other, run])
+        self.assertEqual(after("in_progress", None), "wait")
+        self.assertEqual(after("completed", "cancelled"), "rerun")
+        self.assertEqual(after("completed", "success"), "drop")
+        self.assertEqual(after("completed", "cancelled", newer=True), "drop")
+        self.assertEqual(after("completed", "cancelled", event="push", newer=True), "rerun")
+
+    def test_a_cancelled_run_is_remembered_until_it_ran_again(self):
+        state = {"status": "in_progress", "conclusion": None}
+        posts = []
+
+        def api(path, *args):
+            if "-X" in args:
+                posts.append(path)
+                return None
+            if path.endswith("runs?per_page=60"):
+                return {"workflow_runs": [dict(self.run_of(1, "a"), **state)]}
+            return dict(self.run_of(1, "a"), **state)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()), \
+                mock.patch.object(scaler, "REROUTE_FILE", os.path.join(tmp, "d", "reroute.json")), \
+                mock.patch.object(scaler, "gh_api", api), \
+                mock.patch.object(scaler, "read_runners", lambda: [runner(1, labelled=False)]), \
+                mock.patch.object(scaler, "local_mode", lambda: "on"), \
+                mock.patch.object(scaler.time, "time", lambda: NOW), \
+                mock.patch.object(scaler, "queued_jobs", lambda i: [self.job(600)]):
+            scaler.reroute(False)
+            scaler.reroute(False)
+            self.assertEqual((posts, scaler.read_cancelled()), (["actions/runs/1/cancel"], [1]))
+            state.update(status="completed", conclusion="cancelled")
+            scaler.reroute(False)
+            self.assertEqual((posts[1:], scaler.read_cancelled()), (["actions/runs/1/rerun"], []))
 
 
 if __name__ == "__main__":
