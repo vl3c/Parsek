@@ -30,13 +30,9 @@ namespace Parsek
         private bool rowPressHeld;
         private bool hotControlBeforeRows;
 
-        // The open edit field (its IMGUI name) while the list has one, and the control number it
-        // had when it was last seen focused.
+        // The open edit field (its IMGUI name) while the list has one.
         private string editFieldName;
-        private int editFieldControlId;
-        // Rows were added above the open field this Layout, so its number moved: focus it again
-        // when it has drawn.
-        private bool refocusEditField;
+        private MovingFieldFocus editFieldFocus;
         // The last BeginRow call was for the row that holds the open field.
         private bool drawingEditedRow;
 
@@ -68,11 +64,14 @@ namespace Parsek
         /// <param name="heightSignature">Anything but the width that row heights depend on.</param>
         /// <param name="drawAll">Draw every row this pass: a jump to a row measures real rects.</param>
         /// <param name="openEditField">The IMGUI name of the text field open in one of the rows.</param>
-        internal void BeginRows(float scrollY, int heightSignature, bool drawAll, string openEditField = null)
+        /// <param name="holdRows">Draw the same rows as the last Layout (a mouse button is held
+        /// on a control drawn after the list).</param>
+        internal void BeginRows(float scrollY, int heightSignature, bool drawAll, string openEditField = null,
+            bool holdRows = false)
         {
             bool layout = Event.current.type == EventType.Layout;
             hotControlBeforeRows = GUIUtility.hotControl != 0;
-            refocusEditField = false;
+            editFieldFocus.BeginPass();
             drawingEditedRow = false;
             if (!layout)
             {
@@ -85,11 +84,7 @@ namespace Parsek
             // An edit that ended by Enter or Escape leaves its control number focused. The next
             // set of rows can give that number to another field, which would open its edit.
             if (editFieldName != null && openEditField != editFieldName)
-            {
-                if (editFieldControlId != 0 && GUIUtility.keyboardControl == editFieldControlId)
-                    GUIUtility.keyboardControl = 0;
-                editFieldControlId = 0;
-            }
+                editFieldFocus.End();
             editFieldName = openEditField;
 
             window.BeginPass(true, new VisibleRowPass
@@ -101,7 +96,7 @@ namespace Parsek
                 Now = Time.realtimeSinceStartup,
                 // A GUI dump lists every row.
                 DrawAll = drawAll || GuiTreeRecorder.ArmedFlag,
-                Hold = rowPressHeld,
+                Hold = rowPressHeld || holdRows,
                 KeepDrawn = openEditField != null,
             });
         }
@@ -113,15 +108,8 @@ namespace Parsek
             if (hasSpace)
                 GUILayout.Space(space);
             drawingEditedRow = draw && holdsOpenField;
-            // Until the open field draws with its new number, no other field may answer to the
-            // old one.
-            if (!drawingEditedRow && editFieldControlId != 0 && window.MustDrawRowMoves
-                && Event.current.type == EventType.Layout
-                && GUIUtility.keyboardControl == editFieldControlId)
-            {
-                GUIUtility.keyboardControl = 0;
-                refocusEditField = true;
-            }
+            if (!drawingEditedRow && window.MustDrawRowMoves && Event.current.type == EventType.Layout)
+                editFieldFocus.Take();
             return draw;
         }
 
@@ -131,13 +119,8 @@ namespace Parsek
             if (drawingEditedRow)
             {
                 drawingEditedRow = false;
-                if (refocusEditField)
-                {
-                    refocusEditField = false;
-                    GUI.FocusControl(editFieldName);
-                }
-                if (GUI.GetNameOfFocusedControl() == editFieldName)
-                    editFieldControlId = GUIUtility.keyboardControl;
+                editFieldFocus.GiveBack(editFieldName);
+                editFieldFocus.Seen(editFieldName);
             }
             if (Event.current.type != EventType.Repaint)
                 return;

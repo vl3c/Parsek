@@ -479,6 +479,8 @@ namespace Parsek
         private WarpField warpFocusedField = WarpField.None;
         private string warpEditDraft = "";
         private Rect warpEditRect;
+        // The boxes are drawn after the list, whose drawn rows change with the scroll position.
+        private MovingFieldFocus warpFieldFocus;
         private int warpYear = 1, warpDay = 1, warpHour = 0, warpMinute = 0;
         private bool warpValuesLoaded;
         private const float WarpInputWidth = 36f;
@@ -1140,6 +1142,7 @@ namespace Parsek
                     warpFocusedField = kind;
                     warpEditDraft = committedValue.ToString(ic);
                     warpEditRect = default;
+                    warpFieldFocus.Seen(controlName);
                 }
             }
             else
@@ -1153,6 +1156,8 @@ namespace Parsek
                 GUI.SetNextControlName(controlName);
                 string newText = GUILayout.TextField(warpEditDraft, GUILayout.Width(WarpInputWidth));
                 EditFieldClickAway.CaptureLastControl(ref warpEditRect);
+                warpFieldFocus.GiveBack(controlName);
+                warpFieldFocus.Seen(controlName);
                 if (newText != warpEditDraft) warpEditDraft = newText;
 
                 if (submit) { CommitWarpField(); Event.current.Use(); }
@@ -2036,8 +2041,16 @@ namespace Parsek
             bool dividerDrawn = false;
             bool countdownRowDrawn = false;
             rowHover.BeginList(Event.current.type == EventType.Repaint);
-            entryRows.BeginRows(timelineScrollPos.y, EntryRowHeightSignature(),
-                openScrollPending || !pendingScrollTarget.IsEmpty);
+            // While a warp box is open every row is drawn, so its control number moves once and
+            // not with every scroll; while the press that opened it is held, not at all.
+            bool warpBoxOpen = warpFocusedField != WarpField.None;
+            bool mouseHeld = GUIUtility.hotControl != 0;
+            bool drawAllRows = openScrollPending || !pendingScrollTarget.IsEmpty || (warpBoxOpen && !mouseHeld);
+            warpFieldFocus.BeginPass();
+            if (warpBoxOpen && drawAllRows && !entryRows.DrewEveryRow && Event.current.type == EventType.Layout)
+                warpFieldFocus.Take();
+            entryRows.BeginRows(timelineScrollPos.y, EntryRowHeightSignature(), drawAllRows,
+                holdRows: warpBoxOpen && mouseHeld);
 
             for (int r = 0; r < drawRowIndices.Count; r++)
             {

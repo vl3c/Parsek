@@ -26,6 +26,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - These three lists grow with the career and drew all of it, in view or not, like the Missions tab did. The Log, Profile, Route History and Logistics lists stay short and are left as they are.
 - ~~Fix:~~ they draw only the rows in view through the same code (`UI/VisibleRowList.cs` around `UI/VisibleRowWindow.cs`; the Missions tab uses it too). A row out of view still counts where the next ones need it: the Timeline's "same as above" blanks in Funds and Science, the Recordings tab's `R` / `FF` shown once per folder. The Timeline picks its rows on the layout pass only, and a jump to a row draws them all once to measure it.
+- The Timeline's `Warp to` boxes are drawn after its list, and IMGUI knows the focused box only by its number in the draw order. While a box is open every row is drawn, and the box gets the focus and its caret back on the pass where the rows change (`UI/MovingFieldFocus.cs`).
 - The Recordings tab's folder, block and STASH headers have a draw method each (`DrawGroupHeaderRow`, `DrawRecordingBlockHeaderRow`, `DrawVirtualUnfinishedFlightsHeaderRow`), so a closed folder out of view costs nothing. The `Watch button` log line of a row comes when the row is next in view.
 - Owed: lane LLS-1-long-lists-scroll-steam-career, on the change and on main.
 

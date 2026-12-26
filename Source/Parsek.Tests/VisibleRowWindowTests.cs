@@ -435,6 +435,10 @@ namespace Parsek.Tests
             // The entries and the "now" line.
             Assert.Equal(2, Count(timeline, "entryRows.BeginRow("));
             Assert.Equal(2, Count(timeline, "entryRows.EndRow();"));
+            // Its Warp to boxes come after the list: they keep the focus when its rows change.
+            Assert.Equal(1, Count(timeline, "warpFieldFocus.Take();"));
+            Assert.Equal(1, Count(timeline, "warpFieldFocus.GiveBack(controlName);"));
+            Assert.Equal(1, Count(timeline, "holdRows: warpBoxOpen && mouseHeld"));
 
             string kerbals = SourceScanText.StripCommentsAndMaskLiterals(
                 System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "KerbalsWindowUI.cs")));
