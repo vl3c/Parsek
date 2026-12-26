@@ -502,7 +502,15 @@ Only a missing state field of a `ModPartModuleTable` row warns. A missing spin, 
 
 Fix: one check at startup per supported mod that finds its assembly and logs one WARN naming what is gone, optional row members included. It replaces the seven hand-written loaded-assembly scans (`FarWatchTerrainReset`, `StageRecoveryCompat`, `WaterfallCompat`, `GhostVisualBuilder.WaterfallLightFx`, `ScanSatProgress`, `GhostAeroFxRenderer`, `FlightRecorder.StartRecording`), which do not match names alike: KSP overwrites `LoadedAssembly.name` with the KSPAssembly name, so both `name` and `dllName` are to be read. With it: a test that every row with clips has its slots pinned. No new player-facing message.
 
-## ~~LOOP-MOHO-LANDING-FROM-THE-WRONG-SIDE~~: a flight straight down to Moho jumped at its edge at every second window [FILED and FIXED 2026-12-25 (1.0.6), computed; simulator example 53; loops and routes; lane FFL-104 written, never flown]
+## FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END: the far watch stood still for about two steps where one recording ends and the next begins [FILED 2026-12-26; seen once in lane FFL-104, not measured; low]
+
+- What was seen: run `2026-12-26_0040`, launch 1, at 10x: `maxGhostDevM` rose from 0.5 m to 591.2 m as the followed recording ended (36.8 km over Moho, 1,508 m/s). The log has `follow past the recording end: drone hold=BodyFixed` and the re-key to the next recording 0.017 s later. Launch 0 crossed the same change with 0.7 m.
+- Likely cause (read from the log, not proven): the camera is held at the end of the recording for the step or two until the watch goes over to the next one, while the ship flies on: 1,508 m/s for 0.4 s is 603 m.
+- Not a matter of the ship's path. Fix: go over to the next recording of the same ship in the step the first one ends, before the hold is taken.
+
+---
+
+## ~~LOOP-MOHO-LANDING-FROM-THE-WRONG-SIDE~~: a flight straight down to Moho jumped at its edge at every second window [FILED and FIXED 2026-12-25 (1.0.6), computed; simulator example 53; loops and routes; lane FFL-104 green 2026-12-26]
 
 - What happened: straight down to a Moho base or landing, 4 of the first 8 launches met Moho's edge at a corner of 106 to 149 degrees and stepped 15,000 to 18,000 km there.
 - Why only Moho: on the other planets the ship arrives up to a day later, when the landing place has come round, so its way in needs no large turn. Moho's day is 56 Kerbin days; arriving that much later costs 700 to 25,000 m/s, over the limit of 100. So its way in is turned to the ground (owner, 12-23 20:23 and 21:15), and where it begins depends on the time of arrival alone. The search for a window's path did ask for the right side (LOOP-WINDOW-PATH-ARRIVAL-SIDE), but took the way in as free to turn to any path, so every path passed.
@@ -511,7 +519,7 @@ Fix: one check at startup per supported mod that finds its assembly and logs one
 - For the owner: such a window costs more fuel than it did, up to G7's limit, which is a tenth over the cheapest path or as much over it as the recorded flight was (launch 0: 6,643 m/s, the cheapest 4,957, the limit 6,739), while "no fuel is spent to avoid a jump" (12-23 21:20) was said before G7. Undo: `MissionLoopUnitBuilder.WindowPaths.cs`, `Side`.
 - Not covered: a landing with a burn round the Sun on the way and a flight that starts at a station or on a moon, which have no path of their own per window yet (LOOP-WINDOWS-FLY-THEIR-OWN-PATH).
 - Tests: `SlowGroundLandingTests`, `WindowPathsTests`, `MohoLandingLaneTests`.
-- Lane: `FFL-104-kerbin-moho-direct-base-loop` on preset `forged-kerbin-moho-direct-base`: launches 0 and 1, which stepped 1.44 and 1.66 of Moho's space, over the edge and down to the base (launches 2 and 3 jump by design), flown dry in `ReplayLaneSpecTests`; its flight is owed.
+- Lane: `FFL-104-kerbin-moho-direct-base-loop` on preset `forged-kerbin-moho-direct-base`: launches 0 and 1, which stepped 1.44 and 1.66 of Moho's space, over the edge and down to the base (launches 2 and 3 jump by design), green on its first flight, `2026-12-26_0040`.
 
 ---
 

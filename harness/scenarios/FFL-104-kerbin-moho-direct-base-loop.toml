@@ -3,7 +3,7 @@ id = "FFL-104-kerbin-moho-direct-base-loop"
 # =====================================================================================
 # A LOOPED FLIGHT STRAIGHT DOWN TO A BASE ON THE GROUND OF MOHO: THE FIRST TWO LAUNCHES, WHICH USED TO JUMP AT THE EDGE OF
 # MOHO'S SPACE, COME IN ON THE SIDE OF THEIR LANDING PLACE AND DOCK AT THE BASE.
-# AUTHORED 2026-12-25, NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+# LIVE-PROVEN 2026-12-26 (`2026-12-26_0040`, 209 s). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 9 and G7): Moho turns once in 56 Kerbin days, too slowly to wait for the
 # landing place, so the way in is turned to that ground, and where it begins depends on the time of arrival alone. A window
@@ -41,13 +41,13 @@ id = "FFL-104-kerbin-moho-direct-base-loop"
 #   1 reuse: V3M flies a recorded landing with no base, by time warp, 1 clean and 1 jumping launch; one boot, two launches.
 #   2 waits: explicit-UT.                      3 dwells: 20 s at 1x over each edge; the landing and the dock at 10x.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   7 windows: exact recording count.          8 tier: operator; wall 209 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-moho-direct-base) from the space center straight down to a base on the ground of Moho, looped: the first two launches, which used to jump at the edge of Moho's space, cross it without a step, land and dock at the base, watched from beside the ship (todo LOOP-MOHO-LANDING-FROM-THE-WRONG-SIDE)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-104", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "surface-base", "landing", "far-watch", "kerbin", "moho", "map-render"]
+tags = ["FFL-104", "forged-flight", "player-loop", "loop-playback", "re-aim", "seam-census", "surface-base", "landing", "far-watch", "kerbin", "moho", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
