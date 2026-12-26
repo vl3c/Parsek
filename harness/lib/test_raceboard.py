@@ -154,7 +154,7 @@ class OracleTests(unittest.TestCase):
         handed = [{"player": ANA, "milestone": "Mun/Flyby", "ut": 9 * DAY + 1000}]
         late = reached("Mun/Flyby", 9 * DAY + 1600)
         for lines, holder in ((noted("Mun/Flyby", 9 * DAY + 1600, 9 * DAY + 600) + late, BOB), (late, ANA)):
-            log = "\n".join([gate(BOB)] + lines + board({"Mun/Flyby": (holder, 1)})
+            log = "\n".join([gate(BOB)] + lines + board({"Mun/Flyby": (holder, 26)})
                             + mark("shared", 9 * DAY + 5000)) + "\n"
             res = self.judge(log, handed, block(readings=("shared",)))
             self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
@@ -166,7 +166,7 @@ class OracleTests(unittest.TestCase):
         for flight, holder, date in (("r1", ANA, 1005), ("<none>", BOB, 995)):
             log = "\n".join([gate(BOB)] + seen
                             + shared_flyby("Mun/Flyby", 9 * DAY + 1600, 9 * DAY + 1005, flight)
-                            + board({"Mun/Flyby": (holder, 1)}) + mark("shared", 9 * DAY + 5000)) + "\n"
+                            + board({"Mun/Flyby": (holder, 26)}) + mark("shared", 9 * DAY + 5000)) + "\n"
             res = self.judge(log, handed, block(readings=("shared",)))
             self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
             self.assertEqual([9 * DAY + 1000, 9 * DAY + date], [a["ut"] for a in res.to_dict()["awards"]])

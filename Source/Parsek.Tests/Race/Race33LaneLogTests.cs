@@ -127,7 +127,7 @@ namespace Parsek.Tests.Race
             {
                 { "how=on-its-orbit", "how=its-orbit-does-not-lead-there" },
                 { "recordedNow=False", "recordedNow=True" },
-                { "points=1.00 marks='", "points=0.00 marks='p_1@20000:unverified:no-flight " },
+                { "points=26.00 marks='", "points=0.00 marks='p_1@20000:unverified:no-flight " },
             })
             {
                 Assert.Contains(defect.Key, played);
