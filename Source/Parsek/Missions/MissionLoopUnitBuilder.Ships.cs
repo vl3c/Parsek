@@ -7,7 +7,8 @@ namespace Parsek
     // A flight between planets that is longer than the time between two transfer windows leaves at every
     // window, several ships at once (owner ruling 2026-12-24, docs/dev/plans/plan-ships-at-every-window.md).
     // The unit built for the recorded flight leaves at every k-th window; the ships in between are the same
-    // build on rows of their own, each counted from its own first window.
+    // build on rows of their own, each counted from its own first window. A tour there and back finds its launches by a
+    // search, one of each window: its ships take them in turn.
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>One flight that gets further ships, and what their builds need.</summary>
@@ -19,6 +20,7 @@ namespace Parsek
             public int Ships;         // the recorded flight's own among them
             public int Stride;        // windows between two launches of the flight
             public int Windows;       // windows between two launches of one ship
+            public Parsek.Reaim.TourLaunches Tour; // the launches of all ships of a tour; null on every other flight
             public List<int> Rows;    // the committed rows every further ship gets
             public List<RecordingTree> Trees;
         }
@@ -128,10 +130,16 @@ namespace Parsek
                 if (LaunchSettings.For(built[i].Key).ShipsFollowTheFirst && double.IsNaN(built[i].Key.RouteShipsFromUT))
                     continue;
                 int ships = PlannedShips(built[i].Value, out int windows, out int stride);
+                Parsek.Reaim.TourLaunches tour = built[i].Value.RelaunchSchedule?.FlightOfSeveralShips;
+                if (tour != null)
+                {
+                    ships = windows = tour.Ships;
+                    stride = 1;
+                }
                 if (ships > 1)
                     plans.Add(new ShipPlan
                     {
-                        Mission = built[i].Key, Recorded = built[i].Value, Ships = ships, Stride = stride, Windows = windows,
+                        Mission = built[i].Key, Recorded = built[i].Value, Ships = ships, Stride = stride, Windows = windows, Tour = tour,
                         Clock = TripTiming.KnowsItsStations(built[i].Key) ? built[i].Value
                             : StationLaunchCommitment.OwnClockOf(built[i].Key.Id, built[i].Value),
                     });
@@ -250,6 +258,12 @@ namespace Parsek
         {
             unit = default;
             firstLaunch = 0;
+            if (plan.Tour != null)
+            {
+                firstLaunch = ship;
+                return TryBuildTourShip(plan, ship, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                    forceFaithful, supersedes, out unit);
+            }
             GhostPlaybackLogic.LoopUnit recorded = plan.Clock;
             double window = recorded.ReaimSchedule.Value.SynodicPeriodSeconds;
             // Launches are numbered from the first one the recorded flight's unit has left.
@@ -270,9 +284,7 @@ namespace Parsek
             Mission mission = plan.Mission.ForShip(ship);
             List<RecordingTree> shipTrees = TreesOfShip(plan, ship, trees, rows, indexById);
             IReadOnlyList<RecordingSupersedeRelation> shipSupersedes = SupersedesOfShip(supersedes, ship);
-            var counting = new Dictionary<string, int>(indexById);
-            foreach (string id in EffectiveState.ComputeSupersededRecordingIdsByRelation(rows, shipSupersedes))
-                counting.Remove(id);
+            Dictionary<string, int> counting = CountingRows(indexById, rows, shipSupersedes);
 
             // Half a window before the one wanted, then once more by as many windows as it came out off:
             // the build keeps a day or a moon orbit of room before its first launch.
@@ -336,6 +348,39 @@ namespace Parsek
             return refused;
         }
 
+        private static Dictionary<string, int> CountingRows(
+            Dictionary<string, int> indexById, IReadOnlyList<Recording> rows, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            var counting = new Dictionary<string, int>(indexById);
+            foreach (string id in EffectiveState.ComputeSupersededRecordingIdsByRelation(rows, supersedes))
+                counting.Remove(id);
+            return counting;
+        }
+
+        // One further ship of a tour: the launches are found for all of them together, so none is before the recorded flight's
+        // first, which is after a run that one finishes on an earlier clock.
+        private static string TryBuildTourShip(
+            ShipPlan plan, int ship, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows,
+            Dictionary<string, int> indexById, double autoLoopIntervalSeconds, IBodyInfo bodyInfo,
+            TransitedBodyRotationMode transitedBodyRotationMode, bool forceFaithful,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes, out GhostPlaybackLogic.LoopUnit unit)
+        {
+            Mission mission = plan.Mission.ForShip(ship);
+            mission.FurtherShipOf = (plan.Tour, ship);
+            IReadOnlyList<RecordingSupersedeRelation> shipSupersedes = SupersedesOfShip(supersedes, ship);
+            bool ok;
+            int[] members;
+            using (ParsekLog.SuppressScope())
+                ok = TryBuildMissionUnit(
+                    mission, TreesOfShip(plan, ship, trees, rows, indexById), rows, CountingRows(indexById, rows, shipSupersedes),
+                    autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful, null, null, shipSupersedes,
+                    UnitTiming.From(plan.Recorded.PhaseAnchorUT).AsTrial(), out unit, out members);
+            return !ok ? "no unit"
+                : unit.RelaunchSchedule?.FlightOfSeveralShips != plan.Tour ? "timed another way"
+                : members.Length != plan.Recorded.MemberIndices.Length ? "other members " + members.Length.ToString(CultureInfo.InvariantCulture)
+                : null;
+        }
+
         /// <summary>
         /// The UT from which the further ships of a flight leave, NaN when it never ran on an earlier timing:
         /// then they simply follow the recorded flight's first launch. A loop that ran before today's timing
@@ -396,8 +441,9 @@ namespace Parsek
             if (SuppressLogging)
                 return;
             var ic = CultureInfo.InvariantCulture;
+            double window = plan.Tour?.WindowSeconds ?? plan.Recorded.ReaimSchedule.Value.SynodicPeriodSeconds;
             string line = $"MissionLoopUnit: mission='{plan.Mission.Name}' longer than its windows: every " +
-                $"{plan.Windows.ToString(ic)} windows ({plan.Recorded.ReaimSchedule.Value.SynodicPeriodSeconds.ToString("F0", ic)}s each)";
+                $"{plan.Windows.ToString(ic)} windows ({window.ToString("F0", ic)}s each)";
             if (refused != null)
             {
                 ParsekLog.WarnRateLimited("Reaim", "ships-refused|" + plan.Mission.Id + "|" + refused,

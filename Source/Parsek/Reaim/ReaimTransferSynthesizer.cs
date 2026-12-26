@@ -313,14 +313,15 @@ namespace Parsek.Reaim
         /// plane while keeping r1 fixed, by holding the RADIAL part (<c>v_rad = (v1 . r-hat) r-hat</c>) and
         /// rotating only the TRANSVERSE part onto <c>t-hat = normalize(nIntended x r-hat)</c>:
         /// <c>v1' = v_rad + |v_perp| * sign(v_perp . t-hat) * t-hat</c>. This preserves |v1| exactly (so
-        /// sma/energy are unchanged), preserves the prograde handedness sign (via the sign term), and keeps
+        /// sma/energy are unchanged), preserves the prograde handedness sign (via the sign term; <paramref name="prograde"/>,
+        /// when given, says it instead: a plane next to 90 degrees off may lean to the other side of the target's), and keeps
         /// r1 untouched (no departure-seam shift). Because r1 is fixed the resulting plane normal is n_ach,
         /// not exactly nIntended - the achievability gate guarantees n_ach is within tol of nIntended.
         /// Returns false (and <paramref name="v1Out"/> = v1 unchanged) on degenerate input (zero/NaN r1,
         /// zero/NaN nIntended, degenerate t-hat, or zero transverse component). Pure.
         /// </summary>
         internal static bool ConstrainTransferPlane(
-            Vector3d r1, Vector3d v1, Vector3d nIntended, out Vector3d v1Out)
+            Vector3d r1, Vector3d v1, Vector3d nIntended, out Vector3d v1Out, bool? prograde = null)
         {
             v1Out = v1;
             if (IsNanVec(r1) || IsNanVec(v1) || IsNanVec(nIntended))
@@ -345,7 +346,7 @@ namespace Parsek.Reaim
             double vPerpMag = vPerp.magnitude;
             if (vPerpMag <= 0.0 || double.IsNaN(vPerpMag) || double.IsInfinity(vPerpMag))
                 return false;
-            double sign = Vector3d.Dot(vPerp, tHat) >= 0.0 ? 1.0 : -1.0;
+            double sign = prograde ?? Vector3d.Dot(vPerp, tHat) >= 0.0 ? 1.0 : -1.0;
 
             Vector3d corrected = vRad + (vPerpMag * sign) * tHat;
             if (IsNanVec(corrected))
@@ -444,6 +445,20 @@ namespace Parsek.Reaim
         {
             return !double.IsNaN(inclinationDegrees) && inclinationDegrees > 90.0;
         }
+
+        /// <summary>
+        /// Whether a leg flown from <paramref name="r1"/> with <paramref name="v1"/> goes round against the body it leaves, whose
+        /// plane's normal is <paramref name="launchPlaneNormal"/>: the solver's own handedness axis. Not read against the reference
+        /// plane: next to half way round the plane through both ends stands steeply, and one of 90.6 degrees is as good as one of
+        /// 89.4 where that body's orbit is tilted. Pure.
+        /// </summary>
+        internal static bool GoesAgainst(Vector3d launchPlaneNormal, Vector3d r1, Vector3d v1)
+            => IsRetrogradeTransfer(Vector3d.Angle(Vector3d.Cross(r1, v1), launchPlaneNormal));
+
+        /// <summary><paramref name="prograde"/>, said of the body the leg leaves, as said of the plane <paramref name="nTarget"/>,
+        /// which may belong to a body that goes round the other way. Pure.</summary>
+        internal static bool AlongTarget(bool prograde, Vector3d launchPlaneNormal, Vector3d nTarget)
+            => prograde == Vector3d.Dot(launchPlaneNormal, nTarget) >= 0.0;
 
         /// <summary>
         /// Re-plans + builds the heliocentric transfer Orbit for one window and finds its target-SOI
@@ -615,7 +630,7 @@ namespace Parsek.Reaim
             // handedness (a valid ellipse that connects the endpoints but travels the WRONG way relative to
             // the recording, which IsSaneTransferConic accepts as ecc < 1, sma > 0), reject it and let the
             // localized tof search step (or fall back to faithful) rather than render a wrong conic.
-            bool resultRetrograde = IsRetrogradeTransfer(transfer.inclination);
+            bool resultRetrograde = GoesAgainst(launchPlaneNormal, r1, v1);
             if (resultRetrograde != !prograde)
             {
                 failReason = $"transfer direction mismatch inc={transfer.inclination.ToString("F2", CultureInfo.InvariantCulture)} deg " +
@@ -697,7 +712,8 @@ namespace Parsek.Reaim
             }
             else if (disposition == TiltDisposition.Fire)
             {
-                if (!ConstrainTransferPlane(r1, v1, nTarget, out Vector3d v1Corrected))
+                if (!ConstrainTransferPlane(r1, v1, nTarget, out Vector3d v1Corrected,
+                        AlongTarget(prograde, launchPlaneNormal, nTarget)))
                 {
                     LogTiltCorrection(incBefore, tiltBound, targetInc, incAch, double.NaN,
                         "declined", "degenerate-rotation");
@@ -718,9 +734,8 @@ namespace Parsek.Reaim
                     return false;
                 }
 
-                // The transverse rotation's sign(v_perp . t-hat) preserves the prograde sense, but re-running
-                // the direction guard on the corrected conic closes the door on any handedness flip.
-                bool correctedRetrograde = IsRetrogradeTransfer(transfer.inclination);
+                // The rotation keeps the wanted sense, but re-running the direction guard on the corrected conic closes the door on any handedness flip.
+                bool correctedRetrograde = GoesAgainst(launchPlaneNormal, r1, v1Corrected);
                 if (correctedRetrograde != !prograde)
                 {
                     LogTiltCorrection(incBefore, tiltBound, targetInc, incAch, transfer.inclination,

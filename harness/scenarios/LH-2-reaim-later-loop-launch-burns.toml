@@ -1,6 +1,6 @@
 schema = 1
 id = "LH-2-reaim-later-loop-launch-burns"
-# 2026-12-24 RE-TIMED FOR LAUNCHES AT THE HOUR KERBIN'S GROUND POINTS THE SHIP RIGHT, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR LAUNCHES AT THE HOUR KERBIN'S GROUND POINTS THE SHIP RIGHT, RE-FLOWN GREEN `2026-12-25_2220`
 # (docs/dev/plans/plan-reaim-moon-launch.md section 19): the launches below moved and nothing waits short
 # of the edge of Kerbin's sphere any more. Every stop is an offset from a launch and stays.
 # =====================================================================================
@@ -84,7 +84,7 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #   8 / 9 owed after the first green flight. The red flight took 282 s.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24, RE-FLIGHT OWED (see the top of this file). AUTHORED 2026-12-22, green since 2026-12-23_0008 (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through the burn between its parking orbits, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Needs a build whose position read carries the draw's shift (after 866be813e4)."
+description = "RE-TIMED 2026-12-24, RE-FLOWN GREEN `2026-12-25_2220` (see the top of this file). AUTHORED 2026-12-22, green since 2026-12-23_0008 (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through the burn between its parking orbits, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Needs a build whose position read carries the draw's shift (after 866be813e4)."
 instanceProfile = "stock-minimal"
 tags = ["loop-playback", "reaim", "ground-launch", "loiter-cut", "interplanetary", "dres", "far-watch", "editor-route", "pending-flight"]
 

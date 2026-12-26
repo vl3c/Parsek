@@ -228,6 +228,7 @@ MapRenderProbe                          core
 MapRenderTrace                          core
 MapViewScene                            cut 2
 MarkerValidator                         core
+MeetingEnds                             cut 1
 MergeDialog                             core
 MergeJournalOrchestrator                core
 MergeStateClassification                core
@@ -523,6 +524,7 @@ StationApproachInversion                core
 StationApproachPlanBuilder              core
 StationDockedHoldBuilder                core
 StationEnd                              cut 1
+StationHop                              cut 1
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
@@ -541,8 +543,10 @@ StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
 StationStretch                          cut 1
+StationTurn                             cut 1
 StationUndock                           cut 1
 StationsAsFlown                         core
+StationsLaunch                          cut 1
 StatusCell                              cut 2
 StayCuts                                cut 1
 SteppedLaunches                         cut 1
@@ -598,6 +602,7 @@ TourPiece                               cut 1
 TourPlan                                cut 1
 TourSearch                              cut 1
 TourShip                                cut 1
+TourShipLaunches                        cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
 TourTie                                 cut 1
@@ -613,6 +618,7 @@ TreeDiscardService                      core
 TrimOfferCache                          core
 TrimOfferSearch                         core
 TripTiming                              core
+TurnedStationsLaunch                    cut 1
 UndockStationHalf                       core
 UnfinishedFlightClassifier              core
 UnfinishedFlightSealHandler             core

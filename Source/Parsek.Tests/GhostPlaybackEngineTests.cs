@@ -5214,6 +5214,35 @@ namespace Parsek.Tests
                 traj, state, 100.04));
         }
 
+        // A probe that came off its ship is drawn from its own samples as debris is, so it shows from
+        // the split on; one that loops beside a live vessel still waits for that vessel.
+        [Theory]
+        [InlineData(2, 0u, false)]
+        [InlineData(1, 0u, false)]
+        [InlineData(2, 77u, true)]
+        public void InitialActivationHide_ControlledChildOnItsOwnSamples(int samples, uint loopAnchor, bool hidden)
+        {
+            var traj = new MockTrajectory().WithTimeRange(100.0, 110.0);
+            traj.IsDebris = false;
+            traj.ParentAnchorRecordingId = "parent-rec";
+            traj.LoopAnchorVesselId = loopAnchor;
+            var bodyFixed = new List<TrajectoryPoint> { new TrajectoryPoint { ut = 100.0 } };
+            if (samples > 1) bodyFixed.Add(new TrajectoryPoint { ut = 100.5 });
+            traj.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative, startUT = 100.0, endUT = 100.5, bodyFixedFrames = bodyFixed,
+            });
+            traj.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute, startUT = 100.5, endUT = 110.0,
+                frames = new List<TrajectoryPoint> { new TrajectoryPoint { ut = 100.5 }, new TrajectoryPoint { ut = 110.0 } },
+            });
+            var state = new GhostPlaybackState { deferVisibilityUntilPlaybackSync = true, appearanceCount = 0 };
+
+            Assert.Equal(hidden, GhostPlaybackEngine.ShouldHoldInitialActivationHiddenThisFrame(
+                traj, state, 100.02, out _));
+        }
+
         [Fact]
         public void ShouldHoldInitialRelativeActivationHidden_V13ParentAnchoredDebrisWithoutBodyFixedPrimary_ReturnsTrue()
         {

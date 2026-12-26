@@ -253,9 +253,18 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The first launches of all ships of the flight together, in the order they leave, each ending
         /// <paramref name="takes"/> after it leaves.</summary>
         internal List<AuditLaunch> LaunchesOfAllShips(double takes)
-            => Enumerable.Range(0, Ships + MatrixTests.Launches - 1)
+        {
+            // Those of a search are not known until each ship is asked for them.
+            foreach (GhostPlaybackLogic.LoopUnit unit in Enumerable.Range(0, Ships).Select(s => ships[s]).Where(u => u.DrawsEachLaunch))
+                LaunchTable.First(unit, (MatrixTests.Launches - 2) / Ships + 2);
+            List<AuditLaunch> all = Enumerable.Range(0, Ships + MatrixTests.Launches - 1)
                 .Select(n => ships.TryGetShip(n, out int ship, out long cycle) ? ships[ship].Launches.LaunchUT(cycle) : double.NaN)
                 .Where(ut => !double.IsNaN(ut)).Select(ut => new AuditLaunch { LaunchUT = ut, EndUT = ut + takes }).ToList();
+            // A ship that leaves again was home by then: its run was not the longest.
+            for (int i = 0; i + Ships < all.Count; i++)
+                all[i].EndUT = Math.Min(all[i].EndUT, all[i + Ships].LaunchUT);
+            return all;
+        }
 
         /// <summary>Ship <paramref name="ship"/> of the flight (from 1) as a flight of its own, on the rows the scenes play it on
         /// (<see cref="PlaybackRows"/>).</summary>

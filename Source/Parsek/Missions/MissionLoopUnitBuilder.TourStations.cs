@@ -23,7 +23,8 @@ namespace Parsek
         {
             ties = new List<TourTie>();
             docks = new List<StationLockResult>();
-            if (request.LeavesDockedTimeOut)
+            // A loop's docked time is left out only before or after the flight, so it moves nothing that is timed: it is played.
+            if (request.LeavesDockedTimeOut && !request.Settings.CountsFromItsAnchor)
                 return "docked time is left out";
             var source = request.Bodies as IStationGeometrySource;
             string why = null;

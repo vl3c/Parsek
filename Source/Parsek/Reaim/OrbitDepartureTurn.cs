@@ -159,7 +159,8 @@ namespace Parsek.Reaim
             {
                 Vector3d nTarget = ReaimTransferSynthesizer.ComputeIntendedPlaneNormal(i.TargetPos, i.TargetVel);
                 if (nTarget == Vector3d.zero
-                    || !ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nTarget, out Vector3d v1Flat))
+                    || !ReaimTransferSynthesizer.ConstrainTransferPlane(r1, v1, nTarget, out Vector3d v1Flat,
+                        ReaimTransferSynthesizer.AlongTarget(i.Prograde, normal, nTarget)))
                 {
                     detail = "repin";
                     return false;
@@ -172,7 +173,7 @@ namespace Parsek.Reaim
                 detail = "sane";
                 return false;
             }
-            if (ReaimTransferSynthesizer.IsRetrogradeTransfer(conic.Inclination * 180.0 / Math.PI) != !i.Prograde)
+            if (ReaimTransferSynthesizer.GoesAgainst(normal, r1, v1) != !i.Prograde)
             {
                 detail = "direction";
                 return false;

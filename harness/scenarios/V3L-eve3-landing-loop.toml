@@ -148,7 +148,7 @@
 
 schema = 1
 id = "V3L-eve3-landing-loop"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLOWN GREEN `2026-12-25_2130`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and it lifts off at the hour at which Kerbin's ground has turned to point it there, so
@@ -162,7 +162,7 @@ id = "V3L-eve3-landing-loop"
 # stands at the same moment of the flight as before. UTs, run ids and readings named below are the
 # even clock's and are history.
 tier = "nightly"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLIGHT OWED (see the top of this file). Looped re-aimed Kerbin->Eve direct landing on the committed stock copy eve3-landing-stock (W1 landings step F, todos REAIM-LANDING-ARRIVAL-TURN / REAIM-LANDING-DROPPED-STAGE-TURN): from a Jumping Flea on the pad, loop the 'Eve 3 - PL' tree, warp with the flight map open through window 0 (heliocentric coast, Eve SOI entry and hold at 10000x, stage drops, descent and touchdown at 100x) and on through window 1. Gates the landing turn ELIGIBLE line with both dropped stages, the turn engaged with a closed SOI-shell gap in windows 0 and 1 (psi -89.074 and +116.760), both windows' Sun legs bent in mid-course (S8 T5), both stages turned with the ship in both windows, a clean Sun->Eve seam census, the departure turned in both windows with a clean crossing of Kerbin's SOI edge in window 0 (REAIM-SOI-EDGE-DEPARTURE-JUMP), and no map or flight tracer anomaly over window 0. Does not prove the touchdown lands on its recorded spot (no armed instrument compares the arrival with the descent) and watches no Kerbin parking orbit (known map line blinks)."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLOWN GREEN `2026-12-25_2130` (see the top of this file). Looped re-aimed Kerbin->Eve direct landing on the committed stock copy eve3-landing-stock (W1 landings step F, todos REAIM-LANDING-ARRIVAL-TURN / REAIM-LANDING-DROPPED-STAGE-TURN): from a Jumping Flea on the pad, loop the 'Eve 3 - PL' tree, warp with the flight map open through window 0 (heliocentric coast, Eve SOI entry and hold at 10000x, stage drops, descent and touchdown at 100x) and on through window 1. Gates the landing turn ELIGIBLE line with both dropped stages, the turn engaged with a closed SOI-shell gap in windows 0 and 1 (psi -89.074 and +116.760), both windows' Sun legs bent in mid-course (S8 T5), both stages turned with the ship in both windows, a clean Sun->Eve seam census, the departure turned in both windows with a clean crossing of Kerbin's SOI edge in window 0 (REAIM-SOI-EDGE-DEPARTURE-JUMP), and no map or flight tracer anomaly over window 0. Does not prove the touchdown lands on its recorded spot (no armed instrument compares the arrival with the descent) and watches no Kerbin parking orbit (known map line blinks)."
 instanceProfile = "stock-minimal"
 tags = ["V3L", "reaim", "landing-turn", "landing-rider", "loop-playback", "interplanetary",
         "eve", "map-render", "scene-map", "editor-route", "w1-landings"]

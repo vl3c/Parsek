@@ -20,7 +20,7 @@ id = "V3S-duna-sun-burn-landing-loop"
 #   4. Beside the ship through the burn round the Sun: it moves, engines pushing the way the drawn path bends.
 #   5. Beside it through the capture burn and over the cut: the recorded burn stays on its orbit. And through the air
 #      to the touchdown, the watch going over to the later rows on the way.
-# RE-TIMED 2026-12-24, RE-FLIGHT OWED (plan-reaim-moon-launch.md section 19): each launch leaves at the hour at which
+# RE-TIMED 2026-12-24, RE-FLOWN GREEN `2026-12-26_0007` (plan-reaim-moon-launch.md section 19): each launch leaves at the hour at which
 # Kerbin's ground has turned to point it, and no ship waits at Kerbin's edge any more. Launch 0 lifts off at UT
 # 161606011.1 (was 161608994.6), launch 1 at 200896411.1. The ship gets to Duna at another hour, so it waits longer there
 # (7469 s on launch 0, was 194) and the loop keeps 3 of the turns round Duna, was 10.
@@ -43,7 +43,7 @@ id = "V3S-duna-sun-burn-landing-loop"
 #   8 expected wall about 550 s (V20M: 274 s for one watch and no launch).   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the hour of the launch, RE-FLIGHT OWED. Loops a recorded landing on Duna that burned for Duna while it was circling the Sun (duna3-landing-stock). From a Jumping Flea on the pad, stops on both sides of Kerbin's edge, of that burn and of Duna's edge on two launches running, and far watches through the burn, the capture burn at Duna and the landing. Gates the loop aimed from the burn, no jump at Kerbin or at the burn, one step of one sphere at Duna and no jump beside the ship."
+description = "RE-TIMED 2026-12-24 for the hour of the launch, RE-FLOWN GREEN `2026-12-26_0007`. Loops a recorded landing on Duna that burned for Duna while it was circling the Sun (duna3-landing-stock). From a Jumping Flea on the pad, stops on both sides of Kerbin's edge, of that burn and of Duna's edge on two launches running, and far watches through the burn, the capture burn at Duna and the landing. Gates the loop aimed from the burn, no jump at Kerbin or at the burn, one step of one sphere at Duna and no jump beside the ship."
 instanceProfile = "stock-minimal"
 tags = ["V3S", "player-loop", "loop-playback", "re-aim", "kept-first-leg", "far-watch", "seam-census", "interplanetary", "duna", "kerbin", "sun", "map-render", "parking-orbit-cut", "editor-route"]
 

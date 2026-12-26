@@ -215,7 +215,7 @@ namespace Parsek
             }
             if (bends != null)
             {
-                bool met = TryAim(new MoonLaunch(offsetSeconds), out _);
+                bool met = TryAim(new MoonLaunch(offsetSeconds), out MoonBend.Aim[] aimed) && (!smallSteps || HasTheSmallestCorner(offsetSeconds, aimed));
                 leftoverSeconds = met ? 0.0 : double.NaN;
                 missMeters = met ? 0.0 : double.PositiveInfinity;
                 return true;
@@ -245,6 +245,16 @@ namespace Parsek
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
         internal double TurnRadians(double offsetSeconds)
             => turnRate * offsetSeconds + (followsMoon ? AheadOfItsMean(offsetSeconds) : 0.0);
+
+        /// <summary>The angle (radians, about the planet's axis) the moon has gone round in
+        /// <paramref name="offsetSeconds"/>, whatever the flight turns with. Pure.</summary>
+        internal double MoonRadians(double offsetSeconds) => moonRate * offsetSeconds + AheadOfItsMean(offsetSeconds);
+
+        /// <summary>A path that turns at <paramref name="planetName"/>, whose ground turns
+        /// <paramref name="planetRate"/> radians a second, as far as the moon goes round. Pure.</summary>
+        internal LoopPathTurn PathTurnWithTheMoon(string planetName, double planetRate)
+            => new LoopPathTurn(new Dictionary<string, double>(StringComparer.Ordinal) { [planetName] = moonRate / planetRate },
+                offsetSeconds => Math.Abs(offsetSeconds) < 1.0 ? 1.0 : MoonRadians(offsetSeconds) / (moonRate * offsetSeconds));
 
         // Read over one lap of the moon when any time is a launch time, else at the steps ahead. On a step
         // the path has turned by as much as the moon has gone round, so the moon's place on its lap says
@@ -314,7 +324,7 @@ namespace Parsek
             return "every=" + PeriodSeconds.ToString("F2", ic) + "s turn="
                 + (TurnRadians(PeriodSeconds) * 180.0 / Math.PI % 360.0).ToString("F2", ic) + "deg missLimit="
                 + MissLimitMeters.ToString("F0", ic) + "m usable=" + UsableShare.ToString("F3", ic)
-                + (AnyTime ? " anyTime" : " silent=" + SilentSteps.ToString(ic))
+                + (AnyTime ? " anyTime" : (smallSteps ? " smallSteps" : "") + " silent=" + SilentSteps.ToString(ic))
                 + " drawn=" + PathTurn + (tour != null ? " tour=" + tour : "") + (bends != null ? " aimed=[" + bends + "]" : "");
         }
     }

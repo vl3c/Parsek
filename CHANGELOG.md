@@ -132,7 +132,7 @@ Not released yet.
 ### Looped missions
 
 - **A looped mission to a station leaves when the real station is in place and docks right at it,**
-  on the map too, also from orbit or from another station. (LOOPS-FOLLOW-STATIONS)
+  on the map too, and every few hours between stations round one planet. (LOOPS-FOLLOW-STATIONS)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a replay of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **A looped ship stays on the port while docked and in view after it undocks from your station,**
@@ -169,6 +169,8 @@ Not released yet.
   planets in time and without a jump, and meet the planet they fly to. (REAIM-MOON-LAUNCH)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
+- **Loops and routes from moons and to far moons launch far more often:** Mun to a Kerbin station
+  every 2 days, Eve to a site on Gilly about every 6. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
 - **Loops and routes from Minmus or the Mun, ground or station, to a Kerbin station and back** meet
   each of them, and so do those to a Minmus station and then the ground there. (MOON-TURN)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits

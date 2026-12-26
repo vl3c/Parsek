@@ -259,5 +259,41 @@ namespace Parsek.Tests.LoopRules
             Assert.Single(LoopFlight.FromStore(world, "parts").Loop().Unit.Parted);
             Assert.Empty(LoopFlight.FromStore(world, "parts").Loop(m => m.IsRouteOwned = true).Unit.Parted);
         }
+
+        // catches: a loop there and back with a ship for every window that also lets a probe go: launch n of the flight taken for launch n
+        // of its second ship, the probe drawn once for two ships, or the next launch before all of them are home.
+        [Fact]
+        public void AFlightThatLetsAProbeGo_StaysAtOneShip_ForEveryWindowToo()
+        {
+            ForgedFlight f = Forged("kerbin-duna-base-and-back");
+            Assert.Equal(2, new TourLaunches(Read(out _), 0.0, 0.0).Ships);
+            OrbitSegment coast = First(f, s => s.bodyName == "Sun");
+            ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 0.0, ProbeLetGo.Faster(100.0), 2e6);
+            MissionTour tour = Read(out string reason);
+            Assert.Null(reason);
+            var all = new TourLaunches(tour, tour.Plan.EndUT, 0.0);
+            Assert.Equal(1, all.Ships);
+            while (all.Count < 3 && !all.Ended)
+                all.Step();
+            Assert.Equal(3, all.Count);
+            for (int i = 1; i < 3; i++)
+                Assert.True(all[i].LaunchUT >= all[i - 1].LaunchUT + all[i - 1].Timing.EffectiveSpanSeconds
+                    && all[i].LaunchUT >= all.PartedLaunch(i - 1, 0).LaunchUT + all.PartedLaunch(i - 1, 0).Timing.EffectiveSpanSeconds);
+        }
+
+        // catches: the ships of a loop's windows built for a flight that lets a probe go, on rows that know nothing of the probe's unit.
+        [Fact]
+        public void ALoopThereAndBackThatLetsAProbeGo_HasNoSecondShip()
+        {
+            ForgedFlight f = Forged(There);
+            Assert.Equal(2, LoopFlight.FromStore(world, "parts").Loop().Ships);
+            OrbitSegment coast = First(f, s => s.bodyName == "Sun");
+            ProbeLetGo.Add(world, f, 0.5 * (coast.startUT + coast.endUT), 0.0, ProbeLetGo.Faster(100.0), 2e6);
+            var said = new List<string>();
+            ParsekLog.TestSinkForTesting = said.Add;
+            LoopFlight loop = LoopFlight.FromStore(world, "parts").Loop();
+            Assert.True(loop.Refusal == null && loop.Ships == 1 && loop.Unit.Parted.Count == 1, "ships " + loop.Ships + ", parted "
+                + loop.Unit.Parted.Count + "\n" + string.Join("\n", said.Where(l => l.Contains("tour") || l.Contains("refused"))));
+        }
     }
 }

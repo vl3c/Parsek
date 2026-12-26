@@ -169,7 +169,7 @@ namespace Parsek
                     ? traj.RecordingId == unit.ArrivalTurnSource.SecondWait.ShipId
                     : StandsForAimedArrival(unit, loopUT)
                     ? traj.RecordingId == unit.ShipThatFliesOnAt(loopUT)
-                    : MemberFliesOrbitAt(traj, loopUT) || unit.MoonLaunch?.Climb?.PutsOnTheStayOrbit(traj, loopUT) == true)
+                    : TryFindFlownOrbitAt(traj, loopUT, out _, unit.Launches.AimsItsCoasts) || unit.MoonLaunch?.Climb?.PutsOnTheStayOrbit(traj, loopUT) == true)
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(unit, traj, circling));
 
@@ -187,11 +187,12 @@ namespace Parsek
         internal static bool MemberFliesOrbitAt(IPlaybackTrajectory traj, double ut)
             => TryFindFlownOrbitAt(traj, ut, out _);
 
-        /// <summary>The orbit <see cref="MemberFliesOrbitAt"/> finds the recording on. Pure.</summary>
-        internal static bool TryFindFlownOrbitAt(IPlaybackTrajectory traj, double ut, out OrbitSegment orbit)
+        /// <summary>The orbit <see cref="MemberFliesOrbitAt"/> finds the recording on; with
+        /// <paramref name="openToo"/> an open one counts, as on a coast to a far moon that a loop flies longer. Pure.</summary>
+        internal static bool TryFindFlownOrbitAt(IPlaybackTrajectory traj, double ut, out OrbitSegment orbit, bool openToo = false)
         {
             orbit = default(OrbitSegment);
-            return traj != null && TrajectoryMath.TryFindFlownOrbitAt(traj.TrackSections, traj.OrbitSegments, ut, out orbit);
+            return traj != null && TrajectoryMath.TryFindFlownOrbitAt(traj.TrackSections, traj.OrbitSegments, ut, out orbit, openToo);
         }
 
         /// <summary>
@@ -244,7 +245,8 @@ namespace Parsek
             LoopUnitSet units, ref double startUT, ref double endUT, string recordingId)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
-                || !(TrajectoryMath.IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch))
+                || !(TrajectoryMath.IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch
+                    || (unit.Launches.AimsItsCoasts && TrajectoryMath.IsOpenRecordedOrbit(segment))))
                 return false;
             if (TryGetHoldFlownOnIn(unit, unit.AimedArrivalUT, segment, currentUT, recordingId, out LoopInsert arrival)
                 || TryGetHoldFlownOnIn(unit, unit.OrbitWaitUT, segment, currentUT, recordingId, out arrival))

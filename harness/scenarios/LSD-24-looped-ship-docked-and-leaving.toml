@@ -3,7 +3,7 @@ id = "LSD-24-looped-ship-docked-and-leaving"
 tier = "operator"
 # =====================================================================================
 # 2026-12-25 RE-TIMED: its station's orbit is not level, and more launches meet it now (rules file section 6, todo
-# TILTED-MOON-STATION-FEW-LAUNCHES): its launch waits 1,139 s less. RE-FLIGHT OWED; what is said of flights below was on the times before.
+# TILTED-MOON-STATION-FEW-LAUNCHES): its launch waits 1,139 s less. RE-FLOWN GREEN `2026-12-25_1849`; what is said of flights below was on the times before.
 # LSD-24: A LOOPED SHIP STANDS ON THE LIVE STATION'S PORT WHILE IT IS DOCKED AND LEAVES FROM THERE, IN A
 # FLIGHT RECORDED BEFORE THE STATION'S HALF OF AN UNDOCK CAME FIRST (todo
 # LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, points 2 and 3). AUTHORED 2026-12-24. FLOWN GREEN
@@ -35,7 +35,7 @@ tier = "operator"
 #     what is looked at. 4 no burn. 5 one jump, 279,401 game s at up to 100000x. 6 a seam lane; retry once. 7 exact recording count. 8 tier
 #     operator (expected wall about 5 min). 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLIGHT OWED. LSD-24 a looped ship on the live station's port and leaving it (todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH): on minmus-station-recorded the loop is watched from the station through the approach, 40 docked seconds and the undock, whose stretch was recorded the wrong way round."
+description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLOWN GREEN `2026-12-25_1849`. LSD-24 a looped ship on the live station's port and leaving it (todo LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH): on minmus-station-recorded the loop is watched from the station through the approach, 40 docked seconds and the undock, whose stretch was recorded the wrong way round."
 instanceProfile = "stock-minimal"
 tags = ["LSD24", "missions", "loop", "docking", "station", "minmus", "flown"]
 

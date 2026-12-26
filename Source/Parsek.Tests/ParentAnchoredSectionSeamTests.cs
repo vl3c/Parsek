@@ -326,6 +326,57 @@ namespace Parsek.Tests
                 ReturnCraftSections(), 1, double.NaN));
         }
 
+        // A probe that left its ship at 100: one sample of the split, then samples of its own flight.
+        private static List<TrackSection> SplitProbe(double gap)
+        {
+            TrackSection split = Relative(100.0, 100.0 + gap, 100.0);
+            split.frames = new List<TrajectoryPoint> { Offset(100.0) };
+            split.bodyFixedFrames = new List<TrajectoryPoint> { Pt(100.0) };
+            return new List<TrackSection> { split, Absolute(100.0 + gap, 150.0) };
+        }
+
+        // catches: a probe hidden for its first half second though its recording starts at the split
+        // (lane GS-8 2026-12-26_0455: the split at 147.12, the next sample at 147.64).
+        [Theory]
+        // gap to the first ordinary sample, time after the split, seam
+        [InlineData(0.52, 0.0, true)]
+        [InlineData(0.52, 0.02, true)]
+        [InlineData(0.52, 0.5, true)]
+        [InlineData(0.54, 0.53, true)]
+        [InlineData(1.0, 0.5, true)]
+        [InlineData(1.02, 0.5, false)]
+        public void LoneSampleOfASplit_IsDrawnTowardsTheNextSection(double gap, double after, bool seam)
+        {
+            List<TrackSection> sections = SplitProbe(gap);
+            Assert.Equal(seam, EdgeSeam(sections, 0, 100.0 + after));
+
+            var traj = new MockTrajectory
+            {
+                RecordingId = "probe-rec", IsDebris = false, ParentAnchorRecordingId = "parent-rec", EndUTOverride = 150.0,
+            };
+            traj.TrackSections.AddRange(sections);
+            Assert.Equal(!seam, Retires(traj, 100.0 + after, out string reason));
+            Assert.Equal(seam ? DebrisRelativePlaybackPolicy.CoveredBySectionSeamReason
+                : "relative-only-without-body-fixed-primary", reason);
+            List<TrajectoryPoint> samples = DebrisRelativePlaybackPolicy.RelativeEdgeSeamSamples(
+                traj, 0, 100.0 + after, out _);
+            Assert.Equal(seam, samples != null);
+            if (seam)
+                Assert.Equal(new[] { 100.0, 100.0 + gap }, new[] { samples[0].ut, samples[1].ut });
+        }
+
+        [Fact]
+        public void LoneSample_NotOfASplit_OrWithNothingAfterIt_IsNotASeam()
+        {
+            List<TrackSection> later = SplitProbe(0.3);
+            later.Insert(0, Absolute(50.0, 100.0));
+            Assert.False(EdgeSeam(later, 1, 100.1));
+
+            List<TrackSection> alone = SplitProbe(0.3);
+            alone.RemoveAt(1);
+            Assert.False(EdgeSeam(alone, 0, 100.1));
+        }
+
         // The next section repeats this one's last sample, so the far sample is its second one, and
         // both come back body-fixed (never the anchor-local metre offsets of the same instants).
         [Fact]

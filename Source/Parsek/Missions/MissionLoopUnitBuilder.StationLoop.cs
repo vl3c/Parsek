@@ -83,13 +83,14 @@ namespace Parsek
             if (startsAtStation)
                 read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
             read.OriginRead = startsAtStation;
-            return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _) != null)
+            return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _, out _) != null)
                 || (startsAtStation && (read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip))
                     && ReadGroundBetweenStations(read, out _, out _) != null);
         }
 
         /// <summary>
-        /// The launches of a loop between two orbiting stations: it leaves the real start station,
+        /// The launches of a loop between two orbiting stations: turned with the stations it leaves
+        /// (<see cref="TimeByTurnedStations"/>), or, where no turn fits, it leaves the real start station in its recorded place,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
         /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>), and
         /// where it flies on in space it leaves a station when that one is where it left it (<see cref="StationUndock"/>).
@@ -105,6 +106,8 @@ namespace Parsek
             stations.Constraints = stations.Constraints != null ? new List<PhaseConstraint>(stations.Constraints) : null;
             if (StationLadder.TryApplyLadderRoles(ref stations, request.OriginLock, out string reason))
             {
+                if (TimeByTurnedStations(request, launch, stations.Constraints.Find(c => c.Role == StationRole.Destination)))
+                    return null;
                 double cadence = request.CadenceSeconds, buildUT = BuildClockUT(request);
                 string wayOn = ReadWayOn(
                     request, ref stations, out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn,

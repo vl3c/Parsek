@@ -5,7 +5,7 @@ id = "FFL-21-kerbin-gilly-landing"
 # LAUNCHES RUNNING. AUTHORED 2026-12-24, LIVE-PROVEN
 # the same day: `2026-12-24_1419` PASS (9185b752a, first flight, 333 s).
 # RE-TIMED 2026-12-24 (each window flies its own path, rule G7, and a start from the ground no longer waits at Kerbin's
-# edge: it leaves at the hour at which the ground has turned, `Reaim/GroundLaunch.cs`), RE-FLIGHT OWED. The stop 60 s before
+# edge: it leaves at the hour at which the ground has turned, `Reaim/GroundLaunch.cs`), RE-FLOWN GREEN `2026-12-25_2241`. The stop 60 s before
 # that edge stood at the end of the wait; the ship flies through both stops now. The launches are 26,623,541.0,
 # 41,225,339.2 and 55,503,629.2.
 #
@@ -47,7 +47,7 @@ id = "FFL-21-kerbin-gilly-landing"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). A made-up flight (preset forged-kerbin-gilly-direct-landing) from the pad straight down to Gilly, a moon that turns by itself, looped for three launches running: no step at the edge of Kerbin or of Eve, and a far watch beside the ship onto its recorded place each time."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLOWN GREEN `2026-12-25_2241` (see the top of this file). A made-up flight (preset forged-kerbin-gilly-direct-landing) from the pad straight down to Gilly, a moon that turns by itself, looped for three launches running: no step at the edge of Kerbin or of Eve, and a far watch beside the ship onto its recorded place each time."
 instanceProfile = "stock-minimal"
 tags = ["FFL-21", "forged-flight", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "eve", "gilly", "landing", "far-watch", "map-render", "flown"]
 

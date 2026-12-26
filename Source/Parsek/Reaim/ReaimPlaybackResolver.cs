@@ -771,14 +771,10 @@ namespace Parsek.Reaim
                     launchBody, targetBody, out orbitArrivalTurnDeg, out departureTurnDeg, out thrustTurn, out arrivesLaterSeconds);
 
             // Adapt to the RECORDED transfer's direction (handedness) instead of forcing prograde: find the
-            // recorded heliocentric leg's inclination (> 90 deg => the recorded transfer was retrograde) and
-            // require the synthesized transfer to match it. With the synth's ecliptic plane constraint the
-            // synthesized transfer is coplanar-prograde, so a recorded-prograde mission matches at the
-            // nominal departure; a recorded-retrograde mission asks the synth for the retrograde branch.
-            double recordedInc = RecordedHeliocentricInclination(
+            // way round the recorded heliocentric leg goes against the launch body's own orbit, the axis the
+            // synth and its solver use, and require the synthesized transfer to match it.
+            bool progradeWanted = RecordedLegGoesWith(launchBody.orbit.inclination, launchBody.orbit.LAN,
                 memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT);
-            bool recordedRetrograde = ReaimTransferSynthesizer.IsRetrogradeTransfer(recordedInc);
-            bool progradeWanted = !recordedRetrograde;
 
             // Anchor the departure to the loop's NOMINAL replay time of the recorded departure (D_k =
             // schedule.DepartureUTForWindow). The loop replays the recorded departure EXACTLY at D_k, so
@@ -1714,24 +1710,28 @@ namespace Parsek.Reaim
             return 0.5 * (lo + hi);
         }
 
-        // The recorded heliocentric (common-ancestor) leg's inclination within the transfer window, or NaN
-        // when the member has none. Used to match the synthesized transfer's handedness to the recorded
+        // Whether the recorded heliocentric (common-ancestor) leg within the transfer window goes round the way
+        // the launch body does; yes when the member has none. A planet of a planet pack may itself go round
+        // backwards (Geito, 102 degrees), and a trip home from it along its own way is not flown against it.
+        // Used to match the synthesized transfer's handedness to the recorded
         // mission's (the re-aim adapts to what was recorded; it does not force prograde). Same window
         // predicate as ReaimSegmentAssembler.ReplaceHeliocentricLeg / HasHeliocentricLegInWindow.
-        private static double RecordedHeliocentricInclination(
-            IReadOnlyList<OrbitSegment> memberSegments, string commonAncestor,
+        internal static bool RecordedLegGoesWith(
+            double launchBodyIncDeg, double launchBodyLanDeg, IReadOnlyList<OrbitSegment> memberSegments, string commonAncestor,
             double recordedDepartureUT, double recordedArrivalUT)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
-                return double.NaN;
+                return true;
             for (int i = 0; i < memberSegments.Count; i++)
             {
                 OrbitSegment s = memberSegments[i];
                 if (!s.isPredicted && s.bodyName == commonAncestor
                     && s.startUT < recordedArrivalUT && s.endUT > recordedDepartureUT)
-                    return s.inclination;
+                    return !ReaimTransferSynthesizer.IsRetrogradeTransfer(Vector3d.Angle(
+                        TrajectoryMath.AxisTurn.OrbitNormal(s.inclination, s.longitudeOfAscendingNode),
+                        TrajectoryMath.AxisTurn.OrbitNormal(launchBodyIncDeg, launchBodyLanDeg)));
             }
-            return double.NaN;
+            return true;
         }
 
         // Live (Unity-bound) reconstruction of the LAN-rotated park-end state used as the transfer's r1

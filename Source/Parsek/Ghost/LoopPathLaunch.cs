@@ -24,20 +24,34 @@ namespace Parsek
         private readonly PathChange[] changes;
         private readonly Func<double, string> bodyAt;
         private readonly double standsAtUT;
+        private readonly PathChange[] turnedFurther;
 
         /// <summary>A launch <paramref name="leavesAfterSeconds"/> later than the recorded one.
         /// <paramref name="arrivesUT"/> is a recorded instant past its way out and before its way home, and
         /// <paramref name="comesBackUT"/> the same of a second visit; not a number for none. So is
-        /// <paramref name="onTheGroundUT"/>, on a visit whose part on the ground is turned by itself.
+        /// <paramref name="onTheGroundUT"/>, on a visit whose part on the ground is turned by itself, and
+        /// <paramref name="fromTheFirstStationUT"/>, on the way from one station of the planet to the next.
+        /// <paramref name="turnedFurther"/>: parts of the path, by a recorded instant on each, that stand this many seconds of the
+        /// body's turning further round than their turn says now; null for none.
         /// <paramref name="bodyAt"/> says which body it is at when. While it waits at <paramref name="standsAtUT"/> it
         /// stands on the ground.</summary>
         internal LoopPathLaunch(
             double leavesAfterSeconds, double arrivesUT, PathChange[] changes, Func<double, string> bodyAt,
-            double standsAtUT = double.NaN, double comesBackUT = double.NaN, double onTheGroundUT = double.NaN)
+            double standsAtUT = double.NaN, double comesBackUT = double.NaN, double onTheGroundUT = double.NaN,
+            double fromTheFirstStationUT = double.NaN, PathChange[] turnedFurther = null)
+            : this(leavesAfterSeconds, Array.FindAll(new[] { fromTheFirstStationUT, arrivesUT, onTheGroundUT, comesBackUT }, ut => !double.IsNaN(ut)),
+                changes, bodyAt)
         {
+            this.turnedFurther = turnedFurther;
             this.standsAtUT = standsAtUT;
+        }
+
+        /// <summary>The same for a path of any number of parts, with a recorded instant on each of them.</summary>
+        internal LoopPathLaunch(double leavesAfterSeconds, double[] arrivesUTs, PathChange[] changes, Func<double, string> bodyAt)
+        {
+            standsAtUT = double.NaN;
             this.leavesAfterSeconds = leavesAfterSeconds;
-            arrivesUTs = Array.FindAll(new[] { arrivesUT, onTheGroundUT, comesBackUT }, ut => !double.IsNaN(ut));
+            this.arrivesUTs = arrivesUTs;
             this.changes = changes;
             this.bodyAt = bodyAt;
         }
@@ -66,7 +80,15 @@ namespace Parsek
             double turnedFor = leavesAfterSeconds + (turn.Changes ? LateOnPart(turn, turn.IndexAt(ut)) : 0.0);
             LoopPathTurn at = turn.At(ut);
             string body = bodyAt(ut);
-            return at.SecondsAt(body, offsetSeconds) - at.SecondsAt(body, turnedFor);
+            return at.SecondsAt(body, offsetSeconds) - at.SecondsAt(body, turnedFor) - FurtherOnPart(turn, ut);
+        }
+
+        private double FurtherOnPart(LoopPathTurn turn, double ut)
+        {
+            for (int i = 0; i < (turnedFurther?.Length ?? 0); i++)
+                if (turn.Changes && turn.IndexAt(turnedFurther[i].AtUT) == turn.IndexAt(ut))
+                    return turnedFurther[i].Seconds;
+            return 0.0;
         }
 
         // How much longer than recorded it took to what that part of the path was turned for: a visit, else its first

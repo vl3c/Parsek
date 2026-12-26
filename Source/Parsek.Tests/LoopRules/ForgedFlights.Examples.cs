@@ -38,6 +38,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-station-mun-base", "planet-to-own-moon", () => S(At("K", "Kerbin", 150e3), Base("Mun")));
             Add("kerbin-station-minmus-station", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), At("N", "Minmus", 20e3)));
             Add("kerbin-station-minmus-base", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), Base("Minmus")));
+            // Its path from Eve to Gilly is an open one.
+            Add("eve-station-gilly-base", "planet-to-tilted-moon", () => S(At("E", "Eve", 110e3), Base("Gilly")));
             Add("kerbin-station-duna-base", "station-to-planet", () => S(At("K", "Kerbin", 150e3), Base("Duna")));
             Add("mun-base-mun-station", "station-to-station long-wait", () => S(Base("Mun", 10.0, 20.0), At("M", "Mun", 20e3)));
             Add("mun-station-mun-base", "station-to-station", () => S(At("M", "Mun", 20e3), Base("Mun")));
@@ -83,6 +85,10 @@ namespace Parsek.Tests.LoopRules
             // edge of there being no way.
             Add("mun-station-kerbin-station-and-back", "planet-to-own-moon", () => S(At("M", "Mun", 50e3), At("K", "Kerbin", 150e3), Stop.Again("M").On(138780.0, 168000.0)));
             Add("minmus-station-kerbin-station-and-back", "planet-to-tilted-moon", () => S(At("N", "Minmus", 50e3), At("K", "Kerbin", 150e3), Stop.Again("N")));
+            // Two stations of the planet on one way.
+            Add("kerbin-two-stations-mun-station", "planet-to-own-moon", () => S(At("A", "Kerbin", 150e3), At("B", "Kerbin", 300e3), At("M", "Mun", 50e3)));
+            Add("kerbin-ground-two-stations-mun-station", "planet-to-own-moon", () => S(Pad(), At("A", "Kerbin", 150e3), At("B", "Kerbin", 300e3), At("M", "Mun", 50e3)));
+            Add("mun-station-two-kerbin-stations", "planet-to-own-moon", () => S(At("M", "Mun", 50e3), At("A", "Kerbin", 150e3), At("B", "Kerbin", 300e3)));
             Add("kerbin-mun-base-and-back", "planet-to-own-moon", () => S(Pad(), Base("Mun"), Down("Kerbin")));
             Add("kerbin-duna-base-and-back", "fits-no-rule planet-to-planet", () => S(Pad(), Base("Duna"), Down("Kerbin")));
             Add("kerbin-duna-station-ike-base-duna-station", "station-to-planet", () => S(At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike"), Stop.Again("D")));
