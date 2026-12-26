@@ -595,6 +595,7 @@ TourGrid                                cut 1
 TourLaunch                              cut 1
 TourLaunches                            cut 1
 TourLeadOut                             cut 1
+TourMoonAim                             cut 1
 TourParting                             cut 1
 TourPartings                            cut 1
 TourPath                                cut 1
