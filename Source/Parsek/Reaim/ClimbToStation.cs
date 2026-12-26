@@ -38,6 +38,8 @@ namespace Parsek.Reaim
         /// <summary>The moon whose space the way up leaves or comes to, which carries it along its orbit; null where the
         /// ground does.</summary>
         internal string Moon => carried?.Moon.BodyName;
+        /// <summary>How the way up is turned with <see cref="Moon"/>; null without one.</summary>
+        internal MoonCarriedTurn Carried => carried;
         /// <summary>The bodies whose orbits are turned before the wait.</summary>
         internal TurnedBodies TurnedBodies => carried != null ? new TurnedBodies(carried.Planet.BodyName, Moon) : new TurnedBodies(Body, null);
         /// <summary>The real station the flight begins at; null for one that begins on the ground.</summary>
@@ -59,14 +61,20 @@ namespace Parsek.Reaim
         internal OrbitSegment? StayOrbit { get; }
         /// <summary>The same for one launch, before its turn: on a way up that goes with a moon the station is met some
         /// seconds off its turned place, so the docked ship stands on the orbit the station really flies then. A station that is
-        /// gone is met at its turned place, and the difference is made up while docked.</summary>
-        internal OrbitSegment? StayOrbitOf(double undockShiftSeconds)
+        /// gone is met at its turned place and left at that of the flight on from it, <paramref name="asTheShipGoesOn"/> (null
+        /// where that is not known: where the station would be), and the difference is made up while docked.</summary>
+        internal OrbitSegment? StayOrbitOf(double undockShiftSeconds, Func<OrbitSegment, OrbitSegment> asTheShipGoesOn = null)
         {
             if (carried == null || !(StayOrbit is OrbitSegment stay))
                 return StayOrbit;
+            if (NeedsTheWayOn && asTheShipGoesOn != null)
+            {
+                stay = asTheShipGoesOn(stay);
+                stay.epoch += undockShiftSeconds;
+            }
             stay.epoch -= LaunchShiftSeconds(undockShiftSeconds);
             stay.longitudeOfAscendingNode -= TurnDegrees(undockShiftSeconds);
-            if (!stationAsRecorded)
+            if (!NeedsTheWayOn)
                 return stay;
             if (goneStays.TryGetValue(undockShiftSeconds, out OrbitSegment known))
                 return known;
@@ -75,6 +83,8 @@ namespace Parsek.Reaim
             return goneStays[undockShiftSeconds] = ClimbStayOrbit.Between(StayOrbit.Value, stay, DockUT,
                 UndockUT + undockShiftSeconds - LaunchShiftSeconds(undockShiftSeconds), BodyTurn.GravParameter);
         }
+        /// <summary>Whether <see cref="StayOrbitOf"/> asks how the flight goes on: the station is gone.</summary>
+        internal bool NeedsTheWayOn => carried != null && StayOrbit != null && stationAsRecorded;
         /// <summary>The recordings of the docked pair that are drawn on <see cref="StayOrbit"/>; null without one.</summary>
         internal ICollection<string> StayRecordings { get; }
         /// <summary>How <see cref="Body"/> turns.</summary>
@@ -131,12 +141,6 @@ namespace Parsek.Reaim
             double launchShift = LaunchShiftSeconds(undockShiftSeconds);
             return OrbitArrivalTurn.Wrap180(carried?.Degrees(launchShift) ?? launchShift / DaySeconds % 1.0 * 360.0);
         }
-
-        /// <summary>The turn of the samples flown before the wait on a way up that goes with <see cref="Moon"/>: nothing of
-        /// it stands on a ground. Null where the ground carries them.</summary>
-        internal LaunchSideTurn SampleTurn(double undockShiftSeconds)
-            => carried == null ? null : new LaunchSideTurn(TurnDegrees(undockShiftSeconds), HoldUT, carried.Planet.BodyName,
-                carried.Planet.RotationPeriod, Moon, carried.Moon.RotationPeriod);
 
         /// <summary>Whether a recording that begins at <paramref name="startUT"/> is flown before the undock: the ship on its
         /// way up, what it dropped there, and the stay.</summary>

@@ -709,8 +709,10 @@ namespace Parsek.Logistics
 
         /// <summary>The next launch, looked at just before its time so that the scenes show or hide its ship
         /// from its first moment: when it is, and whether it is held. A loop that starts anew is held from its
-        /// anchor on until its first launch is checked. NaN = none looked at. Never saved.</summary>
+        /// anchor on until its first launch is checked. NaN = none looked at. Never saved. The wait is
+        /// <see cref="LaunchTimings.WaitSeconds"/>.</summary>
         internal double NextLaunchUT = double.NaN;
+        internal double NextLaunchWaitSeconds;
         internal bool NextLaunchHeld;
 
         /// <summary>Copies the launch check's state, which goes with the loop cursors.</summary>

@@ -83,11 +83,26 @@ namespace Parsek.Reaim
                 return false;
             if (ReferenceEquals(set, plan.ClimbPieces))
             {
-                double ground = window >= 0 ? schedule.MoonLaunch.ClimbTurnDegrees(window) : 0.0;
+                MoonLaunchTiming launches = schedule.MoonLaunch;
+                double ground = window >= 0 ? launches.ClimbTurnDegrees(window) : 0.0;
                 windowIndex = window;
-                return ground != 0.0 && TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
-                    window, ground, null, null, out entry, schedule.MoonLaunch.Climb,
-                    schedule.MoonLaunch.Climb.StayOrbitOf(schedule.MoonLaunch.UndockShiftSeconds(window)));
+                if (ground == 0.0)
+                    return false;
+                CacheEntry goesOn = default(CacheEntry);
+                bool turns = launches.Climb.NeedsTheWayOn
+                    && TryResolveWindowEntry(transfer, transferSegments, plan, schedule, window, out goesOn, out _) && goesOn.Segments != null;
+                return TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
+                    window, ground, null, null, out entry, launches.Climb,
+                    launches.Climb.StayOrbitOf(launches.UndockShiftSeconds(window), turns ? AsTheShipGoesOn : (Func<OrbitSegment, OrbitSegment>)null));
+
+                // An orbit flown at the recorded undock, turned as everything after it is.
+                OrbitSegment AsTheShipGoesOn(OrbitSegment recorded)
+                {
+                    IReadOnlyList<OrbitSegment> one = new[] { recorded };
+                    one = AimedExitOf(plan, schedule, window)?.Segments(string.Empty, one) ?? one;
+                    return OrbitArrivalTurn.TurnPieceSurface(one, null, null, plan.LaunchBodies(launches.LaunchMoon), goesOn.DepartureTurnDeg, 0.0,
+                        null, plan.MoonTurnEligible ? plan.MoonTurnAxis : null).Segments?[0] ?? one[0];
+                }
             }
             if (!TryResolveWindowEntry(transfer, transferSegments, plan, schedule,
                     window, out CacheEntry transferEntry, out windowIndex)

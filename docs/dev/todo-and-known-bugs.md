@@ -788,8 +788,10 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Measured on made-up flights: both ways round, loops and routes. Station and ground: Mun, Minmus, Ike, Gilly, Bop, Tylo; stations of a moon and its planet: Mun, Ike, Laythe. 60 launches of every ship at Mun and Ike, 6 to 14 elsewhere, stations level, tilted by 2 degrees, 1% stretched, backwards: every dock, undock, landing and liftoff within 5 m, no edge stepped over by more than 0.8% of the space. With a station moved or gone a loop flies on at the same launches; a route holds.
 - Kept as before, each with one log line that says why:
   - a station of Minmus or Gilly together with one of its planet (LOOP-TILTED-MOON-AND-PLANET-STATIONS below);
-  - three places near home, and a flight from the ground of the planet by way of one place at its moon;
+  - three places near home, and a flight from the ground of the planet, or of another moon, by way of one place at its moon;
   - a way to the second place and on from it in one recording, and one that touches the ground or the air of the planet or of the moon between two stations.
+- With the second of two such stations (one of a moon, one of its planet) gone, the docked ship of a loop steps by 4 to 11 km on the few launches (2 of 48 measured) where its places at the dock and at the undock lie on one line with the planet: no orbit near the station's goes through both (`ClimbStayOrbit.Between`). Nothing stands there to compare it with.
+- Two ships of a route that leave together at a rare line-up are checked for room and cargo one after the other, in the order of their windows (`LaunchTimings.WindowUT`, `TwoShipsThatLeaveTogether_AreCheckedOneAfterTheOther`).
 - From a stretched station far out the ship still crosses to the turned way after its undock (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS).
 - Tests: `StationsOfOtherPlanetsTests.TwoPlacesNearHome.cs`, `MoonCarriedLegTests`, rows in `ForgedMatrixTests.Examples.cs`.
 

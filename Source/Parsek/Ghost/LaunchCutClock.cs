@@ -347,7 +347,7 @@ namespace Parsek
         /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>
         internal LaunchSideTurn Turn { get; set; }
 
-        /// <summary>The turn of what was flown before a wait on the way (<c>Reaim.ClimbToStation.SampleTurn</c>), up to its
+        /// <summary>The turn of what was flown before a wait on the way (<c>Reaim.ClimbToStation.Carried</c>), up to its
         /// end; null on every other unit.</summary>
         internal LaunchSideTurn FirstLegTurn { get; set; }
 

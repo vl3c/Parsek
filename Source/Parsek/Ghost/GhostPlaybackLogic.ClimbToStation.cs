@@ -60,12 +60,21 @@ namespace Parsek
                 return byCycle[cycle] = new LaunchCutClock(ends, lengths, shiftEndUT)
                 {
                     ArrivalCut = arrivalCut,
-                    FirstLegTurn = timing.Climb.SampleTurn(timing.UndockShiftSeconds(cycle)),
+                    FirstLegTurn = FirstLegTurnOf(timing.Climb, timing.UndockShiftSeconds(cycle)),
                     Turn = onTheGround || inSpace ? turn.FromTheLiftoff(timing.Climb.HoldUT) : turn.FromTheWait(timing.Climb.HoldUT),
                     // From the moon's ground its orbits are handed out turned as far as that ground has.
                     InertialConicBody = timing.Pad != null ? timing.LaunchMoon : null,
                 };
             }
+        }
+
+        // The turn of the samples flown before the wait on a way up that goes with a moon: nothing of it stands on a ground.
+        // Null where the ground carries them.
+        private static LaunchSideTurn FirstLegTurnOf(Parsek.Reaim.ClimbToStation climb, double undockShiftSeconds)
+        {
+            Parsek.Reaim.MoonCarriedTurn with = climb.Carried;
+            return with == null ? null : new LaunchSideTurn(climb.TurnDegrees(undockShiftSeconds), climb.HoldUT, with.Planet.BodyName,
+                with.Planet.RotationPeriod, with.Moon.BodyName, with.Moon.RotationPeriod);
         }
 
         /// <summary>

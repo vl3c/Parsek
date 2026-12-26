@@ -196,6 +196,46 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // The ship docks where the flight met the second station, and leaves from where the flight on begins. inLine: the launches
+        // of the eight where the two places lie on one line with the planet and no orbit near the station's goes through both.
+        // catches: a docked ship put kilometres away at the dock or at the undock.
+        [Theory]
+        [InlineData("moon, planet", "Ike", 0.0, 0.0, 0.0, 0.0, 1)]
+        [InlineData("planet, moon", "Ike", 0.0, 0.0, 0.0, 0.0, 0)]
+        [InlineData("moon, planet", "Mun", 2.0, 0.0, 2.0, 0.0, 0)]
+        [InlineData("moon, planet", "Mun", 0.0, 0.01, 0.0, 0.01, 0)]
+        [InlineData("planet, moon", "Mun", 2.0, 0.01, 2.0, 0.01, 0)]
+        [InlineData("moon, planet", "Laythe", 0.0, 0.0, 0.0, 0.0, 1)]
+        public void ASecondStationThatWasLost_LeavesTheDockedShipInItsPlace(
+            string shape, string moon, double tilt, double stretch, double tiltOfPlanet, double stretchOfPlanet, int inLine)
+        {
+            LoopFlight f = Fly(false, TwoStops(shape, moon, tilt, stretch, tiltOfPlanet, stretchOfPlanet));
+            Change(PidOf(shape, Second), false);
+            LoopFlight gone = Again(f);
+            Assert.NotNull(gone.Unit.MoonLaunch?.Climb);
+            AuditResult audit = Audit(gone, 8);
+            Assert.All(audit.Launches, l => Assert.Empty(l.Unplaced));
+            Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, "jumps at an edge");
+            Assert.InRange(audit.Launches.Count(l => l.WorstJumpMeters >= Situations.JumpMeters), 0, inLine);
+        }
+
+        // A flight that comes from the ground of the planet itself, or of another moon, to the station at the moon is none that
+        // goes up from that moon's ground (todo LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET lists it).
+        // catches: the way there turned with the moon's ground, and jumps of several spheres at its edge.
+        [Theory]
+        [InlineData("pad", "Kerbin", "Mun")]
+        [InlineData("base", "Kerbin", "Mun")]
+        [InlineData("pad", "Kerbin", "Minmus")]
+        [InlineData("base", "Duna", "Ike")]
+        [InlineData("base", "Minmus", "Mun")]
+        public void FromAnotherBodysGround_ToAStationAtAMoon_IsNoWayUpFromTheMoon(string start, string from, string moon)
+        {
+            string to = from == "Duna" ? "Kerbin" : "Duna";
+            LoopFlight f = Fly(false, start == "pad" ? Pad(from) : Stop.Base(from, 0.0, 30.0), Station("M", moon, LowAt(moon), 0.0, 0.0),
+                Station("D", to, HighAt(to), 0.0, 0.0), Stop.Ground(to));
+            Assert.Null(f.Unit.MoonLaunch?.Climb);
+        }
+
         private LoopFlight Fresh(bool route, params Stop[] stops)
         {
             RecordingStore.ResetForTesting();

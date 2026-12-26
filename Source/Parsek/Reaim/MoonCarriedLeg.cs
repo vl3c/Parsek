@@ -62,7 +62,8 @@ namespace Parsek.Reaim
         /// <summary>How far the moon then is from its place on the turned path, as a share of the reach of its gravity: the
         /// path steps by that much at the edge of its space. A moon on a stretched or tilted orbit is off it.</summary>
         internal double MissShare(double offsetSeconds)
-            => (orbit.GetPositionAtUT(crossingUT + offsetSeconds) - StationOverhead.Turned(recorded, Radians(offsetSeconds))).magnitude
+            => (orbit.GetPositionAtUT(crossingUT + offsetSeconds)
+                    - TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), Degrees(offsetSeconds)).Rotate(recorded)).magnitude
                 / reachMeters;
     }
 

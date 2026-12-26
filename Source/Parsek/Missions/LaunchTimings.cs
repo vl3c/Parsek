@@ -37,6 +37,14 @@ namespace Parsek
         /// when there is no such launch or it has not been resolved yet.</summary>
         internal abstract double LaunchUT(long launch);
 
+        /// <summary>What a launch is known by from one build to the next: when it leaves, and where ships of two windows may
+        /// leave together, or days apart, when it goes on from the station it waits at
+        /// (<see cref="Parsek.Reaim.ClimbToStation.Moon"/>).</summary>
+        internal double WindowUT(long launch) => LaunchUT(launch) + WaitSeconds(launch);
+
+        /// <summary>From the launch to <see cref="WindowUT"/>; 0 where the launch itself tells them apart.</summary>
+        internal virtual double WaitSeconds(long launch) => 0.0;
+
         /// <summary>True for a launch a supply route sends no ship on: it would miss one of the stations the flight docks
         /// with (docs/dev/route-and-loop-rules.md section 11).</summary>
         internal virtual bool LeavesOut(long launch) => false;

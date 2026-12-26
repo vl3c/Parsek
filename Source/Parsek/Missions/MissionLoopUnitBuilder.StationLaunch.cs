@@ -136,11 +136,17 @@ namespace Parsek
             if (!(request.Bodies is IStationGeometrySource geometry)
                 || !TryReadStartStation(request, geometry, out StationLockResult start) || start.Meeting.BodyName != moon)
                 return false;
+            return IsFlownThereAlone(request, moon, lineStartUT);
+        }
+
+        // Whether nothing of the flight was anywhere but at a body before an instant.
+        private static bool IsFlownThereAlone(in LaunchPlanRequest request, string body, double beforeUT)
+        {
             foreach (int m in request.MemberIndices)
             {
                 Recording rec = m >= 0 && m < request.Committed.Count ? request.Committed[m] : null;
-                if (rec != null && (rec.OrbitSegments.Exists(s => s.startUT < lineStartUT && s.bodyName != moon)
-                        || rec.Points.Exists(p => p.ut < lineStartUT && p.bodyName != moon)))
+                if (rec != null && (rec.OrbitSegments.Exists(s => s.startUT < beforeUT && s.bodyName != body)
+                        || rec.Points.Exists(p => p.ut < beforeUT && p.bodyName != body)))
                     return false;
             }
             return true;

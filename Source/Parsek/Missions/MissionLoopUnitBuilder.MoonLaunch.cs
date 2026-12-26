@@ -130,20 +130,7 @@ namespace Parsek
             }
             if (decline == null)
             {
-                cuts = KeepOneLapEach(LapsEveryShipLetsChange(request, memberIndex, segments));
-                double moonExitUT = shape.MoonExitUT;
-                // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
-                // and the wait), so the parking between them is not cut. So do the undock from a station there and the exit.
-                if (groundLaunch || station != null)
-                    cuts.RemoveAll(c => c.StartUT < moonExitUT);
-                // From a moon of a moon the ship leaves two: a lap cut between them moves the first exit off its place.
-                else if (shape.OuterMoon != null)
-                    cuts.RemoveAll(c => c.StartUT < moonExitUT
-                        && c.StartUT >= segments.Find(s => s.bodyName == shape.OuterMoon).startUT);
-                if (climb != null)
-                    LeaveOutTheStay(cuts, climb);
-                if (GhostPlaybackLogic.TotalCutLength(cuts) >= spanEndUT - spanStartUT)
-                    cuts.Clear();
+                cuts = CutsOfAMoonLaunch(request, shape, memberIndex, segments, groundLaunch || station != null, climb);
                 double cutBeforeDeparture = moonPlan.RecordedDepartureUT
                     - GhostPlaybackLogic.CompressSpanUT(moonPlan.RecordedDepartureUT, cuts);
                 double cutBeforeMoonExit = shape.MoonExitUT
@@ -178,6 +165,28 @@ namespace Parsek
                 transferMemberIndex = memberIndex;
             }
             return sched;
+        }
+
+        // The laps left out of a flight that starts at a moon.
+        private static List<GhostPlaybackLogic.LoopCut> CutsOfAMoonLaunch(
+            in LaunchPlanRequest request, in MoonLaunchShape shape, int memberIndex, List<OrbitSegment> segments, bool keepsItsParking,
+            ClimbToStation climb)
+        {
+            List<GhostPlaybackLogic.LoopCut> cuts = KeepOneLapEach(LapsEveryShipLetsChange(request, memberIndex, segments));
+            double moonExitUT = shape.MoonExitUT;
+            string outerMoon = shape.OuterMoon;
+            // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
+            // and the wait), so the parking between them is not cut. So do the undock from a station there and the exit.
+            if (keepsItsParking)
+                cuts.RemoveAll(c => c.StartUT < moonExitUT);
+            // From a moon of a moon the ship leaves two: a lap cut between them moves the first exit off its place.
+            else if (outerMoon != null)
+                cuts.RemoveAll(c => c.StartUT < moonExitUT && c.StartUT >= segments.Find(s => s.bodyName == outerMoon).startUT);
+            if (climb != null)
+                LeaveOutTheStay(cuts, climb);
+            if (GhostPlaybackLogic.TotalCutLength(cuts) >= request.SpanEndUT - request.SpanStartUT)
+                cuts.Clear();
+            return cuts;
         }
 
         /// <summary>

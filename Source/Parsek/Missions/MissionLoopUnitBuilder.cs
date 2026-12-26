@@ -126,7 +126,7 @@ namespace Parsek
                 {
                     for (int s = 0; s < ships.Count && anyHeld; s++)
                         if (ships[s].Launches.TryGetActive(currentUT, out long launch)
-                            && mission.StayedHome(ships[s].Launches.LaunchUT(launch), HeldLaunchTolerance(ships[s], ships.Count)))
+                            && mission.StayedHome(ships[s].Launches.WindowUT(launch), HeldLaunchTolerance(ships[s], ships.Count)))
                             AddOwner(ref owners, ships[s].OwnerIndex);
                 }
                 else if (mission.WaitsForLaunch)

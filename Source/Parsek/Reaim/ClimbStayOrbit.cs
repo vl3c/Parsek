@@ -28,8 +28,8 @@ namespace Parsek.Reaim
         }
 
         /// <summary>The orbit of a ship docked with a station that is no longer there, which was a little off its turned place at the
-        /// dock (<see cref="ClimbToStation.StayOrbitOf"/>): from the recorded place at <paramref name="dockUT"/> to where the
-        /// station <paramref name="drawn"/> would be at <paramref name="undockUT"/>. One through both places, or, where there is
+        /// dock (<see cref="ClimbToStation.StayOrbitOf"/>): from the recorded place at <paramref name="dockUT"/> to where
+        /// <paramref name="drawn"/> is at <paramref name="undockUT"/>. One through both places, or, where there is
         /// none near it (an odd number of half laps), the station's own a little higher or lower; the station's own when the time
         /// between is too short to make it up on the way. Pure.</summary>
         internal static OrbitSegment Between(in OrbitSegment recorded, in OrbitSegment drawn, double dockUT, double undockUT, double gravParameter)
@@ -44,7 +44,7 @@ namespace Parsek.Reaim
             OrbitSegment slower = AtAnotherHeight(drawn, place, to.GetPositionAtUT(dockUT), Vector3d.Cross(place, velocity), undockUT, undockUT - dockUT, gravParameter);
             if (TwoBodyOrbit.TryCreateFromSegmentStoredFrame(slower, gravParameter, out TwoBodyOrbit other))
                 Take(slower, other);
-            if (TryThroughBoth(place, velocity, there, dockUT, undockUT, gravParameter, out TwoBodyOrbit both))
+            if (TryThroughBoth(place, velocity, there, undockUT - dockUT, undockUT, slower.semiMajorAxis, gravParameter, out TwoBodyOrbit both))
             {
                 OrbitSegment through = BallisticExtrapolator.CreateSegmentStoredFrame(both, drawn.bodyName, drawn.startUT, drawn.endUT);
                 through.orbitalFrameRotation = drawn.orbitalFrameRotation;
@@ -63,7 +63,7 @@ namespace Parsek.Reaim
         }
 
         private const int SettleSteps = 12;
-        private const double SettledMeters = 1.0, SlopeStep = 1e-3;
+        private const double SettledMeters = 1.0, SlopeStep = 1e-4;
         // More than this no longer looks docked in the station's orbit.
         private const double MostSpeedShare = 0.05;
 
@@ -81,27 +81,56 @@ namespace Parsek.Reaim
             return station;
         }
 
-        // Newton's steps on the velocity at the dock, their slopes measured.
+        // The orbit from one place to the other in the time between, on laps about as long as those of semiMajorAxis and close to
+        // the flown direction: Newton's steps, slopes measured, on the rate it goes round at and on its climb at the dock, which
+        // stay apart however many laps it goes, where the parts of a speed do not. False when it finds none so close.
         private static bool TryThroughBoth(
-            Vector3d place, Vector3d velocity, Vector3d there, double dockUT, double undockUT, double gravParameter, out TwoBodyOrbit orbit)
+            in Vector3d place, in Vector3d velocity, in Vector3d there, double seconds, double undockUT, double semiMajorAxis, double gravParameter,
+            out TwoBodyOrbit orbit)
         {
-            Vector3d start = velocity;
+            Vector3d up = place.normalized, flown = Vector3d.Cross(place, velocity).normalized, axis = Vector3d.Cross(place, there).normalized;
+            if (Vector3d.Dot(axis, flown) < 0.0)
+                axis = -axis;
+            if (!(Vector3d.Cross(axis, flown).magnitude <= MostSpeedShare))
+                axis = flown;
+            Vector3d along = Vector3d.Cross(axis, up), from = place, to = there;
+            double flownClimb = System.Math.Asin(Vector3d.Dot(velocity.normalized, up)), climb = flownClimb;
+            double rate = System.Math.Sqrt(gravParameter / (semiMajorAxis * semiMajorAxis * semiMajorAxis)), rateStep = SlopeStep / seconds;
             orbit = default(TwoBodyOrbit);
-            for (int i = 0; i < SettleSteps && (velocity - start).magnitude <= MostSpeedShare * start.magnitude; i++)
+            for (int i = 0; i < SettleSteps; i++)
             {
-                if (!TwoBodyOrbit.TryCreate(place, velocity, gravParameter, dockUT, out orbit) || !orbit.IsElliptic)
+                if (!TryMiss(climb, rate, out orbit, out double ahead, out double higher))
                     return false;
-                Vector3d at = orbit.GetPositionAtUT(undockUT), off = there - at;
-                if (off.magnitude < SettledMeters)
+                if (System.Math.Abs(ahead) < SettledMeters && System.Math.Abs(higher) < SettledMeters)
                     return true;
-                Vector3d Slope(Vector3d axis)
-                    => TwoBodyOrbit.TryCreate(place, velocity + axis * SlopeStep, gravParameter, dockUT, out TwoBodyOrbit near)
-                        ? (near.GetPositionAtUT(undockUT) - at) / SlopeStep : new Vector3d(double.NaN, 0.0, 0.0);
-                Vector3d x = Slope(new Vector3d(1.0, 0.0, 0.0)), y = Slope(new Vector3d(0.0, 1.0, 0.0)), z = Slope(new Vector3d(0.0, 0.0, 1.0));
-                velocity += new Vector3d(Vector3d.Dot(off, Vector3d.Cross(y, z)), Vector3d.Dot(x, Vector3d.Cross(off, z)),
-                    Vector3d.Dot(x, Vector3d.Cross(y, off))) / Vector3d.Dot(x, Vector3d.Cross(y, z));
+                if (!TryMiss(climb + SlopeStep, rate, out _, out double aheadByClimb, out double higherByClimb)
+                    || !TryMiss(climb, rate + rateStep, out _, out double aheadByRate, out double higherByRate))
+                    return false;
+                aheadByClimb -= ahead;
+                higherByClimb -= higher;
+                aheadByRate -= ahead;
+                higherByRate -= higher;
+                double both = aheadByClimb * higherByRate - aheadByRate * higherByClimb;
+                climb -= SlopeStep * (ahead * higherByRate - aheadByRate * higher) / both;
+                climb = System.Math.Max(flownClimb - MostSpeedShare, System.Math.Min(flownClimb + MostSpeedShare, climb));
+                rate -= rateStep * (aheadByClimb * higher - ahead * higherByClimb) / both;
             }
             return false;
+
+            // How far on, and how much higher, the station is than the ship at the undock, in metres.
+            bool TryMiss(double climbing, double goingRound, out TwoBodyOrbit path, out double ahead, out double higher)
+            {
+                ahead = higher = double.NaN;
+                double laps = System.Math.Pow(gravParameter / (goingRound * goingRound), 1.0 / 3.0);
+                if (!TwoBodyOrbit.TryCreate(from, (along * System.Math.Cos(climbing) + up * System.Math.Sin(climbing))
+                        * System.Math.Sqrt(gravParameter * (2.0 / from.magnitude - 1.0 / laps)), gravParameter, undockUT - seconds, out path)
+                    || !path.IsElliptic)
+                    return false;
+                Vector3d at = path.GetPositionAtUT(undockUT);
+                ahead = to.magnitude * System.Math.Atan2(Vector3d.Dot(axis, Vector3d.Cross(at, to)), Vector3d.Dot(at, to));
+                higher = to.magnitude - at.magnitude;
+                return true;
+            }
         }
 
         /// <summary>The recordings of the docked pair during the orbit: a stay is cut in two where a kerbal goes outside.

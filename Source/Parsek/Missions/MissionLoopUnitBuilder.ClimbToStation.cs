@@ -159,7 +159,8 @@ namespace Parsek
             bool fromAStation = TryReadStartStation(request, geometry, out StationLockResult first);
             if (fromAStation ? !TryReadSecondStation(request, ref geometry, plan, shape.LaunchMoon, ref first, out upFirst, out StationLockResult start)
                         || first.Meeting.BodyName != plan.LaunchBody
-                    : !TryReadStationAboveTheGround(request, ref geometry, plan, out upFirst, out start) || start.Meeting.BodyName != shape.LaunchMoon)
+                    : !TryReadStationAboveTheGround(request, ref geometry, plan, out upFirst, out start) || start.Meeting.BodyName != shape.LaunchMoon
+                        || !IsFlownThereAlone(request, shape.LaunchMoon, upFirst.StartDockUT))
                 return null;
             string decline = start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved : null;
             ClimbToStation climb = null;
@@ -339,9 +340,6 @@ namespace Parsek
             return ship.Exists(r => r.StartUT < hold && (ReferenceEquals(r, transfer) || r.OrbitSegments.Exists(o => o.endUT > liftoff)))
                 ? ClimbDeclineOneRecording : null;
         }
-
-        private static IEnumerable<TrackSection> SectionsOf(IEnumerable<Recording> recordings)
-            => recordings.SelectMany(r => r.TrackSections ?? new List<TrackSection>());
 
         // The last instant of the stay the docked ship is on a recorded orbit at; NaN for a stay flown in samples all
         // through.
