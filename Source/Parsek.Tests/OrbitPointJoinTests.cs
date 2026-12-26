@@ -247,7 +247,7 @@ namespace Parsek.Tests
         {
             string dir = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers"));
-            string Read(string name) => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, name)));
+            string Read(string name) => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, name)).Replace("\r\n", "\n"));
             int Count(string text, string of) => text.Split(new[] { of }, StringSplitOptions.None).Length - 1;
             // The one placement, the place query, the tail query and the segment query; the framed checkpoint.
             Assert.Equal(4, Count(Read("ParsekFlightGhostPositioner.Orbit.cs"), "OrbitJoinOffset(\n") + Count(Read("ParsekFlightGhostPositioner.Orbit.cs"), "OrbitJoinOffset(OrbitJoinOf(traj)")
