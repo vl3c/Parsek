@@ -1886,7 +1886,14 @@ from the orbit before it or after a scene load. So it has a seed from its first 
 orbit of the frame before, and the forward pass draws the way to the ground. The one exception is a held traced leg, the
 burn flown into that coast: it stays, as its path is drawn on over the coast. In every other gap a held conic must run up
 to the gap (`GapStartUT`, within one sample, `ProximityRateSelector.MidInterval`); one the ship has left is dropped with its
-seed (`ShadowRenderDriver.DropConicLeftBehind`). `MarkerMatrixTests` puts every gap of every situation row after every
+seed (`ShadowRenderDriver.DropConicLeftBehind`). With nothing to hold, or another flown leg than the one the gap begins
+after, a gap that begins after a flown leg is decided as that leg (`GhostSample.BeforeGap`), as it would had a frame
+fallen on it: fast warp can step from the orbit before a burn to the moment between the burn's last sample and the next
+orbit (todo MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN). An orbit before the gap is not drawn that way (over a long gap the
+ship has left it), nor is a leg nothing follows. The polyline Driver then keeps that leg drawn, and owned, although its
+last sample lies behind the head (`GhostTrajectoryPolylineRenderer.FindGapLeg`): the run ahead stops where the next orbit
+starts (`ResolveDrawStopUT`), so nothing else is painted in the gap. It reads where the Director's path of the same frame
+ends (`ShadowRenderDriver.TracedPathEndUTThisFrame`), so the leg goes the moment the orbit takes over. `MarkerMatrixTests` puts every gap of every situation row after every
 orbit of its flight.
 
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle

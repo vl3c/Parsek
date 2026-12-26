@@ -94,6 +94,12 @@ Not released yet.
   as they reach that moon's planet. (LOOP-JUMPS-ON-ARRIVAL)
 - **A loop that ends docked at a depot at home no longer jumps on the way,** and leaves as often
   as one that only lands there. (LOOP-HOME-TO-A-DEPOT-NOT-AIMED)
+- **A loop to a station or base at a moon of another planet and home again no longer jumps,** and
+  meets its station. (LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS)
+- **A flight from Minmus to a Jool station no longer misses it on one launch in twelve.**
+  (LOOP-MINMUS-TO-JOOL-STATION-MISSES-ONE-DOCK)
+- **Loops and routes from Moho's ground to a moon are worked out about ten times faster.**
+  (LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT)
 - **A flight from a moon to another planet no longer jumps on a rare launch** as it leaves
   Jool's or Kerbin's space. (LOOP-ONE-LAUNCH-LEAVES-UNTURNED)
 - **A flight from Minmus to another planet no longer steps aside** as it leaves Minmus' space.
@@ -112,8 +118,8 @@ Not released yet.
   Mun every 2 days, not 6; Ike every 6 hours. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
 - **Loops and routes from a station to a base on a far moon launch about every 6 days** where they
   waited years: Eve to Gilly, Jool to Bop. (OPEN-COAST-TO-A-MOON-ONCE-IN-YEARS)
-- **Loops and routes between the stations of two small moons launch far more often:** Hale to
-  Ovok every 42 days on average, not every 189. (STATIONS-OF-TWO-MOONS-SELDOM)
+- **Loops and routes between the stations of two moons launch far more often:** Laythe to Tylo
+  every 4 days, not every 34; Hale to Ovok every 42, not 189. (MOON-TO-MOON-STATION-SELDOM)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits

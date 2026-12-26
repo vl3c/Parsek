@@ -94,8 +94,28 @@ the real one while it is on its orbit and else goes on with a ghost of it, a rou
 - **A station a visit nudged** is read anew when its old reading would put it elsewhere at the last launch the search may offer
   (`Steady`): launches are years apart, and a lap changed by a millionth adds up to a third of a turn in 30 years.
 - **Left out**, each with one log line, and played as before: docked time taken out by a route's Trim; a station together with a
-  landing or another station in one piece, or one on a tilted orbit together with a moon (`a-station-and-more-in-one-piece`); a
-  station round a moon of a planet on the way (`a-station-in-no-part-of-the-flight`).
+  landing or another station in one piece, or one on a tilted orbit round the planet together with a moon
+  (`a-station-and-more-in-one-piece`).
+
+### Stations, bases and landings at a moon on the way
+
+There and back in one recording, or on to a third planet (todo `LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS`).
+
+- **Who says the time.** The station or the ground at the moon is the piece's exact tie, as at the planet. The moon itself is then
+  up to half a lap from where the turned piece leads, so the coasts to it and from it are aimed (`TourPlan.MoonToAimAt`,
+  `TourMoonAim`, `MoonArrivalAim.MetAt`): one burn between the planet's edge and the moon's, within the limits of
+  section 16 of the rules. Each piece has its own (`TourPlan.MoonAims`).
+- **The way out has to end where it was recorded**, for the arc round the Sun begins there: `MoonBends.Ways.GoesOn`. Only a flight
+  that ends on that coast goes where the moon sends it.
+- **A tilted station** comes back into place about the normal of its own orbit and the moon about the pole. So what is flown in the
+  moon's space, by any ship and at any time of the piece, turns about the one and the rest about the other, by one angle
+  (`TourPiece.MoonAxis`, `TourLaunch.TurnedPart.TurnOn`, `MoonArrivalAim.TiltAt`), and the aimed coasts join the two. A ship that
+  goes its own way round the Sun from that moon's space is not built (`a-station-and-more-in-one-piece`).
+- **A ship that burns all the way down** from the moon's edge has no orbit there that names the moon: its landing does
+  (`ReadTiesAndCuts`).
+- **A launch whose coasts cannot be aimed** within the limits is passed over (`TourAimer.ReachesItsMoons`).
+- **Left out**: more than one thing to meet at the planet and its moons in one piece; a piece that waits in a low orbit at the launch
+  planet first; laps left out on an aimed coast (the piece is then turned only).
 
 ### Stations round the Sun
 

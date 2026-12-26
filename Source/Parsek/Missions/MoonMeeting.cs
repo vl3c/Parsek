@@ -158,7 +158,7 @@ namespace Parsek
             this.ground = ground;
             PathTurn = ground != null ? TurnOverAVisit() : outWay == null && homeWay == null ? moon.PathTurn
                 : moon.PathTurn.Between(outWay?.TurnsAtUT ?? double.NaN, outWay?.Tie.PathTurnAt(trip.PlanetName),
-                    homeWay?.TurnsAtUT ?? double.NaN, homeWay?.Tie.PathTurnAt(trip.PlanetName));
+                    homeWay?.TurnsAtUT ?? double.NaN, homeWay?.PathTurnAt(trip.PlanetName));
         }
 
         // With the ground of the moon between its two waits, and around that as any other flight.

@@ -109,6 +109,18 @@ namespace Parsek.MapRender
             return WindowStartUT;
         }
 
+        /// <summary>The segment the gap holding <paramref name="ut"/> begins after; a default segment when
+        /// none comes first or none follows.</summary>
+        internal RenderSegment SegmentBeforeGap(double ut)
+        {
+            if (Segments.Count == 0 || Segments[Segments.Count - 1].StartUT <= ut)
+                return default(RenderSegment);
+            for (int i = Segments.Count - 2; i >= 0; i--)
+                if (Segments[i].StartUT <= ut)
+                    return Segments[i];
+            return default(RenderSegment);
+        }
+
         /// <summary>The coast of <paramref name="coasts"/> under way at <paramref name="ut"/>, the later one
         /// where two meet; a default segment when there is none.</summary>
         internal static RenderSegment LeftOutCoastAt(IReadOnlyList<RenderSegment> coasts, double ut)

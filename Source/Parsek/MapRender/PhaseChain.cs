@@ -142,5 +142,17 @@ namespace Parsek.MapRender
                     return Phases[i].EndUt;
             return WindowStartUt;
         }
+
+        /// <summary>The <see cref="GhostRenderChain.SegmentBeforeGap"/> twin over the phases.</summary>
+        internal RenderSegment SegmentBeforeGap(double ut)
+        {
+            if (Phases.Count == 0 || Phases[Phases.Count - 1].StartUt <= ut)
+                return default(RenderSegment);
+            for (int i = Phases.Count - 2; i >= 0; i--)
+                if (Phases[i].StartUt <= ut)
+                    return Phases[i].TryGetFirstEmittedSegmentCached(out RenderSegment before)
+                        ? before : default(RenderSegment);
+            return default(RenderSegment);
+        }
     }
 }

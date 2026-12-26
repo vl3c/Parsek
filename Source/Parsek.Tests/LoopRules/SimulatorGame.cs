@@ -84,14 +84,14 @@ namespace Parsek.Tests.LoopRules
                     return (Text("\"refused\":\"" + l.Refusal.Replace("\"", "'").Trim() + "\""), "[]");
                 var told = new List<string>();
                 var drawnWays = new List<string>();
-                foreach (Flown t in Launches(l, launches))
+                foreach (Flown t in Launches(l, launches, drawn > 0))
                 {
                     List<Phase> phases = Phases(world, f, t.Leaves, t.When, t.Launch.Waits);
                     told.Add("[" + N(t.Leaves) + "," + N(t.Delivers - t.Leaves) + "," + Parts(phases, t.Leaves, parts) + ",[" + string.Join(",", Misses(t)) + "]]");
                     if (drawnWays.Count < drawn)
                         drawnWays.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
                 }
-                return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + string.Join(",", Starts(l, starts).Select(N)) + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawnWays) + "]");
+                return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + string.Join(",", Starts(l, starts, drawn > 0).Select(N)) + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawnWays) + "]");
             }
         }
 
@@ -101,7 +101,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight.ResetProduct();
             using (LoopWorld world = LoopWorld.Stock())
-                return Launches(ForgedFlights.Play(world, flight, route), launches).Select(t => (t.Launch.LaunchUT, t.Delivers)).ToList();
+                return Launches(ForgedFlights.Play(world, flight, route), launches, true).Select(t => (t.Launch.LaunchUT, t.Delivers)).ToList();
         }
 
         // A flight that ends on Kerbin's ground docks at a depot there (owner, 2026-12-25).
@@ -202,16 +202,22 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // The ships leave in turn, so the first launches are those of the first ships. A check asks no more of them than two to spare:
+        // a flight with 20 ships would be searched 20 times for three launches. The file is written from all ships, so a check that
+        // asked too few reds.
+        private static IEnumerable<int> Asked(LoopFlight l, int count, bool everyShip)
+            => Enumerable.Range(0, everyShip ? l.Ships : Math.Min(l.Ships, count + 2));
+
         // When the clock of each of the first launches starts, of all ships together.
-        private static IEnumerable<double> Starts(LoopFlight l, int count)
-            => Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, count / l.Ships + 1, double.NegativeInfinity))
+        private static IEnumerable<double> Starts(LoopFlight l, int count, bool everyShip)
+            => Asked(l, count, everyShip).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, count / l.Ships + 1, double.NegativeInfinity))
                 .Select(x => x.UT).OrderBy(x => x).Take(count);
 
         // Of all ships of the flight together, in the order they leave.
-        private static List<Flown> Launches(LoopFlight l, int count)
+        private static List<Flown> Launches(LoopFlight l, int count, bool everyShip)
         {
             var all = new List<Flown>();
-            for (int ship = 0; ship < l.Ships; ship++)
+            foreach (int ship in Asked(l, count, everyShip))
             {
                 RuleAudit.Film film = RuleAudit.Play(ship == 0 ? l : l.FurtherShip(ship), count / l.Ships + 1);
                 foreach (AuditLaunch launch in film.Result.Launches.Where(x => x.Reason == null))

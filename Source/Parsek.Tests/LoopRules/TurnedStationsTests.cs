@@ -187,12 +187,18 @@ namespace Parsek.Tests.LoopRules
         // Where the ship is at `now`, by the unit whose clock runs then.
         private static Vector3d PlaceAt(LoopFlight l, double now)
         {
+            List<Vector3d> shown = PlacesAt(l, now);
+            Assert.True(shown.Count == 1, shown.Count + " ships at " + F(now));
+            return shown[0];
+        }
+
+        private static List<Vector3d> PlacesAt(LoopFlight l, double now)
+        {
             GhostPlaybackLogic.LoopUnit built = l.Unit;
             l.SetUnit(built.At(now));
-            List<ProbeGhost> shown = new ReplayProbe(l).Flight(now).Where(x => x.Placed).ToList();
+            List<Vector3d> shown = new ReplayProbe(l).Flight(now).Where(x => x.Placed).Select(x => x.Pos).ToList();
             l.SetUnit(built);
-            Assert.True(shown.Count == 1, shown.Count + " ships at " + F(now));
-            return shown[0].Pos;
+            return shown;
         }
 
         // catches: a ship on its way that jumps when a station is nudged, or when the loop goes over to the other timing: it is
@@ -254,7 +260,8 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: a run that ends docked and does not know that the station it ends at was pushed: the ship then meets nothing
-        // and is gone from its dock on, hundreds of km from the real station.
+        // and is gone from its dock on, hundreds of km from the real station. Or one that slides across to where the station is
+        // now in its last minutes: it flies on to the recorded one, whose ghost is shown then.
         [Theory]
         [InlineData(double.NaN, 60.0)]
         [InlineData(double.NaN, 400.0)]
@@ -265,15 +272,18 @@ namespace Parsek.Tests.LoopRules
             LaunchTable.Launch third = LaunchTable.First(l.Unit, 3)[2];
             Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, third.UT + 100.0, out _, out double endUT));
             double now = third.UT + 0.3 * (endUT - third.UT);
-            Vector3d was = PlaceAt(l, now);
+            double[] at = Enumerable.Range(0, (int)((endUT - 1.0 - now) / 20.0) + 1).Select(i => now + 20.0 * i).ToArray();
+            Vector3d[] was = at.Select(t => PlaceAt(l, t)).ToArray();
             world.PushStationsAlong(aheadSeconds, PidOf(l, double.IsNaN(c) ? 1 : 2));
             world.ClockUT = now;
             l.BuildAgain(now);
             Assert.NotNull(GridOf(l));
-            double moved = (PlaceAt(l, now) - was).magnitude;
-            Assert.True(moved < 5.0, "moved by " + F(moved) + " m");
-            for (double t = now; t < endUT - 1.0; t += 20.0)
-                PlaceAt(l, t);
+            for (int i = 0; i < at.Length; i++)
+            {
+                double moved = PlacesAt(l, at[i]).Select(p => (p - was[i]).magnitude).DefaultIfEmpty(double.PositiveInfinity).Min();
+                // Before the push its last minutes closed the small gap to the real station, half a second of its way.
+                Assert.True(moved < 1500.0, "moved by " + F(moved) + " m at " + F(at[i] - now) + " s of " + F(endUT - now));
+            }
         }
 
         // catches: whole laps docked at B, or a wait of more than one beat of the two stations of the way on.

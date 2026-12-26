@@ -45,6 +45,31 @@ namespace Parsek.Tests
             Assert.Equal(v2.z, nv2.z);
         }
 
+        // Arcs round the Sun between the orbits of Kerbin and Jool.
+        // catches: a search that is out of steps before it has settled and passes for solved: up to 4 parts in ten million off
+        // in speed, which puts a ship 100 km and more beside the planet it was aimed at.
+        [Fact]
+        public void Solve_AnswersOnlyWhereItsSearchHasSettled()
+        {
+            const double MuSun = 1.1723328e18;
+            var rng = new System.Random(7);
+            double worst = 0.0;
+            for (int k = 0; k < 400000; k++)
+            {
+                double a = 13e9 * System.Math.Pow(8.0, rng.NextDouble()), b = 13e9 * System.Math.Pow(8.0, rng.NextDouble());
+                double angle = 2.0 * System.Math.PI * rng.NextDouble(), tilt = 0.2 * (rng.NextDouble() - 0.5);
+                var r1 = new Vector3d(a, 0.0, 0.0);
+                var r2 = new Vector3d(b * System.Math.Cos(angle) * System.Math.Cos(tilt), b * System.Math.Sin(angle) * System.Math.Cos(tilt), b * System.Math.Sin(tilt));
+                double half = System.Math.PI * System.Math.Sqrt(System.Math.Pow((a + b) / 2.0, 3) / MuSun);
+                double tof = half * (0.15 + 2.2 * rng.NextDouble());
+                if (!UvLambert.SolveFast(MuSun, r1, r2, tof, true, Vector3d.forward, out Vector3d fast, out _))
+                    continue;
+                Assert.True(UvLambert.Solve(MuSun, r1, r2, tof, true, Vector3d.forward, out Vector3d v, out _), "arc " + k + " has no answer");
+                worst = System.Math.Max(worst, (fast - v).magnitude / fast.magnitude);
+            }
+            Assert.True(worst < 1e-8, "off by " + worst.ToString("E2", CultureInfo.InvariantCulture));
+        }
+
         // Random arcs of every angle and both ways round, from far faster than an escape to almost a whole turn.
         // catches: SolveFast on another conic than Solve, or without an answer where that has one.
         [Theory]

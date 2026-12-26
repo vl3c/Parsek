@@ -106,7 +106,7 @@ namespace Parsek
     internal sealed class MoonWay
     {
         /// <summary>The most a coast is flown longer or shorter, as a share of it (owner ruling 2026-12-24).</summary>
-        internal const double MaxStretch = 0.05;
+        internal const double MaxStretch = MoonBends.MaxStretch;
 
         // The lengths a coast is tried at on each side of the recorded one.
         private const int StretchSteps = 16;
@@ -127,6 +127,8 @@ namespace Parsek
         private readonly MoonTurn moon;
         private readonly LowOrbitWait lowOrbit;
         private readonly double mostExtraSeconds;
+        // The way to the last of several moons, whose station it takes as long as it has to for.
+        private readonly bool endsAtAMoon;
         private readonly List<MoonBend> bends = new List<MoonBend>();
 
         /// <summary>What one launch changes on this way.</summary>
@@ -151,7 +153,7 @@ namespace Parsek
         /// <summary>The recorded instant at which the path goes over from the planet's end to the moon's turn, or
         /// back. What was recorded where an aimed coast ends has the turn that coast brings the ship to.</summary>
         internal double TurnsAtUT
-            => lowOrbit?.LeaveUT ?? (isHome ? moon.Bends.JointUTOf(MoonLeg.Home) - LoopPathTurn.JustBeforeSeconds : moon.Bends.JointUTOf(MoonLeg.Out));
+            => lowOrbit?.LeaveUT ?? (endsAtAMoon ? bends[0].CrossingUT - LoopPathTurn.JustBeforeSeconds : isHome ? moon.Bends.JointUTOf(MoonLeg.Home) - LoopPathTurn.JustBeforeSeconds : moon.Bends.JointUTOf(MoonLeg.Out));
 
         /// <summary>The recorded instant up to which the planet's ground fits the path on the way out, or from which on it does on the
         /// way home: positive infinity for one that ends at two stations.</summary>
@@ -170,6 +172,7 @@ namespace Parsek
             this.tie = tie;
             this.moon = moon;
             this.lowOrbit = lowOrbit;
+            endsAtAMoon = isHome && moon.EndsWhenItFits;
             MoonLeg leg = isHome ? MoonLeg.Home : MoonLeg.Out;
             double shortest = double.PositiveInfinity;
             for (int i = 0; moon.Bends != null && i < moon.Bends.All.Count; i++)
@@ -195,6 +198,12 @@ namespace Parsek
                 : lowOrbit == null && way.bends.Count == 0 ? "the coast to the moon is not aimed" : null;
             return reason == null ? way : null;
         }
+
+        /// <summary>The way of a flight from moon to moon to the one it ends at (<see cref="MoonTour.EndsAt"/>).</summary>
+        internal static MoonWay ToTheLastMoon(MoonTurn moon) => new MoonWay(true, default, moon, null);
+
+        /// <summary>How the path is turned at this end of the flight. Pure.</summary>
+        internal LoopPathTurn PathTurnAt(string planetName) => endsAtAMoon ? moon.PathTurn : tie.PathTurnAt(planetName);
 
         /// <summary>
         /// The way of a launch that is at its station of the planet <paramref name="offsetSeconds"/> later than recorded,
@@ -264,10 +273,18 @@ namespace Parsek
         /// <summary>What a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded changes on this
         /// way; false when it cannot be flown. Pure.</summary>
         internal bool TryFly(double offsetSeconds, out FlownWay flown)
-            => tie.Moon != null ? TryFlyToThePath(offsetSeconds, out flown)
+            => endsAtAMoon ? TryFlyToTheLastMoon(offsetSeconds, out flown)
+                : tie.Moon != null ? TryFlyToThePath(offsetSeconds, out flown)
                 : tie.Passes != null ? TryFlyOverGround(offsetSeconds, out flown)
                 : (lowOrbit != null ? TryFlyFromLowOrbit(offsetSeconds, out flown) : TryFlyStraight(offsetSeconds, out flown))
                     && (tie.Hop == null || tie.Hop.TryFlyOn(offsetSeconds + flown.ToStationSeconds, out flown.Beside));
+
+        private bool TryFlyToTheLastMoon(double offsetSeconds, out FlownWay flown)
+        {
+            bool flies = moon.TryReachLast(offsetSeconds, out double extra);
+            flown = new FlownWay { Way = new MoonLaunch.Way(flies ? extra : 0.0, 0.0) };
+            return flies;
+        }
 
         // The planet's end after its own changes, which come before the moon on the way out and after it at home.
         private double EndOffset(double offsetSeconds, double seconds) => isHome ? offsetSeconds + seconds : offsetSeconds - seconds;
@@ -460,7 +477,7 @@ namespace Parsek
             double moved = tie.Hop == null ? 0.0 : MovedSince();
             flown = new FlownWay
             {
-                MovedSeconds = moved, Way = new MoonLaunch.Way(extraSeconds, lowOrbit != null ? 0.0 : SideTurn(offsetSeconds, extraSeconds, isHome ? 0.0 : moved)),
+                MovedSeconds = moved, Way = new MoonLaunch.Way(extraSeconds, lowOrbit != null || endsAtAMoon ? 0.0 : SideTurn(offsetSeconds, extraSeconds, isHome ? 0.0 : moved)),
             };
             return (extraSeconds == 0.0 || mostExtraSeconds > 0.0)
                 && (waitSeconds == 0.0 || (lowOrbit != null && lowOrbit.TryMake(waitSeconds, TurnInOrbit(), out flown.Wait)))
@@ -494,7 +511,7 @@ namespace Parsek
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
-            return tie + " " + (lowOrbit != null ? "low orbit=[" + lowOrbit + "]" : "no low orbit, turnsAt=" + TurnsAtUT.ToString("F2", ic))
+            return (endsAtAMoon ? "to the last moon's station" : tie.ToString()) + " " + (lowOrbit != null ? "low orbit=[" + lowOrbit + "]" : "no low orbit, turnsAt=" + TurnsAtUT.ToString("F2", ic))
                 + " stretch<=" + mostExtraSeconds.ToString("F1", ic) + "s";
         }
     }

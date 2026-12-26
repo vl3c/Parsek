@@ -97,6 +97,53 @@ namespace Parsek.Tests
             Assert.Equal(-144.0, t.TurnDegrees, 6);
         }
 
+        // catches: the slow answer asked for at every hour, a launch taken on its quick answer alone, and one hour's slow
+        // answer that turns out dearer kept before a cheaper one next to it.
+        [Theory]
+        [InlineData(false, 0.10, 1)]
+        [InlineData(true, 0.06, 5)]
+        public void TheSlowAnswer_IsAskedOnlyOfTheBestHours(bool nearestIsDear, double bestDays, int asked)
+        {
+            double Bend(double s) => 500.0 + Math.Abs(s - 0.1 * Day) / Day * 1000.0;
+            var slow = new List<double>();
+            MoonWindowTurn t = new GroundLaunch("Moho", Day, true).Settle(Whole, 0.0,
+                ut =>
+                {
+                    slow.Add(ut - Whole);
+                    return new MoonTurnAnswer
+                    {
+                        BendMetersPerSecond = Bend(ut - Whole) + (nearestIsDear && Math.Abs(ut - Whole - 0.1 * Day) < 0.03 * Day ? 400.0 : 1.0),
+                    };
+                },
+                ut => new MoonTurnAnswer { MoonWayLeftOut = true, BendMetersPerSecond = Bend(ut - Whole) });
+            Assert.Null(t.Decline);
+            Assert.Equal(bestDays * Day, t.ShiftSeconds, 3);
+            Assert.InRange(slow.Count, 1, asked);
+            Assert.Contains(slow, s => Math.Abs(s - t.ShiftSeconds) < 1.0);
+            slow.Clear();
+            new GroundLaunch("Moho", Day, true).Settle(Whole, 0.0, ut => { slow.Add(ut); return default(MoonTurnAnswer); },
+                ut => new MoonTurnAnswer { BendMetersPerSecond = Bend(ut - Whole) });
+            Assert.Empty(slow);
+        }
+
+        // Before the quick answers a build of this flight took 11 s a launch, for its 31 hours were each searched for the
+        // way in to Minmus.
+        // catches: the builder that does not hand the quick answers on.
+        [Fact]
+        public void ALaunchFromMohoToAMoon_SearchesItsWayInFromAFewHoursOnly()
+        {
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT,
+                Stop.Ground("Moho"), Stop.Station("There", "Minmus", 20e3)), false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
+            (int all, int quick) = (r.MoonTurnSolves, r.QuickMoonTurnSolves);
+            for (long k = 20; k < 24; k++)
+                Assert.Null(f.Unit.ReaimSchedule.Value.MoonLaunch.Turns.For(k).Decline);
+            quick = r.QuickMoonTurnSolves - quick;
+            Assert.Equal(4 * 31, quick);
+            Assert.InRange(r.MoonTurnSolves - all - quick, 4, 4 * 6);
+        }
+
         // catches: a climb drawn beside its ground (the launch offset and the turn of a window are one decision), copies
         // that overlap, a corner over the owner's 90 degrees, and a wait at the planet's edge.
         [Fact]

@@ -141,10 +141,11 @@ namespace Parsek
 
         /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour
         /// (<c>Reaim.TourLaunch</c>), in the frame stored elements live in: every body there takes it, so it asks how far
-        /// round a body's ground stands by <paramref name="groundAngleDeg"/> (NaN for an unknown one). Pure.</summary>
+        /// round a body's ground stands by <paramref name="groundAngleDeg"/> (NaN for an unknown one). At
+        /// <paramref name="moon"/>, when given, it is <paramref name="atTheMoon"/> instead. Pure.</summary>
         internal static LaunchSideTurn OfPiece(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
-            Func<string, double, double> groundAngleDeg)
-            => new LaunchSideTurn(turn, startUT, endUT, planet, groundAngleDeg);
+            Func<string, double, double> groundAngleDeg, string moon = null, TrajectoryMath.AxisTurn atTheMoon = default(TrajectoryMath.AxisTurn))
+            => new LaunchSideTurn(turn, startUT, endUT, planet, groundAngleDeg) { ownTurnAt = moon, wholeAtTheMoon = atTheMoon };
 
         /// <summary>No turn at all between two recorded instants of a tour: what is drawn stands on the ground, which a
         /// launch may make last longer or shorter than recorded. Pure.</summary>
@@ -153,6 +154,15 @@ namespace Parsek
 
         /// <summary>True on a turn made <see cref="OnTheGround"/>.</summary>
         internal bool Stands { get; private set; }
+
+        // On a tour's part only: the moon that is turned about an axis of its own, and that turn.
+        private string ownTurnAt;
+        private TrajectoryMath.AxisTurn wholeAtTheMoon;
+
+        /// <summary>The turn of a tour's part for what is flown near <paramref name="bodyName"/>, in the frame of
+        /// <see cref="Whole"/>. Pure.</summary>
+        internal TrajectoryMath.AxisTurn WholeOn(string bodyName)
+            => ownTurnAt != null && string.Equals(bodyName, ownTurnAt, StringComparison.Ordinal) ? wholeAtTheMoon : Whole;
 
         private LaunchSideTurn(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
             Func<string, double, double> groundAngleDeg)
@@ -187,7 +197,7 @@ namespace Parsek
             if (groundAngleDeg != null)
             {
                 double stands = groundAngleDeg(bodyName, ut);
-                turn = Whole.InFrameAt(stands);
+                turn = WholeOn(bodyName).InFrameAt(stands);
                 return !double.IsNaN(stands);
             }
             if (axis == null && !atTheMoon.HasValue)

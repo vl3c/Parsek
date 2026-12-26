@@ -197,9 +197,10 @@ namespace Parsek
             {
                 Flight = flight, Unit = unit, OwnClock = unit, StationsAsRecorded = asRecorded,
                 LaunchesFromUT = last?.LaunchesFromUT ?? 0.0, Finishing = last?.Finishing,
+                Stations = ReadStations(unit, source), FinishingStations = last?.FinishingStations,
             };
             bool moved = last != null && (!SameTiming(last.Unit, unit) || !SameStations(last.StationsAsRecorded, asRecorded));
-            bool changed = moved || (last != null && (betweenPlanets || TurnedWithStations(unit) != null));
+            bool changed = moved || (last != null && (betweenPlanets || TurnsWithStations(unit)));
             double nowUT = changed ? ReadClock(MeetsAStationInItsWindows(unit) ? unit : last.Unit, source) : double.NaN;
             GhostPlaybackLogic.LoopUnit flying = default;
             if (nowUT > 0.0)
@@ -219,8 +220,14 @@ namespace Parsek
                 // The same run is still being finished: its end, worked out again, is the one the launches are counted from.
                 if (last.Finishing == null || !underWay || Math.Abs(untilUT - last.Finishing.UntilUT) > SameLaunchSeconds)
                 {
+                    // A run that was being finished already keeps the stations it left by.
+                    if (last.Finishing == null || !(nowUT < last.Finishing.UntilUT))
+                        now.FinishingStations = last.Stations;
                     double overUT = underWay ? untilUT : nowUT;
                     now.LaunchesFromUT = FromItsNextOwnWindow(mission, unit, launchUT, overUT);
+                    // An interval the player has set runs from the launch of the run that is finished.
+                    if (underWay && flying.RelaunchSchedule?.MinSpacingSeconds > 0.0)
+                        now.LaunchesFromUT = Math.Max(now.LaunchesFromUT, launchUT + flying.RelaunchSchedule.MinSpacingSeconds);
                     now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(flying, overUT, Math.Max(overUT, now.LaunchesFromUT));
                 }
                 if (!SuppressLogging)
@@ -233,7 +240,7 @@ namespace Parsek
             else if (changed && !(nowUT > 0.0) && !SuppressLogging)
                 ParsekLog.InfoRateLimited("Mission", "station-loop-no-clock|" + mission.Id,
                     $"MissionLoopUnit: mission='{mission.Name}' changes its clock at once: the time cannot be read", 60.0);
-            now.Finishing = MarkStations(now.Finishing, mission, source);
+            now.Finishing = MarkStations(now.Finishing, mission, source, now.FinishingStations);
             StationLaunchCommitment.KeepRun(mission.Id, now);
             if (!(now.LaunchesFromUT > 0.0))
                 return false;
@@ -294,22 +301,59 @@ namespace Parsek
         // so one that was pushed since would carry a ship along that is on its way already.
         private static bool SameTurnAt(in GhostPlaybackLogic.LoopUnit flying, in GhostPlaybackLogic.LoopUnit unit, double nowUT)
         {
+            if (!TurnsWithStations(flying) || !TurnsWithStations(unit) || !TryGetRunUnderWay(flying, nowUT, out double launchUT, out _))
+                return true;
+            double offsetSeconds = launchUT - flying.SpanStartUT;
             TurnedStationsLaunch flew = TurnedWithStations(flying), flies = TurnedWithStations(unit);
-            return flew == null || flies == null || !TryGetRunUnderWay(flying, nowUT, out double launchUT, out _)
-                || TurnedStationsLaunch.TurnAlike(flew, flies, launchUT - flying.SpanStartUT, SameTurnRadians);
+            return flew != null && flies != null ? TurnedStationsLaunch.TurnAlike(flew, flies, offsetSeconds, SameTurnRadians)
+                : flew == null && flies == null && MoonTurn.TurnAlike(MoonOf(flying), MoonOf(unit), offsetSeconds, SameTurnRadians);
         }
 
+        // Further than this from its place a station is not one the ship moves across to in its last minutes (metres).
+        private const double StationLeftItsPlaceMeters = 1000.0;
+
         // The run being finished is drawn by its stations as they are now, not as they were at its launch: one
-        // that was moved since is no place to dock at.
+        // that was moved since is no place to dock at, and the ship flies on to the recorded one.
         private static GhostPlaybackLogic.EarlierLoopRun MarkStations(
-            GhostPlaybackLogic.EarlierLoopRun run, Mission mission, IStationGeometrySource source)
+            GhostPlaybackLogic.EarlierLoopRun run, Mission mission, IStationGeometrySource source,
+            Dictionary<uint, StationLiveOrbit> timedBy)
         {
             if (run?.Unit.StationApproach == null)
                 return run;
             LoopStationApproachPlan marked = LoopStationApproachPlan.Marked(run.Unit.StationApproach,
-                plan => StationLockMemo.IsReadAsRecorded(mission.Id, plan.StationPid, plan.StationGuid, source));
+                plan => StationLockMemo.IsReadAsRecorded(mission.Id, plan.StationPid, plan.StationGuid, source)
+                    || (source != null && timedBy != null && timedBy.TryGetValue(plan.StationPid, out StationLiveOrbit was)
+                        && HasLeftItsPlace(was, source.ReadStationOrbit(plan.StationPid, plan.StationGuid), run.UntilUT)));
             return ReferenceEquals(marked, run.Unit.StationApproach) ? run
                 : new GhostPlaybackLogic.EarlierLoopRun(run.Unit.WithStationApproach(marked), run.UntilUT, run.LaunchesFromUT);
+        }
+
+        // Null for launches at which the stations are back at their recorded places: such a run finishes by those.
+        private static Dictionary<uint, StationLiveOrbit> ReadStations(in GhostPlaybackLogic.LoopUnit unit, IStationGeometrySource source)
+        {
+            Dictionary<uint, StationLiveOrbit> stations = null;
+            if (!TurnsWithStations(unit) && !MeetsAStationInItsWindows(unit))
+                return null;
+            for (LoopStationApproachPlan plan = source == null ? null : unit.StationApproach; plan != null; plan = plan.Next)
+                (stations = stations ?? new Dictionary<uint, StationLiveOrbit>())[plan.StationPid] = source.ReadStationOrbit(plan.StationPid, plan.StationGuid);
+            return stations;
+        }
+
+        /// <summary>Whether a station read twice is somewhere else at <paramref name="atUT"/> by the second reading. Pure.</summary>
+        internal static bool HasLeftItsPlace(in StationLiveOrbit was, in StationLiveOrbit now, double atUT)
+            => was.Found && !was.OnSurface && now.Found
+                && (now.OnSurface || now.Elements.bodyName != was.Elements.bodyName
+                    || (TryPlaceAt(was, atUT, out Vector3d before) && TryPlaceAt(now, atUT, out Vector3d after)
+                        && (after - before).magnitude > StationLeftItsPlaceMeters));
+
+        private static bool TryPlaceAt(in StationLiveOrbit station, double ut, out Vector3d position)
+        {
+            position = default;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    station.Elements, station.BodyGravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
+                return false;
+            orbit.GetStateAtUT(ut, out position, out _);
+            return true;
         }
 
         // The builder's one question to the ghost clock about a run in the air.
@@ -395,13 +439,19 @@ namespace Parsek
 
         // Both launch when their stations are back at their recorded places, or both turn the path with them.
         private static bool SameTiming(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
-            => IsTimedByItsStations(a) == IsTimedByItsStations(b) && (TurnedWithStations(a) != null) == (TurnedWithStations(b) != null);
+            => IsTimedByItsStations(a) == IsTimedByItsStations(b) && TurnsWithStations(a) == TurnsWithStations(b);
 
         private static TurnedStationsLaunch TurnedWithStations(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.LadderGrid as TurnedStationsLaunch;
 
-        private static bool TurnsToMoon(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.RelaunchSchedule?.LadderGrid is MoonTurn || (unit.RelaunchSchedule?.LadderGrid as LowOrbitMeeting)?.Moon != null;
+        // Whether the path of its launches, or the part of it at a moon, goes with the stations it meets.
+        private static bool TurnsWithStations(in GhostPlaybackLogic.LoopUnit unit)
+            => TurnedWithStations(unit) != null || MoonOf(unit)?.MeetsStations == true;
+
+        private static MoonTurn MoonOf(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.RelaunchSchedule?.LadderGrid as MoonTurn ?? (unit.RelaunchSchedule?.LadderGrid as LowOrbitMeeting)?.Moon;
+
+        private static bool TurnsToMoon(in GhostPlaybackLogic.LoopUnit unit) => MoonOf(unit) != null;
 
         private static bool IsClock(in GhostPlaybackLogic.LoopUnit unit, double cadenceSeconds, double anchorUT)
             => Math.Abs(unit.CadenceSeconds - cadenceSeconds) <= SameClockSeconds
