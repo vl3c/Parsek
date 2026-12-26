@@ -61,7 +61,7 @@ Not released yet.
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
-  way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
+  way in is turned to its landing place, with a bend, at times a jump. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **A looped ship no longer stands still while its engine burns at another planet** on flights to
