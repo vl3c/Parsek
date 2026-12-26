@@ -639,6 +639,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectSpawnBelowZero`. No RP.
                                         # Consumer: TSS-4-lander-below-zero-altitude-ground.
                                         "spawn-below-zero",
+                                        # landed-piece-no-sample: ONE committed
+                                        # single-recording tree, "Dropped Stage",
+                                        # Landed 310 m from the pad from 60 to
+                                        # 120 s after the save's clock, with no
+                                        # ground sample. `--filter
+                                        # InjectLandedPieceNoSample`. No RP.
+                                        # Consumer: TSS-5-dropped-piece-keeps-its-height.
+                                        "landed-piece-no-sample",
                                         # resumed-spawn-dock: ONE committed
                                         # single-recording tree of the host's own
                                         # DKN Tug (dkn-drift-dock-lko) from 10.8

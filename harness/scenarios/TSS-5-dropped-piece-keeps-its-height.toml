@@ -1,0 +1,113 @@
+# =============================================================================
+# TSS-5: A DROPPED PIECE WITH NO GROUND SAMPLE COMES BACK AT ITS RECORDED HEIGHT.
+#
+# WHAT IT PROVES (todo LANDED-SPAWN-HANGS-IN-THE-AIR, second half of the fix). The landed floor
+# of the end spawn is the ground clearance of the recording's last ground sample. A piece that
+# left physics range within a second or so of touching down has no such sample, and the 2 m
+# floor lifted it: lane KSS-1's dropped stage by 1.4 m (2026-12-26_1748). Its end position over
+# the ground height stored with it now answers (VesselSpawner.ResolveRecordedRestClearance).
+# KSS-1 can show it only when a stage survives its fall, so this lane carries the piece itself.
+#
+# HOST: `gloops-airshow` (TSS-4's, save UT 21.16) plus the preset `landed-piece-no-sample`
+# (SyntheticRecordingTests.LandedPieceRecording): one committed recording, "Dropped Stage", with
+# the spot (310 m from the pad), height (63.9075 m) and ground height at its end (63.3225 m) of
+# KSS-1's stage, so the ground there is known: the end spawn of that run read 63.3 m.
+#   FIXED:  `LANDED spawn #N (Dropped Stage) keeps its recorded height: alt=63.91
+#           pqsTerrain=63.32 recordedClearance=0.59m`;
+#   BEFORE: `Clamped altitude for LANDED spawn #N (Dropped Stage): 63.9 -> 65.3 (...)`.
+# LandedPiece_KeepsItsHeightAndPrintsTheLanesLine matches this spec's own patterns against the
+# line the product writes in both cases.
+#
+# THE FLIGHT: boot into the Tracking Station, warp past the end at UT 141, save, quit.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) TSS-4's host and shape, no flight to fly; not
+# added to TSS-4, whose count is pinned exact; (2) explicit-UT wait; (3) no dwell; (4)(5) no
+# burns or coasts; (6) every verb refuses at once; (7) count exact; (8) operator until flown;
+# (9) owed.
+#
+# STATUS: AUTHORED 2026-12-26, first flight owed.
+# =============================================================================
+schema = 1
+id = "TSS-5-dropped-piece-keeps-its-height"
+tier = "operator"
+description = "TSS-5 (todo LANDED-SPAWN-HANGS-IN-THE-AIR): a dropped stage that landed 310 m from the pad and left physics range before any ground sample was taken is spawned at its recording's end from the Tracking Station. It must stand at its recorded height, 0.59 m over the ground; before the fix it was raised to 2 m."
+instanceProfile = "stock-minimal"
+tags = ["TSS-5", "spawn", "end-spawn", "tracking-station", "ts-handoff", "kerbin", "terrain",
+        "injected-recordings", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "landed-piece-no-sample"
+craft              = []
+# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },               expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tss5-ts-${c0.count}-${c0.rec0spawned}" },       expect = "OK" },
+  # Past the end at UT 141.
+  { cmd = "WarpToUT",    args = { ut = "400" },                                            expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tss5-spawned-${c1.count}-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "SaveGame",    args = { name = "persistent" },                                   expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["spawn-at-end-pid-dedup"]
+D14 = ["kerbin", "warp-rails", "scene-ts", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Landed = { min = 1, max = 1 } }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "Dropped Stage" = 1, "mk1-capsule" = 1 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "MISSIONMARK label=tss5-ts-1-false ",
+  "LANDED spawn #[-0-9]+ \\(Dropped Stage\\) keeps its recorded height: alt=63\\.91 pqsTerrain=63\\.3[0-9] recordedClearance=0\\.59m",
+  "\\[Spawner\\] Vessel spawn for #[0-9]+ \\(Dropped Stage\\) pid=[1-9][0-9]* sit=LANDED lat=-0\\.08695[0-9]* lon=-74\\.52814[0-9]* alt=63\\.9",
+  "Tracking-station handoff spawned #[0-9]+ \"Dropped Stage\" pid=[1-9][0-9]* [\\s\\S]*?warptout complete reachedUT=[0-9.]+ ut=400 ",
+  "MISSIONMARK label=tss5-spawned-1-true-[1-9][0-9]* ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Clamped altitude for LANDED spawn #[-0-9]+ \\(Dropped Stage\\): ",
+  "Spawn-death detected",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Vessel spawn failed",
+  "Spawning vessel: \"Dropped Stage\"[\\s\\S]*Spawning vessel: \"Dropped Stage\"",
+  "warptout refused",
+]
+
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
