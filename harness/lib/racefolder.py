@@ -320,7 +320,7 @@ _MODULE = _allowed(
     "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
     "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
-    "Enabled",
+    "Enabled flapTarget leadingEdgeExtended positionOnVesselSet wingIsPointingLeft",
     XSECTION=_allowed("h r"),
     PARACHUTE=_allowed(
         "parachuteName baseParachuteName capName preDeploymentAnimation deploymentAnimation "

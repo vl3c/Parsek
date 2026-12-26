@@ -2,7 +2,8 @@
 
 On 2026-12-26 six reviewers read the whole mode from the players' side and the owner commented on their
 report. His rulings are in design section 0 (2026-12-26). This plan holds one task for each ruling that needs
-building, in the order to build them. Nothing here is started: the owner sees this list first.
+building, in the order to build them. He saw the list and let R7-01 to R7-05 start the same evening ("yes, i don't have
+anyone to test with yet"); R7-06 waits for a sketch of the two tabs that he has seen.
 
 The order: first what lets two friends get in and play fairly (R7-01 to R7-05), then what they look at
 (R7-06 to R7-10), then the lock on the save, then the one large piece (R7-12). The points come early because a
