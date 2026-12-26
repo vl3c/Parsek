@@ -36,12 +36,16 @@ namespace Parsek.Tests
             Assert.Equal(ExpectedGameActionTypeCount, Enum.GetValues(typeof(GameActionType)).Length);
         }
 
-        [Fact]
-        public void DeterministicLedgerFuzzer_PrePassMutationMatchesSecondSortDecision()
+        [Theory]
+        [InlineData(0x5EED)]
+        [InlineData(0x5EEE)]
+        [InlineData(0x5EEF)]
+        [InlineData(0x5EF0)]
+        public void DeterministicLedgerFuzzer_PrePassMutationMatchesSecondSortDecision(int seed)
         {
-            var rng = new Random(0x5EED);
+            var rng = new Random(seed);
             var seenTypes = new HashSet<GameActionType>();
-            for (int iteration = 0; iteration < 10000; iteration++)
+            for (int iteration = 0; iteration < 2500; iteration++)
             {
                 var actions = BuildActions(iteration, rng);
                 foreach (var action in actions)

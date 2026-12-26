@@ -25,11 +25,23 @@ namespace Parsek
         /// <summary>What of each member the launches draw, where that is less than the mission shows of it; null
         /// otherwise.</summary>
         public Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> MemberWindows;
+        /// <summary>The ships that part from this flight's and go their own way round the Sun, each on a unit of its own; null
+        /// for none. The unit of the first ship then holds no recording of theirs and ends with its own last.</summary>
+        public List<PartedShip> Parted;
+        public double SpanEndUT = double.NaN;
         /// <summary>The launches round one planet, one by one; null for an even cadence.</summary>
         public MissionRelaunchSchedule RelaunchSchedule;
         public bool ScheduleRejectedForOverlap;
         /// <summary>The live reading of the dock the run flies on to from its destination.</summary>
         public StationLockResult LaterDockLock;
+        /// <summary>The same of every dock in orbit of a flight past other planets, in order; null when it meets no station.</summary>
+        public List<StationLockResult> TourDocks;
+        /// <summary>Of those round the Sun when the ship is drawn beside each from (<see cref="Reaim.TourPlan.BesideFromUT"/>), NaN for
+        /// the others.</summary>
+        public List<double> TourDocksBesideFromUT;
+        /// <summary>The same for every dock after that one the launches are timed to, in order
+        /// (<see cref="StationLadderInput.FurtherLegs"/>); null for none.</summary>
+        public IReadOnlyList<StationLockResult> FurtherDockLocks;
 
         /// <summary>The path aimed anew for every window between planets, and those windows.</summary>
         public ReaimMissionPlan? Reaim;
@@ -38,6 +50,10 @@ namespace Parsek
         public int TransferMemberIndex = -1;
         /// <summary>Set only when the descent waits for the landing place.</summary>
         public string TransferMemberRecordingId;
+
+        /// <summary>A start on the ground of a planet launches on whole days of it although it could leave at
+        /// the hour that suits it: that way it flies more of the windows.</summary>
+        public bool KeepsWholeDays;
 
         /// <summary>The time left out of every run.</summary>
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> LoiterCuts;
@@ -49,6 +65,15 @@ namespace Parsek
         public EarlyLaunch LaunchHold = EarlyLaunch.None;
         public DescentWait Descent = DescentWait.None;
         public ReserveClock Unreserved = ReserveClock.None;
+
+        internal sealed class PartedShip
+        {
+            public int[] MemberIndices;
+            public Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> MemberWindows;
+            /// <summary>From where it parts to the end of its last recording.</summary>
+            public double SpanStartUT, SpanEndUT;
+            public MissionRelaunchSchedule RelaunchSchedule;
+        }
 
         /// <summary>Each launch leaves early enough that the ground is where it was, and waits the
         /// difference out before the edge of the launch planet's space

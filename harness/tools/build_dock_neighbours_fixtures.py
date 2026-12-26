@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the four committed `dkn-*` fixtures BY CONSTRUCTION (the DKN-1 to DKN-6 hosts).
+"""Build the four committed `dkn-*` fixtures BY CONSTRUCTION (the DKN-1 to DKN-7 hosts).
 
 WHY THESE FIXTURES EXIST. The 2026-12-22 project review found three docking bugs no
 committed lane can reach: a claw grab of a ship that outranks the claw's own (the Klaw

@@ -1,5 +1,11 @@
 schema = 1
 id = "V33T-jool-laythe-continuation-ts-arrival"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN `2026-12-26_0040`
+# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. The launch enters
+# Laythe's sphere 24,835,133.3 s after it; the jump is 140 s after that, as before. Every stop
+# stands at the same moment of the flight as before. UTs, run ids and readings named below are the
+# even clock's and are history.
 # =====================================================================================
 # AUTHORED 2026-11-14; LIVE-PROVEN 2026-11-14 on its first flight (`2026-11-14_1534`). The missing Tracking Station half of V33M (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11 item 4), on the committed `jool-laythe-recorded`.
@@ -9,8 +15,7 @@ id = "V33T-jool-laythe-continuation-ts-arrival"
 # the Space Center.
 #
 # THE JUMP: 140 s past the replayed Laythe SOI entry of the launch `StartLoopPlayback` warps to. Since 2026-12-24
-# the ship does not wait at Jool's edge: it arrives when Laythe has come round (48,727 s later than the window on
-# this launch) and enters Laythe's sphere 24,759,031.3 s after the launch, worked out by `ReplayLaneModel` over this
+# the ship does not wait at Jool's edge: it arrives when Laythe has come round and enters Laythe's sphere 24,835,133.3 s after the launch, worked out by `ReplayLaneModel` over this
 # fixture. Laythe holds the ship for 2,449 s to its recorded end.
 #
 # WHAT THE LOG MUST SHOW: V33M's build lines and batch, plus V31T's TS route and
@@ -19,7 +24,7 @@ id = "V33T-jool-laythe-continuation-ts-arrival"
 # ABSORBED V33M-jool-laythe-continuation-player-loop 2026-12-22 (lane review): its steps are this lane's first steps and its
 # gates were the same list, token for token.
 tier = "operator"
-description = "The Tracking Station half of the Kerbin->Jool->Laythe loop (the `jool-laythe-recorded` tree V33M reads): after a jump past the replayed Laythe SOI entry, the TS ghost icon sits on Laythe with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-26_0040` (see the top of this file). The Tracking Station half of the Kerbin->Jool->Laythe loop (the `jool-laythe-recorded` tree V33M reads): after a jump past the replayed Laythe SOI entry, the TS ghost icon sits on Laythe with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
 instanceProfile = "stock-minimal"
 tags = ["V33", "tracking-station", "loop-arrival", "reaim", "arrival-hold", "lone-moon-hold", "jool", "laythe", "moon", "map-render", "ingame-batch", "flown"]
 
@@ -40,7 +45,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "6ec68e87b782476f970a71df8c8b4685", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s0", expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "${s0.relaunchUt+24759171}" },                       expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "${s0.relaunchUt+24835275}" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },

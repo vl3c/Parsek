@@ -16,7 +16,9 @@ tier = "operator"
 # safely): ... the ghost ends at EndUT without a spawn`. The recording's stored orbit segment says
 # sma 699,745.8 / ecc 0.0104 (periapsis 92.5 km, apoapsis 107 km), and the jump branch, whose spawn
 # is 693 s past the tail and so skips the tail seed (`rotation-drift-out-of-bounds ... limit=30.00s`),
-# spawned from that segment and was safe (`source=stored-segment`, `decision=SpawnNow`). The tail
+# spawned from that segment and was safe (`source=stored-segment`, `decision=SpawnNow`). (Since
+# 2026-12-26 there is no 30 s limit; the stored segment is still taken where the tail flies it
+# within 50 m, todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN.) The tail
 # seed (`OrbitReseed.FromLatLonAltAndRecordedVelocity`) read |vel| 2,066 m/s at 92.95 km where the
 # orbit's inertial speed is about 2,240 m/s, so it looks like a rotating-frame (surface-relative)
 # velocity taken as inertial: the tail point lies below Kerbin's inverse-rotation altitude. Effect

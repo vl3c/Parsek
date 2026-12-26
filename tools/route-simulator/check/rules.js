@@ -6,12 +6,14 @@ const fs = require("fs"),
 const SRC = path.join(__dirname, "..", "src"),
   read = (f) => fs.readFileSync(path.join(SRC, f), "utf8"),
   data = (name, f) => `const ${name} = ${read(f).trim()};\n`;
+// examples.js has a name of its own for a place that numbers.js has too, and the page keeps the two apart as well.
+const words = `const { nf, some, dur, km } = (() => {\n${read("numbers.js")}\nreturn { nf, some, dur, km };\n})();\n`;
 module.exports = (...files) =>
   vm.runInThisContext(
     [
       data("BODIES", "bodies.json"),
-      ...["bodies.js", ...(files.length ? files : ["model.js", "route.js", "today.js", "methods.js", "examples.js"])].map((f) =>
-        f == "route.js" ? data("TOURS", "tours.json") + read(f) : read(f),
+      ...["bodies.js", ...(files.length ? files : ["model.js", "route.js", "today.js", "methods.js", "examples.js", "game.js", "pace.js"])].map((f) =>
+        f == "route.js" ? data("TOURS", "tours.json") + read(f) : f == "game.js" ? data("PLAYED", "game.json") + words + read(f) : read(f),
       ),
     ].join(""),
   );

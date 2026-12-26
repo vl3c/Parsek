@@ -203,20 +203,25 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # only), modded-planets (modded-compat plus Outer Planets Mod, operator lane OPM-1
 # only), modded-sites (stock-minimal plus the launch-site mods, operator lanes KKS-1 /
 # KSW-1 only), modded-planes, modded-rockets and modded-bluedog (modded-restock plus the
-# part packs, operator lanes PP-30 to PP-35 only), modded-discovery (stock-minimal plus
-# ResearchBodies, operator lane RBD-1 only), modded-procedural (modded-restock plus the
-# procedural part mods, operator lanes PP-49 / PP-50 only), modded-b9aero (B9 Aerospace, SXT
-# Continued and Ven's Stock Revamp, operator lanes PP-58 to PP-61 only), modded-stations
-# (modded-restock plus the station, shuttle and surface part packs, operator lanes PP-62 to
-# PP-65 only) and stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only)
-# are last.
+# part packs, operator lanes PP-30 to PP-35 and, with Firefly, PP-73 to PP-76 only),
+# modded-discovery (stock-minimal plus ResearchBodies, operator lane RBD-1 only), modded-procedural (modded-restock plus the
+# procedural part mods, operator lanes PP-49 / PP-50 only), modded-nertea (modded-compat plus
+# Nertea's engine and tank packs, operator lanes PP-53 to PP-56 only), modded-b9aero (B9
+# Aerospace, SXT Continued and Ven's Stock Revamp, operator lanes PP-58 to PP-61 only),
+# modded-stations (modded-restock plus the station, shuttle and surface part packs, operator
+# lanes PP-62 to PP-65 only), modded-usi (modded-restock plus the USI packs and Kerbal Foundries,
+# operator lanes PP-66 to PP-69 and PP-77 only), stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to
+# NCF-3 only) and modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
+# OPM-10 to OPM-13 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
                                            "modded-sites", "modded-planes", "modded-rockets",
                                            "modded-bluedog", "modded-discovery",
-                                           "modded-procedural", "modded-b9aero", "modded-stations",
-                                           "stock-nofixes")
+                                           "modded-procedural", "modded-nertea",
+                                           "modded-b9aero", "modded-stations", "modded-usi",
+                                           "stock-nofixes",
+                                           "modded-minor-planets")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

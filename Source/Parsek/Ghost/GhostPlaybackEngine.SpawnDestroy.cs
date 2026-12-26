@@ -130,7 +130,11 @@ namespace Parsek
             // early-returns on null anyway, the null check here just
             // avoids the MeshFilter scan.
             if (state.reentryFxInfo != null)
+            {
                 GhostVisualBuilder.RebuildReentryMeshes(state.ghost, state.reentryFxInfo);
+                state.reentryFxInfo.fireRestarts++;
+                state.reentryFxInfo.fireflyStrength = 0f;
+            }
 
             // Step 5b: re-apply spawn-time module baselines that ResetForLoopCycle
             // cannot touch because they are Unity-touching: heat parts back to

@@ -55,8 +55,10 @@ namespace Parsek
             string recordingId = traj.RecordingId;
             // Defend against future trajectory/flag pairing drift.
             if (string.IsNullOrWhiteSpace(recordingId)
-                || !string.Equals(recordingId, flags.recordingId, StringComparison.Ordinal)
-                || string.Equals(recordingId, originRecordingId, StringComparison.Ordinal)
+                || !string.Equals(recordingId, flags.recordingId, StringComparison.Ordinal))
+                return false;
+            recordingId = ShipRowId.Recorded(recordingId);
+            if (string.Equals(recordingId, originRecordingId, StringComparison.Ordinal)
                 || string.Equals(recordingId, marker.ActiveReFlyRecordingId, StringComparison.Ordinal))
             {
                 return false;
@@ -197,21 +199,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// #688 follow-up: chain-segment dead-on-arrival spawn-suppression predicate. A chain
-        /// successor whose section is already past its effective end at first-spawn time, and
-        /// which is not held by the policy, should never build its mesh (it would flash for a
-        /// few frames then be torn down by the stale-past-end cleanup). True => suppress the
-        /// first spawn. Pure; the <paramref name="ghostHeld"/> bool is resolved from the
-        /// IsGhostHeld delegate at the call site (no delegate-as-parameter). The original
-        /// condition was `(currentUT > endUT || currentUT > chainEndUT) && (IsGhostHeld == null
-        /// || !IsGhostHeld(i))`; with ghostHeld = `IsGhostHeld != null &amp;&amp; IsGhostHeld(i)`,
-        /// `!ghostHeld` is the exact De Morgan equivalent of the held-not clause.
+        /// #688 follow-up: the dead-on-arrival rule of a first spawn. A recording whose end is already
+        /// past, and which the policy does not hold, never builds its mesh: it would flash for a few
+        /// frames and then be torn down by the stale-past-end cleanup. Judged by the row's own end
+        /// alone: no chain ends before one of its recordings, and a looped ship drawn past the end of
+        /// its recording (LoopTails) is there after its chain's end. True suppresses the spawn. Pure;
+        /// <paramref name="ghostHeld"/> is the IsGhostHeld delegate's answer.
         /// </summary>
-        internal static bool IsSpawnSuppressedDeadOnArrival(
-            double currentUT, double endUT, double chainEndUT, bool ghostHeld)
+        internal static bool IsSpawnSuppressedDeadOnArrival(double currentUT, double endUT, bool ghostHeld)
         {
-            bool deadOnArrivalPastEnd = currentUT > endUT || currentUT > chainEndUT;
-            return deadOnArrivalPastEnd && !ghostHeld;
+            return currentUT > endUT && !ghostHeld;
         }
 
         /// <summary>
@@ -247,7 +244,7 @@ namespace Parsek
             // entry to UpdatePlayback's per-trajectory iteration; the
             // surface area below uses it directly.
             bool ghostHeld = IsGhostHeld != null && IsGhostHeld(i);
-            if (IsSpawnSuppressedDeadOnArrival(ctx.currentUT, traj.EndUT, f.chainEndUT, ghostHeld))
+            if (IsSpawnSuppressedDeadOnArrival(ctx.currentUT, traj.EndUT, ghostHeld))
             {
                 CountFrameSkip(GhostPlaybackSkipReason.SpawnSuppressedDeadOnArrival);
                 ParsekLog.VerboseRateLimited(
@@ -297,6 +294,11 @@ namespace Parsek
             return FirstSpawnOutcome.Proceed;
         }
 
+        // The transform read stays out of RenderInRangeGhost, which headless tests run.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void EmitPlaybackTraceFrame(int i, IPlaybackTrajectory traj, double currentUT, GameObject ghost)
+            => PlaybackTrace.MaybeEmitFrame(traj, i, currentUT, ghost.transform.position);
+
         /// <summary>
         /// Handles in-range ghost rendering: spawn if needed, position, apply visual events.
         /// Returns true if the ghost was processed (caller should continue to next iteration).
@@ -308,6 +310,14 @@ namespace Parsek
         {
             if (allowEarlyDestroyedDebrisCompletion && earlyDestroyedDebrisCompleted.Contains(i))
                 return true;
+
+            // Past its last sample at a seam the ghost is drawn at that sample and moved on from it.
+            double carrySeconds = 0;
+            if (IsCarriedAcrossSeam(i, traj, f, ctx.currentUT, state, out double seamBaseUT))
+            {
+                carrySeconds = ctx.currentUT - seamBaseUT;
+                ctx.currentUT = seamBaseUT;
+            }
 
             double initialCoveragePlaybackUT = ResolveVisiblePlaybackUT(traj, state, ctx.currentUT);
             if (TryHandleParentAnchoredDebrisCoverageRetired(
@@ -405,8 +415,13 @@ namespace Parsek
             // section can't leak into the current frame's pipeline. The
             // relative positioner sets it back to true if the recorded anchor
             // is unresolvable.
+            double motionBaselineSeconds = 0;
+            Vector3d beforeSeam = carrySeconds > 0
+                ? ReadPositionBeforeSeam(i, traj, state, seamBaseUT, out motionBaselineSeconds) : Vector3d.zero;
             state.anchorRetiredThisFrame = false;
             PositionInRangeGhost(i, traj, state, visiblePlaybackUT, suppressVisualFx, out bool usedBodyFixedPrimary);
+            if (carrySeconds > 0 && !state.anchorRetiredThisFrame)
+                CarryGhostAcrossSeam(i, traj, f, state, beforeSeam, motionBaselineSeconds, carrySeconds);
 
             // Bug #613 (PR #594 P1): when the relative positioner retired the
             // ghost (anchor unresolvable post-rewind), call ApplyFrameVisuals
@@ -447,8 +462,7 @@ namespace Parsek
             // a fresh cursor.
             if (!retired)
             {
-                PlaybackTrace.MaybeEmitFrame(
-                    traj, i, ctx.currentUT, state.ghost.transform.position);
+                EmitPlaybackTraceFrame(i, traj, ctx.currentUT, state.ghost);
             }
 
             // Run early-destroyed-debris completion for its side effects (event
@@ -653,6 +667,8 @@ namespace Parsek
             // function of the RECORDED event UT, so this call is idempotent within a frame and
             // correct after a scrub, a warp change or a prefix catch-up with no extra state.
             GhostPlaybackLogic.UpdateActiveDeployables(state, ut);
+            GhostPlaybackLogic.UpdateKspWheels(
+                state, ut, Reaim.ReaimedTrajectory.DrawnSourceAt(traj, ut)?.TrackSections);
 
             // S3: gimbal / control-surface / sun-tracking synthesis, driven off the ghost's own
             // APPLIED world rotation. Placed here, after ApplyPartEvents, for the same reason

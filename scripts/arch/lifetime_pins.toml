@@ -7,7 +7,7 @@
 # `bound`; a swap inside the bound passes, and slack after a fall is not enforced until
 # a re-pin, so re-pin in the PR that lowers a count and raise one only for a change
 # the PR explains.
-# Pinned from Parsek.dll 2026-12-24
+# Pinned from Parsek.dll 2026-12-25
 
 [untagged]
 keys = [
@@ -78,6 +78,7 @@ keys = [
     "Parsek.GhostMapPresence::ghostLastAppliedOrbitElements",
     "Parsek.GhostMapPresence::ghostNamesAppliedVersion",
     "Parsek.GhostMapPresence::ghostNoBoundsSuppressLastFrame",
+    "Parsek.GhostMapPresence::ghostOrbitAimedClock",
     "Parsek.GhostMapPresence::ghostOrbitBounds",
     "Parsek.GhostMapPresence::ghostOrbitEpochShift",
     "Parsek.GhostMapPresence::ghostOrbitLoopShiftedPids",

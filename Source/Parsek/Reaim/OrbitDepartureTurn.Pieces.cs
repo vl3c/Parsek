@@ -28,12 +28,12 @@ namespace Parsek.Reaim
             Func<string, bool> turnedAtTarget)
         {
             var candidates = new HashSet<Recording>();
-            string planet = i.LaunchBody, moon = i.LaunchMoon, outer = i.LaunchOuterMoon;
+            string planet = i.LaunchBody, moon = i.LaunchMoon ?? i.FirstLeg?.Moon, outer = i.LaunchOuterMoon;
             double from = i.SpanStartUT;
             foreach (IReadOnlyList<Recording> list in new[] { i.Members, i.LoopRiders })
                 for (int k = 0; list != null && k < list.Count; k++)
                     if (list[k] != null && !ReferenceEquals(list[k], i.TransferMember)
-                        && (HoldsLaunchConic(list[k], planet, from)
+                        && (HoldsLaunchConic(list[k], planet, from) || i.DockedStayRecordings?.Contains(list[k].RecordingId) == true
                             || (!string.IsNullOrEmpty(moon) && HoldsLaunchConic(list[k], moon, from))
                             || (!string.IsNullOrEmpty(outer) && HoldsLaunchConic(list[k], outer, from)))
                         && !hasOwnWindow(list[k]))

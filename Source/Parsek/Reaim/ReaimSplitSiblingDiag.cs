@@ -228,7 +228,7 @@ namespace Parsek.Reaim
             var union = new List<OrbitSegment>();
             for (int i = 0; i < group.Count; i++)
                 union.AddRange(group[i].Segments);
-            union.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            union.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             ReaimMissionPlan unionPlan = ReaimClassifier.Classify(union, bodyInfo);
             if (!unionPlan.Supported)
                 return null;

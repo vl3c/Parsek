@@ -18,6 +18,14 @@ class RouteSimulatorTests(unittest.TestCase):
         page = (TOOL / "index.html").read_text(encoding="utf-8")
         self.assertEqual([], re.findall(r"""(?:src|href)\s*=\s*["']?https?:|url\(\s*["']?https?:|@import|fetch\(""", page))
 
+    @unittest.skipUnless(shutil.which("node"), "node is not on the PATH")
+    def test_the_page_has_one_script_that_runs(self):
+        # The parts are joined into one script: a name used in two of them leaves the whole page empty.
+        scripts = re.findall(r"<script[^>]*>(.*?)</script>", (TOOL / "index.html").read_text(encoding="utf-8"), re.S)
+        self.assertEqual(1, len(scripts))
+        run = subprocess.run(["node", "--check", "-"], input=scripts[0], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(0, run.returncode, run.stderr[-300:])
+
     # Each check ends with exit code 1 and names what is wrong. A longer run of the last two: 300 routes instead of 60.
     @unittest.skipUnless(shutil.which("node"), "node is not on the PATH")
     def test_the_timing_rules_hold(self):
@@ -25,6 +33,7 @@ class RouteSimulatorTests(unittest.TestCase):
             ["examples.js"],
             ["ground.js"],
             ["flown-lanes.js"],
+            ["game.js"],
             ["pairs.js", "--check", "7"],
             ["random-routes.js", "60", "stock", "1"],
             ["random-routes.js", "60", "opm", "1"],

@@ -65,7 +65,8 @@ namespace Parsek.Logistics
         /// A surface stop, a route that is not a loop route, a missing reading and a matched
         /// reading are never held. With the destination in place, the station the route flies on to
         /// from there (<see cref="StationLoopCancel.TryGetRouteBackingNextReading"/>) holds it the
-        /// same way.
+        /// same way, and so do every one after that and the one it goes up to first on its way to another planet
+        /// (<see cref="StationLoopCancel.TryGetRouteBackingFirstReading"/>).
         /// </summary>
         internal static bool TryGetBlock(Route route, out int stopIndex, out StationLoopReading reading)
         {
@@ -91,12 +92,23 @@ namespace Parsek.Logistics
                 if (stopIndex >= 0)
                     return true;
             }
-            if (!StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out StationLoopReading next)
-                || !next.NotMatched)
-                return false;
-            reading = next;
-            stopIndex = FindHeldStop(route, reading.StationPid, reading.StationGuid);
-            return stopIndex >= 0;
+            if (StationLoopCancel.TryGetRouteBackingFirstReading(backingMissionId, out StationLoopReading first) && first.NotMatched)
+            {
+                reading = first;
+                stopIndex = FindHeldStop(route, reading.StationPid, reading.StationGuid);
+                if (stopIndex >= 0)
+                    return true;
+            }
+            for (int n = 0; StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out StationLoopReading next, n); n++)
+            {
+                if (!next.NotMatched)
+                    continue;
+                reading = next;
+                stopIndex = FindHeldStop(route, reading.StationPid, reading.StationGuid);
+                if (stopIndex >= 0)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -324,6 +336,7 @@ namespace Parsek.Logistics
             bool haveOrigin = RouteBackingMission.HasOrbitalOriginStation(route)
                 && StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _);
             bool haveStop = StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _)
+                || StationLoopCancel.TryGetRouteBackingFirstReading(backingMissionId, out _)
                 || StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out _);
             if (StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin))
                 return heldForOrigin ? !haveOrigin : !haveStop;

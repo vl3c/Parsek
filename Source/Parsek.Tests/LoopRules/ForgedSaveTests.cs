@@ -36,9 +36,6 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Preset, host save, and whether the lane runs it as a route.</summary>
         public static IEnumerable<object[]> Lanes()
         {
-            // No lane yet: a base on the ground, as a loop and as a route.
-            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", false };
-            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", true };
             string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios");
             foreach (string file in Directory.GetFiles(folder, "*.toml").OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -48,6 +45,9 @@ namespace Parsek.Tests.LoopRules
                     yield return new object[] { m.Groups[1].Value, Regex.Match(spec, @"saveTemplate\s*=\s*""fixtures/saves/([^""]+)""").Groups[1].Value,
                         spec.Contains("cmd = \"RouteCommand\"") };
             }
+            // No lane flies these yet: the loop does not reach the moons (LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS).
+            foreach (string name in ProbesToJool.Names)
+                yield return new object[] { ForgedSave.Prefix + name, "pad-runway-pair", false };
         }
 
         // On Windows the injected scenario block ends its lines with CRLF and the host save's own lines end with LF.
@@ -62,8 +62,8 @@ namespace Parsek.Tests.LoopRules
             {
                 ForgedFlight f = ForgedSave.Flight((string)lane[0], world);
                 Assert.NotEmpty(f.Stations);
-                string staged = ForgedSave.SetStage(both, f, f.StartUT);
-                Assert.Equal(ForgedSave.SetStage(host, f, f.StartUT), staged);
+                string staged = ForgedSave.SetStage((string)lane[0], both, f, f.StartUT);
+                Assert.Equal(ForgedSave.SetStage((string)lane[0], host, f, f.StartUT), staged);
                 Assert.Contains("name = Forged ", staged);
                 Assert.DoesNotContain("\r", staged);
             }
@@ -72,8 +72,8 @@ namespace Parsek.Tests.LoopRules
         private static List<LaunchTable.Launch> Launches(LoopFlight f)
         {
             Assert.True(f.Refusal == null, f.Refusal);
-            // Each launch past several planets is searched for on its own.
-            return LaunchTable.First(f.Unit, f.Unit.DrawsEachLaunch ? 2 : 5);
+            // Each launch past several planets, and each window of several ships, is searched for on its own.
+            return LaunchTable.First(f.Unit, f.Unit.DrawsEachLaunch || f.Ships > 1 ? 2 : 5);
         }
 
         private static string Said(IEnumerable<LaunchTable.Launch> l) => string.Join(" ", l.Select(x => x.Cycle + "@" + x.UT.ToString("F3", IC)));
@@ -135,6 +135,9 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(RecordingSidecarStore.LoadRecordingFilesFromPathsForTesting(r, at + ".prec", at + "_vessel.craft", at + "_ghost.craft"), "sidecars of " + r.RecordingId);
                 Assert.NotNull(r.GhostVisualSnapshot);
                 Assert.Null(r.VesselSnapshot);
+                foreach (ConfigNode part in r.GhostVisualSnapshot.GetNodes("PART").Where(n => n.GetValue("name").Contains("Engine")))
+                    Assert.Contains(r.PartEvents, e => e.eventType == PartEventType.EngineShutdown && e.ut == r.StartUT
+                        && e.partPersistentId.ToString(IC) == part.GetValue("persistentId"));
                 // A height of 0 above the ground makes the ghost stand on it, wherever the sample is.
                 foreach (TrajectoryPoint p in r.Points.Concat(r.TrackSections.SelectMany(s => (s.frames ?? new List<TrajectoryPoint>()).Concat(s.bodyFixedFrames ?? new List<TrajectoryPoint>()))))
                     Assert.True(double.IsNaN(p.recordedGroundClearance), "a clearance of " + p.recordedGroundClearance.ToString("R", IC) + " at " + p.ut.ToString("R", IC));
@@ -153,6 +156,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("forged-kerbin-two-stations", "pad-runway-pair")]
         [InlineData("forged-kerbin-mun-landing", "pad-runway-pair")]
         [InlineData("forged-opm-polta-priax", "gloops-airshow")]
+        [InlineData("forged-mpe-zore-two-stations", "gloops-airshow")]
         public void TwoInjections_WriteTheSameSave(string preset, string host)
         {
             string from = Path.Combine(FixtureCorpus.HarnessSavesRoot(), host), a = ForgedSave.InjectIntoCopy(preset, from), b = ForgedSave.InjectIntoCopy(preset, from);
@@ -175,17 +179,24 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void TheIdOfAFlight_IsTheOneTheLanesName()
         {
+            // Each spec is looked through once, not once for every flight.
+            ILookup<string, string> specs = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
+                .Select(SourceTextCache.ReadAllText)
+                .SelectMany(spec => Regex.Matches(spec, "(?m)^injectedRecordings\\s*=\\s*\"([^\"]+)\"").Cast<Match>().Select(m => (Preset: m.Groups[1].Value, Spec: spec)))
+                .ToLookup(x => x.Preset, x => x.Spec);
+            int named = 0;
             foreach (object[] lane in Lanes())
             {
                 var preset = (string)lane[0];
                 string id = ForgedSave.TreeId(preset);
                 Assert.Matches("^[0-9a-f]{32}$", id);
-                foreach (string file in Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml"))
+                foreach (string spec in specs[preset])
                 {
-                    string spec = SourceTextCache.ReadAllText(file);
-                    if (Regex.IsMatch(spec, @"(?m)^injectedRecordings\s*=\s*""" + preset + "\"")) Assert.Contains("tree = \"" + id + "\"", spec);
+                    Assert.Contains("tree = \"" + id + "\"", spec);
+                    named++;
                 }
             }
+            Assert.True(named > 40, named + " specs name a made-up flight");
         }
 
         [Fact]

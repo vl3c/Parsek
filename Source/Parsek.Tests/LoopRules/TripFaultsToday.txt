@@ -1,0 +1,78 @@
+# What the game does today on the trips of the simulator's tab "All trips" that a viewer sees as a jump or a fault, the worst of the first five launches of each: SimulatorTripFaultsTests.
+# trip | way of replaying it: what: size; what: size. A jump is measured in radii of the body's space, a corner in degrees, a miss at a dock in km, a ship out of sight in seconds.
+# The jumps into a body's space are allowed where no better way in was found (owner, 2026-12-23 and 2026-12-26). Their causes, in docs/dev/todo-and-known-bugs.md: LOOP-JUMPS-ON-ARRIVAL and
+# REAIM-LANDING-ARRIVAL-TURN. The first launch to Duna's station, not drawn at its dock: LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION.
+Bop base > Duna station | loop: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 600
+Bop base > Duna station | route: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 150
+Bop base > Eve base | loop: jumps into Eve, radii of its space: 1.8
+Bop base > Eve base | route: jumps into Eve, radii of its space: 1.8
+Bop base > Moho base | loop: jumps into Moho, radii of its space: 1.9
+Bop base > Moho base | route: jumps into Moho, radii of its space: 1.9
+Bop station > Duna station | loop: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 600
+Bop station > Duna station | route: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 150
+Bop station > Eve base | loop: jumps into Eve, radii of its space: 1.5
+Bop station > Eve base | route: jumps into Eve, radii of its space: 1.5
+Bop station > Moho base | loop: jumps into Moho, radii of its space: 1.9
+Bop station > Moho base | route: jumps into Moho, radii of its space: 1.9
+Dres base > Moho base | loop: jumps into Moho, radii of its space: 1.6
+Dres base > Moho base | route: jumps into Moho, radii of its space: 1.6
+Dres station > Moho base | loop: jumps into Moho, radii of its space: 1.4
+Dres station > Moho base | route: jumps into Moho, radii of its space: 1.4
+Eeloo base > Moho base | loop: jumps into Moho, radii of its space: 1.5
+Eeloo base > Moho base | route: jumps into Moho, radii of its space: 1.5
+Eeloo station > Moho base | loop: jumps into Moho, radii of its space: 2
+Eeloo station > Moho base | route: jumps into Moho, radii of its space: 2
+Eve station > Moho base | loop: jumps into Moho, radii of its space: 1.9
+Eve station > Moho base | route: jumps into Moho, radii of its space: 1.9
+Gilly base > Moho base | loop: jumps into Moho, radii of its space: 1.8
+Gilly base > Moho base | route: jumps into Moho, radii of its space: 1.8
+Gilly station > Moho base | loop: jumps into Moho, radii of its space: 1.8
+Gilly station > Moho base | route: jumps into Moho, radii of its space: 1.8
+Jool station > Moho base | loop: jumps into Moho, radii of its space: 2
+Jool station > Moho base | route: jumps into Moho, radii of its space: 2
+KSC > Moho base | loop: jumps into Moho, radii of its space: 1.9
+KSC > Moho base | route: jumps into Moho, radii of its space: 1.9
+Kerbin station > Moho base | loop: jumps into Moho, radii of its space: 1.7
+Kerbin station > Moho base | route: jumps into Moho, radii of its space: 1.7
+Laythe base > Moho base | loop: jumps into Moho, radii of its space: 2
+Laythe base > Moho base | route: jumps into Moho, radii of its space: 2
+Laythe station > Moho base | loop: jumps into Moho, radii of its space: 2
+Laythe station > Moho base | route: jumps into Moho, radii of its space: 2
+Minmus base > Gilly base | loop: jumps into Eve, radii of its space: 1.2
+Minmus base > Gilly base | route: jumps into Eve, radii of its space: 1.2
+Minmus base > Moho base | loop: jumps into Moho, radii of its space: 1.6
+Minmus base > Moho base | route: jumps into Moho, radii of its space: 1.6
+Minmus station > Gilly base | loop: jumps into Eve, radii of its space: 1.2
+Minmus station > Gilly base | route: jumps into Eve, radii of its space: 1.2
+Minmus station > Moho base | loop: jumps into Moho, radii of its space: 1.6
+Minmus station > Moho base | route: jumps into Moho, radii of its space: 1.6
+Mun base > Gilly base | loop: jumps into Eve, radii of its space: 1.3
+Mun base > Gilly base | route: jumps into Eve, radii of its space: 1.3
+Mun base > Moho base | loop: jumps into Moho, radii of its space: 1.6
+Mun base > Moho base | route: jumps into Moho, radii of its space: 1.6
+Mun station > Moho base | loop: jumps into Moho, radii of its space: 1.5
+Mun station > Moho base | route: jumps into Moho, radii of its space: 1.5
+Pol base > Moho base | loop: jumps into Moho, radii of its space: 1.8
+Pol base > Moho base | route: jumps into Moho, radii of its space: 1.8
+Pol station > Eve base | loop: jumps into Eve, radii of its space: 1.5
+Pol station > Eve base | route: jumps into Eve, radii of its space: 1.5
+Pol station > Moho base | loop: jumps into Moho, radii of its space: 1.9
+Pol station > Moho base | route: jumps into Moho, radii of its space: 1.9
+Tylo base > Minmus base | loop: jumps into Kerbin, radii of its space: 1.7
+Tylo base > Minmus base | route: jumps into Kerbin, radii of its space: 1.7
+Tylo base > Moho base | loop: jumps into Moho, radii of its space: 1.8
+Tylo base > Moho base | route: jumps into Moho, radii of its space: 1.8
+Tylo station > Duna station | loop: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 600
+Tylo station > Duna station | route: jumps into Duna, radii of its space: 1; not drawn at Duna, seconds: 150
+Tylo station > Moho base | loop: jumps into Moho, radii of its space: 1.9
+Tylo station > Moho base | route: jumps into Moho, radii of its space: 1.9
+Vall base > Eve base | loop: jumps into Eve, radii of its space: 1.4
+Vall base > Eve base | route: jumps into Eve, radii of its space: 1.4
+Vall base > Moho base | loop: jumps into Moho, radii of its space: 2
+Vall base > Moho base | route: jumps into Moho, radii of its space: 2
+Vall station > Eve base | loop: jumps into Eve, radii of its space: 1.5
+Vall station > Eve base | route: jumps into Eve, radii of its space: 1.5
+Vall station > Gilly base | loop: jumps into Eve, radii of its space: 1.8
+Vall station > Gilly base | route: jumps into Eve, radii of its space: 1.8
+Vall station > Moho base | loop: jumps into Moho, radii of its space: 2
+Vall station > Moho base | route: jumps into Moho, radii of its space: 2

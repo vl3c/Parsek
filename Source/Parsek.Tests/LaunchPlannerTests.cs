@@ -52,7 +52,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTable_IsInThisOrder()
         {
-            Assert.Equal(new[] { "both-stations", "turned-ground-launch", "moon-station", "turned-to-moon", "tour", "whole-periods", "between-planets" },
+            Assert.Equal(new[] { "both-stations", "ground-between-stations", "longer-low-orbit", "turned-ground-launch", "station-to-ground", "moon-station", "turned-to-moon", "tour", "whole-periods", "between-planets", "direct-tour" },
                 MissionLoopUnitBuilder.LaunchMethods.Select(m => m.Name));
         }
 
@@ -154,25 +154,25 @@ namespace Parsek.Tests
             Assert.Contains("method=both-stations refused=[]", Line());
             lines.Clear();
             BuildPadRoute();
-            Assert.Contains("method=turned-ground-launch refused=[both-stations: starts-at-no-station]", Line());
+            Assert.Contains("method=turned-ground-launch refused=[both-stations: starts-at-no-station; ground-between-stations: starts-at-no-station; longer-low-orbit: no-sooner-by-a-longer-low-orbit]", Line());
             lines.Clear();
             StationLadder.GroundLaunchesTurnForTesting = false;
             BuildPadRoute();
-            Assert.Contains("method=whole-periods refused=[both-stations: starts-at-no-station; "
-                + "turned-ground-launch: ground-launch-not-turned; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: meets-a-station]", Line());
+            Assert.Contains("method=whole-periods refused=[both-stations: starts-at-no-station; ground-between-stations: starts-at-no-station; longer-low-orbit: ground-launch-not-turned; "
+                + "turned-ground-launch: ground-launch-not-turned; station-to-ground: starts-at-no-station; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun]", Line());
             lines.Clear();
             BuildMunLoop();
-            Assert.Contains("method=turned-to-moon refused=[both-stations: no-destination-station; "
-                + "turned-ground-launch: ground-launch-not-turned; moon-station: no-destination-station]", Line());
+            Assert.Contains("method=turned-to-moon refused=[both-stations: no-destination-station; ground-between-stations: starts-at-no-station; longer-low-orbit: ground-launch-not-turned; "
+                + "turned-ground-launch: ground-launch-not-turned; station-to-ground: starts-at-no-station; moon-station: no-destination-station]", Line());
             lines.Clear();
             StationLadder.GroundLaunchesTurnForTesting = true;
             BuildPlanetLoop();
-            Assert.Contains("method=between-planets refused=[both-stations: no-destination-station; "
-                + "turned-ground-launch: not-ground-to-one-station; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
+            Assert.Contains("method=between-planets refused=[both-stations: no-destination-station; ground-between-stations: starts-at-no-station; longer-low-orbit: not-ground-to-one-station; "
+                + "turned-ground-launch: not-ground-to-one-station; station-to-ground: starts-at-no-station; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
             lines.Clear();
             MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: true);
             Assert.Contains("method=none", Line());
-            Assert.Contains("; between-planets: forced-faithful]", Line());
+            Assert.Contains("; between-planets: forced-faithful; direct-tour: forced-faithful]", Line());
         }
 
         // ---- what each method refuses, one change to a request it takes ----
@@ -199,9 +199,32 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void LongerLowOrbit_Refuses()
+        {
+            LaunchMethod method = Method("longer-low-orbit");
+            LaunchPlanRequest taken = RequestOf(BuildPadRoute);
+            Refuses(method, taken, "ground-launch-not-turned", (ref LaunchPlanRequest r) => r.Settings = default);
+            Refuses(method, taken, "timed-as-before", (ref LaunchPlanRequest r) =>
+                r.Settings = LaunchSettings.For(r.Mission, UnitTiming.Earlier()));
+            Refuses(method, taken, "not-ground-to-one-station",
+                (ref LaunchPlanRequest r) => r.Extraction.LaunchBodyName = "Mun");
+            Refuses(method, taken, "station-not-locked",
+                (ref LaunchPlanRequest r) => r.StationLock.State = StationLockState.NotMatched);
+            Refuses(method, taken, "docked-time-left-out",
+                (ref LaunchPlanRequest r) => r.DockedCuts = new List<GhostPlaybackLogic.LoopCut> { default });
+            Refuses(method, taken, "no-sooner-by-a-longer-low-orbit", (ref LaunchPlanRequest r) => { });
+            Refuses(method, taken, "no-low-orbit-to-wait-in", (ref LaunchPlanRequest r) =>
+            {
+                foreach (int m in r.MemberIndices)
+                    r.Committed[m].OrbitSegments.Clear();
+            });
+            Refuses(method, taken, "base-deferred", (ref LaunchPlanRequest r) => r.Mission.RouteLadderBaseDeferred = true);
+        }
+
+        [Fact]
         public void TurnedGroundLaunch_Refuses()
         {
-            LaunchMethod method = MissionLoopUnitBuilder.LaunchMethods[1];
+            LaunchMethod method = Method("turned-ground-launch");
             LaunchPlanRequest taken = RequestOf(BuildPadRoute);
             var source = new ChangedStations(taken.Bodies);
             Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
@@ -253,7 +276,8 @@ namespace Parsek.Tests
                 Refuses(method, taken, "meets-a-station", (ref LaunchPlanRequest r) => r.OriginRead = true);
                 Refuses(method, taken, "meets-a-station", (ref LaunchPlanRequest r) => r.StationLock.HaveCandidate = true);
                 Refuses(method, taken, "meets-a-station",
-                    (ref LaunchPlanRequest r) => r.DockedCuts = new List<GhostPlaybackLogic.LoopCut> { default });
+                    // A loop's are played; a supply route's own switch decides about its cuts.
+                    (ref LaunchPlanRequest r) => { r.DockedCuts = new List<GhostPlaybackLogic.LoopCut> { default }; r.Settings = LaunchSettings.For(new Mission("route-backing", r.Mission.TreeId, "route")); });
                 Refuses(method, taken, "finishes-earlier-run",
                     (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission, UnitTiming.Earlier()));
                 Refuses(method, Of("kerbin-duna-orbit"), "direct", (ref LaunchPlanRequest r) => { });
@@ -293,6 +317,41 @@ namespace Parsek.Tests
             Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
             Refuses(method, RequestOf(BuildMunLoop), "moon-out-of-place", (ref LaunchPlanRequest r) =>
                 r.Bodies = new MoonSystemBodies { KnowsMoonOrbits = false });
+        }
+
+        [Fact]
+        public void StationToGround_Refuses()
+        {
+            LaunchMethod method = Method("station-to-ground");
+            using (LoopRules.LoopWorld world = LoopRules.LoopWorld.Stock())
+            {
+                LaunchPlanRequest Of(string flight, bool route) => RequestOf(() =>
+                {
+                    LoopRules.LoopFlight.ResetProduct();
+                    LoopRules.ForgedFlights.Play(world, flight, route);
+                });
+                LaunchPlanRequest taken = Of("mun-station-mun-base", false);
+                LaunchPlan plan = LaunchPlan.AsRecorded(1.0, 2.0, 3.0);
+                Assert.Null(method.Apply(taken, plan));
+                Assert.True(plan.PhaseLocked && plan.RelaunchSchedule.CarriesStayCuts && plan.CadenceSeconds < 2.0 * taken.Span);
+                Refuses(method, taken, "trip-not-read", (ref LaunchPlanRequest r) => r.ReadTrip = null);
+                Refuses(method, taken, "timed-as-before", (ref LaunchPlanRequest r) =>
+                    r.Settings = LaunchSettings.For(r.Mission, UnitTiming.Earlier()));
+                Refuses(method, taken, "not-ground-to-one-station", (ref LaunchPlanRequest r) =>
+                    r.Extraction.Constraints = r.Extraction.Constraints.Take(1).ToList());
+                Refuses(method, taken, "station-not-locked", (ref LaunchPlanRequest r) => r.OriginRead = true);
+                Refuses(method, taken, "no-schedule", (ref LaunchPlanRequest r) => r.ReferenceUT = double.NaN);
+                // A stay that is not after everything that is timed is played in full.
+                LaunchPlanRequest lead = taken;
+                lead.LeadCuts = 1;
+                plan = LaunchPlan.AsRecorded(1.0, 2.0, 3.0);
+                Assert.Null(method.Apply(lead, plan));
+                Assert.False(plan.RelaunchSchedule.CarriesStayCuts);
+                Refuses(method, Of("mun-station-mun-base-and-back", false), "meets-a-station-later", (ref LaunchPlanRequest r) => { });
+                Refuses(method, Of("kerbin-ground-base", false), "starts-at-no-station", (ref LaunchPlanRequest r) => { });
+                Refuses(method, Of("mun-station-mun-base", true), "base-deferred",
+                    (ref LaunchPlanRequest r) => r.Mission.RouteLadderBaseDeferred = true);
+            }
         }
 
         [Fact]

@@ -1,0 +1,139 @@
+schema = 1
+id = "OPM-12-lintmikey-ground-kerbin-orbit"
+# =====================================================================================
+# MINOR PLANETS: A LOOPED FLIGHT FROM THE GROUND OF LINT MIKEY, A PLANET 1.1 KM ACROSS, TO AN ORBIT OF KERBIN, BOTH EDGES ON
+# THREE LAUNCHES (TODO GHOST-FAST-ESCAPE-FROM-A-TINY-MOON).
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25: `2026-12-25_0143` PASS (2e8d35846, 221 s).
+# 2026-12-25 RE-TIMED AFTER THAT FLIGHT, GREEN `2026-12-25_1516` (bf8734a180, 278 s): a start from the ground no longer waits at Lint Mikey's edge, it leaves at
+# the hour at which the ground has turned (`Reaim/GroundLaunch.cs`). The launches are 36,781,096.2, 69,205,558.8 and 100,571,892.1.
+#
+# RULES (docs/dev/route-and-loop-rules.md): planet to planet from the ground, one launch per true window. Lint Mikey is the
+# lightest body of any supported mod: the path out of its 35 km sphere takes 31 s and its semi-major axis is 0.7 mm.
+#
+# THE FLIGHT IS MADE UP. `lintmikey-ground-kerbin-orbit` of `MinorPlanetsFlights`: up from the ground, an orbit, the Sun, Kerbin, two laps, 6 rows.
+# The preset `forged-mpe-lintmikey-ground-kerbin-orbit` (`LoopRules/ForgedSave.cs`) writes it into `gloops-airshow` through the product's own
+# writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the
+# same flight, flies these steps dry over the unit the real builder makes of it, puts the drawn orbits past
+# the real crossing census, runs every log pattern below over the lines the code writes, and prints the new
+# stops when they move.
+# Lint Mikey's edge is crossed at 1x, 20 s before it to 10 s after; the ship flies through it.
+#
+# WHAT IT PROVES: the ship is drawn on its way out of the lightest body, and neither edge has a step on launches 0, 1 and 2.
+# A RED MEANS: OPM-10's `body:` line for Lint Mikey comes first; `unmeasured` or no line at Lint Mikey is a ship that is not
+# drawn there, a jump at Kerbin an aim that misses.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: OPM-10 lands on a light body, this one leaves one.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 30 s over an edge flown through.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 420 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-mpe-lintmikey-ground-kerbin-orbit) from the ground of Lint Mikey, a planet 1.1 km across of Minor Planets Expansion, to an orbit of Kerbin, looped for three launches running: no step at the edges of Lint Mikey and Kerbin."
+instanceProfile = "modded-minor-planets"
+tags = ["OPM-12", "forged-flight", "planet-pack", "outer-planets", "minor-planets", "modded-minor-planets", "player-loop", "loop-playback", "re-aim", "ground-launch", "seam-census", "kerbin", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "forged-mpe-lintmikey-ground-kerbin-orbit"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "81452303c011e66232471590a0c8ad36", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+301428}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+301458}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29042080}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29042092}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29042320}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29042332}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+301428}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+301458}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+30671706}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+30671718}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+30671946}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+30671958}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": and the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+301428}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+301458}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Kerbin, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+18671727}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+18671739}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+18671967}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+18671979}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=81452303c011e66232471590a0c8ad36 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim LintMikey->Kerbin via Sun; ",
+  "ground launch LintMikey->Kerbin TIMED to its ground: ground launch: planet=LintMikey day=18000\\.0s ",
+  "ground launch turn ELIGIBLE \\(LintMikey\\): window 0 turn=",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=LintMikey to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=LintMikey to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=LintMikey to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Kerbin verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=LintMikey to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Kerbin verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

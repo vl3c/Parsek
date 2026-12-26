@@ -48,7 +48,7 @@ id = "RW-19-tight-funds-launch"
 # `NOT affordable`, no pool adjustment; LedgerGroundTruth 3/3 hardFailures=0; ledger_audit PASS. One reading to
 # watch: the lander's first check in the editor read spendable 20950.95 and allowed it for 0.5 s before the
 # snapshot took the open penalty; the Launch button greyed at 04:49:49.076, before any click a player could make.
-# SPEC CHANGED 2026-12-09, RE-FLIGHT OWED (owner ruling 2026-12-09, todo CONTRACT-PENALTY-HOLD-REMOVED): the open
+# SPEC CHANGED 2026-12-09, RE-FLOWN GREEN `2026-12-26_0616` (owner ruling 2026-12-09, todo CONTRACT-PENALTY-HOLD-REMOVED): the open
 # penalty is no longer held, so the lander's check reads spendable 20950.9 and allows it; its refusal pins became an
 # allowed pin and forbidden refusal / disable lines. The re-flight must settle the allowed line's spendable.
 # =====================================================================================

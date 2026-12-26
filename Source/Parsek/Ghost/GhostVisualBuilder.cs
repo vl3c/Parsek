@@ -15,8 +15,6 @@ namespace Parsek
         private const float LightsShowcaseVisualYOffset = 2f;
         /// <summary>The TryBuildHeatInfo source whose clip stock plays through ModuleAnimationSetter.</summary>
         internal const string HeatSourceAnimateHeat = "ModuleAnimateHeat";
-        private const float LightMinimumIntensity = 1f;
-        private const float LightMinimumRange = 8f;
         private const float LightShowcaseIntensityScale = 2f;
         private const float LightShowcaseRangeScale = 2f;
         private const float LightShowcaseMinimumIntensity = 2f;
@@ -213,7 +211,7 @@ namespace Parsek
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
                             out partColorChangerInfos, out compoundPartInfo, out appliedSkin,
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
-                            waterfallPlumeSets: build.waterfallPlumeSets);
+                            waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines);
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -345,10 +343,20 @@ namespace Parsek
                 if (sink.modClips == null) sink.modClips = new List<ModClipGhostInfo>();
                 sink.modClips.AddRange(part.modClips);
             }
+            if (part.modPoses != null)
+            {
+                if (sink.modPoses == null) sink.modPoses = new List<ModPoseGhostInfo>();
+                sink.modPoses.AddRange(part.modPoses);
+            }
             if (part.attachedMeshes != null)
             {
                 if (sink.attachedMeshes == null) sink.attachedMeshes = new List<AttachedMeshGhostInfo>();
                 sink.attachedMeshes.AddRange(part.attachedMeshes);
+            }
+            if (part.kspWheels != null)
+            {
+                if (sink.kspWheels == null) sink.kspWheels = new KspWheelGhostSet();
+                sink.kspWheels.parts.AddRange(part.kspWheels.parts);
             }
         }
 
@@ -396,7 +404,7 @@ namespace Parsek
                 colorChangerInfos = build.colorChangerInfos.Count > 0 ? build.colorChangerInfos : null,
                 compoundPartInfos = build.compoundPartInfos.Count > 0 ? build.compoundPartInfos : null,
                 audioInfos = build.audioInfos.Count > 0 ? build.audioInfos : null,
-                waterfallPlumes = GhostWaterfallPlumes.From(build.waterfallPlumeSets),
+                waterfallPlumes = GhostWaterfallPlumes.From(build.waterfallPlumeSets, build.pulseEngines),
                 snapshotBaselines =
                     build.snapshotBaselines.Count > 0 ? build.snapshotBaselines : null,
                 servoFollowerPlan = ResolveServoFollowerPlan(build, rec),
@@ -651,7 +659,10 @@ namespace Parsek
         // WorldSpaceEmitterFloorSpeed, and a moving one's is not touched
         // (GhostWorldSpaceEmitter.StandingFlow counts the ghost's own speed). Do not remove it, and
         // do not let it reach a launched flight, without asking.
-        internal const float WorldSpaceEmitterSlowSpeedThreshold = 4f;
+        // The threshold sits just above those models' 1 m/s: a slow emitter that has a speed of its
+        // own is no trail asset, and the floor would change it (the USI mini-sub's bubbles leave at
+        // 2 m/s, and at 4 m/s here they left a standing ghost twice as fast as the real engine).
+        internal const float WorldSpaceEmitterSlowSpeedThreshold = 1.5f;
         internal const float WorldSpaceEmitterFloorSpeed = GhostWorldSpaceEmitter.StandingFlowSpeed;
 
         // #383: Ghost engine flames render undersized vs live stock because Parsek's FX
@@ -1107,7 +1118,8 @@ namespace Parsek
             out List<ColorChangerGhostInfo> colorChangerInfos, out CompoundPartGhostInfo compoundPartInfo,
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
-            bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null)
+            bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
+            List<GhostPulseEngine> pulseEngines = null)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1212,6 +1224,7 @@ namespace Parsek
                 : (prefab.partInfo?.name ?? "unknown");
             GameObject partRoot = new GameObject($"ghost_part_{partLabel}");
             partRoot.transform.SetParent(root, false);
+            partRoot.AddComponent<GhostPartTag>().partName = prefab.partInfo?.name ?? partName;
 
             Vector3 localPos;
             if (TryParseVector3(GetPartPositionRaw(partNode), out localPos))
@@ -1367,9 +1380,18 @@ namespace Parsek
 
                 Transform leaf = MirrorTransformChain(mr.transform, modelRoot, modelNode.transform, cloneMap);
                 leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                var ghostMr = leaf.gameObject.AddComponent<MeshRenderer>();
-                ghostMr.sharedMaterials = mr.sharedMaterials;
-                dressing?.Apply(partName, prefab, mr, ghostMr);
+                MeshRenderer clone = leaf.gameObject.AddComponent<MeshRenderer>();
+                clone.sharedMaterials = mr.sharedMaterials;
+                // A flame shape Firefly's patches add to a part (a shuttle, an Apollo pod): Firefly
+                // hides it on the real ship and draws flames on it, and so do ghosts.
+                if (GhostFireflyFx.IsEnvelopeName(mr.name))
+                {
+                    clone.enabled = false;
+                    ParsekLog.VerboseRateLimited("GhostVisual", $"flame-shape-{partName}-{mr.name}",
+                        $"    Part '{partName}' pid={persistentId}: flame shape '{mr.name}' kept hidden", 60.0);
+                    continue;
+                }
+                dressing?.Apply(partName, prefab, mr, clone);
                 meshCount++;
                 added = true;
             }
@@ -1601,7 +1623,10 @@ namespace Parsek
             {
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
+                BuildModPartPoses(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                PoseWindTurbineHead(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
                 AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }
@@ -1633,7 +1658,12 @@ namespace Parsek
                     persistentId, partName, ref colorChangerInfos);
                 AppendModPartLamps(prefab, modelRoot, modelNode.transform, cloneMap,
                     persistentId, partName, ref colorChangerInfos, ref lightInfo);
+                AppendFusionReactorLamps(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
+                    persistentId, partName, ref colorChangerInfos);
             }
+            // The IndicatorLights mod adds its modules to stock parts too.
+            AppendIndicatorLamps(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
+                persistentId, partName, ref colorChangerInfos);
 
             // Material / active-state clips the live part holds at rest (the ion engine's glow,
             // ReStock's scanner screen): written after the heat, light and colour-changer infos
@@ -1652,6 +1682,9 @@ namespace Parsek
                 ref heatInfo, lightInfo, colorChangerInfos, throttleGlowDrivers, persistentId, partName);
 
             ApplyResourceLamps(prefab.partInfo?.partConfig, partNode, modelNode.transform, persistentId, partName);
+            Dictionary<string, GhostAnimatedColor> animatedColors = BuildColorAnimators(
+                prefab.partInfo?.partConfig, partNode, modelNode.transform, throttleGlowDrivers, ref heatInfo,
+                lightInfo, colorChangerInfos, persistentId, partName);
 
             // A mod module's other clips and hidden objects, after everything whose material clones
             // they reuse.
@@ -1664,6 +1697,12 @@ namespace Parsek
             if (hasModPartModules)
                 BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, ref synthesizedMotionInfos);
+            if (hasModPartModules)
+                BuildKspWheels(prefab, partNode, modelRoot, modelNode.transform, partRoot.transform, cloneMap,
+                    partSize.Factor, persistentId, partName, ref synthesizedMotionInfos);
+
+            BuildPulseEngines(prefab, modelRoot, modelNode.transform, cloneMap, animatedColors, heatInfo, lightInfo,
+                colorChangerInfos, waterfallPlumeSets, pulseEngines, persistentId, partName);
 
             // Procedural fairings: stock-built panel shell + stock truss / cap visibility rule
             fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName, dressing);
@@ -1680,11 +1719,15 @@ namespace Parsek
 
             // FXModuleLookAtConstraint / ReStock ModuleRestockConstraints: the live part re-aims
             // gimbal, door, claw and wheel linkages every frame; the ghost applies them once here,
-            // after every build-time pose, and again after each gimbal / deployable / robotic
-            // pose write.
-            BuildLookAtConstraints(prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
+            // after every build-time pose, and again after each gimbal / deployable / robotic /
+            // pulse clip pose write.
+            List<LookAtConstraintGhostInfo> linkages = BuildLookAtConstraints(
+                prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
                 partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo, roboticInfos,
                 persistentId, partName);
+            for (int p = 0; linkages != null && pulseEngines != null && p < pulseEngines.Count; p++)
+                if (pulseEngines[p].partPersistentId == persistentId) pulseEngines[p].lookAtConstraints = linkages;
+            BindKspWheelConstraints(synthesizedMotionInfos, partNode, persistentId, linkages);
 
             // Wheel damage swap: resolved LAST, against the fully populated cloneMap, so every
             // cloned busted transform is found and hidden before the ghost is ever shown.
@@ -1694,6 +1737,9 @@ namespace Parsek
                     persistentId, partName, wheelDamageSwappable,
                     damagedWheelNames, undamagedWheelNames, cloneMap, modelNode.transform);
             }
+            // A KSPWheel wheel breaks without another mesh: it stops rolling and its suspension goes up.
+            else if (hasModPartModules && KspWheelSpec.HasBase(prefab.partInfo?.partConfig))
+                wheelDamageInfo = new WheelDamageGhostInfo { partPersistentId = persistentId };
 
             if (!added)
             {

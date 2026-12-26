@@ -1840,6 +1840,19 @@ namespace Parsek
             return rootNode;
         }
 
+        /// <summary>
+        /// True when a later baseline has this one's UT and so its file name: the file ends up holding
+        /// the later one, and writing both would rewrite it twice on every save. The save's own node
+        /// holds both.
+        /// </summary>
+        internal static bool LaterBaselineSharesFile(int index)
+        {
+            for (int i = index + 1; i < baselines.Count; i++)
+                if (baselines[i] != null && baselines[i].ut.Equals(baselines[index].ut))
+                    return true;
+            return false;
+        }
+
         /// <summary>Writes a built baseline node to its external per-UT file (the mirror).</summary>
         /// <remarks><paramref name="skippedUnchanged"/> is true when the file already held this baseline
         /// from this process's last write (<see cref="WriteMirrorUnlessUnchanged"/>).</remarks>
@@ -1959,17 +1972,27 @@ namespace Parsek
 
         /// <summary>
         /// Writes a mirror file unless this process last wrote the same text there and the file
-        /// still has the length and write time that write left. Returns true when the write was
+        /// still has the length and write time that write left, or the file it finds on its first
+        /// write already holds that text. Returns true when the write was
         /// skipped; throws what <see cref="FileIOUtils.SafeWriteConfigNode"/> throws.
         /// </summary>
         internal static bool WriteMirrorUnlessUnchanged(ConfigNode node, string path)
         {
-            string text = node.ToString();
+            string text = ConfigNodeText.Write(node);
+            SidecarVerifiedStamps.FileState onDisk = SidecarVerifiedStamps.ReadFileState(path);
             if (lastMirrorWrites.TryGetValue(path, out MirrorWrite last)
                 && string.Equals(last.Text, text, StringComparison.Ordinal)
                 && last.State.Exists
-                && last.State.SameAs(SidecarVerifiedStamps.ReadFileState(path)))
+                && last.State.SameAs(onDisk))
             {
+                return true;
+            }
+
+            // The first save after a load: the file an earlier run wrote is mostly still right, and
+            // reading it is much cheaper than writing it through to the disk again.
+            if (last == null && onDisk.Exists && ConfigNodeText.FileHoldsContentsOf(text, path))
+            {
+                lastMirrorWrites[path] = new MirrorWrite { Text = text, State = onDisk };
                 return true;
             }
 

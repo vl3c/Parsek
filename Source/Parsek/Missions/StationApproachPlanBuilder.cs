@@ -124,7 +124,7 @@ namespace Parsek
         /// ship then kept that station's identity). Pure apart from the installed link rule.
         /// </summary>
         internal static LoopStationApproachPlan TryBuildLater(
-            in StationLockResult reading, LoopStationApproachPlan previous,
+            in StationLockResult reading, int laterDock, LoopStationApproachPlan previous,
             RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, out string reason)
@@ -151,7 +151,7 @@ namespace Parsek
                 reason = "the docking recording does not leave the previous station";
                 return null;
             }
-            plan.IsLaterDock = true;
+            plan.LaterDock = laterDock;
             plan.AsRecorded = reading.AsRecorded;
             return plan;
         }
@@ -298,8 +298,27 @@ namespace Parsek
                 plan.ReanchoredFrames = reFrames;
                 plan.ReanchoredFrom = reFrom;
             }
+            else if (StationApproachInversion.TryBuild(
+                         tree, carrier, dock.BranchPointId, plan.StationPid, stationGuid, dockUT,
+                         out StationApproachInversion.Run turned, out string refusal))
+            {
+                plan.Mode = StationApproachMode.LiveApproach;
+                plan.SectionIndex = turned.FirstSection;
+                plan.LastSectionIndex = turned.LastSection;
+                plan.SectionStartUT = turned.StartUT;
+                plan.SectionEndUT = carrier.TrackSections[turned.LastSection].endUT;
+                plan.MeetingUT = Math.Max(turned.StartUT, win.StartUT);
+                plan.HandOverEndUT = LoopStationAnchor.ComputeHandOverEndUT(
+                    turned.Frames, plan.MeetingUT, plan.SectionEndUT, dockUT);
+                plan.ReanchoredFrames = turned.Frames;
+                plan.ReanchoredFrom = StationApproachInversion.Describe(turned);
+                plan.IsTurnedRound = true;
+            }
             else
             {
+                ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "approach-timing-only|" + carrier.RecordingId,
+                    "approach drawn as recorded: rec=" + carrier.RecordingId + " stationPid="
+                    + stationPid.ToString(System.Globalization.CultureInfo.InvariantCulture) + " reason=" + refusal, 5.0);
                 plan.Mode = StationApproachMode.TimingOnly;
                 plan.MeetingUT = dockUT;
             }
@@ -320,6 +339,7 @@ namespace Parsek
 
             plan.HiddenAfterDockMembers = CollectAfterDockMembers(
                 tree, dock.BranchPointId, memberWindows, committed, carrierIndex, plan.StationPid, stationGuid);
+            StationDockedHoldBuilder.SetHold(plan, tree, memberWindows, committed);
             return plan;
         }
 
@@ -541,12 +561,12 @@ namespace Parsek
             if (string.IsNullOrEmpty(sec.anchorRecordingId))
                 return false;
             if (tree.Recordings == null
-                || !tree.Recordings.TryGetValue(sec.anchorRecordingId, out Recording anchor) || anchor == null)
+                || !tree.TryGetNamed(sec.anchorRecordingId, out Recording anchor))
                 return false;
             return IsStationRecording(anchor, stationPid, stationGuid);
         }
 
-        private static bool IsStationRecording(Recording rec, uint stationPid, string stationGuid)
+        internal static bool IsStationRecording(Recording rec, uint stationPid, string stationGuid)
             => rec != null && rec.VesselPersistentId != 0u
                 && MissionPeriodicity.IsSameAnchorIdentity(
                     stationPid, stationGuid, rec.VesselPersistentId, rec.RecordedVesselGuid);
@@ -766,7 +786,7 @@ namespace Parsek
                     rec.VesselPersistentId, rec.RecordedVesselGuid, next.VesselPersistentId, next.RecordedVesselGuid);
         }
 
-        private static BranchPoint FindBranchPoint(RecordingTree tree, string id)
+        internal static BranchPoint FindBranchPoint(RecordingTree tree, string id)
         {
             for (int i = 0; i < tree.BranchPoints.Count; i++)
             {
@@ -777,7 +797,7 @@ namespace Parsek
             return null;
         }
 
-        private static int FindMemberIndex(
+        internal static int FindMemberIndex(
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, string recordingId)
         {

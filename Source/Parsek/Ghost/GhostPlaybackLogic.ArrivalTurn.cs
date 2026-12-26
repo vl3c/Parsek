@@ -57,8 +57,12 @@ namespace Parsek
                 IReadOnlyList<string> turnedRiderIds = null,
                 Func<long, double> launchTurnDegreesForWindow = null,
                 bool unturnedLaunchIsAligned = false,
-                Func<long, double> arrivesLaterSecondsForWindow = null)
+                Func<long, double> arrivesLaterSecondsForWindow = null,
+                string heldShipId = null,
+                SecondWaitAtTarget secondWait = null)
             {
+                SecondWait = secondWait;
+                HeldShipId = heldShipId ?? memberId;
                 this.arrivesLaterSecondsForWindow = arrivesLaterSecondsForWindow;
                 this.launchTurnDegreesForWindow = launchTurnDegreesForWindow;
                 UnturnedLaunchIsAligned = unturnedLaunchIsAligned;
@@ -102,6 +106,11 @@ namespace Parsek
             /// <summary>The transfer member's recording id (the re-aim cache's member id).</summary>
             internal string MemberId { get; }
 
+            /// <summary>The recording that flies on while the clock stands for the arrival hold
+            /// (<see cref="ArrivesLaterSeconds"/>): the transfer member, or the one of the ship that waits in an
+            /// orbit round the target.</summary>
+            internal string HeldShipId { get; }
+
             /// <summary>The transfer member's recorded orbit segments (read-only).</summary>
             internal IReadOnlyList<OrbitSegment> MemberSegments { get; }
 
@@ -127,11 +136,16 @@ namespace Parsek
             internal double LaunchTurnDegrees(long window) => Answer(launchTurnDegreesForWindow, window);
 
             /// <summary>How much later than the loop clock's own arrival window <paramref name="window"/>'s
-            /// path round the Sun reaches the target, so that the ship flies through the arrival hold instead
-            /// of standing at the edge: that hold's length, or 0 where the ship waits.</summary>
+            /// path round the Sun reaches the target, or how long the ship goes on round the orbit it waits in, so
+            /// that it flies through the arrival hold instead of standing: that hold's length, or 0 where the ship
+            /// stands.</summary>
             internal double ArrivesLaterSeconds(long window) => Answer(arrivesLaterSecondsForWindow, window);
 
-            private static double Answer(Func<long, double> degreesForWindow, long window)
+            /// <summary>The wait docked at the target's station for the moon the flight goes on to; null on every other
+            /// unit.</summary>
+            internal SecondWaitAtTarget SecondWait { get; }
+
+            internal static double Answer(Func<long, double> degreesForWindow, long window)
             {
                 if (degreesForWindow == null || window < 0)
                     return 0.0;

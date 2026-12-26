@@ -23,16 +23,15 @@
 # UT 60, the Space Center cell. Each cell: both ghosts on screen, #0 throws, 20 s with #1's ghost
 # kept until its real vessel stands, then #0 stops throwing and plays again.
 #
-# READ FROM THE CODE, NOT FLOWN: every token; the xUnit test
+# The xUnit test
 # `OneFailingRecordingPlaybackTests.TheLaneReadsTheProductsLines` holds the lines to the patterns.
-# GUESSED: that at the Space Center the real vessel comes at UT 82.2 as it does in flight (RSC-4
-# flew the flight half), and that each batch starts within 15 s of UT 60, in #0's lap.
+# READ ON THE FIRST FLIGHT: the real vessel comes at the Space Center as it does in flight.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) RSC-4's host and preset; its own flight cannot carry
 # this, the throw would spoil its readings; (2) explicit-UT waits; (3) the 20 s to the owed vessel;
 # (4)(5) no flight; (6) retry none; (7) count exact; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_2015`, PASS, 144 s wall).
 # =====================================================================================
 schema = 1
 id = "KSG-2-one-recording-throws-others-play-on"
@@ -40,7 +39,7 @@ tier = "operator"
 description = "KSG-2 (todo PROJECT-REVIEW-2026-12-22, GPE2-5): two looped probes by the Launch Pad; an in-game test makes the first one's playback throw, in flight and at the Space Center. Its ghost is hidden and it is logged once and paused; the second keeps its ghost and gets its real vessel at its end; the first plays again once it stops throwing."
 instanceProfile = "stock-minimal"
 tags = ["KSG-2", "ghost-playback", "one-failing-recording", "ksc-scene", "loop-playback", "ingame-batch",
-        "injected-recordings", "sandbox", "pending-flight"]
+        "injected-recordings", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -88,7 +87,7 @@ required = [
   "\\[Engine\\] Playback of a recording works again after it threw: #0 id=rsc-loop-0001 ",
   "\\[KSCGhost\\] Space Center playback of a recording works again after it threw: #0 id=rsc-loop-0001 ",
   # Each batch runs its own scene's cell; the other scene's counts as skipped.
-  "(?s)BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OneFailingRecording scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OneFailingRecording scene=SPACECENTER",
+  "(?s)BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=OneFailingRecording scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=1 failed=0 skipped=1 category=OneFailingRecording scene=SPACECENTER",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

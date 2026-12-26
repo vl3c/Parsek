@@ -1080,9 +1080,9 @@ namespace Parsek.Tests.Generators
 
             // v6: serialize segment events and track sections
             if (segmentEvents.Count > 0)
-                TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, segmentEvents);
+                TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), segmentEvents);
             if (trackSections.Count > 0)
-                TrajectoryTextSidecarCodec.SerializeTrackSections(node, trackSections);
+                TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(node), trackSections);
 
             return node;
         }
@@ -1431,9 +1431,9 @@ namespace Parsek.Tests.Generators
 
             // v6: Segment events and track sections (inline for v2)
             if (segmentEvents.Count > 0)
-                TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, segmentEvents);
+                TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), segmentEvents);
             if (trackSections.Count > 0)
-                TrajectoryTextSidecarCodec.SerializeTrackSections(node, trackSections);
+                TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(node), trackSections);
 
             // Resource manifests (Phase 11)
             SerializeResourceManifestInto(node);

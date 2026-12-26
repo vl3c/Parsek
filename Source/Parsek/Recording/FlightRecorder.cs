@@ -190,6 +190,7 @@ namespace Parsek
         private HashSet<ulong> deployedRobotArmScannerModules = new HashSet<ulong>();
         private HashSet<uint> spinningParts = new HashSet<uint>();
         private Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
+        private Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
         /// <summary>
@@ -2264,6 +2265,7 @@ namespace Parsek
 
             // The background recorder samples no held part: close an open hold here.
             CloseHeldPartAtStop("to-background");
+            WritePendingModPoses();
 
             Vessel v = FindVesselByPid(RecordingVesselId);
             if (v == null)

@@ -47,6 +47,10 @@ namespace Parsek
         /// watched ghost's), as a unit direction, and the distance.
         /// </summary>
         private static bool TryReadCameraHorizon(FlightCamera cam, out Vector3 horizonDir, out float distance)
+            => TryReadCameraHorizon(cam, null, out horizonDir, out distance);
+
+        /// <summary>The same in the horizon of <paramref name="body"/>; null reads the body under the pivot.</summary>
+        private static bool TryReadCameraHorizon(FlightCamera cam, CelestialBody body, out Vector3 horizonDir, out float distance)
         {
             horizonDir = Vector3.zero;
             distance = 0f;
@@ -56,26 +60,52 @@ namespace Parsek
             if (pivot == null)
                 return false;
             Vector3 pivotPos = pivot.position;
-            Vector3 offset = cam.transform.position - pivotPos;
+            Vector3 offset = WatchViewOffset(cam, pivot);
             distance = offset.magnitude;
             if (!(distance > 1e-3f))
                 return false;
             Vector3 up, north, east;
-            if (!TryHorizonAt(pivotPos, out up, out north, out east))
+            if (!TryHorizonAt(pivotPos, body ?? FlightGlobals.getMainBody((Vector3d)pivotPos), out up, out north, out east))
                 return false;
             horizonDir = FarWatchCameraCarry.ToHorizon(offset / distance, up, north, east);
             return true;
         }
 
+        /// <summary>
+        /// The watch camera's offset from its pivot. While a mod holds stock's camera away from the
+        /// pivot (Camera Tools, 7.10), the picture is the mod's, so the view under it comes from
+        /// stock's angles and zoom.
+        /// </summary>
+        private static Vector3 WatchViewOffset(FlightCamera cam, Transform pivot)
+        {
+            if (cam.transform.parent != pivot)
+            {
+                FarWatchCameraFrame frame = FarWatchCameraCarry.ResolveFrame(cam.mode, cam.autoMode);
+                if (frame != FarWatchCameraFrame.Unsupported)
+                    return FarWatchCameraCarry.ComposeDirection(
+                        FlightGlobals.GetFoR(frame == FarWatchCameraFrame.SurfaceNorth ? FoRModes.SRF_NORTH : FoRModes.OBT_ABS),
+                        cam.camPitch, cam.camHdg) * cam.Distance;
+            }
+            return cam.transform.position - pivot.position;
+        }
+
         private static bool TryHorizonAt(Vector3 pivotPos, out Vector3 up, out Vector3 north, out Vector3 east)
         {
+            return TryHorizonAt(pivotPos, FlightGlobals.getMainBody((Vector3d)pivotPos), out up, out north, out east);
+        }
+
+        private static bool TryHorizonAt(Vector3 pivotPos, CelestialBody body, out Vector3 up, out Vector3 north, out Vector3 east)
+        {
             up = north = east = Vector3.zero;
-            CelestialBody body = FlightGlobals.getMainBody((Vector3d)pivotPos);
             if (body == null || body.bodyTransform == null)
                 return false;
             return FarWatchCameraCarry.TryHorizonBasis(pivotPos, (Vector3)body.position, body.bodyTransform.up,
                 out up, out north, out east);
         }
+
+        /// <summary>The camera's offset from its pivot for a view carry (<see cref="FarWatchCameraCarry.SettledOffset"/>).</summary>
+        private static Vector3 SettledCameraOffset(FlightCamera cam, Transform pivot)
+            => FarWatchCameraCarry.SettledOffset(cam.transform.position - pivot.position, cam.Distance);
 
         /// <summary>
         /// onVesselSwitching: the takeover's view relative to the ghost, beside the world offset.
@@ -657,7 +687,7 @@ namespace Parsek
                 takeoverViewHoldPending = false;
                 return false;
             }
-            offset = cam.transform.position - pivot.position;
+            offset = SettledCameraOffset(cam, pivot);
             return offset.sqrMagnitude > 1e-6f;
         }
 
@@ -791,7 +821,7 @@ namespace Parsek
                 return;
             if (holdCarryEasesRoll)
                 host.ArmWatchCameraRollForFarWatch("near-ground");
-            Vector3 offset = cam.transform.position - pivot.position;
+            Vector3 offset = SettledCameraOffset(cam, pivot);
             FarWatchCameraFrame frame;
             string autoMode;
             float p, h, d;
@@ -826,7 +856,11 @@ namespace Parsek
             Transform pivot = cam != null ? cam.GetPivot() : null;
             if (pivot == null)
                 return;
-            CelestialBody body = FlightGlobals.getMainBody((Vector3d)pivot.position);
+            // The horizon on screen is that of the body the ghost is played back in, which a looped
+            // ghost can enter seconds after its position lies in that body's sphere (6.3 step 2):
+            // the turn starts with it. With no current reading the last body stands.
+            CelestialBody body = host.WatchedGhostBodyForFarWatch
+                ?? (soiSwingLastBody != null ? FlightGlobals.GetBodyByName(soiSwingLastBody) : null);
             if (body == null)
                 return;
             string bodyName = body.bodyName;
@@ -843,13 +877,13 @@ namespace Parsek
                 Vector3 dir;
                 float dist;
                 string source;
-                if (soiLastOffsetValid && TryHorizonAt(pivot.position, out up, out north, out east))
+                if (soiLastOffsetValid && TryHorizonAt(pivot.position, body, out up, out north, out east))
                 {
                     dist = soiLastOffset.magnitude;
                     dir = FarWatchCameraCarry.ToHorizon(soiLastOffset / dist, up, north, east);
                     source = "last-frame";
                 }
-                else if (TryReadCameraHorizon(cam, out dir, out dist))
+                else if (TryReadCameraHorizon(cam, body, out dir, out dist))
                 {
                     source = "camera";
                 }
@@ -882,7 +916,7 @@ namespace Parsek
             Vector3 h = FarWatchCameraCarry.SoiSwingDir(soiSwingFrom, soiSwingTo, t);
             Vector3 u, n, e;
             Vessel active = FlightGlobals.ActiveVessel;
-            if (active == null || !CameraDrone.Is(active) || !TryHorizonAt(pivot.position, out u, out n, out e))
+            if (active == null || !CameraDrone.Is(active) || !TryHorizonAt(pivot.position, body, out u, out n, out e))
                 return;
             float zoom = cam.Distance > 0f ? cam.Distance : (cam.transform.position - pivot.position).magnitude;
             Vector3 world = FarWatchCameraCarry.FromHorizon(h, u, n, e) * zoom;
@@ -944,7 +978,7 @@ namespace Parsek
             viewSamplePitch = cam.camPitch;
             viewSampleHdg = cam.camHdg;
             viewSampleDist = cam.Distance;
-            soiLastOffset = cam.transform.position - pivot.position;
+            soiLastOffset = WatchViewOffset(cam, pivot);
             soiLastOffsetValid = soiLastOffset.sqrMagnitude > 1e-6f;
             soiLastForward = pivot.forward;
             soiLastUp = pivot.up;

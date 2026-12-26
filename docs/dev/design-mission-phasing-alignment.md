@@ -359,6 +359,9 @@ Supported (extract `VesselOrbital`):
   constraint set already operates in (the LKO-resupply shape: pad Rotation(Kerbin) +
   VesselOrbital(station around Kerbin)).
 
+- A vessel met on the ground is no anchor at all: it is taken out before this classification
+  (`MissionPeriodicity.LeaveOutBases`, 2026-12-24, `docs/parsek-missions-design.md`).
+
 Still rejected (fail closed, reason string preserved):
 - Two or more DISTINCT vessel anchors in one window (multi-rendezvous tours).
 - Cross-parent vessel anchors (station around the destination body): Tier 2.
@@ -579,7 +582,7 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
 **Replaced for loops by the owner on 2026-12-24 (11:08, 11:16 and 11:17Z):** the pause of Q2 (built, 5.8), and
 "docks and disappears" of Q4 (the ship is shown again when it undocks; built). A loop is timed to the real station and docks with it while that one still flies where the
 recording left it; when it was moved or is gone the loop goes on with a ghost of the station, without a wait, a stop or a message. Near the
-station the ship is drawn relative to it coming, docked and going, and then flies on to its end (relative while docked and going: not built). A supply route keeps the hold (5.9): it
+station the ship is drawn relative to it coming, docked and going, and then flies on to its end (built: docked, it stands on the station's port up to its undock; going, it is drawn beside it; `parsek-ghost-trajectory-rendering-design.md` 7.10.1). A supply route keeps the hold (5.9): it
 needs the real station, because the cargo has to arrive there. The rule and its cases: "Ghosts for loops, real ships for routes" in
 `route-and-loop-rules.md`. What follows are the decisions of 2026-12-10.
 
@@ -660,8 +663,9 @@ section records only how it hangs off the station lock.
   re-anchored run when the carrier's last Relative run to the dock is anchored to another
   vessel and the recording has the station's pose on that anchor at the dock (a supply
   route's tug that flew from Station A to Station B; rendering design 7.10.1, "re-anchored
-  approach"); `TimingOnly` when it has neither (every recording
-  committed before step 4, owner decision: old recordings get timing only) or when the
+  approach"); else `LiveApproach` turned round, when the station's own recording holds it
+  relative to the ship up to the dock (`StationApproachInversion`, 2026-12-25; the same section,
+  "Approach recorded the wrong way round"); `TimingOnly` when it has none of these or when the
   guids show a different launch of the station. No plan for a unit with no station lock.
 - **Skew.** The carrier's playback clock is skewed by up to 0.05 s per second (the
   schedule's admissible rate, `MissionPeriodicity.MaxApproachSkewRate`) across the lead
@@ -742,7 +746,11 @@ fills is the real one, whose tanks the player uses, so the route has to go where
 and waits while it is somewhere else (5.9).
 
 **The one question a loop asks the real station**: is it still on the orbit its recording left
-it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)?
+it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)? Routes ask the same. The orbit at
+the meeting is compared first; a station off that one is compared with the last orbit the repeated
+pieces of the flight hold of it (`StationLeftOrbit`, at the end of the repeated part or 60 s after the
+undock): the station's own piece, or the docked pair when it has none. So a push by the recorded
+flight is part of the flight, and a later Fly in the same tree is the player's own.
 
 | The real station | The loop is timed by | At the dock |
 |---|---|---|
@@ -762,6 +770,12 @@ it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)?
   pass the meetings and is not read. A station with no recorded orbit is put on the orbit
   through its recorded place and velocity at the meeting; with neither, the loop is not timed by
   it and flies on.
+- **The ship arrives where the station is** (loops and routes): a launch fits its station within some
+  seconds, and a turned launch or a pushed station leaves a gap of up to many km. The coast before the
+  approach is aimed anew for each launch so that it ends beside the station of that second, and the
+  braking burn and the approach move along with it (`StationApproachCoast`, drawn through
+  `IAimedLaunch` like an aimed trip to a moon). It changes the ship's speed by at most 100 m/s, all
+  aimed coasts together; with no coast, or beyond that, the approach's hand-over takes up what it can.
 - **A vessel the flight brought along** and parted from on the way to another body (the ship a lander
   comes back to) is no station once the real one is gone or elsewhere: the loop replays it on the
   ship's own clock and turns it with the ship, so nothing waits for it and a landing after or before

@@ -154,6 +154,30 @@ namespace Parsek.Tests
             Assert.DoesNotContain(r.Exclusions, e => e.Reason == PartParityStateRules.ExcludeNoPose);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Enumerate_ADeployableWhoseClipMovesNothing_IsNoPose(bool movesNothing)
+        {
+            // HabTech2's P3 array: the first of its trackers only unlocks the joint.
+            var part = new PartParityStatePart { Name = "array" };
+            var module = new PartParityStateModule { Name = "ModuleDeployableSolarPanel", ClipMovesNoTransform = movesNothing,
+                Config = new ConfigNode("MODULE") };
+            module.TypeChain.AddRange(new[] { "ModuleDeployableSolarPanel", "ModuleDeployablePart", "PartModule" });
+            module.Config.AddValue("animationName", "SARJ_unlock");
+            part.Modules.Add(module);
+            PartParityMotionEnumeration r = PartParityMotionRules.Enumerate(part, Base("array"));
+            Assert.Equal(movesNothing ? 0 : 1, r.Cases.Count);
+            Assert.Equal(movesNothing, r.Exclusions.Any(e => e.Reason == PartParityStateRules.ExcludeNoPose));
+        }
+
+        [Fact]
+        public void SurfaceSideUndecided_OnlyLevelWithTheCentreOfMass()
+        {
+            Assert.True(PartParityMotionRules.SurfaceSideUndecided(new Vector3(0f, 0.625f, 0f)));
+            Assert.False(PartParityMotionRules.SurfaceSideUndecided(new Vector3(-0.625f, 0f, 0f)));
+        }
+
         [Fact]
         public void IsColourOnlyClip_ReadsTheModulesProbe()
         {

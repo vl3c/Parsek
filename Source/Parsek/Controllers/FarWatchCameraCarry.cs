@@ -253,6 +253,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The camera's offset from its pivot, no longer than the distance the camera is set to.
+        /// Stock parks the flight camera at its maximum distance while the map is open and eases it
+        /// back in over the first second in flight view (FlightCamera.LateUpdate lerps the local
+        /// position to <c>distance</c>), so a view read in that second is tens of km too far out,
+        /// and a carry that wrote it as the new distance would keep it there.
+        /// </summary>
+        internal static Vector3 SettledOffset(Vector3 offset, float setDistance)
+        {
+            float length = offset.magnitude;
+            if (!(setDistance > 0f) || !(length > setDistance))
+                return offset;
+            return offset * (setDistance / length);
+        }
+
+        /// <summary>
         /// After a switch to another ship: the drone's horizon and the ghost's count as one under
         /// this angle (a drone at its ghost is metres away; at a high warp it can trail by more).
         /// </summary>

@@ -231,6 +231,13 @@ namespace Parsek.Tests
         [InlineData("ModuleBdbScuppers", "isJettisoned=False", "Off")]
         [InlineData("ModuleBdbJettison", "isJettisoned=True", "On")]
         [InlineData("ModuleBdbJettison", "isJettisoned=True|parsekPanelKept=True", "Off")]
+        [InlineData("ModuleAirbag", "isDeployed=True", "On")]
+        [InlineData("FloaterModule", "isDeployed=True|buoyancyPercentageWhenDeployed=100", "On")]
+        [InlineData("LifeBoat", "isDeployed=False|isUnsealed=False", "Off")]
+        [InlineData("USIAnimation", "isDeployed=True|partialDeployCostPaid=0", "On")]
+        [InlineData("KSPWheelBase", "persistentState=DEPLOYING", "On")]
+        [InlineData("KSPWheelBase", "persistentState=RETRACTED", "Off")]
+        [InlineData("KSPWheelBase", "persistentState=BROKEN", "On")]
         public void TheSavedModule_SaysWhereItStands(string module, string values, string state)
             => Assert.Equal(state, Saved(module, values).ToString());
 

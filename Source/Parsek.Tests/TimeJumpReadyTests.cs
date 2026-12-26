@@ -228,10 +228,10 @@ namespace Parsek.Tests
 
             // A Landed end spawns at its endpoint, not on a recorded terminal orbit.
             rec.TerminalStateValue = TerminalState.Landed;
-            Assert.False(TimeJumpReference.TryResolveReadyEnd(rec, 100.0, 10.0,
+            Assert.False(TimeJumpReference.TryResolveReadyEnd(rec, 100.0,
                 out _, out _, out _, out reason));
             Assert.Equal("no-terminal-orbit-spawn", reason);
-            Assert.False(TimeJumpReference.TryResolveReadyEnd(null, 100.0, 10.0,
+            Assert.False(TimeJumpReference.TryResolveReadyEnd(null, 100.0,
                 out _, out _, out _, out reason));
             Assert.Equal("no-recording", reason);
         }

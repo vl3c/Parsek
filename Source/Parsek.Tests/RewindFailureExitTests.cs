@@ -153,9 +153,10 @@ namespace Parsek.Tests
         public void ReFlyWhoseStripOrRestoreFails_UsesTheSameExit(string failure, string expectedMessage)
         {
             WatchTheFailureExit();
+            // The overload that does the work: Release inlines the short one into callers an earlier test compiled.
             if (failure == "strip throws")
                 Prefix(typeof(PostLoadStripper).GetMethod("Strip", S, null,
-                    new[] { typeof(RewindPoint), typeof(int), typeof(bool) }, null), nameof(Throw));
+                    new[] { typeof(RewindPoint), typeof(int), typeof(IVesselEnumeration), typeof(bool) }, null), nameof(Throw));
             if (failure == "restore throws")
             {
                 Prefix(System.Linq.Enumerable.Single(typeof(ReconciliationBundle).GetMethods(S),
@@ -418,7 +419,8 @@ namespace Parsek.Tests
             RecordingPaths.SaveRootOverrideForTesting = saveDir;
             WatchTheFailureExit();
             WatchTheIdTables(loadGame);
-            Prefix(typeof(RewindInvoker).GetMethod("CanInvoke", S, null,
+            // EvaluateCanInvoke, not the short CanInvoke around it: Release inlines that one into callers an earlier test compiled.
+            Prefix(typeof(RewindInvoker).GetMethod("EvaluateCanInvoke", S, null,
                 new[] { typeof(RewindPoint), typeof(ChildSlot), typeof(string).MakeByRefType() }, null), nameof(GateOpen));
             Prefix(System.Linq.Enumerable.Single(typeof(RewindInvoker).GetMethods(S),
                 m => m.Name == "CopyQuicksaveToSaveRoot" && m.GetParameters().Length == 5), nameof(StagedCopy));

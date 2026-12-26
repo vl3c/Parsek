@@ -107,6 +107,53 @@ namespace Parsek
             return clone;
         }
 
+        // The ship this tree belongs to (ForShip), 0 for every stored one.
+        [NonSerialized] internal int Ship;
+
+        /// <summary>The recording of this tree that recorded data names, such as a section's anchor: a ship's
+        /// tree answers with that ship's row.</summary>
+        internal bool TryGetNamed(string recordedId, out Recording recording)
+        {
+            recording = null;
+            return recordedId != null && Recordings.TryGetValue(ShipRowId.Of(recordedId, Ship), out recording)
+                && recording != null;
+        }
+
+        /// <summary>This tree as ship <paramref name="ship"/> of its flight sees it
+        /// (<see cref="PlaybackRows"/>): the same id and branch points, over the ship's rows
+        /// (<paramref name="rowOf"/> a recording). For one loop unit build, never stored.</summary>
+        internal RecordingTree ForShip(int ship, Func<Recording, Recording> rowOf)
+        {
+            var of = new RecordingTree
+            {
+                Ship = ship,
+                MergePartnerCoastEvidence = MergePartnerCoastEvidence,
+                Id = Id,
+                TreeName = TreeName,
+                RootRecordingId = ShipRowId.Of(RootRecordingId, ship),
+                ActiveRecordingId = ShipRowId.Of(ActiveRecordingId, ship),
+                TreeFormatVersion = TreeFormatVersion,
+                RecordedVesselPids = RecordedVesselPids,
+            };
+            foreach (KeyValuePair<string, Recording> kv in Recordings)
+                if (kv.Value != null)
+                    of.Recordings[ShipRowId.Of(kv.Key, ship)] = rowOf(kv.Value);
+            foreach (KeyValuePair<uint, string> kv in BackgroundMap)
+                of.BackgroundMap[kv.Key] = ShipRowId.Of(kv.Value, ship);
+            foreach (BranchPoint recorded in BranchPoints)
+            {
+                BranchPoint point = DeepCloneBranchPoint(recorded);
+                if (point == null)
+                    continue;
+                for (int i = 0; i < point.ParentRecordingIds.Count; i++)
+                    point.ParentRecordingIds[i] = ShipRowId.Of(point.ParentRecordingIds[i], ship);
+                for (int i = 0; i < point.ChildRecordingIds.Count; i++)
+                    point.ChildRecordingIds[i] = ShipRowId.Of(point.ChildRecordingIds[i], ship);
+                of.BranchPoints.Add(point);
+            }
+            return of;
+        }
+
         internal static BranchPoint DeepCloneBranchPoint(BranchPoint source)
         {
             if (source == null)
@@ -944,6 +991,8 @@ namespace Parsek
 
         private static void LogBranchPointSaved(BranchPoint bp)
         {
+            if (TreeSaveDetailLog.Counted(TreeSaveDetail.BranchPoint))
+                return;
             var ic = CultureInfo.InvariantCulture;
             ParsekLog.Verbose("RecordingTree",
                 $"SaveBranchPoint: id={bp.Id} type={bp.Type} ut={bp.UT.ToString("F1", ic)}" +

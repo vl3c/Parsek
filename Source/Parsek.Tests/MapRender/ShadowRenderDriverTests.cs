@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Parsek;
+using Parsek.Display;
 using Parsek.MapRender;
 using Xunit;
 
@@ -275,8 +276,112 @@ namespace Parsek.Tests
         [Fact]
         public void DecideForGhost_InInteriorGap_NoPrior_IsHidden()
         {
-            var intent = Decide(31.0);          // gap, nothing drawn yet
+            var intent = Decide(31.0);          // gap after an orbit, nothing drawn yet
             Assert.False(intent.Visible);
+        }
+
+        // catches: no line at all, orbit or flown path, for a frame of fast warp that comes from the orbit before a
+        // burn into the moment between the burn's last sample and the next orbit (FFL-57 2026-12-26_0813: the burn is
+        // a recording of its own, with samples to 174651.1 and an orbit from 174653.1; the frame fell on 174652.3).
+        [Fact]
+        public void AFrameJustPastABurn_IsStillOnTheBurnsPath()
+        {
+            const uint pid = 4016u;
+            RenderSegment Seg(Treatment t, double s, double e) => new RenderSegment(
+                SegmentKind.Other, t, s, e, "Mun", t == Treatment.StockConic
+                    ? SegmentPayload.ForConic(new OrbitSegment { bodyName = "Mun", semiMajorAxis = 220000 })
+                    : SegmentPayload.Traced);
+            var burn = new GhostRenderChain("rec-burn", 0, 0,
+                new[] { Seg(Treatment.TracedPath, 174643.1, 174651.1), Seg(Treatment.StockConic, 174653.1, 180428.9) },
+                174643.1, 180428.9);
+            try
+            {
+                GhostRenderIntent orbit = GhostRenderDirector.Decide(
+                    GhostSample.InSegment(Seg(Treatment.StockConic, 172475.1, 174633.1), 0, 174632.3),
+                    default(GhostRenderIntent), "X");
+                ShadowRenderDriver.StampIntent(pid, 8600, orbit, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                GhostSample gap = ChainSampler.Sample(burn, 174652.3, GhostPlaybackLogic.LoopUnitSet.Empty);
+                Assert.Equal(Coverage.InInteriorGap, gap.Coverage);
+                GhostRenderIntent now = GhostRenderDirector.Decide(gap, orbit, "X");
+                ShadowRenderDriver.DropConicLeftBehind(pid, "rec-burn", in gap, in orbit, in now);
+                ShadowRenderDriver.StampIntent(pid, 8601, now, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                Assert.Equal(Treatment.TracedPath, now.Treatment);
+                Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 8601));
+
+                // The polyline draws the burn for it, whose last sample the head has passed: nothing else is painted.
+                var legs = new[] { Leg(174635.1, 174643.1), Leg(174643.1, 174651.1) };
+                double End(int frame) => ShadowRenderDriver.TracedPathEndUTThisFrame(pid, frame);
+                Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 174652.3, End(8601)));
+                Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindHeadLeg(legs, 174652.3, End(8601)));
+                Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 174653.2, End(8602)));
+                Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 174650.0, End(8601)));
+                Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindHeadLeg(legs, 174650.0, End(8602)));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
+        }
+
+        // catches: a burn kept as the ship's line, with the icon at its end, for the whole coast into the ground after it (lane
+        // LCO-2: a burn to 21104034.9 and a coast to 21119335.1 whose orbit dips under the ground, so no segment has it).
+        [Fact]
+        public void CoastIntoTheGroundAfterABurn_IsNoGapOnTheBurnsPath()
+        {
+            const uint pid = 4017u;
+            RenderSegment Path(double s, double e) => new RenderSegment(
+                SegmentKind.Other, Treatment.TracedPath, s, e, "Dres", SegmentPayload.Traced);
+            var coast = new RenderSegment(SegmentKind.Loiter, Treatment.StockConic, 21104034.9, 21119335.1, "Dres",
+                SegmentPayload.ForConic(new OrbitSegment { bodyName = "Dres", semiMajorAxis = 809000, eccentricity = 0.8541 }));
+            var chain = new GhostRenderChain("rec-deorbit", 0, 0,
+                new[] { Path(21103994.9, 21104034.9), Path(21119335.1, 21119615.1) }, 21103994.9, 21119615.1,
+                leftOutCoasts: new[] { coast });
+            var legs = new[] { Leg(21103994.9, 21104034.9), Leg(21119335.1, 21119615.1) };
+            try
+            {
+                GhostRenderIntent burn = GhostRenderDirector.Decide(
+                    ChainSampler.Sample(chain, 21104030, GhostPlaybackLogic.LoopUnitSet.Empty), default(GhostRenderIntent), "X");
+                foreach (double ut in new[] { 21104035.1, 21104055.0, 21119274.8 })
+                {
+                    GhostSample gap = ChainSampler.Sample(chain, ut, GhostPlaybackLogic.LoopUnitSet.Empty);
+                    GhostRenderIntent now = GhostRenderDirector.Decide(gap, burn, "X");
+                    ShadowRenderDriver.StampIntent(pid, 8700, now, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit),
+                        onLeftOutCoast: gap.LeftOutCoast.Payload.HasConic);
+
+                    Assert.Equal(Coverage.InInteriorGap, gap.Coverage);
+                    Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 8700));
+                    Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindHeadLeg(
+                        legs, ut, ShadowRenderDriver.TracedPathEndUTThisFrame(pid, 8700)));
+                }
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
+        }
+
+        private static GhostTrajectoryPolylineRenderer.LegPolyline Leg(double startUT, double endUT)
+            => new GhostTrajectoryPolylineRenderer.LegPolyline { startUT = startUT, endUT = endUT };
+
+        // catches: the leg of before a jump drawn in the gap after another one, or a leg that ended long before the
+        // path did (a landing, whose stay on the ground has no leg).
+        [Fact]
+        public void InAGap_TheLegBeforeItIsDrawn_AndNoOther()
+        {
+            RenderSegment Path(double s, double e) => new RenderSegment(
+                SegmentKind.Other, Treatment.TracedPath, s, e, "Mun", SegmentPayload.Traced);
+            GhostRenderIntent first = GhostRenderDirector.Decide(
+                GhostSample.InSegment(Path(100, 200), 0, 150), default(GhostRenderIntent), "X");
+            GhostRenderIntent now = GhostRenderDirector.Decide(
+                GhostSample.Gap(902, 900, default(RenderSegment), Path(800, 900)), first, "X");
+            var legs = new[] { Leg(100, 200), Leg(800, 900) };
+
+            Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 902, now.SegmentEndUT));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(new[] { Leg(800, 850) }, 902, now.SegmentEndUT));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 902, double.NaN));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(null, 902, 900));
         }
 
         // ---- Integration #2: an OVERLAP member is now PROCESSED (no longer skipped to legacy) ----
@@ -510,8 +615,8 @@ namespace Parsek.Tests
             // IsDirectorTracking). A regression that re-gated the stamp (a consumer would then read a
             // missing signal) is caught here.
             string normalized = CollapseWhitespace(StripLineComments(ReadShadowRenderDriverSource()));
-            Assert.Contains("else if (intent.Treatment == Treatment.TracedPath) { tracedPathIntentByPid[pid] = frame; }", normalized);
-            Assert.Contains("StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit);", normalized);
+            Assert.Contains("else if (intent.Treatment == Treatment.TracedPath) { tracedPathIntentByPid[pid] = (frame, onLeftOutCoast ? double.NaN : intent.SegmentEndUT); }", normalized);
+            Assert.Contains("StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit, sample.LeftOutCoast.Payload.HasConic);", normalized);
         }
 
         // ---- The frame a burn ends in: the conic takes the traced stamp away ----
@@ -565,6 +670,77 @@ namespace Parsek.Tests
             {
                 ShadowRenderDriver.Reset();
             }
+        }
+
+        [Theory]
+        [InlineData(40.0, false)] // a gap that began after another part of the flight
+        [InlineData(10.0, true)]  // the seam right after the orbit: held, and its seed with it
+        public void DropConicLeftBehind_TakesTheOldOrbitAwayInTheSameFrame(double gapStartUT, bool kept)
+        {
+            // catches: the orbit of before a clock jump driving icon and line for the frames its seed stays fresh.
+            const uint pid = 4014u;
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = lines.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            try
+            {
+                var orbit = new RenderSegment(SegmentKind.Loiter, Treatment.StockConic, 0, 10, "Kerbin",
+                    SegmentPayload.ForConic(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 700000 }));
+                GhostRenderIntent prior = GhostRenderDirector.Decide(
+                    GhostSample.InSegment(orbit, 0, 5), default(GhostRenderIntent), "X");
+                ShadowRenderDriver.StampIntent(pid, 70, prior, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                GhostSample gap = GhostSample.Gap(gapStartUT + 1.0, gapStartUT);
+                GhostRenderIntent now = GhostRenderDirector.Decide(gap, prior, "X");
+                ShadowRenderDriver.DropConicLeftBehind(pid, "rec-jump", in gap, in prior, in now);
+
+                Assert.Equal(kept, ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 71, out _, out _));
+                Assert.Equal(!kept, lines.Exists(l => l.Contains("[MapRender]") && l.Contains("Held orbit left behind: pid=4014")
+                    && l.Contains("orbitEndUT=10.0 gapStartUT=40.0 seedDropped=True")));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        [Fact]
+        public void ACoastTheChainLeavesOut_HasItsOwnSeedFromItsFirstFrame()
+        {
+            // catches: no seed on such a coast. In flight the map vessel is given the coast before this runs, and its
+            // drive then puts the seed of the frame before on it again; without a new seed that old orbit stays.
+            const uint pid = 4015u;
+            RenderSegment Conic(double s, double e, double sma) => new RenderSegment(
+                SegmentKind.Loiter, Treatment.StockConic, s, e, "Kerbin",
+                SegmentPayload.ForConic(new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = sma }));
+            try
+            {
+                GhostRenderIntent before = GhostRenderDirector.Decide(
+                    GhostSample.InSegment(Conic(0, 10, 700000), 0, 9), default(GhostRenderIntent), "X");
+                ShadowRenderDriver.StampIntent(pid, 70, before, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                GhostSample gap = GhostSample.Gap(10.5, 10, Conic(10, 900, 500000));
+                GhostRenderIntent now = GhostRenderDirector.Decide(gap, before, "X");
+                ShadowRenderDriver.DropConicLeftBehind(pid, "rec-coast", in gap, in before, in now);
+                ShadowRenderDriver.StampIntent(pid, 71, now, inUnit: false, unit: default(GhostPlaybackLogic.LoopUnit));
+
+                Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 71, out OrbitSegment seg, out string body));
+                Assert.Equal(500000.0, seg.semiMajorAxis);
+                Assert.Equal("Kerbin", body);
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+            }
+        }
+
+        [Fact]
+        public void RunFrame_DropsTheConicLeftBehind_SourceGate()
+        {
+            string normalized = CollapseWhitespace(StripLineComments(ReadShadowRenderDriverSource()));
+            Assert.Contains("priorIntentByPid[pid] = intent; DropConicLeftBehind(pid, traj.RecordingId, in sample, in prior, in intent);",
+                normalized);
         }
 
         [Fact]

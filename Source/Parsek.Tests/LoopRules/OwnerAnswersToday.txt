@@ -1,123 +1,33 @@
 # Flights that break an answer of 2026-12-24 today (OwnerAnswers.cs), and by how much. Who builds what is missing:
 # FlightTime   plan-one-launch-planner.md step 6, flights past other planets: per cent off the flown time on a leg between two
-#              planets. Right only where every path within 20% costs too much (route-and-loop-rules.md G7), which no one has checked
+#              planets. A flight to one planet picks its path at every window (route-and-loop-rules.md G7) and is
+#              here only when its next launch leaves no room for one (step 7)
 # LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves
 # EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one
-burn-round-the-sun loop duna-park-recorded: LeavingEdge=4960 EveryWindow=2
-burn-round-the-sun loop kerbin-duna-burn-round-the-sun: LeavingEdge=9921 EveryWindow=4
-burn-round-the-sun loop kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
-burn-round-the-sun loop kerbin-jool-burn-round-the-sun: LeavingEdge=18424 EveryWindow=10
-burn-round-the-sun loop kerbin-return-recorded: EveryWindow=4
-burn-round-the-sun loop kerbin-sarnus-burn-round-the-sun: LeavingEdge=20744 EveryWindow=13
-burn-round-the-sun loop moho-orbit-recorded: LeavingEdge=19629
-burn-round-the-sun loop moho2-landing-stock: LeavingEdge=20586 EveryWindow=18
-burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
-fits-no-rule loop duna-one-recorded: LeavingEdge=21171
-fits-no-rule loop duna3-landing-stock: LeavingEdge=4960 EveryWindow=2
-fits-no-rule loop kerbin-duna-and-back: FlightTime=35
-fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
+burn-round-the-sun loop carrier-four-probes-jool-moons to Bop: FlightTime=69 EveryWindow=10
+burn-round-the-sun loop carrier-four-probes-jool-moons to Pol: FlightTime=70 EveryWindow=10
+burn-round-the-sun loop carrier-four-probes-jool-moons to Vall: FlightTime=71 EveryWindow=10
+burn-round-the-sun loop carrier-probe-bop to Bop: FlightTime=70 EveryWindow=7
+burn-round-the-sun loop carrier-probe-pol to Pol: FlightTime=72 EveryWindow=11
+burn-round-the-sun loop carrier-probe-vall to Vall: FlightTime=72
+burn-round-the-sun loop kerbin-past-duna-vant: FlightTime=60
+burn-round-the-sun loop moho2-landing-stock: LeavingEdge=20519
+burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: FlightTime=43
+fits-no-rule loop carrier-four-probes-jool-moons to Laythe: FlightTime=69 EveryWindow=10
+fits-no-rule loop carrier-probe-laythe to Laythe: FlightTime=72 EveryWindow=3
+fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
+fits-no-rule loop kerbin-duna-station-and-back: FlightTime=44
+fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=27
+fits-no-rule loop kerbin-ike-tilted-station-and-back: FlightTime=45
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
+fits-no-rule loop kerbin-past-eve-duna-station: FlightTime=102
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
-fits-no-rule loop kerbin-past-tekto-slate: LeavingEdge=21314 EveryWindow=5
-fits-no-rule loop kerbin-past-tylo-jool-station: LeavingEdge=17514 EveryWindow=4
-fits-no-rule loop kerbin-past-tylo-laythe: LeavingEdge=13871 EveryWindow=3
-fits-no-rule route kerbin-past-tylo-jool-station: LeavingEdge=17514 EveryWindow=4
-moon-to-moon loop minmus-station-mun-base: LeavingEdge=36341
-moon-to-moon loop minmus-station-mun-station: LeavingEdge=36341
-moon-to-moon loop mun-minmus-stations-and-home: LeavingEdge=102931
-moon-to-moon route minmus-station-mun-base: LeavingEdge=36341
-moon-to-planet loop bop-ground-kerbin-orbit: EveryWindow=2
-moon-to-planet loop bop-orbit-ike-landing: EveryWindow=2
-moon-to-planet loop minmus-station-bop-station: EveryWindow=4
-moon-to-planet loop mun-orbit-laythe-vall: EveryWindow=4
-moon-to-planet loop pol-orbit-kerbin-orbit: EveryWindow=3
-moon-to-planet loop tal-ground-kerbin-orbit: EveryWindow=14
-moon-to-planet loop tal-orbit-kerbin-orbit: EveryWindow=14
-moon-to-planet loop tekto-ground-kerbin-orbit: EveryWindow=7
-moon-to-planet route minmus-station-bop-station: EveryWindow=4
-past-a-moon loop eve-gilly-recorded: LeavingEdge=9909 EveryWindow=2
-past-a-moon loop eve-orbit-recorded: LeavingEdge=9909 EveryWindow=2
-past-a-moon loop urlum-past-wal-kerbin: LeavingEdge=38140 EveryWindow=13
-planet-to-far-moon loop duna-ike-recorded: LeavingEdge=20249
-planet-to-far-moon loop duna-station-ike-recorded: LeavingEdge=19691
-planet-to-far-moon loop ike-station-recorded: LeavingEdge=19578
-planet-to-far-moon loop jool-bop-recorded: LeavingEdge=13096 EveryWindow=3
-planet-to-far-moon loop jool-laythe-bop-recorded: LeavingEdge=13429 EveryWindow=3
-planet-to-far-moon loop jool-laythe-recorded: LeavingEdge=13296 EveryWindow=3
-planet-to-far-moon loop jool-pol-recorded: LeavingEdge=13088 EveryWindow=3
-planet-to-far-moon loop jool-tour-recorded: LeavingEdge=13429 EveryWindow=3
-planet-to-far-moon loop jool-tylo-recorded: LeavingEdge=13273 EveryWindow=3
-planet-to-far-moon loop jool-vall-recorded: LeavingEdge=13300 EveryWindow=3
-planet-to-far-moon loop kerbin-duna-orbit-ike: LeavingEdge=18961
-planet-to-far-moon loop kerbin-duna-orbit-ike-station: LeavingEdge=18927
-planet-to-far-moon loop kerbin-eeloo-orbit: LeavingEdge=21241 EveryWindow=5
-planet-to-far-moon loop kerbin-gilly-direct-landing: LeavingEdge=8546
-planet-to-far-moon loop kerbin-ground-gilly-base: LeavingEdge=8546
-planet-to-far-moon loop kerbin-ground-ike-station: LeavingEdge=19014
-planet-to-far-moon loop kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13871 EveryWindow=3
-planet-to-far-moon loop kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5
-planet-to-far-moon loop kerbin-ike-orbit: LeavingEdge=19048
-planet-to-far-moon loop kerbin-karen-orbit: LeavingEdge=18463
-planet-to-far-moon loop kerbin-sarnus-orbit-hale: LeavingEdge=21347 EveryWindow=5
-planet-to-far-moon loop kerbin-tal-landing: LeavingEdge=20101 EveryWindow=14
-planet-to-far-moon loop kerbin-tekto-direct-landing: LeavingEdge=18079 EveryWindow=4
-planet-to-far-moon loop kerbin-thatmo-orbit: LeavingEdge=19353
-planet-to-far-moon loop kerbin-tylo-direct-landing: LeavingEdge=17140 EveryWindow=4
-planet-to-far-moon route ike-station-recorded: LeavingEdge=19578
-planet-to-far-moon route kerbin-duna-orbit-ike-station: LeavingEdge=18927
-planet-to-far-moon route kerbin-ground-gilly-base: LeavingEdge=8546
-planet-to-far-moon route kerbin-ground-ike-station: LeavingEdge=19014
-planet-to-far-moon route kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13871 EveryWindow=3
-planet-to-far-moon route kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5
-planet-to-planet loop dres-orbit-recorded: LeavingEdge=17605 EveryWindow=2
-planet-to-planet loop duna-aerocapture-recorded: LeavingEdge=20248
-planet-to-planet loop duna-direct-landing-recorded: LeavingEdge=20249
-planet-to-planet loop duna-direct-recorded: LeavingEdge=20230
-planet-to-planet loop duna-ground-kerbin-landing: LeavingEdge=53470
-planet-to-planet loop duna-long-park-landing-recorded: LeavingEdge=20247
-planet-to-planet loop duna-station-landing-recorded: LeavingEdge=19691
-planet-to-planet loop duna-two-stations-recorded: LeavingEdge=19691
-planet-to-planet loop eeloo-ground-kerbin-orbit: LeavingEdge=19092 EveryWindow=4
-planet-to-planet loop eeloo-orbit-recorded: LeavingEdge=21202 EveryWindow=5
-planet-to-planet loop eve3-landing-stock: LeavingEdge=7704
-planet-to-planet loop interbody-route-recorded/3daf0cff: LeavingEdge=19691
-planet-to-planet loop jool-orbit-recorded: LeavingEdge=13301 EveryWindow=3
-planet-to-planet loop kerbin-dres-orbit: LeavingEdge=17932 EveryWindow=2
-planet-to-planet loop kerbin-duna-airbrake-station: LeavingEdge=18559
-planet-to-planet loop kerbin-duna-direct-base: LeavingEdge=18601
-planet-to-planet loop kerbin-duna-direct-landing: LeavingEdge=18612
-planet-to-planet loop kerbin-duna-lander-mother-ship: LeavingEdge=18961
-planet-to-planet loop kerbin-duna-landing: LeavingEdge=18963
-planet-to-planet loop kerbin-duna-orbit: LeavingEdge=18944
-planet-to-planet loop kerbin-duna-tilted-orbit-landing: LeavingEdge=18955
-planet-to-planet loop kerbin-eeloo-orbit: LeavingEdge=17278 EveryWindow=6
-planet-to-planet loop kerbin-eve-direct-landing: LeavingEdge=8314
-planet-to-planet loop kerbin-eve-orbit: LeavingEdge=8554
-planet-to-planet loop kerbin-ground-duna-base: LeavingEdge=18962
-planet-to-planet loop kerbin-ground-duna-station: LeavingEdge=18929
-planet-to-planet loop kerbin-ground-duna-station-base: LeavingEdge=18924
-planet-to-planet loop kerbin-ground-moho-base: LeavingEdge=19765
-planet-to-planet loop kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow=13
-planet-to-planet loop kerbin-jool-orbit: LeavingEdge=17205 EveryWindow=4
-planet-to-planet loop kerbin-moho-direct-base: LeavingEdge=21243
-planet-to-planet loop kerbin-moho-direct-landing: LeavingEdge=21243
-planet-to-planet loop kerbin-plock-direct-landing: LeavingEdge=16092
-planet-to-planet loop kerbin-plock-landing: LeavingEdge=18443
-planet-to-planet loop kerbin-sarnus-orbit: LeavingEdge=21346 EveryWindow=5
-planet-to-planet loop plock-ground-kerbin-orbit: LeavingEdge=100007
-planet-to-planet route duna-station-ike-recorded: LeavingEdge=19691
-planet-to-planet route duna-station-landing-recorded: LeavingEdge=19691
-planet-to-planet route duna-two-stations-recorded: LeavingEdge=19691
-planet-to-planet route interbody-route-recorded/3daf0cff: LeavingEdge=19691
-planet-to-planet route kerbin-duna-airbrake-station: LeavingEdge=18559
-planet-to-planet route kerbin-duna-base-and-back: LeavingEdge=19327
-planet-to-planet route kerbin-duna-direct-base: LeavingEdge=18559
-planet-to-planet route kerbin-ground-duna-base: LeavingEdge=18928
-planet-to-planet route kerbin-ground-duna-station: LeavingEdge=18929
-planet-to-planet route kerbin-ground-duna-station-base: LeavingEdge=18924
-planet-to-planet route kerbin-ground-moho-base: LeavingEdge=16190 EveryWindow=2
-planet-to-planet route kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow=13
-planet-to-planet route kerbin-moho-direct-base: LeavingEdge=15841 EveryWindow=2
-station-to-planet loop kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
-station-to-planet route kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
+fits-no-rule loop kerbin-vall-orbit-and-back: FlightTime=23
+fits-no-rule loop sun-orbit-duna-orbit-jool: EveryWindow=3
+fits-no-rule route kerbin-past-eve-duna-station: FlightTime=102
+past-a-moon loop eve-gilly-recorded: LeavingEdge=19581
+past-a-moon loop sarnus-past-tekto-havous: EveryWindow=2
+past-a-moon loop urlum-past-wal-kerbin: EveryWindow=2
+planet-to-planet loop kerbin-past-duna-dres: FlightTime=34
+planet-to-planet loop kerbin-past-duna-jool: FlightTime=21

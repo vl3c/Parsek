@@ -34,6 +34,7 @@ if _HARNESS not in sys.path:
     sys.path.insert(0, _HARNESS)
 
 import hlib  # noqa: E402
+import run  # noqa: E402
 
 
 def _read(path):
@@ -82,16 +83,26 @@ class InjectionPresetSyncTests(unittest.TestCase):
 class ForgedPresetFamilyTests(unittest.TestCase):
     """`forged-<flight>`: no table row per flight, so the name itself is checked on every surface."""
 
-    def _flights(self, source):
-        text = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", source))
+    def _flights(self, name):
+        # The list is one partial class over several files (ForgedFlights.Tours.cs).
+        folder = os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules")
+        text = "\n".join(_read(os.path.join(folder, f)) for f in sorted(os.listdir(folder))
+                         if f == name + ".cs" or (f.startswith(name + ".") and f.endswith(".cs")))
         return set(re.findall(r"(?m)^\s+Add(?:WithLander)?\(\"([a-z0-9-]+)\"", text))
 
     def test_every_forged_lane_names_a_flight_of_its_install(self):
-        stock = self._flights("ForgedFlights.cs") | self._flights("ForgedFlights.Examples.cs")
-        packed = self._flights("OuterPlanetsFlights.cs")
-        self.assertTrue(stock and packed)
-        self.assertFalse([n for n in stock if n.startswith("opm-")],
-                         "a stock flight named opm-... cannot be told from an Outer Planets one")
+        # The flights of several ships are named after the moon a probe goes to, and all of them together.
+        probes = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ProbesToJool.cs"))
+        together = re.search(r"\bAll = \"([a-z0-9-]+)\"", probes).group(1)
+        stock = self._flights("ForgedFlights") | {together} | {
+            "carrier-probe-" + moon.lower() for moon in re.findall(r"\bMoon = \"(\w+)\"", probes)}
+        # prefix -> (flights, install)
+        packs = {"forged-opm-": (self._flights("OuterPlanetsFlights"), "modded-planets"),
+                 "forged-mpe-": (self._flights("MinorPlanetsFlights"), "modded-minor-planets")}
+        self.assertTrue(stock and all(flights for flights, _ in packs.values()))
+        for prefix in packs:
+            self.assertFalse([n for n in stock if ("forged-" + n).startswith(prefix)],
+                             "a stock flight cannot be told from one named %s..." % prefix)
         lanes = 0
         folder = os.path.join(_HARNESS, "scenarios")
         for name in sorted(os.listdir(folder)):
@@ -102,9 +113,14 @@ class ForgedPresetFamilyTests(unittest.TestCase):
             lanes += 1
             preset = m.group(1)
             self.assertTrue(hlib.is_forged_preset(preset), preset)
-            opm = preset.startswith("forged-opm-")
-            self.assertIn(preset[len("forged-opm-" if opm else "forged-"):], packed if opm else stock, name)
-            self.assertEqual(opm, 'instanceProfile = "modded-planets"' in text, name)
+            install = re.search(r"(?m)^instanceProfile\s*=\s*\"([^\"]*)\"", text).group(1)
+            prefix = next((p for p in packs if preset.startswith(p)), "forged-")
+            flights, needs = packs.get(prefix, (stock, None))
+            self.assertIn(preset[len(prefix):], flights, name)
+            if needs:
+                self.assertEqual(needs, install, name)
+            else:
+                self.assertNotIn(install, [n for _, n in packs.values()], name)
         self.assertGreater(lanes, 0)
 
     def test_the_family_is_known_on_every_surface(self):
@@ -122,6 +138,13 @@ class ForgedPresetFamilyTests(unittest.TestCase):
         self.assertIn('GetEnvironmentVariable("PARSEK_INJECT_PRESET")', source)
         self.assertIn('TreeName = "Forged ship"',
                       _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ForgeWriter.cs")))
+
+    def test_a_flight_of_several_ships_is_found_by_its_own_tree_name(self):
+        self.assertIn("w.tree.TreeName = name;",
+                      _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ForgeWriter.Ships.cs")))
+        self.assertEqual("treeName = carrier-four-probes-jool-moons",
+                         run.forged_tree_token("forged-carrier-four-probes-jool-moons"))
+        self.assertEqual("treeName = Forged ship", run.forged_tree_token("forged-kerbin-two-stations"))
 
 
 if __name__ == "__main__":

@@ -146,7 +146,9 @@ namespace Parsek.Tests.LoopRules
                 return double.PositiveInfinity;
             }
 
-            if (beside.Any(x => x))
+            double[] set = n == 2 ? stops[j].Times : null;
+            if (set != null) tries.Add(set);
+            else if (beside.Any(x => x))
             {
                 tries.Add(planned != null ? (double[])planned.Clone() : PastMoons(orbit, i, j, from, nodes, beside, Cost));
                 if (planned != null && pastOnWayOut) LeaveToMoon(orbit, nodes[1].Body, 0.0, tries[0], from);
@@ -160,15 +162,19 @@ namespace Parsek.Tests.LoopRules
                 tries.Add((double[])planned.Clone());
                 tries[0][0] = from + 0.5 * lap;
             }
-            else if (nodes[n - 1].Body == common)
+            else if (nodes[n - 1].Body == common && n == 2)
                 tries.Add(new[] { from + 0.5 * lap, from + lap });
+            else if (nodes[n - 1].Body == common)
+                // The last way, half a lap round the common body, is timed by where the pass before it is.
+                tries = Coarse(nodes.GetRange(0, n - 1), common, from + 0.5 * lap, double.NaN, double.NaN)
+                    .Select(t => t.Concat(new[] { t[n - 2] + (t[n - 2] - t[0]) }).ToArray()).ToList();
             else
                 tries = Coarse(nodes, common, from + 0.5 * lap, double.NaN, double.NaN);
 
             double[] best = tries[0];
             double cost = double.PositiveInfinity;
             // Between moons with wide spheres the time from centre to centre says too little: longer and shorter ones too.
-            foreach (double stretch in new[] { 1.0, 1.25, 0.8, 1.6 })
+            foreach (double stretch in set != null ? new[] { 1.0 } : new[] { 1.0, 1.25, 0.8, 1.6 })
                 for (int k = 0; k < tries.Count && double.IsInfinity(cost); k++)
                 {
                     best = (double[])tries[k].Clone();
@@ -176,8 +182,8 @@ namespace Parsek.Tests.LoopRules
                     cost = Cost(best);
                 }
             // Where a moon stands on its way round decides what its planet's pull is worth: look at one whole lap of it.
-            if (planned == null && !freeStart && sky.Parent(body) != common) Lap(0, sky.OrbitOf(body).Period);
-            if (planned == null && nodes[n - 1].Body != lastCommon && sky.Parent(nodes[n - 1].Body) != lastCommon) Lap(n - 1, sky.OrbitOf(nodes[n - 1].Body).Period);
+            if (planned == null && set == null && !freeStart && sky.Parent(body) != common) Lap(0, sky.OrbitOf(body).Period);
+            if (planned == null && set == null && nodes[n - 1].Body != lastCommon && sky.Parent(nodes[n - 1].Body) != lastCommon) Lap(n - 1, sky.OrbitOf(nodes[n - 1].Body).Period);
 
             void Lap(int which, double period)
             {
@@ -197,7 +203,7 @@ namespace Parsek.Tests.LoopRules
             if (freeStart || pastOnWayOut) step[0] = 0.02 * lap;
             for (int k = 1; k < n; k++) if (beside[k]) step[k] = 0.01 * sky.OrbitOf(nodes[k].Body).Period;
             if (nodes[n - 1].Body == lastCommon) step[n - 1] = 0.0;
-            for (int round = 0; round < 7; round++)
+            for (int round = 0; round < 7 && set == null; round++)
             {
                 bool better = false;
                 for (int k = 0; k < n; k++)
@@ -206,7 +212,7 @@ namespace Parsek.Tests.LoopRules
                         double[] t = (double[])best.Clone();
                         t[k] += side * step[k];
                         double c = Cost(t);
-                        if (c < cost) { cost = c; best = t; better = true; break; }
+                        if (c < cost + level) { cost = c; best = t; better = true; break; }
                     }
                 if (!better) for (int k = 0; k < n; k++) step[k] *= 0.4;
             }

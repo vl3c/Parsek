@@ -1,0 +1,153 @@
+schema = 1
+id = "FFL-64-forged-mun-station-kerbin-station-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE HOME FROM A STATION ROUND THE MUN TO ONE ROUND KERBIN DOCKS ON TWO LAUNCHES.
+# LIVE-PROVEN 2026-12-25_0115 PASS at 84bee4157, 672 s (todo MOON-TURN), on launches once per lap of the Mun. Timed again
+# since for the launches of MOON-TO-PLANET-STATION-ONCE-A-LAP, one every 1.6 days, and OWED on those.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 6): the ship leaves when the station round the Mun is where it was
+# undocked from. It flew no low orbit on the way, so the coast home is flown up to 5 percent longer or shorter, with a
+# small burn, until the station round Kerbin is where the path crosses its orbit (owner, 2026-12-24 10:57Z). That path is
+# turned with the Mun to the end. One ship at a time.
+#
+# THE FLIGHT IS MADE UP. `mun-station-kerbin-station` of `ForgedFlights`: undock at 50 km over the Mun, dock
+# at 200 km over Kerbin, 10 LiquidFuel moved. No recording of ours goes home from a station to a station.
+# The preset (`LoopRules/ForgedSave.cs`) stands both stations in the save, pids 2710512000 (Mun) and
+# 2710513000 (Kerbin), each a tank of 660 of 720 LiquidFuel, a port and a probe core.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 174917.12 and
+# 209534.01, coasts 647.5 and 110.5 s longer, docks 209145.2 and 243225.1; the drawn ship is at the port, 0 m off.
+# The route goes on at 172,000.
+#
+# WHAT IT PROVES: 1. The coast that is flown longer has no step where the time is added (184024.8 to 184672.3) nor
+# where the ship is on its recorded way again (208925.2): `allowedAnomalies` is empty. Before the fix the map
+# drew the last part up to 100 km off. 2. The drawn ship reaches the live Kerbin station twice, on coasts of two
+# different lengths. 3. 10 LiquidFuel move each time.
+# A RED MEANS: no timing line, the flight fell back to another method; an anomaly at one of the stops, the two
+# pieces of the coast are drawn by two turns; no `dock reached`, the ship is drawn off the live station; a wrong
+# tank, the route's books.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-63 flies the way out, whose wait is in the low orbit. 2 explicit-UT waits only.
+#   3 dwells: 20 s at 1x at each of the three stops, 97 s to each dock.
+#   4 the long stretches at 10000x from the space center; 20,000 s at 100x beside the station (200 s wall).
+#   5 no burn, no coast.                       6 fail fast: retry "none".
+#   7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 760 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-mun-station-kerbin-station) from a station 50 km over the Mun to one 200 km over Kerbin, run as a supply route: with no low orbit to wait in, the way home is flown up to 5 percent longer, and the ship docks at the live Kerbin station on two launches running, 10 LiquidFuel each time (todo MOON-TURN)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-64", "forged-flight", "logistics", "route", "station", "docking", "return", "kerbin", "mun", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-mun-station-kerbin-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "a966949debe3bdece03e9d184ded52a9", name = "FFL64 Home Run" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "172000", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL64 Home Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl64-active" }, expect = "OK" },
+  # The first launch, 174917.12. Its coast home is flown 648 s longer: both ends of the change at 1x on the map.
+  { cmd = "WarpToUT", args = { ut = "183712", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl64-under-way" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl64-under-way", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl64-way1" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "184014", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "184034", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "184662", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "184682", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Where the aimed coast ends and the recorded way goes on, 208925.2.
+  { cmd = "WarpToUT", args = { ut = "208915", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "208935", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Its dock, 209145.2.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "209053", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "209150", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl64-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # The second: launch 209534.01, 111 s longer, dock 243225.1.
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "243022", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl64-due2" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl64-due2", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl64-way2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "243132", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "243230", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl64-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:640", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "mun", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 8, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=a966949debe3bdece03e9d184ded52a9 route=[^ \\r\\n]+ name='FFL64 Home Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL64 Home Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "MissionLoopUnit: mission='[^']*' tree=a966949debe3bdece03e9d184ded52a9 meets its station round Mun: [^\\r\\n]* home=\\[station on the path turned with the moon [^\\r\\n]*no low orbit, ",
+  "MissionLoopUnit: mission='[^']*' tree=a966949debe3bdece03e9d184ded52a9 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=136116\\.[0-9]+ ",
+  "(?s)MISSIONMARK label=ffl64-way1 (?:(?!MISSIONMARK label=ffl64-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=20914[3-7](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl64-way1 (?:(?!MISSIONMARK label=ffl64-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station K pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl64-way1 (?:(?!MISSIONMARK label=ffl64-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=136116\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl64-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL64 Home Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl64-docked1 (?:(?!MISSIONMARK label=ffl64-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=24322[3-7](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl64-docked1 (?:(?!MISSIONMARK label=ffl64-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station K pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl64-docked1 (?:(?!MISSIONMARK label=ffl64-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=136116\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl64-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL64 Home Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "is not timed to a station round a moon",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

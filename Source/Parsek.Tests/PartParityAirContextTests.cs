@@ -67,6 +67,27 @@ namespace Parsek.Tests
             Assert.True(slant < 2000.0, "slant=" + slant);
         }
 
+        // ----- the sea slots -----
+
+        [Fact]
+        public void SeaSlotLatLon_KeepsTheBandsSpacing_ThatFarEastOfThePad()
+        {
+            PartParityAirPlan.SeaSlotLatLon(0, 2, KerbinRadius, 4000.0, out double lat0, out double lon0);
+            PartParityAirPlan.SeaSlotLatLon(1, 2, KerbinRadius, 4000.0, out double lat1, out double lon1);
+            Assert.Equal(lon0, lon1, 12);
+            Assert.InRange(PartParityAirPlan.SurfaceDistanceM(lat0, lon0, lat1, lon1, KerbinRadius), 39.9, 40.1);
+            Assert.InRange(PartParityAirPlan.SurfaceDistanceM(lat0, PartParityAirPlan.PadLongitudeDeg, lat0, lon0, KerbinRadius), 3999.0, 4001.0);
+            Assert.True(lon0 > PartParityAirPlan.PadLongitudeDeg);
+        }
+
+        [Fact]
+        public void TheSeaHold_IsUnderWaterAndAboveTheSeaFloor_TheSpawnAboveTheWater()
+        {
+            // The slot search takes only a sea floor deeper than WaterDepthBelowM.
+            Assert.InRange(PartParityAirPlan.SeaHoldAltitudeM, PartParityBurstPlan.WaterDepthBelowM + 4.0, -4.0);
+            Assert.True(PartParityAirPlan.SeaSpawnAltitudeM > 0.0);
+        }
+
         // ----- the pad distance (admission) -----
 
         [Fact]
@@ -282,7 +303,8 @@ namespace Parsek.Tests
             string spawnHeld = ctxSource.Substring(sh, ctxSource.IndexOf("internal static void HoldReadyCases(", sh, StringComparison.Ordinal) - sh);
             Assert.Contains("PartParityAirPlan.SlotLatLon(slot, count, body.Radius, out double lat, out double lon);", spawnHeld);
             Assert.Contains("double alt = PartParityStateRules.AirSpawnAltitudeM;", spawnHeld);
-            Assert.Contains("GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, alt, PartParityAirPlan.HeldDescentMps,", spawnHeld);
+            Assert.Contains("GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, spawnAlt, PartParityAirPlan.HeldDescentMps,", spawnHeld);
+            Assert.Contains("double spawnAlt = alt;", spawnHeld);
             Assert.Equal(0.0, PartParityAirPlan.HeldDescentMps);
             // The hold reads the surface frame in doubles, never the pad host's sway.
             string hold = Source("PartParityFxHold.cs");
@@ -307,9 +329,11 @@ namespace Parsek.Tests
             string driver = Source("PartParityStateDriver.cs");
             string air = Source("PartParityAirContext.cs");
             int step = driver.IndexOf("internal static void Step(WaveCase wc)", StringComparison.Ordinal);
-            int hook = driver.IndexOf("if (run.Air && run.Pressed) PartParityAirContext.StepFull(wc, run, part, now, animating);", StringComparison.Ordinal);
+            int hook = driver.IndexOf("if (run.Air && run.Pressed) PartParityAirContext.StepFull(wc, run, part, now, moving);", StringComparison.Ordinal);
             int reached = driver.IndexOf("if (!run.Reached)", step, StringComparison.Ordinal);
             Assert.True(step >= 0 && hook > step && reached > hook, $"step={step} hook={hook} reached={reached}");
+            // A clip held at speed 0 beside the canopy's plays for good: both waits read what moves.
+            Assert.Contains("o.AnimationPlaying = moving;", driver.Substring(reached, driver.IndexOf("StateReached(run.Option, o)", reached, StringComparison.Ordinal) - reached));
             Assert.Contains("GhostCoOrbitalRig.SpawnInAir(node, body, lat, lon, alt, PartParityStateRules.AirSpawnDescentMps,", air);
             Assert.DoesNotContain("SpawnCoOrbital", air);
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));

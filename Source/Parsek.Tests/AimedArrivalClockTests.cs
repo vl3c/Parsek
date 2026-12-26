@@ -32,7 +32,7 @@ namespace Parsek.Tests
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
             later = unit.ArrivalTurnSource.ArrivesLaterSeconds(0);
             entry = unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - unit.SpanStartUT;
-            Assert.InRange(later, 12000.0, 12500.0);
+            Assert.InRange(later, 28800.0, 29000.0);
         }
 
         public void Dispose()
@@ -178,7 +178,7 @@ namespace Parsek.Tests
             try
             {
                 ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10, drawn.Payload.Conic, drawn.FrameBodyName);
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, stay, shift, shift + 0.5));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, stay, shift, shift + 0.5, () => live));
                 Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 11, out _, out _));
             }
             finally { ShadowRenderDriver.Reset(); }
@@ -217,30 +217,114 @@ namespace Parsek.Tests
             try
             {
                 Seed();
-                Assert.True(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(past)));
+                Assert.True(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(past), () => past));
                 Assert.False(Seeded(11));
-                // One clock over both legs, and a clock that moves on one leg: the seed stays.
+                // A clock that moves on one leg: the seed stays.
                 Seed();
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(before)));
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, sun, Shift(before), Shift(past)));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, sun, Shift(before), Shift(past), () => past));
                 // This frame's own seed is never dropped.
-                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 10, target, Shift(before), Shift(past)));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 10, target, Shift(before), Shift(past), () => past));
                 Assert.True(Seeded(11));
             }
             finally { ShadowRenderDriver.Reset(); }
         }
 
-        // catches: the drop moved behind the drive call that reads the seed.
+        // catches: the icon on the orbit the ship has just left for one frame, where two orbits share one clock (V3M
+        // 2026-12-26_0819: the first frame of the transfer after extra laps, 4,357 km at 100000x).
+        [Fact]
+        public void PastAJoinOnOneClock_LastFramesOrbitIsNotDrawn()
+        {
+            const uint pid = 4245;
+            const double shift = 11725306.7, join = 2653438.5, live = 14380674.5;
+            OrbitSegment laps = SunLeg(LoopUT(entry - 5.0));
+            laps.startUT = 434377.5;
+            laps.endUT = join;
+            OrbitSegment transfer = laps;
+            transfer.startUT = join;
+            transfer.endUT = join + 340000.0;
+            transfer.inclination += 7.0;
+            bool Dropped(int frame, OrbitSegment applied, double at)
+                => ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, frame, applied, shift, shift, () => at);
+            ShadowRenderDriver.Reset();
+            try
+            {
+                ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10, laps, laps.bodyName);
+                Assert.False(Dropped(11, transfer, join + shift - 1.0));            // still on the laps
+                Assert.False(Dropped(11, transfer, transfer.endUT + shift + 1.0));  // on neither: the seed is as good
+                OrbitSegment longer = laps;
+                longer.endUT = transfer.endUT;
+                Assert.False(Dropped(11, longer, live));                            // the same orbit, recorded in pieces
+                Assert.False(Dropped(10, transfer, live));                          // this frame's own seed
+                Assert.True(Dropped(11, transfer, live));
+                Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 11, out _, out _));
+            }
+            finally { ShadowRenderDriver.Reset(); }
+        }
+
+        // catches: the icon off its orbit until the next half-second map pass where the second half of a longer coast
+        // begins (FFL-68 2026-12-25_1336, 2,259 km), and a clock moved twice, or for another orbit, or for another ship.
+        [Fact]
+        public void WhereAnAimedCoastChangesItsClock_TheIconsClockGoesWithTheOrbit()
+        {
+            const uint pid = 4244;
+            const double shift = 1038039.6, longer = 8223.9;
+            OrbitSegment first = SunLeg(LoopUT(entry - 5000.0)), second = first, other = first;
+            second.aimedClockSeconds = other.aimedClockSeconds = longer;
+            other.semiMajorAxis *= 1.01;
+            void Stamp(int frame, OrbitSegment s) => ShadowRenderDriver.StampIntent(pid, frame,
+                new GhostRenderIntent(true, Treatment.StockConic, 0.0, s.bodyName, SegmentPayload.ForConic(s), null), false, default(GhostPlaybackLogic.LoopUnit));
+            void Applied(double at, double clock)
+            {
+                GhostMapPresence.ghostOrbitEpochShift[pid] = at;
+                GhostMapPresence.ghostOrbitAimedClock[pid] = clock;
+            }
+            double Now() => GhostMapPresence.GetGhostOrbitEpochShift(pid);
+            ShadowRenderDriver.Reset();
+            try
+            {
+                Applied(shift, 0.0);
+                Stamp(10, first);
+                Assert.Equal(shift, Now());
+                Stamp(11, second);
+                Assert.Equal(shift + longer, Now(), 6);
+                Stamp(12, second);
+                Assert.Equal(shift + longer, Now(), 6);
+                // A map pass was there first.
+                Stamp(13, first);
+                Applied(shift + longer, longer);
+                Stamp(14, second);
+                Assert.Equal(shift + longer, Now(), 6);
+                // The next orbit waits for the pass that applies it.
+                Applied(shift, 0.0);
+                Stamp(15, first);
+                Stamp(16, other);
+                Assert.Equal(shift, Now());
+                // A vessel without a clock gets none.
+                Stamp(17, first);
+                GhostMapPresence.ghostOrbitEpochShift.Remove(pid);
+                Stamp(18, second);
+                Assert.False(GhostMapPresence.ghostOrbitEpochShift.ContainsKey(pid));
+            }
+            finally
+            {
+                ShadowRenderDriver.Reset();
+                GhostMapPresence.ghostOrbitEpochShift.Remove(pid);
+                GhostMapPresence.ghostOrbitAimedClock.Remove(pid);
+            }
+        }
+
+        // catches: the drop, and the orbit put on the live clock in the seed's place, moved behind the drive call.
         [Fact]
         public void TheMapOrbit_DropsTheSeedBeforeItIsDriven()
         {
             string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
             body = body.Substring(body.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
-            int drop = body.IndexOf("DropStockConicSeedOfAnotherClock(", StringComparison.Ordinal);
+            int drop = body.IndexOf("ReplaceSeedOfAnotherClock(", StringComparison.Ordinal);
+            int before = body.IndexOf("double shiftBefore = StoredEpochShift(vessel.persistentId);", StringComparison.Ordinal);
             int store = body.IndexOf("ghostOrbitEpochShift[vessel.persistentId] = ", StringComparison.Ordinal);
             int drive = body.IndexOf("vessel.orbitDriver.updateFromParameters();", StringComparison.Ordinal);
-            Assert.True(0 < drop && drop < store && store < drive);
+            Assert.True(0 < before && before < drop && drop < store && store < drive);
         }
 
         // catches: the arrival probe reading the drawn leg where it was recorded to end, hours before the planet.

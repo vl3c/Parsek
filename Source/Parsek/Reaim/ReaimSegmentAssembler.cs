@@ -347,7 +347,7 @@ namespace Parsek.Reaim
             {
                 bool arrives = IsArrivalChain(s, target, recordedArrivalUT);
                 any |= arrives;
-                turned.Add(arrives ? RotateLanForParkRephase(s, target.DegreesOn(s.bodyName, turnDeg)) : s);
+                turned.Add(arrives ? TurnLaunchConic(s, target.DegreesOn(s.bodyName, turnDeg), target.Axis) : s);
             }
             return any ? turned : null;
         }
@@ -508,8 +508,8 @@ namespace Parsek.Reaim
                     {
                         OrbitSegment adjusted = s;
                         if (arrivalRestitchRotationDeg != 0.0)
-                            adjusted = RotateLanForParkRephase(
-                                adjusted, targetBody.DegreesOn(s.bodyName, arrivalRestitchRotationDeg));
+                            adjusted = TurnLaunchConic(
+                                adjusted, targetBody.DegreesOn(s.bodyName, arrivalRestitchRotationDeg), targetBody.Axis);
                         if (captureRetimeShiftSeconds != 0.0)
                             adjusted = ShiftInTime(adjusted, captureRetimeShiftSeconds);
                         result.Add(adjusted);
@@ -538,7 +538,7 @@ namespace Parsek.Reaim
             if (!replaced)
                 return null; // no heliocentric leg in this member -> faithful (body-relative legs follow their bodies)
 
-            result.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            result.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             // Coalesce same-orbit fragments the recorder split at recording-mode transitions, so a looped
             // member never lands its playback head in a too-short fragment (the decouple-seam flash). This
             // is the LEGACY/re-aim consumer's call; the new MapRender pipeline coalesces separately in

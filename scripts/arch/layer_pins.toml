@@ -72,9 +72,10 @@ pairs = [
 [[backward]]
 edge = "Recording -> Logistics"
 layers = "model -> features"
-count = 46
+count = 47
 pairs = [
     "BackgroundRecorder -> ResourceAmount",
+    "BackgroundRecorder -> RouteSplitStay",
     "ChainTipRouteCargo -> RetiredRouteCargoRow",
     "ChainTipRouteCargo -> RetiredRouteCargoSnapshotCapture",
     "ChainTipRouteCargo -> RetiredRouteCargoStore",

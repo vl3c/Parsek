@@ -690,7 +690,9 @@ namespace Parsek
             tailSeed = default(TailDerivedOrbitSeed);
             detail = null;
 
-            if (traj == null || !terminalMapPresenceRegion)
+            // Past an end whose stored orbit is a dropped prediction's, the stored endpoint body is that
+            // prediction's too: the proto seed answers with the orbit the piece ended on.
+            if (traj == null || !terminalMapPresenceRegion || RecordedEndOrbit.StoredOrbitIsPastEnd(traj))
                 return false;
 
             if (!RecordingEndpointResolver.TryGetPreferredEndpointBodyName(
@@ -1049,6 +1051,7 @@ namespace Parsek
         private static Recording ResolveLiveSegmentBearingChainTip(IPlaybackTrajectory traj)
         {
             var rec = traj as Recording;
+            rec = rec?.ShipRowOf ?? rec;
             if (rec == null || string.IsNullOrEmpty(rec.ChainId)
                 || string.IsNullOrEmpty(rec.RecordingId))
                 return null;
@@ -2000,6 +2003,7 @@ namespace Parsek
         internal static bool TryDecideVesselGonePastEnd(
             Recording rec, double sampleUT, out string reason, out string detail)
         {
+            rec = rec?.ShipRowOf ?? rec;
             if (TryDecideSuccessorTookOverPastEnd(
                     rec, sampleUT, RecordingStore.CommittedRecordings, out reason, out detail))
                 return true;
@@ -2144,10 +2148,16 @@ namespace Parsek
             return successor != null;
         }
 
-        /// <summary><see cref="TryResolveStructuralSuccessor"/> over the committed list.</summary>
+        /// <summary><see cref="TryResolveStructuralSuccessor"/> over the committed list; for the row of
+        /// a further ship the same ship's row of the next recording (<see cref="PlaybackRows"/>).</summary>
         internal static bool TryResolveNextRecordingOfVessel(Recording rec, out Recording next)
         {
-            return TryResolveStructuralSuccessor(rec, RecordingStore.CommittedRecordings, out next, out double _);
+            if (!TryResolveStructuralSuccessor(rec?.ShipRowOf ?? rec, RecordingStore.CommittedRecordings,
+                    out next, out double _))
+                return false;
+            int ship = ShipRowId.ShipOf(rec.RecordingId);
+            return ship == 0
+                || TryGetCommittedRecordingById(ShipRowId.Of(next.RecordingId, ship), out int _, out next);
         }
 
         /// <summary>

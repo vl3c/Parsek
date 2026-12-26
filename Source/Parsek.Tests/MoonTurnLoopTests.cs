@@ -63,7 +63,7 @@ namespace Parsek.Tests
             Loop loop = Load(fixture, tree, fromTheGround ? (Action<Mission>)null : OneAtATime);
             MoonTurn moon = loop.Moon;
             Assert.True(moon != null, Why());
-            List<MoonTrip.Piece> pieces = MissionLoopUnitBuilder.DrawnPieces(
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(
                 loop.Unit.MemberIndices.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(
                     loop.Unit.MemberStartUT(i, loop.Unit.SpanStartUT), loop.Unit.MemberEndUT(i, loop.Unit.SpanEndUT))),
                 loop.Committed, null);
@@ -142,11 +142,10 @@ namespace Parsek.Tests
             Assert.True(orbits > 0 && samples > 0 && crossings > 0 && (ground > 0) == (trip.TouchesPlanet || trip.TouchesMoon), orbits + " " + samples + " " + ground + " " + crossings);
         }
 
-        // catches: a flight that meets a station, a trip to another planet or a hop between
-        // two moons taken for one. They keep the windows they had.
+        // catches: a flight that meets a station or a trip to another planet taken for one. They keep the windows
+        // they had.
         [Theory]
         [InlineData("interbody-route-recorded", "cannot be timed", "02382fcd")]
-        [InlineData("mun-minmus-recorded", "not between two bodies")]
         [InlineData("duna-ike-recorded", "")]
         public void EveryOtherFlight_KeepsItsWindows(string fixture, string why, string tree = null)
         {

@@ -403,6 +403,12 @@ PlaybackResolver.RunFrame(ghost):                       (= ShadowRenderDriver.Ru
   Both stamps outlive their frame by that tolerance and the readers ask for the traced one first, so
   a conic decision also removes the ghost's traced stamp (`ShadowRenderDriver.StampIntent`): in the frame a
   burn ends, the stale one left the ghost with no line and no icon (todo GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END).
+  The icon is on the orbit from its first frame, the stock line only when it will last: a line that was
+  off and whose conic ends within 8 frames at the clock's step stays off (line rule `held-short-piece`,
+  `GhostIconPlacement.IsConicTooShortToLight`) and Parsek's own line draws the arc
+  (todo MAP-LINE-FLASH-ON-A-SHORT-ORBIT-PIECE). It holds only where the forward pass queued that arc this
+  frame (`IsCurrentArcQueuedOnFrame`): inside a stay orbit the ellipse is the stock line's, so it is lit.
+  A line already lit is never taken off by this rule.
   "Full collapse" applies only to the OWNED surfaces (TracedPath, markers), which lose their
   side-channels entirely.
 
@@ -519,6 +525,10 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   at `dockUT` and the merged-child chain begins (a make-before-break *member* swap). v1 renders this via
   the span-clock member sequencing + the presence lifecycle; the unified *docked-stretch* presence
   across two trees is deferred (§17 cross-tree dock).
+- **The first instant of a piece:** a recording starts at its branch point and its first sample follows a
+  physics tick or more later. A traced first phase at most 0.5 s ahead owns that gap
+  (`ChainSampler.TrySampleTracedLeadIn`): there is no prior intent to hold, and a hidden one would leave the
+  ghost to the stock line of its end orbit for those frames (todo MAP-LINE-FLASH-AT-A-DOCK).
 - **Undock / EVA split** (one vessel → N at `splitUT`): the parent chain ends, each child begins a
   faithful member chain at `splitUT`. EVA is the same seam (a kerbal becomes its own vessel, rendered as
   a faithful `TracedPath`/`SuppressedMarker` member). Claw grab/release is the generic couple/decouple
@@ -1019,7 +1029,10 @@ or `TracedPathTreatment`.
 - The decision is a SUPERSET of the line-hide, so no marker gap; the line Postfix sets
   `drawIcons=NONE` whenever the TracedPath owns, so no double marker.
 - The marker rides the line via `GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline`
-  when a leg drew, else the trajectory head. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
+  when a leg drew, else the trajectory head. Line, icon and marker of a loop's or route's member all
+  read `GhostPlaybackLogic.DrawnRecording`, never the committed recording: it holds the launch's aimed
+  path and its stretches beside a real station (`BesideStationPaths`), so a surface that skips it
+  leaves the others. The `IsIconSuppressed` / `ghostsWithSuppressedIcon`
   disjunct is the KEPT PERMANENT no-conic / suppressed-icon fallback (see the polyline entry).
 - A flight map vessel the no-segment arm keeps past its recorded segments is parked on its
   end orbit (`ParkRetainedGhostOnTerminalOrbit`: the end spawn's orbit applied, every segment
@@ -1087,7 +1100,8 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   refused them a map vessel, so they had no stock icon).
 - Ghost icons follow the stock zoom fade and the stock vessel-type filters like real vessels, and
   count in the map and Tracking Station filter button numbers (a `Placed` icon fades against the
-  planet's radius, `GhostIconPlacedFadePatch`).
+  planet's radius, or, when only the faded line put it there, against its own orbit,
+  `GhostIconPlacedFadePatch`).
 - Set As Target works on a ghost in the air or on the ground like on a real ship (it keeps a map
   vessel off its orbit since step 8); the closest-approach marks are hidden while the ghost is off
   a drawn conic (`GhostTargetApproachMarksPatch`).
@@ -1153,7 +1167,11 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   ghost whose fresh record is not `Conic` (they would sit on a conic nobody draws);
   `GhostIconPlacedFadePatch` (Postfix on `OrbitRendererBase.SplineOpacityUpdate`) re-runs stock's
   zoom fade for a `Placed` ghost against the planet's radius instead of the hidden conic's
-  semi-major axis, so the icon fades with the planet rather than with an orbit it is not on.
+  semi-major axis, so the icon fades with the planet rather than with an orbit it is not on. A
+  ghost held off its conic only because the line had faded out (`HeldFadedOut`, step 7) fades by
+  that conic, the one the writer keeps aside (`ResolveFadeLength`): the opacity is what brings it
+  back, and by the radius it stayed at 0 for good wherever the camera stood more than 25 planet
+  radii but less than 25 semi-major axes away.
 - The situation (`GhostMapSituationPolicy.ResolveForVessel`) reads the record's altitude for the
   inside-atmosphere test when the record has a pose (`GhostIconPlacement.ResolveInsideAtmosphere`),
   else the orbit's own altitude; it no longer reads `staticPressurekPa`, which stock does not
@@ -1183,7 +1201,10 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   (`PlanArcClip`: visible bounds, not parabolic, plan `Sample`) and anomaly resolve
   (`OrbitArcSampler.TryResolveArcAnomalies`), and requires the draw mode stock will read
   (`REDRAW_AND_RECALCULATE`). Stock's `DrawOrbit` runs `UpdateSpline` only with a line opacity above
-  0 too (`StockLineOpacity`, a field ref to the protected `lineOpacity`): a conic whose clip would
+  0 too (`StockLineOpacity`, a field ref to the protected `lineOpacity`). The rule reads the opacity
+  the line will have at that draw (`TryPredictAtDraw`, stock's own step for this frame): the value
+  before the step belongs to the last frame's orbit, and a ghost leaving a moon would carry that
+  orbit's 0 onto the planet's and lose its line and conic for one frame. A conic whose clip would
   run but for that fade is `HeldFadedOut`, held like `HeldUnderground` (a map looking at another
   planet fades every orbit there). The seam-crossing measure still reads such a ghost on its conic
   (`MapRenderProbe.IsOnConic`), as it does a faded orbit above the ground.
@@ -1261,6 +1282,10 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   same tick (`placed-to-terminal-orbit`), since that scene drives a terminal-orbit vessel with no
   stored bounds (since step 9 it switches in place, next section). `continuation-taken-over` and
   the loop window teardown still remove; the flight chain re-point is a mode switch since step 9.
+- A flight ghost on its recorded samples (`flightStateVectorOrbitTrajectories`) goes over to its
+  conic where a coast stored as an orbit begins (`TryFindCoastSegmentForStateVectorGhost`: an
+  OrbitalCheckpoint section with a segment over the head): a state-vector update is refused there,
+  so it had no icon until the next samples (todo MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES).
 - The vessel, its pid, name and type never change across a switch, so nothing keyed on them needs
   a refresh; the target, focus and the Tracking Station row survive a gap or a threshold crossing.
   The name / type refresh of PR 3072 (`RefreshGhostProtoNamesAndTypes`) runs at the step 9 chain
@@ -1637,11 +1662,14 @@ This section states which surface owns it.
   is subsurface. It has no recorded samples to fall back on, so the FIX #27 leg
   compensation cannot apply to it; excluding it draws nothing at all.
 - A RECORDED hyperbola whose periapsis is under the ground but whose own span stays above it
-  (`IsRecordedHyperbolaAboveSurface`, 2026-12-23, todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN) is
+  (`IsEdgeConicAboveSurface`, 2026-12-23, todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN) is
   ORBIT-OWNED too: an approach from the edge of the sphere of influence, or a steep escape to it, has
   no sample of its own body on the edge's side, so leaving it to a leg leaves a hole the Director
   fills with the orbit before it. The stock line then shows only the recorded window
-  (`lineRule=clipped`). A recorded ellipse keeps the FIX #27 rule.
+  (`lineRule=clipped`). A recorded ellipse keeps the FIX #27 rule. A coast to or from a moon that one
+  launch of a loop AIMED (`OrbitSegment.isAimedCoast`, set by `MoonBend.TryWriteSegment`, 2026-12-24) is
+  ORBIT-OWNED on the same terms when it is an ellipse: the recorded samples follow another shape and stop at
+  the edge or the burn, so without its orbit the Director held the ship on the moon it had left.
 - A PREDICTED tail conic whose span DOES reach the body radius (the ballistic
   descent) is POLYLINE-owned and is drawn as a traced LEG, sampled from the conic
   itself through the same `ConicGapSampler` seam the interior gap fill uses. Its
@@ -1843,12 +1871,37 @@ course change, a cut transfer) the recorded samples lie on the path of the recor
 the launch in the air has an orbit at that time the marker is on it instead (source `AimedOrbit`,
 pure `OnAimedOrbit`; the caller finds the orbit with `GhostMapPresence.AimedOrbitAt`, the list the map
 line draws, for an overlapping copy on that copy's own launch). It never replaces a refused checkpoint
-(the stock icon is on the same orbit) nor the recording's own tail. `MarkerMatrixTests` holds the
-marker to the flight ghost over every situation row (todo MAP-MARKER-OFF-THE-AIMED-COAST). The Tracking Station used to answer the lower bracket
+(the stock icon is on the same orbit) nor the way to a predicted tail that starts later. The orbit after the
+last sample stays an `OrbitTail` and is read from the launch's own orbit too, as the flight ghost and the line
+read it: the placed icon stands there until the line of the climb has gone, a quarter of a second at any warp
+(todo MAP-ICON-ON-THE-RECORDED-TAIL). `MarkerMatrixTests` holds the marker and the placed icon to the flight
+ghost over every situation row (todo MAP-MARKER-OFF-THE-AIMED-COAST). The Tracking Station used to answer the lower bracket
 sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
 inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
 step 5. The bullets above name the two old resolvers as they were on 2026-11-21.
+
+**What a gap in the chain draws (2026-12-25, todo MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP).** A gap keeps the
+intent of the frame before it, so a seam between two parts never blinks. But a gap can last for hours: a coast whose
+orbit dips under the ground is in no segment of the chain (FIX #27) and, with no samples, in no traced run. The chain
+lists those coasts (`GhostRenderChain.LeftOutCoasts`, on the sample as `LeftOutCoast`) and
+`GhostRenderDirector.Decide` drives such a coast on its own orbit, however the clock came there: by a jump, by fast warp,
+from the orbit before it or after a scene load. So it has a seed from its first frame, the map vessel is not left on the
+orbit of the frame before, and the forward pass draws the way to the ground. The one exception is a held traced leg, the
+burn flown into that coast: it stays, as its path is drawn on over the coast. In every other gap a held conic must run up
+to the gap (`GapStartUT`, within one sample, `ProximityRateSelector.MidInterval`); one the ship has left is dropped with its
+seed (`ShadowRenderDriver.DropConicLeftBehind`). With nothing to hold, or another flown leg than the one the gap begins
+after, a gap that begins after a flown leg is decided as that leg (`GhostSample.BeforeGap`), as it would had a frame
+fallen on it: fast warp can step from the orbit before a burn to the moment between the burn's last sample and the next
+orbit (todo MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN). An orbit before the gap is not drawn that way (over a long gap the
+ship has left it), nor is a leg nothing follows. The polyline Driver then keeps that leg drawn, and owned, although its
+last sample lies behind the head (`GhostTrajectoryPolylineRenderer.FindGapLeg`): the run ahead stops where the next orbit
+starts (`ResolveDrawStopUT`), so nothing else is painted in the gap. It reads where the Director's path of the same frame
+ends (`ShadowRenderDriver.TracedPathEndUTThisFrame`), so the leg goes the moment the orbit takes over. It is not
+kept on a coast the chain leaves out (`GhostSample.LeftOutCoast`), and its end is never the place of the icon: past it the
+polyline publishes no head (`GhostTrajectoryPolylineRenderer.IsHeadOnLeg`), so the icon stands where the recording has the
+ship (todo MAP-ICON-STANDS-AT-THE-END-OF-A-BURN). `MarkerMatrixTests` puts every gap of every situation row after every
+orbit of its flight.
 
 **A looped predicted crash turns with the planet (owner ruling R4b, 2026-11-21).** A loop cycle
 evaluates an orbit tail at its loop UT, so the inertial tail sits where it was in space while

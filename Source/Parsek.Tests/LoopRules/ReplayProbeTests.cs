@@ -150,7 +150,9 @@ namespace Parsek.Tests.LoopRules
             Assert.NotNull(field);
             typeof(GhostPlaybackLogic.LoopUnit).GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .SetValue(boxed, f.Unit.PhaseAnchorUT + seconds);
-            f.SetUnit((GhostPlaybackLogic.LoopUnit)boxed);
+            var shifted = (GhostPlaybackLogic.LoopUnit)boxed;
+            (shifted.Launches as SteppedLaunches)?.Bind(shifted);
+            f.SetUnit(shifted);
             List<LoopRule> broken = Broken(f, out AuditResult audit);
             output.WriteLine(string.Join(", ", broken) + "\n" + audit.Table());
             Assert.Contains((LoopRule)rule, broken);
@@ -201,7 +203,7 @@ namespace Parsek.Tests.LoopRules
             string body = Method("GhostPlaybackEngine.LoopUnits.cs", "private void UpdateUnitMemberPlayback(");
             AssertInOrder(body, "UnitMemberOverlaps(", "DecideUnitMemberRenderAt(", "ApplyDescentMemberRenderOverride(", "ApplyDescentHandoffHide(",
                 "ClampTransferMemberHeadToLoiterGap(", "DecideUnitMemberBoundarySecondary(", "ApplyStationApproachBeforeHide(",
-                "HideUnitMemberOutsideWindow(", "SetCirclingScope(", "Launches.PlanetTurnSeconds(",
+                "HideUnitMemberOutsideWindow(", "TryHideUnitMemberBeforeActivation(", "SetCirclingScope(", "Launches.PlanetTurnSeconds(",
                 "LaunchCutShift(", "approachFrame.BodyFixedShiftSeconds");
         }
 
@@ -235,20 +237,22 @@ namespace Parsek.Tests.LoopRules
         public void HeldAtTheEdge_TheReadPlaceIsTheDrawnOne()
         {
             LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
-            AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna")
-                .OrderByDescending(x => x.Seconds).First();
+            // Every launch: one that arrives before the recorded time has left the way round the Sun by then and has no joint.
             var probe = new ReplayProbe(f);
-            int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
-            double Off(double after)
-            {
-                ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
-                Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
-                Assert.InRange((read - world.BodyPos("Duna", w.LiveUT + after)).magnitude, 0.0, 1.01 * world.Row("Duna").Soi);
-                return (read - g.Pos).magnitude;
-            }
-            double early = Off(60.0), late = Off(w.Seconds - 60.0);
-            output.WriteLine(w.Seconds + " s: " + early + " to " + late + " m");
-            Assert.True(early < 1.0 && late < 1.0, early + " to " + late + " m");
+            List<AuditWait> waits = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits)
+                .Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna").ToList();
+            Assert.NotEmpty(waits);
+            foreach (AuditWait w in waits)
+                foreach (double after in new[] { 60.0, w.Seconds - 60.0 })
+                {
+                    int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
+                    ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
+                    Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
+                    Assert.InRange((read - world.BodyPos("Duna", w.LiveUT + after)).magnitude, 0.0, 1.01 * world.Row("Duna").Soi);
+                    double off = (read - g.Pos).magnitude;
+                    output.WriteLine("launch " + w.Launch + ", " + after + " of " + w.Seconds + " s: " + off + " m");
+                    Assert.True(off < 1.0, off + " m");
+                }
         }
 
         // A ship that circles inside the stretch of its approach to a station is drawn carried round the orbit
@@ -263,7 +267,7 @@ namespace Parsek.Tests.LoopRules
             double live = w.LiveUT + 0.4 * w.Seconds;
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
             Assert.True(GhostPlaybackLogic.TryGetCirclingOrbit(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units, out _));
-            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
+            Assert.False(GhostPlaybackLogic.DrawsFromOwnSamples(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
             string read = Method("ParsekFlightGhostPositioner.Circling.cs", "private LoopCircling ResolveQueryCircling(", "Controllers");
             Assert.Contains("return GhostPlaybackLogic.TryGetCirclingOrbit(", read);
         }
@@ -327,6 +331,52 @@ namespace Parsek.Tests.LoopRules
             Assert.True(worst < 5.0, worst + " m at " + worstAt);
         }
 
+        // catches: LOOP-SHIP-BLINKS-BESIDE-A-STATION, the one or two frames the recorder put on the ship's own path some
+        // seconds after an undock, drawn there while the live station is 0.3 to 13 km off.
+        [Theory]
+        [InlineData("station-direct-recorded")]
+        [InlineData("station-trio-recorded")]
+        [InlineData("station-stay-recorded")]
+        public void AFrameOnItsOwnPathBesideAStation_IsDrawnBesideTheStation(string fixture)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
+            var probe = new ReplayProbe(f);
+            double launch = LaunchTable.First(f.Unit, 1)[0].UT;
+            int read = 0;
+            double worst = 0.0;
+            foreach (Recording rec in f.Unit.MemberIndices.Select(i => f.Committed[i]))
+                for (int k = 1; k + 1 < (rec.TrackSections?.Count ?? 0); k++)
+                {
+                    double from = rec.TrackSections[k].startUT, to = rec.TrackSections[k].endUT, mid = 0.5 * (from + to);
+                    if (GhostPlaybackEngine.DrawnSectionIndex(rec, mid, false) == k)
+                        continue;
+                    Assert.True(to - from < 0.05);
+                    double live = double.NaN;
+                    for (double at = launch; double.IsNaN(live) && at < launch + 2.0 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT); at += 5.0)
+                        foreach (ProbeGhost g in probe.Flight(at))
+                            if (f.Committed[g.Member] == rec && Math.Abs(g.ReplayUT - mid) < 5.0)
+                                live = at + mid - g.ReplayUT;
+                    if (double.IsNaN(live))
+                        continue; // this launch flies another part
+                    Vector3d? Off(double at)
+                    {
+                        ProbeGhost ship = probe.Flight(at).FirstOrDefault(g => f.Committed[g.Member] == rec && g.Placed);
+                        if (ship.Beside == 0u)
+                            return null;
+                        return ship.Pos - world.StationPos(ship.Beside, at);
+                    }
+                    Vector3d? before = Off(live - 0.1), there = Off(live), after = Off(live + 0.1);
+                    Assert.True(before.HasValue == there.HasValue && there.HasValue == after.HasValue, fixture + " " + mid);
+                    if (!there.HasValue)
+                        continue;
+                    read++;
+                    worst = Math.Max(worst, (after.Value - there.Value * 2.0 + before.Value).magnitude);
+                }
+            output.WriteLine(read + " read, worst unevenness " + worst + " m");
+            Assert.True(read > 0);
+            Assert.True(worst < 1.0, worst + " m");
+        }
+
         private static int ShipAt(LoopFlight f, double ut)
             => RuleAudit.ShipLine(f).First(l => ut >= l.From - 1e-3 && ut <= l.To + 1e-3).Member;
 
@@ -355,13 +405,11 @@ namespace Parsek.Tests.LoopRules
             }
             output.WriteLine(beside + " places beside a station, worst " + worst + " m");
             Assert.True(beside > 5, beside + " places");
-            Assert.True(worst < 20000.0, worst + " m");
+            Assert.True(worst < 500.0, worst + " m"); // was 18 km while the ship is led over to the live station
         }
 
         // The Mun trip's loop docks with a station of its own flight: lined up with the live one, like the route's dock. Its
-        // approach was recorded with the station beside the ship, so the ship is not led over to the live station and ends
-        // within what a launch may be off it (StationLockResult.ToleranceSeconds, 1.3 km here): todo
-        // MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING. The launches that have the Mun in place are few enough as they are.
+        // approach was recorded with the station beside the ship and is turned round (StationApproachInversion).
         [Fact]
         public void ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation()
         {
@@ -370,7 +418,7 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine((f.Unit.StationApproach?.Describe() ?? "no approach") + "\n" + audit.Table());
             Assert.NotNull(f.Unit.StationApproach);
             foreach (AuditRow dock in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Dock))
-                Assert.True(dock.MissMeters < 1330.0, "the dock misses by " + dock.MissMeters + " m"); // was 5 to 32 km
+                Assert.True(dock.MissMeters < 1.0, "the dock misses by " + dock.MissMeters + " m"); // was up to 1.2 km
             // The ship flies on for 25 s after its undock, less than one step of the audit's grid.
             Assert.All(audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Undock), r => Assert.False(double.IsNaN(r.MissMeters), r.Reason));
         }

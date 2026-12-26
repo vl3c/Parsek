@@ -33,7 +33,7 @@ namespace Parsek
         // switch-intent Fly patch is "vessel switch recording", not "ghost vessels".
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
-            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch" }, "vessel switch recording"),
+            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch" }, "vessel switch recording"),
             (new[] { "Ghost", "MapNodeRefreshHide", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
             (new[] { "Facility" }, "facility upgrade reservations"),
@@ -63,6 +63,7 @@ namespace Parsek
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
             (new[] { "Hullcam" }, "HullcamVDS Continued cameras while watching"),
             (new[] { "Trajectories" }, "Trajectories switching off while watching"),
+            (new[] { "CameraTools" }, "Camera Tools Continued while watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "RaceSuitPicker" }, "the multiplayer suit lock"),
             (new[] { "RaceSuitDye" }, "the multiplayer suit colors"),

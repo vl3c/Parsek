@@ -54,11 +54,12 @@ namespace Parsek
         private readonly IReadOnlyList<Recording> committed;
         private readonly List<Station> stations = new List<Station>();
         private readonly Mission mission;
+        private readonly MissionTrip read;
         private readonly bool betweenStations;
         private double readUT;
 
         private StationsAsFlown(
-            Mission mission, RecordingTree tree, MissionTrip trip,
+            Mission mission, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             IReadOnlyList<Recording> committed, IBodyInfo bodies, IStationGeometrySource live)
         {
@@ -68,17 +69,34 @@ namespace Parsek
             this.committed = committed;
             this.bodies = bodies;
             this.live = live;
+            this.read = read;
             // The meetings the build times the loop by. The destination's first: where one orbit cannot be on
             // all of them, that is the one it is taken from.
             betweenStations = trip != null;
             if (trip != null)
             {
-                AddDock(trip.DestinationFocus);
+                AddDock(trip.LockFocus);
                 AddUndock(trip);
                 AddDock(trip.NextFocus);
+                for (int i = trip.WayOnIndex; i >= 0 && i < trip.Stops.Count; i++)
+                    if (!trip.Stops[i].OnGround)
+                        AddDock(trip.FocusAt(trip.Stops[i].DockUT));
             }
-            else if (StationMeetingDiagnostic.TryFindStation(tree, windows, committed, 0u, out StationMeetingCandidate first))
-                Add(first);
+            else
+            {
+                // A base on the ground is no station to be timed by (StationPhaseLock.Apply picks the same dock).
+                List<StationMeetingCandidate> docks = StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed);
+                int first = docks.FindIndex(d => !StationLoopCancel.IsGroundMeeting(d));
+                if (first >= 0)
+                    Add(docks[first]);
+            }
+            if (trip == null && read != null && FliesRoundTheSun())
+            {
+                // Between planets the ship leaves one station and docks with another, each timed on its own.
+                AddUndock(read.FromFirstStation());
+                foreach (StationLockFocus dock in DocksOf(read, tree, windows, committed))
+                    AddDock(dock);
+            }
             for (int i = 0; i < stations.Count; i++)
                 Judge(stations[i]);
         }
@@ -88,18 +106,28 @@ namespace Parsek
         /// <summary>
         /// The source a build of <paramref name="mission"/> reads its stations from: itself for a mission that
         /// reads the live ones (<paramref name="settings"/>) and for a source with no stations in it, else the
-        /// stations as the flight knows them.
+        /// stations as the flight knows them. <paramref name="trip"/> is the one its launches are timed by, null for
+        /// none; <paramref name="read"/> the one read from the flight.
         /// </summary>
         internal static IBodyInfo For(
-            Mission mission, in LaunchSettings settings, RecordingTree tree, MissionTrip trip,
+            Mission mission, in LaunchSettings settings, RecordingTree tree, MissionTrip trip, MissionTrip read,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
         {
             if (!settings.ReadsStationsAsFlown || !(bodyInfo is IStationGeometrySource live)
                 || tree == null || windows == null || committed == null)
                 return bodyInfo;
-            return new StationsAsFlown(mission, tree, trip, windows, committed, bodyInfo, live);
+            return new StationsAsFlown(mission, tree, trip, read, windows, committed, bodyInfo, live);
         }
+
+        /// <summary>The stations of <paramref name="read"/> as a loop has them, for a build that reads the live ones: the
+        /// launches of a supply route that waits for a station go on by the recorded one
+        /// (docs/dev/route-and-loop-rules.md section 9), so none is lost when it is back in time.</summary>
+        internal static IStationGeometrySource InPlaceOf(
+            Mission mission, RecordingTree tree, MissionTrip read,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed, IBodyInfo bodies)
+            => new StationsAsFlown(mission, tree, null, read, windows, committed, bodies, (IStationGeometrySource)bodies);
 
         /// <summary>Logs what the build judged and notes the meetings for the rebuild signature: a station that leaves its
         /// recorded orbit, comes back or is found again builds the loop once more.</summary>
@@ -124,6 +152,25 @@ namespace Parsek
             StationLockMemo.RememberFlown(mission?.Id, judged, known);
         }
 
+        /// <summary>The docks with a station in orbit, in order: the stops of the trip read from the flight, else its docks
+        /// with vessels of other flights.</summary>
+        internal static List<StationLockFocus> DocksOf(
+            MissionTrip read, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            var docks = new List<StationLockFocus>();
+            if (read != null && read.Stops.Count > 0)
+            {
+                foreach (MissionTripStop stop in read.Stops)
+                    docks.Add(read.FocusAt(stop.DockUT));
+                docks.RemoveAll(d => !d.IsSet);
+            }
+            else
+                foreach (StationMeetingCandidate dock in StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed))
+                    docks.Add(new StationLockFocus { StationPid = dock.StationPid, StationGuid = dock.StationGuid, DockUT = dock.UT });
+            return docks;
+        }
+
         /// <summary>The stations the last build of a loop read as recorded; null for none.</summary>
         internal static uint[] ReadAsRecorded(string missionId)
         {
@@ -145,9 +192,20 @@ namespace Parsek
             }
         }
 
+        private bool FliesRoundTheSun()
+        {
+            foreach (int index in windows.Keys)
+                foreach (OrbitSegment orbit in (index >= 0 && index < committed.Count ? committed[index]?.OrbitSegments : null)
+                         ?? new List<OrbitSegment>())
+                    if (!string.IsNullOrEmpty(orbit.bodyName)
+                        && Reaim.OrbitArrivalTurn.IsSystemRoot(orbit.bodyName, bodies.ReferenceBodyName))
+                        return true;
+            return false;
+        }
+
         private void AddUndock(MissionTrip trip)
         {
-            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, live.BodyRotationOf);
+            StationLockResult start = StationOriginLock.ReadMeeting(trip, tree, windows, live.BodyRotationOf);
             if (start.HaveMeeting)
                 Add(start.Candidate);
         }
@@ -156,8 +214,8 @@ namespace Parsek
 
         private Station Add(in StationMeetingCandidate candidate, uint pid, string guid)
         {
-            if (pid == 0 || StationLoopCancel.IsGroundMeeting(candidate)
-                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, live.BodyRotationOf, out StationMeetingPoint meeting))
+            if (pid == 0 || StationLoopCancel.IsGroundMeeting(candidate) || IsBase(pid, guid)
+                || !StationMeetingDiagnostic.TryReadMeetingPoint(candidate, tree, windows, live.BodyRotationOf, out StationMeetingPoint meeting))
                 return null;
             Station station = Find(pid, guid);
             if (station == null)
@@ -171,6 +229,12 @@ namespace Parsek
             station.Meetings.Add(meeting);
             return station;
         }
+
+        // A base the ship comes straight down onto, or lifts off from, is met in the air: its trip knows that it stood on
+        // the ground. It has no orbit to be off, so its real one is never "moved".
+        private bool IsBase(uint pid, string guid)
+            => read != null && read.Stops.Exists(s => s.OnGround && s.Station.Is(pid, guid))
+                && !read.Stops.Exists(s => !s.OnGround && s.Station.Is(pid, guid));
 
         private void AddRecordings(uint pid, string guid, in StationMeetingCandidate dock)
             => Find(pid, guid)?.Candidates.Add(dock);
@@ -347,15 +411,19 @@ namespace Parsek
             var orbits = new List<OrbitSegment>();
             var read = new HashSet<Recording>();
             for (int i = 0; i < committed.Count; i++)
-                if (committed[i] != null && !committed[i].IsDebris && MissionPeriodicity.IsSameAnchorIdentity(
+                if (committed[i] != null && !committed[i].IsDebris && !IsReplaced(committed[i])
+                    && MissionPeriodicity.IsSameAnchorIdentity(
                         station.Pid, station.Guid, committed[i].VesselPersistentId, committed[i].RecordedVesselGuid))
                     AddOrbits(committed[i], read, orbits);
             foreach (StationMeetingCandidate c in station.Candidates)
-            {
-                AddOrbits(c.DockedStack, read, orbits);
                 AddOrbits(c.StationRecording, read, orbits);
-            }
-            orbits.Sort((a, b) => b.startUT.CompareTo(a.startUT));
+            orbits.SortCounted((a, b) => b.startUT.CompareTo(a.startUT));
+            // Then the docked pair's, from the dock on: its recording may run on as the ship's own flight home.
+            var docked = new List<OrbitSegment>();
+            foreach (StationMeetingCandidate c in station.Candidates)
+                AddOrbits(c.DockedStack, read, docked);
+            docked.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
+            orbits.AddRange(docked);
             for (int i = 0; i < orbits.Count && i < MaxOrbitsTried; i++)
                 if (Passes(orbits[i], station))
                 {
@@ -380,6 +448,12 @@ namespace Parsek
             from = "nothing";
             return false;
         }
+
+        // A flight of this tree that a later attempt replaced; the build's tree holds only those that count, a
+        // further ship's under its own ids. A ship's row repeats its recording, which is in the list too.
+        private bool IsReplaced(Recording rec)
+            => rec.ShipRowOf != null
+                || (string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal) && !tree.TryGetNamed(rec.RecordingId, out _));
 
         private static void AddOrbits(Recording rec, HashSet<Recording> read, List<OrbitSegment> into)
         {

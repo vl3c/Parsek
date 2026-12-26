@@ -300,6 +300,7 @@ namespace Parsek
             if (state.synthesizedMotionInfos != null)
             {
                 var synth = state.synthesizedMotionInfos;
+                ResetKspWheels(synth.kspWheels);
                 if (synth.gimbals != null)
                     for (int i = 0; i < synth.gimbals.Count; i++)
                         if (synth.gimbals[i] != null) synth.gimbals[i].currentDeflection = Vector2.zero;

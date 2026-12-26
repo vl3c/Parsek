@@ -1,6 +1,8 @@
 schema = 1
 id = "LP-13-minmus-station-three-launches"
 # =====================================================================================
+# 2026-12-25 RE-TIMED: its station's orbit is not level, and more launches meet it now (rules file section 6, todo
+# TILTED-MOON-STATION-FEW-LAUNCHES): other launches and waits. RE-FLOWN GREEN `2026-12-25_1725`; what is said of flights below was on the times before.
 # A LOOPED FLIGHT TO A STATION ROUND MINMUS WAITS IN ITS LOW ORBIT AND MEETS THE MOON ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24. First flight `2026-12-24_1308` RED (38d14b4c9): launches 0 and 2 clean, launch 1 moved in the
 # air. The save's ship flies nearly on the station's orbit; at launch 1 it had the station loaded, and every jump in
@@ -19,7 +21,7 @@ id = "LP-13-minmus-station-three-launches"
 #
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`). `ReplayLaneSpecTests`
 # flies these steps dry over the unit the real builder makes of this fixture, and prints the new stops when they
-# move. The low orbit is left 404.9 s after the launch; the waits are 1324.8, 1295.3 and 1265.8 s.
+# move. The low orbit is left 404.9 s after the launch; the waits are 185.7, 371.0 and 557.0 s.
 #
 # WHAT IT PROVES, on launch 0, 1 and 2:
 #   1. The loop is timed to the station (`meets its station round Minmus`).
@@ -39,7 +41,7 @@ id = "LP-13-minmus-station-three-launches"
 #   9 flight_efficiency.py owed; first green wall 261 s.
 # =====================================================================================
 tier = "operator"
-description = "Loops the recorded flight from the pad to a station round Minmus (minmus-station-recorded) for three launches running: each waits a part of a lap in the ship's low orbit and then reaches Minmus with no step, where the loop used to miss it by 0.06 to 0.23 of its space."
+description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLOWN GREEN `2026-12-25_1725`. Loops the recorded flight from the pad to a station round Minmus (minmus-station-recorded) for three launches running: each waits a part of a lap in the ship's low orbit and then reaches Minmus with no step, where the loop used to miss it by 0.06 to 0.23 of its space."
 instanceProfile = "stock-minimal"
 tags = ["LP-13", "player-loop", "loop-playback", "zero-drift", "seam-census", "station", "low-orbit", "kerbin", "minmus", "map-render", "flown"]
 
@@ -59,38 +61,38 @@ steps = [
   { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   { cmd = "MissionConfig", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6", loop = "true" }, label = "mc", expect = "OK" },
-  # "Warp to...": the launch, the low orbit and the wait in it (1325 s), then 60 s before the edge of Minmus' space and 180 s after.
+  # "Warp to...": the launch, the low orbit and the wait in it (186 s), then 60 s before the edge of Minmus' space and 180 s after.
   { cmd = "StartLoopPlayback", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6" }, label = "s0", expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+399}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+411}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1067}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1079}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1724}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1736}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+271320}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+271332}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+271560}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+271572}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # The next launch: the launch, the low orbit and the wait in it (1295 s), then 60 s before the edge of Minmus' space and 180 s after.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+498}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+510}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+585}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+597}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+270181}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+270193}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+270421}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+270433}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The next launch: the launch, the low orbit and the wait in it (371 s), then 60 s before the edge of Minmus' space and 180 s after.
   { cmd = "StartLoopPlayback", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6" }, label = "s1", expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+399}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+411}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1694}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1706}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+271291}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+271303}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+271531}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+271543}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # And the one after it: the launch, the low orbit and the wait in it (1266 s), then 60 s before the edge of Minmus' space and 180 s after.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+770}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+782}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+270366}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+270378}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+270606}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+270618}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # And the one after it: the launch, the low orbit and the wait in it (557 s), then 60 s before the edge of Minmus' space and 180 s after.
   { cmd = "StartLoopPlayback", args = { tree = "bd38d22e72a24ab2ab7967b806b986c6" }, label = "s2", expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+399}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+411}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+1665}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+1677}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+271261}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+271273}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+271501}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+271513}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+956}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+968}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+270552}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+270564}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+270792}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+270804}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

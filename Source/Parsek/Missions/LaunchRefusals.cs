@@ -12,7 +12,7 @@ namespace Parsek
         internal const string TripNotRead = "trip-not-read";
         internal const string CopiesOverlap = "copies-overlap";
         internal const string MoreThanTwoStations = "more-than-two-stations-to-meet";
-        internal const string StationsNeverLineUp = "stations-never-line-up";
+        internal const string StationRoundTheSun = "station-round-the-sun";
 
         // Both kinds of launch that count from a route's chain base.
         internal const string BaseDeferred = "base-deferred";
@@ -28,14 +28,24 @@ namespace Parsek
         internal const string NoPassOverTheSite = "no-pass-over-the-site";
         internal const string RarerThanWaiting = "rarer-than-waiting";
 
+        // From a station down to the ground.
+        internal const string MeetsAStationLater = "meets-a-station-later";
+
+        // A longer low orbit on the way to the station.
+        internal const string NoLowOrbit = "no-low-orbit-to-wait-in";
+        internal const string BackToThePlanet = "comes-back-to-the-planet";
+        internal const string OtherShipInOrbit = "another-ship-in-orbit";
+        internal const string FliesOnToAnotherStation = "flies-on-to-another-station";
+        internal const string NoSooner = "no-sooner-by-a-longer-low-orbit";
+
         // Turned to a moon.
         internal const string TimedAsBefore = "timed-as-before";
         internal const string StartsAtStation = "starts-at-a-station";
         internal const string MeetsStationInOrbit = "meets-a-station-in-orbit";
         internal const string NotAPlanetAndItsMoon = "not-a-planet-and-its-moon";
         internal const string MoonOutOfPlace = "moon-out-of-place";
-        internal const string NoLowOrbit = "no-low-orbit-to-wait-in";
-        internal const string BackToThePlanet = "comes-back-to-the-planet";
+        internal const string EndsDoNotMeet = "planet-and-moon-do-not-meet";
+        internal const string FliesOnBeside = "flies-on-beside";
         internal const string StationOutOfReach = "station-out-of-reach";
         internal const string SeveralAtOnce = "several-at-once";
 

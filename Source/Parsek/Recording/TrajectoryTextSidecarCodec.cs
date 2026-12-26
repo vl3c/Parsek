@@ -10,49 +10,6 @@ namespace Parsek
     {
         #region Trajectory Serialization
 
-        private static void SerializePoint(ConfigNode parent, TrajectoryPoint pt, CultureInfo ic)
-        {
-            ConfigNode ptNode = parent.AddNode("POINT");
-            SerializePointValues(ptNode, pt, ic);
-        }
-
-        private static void SerializePointValues(ConfigNode ptNode, TrajectoryPoint pt, CultureInfo ic)
-        {
-            ptNode.AddValue("ut", pt.ut.ToString("R", ic));
-            ptNode.AddValue("lat", pt.latitude.ToString("R", ic));
-            ptNode.AddValue("lon", pt.longitude.ToString("R", ic));
-            ptNode.AddValue("alt", pt.altitude.ToString("R", ic));
-            ptNode.AddValue("rotX", pt.rotation.x.ToString("R", ic));
-            ptNode.AddValue("rotY", pt.rotation.y.ToString("R", ic));
-            ptNode.AddValue("rotZ", pt.rotation.z.ToString("R", ic));
-            ptNode.AddValue("rotW", pt.rotation.w.ToString("R", ic));
-            ptNode.AddValue("body", pt.bodyName);
-            ptNode.AddValue("velX", pt.velocity.x.ToString("R", ic));
-            ptNode.AddValue("velY", pt.velocity.y.ToString("R", ic));
-            ptNode.AddValue("velZ", pt.velocity.z.ToString("R", ic));
-            ptNode.AddValue("funds", pt.funds.ToString("R", ic));
-            ptNode.AddValue("science", pt.science.ToString("R", ic));
-            ptNode.AddValue("rep", pt.reputation.ToString("R", ic));
-            // Phase 7: emit recordedGroundClearance only when finite. Non-
-            // SurfaceMobile points carry NaN and the text mirror stays terse;
-            // SurfaceMobile points emit a real clearance value so a debug-time
-            // `.prec.txt` mirror is sufficient to reason about Phase 7 terrain
-            // correction without dropping into the binary codec.
-            if (!double.IsNaN(pt.recordedGroundClearance))
-            {
-                ptNode.AddValue("clearance", pt.recordedGroundClearance.ToString("R", ic));
-            }
-            // Phase 9: emit `flags` only when non-zero. The vast majority of
-            // points carry flags=0 (regular tick samples); only structural-
-            // event-aligned snapshots have a populated flag byte. Skipping
-            // zero values keeps debug mirrors terse and makes flagged points
-            // visible at a glance when scanning a `.prec.txt`.
-            if (pt.flags != 0)
-            {
-                ptNode.AddValue("flags", pt.flags.ToString(ic));
-            }
-        }
-
         private static TrajectoryPoint DeserializePoint(ConfigNode ptNode, NumberStyles ns, CultureInfo ic)
         {
             // Phase 7: text codec is the debug mirror only (post-refactor-4 the
@@ -128,31 +85,37 @@ namespace Parsek
             OrbitSegment seg,
             CultureInfo ic)
         {
-            ConfigNode segNode = parent.AddNode("ORBIT_SEGMENT");
-            segNode.AddValue("startUT", seg.startUT.ToString("R", ic));
-            segNode.AddValue("endUT", seg.endUT.ToString("R", ic));
-            segNode.AddValue("inc", seg.inclination.ToString("R", ic));
-            segNode.AddValue("ecc", seg.eccentricity.ToString("R", ic));
-            segNode.AddValue("sma", seg.semiMajorAxis.ToString("R", ic));
-            segNode.AddValue("lan", seg.longitudeOfAscendingNode.ToString("R", ic));
-            segNode.AddValue("argPe", seg.argumentOfPeriapsis.ToString("R", ic));
-            segNode.AddValue("mna", seg.meanAnomalyAtEpoch.ToString("R", ic));
-            segNode.AddValue("epoch", seg.epoch.ToString("R", ic));
-            segNode.AddValue("body", seg.bodyName);
-            segNode.AddValue("isPredicted", seg.isPredicted ? "True" : "False");
+            SerializeOrbitSegment(new ConfigNodeTrajectorySink(parent), seg, ic);
+        }
+
+        private static void SerializeOrbitSegment(TrajectoryNodeSink segNode, in OrbitSegment seg, CultureInfo ic)
+        {
+            segNode.Open("ORBIT_SEGMENT");
+            segNode.Value("startUT", seg.startUT.ToString("R", ic));
+            segNode.Value("endUT", seg.endUT.ToString("R", ic));
+            segNode.Value("inc", seg.inclination.ToString("R", ic));
+            segNode.Value("ecc", seg.eccentricity.ToString("R", ic));
+            segNode.Value("sma", seg.semiMajorAxis.ToString("R", ic));
+            segNode.Value("lan", seg.longitudeOfAscendingNode.ToString("R", ic));
+            segNode.Value("argPe", seg.argumentOfPeriapsis.ToString("R", ic));
+            segNode.Value("mna", seg.meanAnomalyAtEpoch.ToString("R", ic));
+            segNode.Value("epoch", seg.epoch.ToString("R", ic));
+            segNode.Value("body", seg.bodyName);
+            segNode.Value("isPredicted", seg.isPredicted ? "True" : "False");
             if (TrajectoryMath.HasOrbitalFrameRotation(seg))
             {
-                segNode.AddValue("ofrX", seg.orbitalFrameRotation.x.ToString("R", ic));
-                segNode.AddValue("ofrY", seg.orbitalFrameRotation.y.ToString("R", ic));
-                segNode.AddValue("ofrZ", seg.orbitalFrameRotation.z.ToString("R", ic));
-                segNode.AddValue("ofrW", seg.orbitalFrameRotation.w.ToString("R", ic));
+                segNode.Value("ofrX", seg.orbitalFrameRotation.x.ToString("R", ic));
+                segNode.Value("ofrY", seg.orbitalFrameRotation.y.ToString("R", ic));
+                segNode.Value("ofrZ", seg.orbitalFrameRotation.z.ToString("R", ic));
+                segNode.Value("ofrW", seg.orbitalFrameRotation.w.ToString("R", ic));
             }
             if (TrajectoryMath.IsSpinning(seg))
             {
-                segNode.AddValue("avX", seg.angularVelocity.x.ToString("R", ic));
-                segNode.AddValue("avY", seg.angularVelocity.y.ToString("R", ic));
-                segNode.AddValue("avZ", seg.angularVelocity.z.ToString("R", ic));
+                segNode.Value("avX", seg.angularVelocity.x.ToString("R", ic));
+                segNode.Value("avY", seg.angularVelocity.y.ToString("R", ic));
+                segNode.Value("avZ", seg.angularVelocity.z.ToString("R", ic));
             }
+            segNode.Close();
         }
 
         internal static OrbitSegment DeserializeOrbitSegment(ConfigNode segNode, NumberStyles ns, CultureInfo ic)
@@ -1063,9 +1026,7 @@ namespace Parsek
             string recordingId)
         {
             var sw = Stopwatch.StartNew();
-            var rebuiltPoints = new List<TrajectoryPoint>();
-            RebuildPointsFromTrackSections(tracks, rebuiltPoints);
-            bool pointsEqual = TrajectoryPointListsEqual(rebuiltPoints, points);
+            bool pointsEqual = SectionPointsEqual(tracks, points);
 
             bool orbitSegmentsEqual = false;
             List<OrbitSegment> rebuiltOrbitSegments = null;
@@ -1184,6 +1145,36 @@ namespace Parsek
 
             orbitSegments = healedOrbitSegments;
             return true;
+        }
+
+        /// <summary>True when <paramref name="points"/> is what
+        /// <see cref="RebuildPointsFromTrackSections"/> would build, without building it: a
+        /// recording is asked several times per save, and a long one holds megabytes of
+        /// points.</summary>
+        internal static bool SectionPointsEqual(List<TrackSection> tracks, List<TrajectoryPoint> points)
+        {
+            if (points == null)
+                return false;
+
+            int count = 0;
+            for (int t = 0; tracks != null && t < tracks.Count; t++)
+            {
+                List<TrajectoryPoint> frames = tracks[t].frames;
+                if (frames == null)
+                    continue;
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    TrajectoryPoint pt = frames[i];
+                    // Everything up to here matched, so the last point kept is points[count - 1].
+                    if (count > 0 && TrajectoryPointEquals(points[count - 1], pt))
+                        continue;
+                    if (count >= points.Count || !TrajectoryPointEquals(pt, points[count]))
+                        return false;
+                    count++;
+                }
+            }
+
+            return count == points.Count;
         }
 
         private static bool TrajectoryPointListsEqual(List<TrajectoryPoint> a, List<TrajectoryPoint> b)
@@ -1532,7 +1523,7 @@ namespace Parsek
             }
         }
 
-        private static bool TrajectoryPointEquals(TrajectoryPoint a, TrajectoryPoint b)
+        private static bool TrajectoryPointEquals(in TrajectoryPoint a, in TrajectoryPoint b)
         {
             return a.ut == b.ut
                 && a.latitude == b.latitude
@@ -1575,7 +1566,27 @@ namespace Parsek
 
         internal static void SerializeTrajectoryInto(ConfigNode targetNode, Recording rec)
         {
-            var ic = CultureInfo.InvariantCulture;
+            bool useSectionAuthoritative = PrepareTrajectoryHeader(targetNode, rec);
+            SerializeTrajectoryBody(new ConfigNodeTrajectorySink(targetNode), rec, useSectionAuthoritative);
+        }
+
+        /// <summary>
+        /// Appends to <paramref name="text"/> what <c>ConfigNode.Save</c> writes for
+        /// <paramref name="header"/> after <see cref="SerializeTrajectoryInto"/> filled it, without
+        /// building a node per point. <paramref name="header"/> holds values only, and gets the
+        /// trajectory's header values. <paramref name="kept"/> may be null.
+        /// </summary>
+        internal static void WriteTrajectoryText(
+            ConfigNodeFileText text, ConfigNode header, Recording rec, TrajectoryPointTextCache.Entry kept)
+        {
+            bool useSectionAuthoritative = PrepareTrajectoryHeader(header, rec);
+            text.ContentsOf(header);
+            SerializeTrajectoryBody(new TextTrajectorySink(text, kept), rec, useSectionAuthoritative);
+        }
+
+        // Fills in the header values and answers whether the track sections carry the trajectory.
+        private static bool PrepareTrajectoryHeader(ConfigNode targetNode, Recording rec)
+        {
             EnsureTrajectoryHeader(targetNode, rec);
             if (rec != null)
             {
@@ -1587,6 +1598,13 @@ namespace Parsek
             bool useSectionAuthoritative = ShouldWriteSectionAuthoritativeTrajectory(rec);
             if (rec != null)
                 SetSectionAuthoritativeHeader(targetNode, useSectionAuthoritative);
+            return useSectionAuthoritative;
+        }
+
+        private static void SerializeTrajectoryBody(
+            TrajectoryNodeSink target, Recording rec, bool useSectionAuthoritative)
+        {
+            var ic = CultureInfo.InvariantCulture;
             List<TrajectoryPoint> flatFallbackPoints = useSectionAuthoritative
                 ? null
                 : GetFlatFallbackPointsForWrite(rec);
@@ -1595,11 +1613,10 @@ namespace Parsek
 
             if (!useSectionAuthoritative)
             {
-                for (int i = 0; i < flatFallbackPoints.Count; i++)
-                    SerializePoint(targetNode, flatFallbackPoints[i], ic);
+                target.Points("POINT", flatFallbackPoints, ic);
 
                 for (int s = 0; s < rec.OrbitSegments.Count; s++)
-                    SerializeOrbitSegment(targetNode, rec.OrbitSegments[s], ic);
+                    SerializeOrbitSegment(target, rec.OrbitSegments[s], ic);
             }
             else
             {
@@ -1615,39 +1632,41 @@ namespace Parsek
             for (int pe = 0; pe < rec.PartEvents.Count; pe++)
             {
                 var evt = rec.PartEvents[pe];
-                ConfigNode evtNode = targetNode.AddNode("PART_EVENT");
-                evtNode.AddValue("ut", evt.ut.ToString("R", ic));
-                evtNode.AddValue("pid", evt.partPersistentId.ToString(ic));
-                evtNode.AddValue("type", ((int)evt.eventType).ToString(ic));
-                evtNode.AddValue("part", evt.partName ?? "");
-                evtNode.AddValue("value", evt.value.ToString("R", ic));
-                evtNode.AddValue("midx", evt.moduleIndex.ToString(ic));
+                target.Open("PART_EVENT");
+                target.Value("ut", evt.ut.ToString("R", ic));
+                target.Value("pid", evt.partPersistentId.ToString(ic));
+                target.Value("type", ((int)evt.eventType).ToString(ic));
+                target.Value("part", evt.partName ?? "");
+                target.Value("value", evt.value.ToString("R", ic));
+                target.Value("midx", evt.moduleIndex.ToString(ic));
+                target.Close();
             }
 
             for (int fe = 0; fe < rec.FlagEvents.Count; fe++)
             {
                 var evt = rec.FlagEvents[fe];
-                ConfigNode feNode = targetNode.AddNode("FLAG_EVENT");
-                feNode.AddValue("ut", evt.ut.ToString("R", ic));
-                feNode.AddValue("name", evt.flagSiteName ?? "");
-                feNode.AddValue("placedBy", evt.placedBy ?? "");
-                feNode.AddValue("plaqueText", evt.plaqueText ?? "");
-                feNode.AddValue("flagURL", evt.flagURL ?? "");
-                feNode.AddValue("lat", evt.latitude.ToString("R", ic));
-                feNode.AddValue("lon", evt.longitude.ToString("R", ic));
-                feNode.AddValue("alt", evt.altitude.ToString("R", ic));
-                feNode.AddValue("rotX", evt.rotX.ToString("R", ic));
-                feNode.AddValue("rotY", evt.rotY.ToString("R", ic));
-                feNode.AddValue("rotZ", evt.rotZ.ToString("R", ic));
-                feNode.AddValue("rotW", evt.rotW.ToString("R", ic));
-                feNode.AddValue("body", evt.bodyName ?? "Kerbin");
+                target.Open("FLAG_EVENT");
+                target.Value("ut", evt.ut.ToString("R", ic));
+                target.Value("name", evt.flagSiteName ?? "");
+                target.Value("placedBy", evt.placedBy ?? "");
+                target.Value("plaqueText", evt.plaqueText ?? "");
+                target.Value("flagURL", evt.flagURL ?? "");
+                target.Value("lat", evt.latitude.ToString("R", ic));
+                target.Value("lon", evt.longitude.ToString("R", ic));
+                target.Value("alt", evt.altitude.ToString("R", ic));
+                target.Value("rotX", evt.rotX.ToString("R", ic));
+                target.Value("rotY", evt.rotY.ToString("R", ic));
+                target.Value("rotZ", evt.rotZ.ToString("R", ic));
+                target.Value("rotW", evt.rotW.ToString("R", ic));
+                target.Value("body", evt.bodyName ?? "Kerbin");
+                target.Close();
             }
 
-            SerializeSegmentEvents(targetNode, rec.SegmentEvents);
+            SerializeSegmentEvents(target, rec.SegmentEvents);
 
             // Serialize track sections (new recording system)
             if (rec.TrackSections != null && rec.TrackSections.Count > 0)
-                SerializeTrackSections(targetNode, rec.TrackSections);
+                SerializeTrackSections(target, rec.TrackSections);
 
             if (!useSectionAuthoritative)
             {
@@ -1847,7 +1866,7 @@ namespace Parsek
         /// <summary>
         /// Serializes SegmentEvent entries as SEGMENT_EVENT child nodes.
         /// </summary>
-        internal static void SerializeSegmentEvents(ConfigNode parent, List<SegmentEvent> events)
+        internal static void SerializeSegmentEvents(TrajectoryNodeSink target, List<SegmentEvent> events)
         {
             if (events == null || events.Count == 0)
             {
@@ -1858,11 +1877,12 @@ namespace Parsek
             for (int i = 0; i < events.Count; i++)
             {
                 var evt = events[i];
-                ConfigNode evtNode = parent.AddNode("SEGMENT_EVENT");
-                evtNode.AddValue("ut", evt.ut.ToString("R", ic));
-                evtNode.AddValue("type", ((int)evt.type).ToString(ic));
+                target.Open("SEGMENT_EVENT");
+                target.Value("ut", evt.ut.ToString("R", ic));
+                target.Value("type", ((int)evt.type).ToString(ic));
                 if (!string.IsNullOrEmpty(evt.details))
-                    evtNode.AddValue("details", evt.details);
+                    target.Value("details", evt.details);
+                target.Close();
             }
 
         }
@@ -1927,9 +1947,7 @@ namespace Parsek
         /// trajectory data (POINT nodes for Absolute/Relative and densified OrbitalCheckpoint
         /// frames, ORBIT_SEGMENT nodes for OrbitalCheckpoint source elements).
         /// </summary>
-        internal static void SerializeTrackSections(
-            ConfigNode parent,
-            List<TrackSection> tracks)
+        internal static void SerializeTrackSections(TrajectoryNodeSink target, List<TrackSection> tracks)
         {
             if (tracks == null || tracks.Count == 0)
             {
@@ -1946,44 +1964,44 @@ namespace Parsek
             for (int t = 0; t < tracks.Count; t++)
             {
                 var track = tracks[t];
-                ConfigNode tsNode = parent.AddNode("TRACK_SECTION");
+                target.Open("TRACK_SECTION");
 
-                tsNode.AddValue("env", ((int)track.environment).ToString(ic));
-                tsNode.AddValue("ref", ((int)track.referenceFrame).ToString(ic));
-                tsNode.AddValue("startUT", track.startUT.ToString("R", ic));
-                tsNode.AddValue("endUT", track.endUT.ToString("R", ic));
-                tsNode.AddValue("sampleRate", track.sampleRateHz.ToString("R", ic));
+                target.Value("env", ((int)track.environment).ToString(ic));
+                target.Value("ref", ((int)track.referenceFrame).ToString(ic));
+                target.Value("startUT", track.startUT.ToString("R", ic));
+                target.Value("endUT", track.endUT.ToString("R", ic));
+                target.Value("sampleRate", track.sampleRateHz.ToString("R", ic));
 
                 // Source: sparse — only write when not Active (default)
                 if (track.source != TrackSectionSource.Active)
                 {
-                    tsNode.AddValue("src", ((int)track.source).ToString(ic));
+                    target.Value("src", ((int)track.source).ToString(ic));
                     nonDefaultSources.Add($"[{t.ToString(ic)}] source={track.source}");
                 }
 
                 // Boundary discontinuity: sparse — only write when > 0
                 if (track.boundaryDiscontinuityMeters > 0f)
-                    tsNode.AddValue("bdisc", track.boundaryDiscontinuityMeters.ToString("R", ic));
+                    target.Value("bdisc", track.boundaryDiscontinuityMeters.ToString("R", ic));
 
                 // Altitude range: sparse — only write when tracked (non-NaN)
                 if (!float.IsNaN(track.minAltitude))
-                    tsNode.AddValue("minAlt", track.minAltitude.ToString("R", ic));
+                    target.Value("minAlt", track.minAltitude.ToString("R", ic));
                 if (!float.IsNaN(track.maxAltitude))
-                    tsNode.AddValue("maxAlt", track.maxAltitude.ToString("R", ic));
+                    target.Value("maxAlt", track.maxAltitude.ToString("R", ic));
 
                 if (!string.IsNullOrEmpty(track.anchorRecordingId))
-                    tsNode.AddValue("anchorRecordingId", track.anchorRecordingId);
+                    target.Value("anchorRecordingId", track.anchorRecordingId);
 
                 // Loop-relative live anchor pid (TrackSection.anchorVesselId); the text and binary
                 // codecs keep round-trip parity for it.
                 if (track.anchorVesselId != 0)
-                    tsNode.AddValue("anchorPid", track.anchorVesselId.ToString(ic));
+                    target.Value("anchorPid", track.anchorVesselId.ToString(ic));
 
                 // Producer-C boundary seam flag: sparse — only write when set. Forward-tolerant
                 // for legacy text loaders (unknown key is silently ignored). See
                 // docs/dev/plans/optimizer-persistence-split.md §5.3.
                 if (track.isBoundarySeam)
-                    tsNode.AddValue("seam", "1");
+                    target.Value("seam", "1");
 
                 // Nested trajectory data depends on reference frame
                 if (track.referenceFrame == ReferenceFrame.Absolute ||
@@ -1991,41 +2009,30 @@ namespace Parsek
                 {
                     var frames = track.frames;
                     if (frames != null)
-                    {
-                        for (int i = 0; i < frames.Count; i++)
-                            SerializePoint(tsNode, frames[i], ic);
-                    }
+                        target.Points("POINT", frames, ic);
 
                     if (track.referenceFrame == ReferenceFrame.Relative)
                     {
                         var bodyFixedFrames = track.bodyFixedFrames;
                         if (bodyFixedFrames != null)
-                        {
-                            for (int i = 0; i < bodyFixedFrames.Count; i++)
-                            {
-                                ConfigNode ptNode = tsNode.AddNode("BODY_FIXED_POINT");
-                                SerializePointValues(ptNode, bodyFixedFrames[i], ic);
-                            }
-                        }
+                            target.Points("BODY_FIXED_POINT", bodyFixedFrames, ic);
                     }
                 }
                 else if (track.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
                 {
                     var frames = track.frames;
                     if (frames != null)
-                    {
-                        for (int i = 0; i < frames.Count; i++)
-                            SerializePoint(tsNode, frames[i], ic);
-                    }
+                        target.Points("POINT", frames, ic);
 
                     var checkpoints = track.checkpoints;
                     if (checkpoints != null)
                     {
                         for (int s = 0; s < checkpoints.Count; s++)
-                            SerializeOrbitSegment(tsNode, checkpoints[s], ic);
+                            SerializeOrbitSegment(target, checkpoints[s], ic);
                     }
                 }
 
+                target.Close();
             }
 
             if (nonDefaultSources.Count > 0)

@@ -481,6 +481,18 @@ namespace Parsek.Display
             return d != null && d.PendingDrawsFrame == frame;
         }
 
+        /// <summary>
+        /// Did this frame's forward pass queue the arc the head of this map vessel sits on, so the
+        /// draw pass paints it when the vessel's stock line is off? Read by the placement pass
+        /// (order -45, after the walk at -50) before it holds a stock line. False inside a stay
+        /// orbit, whose ellipse the forward pass leaves to the stock line.
+        /// </summary>
+        internal static bool IsCurrentArcQueuedOnFrame(uint pid, int frame)
+        {
+            Driver d = Driver.Instance;
+            return d != null && pid != 0u && d.PendingDrawsFrame == frame && d.HasPendingCurrentArc(pid);
+        }
+
         /// <summary>Test seam: drive the appear/disappear <c>PolylineLegChange</c> EVENT diff directly (the
         /// production caller is the Driver's per-frame onPreCull / walk, which needs a live render frame). Used
         /// by the Phase-8 tracer-coverage matrix in-game test to prove the Polyline / PolylineForwardArc
@@ -1259,7 +1271,7 @@ namespace Parsek.Display
             if (rec.IsDebris) return PolylineStaticSkipReason.Debris;
             if (rec.Points == null || rec.Points.Count == 0)
                 return PolylineStaticSkipReason.NoTrajectoryPoints;
-            if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
+            if (suppressedIds != null && suppressedIds.Contains(ShipRowId.Recorded(rec.RecordingId)))
                 return PolylineStaticSkipReason.SuppressedByChainFilter;
             return PolylineStaticSkipReason.None;
         }
@@ -1610,6 +1622,15 @@ namespace Parsek.Display
             /// did THIS frame's LateUpdate reach its epilogue, where the ownership publish lives?
             /// No setter - the stamp stays single-writer inside the walk.</summary>
             internal int PendingDrawsFrame => pendingDrawsFrame;
+
+            /// <summary>READ-ONLY: is the arc the head of this map vessel sits on queued for this
+            /// frame's draw pass (<see cref="PendingForwardArcDraw.currentArcPid"/>)?</summary>
+            internal bool HasPendingCurrentArc(uint pid)
+            {
+                for (int i = 0; i < pendingForwardArcs.Count; i++)
+                    if (pendingForwardArcs[i].currentArcPid == pid) return true;
+                return false;
+            }
 
             // Step 3 C (forward additive pass): forward-ARC draws decided this frame, drawn in the same
             // post-pan onPreCull slot as the legs. Each entry is a (recordingId, arcIndex) into
@@ -2063,8 +2084,8 @@ namespace Parsek.Display
                 EnsureBodyMap(scene);
                 BodySurfaceProvider surface = ResolveBodySurface;
 
-                // [ERS-exempt] Driver walks RecordingStore.CommittedRecordings
-                // directly: atmospheric-only recordings are absent from
+                // [ERS-exempt] Driver walks the raw committed list and the rows of
+                // further ships after it (PlaybackRows) directly: atmospheric-only recordings are absent from
                 // the ghost-bearing / pending-create iterators that
                 // GhostMapPresence and ParsekPlaybackPolicy use, so the
                 // polyline must reach the raw committed list.
@@ -2087,7 +2108,7 @@ namespace Parsek.Display
                 // the CrossMemberSeamStitcher absorb APIs; source-gated) - and it WIRED the Tier-C
                 // rigid-seam-tangent evaluation at the owned descent draw. Re-examine this fence whenever
                 // the spine learns a population above.
-                var committed = RecordingStore.CommittedRecordings;
+                var committed = PlaybackRows.All;
                 int frameDrawn = 0;
                 int frameSkippedSuppressed = 0;
                 int frameSkippedHidden = 0;
@@ -2110,9 +2131,9 @@ namespace Parsek.Display
                 loopTurnBackCache.BeginFrame();
                 for (int recordingIndex = 0; recordingIndex < committed.Count; recordingIndex++)
                 {
-                    var rec = committed[recordingIndex];
+                    var rec = DrawnThisFrame(recordingIndex, committed[recordingIndex]);
                     if (rec == null) continue;
-                    if (suppressed != null && suppressed.Contains(rec.RecordingId))
+                    if (suppressed != null && suppressed.Contains(ShipRowId.Recorded(rec.RecordingId)))
                     {
                         frameSkippedSuppressed++;
                         continue;
@@ -2336,9 +2357,14 @@ namespace Parsek.Display
                         out TurnedBodies launchTurnBody);
 
                     // A ship that circles stands at an instant of its recorded burn but is off it: the
-                    // circling orbit is its line, so the leg that holds the head is not drawn.
-                    bool circles = GhostPlaybackLogic.TryGetCirclingOrbit(
-                        recordingIndex, rec, currentUT, headUT, loopUnits, out _);
+                    // circling orbit is its line, so the leg that holds the head is not drawn. The same for
+                    // one that waits docked on the station's orbit through a stay recorded in samples.
+                    bool circles = GhostPlaybackLogic.FliesOffItsSamples(
+                        recordingIndex, rec, currentUT, headUT, loopUnits);
+
+                    // In the gap after a burn the leg just flown stays drawn until the next orbit starts.
+                    int gapLeg = hasDeorbitHead ? -1 : FindGapLeg(set.legs, headUT,
+                        Parsek.MapRender.ShadowRenderDriver.TracedPathEndUTThisFrame(ghostPid, drawFrame));
 
                     for (int li = 0; li < set.legs.Length && !circles; li++)
                     {
@@ -2362,7 +2388,7 @@ namespace Parsek.Display
                             && leg.endUT > deorbitConicEndUT;
                         double legHeadUT = Parsek.MapRender.CrossMemberSeamStitcher.ResolveDeorbitTailLegHead(
                             leg.endUT, deorbitSeamUT, 1.0, headUT, deorbitHead, deorbitTailLeg);
-                        if (!ShouldDrawLegAtHeadUT(leg.startUT, leg.endUT, legHeadUT))
+                        if (li != gapLeg && !ShouldDrawLegAtHeadUT(leg.startUT, leg.endUT, legHeadUT))
                         {
                             frameLegsHeadUtGated++;
                             continue;
@@ -2542,15 +2568,8 @@ namespace Parsek.Display
                     // leg (if any) contains the head and the first/last leg spans. Rate-limited per rec.
                     if (set.legs.Length > 1)
                     {
-                        int activeLeg = -1;
-                        for (int li = 0; li < set.legs.Length; li++)
-                        {
-                            if (ShouldDrawLegAtHeadUT(set.legs[li].startUT, set.legs[li].endUT, headUT))
-                            {
-                                activeLeg = li;
-                                break;
-                            }
-                        }
+                        int activeLeg = FindHeadLeg(set.legs, headUT,
+                            Parsek.MapRender.ShadowRenderDriver.TracedPathEndUTThisFrame(ghostPid, drawFrame));
 
                         // LOGGING GAP FILL: the DRAWN leg's span, length, body, and its body-relative
                         // WORLD longitude (where the polyline actually renders). A long isolated segment
@@ -2952,7 +2971,8 @@ namespace Parsek.Display
                         bool hasPlacement = GhostIconPlacement.TryGetThisFrame(
                             fp.currentArcPid, frame, out GhostIconPlacement placement);
                         if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,
-                                GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)))
+                                GhostIconPlacement.IsStockLineShownByPlacement(
+                                    hasPlacement, placement.Mode, placement.LineRule)))
                         {
                             currentArcsLeftToStock++;
                             continue;
@@ -3612,6 +3632,28 @@ namespace Parsek.Display
                 mapLineHideCommitted = committed;
                 mapLineHideLoopUnits = loopUnits;
                 mapLineHideUT = currentUT;
+                drawnThisFrame.Clear();
+            }
+
+            // The members of a loop whose launch flies a path of its own this frame, by committed index: one
+            // object for the walk and the forward pass, which compare recordings by reference.
+            private readonly Dictionary<int, Recording> drawnThisFrame = new Dictionary<int, Recording>();
+
+            private Recording DrawnThisFrame(int index, Recording rec)
+            {
+                if (rec == null || mapLineHideLoopUnits == null || !mapLineHideLoopUnits.IsMember(index))
+                    return rec;
+                if (!drawnThisFrame.TryGetValue(index, out Recording drawn))
+                    drawnThisFrame[index] = drawn =
+                        GhostPlaybackLogic.DrawnRecording(mapLineHideLoopUnits, index, rec, mapLineHideUT);
+                return drawn;
+            }
+
+            private void DrawRunMembersAsFlown(int from)
+            {
+                for (int i = from; i < chainRunMemberScratch.Count; i++)
+                    chainRunMemberScratch[i] = (chainRunMemberScratch[i].index,
+                        DrawnThisFrame(chainRunMemberScratch[i].index, chainRunMemberScratch[i].rec));
             }
 
             /// <summary>
@@ -3831,7 +3873,7 @@ namespace Parsek.Display
                 // forward pass consistent with the current-element decision.
                 //
                 // The BOUNDARY-OVERLAP SECONDARY bypasses the gap-hold gate: its visibility is governed by the
-                // DecideBoundaryOverlapSecondaryRender in-window decision at the call site, and its map ghost
+                // DecideUnitSecondaryRenderAt in-window decision at the call site, and its map ghost
                 // may not exist yet while its forward ascent already draws.
                 if (!boundaryOverlapSecondary
                     && ghostPid != 0
@@ -3853,6 +3895,7 @@ namespace Parsek.Display
                 // member's legs persist as run legs (the ascent leg no longer vanishes). Standalone
                 // recordings collect as a single member, byte-identical to the pre-chain behaviour.
                 CollectChainRunMembers(committed, rec, recordingIndex, chainRunMemberScratch, loopUnits);
+                DrawRunMembersAsFlown(0);
 
                 // MAP-FORWARD-LINE-OF-LIVE-VESSEL: the run is the line ahead of the ghost the member
                 // holding the head plays now. When that member's ghost is one the player cannot see
@@ -3996,7 +4039,7 @@ namespace Parsek.Display
                 // ghost may already ride a later piece's burn).
                 AddHeadLegBridgeCandidate(
                     recordingIndex, rec, set, currentUT, headUT, loopUnits, runWindow,
-                    boundaryOverlapSecondary, surface, suppressedIds);
+                    boundaryOverlapSecondary, surface, suppressedIds, drawFrame);
 
                 // FORWARD SEAM TURN (todo MAP-FORWARD-ONESIDED-LEG-ROTATED): a body-fixed stretch
                 // ahead of the head that starts where an orbit ends is drawn in the planet's
@@ -4119,7 +4162,11 @@ namespace Parsek.Display
                                 memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName);
                             bool legInSpace = DecideLegInSpace(
                                 runWindow, legAnchorSegs ?? member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
-                            double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);
+                            // A way down that a wait brings back over its place is drawn as it is flown.
+                            GhostPlaybackLogic.PieceClock legClock = GhostPlaybackLogic.ResolvePieceClock(
+                                member.index, currentUT, headUT, leg.startUT, committed, loopUnits);
+                            double legSeamSpin = legInSpace
+                                ? 0.0 : legClock.Spin(ForwardLegSeamSpinSeconds(legSeamUT, headUT));
                             if (legSeamSpin != 0.0)
                                 // Per frame per turned leg: the interpolated key and message are
                                 // built only when the line emits.
@@ -4127,7 +4174,7 @@ namespace Parsek.Display
                                     System.Globalization.CultureInfo.InvariantCulture,
                                     $"Forward leg turned to its seam: rec={member.rec.RecordingId} leg={li} " +
                                     $"[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName} " +
-                                    $"seamUT={legSeamUT:F1} headUT={headUT:F1} spinS={legSeamSpin:F1} " +
+                                    $"seamUT={legSeamUT:F1} headUT={headUT:F1} spinS={legSeamSpin:F1} waitS={legClock.ExtraSeconds:F1} " +
                                     $"turnDeg={SeamTurnDegrees(legSeamSpin, legBody.rotationPeriod):F2}",
                                     5.0);
                             pendingDraws.Add(new PendingLegDraw
@@ -4142,15 +4189,15 @@ namespace Parsek.Display
                                 requireConicAnchor = false,
                                 seamSpinSeconds = legSeamSpin,
                                 inSpace = legInSpace,
-                                inSpaceHeadUT = headUT,
+                                inSpaceHeadUT = headUT - legClock.ExtraSeconds,
                                 hasClip = true,
                                 clipFromUT = fwdClip.From,
                                 clipToUT = fwdClip.To,
                                 turnBackSeconds = ResolveLegTurnBackSeconds(
                                     member.index, member.rec.RecordingId, leg.bodyName, legBody,
-                                    currentUT, headUT, committed, loopUnits, FlownAt(leg)),
+                                    legClock.LiveUT, legClock.DrawnUT, committed, loopUnits, FlownAt(leg)),
                                 turnBack = ResolveLegLoopTurnBack(
-                                    member.index, currentUT, headUT, committed, loopUnits, FlownAt(leg)),
+                                    member.index, legClock.LiveUT, legClock.DrawnUT, committed, loopUnits, FlownAt(leg)),
                                 anchorSegments = legAnchorSegs,
                             });
                             frameForwardLegs++;
@@ -4350,8 +4397,18 @@ namespace Parsek.Display
                     chainRunMemberReaimScratch.Add(memberReaimWindow);
                     chainRunMemberReaimDigestScratch.Add(GhostMapPresence.ResolveReaimWindowDigest(
                         member.index, member.rec.RecordingId, member.rec.OrbitSegments, loopUnits, memberReaimWindow));
-                    chainRunMemberTurnBackScratch.Add(
-                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
+                    // The orbits of a way down turn with the ground from one recorded instant on, and no
+                    // other orbit of such a member turns: read there while the ship has yet to reach it.
+                    LoopTurnBack memberTurnBack =
+                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits);
+                    if (memberTurnBack.ConicsTurnFromUT > headUT && !memberTurnBack.TurnsWithGround)
+                    {
+                        GhostPlaybackLogic.PieceClock wayDown = GhostPlaybackLogic.ResolvePieceClock(
+                            member.index, currentUT, headUT, memberTurnBack.ConicsTurnFromUT.Value, committed, loopUnits);
+                        memberTurnBack = ResolveLegLoopTurnBack(
+                            member.index, wayDown.LiveUT, wayDown.DrawnUT, committed, loopUnits);
+                    }
+                    chainRunMemberTurnBackScratch.Add(memberTurnBack);
                     if (memberCoalesced != null)
                         chainRunConcatScratch.AddRange(memberCoalesced);
                     // Re-aim descent trigger (Clamp B, applied PER-MEMBER): cap a NON-descent transfer/owner
@@ -4410,6 +4467,7 @@ namespace Parsek.Display
                 if (role != MapLineRunRole.HoldsHead) return true;
                 AddLinePiecesAhead(
                     pieces, headPiece, answer.Group.EndUT, committed, loopUnits, chainRunMemberScratch);
+                DrawRunMembersAsFlown(own);
                 int added = chainRunMemberScratch.Count - own;
                 if (added == 0) return true;
                 segs = CollectRunMemberSegments(
@@ -5027,17 +5085,23 @@ namespace Parsek.Display
             private void AddHeadLegBridgeCandidate(
                 int recordingIndex, Recording rec, LegPolylineSet set, double currentUT, double headUT,
                 GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,
-                bool boundaryOverlapSecondary, BodySurfaceProvider surface, HashSet<string> suppressedIds)
+                bool boundaryOverlapSecondary, BodySurfaceProvider surface, HashSet<string> suppressedIds,
+                int drawFrame)
             {
                 headLegHoldsScratch.Clear();
                 if (IsDescentTriggerMember(recordingIndex, loopUnits)) return;
-                if (GhostPlaybackLogic.TryGetCirclingOrbit(recordingIndex, rec, currentUT, headUT, loopUnits, out _))
+                if (GhostPlaybackLogic.FliesOffItsSamples(recordingIndex, rec, currentUT, headUT, loopUnits))
                     return; // its head leg is not drawn
                 // A looped chain's driver is its active member; its siblings are renderHidden (their
                 // legs do not draw), so only a non-loop chain hands the head leg to another member.
                 bool otherMembersEligible = !boundaryOverlapSecondary
                     && (loopUnits == null || !loopUnits.IsMember(recordingIndex));
                 int driverMember = -1;
+                // The secondary's head is another flight than the one the Director decided on.
+                double PathEnd(int index) => boundaryOverlapSecondary
+                    ? double.NaN
+                    : Parsek.MapRender.ShadowRenderDriver.TracedPathEndUTThisFrame(
+                        GhostMapPresence.GetGhostVesselPidForRecording(index), drawFrame);
                 for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
                 {
                     var member = chainRunMemberScratch[mi];
@@ -5045,14 +5109,14 @@ namespace Parsek.Display
                     if (isDriver) driverMember = mi;
                     bool holds = false;
                     if (isDriver)
-                        holds = LegSetHoldsHead(set, headUT);
+                        holds = FindHeadLeg(set.legs, headUT, PathEnd(member.index)) >= 0;
                     else if (otherMembersEligible
                         && ClassifyPolylineStaticSkip(member.rec, suppressedIds) == PolylineStaticSkipReason.None
                         && member.rec.StartUT <= headUT && member.rec.EndUT >= headUT)
                     {
                         RefreshForRecording(member.rec, surface, liveGapSampler);
                         holds = polylineCache.TryGetValue(member.rec.RecordingId, out var memberSet)
-                            && LegSetHoldsHead(memberSet, headUT);
+                            && FindHeadLeg(memberSet.legs, headUT, PathEnd(member.index)) >= 0;
                     }
                     headLegHoldsScratch.Add(holds);
                 }
@@ -5083,16 +5147,16 @@ namespace Parsek.Display
                 if (ownerSet.legs == null || IsDescentTriggerMember(ownerIndex, loopUnits)) return;
                 bool reaimLegFilter = TryResolveReaimedLegFilter(
                     ownerIndex, ownerRec, currentUT, loopUnits, out ReaimedLegFilter reaimLegs, runCopyCycle);
-                for (int li = 0; li < ownerSet.legs.Length; li++)
+                int li = FindHeadLeg(ownerSet.legs, headUT, PathEnd(ownerIndex));
+                if (li >= 0)
                 {
                     var hl = ownerSet.legs[li];
-                    if (!ShouldDrawLegAtHeadUT(hl.startUT, hl.endUT, headUT)) continue;
                     if (reaimLegFilter
                         && reaimLegs.Supersedes(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
-                        break;
+                        return;
                     if (IsRunLegAnchorCandidate(ownerRec.OrbitSegments, hl.bodyName, hl.startUT, hl.endUT))
-                        break;
-                    if (!WillLegDraw(hl.PointCount, true)) break;
+                        return;
+                    if (!WillLegDraw(hl.PointCount, true)) return;
                     // The clip ApplyHeadLegClips gives this leg after the walk (none for the
                     // boundary-overlap secondary, which stores no run answer).
                     MapLegClip headBridgeClip = DecideRunLegClip(runWindow, true, hl.startUT, hl.endUT, headUT);
@@ -5108,17 +5172,7 @@ namespace Parsek.Display
                         clipFromUT = headBridgeClip.From,
                         clipToUT = headBridgeClip.To,
                     });
-                    break;
                 }
-            }
-
-            private static bool LegSetHoldsHead(LegPolylineSet legSet, double headUT)
-            {
-                if (legSet.legs == null) return false;
-                for (int li = 0; li < legSet.legs.Length; li++)
-                    if (ShouldDrawLegAtHeadUT(legSet.legs[li].startUT, legSet.legs[li].endUT, headUT))
-                        return true;
-                return false;
             }
 
             /// <summary>

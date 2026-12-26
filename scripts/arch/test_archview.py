@@ -4153,12 +4153,12 @@ class RealTreeSmokeTests(unittest.TestCase):
     def test_recording_fanin_is_above_one_hundred(self):
         self.assertGreater(self.types["Recording"]["fanIn"], 100)
 
-    def test_interface_count_is_between_twenty_and_eighty(self):
+    def test_interface_count_is_between_twenty_and_ninety(self):
         # A smoke band against a classifier that stops recognising interfaces (or calls
         # everything one), not a ratchet: a seam that needs an interface adds one.
         count = sum(1 for entry in self.model["types"] if entry["role"] == "interface")
         self.assertGreaterEqual(count, 20)
-        self.assertLessEqual(count, 80)
+        self.assertLessEqual(count, 90)
 
     def test_every_type_has_a_level_and_max_is_at_least_four(self):
         self.assertTrue(all(isinstance(entry["level"], int) for entry in self.model["types"]))
@@ -4207,7 +4207,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # the map displays): 15.
         # The modded calendars add GameCalendar.cs (the lengths the game counts time in, a pure
         # value read by Missions, Controllers and UI): 12.
-        self.assertEqual(self.by_name["Core"]["files"], 16)
+        # HomeSpaceCenter.cs (the KSC pad / runway position in effect) and LaunchArea.cs (the
+        # launch-area shape test) are read by Ghost and Controllers: 14.
+        # ListVersion.cs (the change counter of a list, and the sort that moves it) is called by
+        # every module that sorts points, segments or sections, Core's own files among them: 17.
+        self.assertEqual(self.by_name["Core"]["files"], 17)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4226,6 +4230,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/SafeFileId.cs",
             "Core/HomeSpaceCenter.cs",
             "Core/LaunchArea.cs",
+            "Core/ListVersion.cs",
             "Core/LiveStationIdentity.cs",
         ]
         for name in kernel:
@@ -4358,7 +4363,8 @@ class RealTreeSmokeTests(unittest.TestCase):
             self.assertIn(service, second["droppedReferences"])
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         self.assertEqual(
-            fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+            fourth["droppedReferences"],
+            ["HeldLaunch", "RouteCodec", "RouteDispatchEvaluator", "RouteIds", "RouteRoomClaims"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

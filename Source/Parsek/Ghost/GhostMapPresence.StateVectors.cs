@@ -772,11 +772,18 @@ namespace Parsek
         {
             point = default(TrajectoryPoint);
             skipReason = TrackingStationGhostSkipBodyFixedPrimaryUnavailable;
+            List<TrajectoryPoint> samples = section.bodyFixedFrames;
             if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
                     section,
                     playbackUT,
                     out _,
                     out _))
+            {
+                // Past the section's own samples: the seam the flight ghost is drawn across.
+                samples = DebrisRelativePlaybackPolicy.RelativeEdgeSeamSamples(
+                    traj, TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT), playbackUT, out _);
+            }
+            if (samples == null)
             {
                 // A Relative section holds playbackUT here, so the predicted tail (past every
                 // section) is out of reach; its map line and icon come from the orbit segments.
@@ -793,7 +800,7 @@ namespace Parsek
 
             int bodyFixedIndex = 0;
             TrajectoryPoint? bodyFixedPoint = TrajectoryMath.BracketPointAtUT(
-                section.bodyFixedFrames,
+                samples,
                 playbackUT,
                 ref bodyFixedIndex);
             if (!bodyFixedPoint.HasValue)
@@ -1278,7 +1285,7 @@ namespace Parsek
                     resolution.AnchorPid,
                     traj,
                     ut,
-                    traj.RecordingId,
+                    ShipRowId.Recorded(traj.RecordingId),
                     RecordingStore.CommittedRecordings,
                     searchTrees,
                     out string activeReFlySuppressReason))
@@ -1532,6 +1539,7 @@ namespace Parsek
             }
 
             ClearStaleSegmentDriveForStateVectorReseed(vessel, recordingIndex, loopEpochShiftSeconds);
+            NoteNextConicStart(vessel.persistentId, traj?.OrbitSegments, ut, loopEpochShiftSeconds);
 
             if (!inertialPathFired)
                 ReseedStateVectorOrbitBodyFixed(
@@ -1635,7 +1643,7 @@ namespace Parsek
                     SessionSuppressionState.ActiveMarker,
                     resolution.Branch,
                     resolution.AnchorPid,
-                    traj?.RecordingId,
+                    ShipRowId.Recorded(traj?.RecordingId),
                     RecordingStore.CommittedRecordings,
                     searchTrees,
                     out string activeReFlySuppressReason))

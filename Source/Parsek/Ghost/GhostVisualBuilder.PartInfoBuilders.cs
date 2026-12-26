@@ -386,7 +386,7 @@ namespace Parsek
         /// clip no Animation of the model holds gets an info that draws nothing: stock's
         /// AnimStartup (decompiled ModuleAnimationSetter) then finds no animation state, so the
         /// recorded heat levels move nothing on the real part (stock's plain nose cones, whose
-        /// cfg names 'Cone_Heat').
+        /// cfg names 'Cone_Heat'). So does one whose clip animates nothing the model has.
         /// </summary>
         private static HeatGhostInfo TryBuildHeatInfo(
             Part prefab, string heatAnimName, string heatSource,
@@ -437,15 +437,12 @@ namespace Parsek
                 }
             }
 
-            // A ModuleAnimateHeat clip's own colours; the generic ramp only for a part whose colours
-            // another source drives, or a clip that animates none.
-            List<HeatMaterialState> heatMaterialStates = null;
-            if (heatSource == HeatSourceAnimateHeat)
-                heatMaterialStates = BuildClipHeatMaterialStates(
+            // A ModuleAnimateHeat part shows its clip's own colours and nothing else, as in stock;
+            // the generic ramp is for a part whose colours another source drives.
+            List<HeatMaterialState> heatMaterialStates = UsesGenericHeatRamp(heatSource)
+                ? BuildHeatMaterialStates(modelNodeTransform, partName, persistentId, resolvedHeatTransforms)
+                : BuildClipHeatMaterialStates(
                     prefab, modelRoot, modelNodeTransform, cloneMap, heatAnimName, partName, persistentId);
-            if (heatMaterialStates == null)
-                heatMaterialStates = BuildHeatMaterialStates(
-                    modelNodeTransform, partName, persistentId, resolvedHeatTransforms);
 
             if ((resolvedHeatTransforms != null && resolvedHeatTransforms.Count > 0) ||
                 (heatMaterialStates != null && heatMaterialStates.Count > 0))
@@ -473,8 +470,18 @@ namespace Parsek
 
                 return heatInfo;
             }
-            return null;
+            if (UsesGenericHeatRamp(heatSource)) return null;
+            ParsekLog.VerboseRateLimited("GhostVisual", $"heat-clip-idle-{partName}",
+                $"Part '{partName}' pid={persistentId}: {heatSource} clip '{heatAnimName}' moves and colours " +
+                "nothing of the model; heat events draw nothing, as in stock", 60.0);
+            return new HeatGhostInfo { partPersistentId = persistentId, heatClipMissing = true };
         }
+
+        /// <summary>Pure: only a glow another module than ModuleAnimateHeat drives may use the
+        /// generic heat colours. Ven's Twitch and SXT's Commodore name a clip whose target the
+        /// model lacks: the real nozzle stays dark.</summary>
+        internal static bool UsesGenericHeatRamp(string heatSource)
+            => heatSource != HeatSourceAnimateHeat;
 
         /// <summary>Pure: a ModuleAnimateHeat clip the model lacks plays nothing in stock.</summary>
         internal static bool IsHeatClipMissing(string heatSource, bool modelHoldsClip)
@@ -597,10 +604,12 @@ namespace Parsek
             // A tracking mount leaves an info with the break subtree only.
             if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
             {
-                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, partNode, modelNodeTransform, persistentId, partName);
+                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(
+                    prefab, partNode, modelNodeTransform, cloneMap, persistentId, partName);
                 if (modDeploy != null)
                 {
-                    modDeploy.breakSubtreeRoot = deployableInfo?.breakSubtreeRoot;
+                    if (deployableInfo?.breakSubtreeRoot != null)
+                        modDeploy.breakSubtreeRoot = deployableInfo.breakSubtreeRoot;
                     deployableInfo = modDeploy;
                 }
             }
@@ -625,7 +634,10 @@ namespace Parsek
                 // PollAnimateGeneric emits at animTime 0.99 / 0.01, the end of stock's clip, which
                 // the Toggle event plays at speed 1 in flight (decompiled UpdateAnimSwitch).
                 if (deployableInfo != null)
+                {
                     StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, stop ?? 1f);
+                    CaptureStoppedStartPose(deployableInfo, prefab, standaloneAnimateGenericAnimName, partName, persistentId);
+                }
             }
 
             // A mod's engine shroud or mode clip, which follows the recorded engine events.
@@ -851,7 +863,7 @@ namespace Parsek
                 return null;
 
             var resolvedTransforms = new List<DeployableTransformState>();
-            var resolvedPaths = new List<string>();
+            var resolvedRows = new List<int>();
             int unresolved = 0;
             for (int s = 0; s < sampledStates.Count; s++)
             {
@@ -859,7 +871,7 @@ namespace Parsek
                 Transform ghostT = FindTransformByPath(modelNodeTransform, path);
                 if (ghostT != null)
                 {
-                    resolvedPaths.Add(path);
+                    resolvedRows.Add(s);
                     resolvedTransforms.Add(new DeployableTransformState
                     {
                         t = ghostT,
@@ -882,7 +894,7 @@ namespace Parsek
 
             if (resolvedTransforms.Count > 0)
             {
-                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedPaths,
+                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedRows,
                     modelNodeTransform, partName, persistentId, moduleLabel);
                 return new DeployableGhostInfo
                 {
@@ -945,11 +957,10 @@ namespace Parsek
                 if (driven) stockDriven++;
                 Color clonedColor = driven ? stockColor : srcLight.color;
                 float clonedIntensity = driven ? ModuleLightSettledIntensity : srcLight.intensity;
+                // A model may author range or intensity 0 for its light clip to raise (Ven's lamps,
+                // SXT's truck cabins). Stock's ModuleLight only stops that clip, so the real lamp
+                // casts no light either.
                 float clonedRange = srcLight.range;
-                if (clonedIntensity <= 0.001f)
-                    clonedIntensity = LightMinimumIntensity;
-                if (clonedRange <= 0.001f)
-                    clonedRange = LightMinimumRange;
 
                 if (raiseLightVisualOnly)
                 {

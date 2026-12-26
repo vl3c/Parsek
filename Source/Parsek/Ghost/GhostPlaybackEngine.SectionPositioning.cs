@@ -13,13 +13,14 @@ namespace Parsek
         internal static bool TryGetRelativeSectionAtUT(
             IPlaybackTrajectory traj,
             double playbackUT,
-            out RelativeSectionPlaybackTarget target)
+            out RelativeSectionPlaybackTarget target,
+            bool shadowSections = false)
         {
             target = default;
             if (traj?.TrackSections == null || traj.TrackSections.Count == 0)
                 return false;
 
-            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
+            int sectionIdx = DrawnSectionIndex(traj, playbackUT, shadowSections);
             if (sectionIdx < 0)
                 return false;
 
@@ -52,6 +53,15 @@ namespace Parsek
             }
             return true;
         }
+
+        /// <summary>The section that draws <paramref name="playbackUT"/>
+        /// (<see cref="StationLeaveBlend.DrawnSectionAt"/>); a parent-anchored recording keeps its own coverage
+        /// contract and reads the one recorded there, and so does a ship laps away from its start station
+        /// (<see cref="LoopTurnBack.ShadowSections"/>), which is on its own path on both sides too. Pure.</summary>
+        internal static int DrawnSectionIndex(IPlaybackTrajectory traj, double playbackUT, bool shadowSections)
+            => shadowSections || traj.ParentAnchorRecordingId != null
+                ? TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT)
+                : StationLeaveBlend.DrawnSectionAt(traj.TrackSections, playbackUT);
 
         internal static bool ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
             IPlaybackTrajectory traj,
@@ -307,8 +317,9 @@ namespace Parsek
                 return true;
             }
 
-            if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target))
-                return false;
+            if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target,
+                    state != null && state.shadowSections))
+                return !parentAnchored && TryPositionBesideLeftStation(index, traj, state, playbackUT, suppressFx);
 
             if (parentAnchored
                 && !loopAnchoredDebrisChain
@@ -384,6 +395,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Draws a ship beside the live station it leaves where its recording holds that stretch the wrong
+        /// way round (<see cref="StationLeaveInversion"/>). False when it does not, the station is not in the
+        /// world, or the loop reads the ship's own samples (<see cref="LoopTurnBack.ShadowSections"/>): the
+        /// caller then draws the ship as recorded.
+        /// </summary>
+        private bool TryPositionBesideLeftStation(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, bool suppressFx)
+        {
+            if (state == null || state.shadowSections || !(positioner is IStationLeavePositioner leaving)
+                || !leaving.TryGetStationLeaveSection(traj, playbackUT, out int sectionIndex, out TrackSection section))
+                return false;
+            positioner.InterpolateAndPositionRelative(index, traj, state, playbackUT, suppressFx,
+                new RelativeSectionPlaybackTarget(traj.RecordingId, sectionIndex, section));
+            bool placed = !state.anchorRetiredThisFrame;
+            state.anchorRetiredThisFrame = false;
+            return placed;
+        }
+
+        /// <summary>
         /// True when the non-loop engine draws this Relative section from its body-fixed frames
         /// because it is foreign-anchored (<see cref="ForeignAnchorSection.IsForeignAnchored"/>):
         /// pid only, no anchor recording, and the trajectory carries no whole-recording live loop
@@ -450,8 +480,11 @@ namespace Parsek
             if (sectionIndex < 0)
                 return false;
             TrackSection section = traj.TrackSections[sectionIndex];
+            // Past the section's last sample or before its first, the positioner draws the edge seam.
             if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
-                    section, playbackUT, out _, out _))
+                    section, playbackUT, out _, out _)
+                && !DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                    traj.TrackSections, sectionIndex, playbackUT, out _, out _, out _, out _))
             {
                 return false;
             }
@@ -521,7 +554,7 @@ namespace Parsek
 
             if (string.IsNullOrWhiteSpace(traj.RecordingId)
                 || !(catalog ?? RecordingPlaybackCatalog.Own).TryFindTreeHolding(
-                    traj.RecordingId, CatalogTreeOrder.PendingFirstNonNull, out RecordingTree tree)
+                    ShipRowId.Recorded(traj.RecordingId), CatalogTreeOrder.PendingFirstNonNull, out RecordingTree tree)
                 || tree?.Recordings == null)
             {
                 return false;
@@ -689,7 +722,19 @@ namespace Parsek
                 + " coverageReason=" + (diagnostic.Reason ?? "(unknown)")
                 + " callsite=" + (callsite ?? "(unknown)"));
 
-            if (emitExitWatch)
+            if (emitExitWatch && TryFindCoverageReturn(traj, playbackUT, out double returnUT))
+            {
+                ParsekLog.VerboseRateLimited(
+                    "Engine",
+                    "coverage-retired-watch-kept-" + index.ToString(CultureInfo.InvariantCulture),
+                    "coverage-retired: watch kept, the path goes on in a moment for ghost #"
+                    + index.ToString(CultureInfo.InvariantCulture)
+                    + " \"" + (traj?.VesselName ?? state?.vesselName ?? "(unknown)") + "\" "
+                    + "playbackUT=" + playbackUT.ToString("R", CultureInfo.InvariantCulture)
+                    + " returnUT=" + returnUT.ToString("R", CultureInfo.InvariantCulture),
+                    1.0);
+            }
+            else if (emitExitWatch)
             {
                 OnLoopCameraAction?.Invoke(new CameraActionEvent
                 {
@@ -709,6 +754,41 @@ namespace Parsek
 
             ghostActive = false;
             return true;
+        }
+
+        /// <summary>The longest hole in a watched ghost's path the watch stands through, in game seconds.</summary>
+        internal const double WatchCoverageHoleSeconds = 3.0;
+
+        /// <summary>
+        /// Is the path drawn again within <see cref="WatchCoverageHoleSeconds"/> of
+        /// <paramref name="playbackUT"/>, where it is not? It can only begin again where a section, its first
+        /// body-fixed sample or an orbit segment does. A hidden ghost keeps its camera pivot, so a watch
+        /// can wait there (todo WATCH-ENDS-ON-ONE-HIDDEN-FRAME). Pure.
+        /// </summary>
+        internal static bool TryFindCoverageReturn(IPlaybackTrajectory traj, double playbackUT, out double returnUT)
+        {
+            returnUT = double.PositiveInfinity;
+            if (traj?.TrackSections != null)
+                for (int i = 0; i < traj.TrackSections.Count; i++)
+                {
+                    TrackSection section = traj.TrackSections[i];
+                    KeepEarlierReturn(traj, playbackUT, section.startUT, ref returnUT);
+                    if (section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0)
+                        KeepEarlierReturn(traj, playbackUT, section.bodyFixedFrames[0].ut, ref returnUT);
+                }
+            if (traj?.OrbitSegments != null)
+                for (int i = 0; i < traj.OrbitSegments.Count; i++)
+                    KeepEarlierReturn(traj, playbackUT, traj.OrbitSegments[i].startUT, ref returnUT);
+            return !double.IsPositiveInfinity(returnUT);
+        }
+
+        private static void KeepEarlierReturn(
+            IPlaybackTrajectory traj, double playbackUT, double candidateUT, ref double returnUT)
+        {
+            if (candidateUT > playbackUT && candidateUT <= playbackUT + WatchCoverageHoleSeconds
+                && candidateUT < returnUT && candidateUT < traj.EndUT
+                && !ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(traj, candidateUT))
+                returnUT = candidateUT;
         }
 
         private void MarkParentAnchoredDebrisCoverageRetired(
@@ -904,7 +984,7 @@ namespace Parsek
                     playbackUT,
                     out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
                     catalog)
-                && diagnostic.BodyFixedFramesCoverUT;
+                && diagnostic.SectionSurfaceDrawsUT;
         }
 
         internal static double ResolvePredictedOrbitTailContinuityBlendSeconds(
