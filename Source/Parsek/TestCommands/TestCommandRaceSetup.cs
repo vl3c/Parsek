@@ -25,7 +25,8 @@ namespace Parsek.TestCommands
     /// accident), <c>mods=</c> (a comma list of folders of <c>GameData</c>, <c>none</c>, or <c>all</c>, the
     /// gameplay mods this install has, which is what the dialog offers first and what left out means),
     /// <c>unscored=on|off</c> (on: a game that differs from the race content table may play
-    /// without scoring), <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>
+    /// without scoring), <c>teleport=on|off</c> (on: teleport test mode is allowed),
+    /// <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>
     ///
     /// <para>Both take <c>unscoredConfirm=continue|cancel</c>, the answer to the warning that this
     /// install's tree or parts are not the race's (R1-20); cancel when left out, so that a lane which
@@ -51,6 +52,7 @@ namespace Parsek.TestCommands
         internal const string PartsKey = "parts";
         internal const string ModsKey = "mods";
         internal const string UnscoredKey = "unscored";
+        internal const string TeleportKey = "teleport";
         internal const string EndDateKey = "endDate";
         internal const string AsKey = "as";
         internal const string StartOverKey = "startOverPlayerId";
@@ -139,6 +141,9 @@ namespace Parsek.TestCommands
             bool unscored = true;
             if (arg(UnscoredKey) != null && !TryReadSwitch(arg(UnscoredKey), out unscored))
                 return Invalid(UnscoredKey, arg, out reject);
+            bool teleport = true;
+            if (arg(TeleportKey) != null && !TryReadSwitch(arg(TeleportKey), out teleport))
+                return Invalid(TeleportKey, arg, out reject);
             DateTime end = default(DateTime);
             if (arg(EndDateKey) != null && !RaceTimestamp.TryParse(arg(EndDateKey), out end))
                 return Invalid(EndDateKey, arg, out reject);
@@ -159,6 +164,7 @@ namespace Parsek.TestCommands
                 EndRealTime = arg(EndDateKey) != null ? end : (DateTime?)null,
                 NoRetakes = noRetakes,
                 AllowUnscoredPlay = unscored,
+                AllowTeleportTest = teleport,
                 SaveName = arg(AsKey),
             };
             reject = null;
@@ -280,6 +286,7 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("contentTable", link.ContentTableId ?? "none"),
                 new KeyValuePair<string, string>("mods", RaceModCheck.ModsOf(link.ContentTableId).Count.ToString(CultureInfo.InvariantCulture)),
                 new KeyValuePair<string, string>("unscored", SwitchTokens[link.AllowUnscoredPlay ? 1 : 0]),
+                new KeyValuePair<string, string>("teleport", SwitchTokens[link.AllowTeleportTest ? 1 : 0]),
             };
             if (join != null)
             {

@@ -5268,7 +5268,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # in flight and 1 / 1 in the Tracking Station, the running totals in one pattern, the splits regexed; every
     # cell passed predicted). Not an H-series id. LEFT the same day (`_1831`), pinned whole. RE-ENTERED on
     # 2026-12-24 with R3E-09's two RaceFacts cells (4 -> 6, the running totals 1 / 7 / 13 / 14 / 15). LEFT the
-    # same day (`_0236`), pinned whole.
+    # same day (`_0236`), pinned whole. R7-03's cell made RaceFacts 7 here and on RACE-20 (all pass predicted,
+    # RACE-20's funds cell still skips).
     # The race campaign (multiplayer T-50) ENTERED on 2026-12-23: the CS lanes' own
     # LedgerGroundTruth batch, whose split the generator regexes while the schedule calls a
     # lane never flown. Each leaves with that word. All three LEFT on 2026-12-24
@@ -21161,7 +21162,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
             return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
         self.assertEqual([], check(self.OK))
         self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
-                                        parts="mh,rsp", unscored="off", endDate="2026-12-24T00:00:00Z")))
+                                        parts="mh,rsp", unscored="off", teleport="off",
+                                        endDate="2026-12-24T00:00:00Z")))
         self.assertEqual([], check(dict(self.OK, parts="installed")))
         for mods in ("all", "none", "CommunityTechTree,ThunderAerospace/TacLifeSupport"):
             self.assertEqual([], check(dict(self.OK, mods=mods)))
@@ -21177,6 +21179,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
                                ({"unscored": "no"}, "racesetup-arg-invalid"),
+                               ({"teleport": "no"}, "racesetup-arg-invalid"),
                                ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),

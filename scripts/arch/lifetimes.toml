@@ -1637,6 +1637,19 @@ reason = "which handler of the debug menu is which action"
 actions = "process: resolved once as Harmony applies the patches"
 
 [[type]]
+name = "Parsek.Patches.RaceCheatButtonPatch"
+reason = "which handler of the debug menu is which control, for the refusal in a multiplayer game"
+[type.fields]
+controls = "process: resolved once as Harmony applies the patches"
+
+[[type]]
+name = "Parsek.ParsekRaceCheatHold"
+reason = "the last refused control of the debug menu, so that a dragged slider says so once"
+[type.fields]
+lastControl = "process: only compared with the next refused control, within two seconds"
+lastRefusal = "process: when that was, on a clock of its own"
+
+[[type]]
 name = "Parsek.ParsekRaceBoot"
 reason = "only the last look at the physics settings is tagged"
 [type.fields]

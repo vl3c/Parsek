@@ -14,7 +14,7 @@ tier = "operator"
 #   start new   Start New opens Parsek's window; Cancel closes it; Singleplayer reaches stock's
 #               own new game window.
 #   create      Next without a folder stays on the page and says why. The page of the gameplay
-#               mods says that this KSP has none. A switch survives Back and Next. The game that is made is real: it is NOT a test game (R1-23).
+#               mods says that this KSP has none. A switch survives Back and Next, and teleport test mode is allowed unless it is switched off (R7-03, not flown yet). The game that is made is real: it is NOT a test game (R1-23).
 #   join        A second player joins it. The page says the house rule and greys the suit the
 #               first one has.
 #   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the
@@ -230,7 +230,7 @@ required = [
   # ---- Create: no folder is said, the switch stays, and it is no test game ----
   "uiaction setup ok act=press on=\\[Next\\] then=CreateGame page=CreateGame [^\\n]*fields=\\[[^\\n]*Name of the game:fresh-career\\|[^\\n]*Your name:Rita\\|[^\\n]*Shared folder:\\(empty\\)[^\\n]*says=\\[[^\\n]*Type the whole path of the folder",
   "uiaction setup ok act=press on=\\[Check\\] then=CreateGame page=CreateGame [^\\n]*Shared folder:\\(path\\)[^\\n]*This folder is ready\\. The game never ends\\.",
-  "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes",
+  "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes\\|Allow teleport test mode",
   # ---- the page of the gameplay mods: this install has none but the automation's own MechJeb ----
   "uiaction setup ok act=press on=\\[Next\\] then=CreateMods page=CreateMods lock=true [^\\n]*says=\\[[^\\n]*This KSP has no gameplay mods, so only players without gameplay mods score\\.",
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career - Rita slot=0 look=0 mode=CAREER partSets=\\S+ contentTable=\\S+ unscored=on wrote=save,players/\\2/player\\.cfg,race\\.cfg testGame=false mods=none\\s*\\n[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?uiaction setup ok act=press on=\\[Create\\] then=Game page=Closed lock=false stockLock=false [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 lastSync=none folder=ok seats=1 [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
@@ -243,7 +243,7 @@ required = [
 
   # ---- Join: the game as Rita made it, her suit greyed, the second seat ----
   "uiaction setup ok act=press on=\\[Check\\] then=JoinFolder page=JoinFolder [^\\n]*1 player found",
-  "uiaction setup ok act=press on=\\[Next\\] then=JoinSeat page=JoinSeat [^\\n]*greyed=\\[[^\\]\\n]*Rita has it[^\\n]*says=\\[[^\\n]*fresh-career[^\\n]*No retakes\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Rita has it\\] page=JoinSeat",
+  "uiaction setup ok act=press on=\\[Next\\] then=JoinSeat page=JoinSeat [^\\n]*greyed=\\[[^\\]\\n]*Rita has it[^\\n]*says=\\[[^\\n]*fresh-career[^\\n]*No retakes\\. Teleport test mode is allowed\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Rita has it\\] page=JoinSeat",
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career - Sam slot=1 look=1 mode=CAREER [^\\n]* wrote=save,players/\\2/player\\.cfg [\\s\\S]*?uiaction setup ok act=press on=\\[Join\\] then=Game page=Closed lock=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=fresh-career testGame=false name=Sam look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race19-sam ut=",
 
   # ---- Continue: what is said of each save, and the same game again ----

@@ -40,6 +40,9 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
    recording, or an in-game test batch runs; also when no vessel is in flight, and where stock
    itself would refuse a quicksave (moving over the ground, on a ladder, about to crash). Finish
    or leave that first.
+   In a multiplayer game the creator can switch test mode off ("Teleport is off in this multiplayer game."), and a
+   teleport is refused while Parsek is off in it after a failed load, because there would be no return save
+   (`design-competitive-multiplayer.md` 7.12).
 8. There is no "rejoin the timeline from here": it would bring test-world money and milestones
    onto the timeline.
 

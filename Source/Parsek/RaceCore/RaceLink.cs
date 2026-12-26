@@ -29,11 +29,13 @@ namespace Parsek
         /// <summary>The race content table of the race; null: it is compared with none.</summary>
         internal readonly string ContentTableId;
         internal readonly bool AllowUnscoredPlay;
+        /// <summary>The creator's switch: whether a player may practise with KSP's teleports (teleport test mode).</summary>
+        internal readonly bool AllowTeleportTest;
 
         internal RaceLink(int raceLinkFormat, string raceId, string playerId, int siteSlot,
             string siteTableId, string ladderId, string dateUnit, string calendar,
             bool alternateSites, string gameMode, string difficultyDigest, string[] partSets,
-            string contentTableId = null, bool allowUnscoredPlay = true)
+            string contentTableId = null, bool allowUnscoredPlay = true, bool allowTeleportTest = true)
         {
             RaceLinkFormat = raceLinkFormat;
             RaceId = raceId;
@@ -49,6 +51,7 @@ namespace Parsek
             PartSets = partSets;
             ContentTableId = contentTableId;
             AllowUnscoredPlay = allowUnscoredPlay;
+            AllowTeleportTest = allowTeleportTest;
         }
     }
 
@@ -78,6 +81,8 @@ namespace Parsek
         internal const string KeyContentTableId = "contentTableId";
         /// <summary>Optional, here and in the race file: absent, it is allowed.</summary>
         internal const string KeyAllowUnscoredPlay = "allowUnscoredPlay";
+        /// <summary>Optional, here and in the race file: absent, it is allowed. Written only when it is not.</summary>
+        internal const string KeyAllowTeleportTest = "allowTeleportTest";
 
         /// <summary>Seats are always four (design 7.3): slots 0 to 3.</summary>
         internal const int MaxSiteSlot = 3;
@@ -143,14 +148,15 @@ namespace Parsek
             }
 
             string contentTableId;
-            bool allowUnscoredPlay;
-            if (!TryReadContent(node, out contentTableId, out allowUnscoredPlay, out reason))
+            bool allowUnscoredPlay, allowTeleportTest;
+            if (!TryReadContent(node, out contentTableId, out allowUnscoredPlay, out reason)
+                || !TryReadTeleport(node, out allowTeleportTest, out reason))
                 return false;
 
             link = new RaceLink(format, raceId, playerId, siteSlot, siteTableId, ladderId,
                 dateUnit, calendar, alternateSites, gameMode, digest,
                 (node.GetValue(KeyPartSets) ?? "").Split(new[] { PartSetSeparator, ' ' }, StringSplitOptions.RemoveEmptyEntries),
-                contentTableId, allowUnscoredPlay);
+                contentTableId, allowUnscoredPlay, allowTeleportTest);
             reason = null;
             return true;
         }
@@ -169,6 +175,7 @@ namespace Parsek
             node.AddValue(KeyAlternateSites, link.AlternateSites ? "True" : "False");
             node.AddValue(KeyPartSets, string.Join(PartSetSeparator.ToString(), link.PartSets));
             WriteContent(node, link.ContentTableId, link.AllowUnscoredPlay);
+            WriteTeleport(node, link.AllowTeleportTest);
             node.AddValue(KeyGameMode, link.GameMode);
             node.AddValue(KeyDifficultyDigest, link.DifficultyDigest);
         }
@@ -196,6 +203,21 @@ namespace Parsek
             if (contentTableId != null)
                 node.AddValue(KeyContentTableId, contentTableId);
             node.AddValue(KeyAllowUnscoredPlay, allowUnscoredPlay ? "True" : "False");
+        }
+
+        /// <summary>The teleport switch, spelled alike in the mark and in the race file.</summary>
+        internal static bool TryReadTeleport(ConfigNode node, out bool allowTeleportTest, out string reason)
+        {
+            reason = null;
+            allowTeleportTest = true;
+            return node.GetValue(KeyAllowTeleportTest) == null
+                || TryReadBool(node, KeyAllowTeleportTest, out allowTeleportTest, out reason);
+        }
+
+        internal static void WriteTeleport(ConfigNode node, bool allowTeleportTest)
+        {
+            if (!allowTeleportTest)
+                node.AddValue(KeyAllowTeleportTest, "False");
         }
 
         /// <summary>A required key: false with <c>missing:&lt;key&gt;</c> when absent or blank. The race's other codecs read through these three too.</summary>

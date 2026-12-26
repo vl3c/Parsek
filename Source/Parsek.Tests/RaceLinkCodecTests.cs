@@ -57,9 +57,10 @@ namespace Parsek.Tests
             Assert.True(link.AlternateSites);
             Assert.Equal("CAREER", link.GameMode);
             Assert.Equal("d1g35t", link.DifficultyDigest);
-            // The two content keys a mark written before them lacks.
+            // The keys a mark written before them lacks.
             Assert.Null(link.ContentTableId);
             Assert.True(link.AllowUnscoredPlay);
+            Assert.True(link.AllowTeleportTest);
         }
 
         [Fact]
@@ -112,6 +113,7 @@ namespace Parsek.Tests
         [InlineData("siteSlot", "-1")]
         [InlineData("alternateSites", "yes")]
         [InlineData("allowUnscoredPlay", "yes")]
+        [InlineData("allowTeleportTest", "yes")]
         public void BadValues_AreRefusedNamingTheKey(string key, string value)
         {
             var node = BuildLinkNode();

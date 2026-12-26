@@ -76,6 +76,7 @@ namespace Parsek
             string rules = modeText(race.GameMode) + ". " + RaceSetupText.Ends(race.EndRealTime);
             if (race.NoRetakes)
                 rules += " No retakes.";
+            rules += race.AllowTeleportTest ? " " + RaceSetupText.TeleportAllowed : " " + RaceSetupText.TeleportOff;
             if (race.AlternateSites)
                 rules += " With the other launch sites.";
             var sets = new List<string> { "the base game" };

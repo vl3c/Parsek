@@ -17,6 +17,9 @@ namespace Parsek.Patches
     /// (2026-12-23, KSP 1.12.5): each runs once per press and never in ordinary play, while what they call does.
     /// The ten comet buttons and the kill button are here on the decompile's word: no press of them was ever seen.
     ///
+    /// <para>A multiplayer game that keeps the cheats off refuses the press (<see cref="ParsekRaceCheatHold"/>), and a
+    /// refused one marks nothing.</para>
+    ///
     /// <para>Not here: the funds, science and reputation buttons and commands (their ledger rows say it), the
     /// cheat switches (<see cref="CheatOptionsWatch"/>), hack gravity (refused) and the teleports (they lead into the
     /// teleport test mode).</para>
@@ -55,15 +58,15 @@ namespace Parsek.Patches
                 "OnSentinelLongClick", "comet-sentinel-long", "OnSentinelInterstellarClick", "comet-sentinel-interstellar"),
         };
 
-        private static KeyValuePair<Type, string[]> On(Type type, params string[] handlersAndActions)
+        internal static KeyValuePair<Type, string[]> On(Type type, params string[] handlersAndActions)
         {
             return new KeyValuePair<Type, string[]>(type, handlersAndActions);
         }
 
-        internal static Dictionary<MethodBase, string> Resolve(List<string> missing)
+        internal static Dictionary<MethodBase, string> Resolve(IEnumerable<KeyValuePair<Type, string[]>> pages, List<string> missing)
         {
             var found = new Dictionary<MethodBase, string>();
-            foreach (KeyValuePair<Type, string[]> page in Handlers)
+            foreach (KeyValuePair<Type, string[]> page in pages)
             {
                 for (int i = 0; i < page.Value.Length; i += 2)
                 {
@@ -81,7 +84,7 @@ namespace Parsek.Patches
         static IEnumerable<MethodBase> TargetMethods()
         {
             var missing = new List<string>();
-            actions = Resolve(missing);
+            actions = Resolve(Handlers, missing);
             if (missing.Count > 0)
                 ParsekLog.Warn(FactCapture.Tag, "Debug menu handlers not found, so a press of them marks nothing: " + string.Join(",", missing));
             return actions.Keys;
@@ -93,7 +96,8 @@ namespace Parsek.Patches
         {
             __state = null;
             string action;
-            if (!FactCapture.Armed || actions == null || !actions.TryGetValue(__originalMethod, out action)
+            // Harmony runs this for a refused press too.
+            if (!FactCapture.Armed || ParsekRaceCheatHold.Applies || actions == null || !actions.TryGetValue(__originalMethod, out action)
                 || ParsekGameModeGate.CheckInert("DebugActionPressPatch.Prefix")) // S9 game-mode gate
                 return;
             var press = new Press { Action = action };
@@ -178,10 +182,12 @@ namespace Parsek.Patches
     [HarmonyPatch(typeof(CheatsObjectThrower), "OnArmedToggle")]
     internal static class DebugObjectThrowerPatch
     {
-        // In every save: it stays armed through loads, also into a race.
+        // In every save: it stays armed through loads. A press that a multiplayer game refuses changed nothing, and
+        // Harmony runs this all the same (its 2.2.1 hands a postfix no __runOriginal that says so).
         static void Postfix(bool __0)
         {
-            DebugActions.NoteThrower(__0, DebugActionPressPatch.ReadClock());
+            if (!__0 || !ParsekRaceCheatHold.Applies)
+                DebugActions.NoteThrower(__0, DebugActionPressPatch.ReadClock());
         }
     }
 
@@ -191,7 +197,8 @@ namespace Parsek.Patches
     {
         static void Postfix(bool __0)
         {
-            DebugActions.NoteHeatSwitch(__0, DebugActionPressPatch.ReadClock());
+            if (__0 || !ParsekRaceCheatHold.Applies)
+                DebugActions.NoteHeatSwitch(__0, DebugActionPressPatch.ReadClock());
         }
     }
 

@@ -984,7 +984,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         keys.update(self._constants(self._source("RaceCore", "RaceLink.cs"), "Key"))
         text = self._source("RaceCore", "RaceManifest.cs")
         for method, allowed, more in (("WriteRace", rf.RACE, {"contentTableId", "allowUnscoredPlay",
-                                                              "MOD", "id", "version"}),
+                                                              "allowTeleportTest", "MOD", "id", "version"}),
                                       ("WritePlayer", rf.PLAYER, set())):
             with self.subTest(method=method):
                 start = text.index("static ConfigNode %s(" % method)
@@ -1020,7 +1020,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         found |= {constants[k] for k in re.findall(r"InfernalRoboticsServo\.(\w+)", lists)}
         table = self._source("Recording", "ModPartModuleTable.cs")
         for name in ("stateField", "presentField", "brokenField", "savedSpinField", "spinField",
-                     "vetoField", "levelField"):
+                     "vetoField", "levelField", "targetField", "leftFlag", "leftKnownFlag"):
             found |= set(re.findall(name + r'\s*=\s*"([^"]+)"', table))
         found.add(self._constants(table, "PanelKept")["PanelKeptKey"])
         self.assertEqual(self._names(rf.GHOST) - {"SNAPSHOT_SIDECAR", "VESSEL"}, found)

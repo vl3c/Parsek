@@ -2,7 +2,8 @@
 
 On 2026-12-26 six reviewers read the whole mode from the players' side and the owner commented on their
 report. His rulings are in design section 0 (2026-12-26). This plan holds one task for each ruling that needs
-building, in the order to build them. Nothing here is started: the owner sees this list first.
+building, in the order to build them. He saw the list and let R7-01 to R7-05 start the same evening ("yes, i don't have
+anyone to test with yet"); R7-06 waits for a sketch of the two tabs that he has seen.
 
 The order: first what lets two friends get in and play fairly (R7-01 to R7-05), then what they look at
 (R7-06 to R7-10), then the lock on the save, then the one large piece (R7-12). The points come early because a
@@ -22,6 +23,15 @@ Owner: "string should auto correct", on a path from Windows' "Copy as path" bein
   Settings, so all four behave alike. Only the path is corrected, never a player's or a game's name.
 - **Proof:** a table test over pasted forms, each also under `de-DE`; a path that is still wrong keeps today's reason.
 - **Size:** S. **Depends on:** nothing open. **PC:** no.
+- **As built (2026-12-26):** `RaceSavePlan.CleanFolderPath`, called by `CheckFolderPath`. The setup dialog calls it
+  too when a button reads the fields (`RaceSetupDialog.CorrectFolder`), because stock's text field drops what its
+  own callback returns; it logs `[StartNew] Shared folder path corrected: characters=.. kept=..`, never the path. A link to a drive
+  gets backslashes. A link to a folder of the network becomes `\\nas\race` in every way programs write it
+  (`file://nas/race`, `file:////nas/race`, `file://///nas/race`, `file:///\\nas\race`); `file://localhost/` is this PC. An invisible direction mark in front, which Windows adds in the properties of a file, goes too. The root of a
+  drive keeps its separator. The field takes 1,200 characters: a link has up to nine for one of the path.
+  - Continue has no field and does not call `CheckFolderPath`: it reads what Create, Join or Settings kept.
+  - Proof: `RaceFolderPathTests`; in game the cells `CreatePagesOpen` and `JoinPagesOpen` (RACE-21) and
+    `SettingsPagesOpenAndClose` (RACE-9) paste a path in quotes and read the field. Not flown yet.
 
 ### R7-02 How to connect, said first
 
@@ -36,6 +46,17 @@ Owner: "we need to explain it clearly in the first lines of the feature descript
   so the page says it and refuses nothing.
 - **Proof:** the page texts in the length and wording tests of R1-14; pictures at UI Scale 1 and 2.
 - **Size:** S. **Depends on:** nothing open. **PC:** lanes (RACE-21, the pictures).
+- **As built (2026-12-26):** `RaceSetupText.ConnectCreate`, `ConnectJoin` and `HowToWin`, the first two texts of
+  `New Multiplayer Game (1/3)` and of `Join a Multiplayer Game (1/2)`; the Multiplayer page says "Start a new game and
+  share its folder." where it said "invite your friends". The release notes are the CHANGELOG entry of the setup pages.
+  - **Height:** the texts take three lines and one. The first Create page counts as 540 units high (was 460; about 535 by the
+    row and line heights in RACE-21's pictures), so it still fits a 1080p screen at UI Scale 2. In a 1280x720 window it now scrolls at
+    UI Scale 1.5 as it already did at 2, with its answer above the buttons; at 1 nothing changes. The
+    first Join page is 220 high (was 180) and fits at 2.
+  - The line on winning is the same in a game with "No retakes"; that switch and the Join page's rules say what it changes.
+  - The line on winning gives an example ("First on the Mun is ..."), because "a first" means nothing to a new player.
+  - Proof: `RaceSetupTextTests.HowToConnectIsSaidFirst`; RACE-21 reads the texts, counts their lines, measures
+    both pages at UI Scale 1, 1.5 and 2 and photographs them. Not flown yet.
 
 ### R7-03 Debug cheats are blocked in a multiplayer game
 
@@ -58,6 +79,18 @@ Damage. Read as every stock cheat switch and every debug button that hands out p
   `SinglePlayerInertnessTests`.
 - **Registers:** `GrepAuditTests.RaceGateReaders`, `SinglePlayerInertnessTests.Entries`.
 - **Size:** M. **Depends on:** nothing open. **PC:** in-game, lanes (the Create and Join pages).
+- **As built (2026-12-26):** `Controllers/ParsekRaceCheatHold.cs` (when the cheats are off, the sweep of every scene, the two
+  messages) and `Patches/RaceCheatBlockPatches.cs` (every control of the debug menu by page and handler, read in stock's
+  decompiled code). `HasRaceMark`, because a save whose Parsek is off after a failed load is played on and shared later.
+  `CheatOptions` has four free fields: `AllowPartClipping`, `NonStrictAttachmentOrientation`, `BiomesVisible`,
+  `PauseOnVesselUnpack`. Beyond the text above, also refused: the contract tools, create a kerbal, the kerbal material page,
+  the comet tools, the object thrower, the heat switch and the Physics pages, all in design 7.12's list. The Difficulty page
+  stays free, but for its agency mindset switch, a `CheatOptions` field. Two kinds of game keep the cheats: a test game, by
+  the manifest, and the teleport practice, which is a copy. The seam's own calls do not go through the debug menu, so
+  they need no exception. The key is `allowTeleportTest` in `race.cfg` and in the race mark, written only as False; the seam's
+  create step takes `teleport=on|off`. The creator's choice holds in a test game too. What was switched off stays off after the
+  player leaves the game. Tests: `RaceCheatBlockTests`, `RaceFacts` cell `CheatsStayOffInARaceOnly`, lanes RACE-10, RACE-19,
+  RACE-20 (none flown yet).
 
 ### R7-04 The points follow stock's own payments
 
