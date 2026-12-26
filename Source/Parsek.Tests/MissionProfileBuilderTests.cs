@@ -784,6 +784,25 @@ namespace Parsek.Tests
             Assert.Equal(!halfBrokeUp, p.Rows.Any(r => r.Kind == MissionProfileRowKind.Line && r.LineId == "core"));
         }
 
+        // catches: "no piece survived" when one did and the player left it out of the mission: its
+        // line is dropped whole, so nothing drawn says how it ended.
+        [Fact]
+        public void PieceLeftOutOfTheMission_IsNoBreakup()
+        {
+            RecordingTree tree = BreakupShape();
+            Recording pod = Leg(new ProfilePiece("pod", "Pod").Sec(SegmentEnvironment.Atmospheric, 505, 900, alt0: 60000, alt1: 100),
+                505, 900, 9, TerminalState.Landed);
+            pod.ParentAnchorRecordingId = "ship";
+            tree.AddOrReplaceRecording(pod);
+            tree.BranchPoints.Add(BP("b4", BranchPointType.JointBreak, 505, new[] { "ship" }, new[] { "pod" }, "DECOUPLE"));
+            var mission = new Mission("m", tree.Id, "Synthetic");
+            mission.ExcludedIntervalKeys.Add("pod");
+            MissionProfile p = Build(tree, mission: mission);
+            Assert.DoesNotContain(p.Rows, r => r.LineId == "pod");
+            Assert.DoesNotContain(p.Rows, r => r.LineId == "ship" && r.EventKind == ProfileEventKind.Breakup);
+            Assert.Contains(p.Rows, r => r.Kind == MissionProfileRowKind.Line && r.LineId == "half");
+        }
+
         // catches: a kerbal who left the ship in its last second folded with the pieces, or
         // keeping the break-up from being read as one.
         [Fact]

@@ -69,9 +69,10 @@ namespace Parsek
 
         private static bool AddBreakupPiece(ProfileBreakup breakup, MissionProfileLine piece, double endBy)
         {
-            if (piece.Plan == null || piece.Plan.Phases.Count == 0) return !HasDrawnDescendant(piece);
+            // Before the empty plan: a piece the include set drops whole has one, and may have survived.
             if (piece.IsPerson || piece.Reflown || piece.ExcludedSpans.Count > 0 || piece.OtherMissionDocks.Count > 0)
                 return false;
+            if (piece.Plan == null || piece.Plan.Phases.Count == 0) return !HasDrawnDescendant(piece);
             if (piece.Plan.Terminal != TerminalState.Destroyed || !(piece.Plan.EndUT <= endBy)) return false;
             breakup.LineIds.Add(piece.LineId ?? "");
             breakup.Pieces++;

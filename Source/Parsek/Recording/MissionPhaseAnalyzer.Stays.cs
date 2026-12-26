@@ -559,7 +559,9 @@ namespace Parsek
                     if (left.Known && string.IsNullOrEmpty(left.ParentName))
                     {
                         foreach (ProfilePhase sub in p.SubPhases)
-                            if (sub.Kind == ProfilePhaseKind.Flyby) p.TargetBody = sub.Body;
+                            if (sub.Kind == ProfilePhaseKind.Flyby
+                                && SameBodyStrict(ctx.Facts(sub.Body).ParentName, p.Body))
+                                p.TargetBody = sub.Body;
                         continue;
                     }
                     if (!ComesBackToEntryOrStay(phases, i)) continue;

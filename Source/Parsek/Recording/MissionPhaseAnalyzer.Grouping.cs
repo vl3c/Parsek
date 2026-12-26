@@ -603,6 +603,8 @@ namespace Parsek
             foreach (Sec s in ctx.Secs)
             {
                 if (s.End < p.StartUT || s.Start > p.EndUT || s.OnRails || s.Relative || s.Predicted) continue;
+                // A height over a moon passed on the way is the moon's fly-by's figure.
+                if (p.Kind == ProfilePhaseKind.Flyby && !SameBodyStrict(s.Body, p.Body)) continue;
                 if (!float.IsNaN(s.S.maxAltitude) && (double.IsNaN(max) || s.S.maxAltitude > max)) max = s.S.maxAltitude;
                 if (s.Regime == ProfileRegime.Air && s.End <= p.EndUT + 1e-6) p.ExitAltitude = LastAltitude(s);
             }
