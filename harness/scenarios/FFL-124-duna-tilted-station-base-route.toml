@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE PAD TO A STATION ON A TILTED ORBIT ROUND DUNA AND ON TO A BASE ON DUNA'S GROUND DELIVERS AT BOTH,
 # ON TWO WINDOWS RUNNING.
-# AUTHORED 2026-12-26. Flown dry by `RouteTimelineLaneTests`; its first flight is owed.
+# AUTHORED 2026-12-26. LIVE-PROVEN on its first flight, `2026-12-26_1416` PASS (676 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 5 and 9; todo LOOP-TILTED-STATION-THEN-GROUND): the way in turns to
 # the station, and the ship stays docked until the ground has brought the place its way down begins back under the
@@ -31,11 +31,11 @@ tier = "operator"
 #   2 explicit-UT waits only.                  3 dwells: 80 game s at 10x round each dock.
 #   4 40,700,000 game s at 100000x from the Space Center (about 420 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 650 s. 9 flight_efficiency.py owed.
+#   8 tier operator; wall 676 s. 9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-duna-tilted-station-base) from the pad to a station on a tilted orbit round Duna and down to a base on its ground, run as a supply route: it leaves at two launch windows running, leaves 10 LiquidFuel in the station, waits docked until the base has come round, and leaves 10 there (todo LOOP-TILTED-STATION-THEN-GROUND)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-124", "forged-flight", "logistics", "route", "ground-launch", "station", "surface-base", "duna", "docking"]
+tags = ["FFL-124", "forged-flight", "logistics", "route", "ground-launch", "station", "surface-base", "duna", "docking", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
