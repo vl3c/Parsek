@@ -1,0 +1,145 @@
+schema = 1
+id = "FFL-140-bop-station-duna-station-loop"
+tier = "operator"
+# =====================================================================================
+# A LOOPED FLIGHT FROM A STATION ROUND BOP TO A STATION ROUND DUNA, THE LAUNCH WHOSE WAY IN IS STEEP: IT COMES INTO DUNA'S SPACE
+# WITH NO JUMP, AND IS DRAWN ALL THE WAY TO ITS DOCK WITH THE REAL STATION.
+# AUTHORED 2026-12-26. Flown dry by `ReplayLaneSpecTests`. GREEN 2026-12-26 on its first flight (`2026-12-26_1607`, 272 s).
+#
+# RULES (docs/dev/route-and-loop-rules.md sections 8 and 10; todo LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION): on the first launch the
+# straight line between the two planets is 65 degrees steep. Until 2026-12-26 its way in was not turned: the ship hung at the
+# edge of Duna's space for about 40 minutes, jumped by 48,000 km and was not drawn from 150 s before the dock on.
+#
+# THE FLIGHT IS MADE UP. `bop-station-duna-station` of `ForgedFlights`: ten minutes docked at a station 30 km over Bop, away
+# with no lap round Bop, dock 60 km over Duna, ten minutes docked, undock. Two ships at once. The preset
+# (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` and puts both stations in the save, pids 2710512000 (Bop) and
+# 2710513000 (Duna).
+#
+# WHAT IT PROVES: the first ship crosses the edges of Bop, Jool and Duna with no step, and in the last five seconds before the dock
+# and the first ten docked it is drawn at the real station, metres from where it was recorded.
+# A RED MEANS: `from=Sun to=Duna verdict=jump`, the way in was not turned; no `[GhostNearVessel]` line, the ship is not drawn.
+#
+# STOPS: seconds after the loop's first launch (`${s0.relaunchUt}`). `ReplayLaneSpecTests` injects the same flight, flies these
+# steps dry over the units the real builder makes of it, runs every log pattern below over the lines the code writes, and prints
+# the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no other lane has a window with a steep way in; one boot.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x an edge stop, 48 s
+#     before the edge of Bop, 15 s at the dock.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; 272 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up flight (preset forged-bop-station-duna-station) from a station round Bop to a station round Duna, looped: the first launch, whose way in is steep, enters the space of Duna cleanly and is drawn all the way to its dock with the real station (todo LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-140", "flown", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "station", "docking", "bop", "jool", "duna", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-bop-station-duna-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "26322aa35dbd6c70f09623395430b400", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from which every stop below counts.
+  { cmd = "StartLoopPlayback", args = { tree = "26322aa35dbd6c70f09623395430b400" }, label = "s0", expect = "OK", budget = 300 },
+  # Past the first ten seconds beside the station: a jump out of them leaves the ship without a map icon (FFL-121's first
+  # flight, 2026-12-26_0011).
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+15}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # From 60 s to 12 s before the edge Bop to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2597}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2645}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2837}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2849}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before the edge Jool to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1634683}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1634695}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1634923}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1634935}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29423876}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29423888}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29424116}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29424128}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Its dock: up to 300 s before it from the pad, then loaded on the station round Duna.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29450099}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29450105}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "ffl140-dock" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl140-dock", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29450394}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl140-near" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29450409}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl140-docked" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["bop", "duna", "jool", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=26322aa35dbd6c70f09623395430b400 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "moon launch Bop->Jool->Duna TIMED to the moon \\(moonExit=[0-9.]+\\): ",
+  "moon turn ELIGIBLE \\(Bop, [^\\r\\n]*\\): window 0 turn=",
+  "docks with station=2710513000 at Duna: the arrival is timed to it",
+  "seam-crossing pid=\\d+ recId=94ad045deed32782ffa9340513830041 cycle=[uo]0 from=Bop to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=94ad045deed32782ffa9340513830041 cycle=[uo]0 from=Jool to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=94ad045deed32782ffa9340513830041 cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "(?s)MISSIONMARK label=ffl140-near (?:(?!MISSIONMARK label=ffl140-docked ).)*?\\[GhostNearVessel\\] sample ghostRec=[0-9a-f]{32} vesselPid=2710513000 [^\\r\\n]* radialM=-?[0-9]{1,2}\\.[0-9]{4} alongM=-?[0-9]{1,2}\\.[0-9]{4} crossM=-?[0-9]{1,2}\\.[0-9]{4}",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "FORCED FAITHFUL",
+  "from=Bop to=Jool verdict=(jump|unmeasured)",
+  "from=Jool to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "departure turn not eligible reason=launch-station",
+  "moon turn not eligible reason=",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

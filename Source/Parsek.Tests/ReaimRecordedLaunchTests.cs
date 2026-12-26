@@ -257,6 +257,31 @@ namespace Parsek.Tests
             Assert.Same(window.TrackSections, ReaimedTrajectory.SampledSectionsOf(window));
         }
 
+        // catches: a ship that is gone beside its station because its way in did not turn; and one drawn from a recording
+        // whose arrival the window flies at another time (no body named), or on the way round the Sun.
+        [Theory]
+        [InlineData("Duna", null, "Duna", 950.0, true)]
+        [InlineData(null, "Sun", "Duna", 950.0, true)]
+        [InlineData(null, "Sun", "Ike", 950.0, true)]
+        [InlineData(null, "Sun", "Sun", 950.0, false)]
+        [InlineData(null, null, "Duna", 950.0, false)]
+        [InlineData(null, "Sun", "Duna", 850.0, false)]   // on the window's own orbit
+        public void BesideAVesselAfterTheArrival_TheRecordingIsDrawn(string planet, string allBut, string body, double ut, bool recorded)
+        {
+            TrackSection beside = Section(ReferenceFrame.Relative, 900, 1000);
+            beside.bodyFixedFrames = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 900, bodyName = body }, new TrajectoryPoint { ut = 1000, bodyName = body },
+            };
+            var rec = new Recording
+            {
+                RecordingId = "beside", ExplicitStartUT = 100.0, ExplicitEndUT = 1000.0, TrackSections = new List<TrackSection> { beside },
+            };
+            var segments = new List<OrbitSegment> { new OrbitSegment { startUT = 800, endUT = 900, bodyName = "Duna", semiMajorAxis = 7e5 } };
+            var window = new ReaimedTrajectory(rec, segments, null, 0.0, null, new TurnedBodies(planet, null) { AllBut = allBut }, 800.0);
+            Assert.Same(recorded ? rec : (IPlaybackTrajectory)window, ReaimedTrajectory.DrawnSourceAt(window, ut));
+        }
+
         [Fact]
         public void TheRecordedLaunchDraw_IsLoggedWithItsLoopAndSection()
         {

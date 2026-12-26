@@ -60,6 +60,10 @@ namespace Parsek.Reaim
             public bool ExitFixed;
             /// <summary>Turn the arrival too (the unit's arrival turn is eligible).</summary>
             public bool TurnArrival;
+            /// <summary>One arc was refused this arrival before it was solved, for coming in steeper than
+            /// <see cref="OrbitArrivalTurn.MaxVinfLatitudeDeg"/>: the leg has yet to pass the gates of a turned way
+            /// in, and must keep a usable bearing.</summary>
+            public bool SteepArrival;
             public Vector3d EntryPos;
             public Vector3d EntryVel;
             /// <summary><see cref="OrbitArrivalTurn.ShellInputs.ArrivalAxis"/>.</summary>
@@ -270,8 +274,13 @@ namespace Parsek.Reaim
             r.EndMissSoi = endMiss / i.TargetSoi;
             if (!(endMiss <= shell * (1.0 + OrbitArrivalTurn.EndpointToleranceSoiFraction)))
                 return Decline(r, ReasonEndpoint, "endMissSoi=" + r.EndMissSoi.ToString("F4", CultureInfo.InvariantCulture));
+            if (turnArrival && i.SteepArrival
+                && !(OrbitArrivalTurn.TryBearing(i.ArrivalAxis, v2 - i.TargetVel, out _, out double steepness)
+                    && Math.Abs(steepness) <= DepartureGates.MaxVinfLatitudeDeg))
+                return Decline(r, OrbitArrivalTurn.ReasonVinfLatitude, "steeper than "
+                    + DepartureGates.MaxVinfLatitudeDeg.ToString("F0", CultureInfo.InvariantCulture));
             // A turn that meets the leg's own bearing comes in by construction; a given one may not.
-            if (turnArrival && i.ArriveFixedPsiDeg.HasValue)
+            if (turnArrival && (i.ArriveFixedPsiDeg.HasValue || i.SteepArrival))
             {
                 string refusal = OrbitArrivalTurn.EntryRefusal(new OrbitArrivalTurn.ShellInputs
                 {

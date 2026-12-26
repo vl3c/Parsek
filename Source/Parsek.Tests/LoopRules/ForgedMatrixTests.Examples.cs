@@ -178,6 +178,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Route, "bop-station-three-laps-kerbin-station").Meets(),
             Row(Situations.MoonToPlanet, Loop, "pol-station-duna-station").Meets(),
             Row(Situations.MoonToPlanet, Route, "pol-station-duna-station").Meets(),
+            Row(Situations.MoonToPlanet, Loop, "bop-station-duna-station").Meets(),
+            Row(Situations.MoonToPlanet, Route, "bop-station-duna-station").Meets(),
             Row(Situations.MoonToPlanet, Loop, "mun-base-duna-station").Meets(),
             Row(Situations.MoonToPlanet, Route, "mun-base-duna-station").Meets(),
             Row(Situations.StationToPlanet, Loop, "duna-base-kerbin-station").Meets(),
