@@ -231,6 +231,7 @@ namespace Parsek
             playerColors.Clear();
             rowLabels.Clear();
             fields.Clear();
+            folderField = null;
             InputLockManager.SetControlLock(session == null ? ControlTypes.MAIN_MENU : ControlTypes.All, LockId);
             art = session == null ? host.ReadArt() : readArtInGame();
             if (Page == RaceSetupPage.Continue && scan == null)
@@ -284,7 +285,7 @@ namespace Parsek
                 case RaceSetupPage.JoinFolder:
                     title = "Join a Multiplayer Game (1/2)";
                     parts = JoinFolderPage();
-                    height = 180f;
+                    height = 220f;
                     break;
                 case RaceSetupPage.JoinSeat:
                     title = "Join a Multiplayer Game (2/2)";
@@ -525,7 +526,7 @@ namespace Parsek
         {
             return new List<DialogGUIBase>
             {
-                Choice("Create a game", RaceSetupAct.Create, "Start a new game and invite your friends."),
+                Choice("Create a game", RaceSetupAct.Create, "Start a new game and share its folder."),
                 Choice("Join a game", RaceSetupAct.JoinGame, "A friend shared a folder with you."),
                 Choice("Continue a game", RaceSetupAct.Continue, "Go on with a game you already play."),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel)),

@@ -169,6 +169,29 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>The lengths keep the height the pages count with: about 88 characters a line, three lines and one.</summary>
+        [Fact]
+        public void HowToConnectIsSaidFirst()
+        {
+            Assert.StartsWith("Every player needs the same folder", RaceSetupText.ConnectCreate);
+            Assert.StartsWith("Every player needs the same folder", RaceSetupText.ConnectJoin);
+            Assert.InRange(RaceSetupText.ConnectCreate.Length, 100, 235);
+            Assert.InRange(RaceSetupText.ConnectJoin.Length, 100, 235);
+            Assert.InRange(RaceSetupText.HowToWin.Length, 40, 86);
+            foreach (string text in new[] { RaceSetupText.ConnectCreate, RaceSetupText.ConnectJoin, RaceSetupText.HowToWin })
+            {
+                Assert.DoesNotContain("race", text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("ghost", text, StringComparison.OrdinalIgnoreCase);
+                Assert.All(text, c => Assert.InRange(c, ' ', '~'));
+            }
+            // The user guide begins with the same words.
+            string guide = SourceTextCache.ReadAllText(Race.Race1LaneLogTests.Repo("docs", "user-guide.md"));
+            string chapter = guide.Substring(guide.IndexOf("## Play with Friends", StringComparison.Ordinal));
+            string first = RaceSetupText.ConnectCreate.Substring(0, RaceSetupText.ConnectCreate.IndexOf(". ", StringComparison.Ordinal) + 1);
+            Assert.StartsWith("## Play with Friends\n\n" + first, chapter.Replace("\r", ""));
+            Assert.Contains(RaceSetupText.HowToWin, chapter);
+        }
+
         [Fact]
         public void WhatIsLeftBehindIsSaid()
         {

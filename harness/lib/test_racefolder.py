@@ -1017,7 +1017,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         found |= {constants[k] for k in re.findall(r"InfernalRoboticsServo\.(\w+)", lists)}
         table = self._source("Recording", "ModPartModuleTable.cs")
         for name in ("stateField", "presentField", "brokenField", "savedSpinField", "spinField",
-                     "vetoField", "levelField"):
+                     "vetoField", "levelField", "targetField", "leftFlag", "leftKnownFlag"):
             found |= set(re.findall(name + r'\s*=\s*"([^"]+)"', table))
         found.add(self._constants(table, "PanelKept")["PanelKeptKey"])
         self.assertEqual(self._names(rf.GHOST) - {"SNAPSHOT_SIDECAR", "VESSEL"}, found)
