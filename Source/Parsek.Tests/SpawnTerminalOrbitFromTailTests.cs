@@ -349,8 +349,8 @@ namespace Parsek.Tests
         }
 
         // ---------- TryDeriveTerminalOrbitSeedFromTrajectoryTail (negative cases) ----------
-        // The success path requires Unity transforms (body.GetWorldSurfacePosition) so it
-        // is covered by the in-game test. These tests cover the short-circuit branches.
+        // The success path is SpawnTailSeedAnyWaitTests. These tests cover the short-circuit
+        // branches.
 
         [Fact]
         public void TryDeriveTerminalOrbitSeedFromTrajectoryTail_NullRecording_ReturnsFalse()
@@ -461,11 +461,8 @@ namespace Parsek.Tests
             // Without the filter, this test would land on the segment-newer branch and
             // both the existing path AND tail-derive would decline → empty WARN.
             //
-            // Note: this is a freshness-check test, not an end-to-end success test —
-            // body.GetWorldSurfacePosition needs Unity transforms which the test stub
-            // body does not have. We verify the helper progresses past the segment-
-            // newer guard and into the rotation-drift guard (which fires here because
-            // spawnUT - tailUT = 95s > 30s limit).
+            // The tail here is one frame, so the helper gets past the segment-newer guard and
+            // stops at the pair guard.
             CelestialBody body = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
             var rec = new Recording { RecordingId = "rec-degen-segment" };
             rec.TrackSections.Add(BuildAbsoluteCoastSection(
@@ -489,32 +486,32 @@ namespace Parsek.Tests
             // Critical: NOT segment-newer-than-tail. The degenerate segment was
             // properly skipped, so the helper proceeded to the next guard.
             Assert.NotEqual("segment-newer-than-tail", declineReason);
-            Assert.Equal("rotation-drift-out-of-bounds", declineReason);
+            Assert.Equal("tail-velocity-single-frame", declineReason);
         }
 
         [Fact]
-        public void TryDeriveTerminalOrbitSeedFromTrajectoryTail_RotationDriftBeyondLimit_LogsAndReturnsFalse()
+        public void TryDeriveTerminalOrbitSeedFromTrajectoryTail_BodyWithoutConstants_LogsAndReturnsFalse()
         {
-            CelestialBody body = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
-            var rec = new Recording { RecordingId = "rec-drift" };
+            // No gravity parameter: nothing can place the pair, so the stored seeds answer.
+            CelestialBody body = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 0.0);
+            var rec = new Recording { RecordingId = "rec-no-body" };
             rec.TrackSections.Add(BuildAbsoluteCoastSection(
                 startUT: 100, endUT: 110,
-                BuildPoint(ut: 105, lat: 0, lon: 0, alt: 200000, vel: new Vector3(1500, 0, 0))));
-            // No stored segment — the segment-newer guard does not fire, so the rotation
-            // drift clamp is what stops us. spawnUT − tailUT = 1000 s ≫ 30 s limit.
+                BuildPoint(ut: 104, lat: 0, lon: 0, alt: 200000, vel: new Vector3(1500, 0, 0)),
+                BuildPoint(ut: 105, lat: 0, lon: 0.1, alt: 200000, vel: new Vector3(1500, 0, 0))));
+
             bool ok = VesselSpawner.TryDeriveTerminalOrbitSeedFromTrajectoryTail(
                 rec: rec, body: body, spawnUT: 1105.0,
                 out _, out _, out _, out _, out _, out _, out _, out _,
                 out string declineReason);
 
             Assert.False(ok);
-            Assert.Equal("rotation-drift-out-of-bounds", declineReason);
+            Assert.Equal("body-unavailable", declineReason);
             Assert.Contains(logLines, l =>
                 l.Contains("[Spawner]")
                 && l.Contains("Tail-derived terminal orbit skipped")
-                && l.Contains("reason=rotation-drift-out-of-bounds")
-                && l.Contains("drift=1000.00s")
-                && l.Contains("limit=30.00s"));
+                && l.Contains("reason=body-unavailable")
+                && l.Contains("rec=rec-no-body"));
         }
 
         [Fact]

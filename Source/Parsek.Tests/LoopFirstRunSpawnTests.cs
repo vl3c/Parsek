@@ -193,6 +193,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void EngineSeam_ARowDrawnPastItsRecording_SpawnsAtTheRecordingsEnd()
+        {
+            // LoopTails draws the row on to 9000; the recording ends at 2000.
+            var engine = new GhostPlaybackEngine(positioner: null);
+            var traj = new MockTrajectory().WithTimeRange(1000, 9000).WithLoop();
+
+            Assert.Equal(0, QueueFrames(engine, traj, SpawnableFlags(), 1500, 2000));
+            Assert.Equal(1, QueueFrames(engine, traj, SpawnableFlags(), 2000.5));
+        }
+
+        [Fact]
         public void EngineSeam_NonLoopingTrajectory_LeavesTheOrdinaryCompletion()
         {
             // Mirror direction: a non-looping trajectory must not get a second completion.

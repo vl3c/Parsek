@@ -188,6 +188,7 @@ namespace Parsek
             if (decision != UnitMemberRenderDecision.HiddenInterCycleTail
                 || !MemberHasLoopFall(unit, memberEndUT)
                 || IsDescentDrivenMember(unit, memberIndex)
+                || (StaysAfterTheSpan(unit, memberIndex) && currentUT > unit.Launches.FlightEndUT(unitCycle))
                 || !TryComputeFallLoopUT(unit, unitCycle, currentUT, out double fallLoopUT)
                 || !IsLoopUTInMemberWindow(fallLoopUT, memberStartUT, memberEndUT))
                 return false;
@@ -195,6 +196,15 @@ namespace Parsek
             decision = UnitMemberRenderDecision.Render;
             return true;
         }
+
+        /// <summary>
+        /// True for a ship that is drawn on past its last recording (<see cref="LoopTails"/>) and past its unit's own timing:
+        /// it waits where it is for the other ships of the flight (<see cref="LaunchTimings.FlightEndUT"/>). It is one copy,
+        /// gone when they have arrived, and never a fall that plays on beside the next launch. Pure.
+        /// </summary>
+        internal static bool StaysAfterTheSpan(in LoopUnit unit, int memberIndex)
+            => unit.TryGetDrawnTail(memberIndex, out double untilUT, out string next) && next == null
+                && MemberHasLoopFall(unit, untilUT);
 
         /// <summary>
         /// The single-copy reading's ending: true once cycle <paramref name="unitCycle"/>'s fall has
@@ -210,6 +220,7 @@ namespace Parsek
         {
             overshootSeconds = double.NaN;
             if (!MemberHasLoopFall(unit, memberEndUT)
+                || StaysAfterTheSpan(unit, memberIndex)
                 || IsDescentDrivenMember(unit, memberIndex)
                 || !TryComputeFallLoopUT(unit, unitCycle, currentUT, out double fallLoopUT)
                 || !(fallLoopUT > memberEndUT + LoopTiming.BoundaryEpsilon))

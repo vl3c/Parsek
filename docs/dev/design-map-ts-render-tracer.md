@@ -933,7 +933,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
 - The faithful-parity and seam-endpoint lens summaries count a `Placed` frame as
   `skip.placed-icon=N` (`MapRenderTrace.LensSkipPlacedIcon`): its orbit is a carrier, so no orbit
   lens measures it, and a lane whose ghost is `Placed` for most of a phase reads why its sample
-  count is low. The faithful summary line is built by the pure `FormatFaithfulParitySummary`
+  count is low. The faithful summary counts a ghost nothing draws (record `Hidden`, and the renderer
+  reads line off and icons NONE) as `skip.nothing-drawn=N` (`MapRenderTrace.LensSkipNothingDrawn`):
+  a looped ship's kept map vessel holds the last launch's orbit until it is shown again. The faithful summary line is built by the pure `FormatFaithfulParitySummary`
   (invariant) and its rate key is class-split like the seam one
   (`ResolveFaithfulParitySummaryRateKey`: `faithful-parity-summary` for a pass that sampled,
   `faithful-parity-summary-skip-only` for one that only skipped), so a skip-only pass cannot

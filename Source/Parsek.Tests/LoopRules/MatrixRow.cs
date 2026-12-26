@@ -210,9 +210,6 @@ namespace Parsek.Tests.LoopRules
         internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";
         // A last orbit tilted a hair is left at another place than recorded: up to 2.4 km beside it where the way down begins.
         internal const string LandingStep = "LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP";
-        // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
-        // looped or route ship is hidden there. No bridge spans two recordings.
-        internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";

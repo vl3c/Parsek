@@ -733,7 +733,7 @@ namespace Parsek
             // The further ships' rows go with the units that name them, before anything reads either.
             PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
             PlaybackRows.Refresh();
-            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            IReadOnlyList<Recording> rows = PlaybackRows.WithoutTails;
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekKSC). Every frame so
             // the recorder holds the live unit set; the plan RECORD is signature-deduped inside
             // NotePlan. Instant no-op when the manifest env gate is unarmed.
@@ -741,6 +741,7 @@ namespace Parsek
                 "TrackingStation", signature, builtLoopUnits, rows, unioned, routeSelectUT);
             cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, rows, unioned);
+            LoopTails.Show(cachedLoopUnits);
         }
 
         void OnGUI()

@@ -110,6 +110,10 @@ namespace Parsek
         /// what it borrows is waited out on the way.</summary>
         internal abstract double EndUT(long launch);
 
+        /// <summary>When the last ship of launch <paramref name="launch"/> has arrived, on a flight that ships part from:
+        /// until then those that are there already are drawn on. No end elsewhere.</summary>
+        internal virtual double FlightEndUT(long launch) => double.PositiveInfinity;
+
         /// <summary>When launch <paramref name="launch"/> plays recorded time <paramref name="recordedUT"/>,
         /// the waits before it counted. False where that has to be searched for on the clock.</summary>
         internal virtual bool TryGetEventUT(long launch, double recordedUT, out double liveUT)
@@ -312,6 +316,10 @@ namespace Parsek
             return launchUT + (schedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing)
                 ? GhostPlaybackLogic.EffectiveLaunchSpanSeconds(timing, spanSeconds) : spanSeconds);
         }
+
+        internal override double FlightEndUT(long launch)
+            => schedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing) && timing.FlightEndUT > 0.0
+                ? timing.FlightEndUT : double.PositiveInfinity;
 
         internal override bool TryGetEventUT(long launch, double recordedUT, out double liveUT)
         {
