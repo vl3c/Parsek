@@ -521,10 +521,10 @@ namespace Parsek.Tests.LoopRules
             LoopFlight.ResetProduct();
             taken = Of(() => ForgedFlights.Play(world, "kerbin-ground-station-mun-station", true));
             Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
-            // From the ground to two stations round the planet, one after the other, and on to the moon.
+            // From the ground to three stations round the planet, one after the other, and on to the moon.
             LoopFlight.ResetProduct();
             taken = Of(() => ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.1, -74.6, 60.0),
-                Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 300e3), Stop.Station("M", "Mun", 50e3)), true));
+                Stop.Station("K", "Kerbin", 200e3), Stop.Station("L", "Kerbin", 300e3), Stop.Station("N", "Kerbin", 500e3), Stop.Station("M", "Mun", 50e3)), true));
             Refuses("not-a-planet-and-its-moon", (ref LaunchPlanRequest r) => { });
         }
 

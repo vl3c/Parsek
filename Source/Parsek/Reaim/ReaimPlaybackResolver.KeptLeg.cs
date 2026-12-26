@@ -261,8 +261,8 @@ namespace Parsek.Reaim
                 shell.Detail = detail;
                 return OrbitArrivalTurn.ReasonEntryState;
             }
-            bool prograde = !ReaimTransferSynthesizer.IsRetrogradeTransfer(RecordedHeliocentricInclination(
-                memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT));
+            bool prograde = RecordedLegGoesWith(launchBody.orbit.inclination, launchBody.orbit.LAN,
+                memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT);
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
                 toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg,

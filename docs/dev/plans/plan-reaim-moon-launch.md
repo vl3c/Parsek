@@ -763,7 +763,9 @@ place? Yes, and it needs no wait.
   ground does by itself: the climb is over its pad by the clock alone, with no drawn shift. What was flown round
   Kerbin turns with Minmus and then swings, along the shortest arc, onto the point the ship really leaves Minmus
   at (`LaunchTurnAxis.Turn`). The mismatch ends up at Minmus's edge: a difference in distance from Kerbin of
-  at most 0.0091 of Minmus's sphere (20 km), and a bend.
+  at most 0.0091 of Minmus's sphere (20 km), and a bend. **Replaced on 2026-12-26**: up to 0.1 of the sphere was measured on
+  other flights, so the ship is aimed there with one burn as in section 17 (`MoonLaunchAim`), at the hour that suits it best, on
+  no step of the ground. This turn is left for the flights that cannot be aimed (todo LOOP-STEP-AT-THE-EDGE-OF-MINMUS).
 - **Extra laps** are not used. One more parking revolution moves Minmus on by 1.53 degrees while the ship leaves it
   in the old direction: up to 0.027 of its sphere of step a lap, to trim a bend that is no jump.
 

@@ -133,14 +133,15 @@ namespace Parsek
             }
             else
             {
+                MissionRelaunchSchedule.StayCuts stayCuts = StayCutsAfterTheStation(request, out double undockUT);
                 StationOverhead overhead = ReadStationOverhead(
-                    extraction, request.StationLock, request.Committed, request.MemberIndices, request.LeavesDockedTimeOut,
+                    extraction, request.StationLock, request.Committed, request.MemberIndices, request.LeavesDockedTimeOut && stayCuts == null,
                     request.Bodies as IStationGeometrySource, out PhaseConstraint station, out refusal, out reason);
                 if (overhead != null)
                 {
                     StationLegOn legOn = ReadGroundLegOn(
                         request, out StationLockResult nextLock, out FurtherStations further, out string legWords);
-                    if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true))
+                    if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true, stayCuts, undockUT))
                         return null;
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";

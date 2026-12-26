@@ -28,6 +28,9 @@ namespace Parsek
         private const double SameInstantSeconds = 1.0;
         private const double ShortestCoastSeconds = 60.0;
         private const int JointsPerOrbit = 12;
+        // A later place is taken only when its burn is this much cheaper. To a moon that is not tilted every place costs next to
+        // nothing, and the last digits, which differ from one build to the next, would pick one.
+        private const double CheaperMetersPerSecond = 0.1;
         private const int LapSamples = 24;
         private const int HoldTries = 60;
 
@@ -487,7 +490,7 @@ namespace Parsek
                         burns += aim.BurnMetersPerSecond;
                         most = Math.Max(most, aim.BurnMetersPerSecond);
                     }
-                    if (good == 0 || good < bestGood || (good == bestGood && burns / good >= bestBurn))
+                    if (good == 0 || good < bestGood || (good == bestGood && !(burns / good < bestBurn - CheaperMetersPerSecond)))
                         continue;
                     best = bend;
                     bestGood = good;

@@ -36,7 +36,7 @@ id = "FFL-106-eve-station-gilly-base-loop"
 tier = "operator"
 description = "A made-up flight (preset forged-eve-station-gilly-base) from a station round Eve to a base on Gilly on an open path, looped: on two launches running it waits in its low orbit, flies its coast shorter or longer without a jump on the map, crosses Gilly's edge clean and docks at the base."
 instanceProfile = "stock-minimal"
-tags = ["FFL-106", "forged-flight", "player-loop", "loop-playback", "low-orbit", "station", "seam-census", "surface-base", "landing", "far-watch", "eve", "gilly", "map-render"]
+tags = ["FFL-106", "forged-flight", "player-loop", "loop-playback", "low-orbit", "station", "seam-census", "surface-base", "landing", "far-watch", "eve", "gilly", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
