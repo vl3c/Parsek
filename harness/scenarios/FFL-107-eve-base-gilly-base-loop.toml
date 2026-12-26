@@ -1,0 +1,163 @@
+schema = 1
+id = "FFL-107-eve-base-gilly-base-loop"
+# =====================================================================================
+# A LOOPED FLIGHT FROM A BASE ON EVE TO A BASE ON GILLY, NO STATION IN ORBIT: TWO LAUNCHES RUNNING, A DAY APART.
+# AUTHORED 2026-12-26, NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 6): the ship lifts off once Gilly's ground will be where it lands, and what is
+# left of a lap it waits in the low orbit round Eve. Gilly turns under its ships, and only the moon's place was waited for: this
+# loop launched every 827 hours (todo EVE-TO-GILLY-BASE-SELDOM). It launches every 36 now.
+#
+# THE FLIGHT IS MADE UP. `eve-base-gilly-base` of `ForgedFlights`: off a base on Eve (5 N 40 E), a low orbit tilted by some
+# degrees, and straight to a base on Gilly, docked there 600 s, undock. 13 rows. The preset (`LoopRules/ForgedSave.cs`) writes
+# it into `pad-runway-pair` and stands both in the save, pids 2710512000 (Eve) and 2710513000 (Gilly).
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to. `ReplayLaneSpecTests` flies these steps dry over the unit
+# the real builder makes, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# WHAT IT PROVES, on both launches:
+#   1. The loop is timed by both grounds (`waits between the grounds of Eve and Gilly`) and leaves again after 91,420 s.
+#   2. On the map the ship goes round Eve 232 s (launch 0) and 224 s (launch 1) more and leaves for Gilly without a blink or a
+#      jump, though its low orbit is tilted: allowedAnomalies is empty. It crosses Gilly's edge without a step.
+#   3. A far watch goes with it down to the base and onto the docked pair.
+# A RED MEANS: at the plan, the two grounds are not waited for; at an anomaly round the wait, the tilted orbit is not joined to
+# the path the ship flies on; at the dock, Gilly's ground is not where the ship lands.
+#
+# KEEP IN MIND: the bases stand at the height of the made-up flight, not of the ground, so the last part of the way down is
+# drawn on the ground (as at Moho in FFL-104).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-106 leaves a station, which waits for it. 2 explicit-UT waits only. 3 dwells at 1x: 22 to 26 s a stop.
+#   4 the long stretches by TimeJump, from the pad.        5 no burn watched but the landing.
+#   6 fail fast: retry "none", deterministic.              7 windows: exact recording count.
+#   8 tier: operator; expected wall about 360 s.           9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-eve-base-gilly-base) from a base on Eve to a base on Gilly, looped: on two launches a day apart it waits in its tilted low orbit until Gilly's ground will be there, flies on without a jump on the map, crosses Gilly's edge clean and docks at the base."
+instanceProfile = "stock-minimal"
+tags = ["FFL-107", "forged-flight", "player-loop", "loop-playback", "low-orbit", "seam-census", "surface-base", "landing", "far-watch", "eve", "gilly", "map-render"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-eve-base-gilly-base"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "1e9c40d3854fc9d90cc3f35fd32043a7", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch. The ship leaves the base on Eve at 1x, on the map.
+  { cmd = "StartLoopPlayback", args = { tree = "1e9c40d3854fc9d90cc3f35fd32043a7" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+22}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: into the wait in the low orbit of Eve (+1618.0) and out of it (+1850.2) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1604}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1630}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl107-waits0" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1838}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1862}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl107-coast0" }, expect = "OK" },
+  # Launch 0: over the edge Eve to Gilly (+74179.9) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+74167}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+74191}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl107-in0" }, expect = "OK" },
+  # Launch 0: beside the ship over the landing (+74467.9) and the dock at the base (+74507.9), to 10 s after it.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "1e9c40d3854fc9d90cc3f35fd32043a7", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+74517}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl107-at-base0" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # "Warp to...": the next launch, 91,420 s later.
+  { cmd = "StartLoopPlayback", args = { tree = "1e9c40d3854fc9d90cc3f35fd32043a7" }, label = "s1", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: into the wait in the low orbit of Eve (+1618.0) and out of it (+1841.8) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1604}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1630}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl107-waits1" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1829}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1853}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl107-coast1" }, expect = "OK" },
+  # Launch 1: over the edge Eve to Gilly (+74171.6) at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+74159}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+74183}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl107-in1" }, expect = "OK" },
+  # Launch 1: beside the ship over the landing (+74459.5) and the dock at the base (+74499.5), to 10 s after it.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "1e9c40d3854fc9d90cc3f35fd32043a7", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+74509}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl107-at-base1" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["eve", "gilly", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 13, max = 13 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=1e9c40d3854fc9d90cc3f35fd32043a7 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  # THE PLAN: by both grounds, with room for whole and part laps of the low orbit round Eve.
+  "Launch plan: mission='[^']*' method=moon-station refused=\\[",
+  "MissionLoopUnit: mission='[^']*' tree=1e9c40d3854fc9d90cc3f35fd32043a7 waits between the grounds of Eve and Gilly: [^\\r\\n]* out=\\[ground low orbit=\\[leaves=10253[01]\\.[0-9]+ ",
+  "\\[FarWatch\\] follow body=Gilly recordingBody=Gilly match=True ",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # LAUNCH 0: the wait in the low orbit, the edge of Gilly, the way down and the dock at the base.
+  "(?s)MISSIONMARK label=ffl107-waits0 (?:(?!MISSIONMARK label=ffl107-coast0 ).)*?circling ends: scene=map rec=[0-9a-f]{32}",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Eve to=Gilly verdict=clean ",
+  "(?s)MISSIONMARK label=ffl107-in0 (?:(?!MISSIONMARK label=ffl107-at-base0 ).)*?member #10->#11 at loopUT=1751(?:4[789]|5[0-9])\\.(?:(?!MISSIONMARK label=ffl107-at-base0 ).)*?member #11->#12 at loopUT=1751(?:5[3-9]|6[0-9])\\.(?:(?!MISSIONMARK label=ffl107-at-base0 ).)*?member #12->#4 at loopUT=1751(?:8[7-9]|9[0-9])\\.[0-9]{2} via=branch",
+  # LAUNCH 1: the wait in the low orbit, the edge of Gilly, the way down and the dock at the base.
+  "(?s)MISSIONMARK label=ffl107-waits1 (?:(?!MISSIONMARK label=ffl107-coast1 ).)*?circling ends: scene=map rec=[0-9a-f]{32}",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Gilly verdict=clean ",
+  "(?s)MISSIONMARK label=ffl107-in1 (?:(?!MISSIONMARK label=ffl107-at-base1 ).)*?member #10->#11 at loopUT=1751(?:4[789]|5[0-9])\\.(?:(?!MISSIONMARK label=ffl107-at-base1 ).)*?member #11->#12 at loopUT=1751(?:5[3-9]|6[0-9])\\.(?:(?!MISSIONMARK label=ffl107-at-base1 ).)*?member #12->#4 at loopUT=1751(?:8[7-9]|9[0-9])\\.[0-9]{2} via=branch",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "turns to Gilly round Eve: ",
+  "from=Eve to=Gilly verdict=(jump|unmeasured)",
+  "no coast reaches it",
+  "StationApproach\\] station lost mid-cycle",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

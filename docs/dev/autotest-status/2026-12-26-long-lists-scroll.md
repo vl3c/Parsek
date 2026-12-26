@@ -1,0 +1,11 @@
+# LLS-1: what the Timeline, the Kerbals flights and the Recordings tab cost a frame in a big career
+
+Written 2026-12-26 (todo LONG-LISTS-DRAW-EVERY-ROW). MWS-1's sibling on the same save: it times the three lists at the top,
+then scrolls each to the middle and to the end with a picture. It gates that at most 99 rows of each are drawn; the frame times
+are read by hand against the same flight on main, which times all three at the top and stops at the first Kerbals `scrollY`
+step. The list lines also carry `passKbAvg` / `passGcs`, for LIST-WINDOW-HITCH-EVERY-5-S. `op=state key=scrollY` works on the
+Kerbals window and on the Recordings tab for it.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| LLS-1-long-lists-scroll-steam-career | operator (calibration discipline; steam-mirror, operator-local fixture `steam-c1-save42`) | **NEVER FLOWN.** The Timeline, the Kerbals flights and the Recordings tab draw only the rows in view and still scroll to their last row; the frame time with each open is read against the one with no window. | - |

@@ -91,13 +91,26 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ a ship destroyed as it comes apart, with every piece gone within 10 s, is one `Breakup (n pieces)` row and one `End: Destroyed` (design-mission-profile.md section 3, R5). A ship that flew on, or any piece that survived, keeps its rows. Recordings and ghosts are unchanged.
 - Checked on the owner's mission and on every committed fixture save, before against after: only the rows named above moved. Tests: `MissionPhaseStayTests`, `MissionPhaseChildLineTests`, `MissionProfileBuilderTests` (`ShipDestroyedAsItBrokeUp_*`, `SeparationThatIsNoBreakup_*`).
 
-## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6); live flight owed]
+## ~~MISSIONS-WINDOW-SCROLL-SLOW~~: scrolling in the Missions window is extremely slow in a big career [REPORTED by the owner 2026-12-26 on main 07841b3701, about 650 recordings; GUI, frame rate; FIXED 2026-12-26 (1.0.6), PR 3838; proven in the game]
 
 - The Missions tab drew every row of every open mission on every GUI pass, also the hundreds outside the view, and Unity runs at least two passes a frame and more while the mouse or its wheel moves. The cost grew with the career; nothing new in 1.0.6 caused it.
 - ~~Fix:~~ only the rows in view are drawn (`UI/VisibleRowWindow.cs`, pure; `UI/MissionsWindowUI.VisibleRows.cs`), with an empty space of the exact height in place of the others. A row is left out only once its height has been measured twice the same, a row with an open text field stays drawn, and a held mouse button keeps the rows it was pressed on. The layout pass decides and every other pass of the frame repeats it, so the control numbers agree.
 - `VisibleRowWindowTests` holds the heights and the choice against a model of Unity's layout, and a source gate makes every row method of the tab ask first. The `Missions tab:` log line says how many rows were drawn and what a pass costs.
-- Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
-- Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
+- Flown 2026-12-26 (MWS-1-missions-window-scroll-steam-career, 50 missions, 173 rows): 16.8 ms a frame with the window open at the top and in the middle, as with it closed, against 35.4 ms on main; 24 rows drawn; the picture of the top is the same as main's.
+
+## ~~LONG-LISTS-DRAW-EVERY-ROW~~: the Timeline, the Kerbals flights and the Recordings tab draw every row on every GUI pass [ASKED by the owner 2026-12-26 after the Missions window; GUI, frame rate; BUILT 2026-12-26 (1.0.6); live flight owed]
+
+- These three lists grow with the career and drew all of it, in view or not, like the Missions tab did. The Log, Profile, Route History and Logistics lists stay short and are left as they are.
+- ~~Fix:~~ they draw only the rows in view through the same code (`UI/VisibleRowList.cs` around `UI/VisibleRowWindow.cs`; the Missions tab uses it too). A row out of view still counts where the next ones need it: the Timeline's "same as above" blanks in Funds and Science, the Recordings tab's `R` / `FF` shown once per folder. The Timeline picks its rows on the layout pass only, and a jump to a row draws them all once to measure it.
+- The Timeline's `Warp to` boxes are drawn after its list, and IMGUI knows the focused box only by its number in the draw order. While a box is open every row is drawn, and the box gets the focus and its caret back on the pass where the rows change (`UI/MovingFieldFocus.cs`).
+- The Recordings tab's folder, block and STASH headers have a draw method each (`DrawGroupHeaderRow`, `DrawRecordingBlockHeaderRow`, `DrawVirtualUnfinishedFlightsHeaderRow`), so a closed folder out of view costs nothing. The `Watch button` log line of a row comes when the row is next in view.
+- Owed: lane LLS-1-long-lists-scroll-steam-career, on the change and on main.
+
+## LIST-WINDOW-HITCH-EVERY-5-S: one frame of about 130 ms every 5 seconds or so with the Missions window open [FOUND 2026-12-26 in the MWS-1 flight; GUI, frame rate, low; cause not proven; OPEN]
+
+- MWS-1 on the fix: `passMsMax` 128 to 130 in each of three 5 s windows, `frameMsMax` 139 in 600 frames, everything else at 17 ms.
+- Likely the game's memory clean-up: `gcGen0=1` in that reading and in main's (120 frames, longest 81.5 ms), none with the window closed, on a heap of about 2.4 GB. Unity's own GUI calls take memory for every control on every pass.
+- The `Missions tab:` line and its three siblings now say the memory a pass takes (`passKbAvg`) and how many clean-ups ran inside one (`passGcs`). Read them in the LLS-1 flight before changing anything.
 
 ## ~~STASH-BUTTON-BECOMES-FLY~~: the row of a ship that ended safely shows Fly instead of Stash [DECIDED by the owner and BUILT 2026-12-26 (1.0.6); Re-Fly buttons; lane RF-25]
 
@@ -1749,6 +1762,24 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - A flight that comes to the moon from an orbit round the planet is not turned into a tilted station's orbit at its end: its way out would be turned with it, hundreds of km past the moon. At a station tilted by 5 degrees or more it launches less often.
 - Left: the flight to such a station and back to the moon ("Minmus base to Kerbin station and back", every 50 days) has the same cause at both ends of its stay (`MoonRoundTrip`). It needs the same tie on two ways, with the docked time between them.
 - Tests: `LoopRules/MoonToPlanetStationTests`.
+
+## ~~EVE-TO-GILLY-BASE-SELDOM~~: a loop or route between a base on Eve and one on Gilly launched every 100 to 140 Kerbin days [FILED and FIXED 2026-12-26; found by the simulator's trips played in the game's own code; mission loops and supply routes, medium]
+
+- What was seen, hours between launches on average: Eve base to Gilly base 827, back 595, Minmus base to KSC 128. From and to stations at the same places it was 35 to 84.
+- Cause: with no station in orbit the flight was timed by `MoonTurn`, which launches when the planet's ground and the moon stand as recorded. Gilly and Minmus do not take their ground along as the Mun does, so that ground had to fit as well, by chance: 2 of 100 tries at Gilly.
+- **Fix:** such a flight is timed as one with stations is (`MoonMeeting`), by the moon's ground alone or, where a low orbit was flown round the moon, at any time; the other ground is waited for in the low orbit there or met on a coast up to 5% longer or shorter (`MissionLoopUnitBuilder.TwoGrounds.cs`, `ReadMeetingOfTwoGrounds`). It is taken only when launches come at least a tenth more often (`MeanGapSeconds`, one ship at a time), so KSC to a Minmus base keeps its launches, and every flight to a moon that takes its ground along does.
+- A round low orbit tilted by more than 2 degrees (5 at the simulator's Eve base) is waited in too on such a flight, until the ground is back under it within the limits of a landing from such an orbit (`LandingWait`). The wait is flown on the circle through the recorded place and the turned one (`LowOrbitWait.TryFindTilted`), which bends the course by at most 5 degrees at each end; on the recorded orbit itself the ship stepped by 4 to 16 km as it left. An orbit left on a course more than 5 degrees off the equator has no such circle: it is refused at once and the coast alone is used (looking for one took seconds at every rebuild; found in review).
+- Days docked at the last base are left out as before (10 seconds a stop): nothing of such a flight is timed after its last crossing, wait and change of path (`MoonMeeting.LastTimedUT`, `StayCutsAfter`). A loop that stays 400 days at Gilly leaves every 40 hours (before: 1,295).
+- Now, hours: Eve base to Gilly base 36, back 99, Minmus base to KSC 61. Both bases met within a metre, no jump.
+- Left: a flight from a tilted low orbit to a station round a moon does not use that wait yet: Eve base to Gilly station leaves every 54 hours, 48 with it.
+- Tests: `LoopRules/TwoGroundsTests`, `LowOrbitWaitTests.InATiltedOrbit_TheWaitEndsWhereThePathGoesOn`, lanes FFL-107 (loop) and FFL-108 (route), both flown dry, first flights owed.
+- Measured beside it: 64 trips between Slate, Eeloo and the other places round Sarnus. None is held back by a rule as these were; the slowest are Ovok station to Eeloo base (559 hours) and Tekto station to a Slate base (214). Starts from bases on those moons cannot be made up by the test forge and are not measured.
+
+## LOOP-STEP-AT-SARNUS-EDGE: some launches from the launch site to Slate's station and an Eeloo base step into Sarnus' space [FILED 2026-12-26 from the simulator's example of Outer Planets; mission loops and supply routes, low, computed]
+
+- Of the first five launches of "KSC, Slate station, Eeloo base" two reach the edge of Sarnus' space 4.7 and 5.2 million km (1.7 and 1.9 spheres) from where they go on inside it, with a corner of 116 and 145 degrees. The three others are within 3 m. All docks and landings are met.
+- What the log says: `every window flies the recorded flight time on the even step reason=no-room`. The mission is longer than its windows and keeps the recorded flight time of 4.9 Kerbin years at each, and the arrival is turned to when Slate and Eeloo can both be reached. Not looked into further: whether another flight time in those windows meets the turned arrival.
+- The owner accepts steps at these edges where no better way was found (2026-12-26).
 
 ## ~~MOON-TO-MOON-STATION-SELDOM~~: a loop or route from a moon to a station round another moon of the same planet launched too seldom [FILED and FIXED 2026-12-26 (1.0.6); found by the simulator's trips played in the game's own code; mission loops and supply routes, medium; FFL-57 flew it, green `2026-12-26_0809`]
 
