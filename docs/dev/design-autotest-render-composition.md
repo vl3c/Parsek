@@ -460,7 +460,8 @@ scope classification, zero co-draw violation records) went with the line on
 
 **RC-OWN (FAIL)** - exactly one treatment per pid per dwell; ownership
 conservation both directions (a published ownership implies a draw record
-and vice versa); every visible-intent dwell has an icon or a marker decision
+and vice versa, except a traced dwell that opened in a gap: warp stepped over
+the leg before it, which is drawn with no head on it); every visible-intent dwell has an icon or a marker decision
 true (never a blank icon). Marker half capped at WARN (see blind spot
 above). A dwell whose additive `iconMode` key (map icons step 6b, the ghost's
 `GhostIconPlacement.ModeToken` of the same sample as the marker triple,
