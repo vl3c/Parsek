@@ -7,8 +7,9 @@ SURFACE CHANGE 2026-12-26, Fly instead of Stash (owner ruling, todo STASH-BUTTON
 `docs/parsek-rewind-to-separation-design.md` 6.25.3). The `Stash` button, its hover and its refusal
 message (3.14, **107** producers) are gone. The row of a ship that ended safely shows `Fly` + `Seal`, in both tabs, on one row
 per ship. Its `Fly` hover: `Fly this ship again from the separation moment. A merge replaces how it
-ended here.` The Re-Fly dialog opens with what a merge replaces. The `STASH` folder keeps its name,
-and the Timeline is unchanged.
+ended here.` The Re-Fly dialog opens with what a merge replaces. The `STASH` folder is
+now called `Unfinished Flights` (the label alone: it is not saved), and the Discard line of the
+Re-Fly exit dialog ends `You can fly it again later.` The Timeline is unchanged.
 
 SURFACE CHANGE 2026-12-26, Stash and Seal on a ship that ended safely (todo
 SEAL-ON-A-LANDED-SHIP-DOES-NOTHING). No new control. `Seal` on a row that offers `Stash` + `Seal`
@@ -1182,7 +1183,7 @@ green while it flies, then its ending word.
 
 Row kinds and what each blanks: GROUP HEADER (`DrawGroupTree`; Period and Re-Fly always blank),
 CHAIN BLOCK and GROUPED BLOCK (`DrawRecordingBlock`; Phase, Period, Watch, Re-Fly, Archive
-blank), the virtual STASH group (the Unfinished Flights group, `UI/UnfinishedFlightsGroup.cs`;
+blank), the virtual `Unfinished Flights` group (`UI/UnfinishedFlightsGroup.cs`;
 Loop, Period, Watch, Rewind, Re-Fly blank), and the RECORDING leaf (all columns). There
 is no separate detail row: expansion is a caret that renders CHILD rows of the same kinds,
 with box-drawing connectors and per-level indents.

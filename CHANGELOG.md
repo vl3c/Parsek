@@ -415,6 +415,7 @@ Not released yet.
 
 - **A separated ship that ended safely shows Fly instead of Stash,** and you are told first that a
   merge replaces its good ending, even with a crash. (STASH-BUTTON-BECOMES-FLY)
+- **The STASH folder in the Recordings tab is now called Unfinished Flights.**
 - **Seal works on a ship that landed safely:** Fly and Seal leave its row for good.
   (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
 - **A looped mission to a station now leaves when the real station is in place,** from the ground

@@ -121,7 +121,7 @@ namespace Parsek
             bool allEnabled = memberCount > 0 && enabledCount == memberCount;
             bool newEnabled = RewatchEditLock.Toggle("recordings-stash-enable", allEnabled,
                 new GUIContent("",
-                    "Turn ghost playback on or off for every unfinished flight in STASH."),
+                    "Turn ghost playback on or off for every unfinished flight in this folder."),
                 rowToggle, GUILayout.Width(ColW_Enable));
             if (newEnabled != allEnabled && !RewatchEditLock.RefuseEdit("recordings-stash-enable"))
             {

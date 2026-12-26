@@ -30,14 +30,10 @@ namespace Parsek
     internal static class UnfinishedFlightsGroup
     {
         /// <summary>
-        /// Player-facing display name of the virtual group. The underlying
-        /// feature/architectural concept is still "Unfinished Flights" — the
-        /// group label is the shelf the items sit on, not the items
-        /// themselves. All-caps is the visual signal that this is a
-        /// system-controlled group (not user-typed) and is unlikely to
-        /// collide with any natural user-created group name.
+        /// Player-facing display name of the virtual group, never saved. It was
+        /// "STASH" until the Stash button went (1.0.6).
         /// </summary>
-        public const string GroupName = "STASH";
+        public const string GroupName = "Unfinished Flights";
 
         public const string Tooltip =
             "Crashed or stranded flights to re-fly from their separation. Only flights that earned nothing after it are listed. Fly takes control at the separation; Seal closes the slot for good.";
