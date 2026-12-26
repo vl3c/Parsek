@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Parsek;
+using Parsek.Display;
 using Parsek.MapRender;
 using Xunit;
 
@@ -308,11 +309,42 @@ namespace Parsek.Tests
 
                 Assert.Equal(Treatment.TracedPath, now.Treatment);
                 Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, 8601));
+
+                // The polyline draws the burn for it, whose last sample the head has passed: nothing else is painted.
+                var legs = new[] { Leg(174635.1, 174643.1), Leg(174643.1, 174651.1) };
+                double End(int frame) => ShadowRenderDriver.TracedPathEndUTThisFrame(pid, frame);
+                Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 174652.3, End(8601)));
+                Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindHeadLeg(legs, 174652.3, End(8601)));
+                Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 174653.2, End(8602)));
+                Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 174650.0, End(8601)));
+                Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindHeadLeg(legs, 174650.0, End(8602)));
             }
             finally
             {
                 ShadowRenderDriver.Reset();
             }
+        }
+
+        private static GhostTrajectoryPolylineRenderer.LegPolyline Leg(double startUT, double endUT)
+            => new GhostTrajectoryPolylineRenderer.LegPolyline { startUT = startUT, endUT = endUT };
+
+        // catches: the leg of before a jump drawn in the gap after another one, or a leg that ended long before the
+        // path did (a landing, whose stay on the ground has no leg).
+        [Fact]
+        public void InAGap_TheLegBeforeItIsDrawn_AndNoOther()
+        {
+            RenderSegment Path(double s, double e) => new RenderSegment(
+                SegmentKind.Other, Treatment.TracedPath, s, e, "Mun", SegmentPayload.Traced);
+            GhostRenderIntent first = GhostRenderDirector.Decide(
+                GhostSample.InSegment(Path(100, 200), 0, 150), default(GhostRenderIntent), "X");
+            GhostRenderIntent now = GhostRenderDirector.Decide(
+                GhostSample.Gap(902, 900, default(RenderSegment), Path(800, 900)), first, "X");
+            var legs = new[] { Leg(100, 200), Leg(800, 900) };
+
+            Assert.Equal(1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 902, now.SegmentEndUT));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(new[] { Leg(800, 850) }, 902, now.SegmentEndUT));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(legs, 902, double.NaN));
+            Assert.Equal(-1, GhostTrajectoryPolylineRenderer.FindGapLeg(null, 902, 900));
         }
 
         // ---- Integration #2: an OVERLAP member is now PROCESSED (no longer skipped to legacy) ----
@@ -546,7 +578,7 @@ namespace Parsek.Tests
             // IsDirectorTracking). A regression that re-gated the stamp (a consumer would then read a
             // missing signal) is caught here.
             string normalized = CollapseWhitespace(StripLineComments(ReadShadowRenderDriverSource()));
-            Assert.Contains("else if (intent.Treatment == Treatment.TracedPath) { tracedPathIntentByPid[pid] = frame; }", normalized);
+            Assert.Contains("else if (intent.Treatment == Treatment.TracedPath) { tracedPathIntentByPid[pid] = (frame, intent.SegmentEndUT); }", normalized);
             Assert.Contains("StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit);", normalized);
         }
 

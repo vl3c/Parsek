@@ -36,7 +36,7 @@ namespace Parsek.MapRender
                         && !(priorIntent.Visible && priorIntent.Treatment == Treatment.TracedPath))
                         return Drawn(sample.LeftOutCoast, Treatment.StockConic, sample.DriveUT, label);
                     // Hold the last intent: no blink, no retire, no icon jump.
-                    if (priorIntent.Visible && !IsConicTheShipHasLeft(sample, priorIntent))
+                    if (priorIntent.Visible && !IsPartTheShipHasLeft(sample, priorIntent))
                         return priorIntent;
                     // No frame fell on the flown leg before the gap (fast warp, a jump, a scene load): it is
                     // drawn as if one had, or the map shows no line at all here. An orbit before the gap is
@@ -61,14 +61,14 @@ namespace Parsek.MapRender
                 segmentEndUT: segment.EndUT);
 
         /// <summary>
-        /// PURE: is the held conic another one than the orbit the ship was on when the gap began? The clock can come
-        /// into a gap past the part flown before it, by a jump or a frame of fast warp. That conic is not the
-        /// ship's any more, so nothing is held. A held traced leg draws no orbit and stays. The segment
+        /// PURE: is the held part another one than the ship was on when the gap began? The clock can come
+        /// into a gap past the part flown before it, by a jump or a frame of fast warp. That part is not the
+        /// ship's any more, so it is not held; a traced leg only when the leg before the gap can be drawn for it. The segment
         /// before a gap at the start of a recording is the last one of the recording before, whose end is a
         /// sample away at most.
         /// </summary>
-        private static bool IsConicTheShipHasLeft(GhostSample gap, GhostRenderIntent held)
-            => held.Treatment == Treatment.StockConic
+        private static bool IsPartTheShipHasLeft(GhostSample gap, GhostRenderIntent held)
+            => (held.Treatment == Treatment.StockConic || gap.BeforeGap.Treatment == Treatment.TracedPath)
                 && !(System.Math.Abs(held.SegmentEndUT - gap.GapStartUT) <= ProximityRateSelector.MidInterval);
 
         /// <summary>

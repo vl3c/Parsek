@@ -113,7 +113,8 @@ namespace Parsek.MapRender
         // +/-SeedFreshnessFrames tolerance, keyed on the intent (not a FixedUpdate stamp) - the design
         // section-8 "scene.Apply(intent)" sourcing. Every consumer (the owned-draw routing, the proto/marker
         // consumers, IsDirectorTracking) reads this one stamp, so they can never disagree.
-        private static readonly Dictionary<uint, int> tracedPathIntentByPid = new Dictionary<uint, int>();
+        // EndUT: where the traced path of the stamp ends (assembled-chain UT).
+        private static readonly Dictionary<uint, (int Frame, double EndUT)> tracedPathIntentByPid = new Dictionary<uint, (int Frame, double EndUT)>();
 
         internal static void Reset()
         {
@@ -187,8 +188,8 @@ namespace Parsek.MapRender
         /// </summary>
         internal static bool IsDirectorTracedPathActiveFromIntent(uint pid, int currentFrame)
         {
-            return tracedPathIntentByPid.TryGetValue(pid, out int f)
-                && System.Math.Abs(currentFrame - f) <= SeedFreshnessFrames;
+            return tracedPathIntentByPid.TryGetValue(pid, out var stamp)
+                && System.Math.Abs(currentFrame - stamp.Frame) <= SeedFreshnessFrames;
         }
 
         /// <summary>
@@ -214,7 +215,7 @@ namespace Parsek.MapRender
         internal static void SetTracedPathIntentStampForTesting(uint pid, int intentFrame)
         {
             if (intentFrame < 0) tracedPathIntentByPid.Remove(pid);
-            else tracedPathIntentByPid[pid] = intentFrame;
+            else tracedPathIntentByPid[pid] = (intentFrame, double.NaN);
         }
 
         /// <summary>
@@ -422,9 +423,19 @@ namespace Parsek.MapRender
             }
             else if (intent.Treatment == Treatment.TracedPath)
             {
-                tracedPathIntentByPid[pid] = frame;
+                tracedPathIntentByPid[pid] = (frame, intent.SegmentEndUT);
             }
         }
+
+        /// <summary>
+        /// Where the traced path this ghost is on ends (assembled-chain UT), as decided this very frame; NaN on
+        /// any other treatment. A head past it stands in the gap after the path, whose leg the polyline goes on
+        /// drawing (<see cref="GhostTrajectoryPolylineRenderer.FindHeadLeg"/>). No older stamp will do: one frame
+        /// later the ship can be on the next orbit.
+        /// </summary>
+        internal static double TracedPathEndUTThisFrame(uint pid, int currentFrame)
+            => tracedPathIntentByPid.TryGetValue(pid, out var stamp) && stamp.Frame == currentFrame
+                ? stamp.EndUT : double.NaN;
 
         // An aimed coast flown longer or shorter than recorded is one orbit in two halves, each read on its own clock.
         // The drive reads the seed on the shift stored for the vessel, and the map pass renews that shift only every
