@@ -496,7 +496,8 @@ namespace Parsek
                 phaseSpent = SpentAcross(ctx, phase.StartUT, phase.EndUT, phase);
                 unknown = double.IsNaN(phaseSpent) && EngineFiredIn(ctx, phase.StartUT, phase.EndUT);
             }
-            else if (HoldsGroundHop(ctx, phase.StartUT, phase.EndUT))
+            // A drive hangs under its stay, which counts the hops of both.
+            else if (phase.Kind != ProfilePhaseKind.Drive && HoldsGroundHop(ctx, phase.StartUT, phase.EndUT))
                 AddHopSpent(ctx, phase, ref phaseSpent, ref unknown);
             phase.SpentUnknown = unknown;
             phase.SpentRecorded = unknown ? double.NaN : phaseSpent;

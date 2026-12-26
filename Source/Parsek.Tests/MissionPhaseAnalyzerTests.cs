@@ -1482,6 +1482,24 @@ namespace Parsek.Tests
             Assert.True(100 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
         }
 
+        // catches: a hop inside a drive counted twice, in the drive under the stay and in the stay.
+        [Fact]
+        public void HopInsideADrive_CountedOnce()
+        {
+            PhasePlan plan = Analyze(new ProfilePiece("hop-rover").StartsOn("Kerbin")
+                .Sec(SegmentEnvironment.SurfaceMobile, 0, 100)
+                .Points(SegmentEnvironment.Atmospheric, Hop(100, 110, 2, 5))
+                .Sec(SegmentEnvironment.SurfaceMobile, 110, 300)
+                .Sec(SegmentEnvironment.SurfaceStationary, 300, 400)
+                .Engine(99, 108)
+                .Dv(0, DeltaVTrigger.Start, 1000)
+                .Dv(99.02, DeltaVTrigger.BurnStart, 1000).Dv(109.25, DeltaVTrigger.BurnEnd, 940)
+                .Dv(400, DeltaVTrigger.End, 940)
+                .Ends(TerminalState.Landed, "Kerbin").Build());
+            Assert.Equal("0-300", Drives(plan));
+            Assert.True(60 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
+        }
+
         // catches: a hop with no delta-v reading making the stay look as if it burned nothing.
         [Fact]
         public void LowHopFiring_NotMeasured_StaySpentUnknown()
