@@ -660,12 +660,6 @@ namespace Parsek
                 => memberWindows != null && memberWindows.TryGetValue(committedIndex, out MemberWindow w)
                     ? w.EndUT : fallback;
 
-            /// <summary><see cref="MemberEndUT"/> without what is drawn past the end of the recording: where the
-            /// member's own flight ends.</summary>
-            internal double MemberFlownEndUT(int committedIndex, double fallback)
-                => memberWindows != null && memberWindows.TryGetValue(committedIndex, out MemberWindow w)
-                    ? (double.IsNaN(w.RecordedEndUT) ? w.EndUT : w.RecordedEndUT) : fallback;
-
             /// <summary>True when a member is drawn past the end of its recording (<see cref="LoopTails"/>):
             /// until <paramref name="untilUT"/>, where <paramref name="nextRecordingId"/> takes over.</summary>
             internal bool TryGetDrawnTail(int committedIndex, out double untilUT, out string nextRecordingId)

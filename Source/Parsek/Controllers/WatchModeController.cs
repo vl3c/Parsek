@@ -2045,7 +2045,7 @@ namespace Parsek
             // policy refusal), breaking the "background ghosts remain suppressed
             // unless explicitly engaged" guarantee.
             // A further ship never spawns: watching it says nothing about its recording.
-            if (rec.ShipRowOf == null && ParsekScenario.TryClearSpawnSuppressionOnWatchEntry(rec))
+            if (rec.ShipRowOf == null && ParsekScenario.TryClearSpawnSuppressionOnWatchEntry(rec.Flown))
             {
                 ParsekLog.Verbose("CameraFollow",
                     $"Watch entry cleared post-rewind spawn suppression: rec=#{index} " +

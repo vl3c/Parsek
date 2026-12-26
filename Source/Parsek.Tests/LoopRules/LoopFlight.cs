@@ -302,7 +302,7 @@ namespace Parsek.Tests.LoopRules
         internal double StartOf(int member) => UnitOf(member).MemberStartUT(member, Committed[member].StartUT);
 
         /// <summary>Where a member's own flight ends; it may be drawn on from there (<see cref="LoopTails"/>).</summary>
-        internal double EndOf(int member) => UnitOf(member).MemberFlownEndUT(member, Committed[member].EndUT);
+        internal double EndOf(int member) => UnitOf(member).MemberFlownEndUT(member, Committed[member]);
 
         internal double EndUT => Unit.Parted.Select(u => u.SpanEndUT).Append(Unit.SpanEndUT).Max();
 
@@ -310,5 +310,12 @@ namespace Parsek.Tests.LoopRules
             => Members.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(StartOf(i), EndOf(i)));
 
         internal MissionTrip Trip() => MissionTripReader.Read(Tree, Windows(), Committed);
+    }
+
+    internal static class FlownEnds
+    {
+        /// <summary>Where a member's own flight ends, without what is drawn past the end of its recording.</summary>
+        internal static double MemberFlownEndUT(this GhostPlaybackLogic.LoopUnit unit, int member, Recording rec)
+            => unit.TryGetDrawnTail(member, out _, out _) ? rec.EndUT : unit.MemberEndUT(member, rec.EndUT);
     }
 }

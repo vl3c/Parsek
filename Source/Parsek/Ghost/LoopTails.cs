@@ -49,10 +49,11 @@ namespace Parsek
             }
             if (reachesUT >= untilUT)
                 return view;
-            // It stands where it was left; one that came down in between, where its next recording finds it.
+            // It stands where it was left; one that came down in between, where its next recording finds it, or where it came down.
             bool cameDown = orbits.Count > 0;
-            if (!(cameDown && TryGetPose(next, atEnd: false, out TrajectoryPoint pose)) && !TryGetPose(rec, atEnd: true, out pose))
-                return orbits.Count > 0 ? view : null;
+            if (!(cameDown ? TryGetPose(next, atEnd: false, out TrajectoryPoint pose) || TryGetFoot(rec, orbits, reachesUT, out pose)
+                    : TryGetPose(rec, atEnd: true, out pose)))
+                return cameDown ? view : null;
             how = cameDown ? how + ", then stands" : "stands";
             Stand(view, rec, pose, reachesUT, untilUT);
             return view;
@@ -114,6 +115,17 @@ namespace Parsek
             };
             view.Points = new List<TrajectoryPoint>(rec.Points);
             view.Points.AddRange(frames);
+        }
+
+        // Where the last of these orbits is at that moment, the ship held as at the end of its recording.
+        private static bool TryGetFoot(Recording rec, List<OrbitSegment> orbits, double atUT, out TrajectoryPoint pose)
+        {
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = BridgeBodiesForTesting ?? CoastBridgePlayback.LiveBodies;
+            if (!TryGetPose(rec, atEnd: true, out pose))
+                pose.rotation = UnityEngine.Quaternion.identity;
+            pose.recordedGroundClearance = double.NaN;
+            return TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, atUT, name => bodies(name)?.Rotation,
+                out pose.bodyName, out pose.latitude, out pose.longitude, out pose.altitude);
         }
 
         /// <summary>Where a recording starts or ends over its body. False when it has no sample that says so.</summary>

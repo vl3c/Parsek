@@ -90,9 +90,11 @@ recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by 
 
 [[type]]
 name = "Parsek.LoopTails"
-reason = "the views looped and route ships are drawn from past the end of their recordings"
+default = "save"
+reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"
 [type.fields]
-made = "save: LoopTails.Forget in ResetSaveScopedSessionState; an entry is made anew when its recording, its lists or its end change"
+BodiesForTesting = "test-hook"
+BridgeBodiesForTesting = "test-hook"
 shown = "scene: filled anew by LoopTails.Show in every frame before anything is drawn"
 
 [[type]]

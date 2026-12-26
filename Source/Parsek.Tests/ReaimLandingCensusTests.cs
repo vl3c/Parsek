@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Parsek.Tests.LoopRules;
 using Xunit;
 
 namespace Parsek.Tests
@@ -321,7 +322,7 @@ namespace Parsek.Tests
                                     i, committed[i].StartUT, committed[i].EndUT, ut, set, out bool hidden);
                                 // A ship drawn past its recording (owner, 2026-12-26) was hidden there; no clock moved for it.
                                 if (!hidden && unit.TryGetDrawnTail(i, out _, out _)
-                                    && at > unit.MemberFlownEndUT(i, committed[i].EndUT))
+                                    && at > unit.MemberFlownEndUT(i, committed[i]))
                                 {
                                     at = ut;
                                     hidden = true;

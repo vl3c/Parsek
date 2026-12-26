@@ -86,7 +86,9 @@ namespace Parsek
                     loopDriven: loopDriven,
                     spawnEligible: f.needsSpawn && !f.isMidChain,
                     currentUT: ctx.currentUT,
-                    recordingEndUT: Math.Max(traj.EndUT, f.chainEndUT),
+                    // The recording's own end or its chain's, never traj.EndUT: a looped row can be
+                    // drawn far past the end of its recording.
+                    recordingEndUT: f.chainEndUT,
                     alreadyAttempted: loopFirstRunSpawnFired.Contains(i)))
                 return false;
 
@@ -95,7 +97,7 @@ namespace Parsek
                 "Loop first-run spawn: #" + i.ToString(CultureInfo.InvariantCulture)
                 + " \"" + (traj.VesselName ?? "?") + "\" id=" + (f.recordingId ?? "(none)")
                 + " UT=" + ctx.currentUT.ToString("F2", CultureInfo.InvariantCulture)
-                + " endUT=" + traj.EndUT.ToString("F2", CultureInfo.InvariantCulture)
+                + " endUT=" + f.chainEndUT.ToString("F2", CultureInfo.InvariantCulture)
                 + " (the first run of a looping recording is real; later cycles stay ghost-only)");
             deferredCompletedEvents.Add(new PlaybackCompletedEvent
             {

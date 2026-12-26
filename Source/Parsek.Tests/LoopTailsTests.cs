@@ -163,6 +163,32 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AShipThatComesDown_AndIsNeverFoundAgain_StandsWhereItCameDown()
+        {
+            Recording rec = Piece("a", 100.0, 200.0, TerminalState.SubOrbital, Orbit(100.0, 200.0, 600000.0, 1.0 / 6.0, 3.0));
+            Recording view = LoopTails.Of(rec, 9000.0, null, out string how);
+
+            OrbitSegment fall = Assert.Single(view.Tail.Orbits);
+            TrackSection stand = Assert.Single(view.TrackSections);
+            Assert.Equal((fall.endUT, 9000.0), (stand.startUT, stand.endUT));
+            Assert.Equal("Home", stand.frames[0].bodyName);
+            Assert.InRange(stand.frames[0].altitude, -100.0, 100.0);
+            Assert.Equal(stand.frames[0].longitude, stand.frames[1].longitude);
+            Assert.True(double.IsNaN(stand.frames[0].recordedGroundClearance));
+            Assert.EndsWith("then stands", how);
+        }
+
+        [Fact]
+        public void WhatIsDrawnPastTheEnd_CountsNoBodyAsStoodOn()
+        {
+            Recording rec = Piece("a", 100.0, 200.0, TerminalState.SubOrbital, Orbit(100.0, 200.0, 600000.0, 1.0 / 6.0, 3.0));
+            Recording view = LoopTails.Of(rec, 9000.0, null, out _);
+
+            Assert.Same(rec, LoopTurnBackBodies.Unwrap(view));
+            Assert.Same(rec, LoopTurnBackBodies.Unwrap(rec));
+        }
+
+        [Fact]
         public void AShipThatReachesAMoon_GoesOnRoundTheMoon()
         {
             Recording rec = Piece("a", 100.0, 200.0, TerminalState.Orbiting, Orbit(100.0, 200.0, 6400000.0, 0.890625));
@@ -207,7 +233,6 @@ namespace Parsek.Tests
             Assert.Equal((300.0, "b"), TailOf(paused, 0));
             Assert.Null(TailOf(paused, 1));
             Assert.Equal(300.0, unit.MemberEndUT(0, 200.0));
-            Assert.Equal(200.0, unit.MemberFlownEndUT(0, 1.0));
             Assert.Equal((100.0, 400.0), (unit.SpanStartUT, unit.SpanEndUT));
         }
 

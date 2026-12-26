@@ -94,7 +94,7 @@ namespace Parsek.Tests.LoopRules
         {
             foreach (int i in flight.Unit.MemberIndices)
                 if (flight.Committed[i].RecordingId != "part")
-                    Assert.Equal(flight.Committed[i].EndUT, flight.Unit.MemberFlownEndUT(i, flight.Committed[i].EndUT), 3);
+                    Assert.Equal(flight.Committed[i].EndUT, flight.Unit.MemberFlownEndUT(i, flight.Committed[i]), 3);
         }
 
         [Fact]
