@@ -1327,7 +1327,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Left: the flight to such a station and back to the moon ("Minmus base to Kerbin station and back", every 50 days) has the same cause at both ends of its stay (`MoonRoundTrip`). It needs the same tie on two ways, with the docked time between them.
 - Tests: `LoopRules/MoonToPlanetStationTests`.
 
-## ~~MOON-TO-MOON-STATION-SELDOM~~: a loop or route from a moon to a station round another moon of the same planet launched too seldom [FILED and FIXED 2026-12-26 (1.0.6); found by the simulator's trips played in the game's own code; mission loops and supply routes, medium; FFL-57 flies it, re-flight owed]
+## ~~MOON-TO-MOON-STATION-SELDOM~~: a loop or route from a moon to a station round another moon of the same planet launched too seldom [FILED and FIXED 2026-12-26 (1.0.6); found by the simulator's trips played in the game's own code; mission loops and supply routes, medium; FFL-57 flew it, green `2026-12-26_0809`]
 
 - What was seen, hours between launches on average: Laythe station to Tylo station 204, Tylo to Bop 402, Mun to Minmus 78, Minmus to Mun 89.
 - Cause: a launch needed the moons in line and the station at the last moon in place at one moment. That station has a lap of its own, so it hardly ever was.
