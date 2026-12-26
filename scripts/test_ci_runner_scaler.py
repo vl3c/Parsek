@@ -51,8 +51,8 @@ class CapacityTests(unittest.TestCase):
             wsl = {"total": 15992, "used": wsl_used, "jobs": jobs}
             self.assertEqual(self.fits(windows(free, held, *ksp, commit=13500), wsl, used), (1, 3), free)
 
-    def test_fewer_games_make_room_for_larger_jobs_then_more_runners(self):
-        for count, expected in ((2, (1, 5)), (1, (1, 6)), (0, (2, 4))):
+    def test_fewer_games_make_room_for_a_larger_job_or_a_second_runner(self):
+        for count, expected in ((2, (1, 5)), (1, (2, 3)), (0, (2, 4))):
             ksp, used = games(count)
             free = 6950 + (3 - count) * 3950
             self.assertEqual(self.fits(windows(free, 990, *ksp), IDLE_WSL, used), expected, count)
@@ -114,8 +114,8 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(scaler.decide(10 ** 6, 1, (2, 4), 0, 3), ((1, 3), 0))
 
     def test_a_second_runner_only_when_both_stay_fast(self):
-        self.assertEqual(scaler.fitting(scaler.need((2, 4)), 3), (2, 4))
-        self.assertEqual(scaler.fitting(scaler.need((2, 4)) - 1, 3), (1, 6))
+        self.assertEqual(scaler.fitting(scaler.need((2, 3)), 3), (2, 3))
+        self.assertEqual(scaler.fitting(scaler.need((2, 3)) - 1, 3), (1, 6))
 
     def test_a_job_is_never_smaller_than_its_build(self):
         self.assertEqual(scaler.job_mb(1), scaler.JOB_BUILD_MB)
@@ -168,15 +168,16 @@ class ScaleTests(unittest.TestCase):
     def test_two_running_jobs_do_not_grow_when_one_runner_loses_the_label(self):
         pair = [runner(1, busy=True), runner(2, busy=True)]
         limits = {"parsek-pc-1": 8300, "parsek-pc-2": 8300}
-        self.assertEqual(self.scale(13910, (2, 4), pair, limits),
-                         ((1, 6), 3, ["DELETE actions/runners/22/labels/parsek-pc"]))
+        self.assertEqual(self.scale(13910, (2, 4), pair, limits), ((2, 3), 3, []))
+        self.assertEqual(self.scale(10950, (2, 4), pair, limits),
+                         ((1, 6), 2, ["DELETE actions/runners/22/labels/parsek-pc"]))
         pair[1] = runner(2, busy=True, labelled=False)
         for before in ((0, 0), (1, 3), (1, 5), (1, 6)):
-            plan, shards, calls = self.scale(13910, before, pair, limits)
-            self.assertLessEqual(2 * scaler.job_mb(shards), 13910)
+            plan, shards, calls = self.scale(10950, before, pair, limits)
+            self.assertLessEqual(2 * scaler.job_mb(shards), 10950)
             self.assertEqual([c for c in calls if "Memory" in c], [])
         pair[1] = runner(2, labelled=False)
-        self.assertEqual(self.scale(13910, (1, 6), pair, limits)[1], 6)
+        self.assertEqual(self.scale(10950, (1, 6), pair, limits)[1], 6)
 
 
 class LabelTests(unittest.TestCase):

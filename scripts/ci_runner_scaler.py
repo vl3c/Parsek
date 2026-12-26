@@ -83,10 +83,10 @@ WORKFLOW = "tests.yml"
 JOB_BUILD_MB = 5200
 JOB_BASE_MB = 100
 SHARD_MB = 1800
-# The whole suite is about 40 minutes of test time (2026-12-26): two processes
-# took 24 minutes on the PC, GitHub's four-core machines 15 to 25 in three.
+# The whole suite is about 28 minutes of test time (2026-12-27): three processes
+# took 10.6 minutes on the PC, as long as GitHub's three machines. Fewer would
+# make a run wait longer here than there, so no job gets fewer.
 MIN_SHARDS = 3
-SHARED_SHARDS = 4
 MAX_SHARDS = 6
 # What a job still in its build gets when there is no room left for any.
 FEWEST_SHARDS = 2
@@ -243,18 +243,16 @@ def job_mb(shards):
 
 def need(plan):
     """MB for a plan (runners, shards)."""
-    return plan[0] * job_mb(plan[1]) if plan[0] else 0
+    return plan[0] * job_mb(plan[1])
 
 
 def fitting(room, most, max_shards=MAX_SHARDS):
-    """The plan (runners, shards) for this room. More processes make each run
-    shorter, more runners take more runs, and a run in few processes is no
-    faster here than on GitHub: so the first runner needs MIN_SHARDS and one
-    more is let in only when each still gets SHARED_SHARDS."""
+    """The plan (runners, shards) for this room: as many runners as can have
+    MIN_SHARDS each, then as many processes for each as fit."""
     for runners in range(most, 0, -1):
         for shards in range(max_shards, 0, -1):
             if need((runners, shards)) <= room:
-                if shards >= (MIN_SHARDS if runners == 1 else SHARED_SHARDS):
+                if shards >= MIN_SHARDS:
                     return runners, shards
                 break
     return 0, 0
