@@ -420,7 +420,7 @@ namespace Parsek
             };
             return (extraSeconds == 0.0 || mostExtraSeconds > 0.0)
                 && (waitSeconds == 0.0 || (lowOrbit != null && lowOrbit.TryMake(waitSeconds, TurnInOrbit(), out flown.Wait)))
-                && (dockedSeconds == 0.0 || (tie.Hop != null && tie.Hop.TryWait(dockedSeconds, leaves, out flown.Beside, moved)));
+                && (dockedSeconds == 0.0 || (tie.Hop != null && tie.Hop.TryWaitAgain(dockedSeconds, leaves, moved, out flown.Beside)));
 
             // How far the first of two stations was moved since: read where the ship came to it, else by the low orbit it left for the moon.
             double MovedSince()

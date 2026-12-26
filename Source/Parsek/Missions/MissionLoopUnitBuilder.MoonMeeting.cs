@@ -463,7 +463,7 @@ namespace Parsek
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, in LaunchPlanRequest request, IStationGeometrySource geometry, out StationHop hop, out string reason)
         {
             hop = null;
-            double leavesUT = first.Lock.Meeting.UT, meetsUT = second.Lock.Meeting.UT;
+            double leavesUT = first.Lock.Meeting.UT, undocksUT = leavesUT, meetsUT = second.Lock.Meeting.UT;
             LowOrbitWait beside = null;
             StationOverhead overGround = null;
             if (fromGround || fromMoon)
@@ -475,6 +475,7 @@ namespace Parsek
                     || (beside = LowOrbitWait.AtTheEndOf(orbit, flownBy, planet.GravParameter, first.Timing.PeriodSeconds)) == null)
                     return false;
                 leavesUT = beside.LeaveUT;
+                undocksUT = orbit.startUT;
             }
             if (fromGround)
             {
@@ -507,7 +508,7 @@ namespace Parsek
                 reason = $"the planet's second station hardly ever stands to the first as it did [{passes}]";
                 return false;
             }
-            hop = new StationHop(passes, turn, beside, 0.5 * (leavesUT + meetsUT), overGround, planet);
+            hop = new StationHop(passes, turn, beside, undocksUT, 0.5 * (leavesUT + meetsUT), overGround, planet);
             return true;
         }
 

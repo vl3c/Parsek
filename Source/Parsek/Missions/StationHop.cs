@@ -18,6 +18,8 @@ namespace Parsek
     {
         // The passes of the second station tried after the ship came to the first one.
         private const int MostPasses = 64;
+        // The passes over the ground tried before a time it leaves the first one.
+        private const int MostPassesUp = 4;
         // Shorter than this the ship does not wait.
         private const double SameTimeSeconds = 1e-3;
         // The steps a stretched orbit's place is settled in.
@@ -35,15 +37,18 @@ namespace Parsek
         // When the first station passes over the launch site as recorded; null for a flight that does not come from the ground.
         private readonly StationOverhead overGround;
         private readonly double groundTurnRate;
+        // When the recorded ship was on its own beside the first station.
+        private readonly double undocksUT;
         private readonly LoopPathTurn pathTurn;
 
         internal StationHop(
-            StationOverhead passes, StationTurn turn, LowOrbitWait beside, double onTheWayUT, StationOverhead overGround,
+            StationOverhead passes, StationTurn turn, LowOrbitWait beside, double undocksUT, double onTheWayUT, StationOverhead overGround,
             in TrajectoryMath.BoundaryFrame.BodyRotation planet)
         {
             Passes = passes;
             Turn = turn;
             Beside = beside;
+            this.undocksUT = undocksUT;
             OnTheWayUT = onTheWayUT;
             this.overGround = overGround;
             groundTurnRate = 2.0 * Math.PI / planet.RotationPeriod;
@@ -100,8 +105,17 @@ namespace Parsek
                 return false;
             if (Beside == null)
                 return true;
-            double comes = overGround.LastPassBefore(offsetSeconds + SameTimeSeconds);
-            return !double.IsNaN(overGround.LeftoverOrNaN(comes)) && TryWait(offsetSeconds - comes, offsetSeconds, out wait);
+            // On a stretched orbit the station can be in its place at the dock and too far ahead or behind at the undock.
+            double comes = offsetSeconds + 2.0 * SameTimeSeconds;
+            for (int i = 0; i < MostPassesUp; i++)
+            {
+                comes = overGround.LastPassBefore(comes - SameTimeSeconds);
+                if (double.IsNaN(overGround.LeftoverOrNaN(comes)))
+                    return false;
+                if (Turn.GapMeters(undocksUT, comes, groundTurnRate * comes) <= StationLeaveBlend.MaxGapAtLeaveMeters)
+                    return TryWait(offsetSeconds - comes, offsetSeconds, out wait);
+            }
+            return false;
         }
 
         /// <summary>The docked wait at the first station of a ship that comes there from its moon
@@ -112,20 +126,31 @@ namespace Parsek
             wait = null;
             long next = (long)Math.Floor((offsetSeconds + Passes.BiasSeconds) / Passes.PeriodSeconds);
             for (int i = 0; i <= MostPasses; i++)
-                if (Passes.TryReadExactPass(next + i, out double leaves) && leaves > offsetSeconds - SameTimeSeconds && Turn.IsNearPlace(leaves))
-                    return TryWait(leaves - offsetSeconds, leaves, out wait);
+                if (Passes.TryReadExactPass(next + i, out double leaves) && leaves > offsetSeconds - SameTimeSeconds && Turn.IsNearPlace(leaves)
+                    && TryWait(leaves - offsetSeconds, leaves, out wait))
+                    return true;
             return false;
         }
 
         /// <summary>The docked wait of so many seconds that ends as the ship leaves the first station
-        /// <paramref name="leavesSeconds"/> later than recorded, from a station moved <paramref name="movedSeconds"/> ahead since. Pure.</summary>
-        internal bool TryWait(double seconds, double leavesSeconds, out LadderCircling wait, double movedSeconds = 0.0)
+        /// <paramref name="leavesSeconds"/> later than recorded. False when no orbit near the station's takes it to its place in that
+        /// time. Pure.</summary>
+        private bool TryWait(double seconds, double leavesSeconds, out LadderCircling wait)
+            => TryWait(seconds, leavesSeconds, 0.0, out wait, out bool exact) && exact;
+
+        /// <summary>That of a launch that waited so, at a station moved <paramref name="movedSeconds"/> ahead since: the nearest there is
+        /// now. Pure.</summary>
+        internal bool TryWaitAgain(double seconds, double leavesSeconds, double movedSeconds, out LadderCircling wait)
+            => TryWait(seconds, leavesSeconds, movedSeconds, out wait, out _);
+
+        private bool TryWait(double seconds, double leavesSeconds, double movedSeconds, out LadderCircling wait, out bool exact)
         {
             wait = null;
+            exact = true;
             double comes = leavesSeconds - seconds;
             double cameTurned = overGround == null ? Turn.Radians(comes - movedSeconds) : groundTurnRate * comes;
             return !(seconds > SameTimeSeconds) || (Beside != null
-                && Beside.TryMakeBeside(seconds, Turn.Radians(leavesSeconds - movedSeconds) - cameTurned, Math.Abs(Turn.Rate), out wait));
+                && Beside.TryMakeBeside(seconds, Turn.Radians(leavesSeconds - movedSeconds) - cameTurned, Math.Abs(Turn.Rate), out wait, out exact));
         }
 
         public override string ToString()
@@ -140,7 +165,7 @@ namespace Parsek
         private const double TwoPi = 2.0 * Math.PI;
 
         private readonly BallisticExtrapolator.TwoBodyOrbit orbit;
-        private readonly double leavesUT;
+        private readonly double leavesUT, biasSeconds;
         // The station's place and way where the recorded flight left it.
         private readonly Vector3d place, velocity;
         private readonly double fromAngle, missLimitMeters;
@@ -154,12 +179,13 @@ namespace Parsek
         {
             this.orbit = orbit;
             this.leavesUT = leavesUT;
+            this.biasSeconds = biasSeconds;
             orbit.GetStateAtUT(leavesUT - biasSeconds, out place, out velocity);
             fromAngle = Math.Atan2(place.y, place.x);
             Rate = TwoPi / orbit.Period * Math.Sign(place.x * velocity.y - place.y * velocity.x);
             AheadRadians = Rate * biasSeconds;
-            missLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
-                live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter, place.magnitude, StationOrbitMatch.StationMoveToleranceDeltaV);
+            missLimitMeters = Math.Min(StationLeaveBlend.MaxGapAtLeaveMeters, StationOrbitMatch.ComputeMoveLimitMeters(
+                live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter, place.magnitude, StationOrbitMatch.StationMoveToleranceDeltaV));
         }
 
         /// <summary>The live station <paramref name="live"/>, <paramref name="biasSeconds"/> ahead of the recording, which the flight left at
@@ -177,6 +203,16 @@ namespace Parsek
             orbit.GetStateAtUT(leavesUT + offsetSeconds, out Vector3d at, out _);
             double off = (Math.Atan2(at.y, at.x) - fromAngle - mean) % TwoPi;
             return mean + (off > Math.PI ? off - TwoPi : off < -Math.PI ? off + TwoPi : off);
+        }
+
+        /// <summary>How far the station is so long after <paramref name="recordedUT"/> from where it was in the recording then, turned by
+        /// <paramref name="angleRadians"/>. Pure.</summary>
+        internal double GapMeters(double recordedUT, double offsetSeconds, double angleRadians)
+        {
+            orbit.GetStateAtUT(recordedUT + offsetSeconds, out Vector3d at, out _);
+            orbit.GetStateAtUT(recordedUT - biasSeconds, out Vector3d was, out _);
+            double c = Math.Cos(angleRadians), s = Math.Sin(angleRadians);
+            return (at - new Vector3d(c * was.x - s * was.y, s * was.x + c * was.y, was.z)).magnitude;
         }
 
         /// <summary>Whether the station stands then where the turned path leaves it, and goes the same way: a tilted or stretched

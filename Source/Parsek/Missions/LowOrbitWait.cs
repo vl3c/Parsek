@@ -408,10 +408,12 @@ namespace Parsek
         /// The same for a ship that waits as long as a station does that goes round at <paramref name="meanRate"/> (radians per
         /// second, unsigned): on a stretched orbit it takes another time for a lap than a circle through the ship's place, a lap
         /// more or less after some 60 of them at 1%. The orbit is the one that starts at the place and is at the turned one in that time,
-        /// its low point half way between them. Pure.
+        /// its low point half way between them. Not <paramref name="exact"/> where there is none near the recorded one, about half a
+        /// lap past a few whole ones: the wait is then the circle. Pure.
         /// </summary>
-        internal bool TryMakeBeside(double seconds, double turnRadians, double meanRate, out LadderCircling wait)
+        internal bool TryMakeBeside(double seconds, double turnRadians, double meanRate, out LadderCircling wait, out bool exact)
         {
+            exact = true;
             if (!TryMake(seconds, turnRadians, out wait) || passes != null)
                 return wait != null;
             double turn = turnRadians % TwoPi;
@@ -419,13 +421,17 @@ namespace Parsek
             Vector3d axis = AxisThrough(there);
             double swept = Math.Atan2(Vector3d.Dot(axis, Vector3d.Cross(place, there)), Vector3d.Dot(place, there));
             swept += TwoPi * Math.Round((meanRate * seconds - swept) / TwoPi);
+            exact = false;
             if (!(swept > 0.0) || !TryStretch(swept, seconds, out double e))
                 return true;
             double half = 0.5 * swept, side = Math.Sqrt(gravParameter / (place.magnitude * (1.0 + e * Math.Cos(half))));
             double up = side * e * Math.Sin(half), along = side * (1.0 + e * Math.Cos(half));
             if (TryFly(seconds, turn, place.normalized * -up + Vector3d.Cross(axis, place).normalized * along,
                     there.normalized * up + Vector3d.Cross(axis, there).normalized * along, out LadderCircling beside))
+            {
                 wait = beside;
+                exact = true;
+            }
             return true;
         }
 

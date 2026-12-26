@@ -406,7 +406,8 @@ station after the way home. `LoopPathTurn.Between` gives the part between the tw
 them (`MoonDock.FirstOnTheWayOut`, `LastOnTheWayHome`), and every later dock is read as a further station with an approach of its own (`AddFurtherStations`), the dock back at the start station too.
 Where the hop cannot be read on the way home, or on the way out from the ground, the flight is timed without the second station, so that the rest stays exact.
 The wait beside the first station lasts as long as that station takes, laps of a stretched orbit too, which a circle through the ship's place does not: at 1% it was up to 1,485 km off after 30 laps.
-The ship flies the orbit that starts at its place and is at the turned one in that time (`LowOrbitWait.TryMakeBeside`).
+The ship flies the orbit that starts at its place and is at the turned one in that time (`LowOrbitWait.TryMakeBeside`). About half a lap past some whole ones there is none near the
+station's: the next time is tried. So is an earlier pass over the ground when the station would be over 45 km ahead or behind at the undock (`StationTurn.GapMeters`), where the ship could not go over to its own path.
 The turn is read from the first station as it stands now, so a push of it would turn the way of a ship that has left it: `FlownWay.MovedSeconds` (how far it was moved since, read where the ship came
 to it, else by the low orbit it left for the moon) takes that out again (`StationHop.TurnedFurtherSeconds`, `LoopPathLaunch`). A start station that stands on a tilted or stretched orbit is no hop
 (`TurnsUnevenly`).

@@ -115,6 +115,24 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches, on one launch in 60 to 250 each: a wait of half a lap past some whole ones flown on a circle, as no other orbit
+        // near the station's takes that long, and a ship that comes up to the station where it is over 50 km ahead or behind at
+        // the undock (jumps of 50 to 90 km).
+        [Theory]
+        [InlineData("pad", 0.012, 24)]
+        [InlineData("pad", 0.015, 90)]
+        [InlineData("home", 0.015, 30)]
+        public void OnAMoreStretchedOrbit_NoLaunchJumps(string from, double ecc, int launches)
+        {
+            Stop first = Stop.Station("A", "Kerbin", 150e3, ecc: ecc), high = Stop.Station("B", "Kerbin", 300e3), mun = Stop.Station("M", "Mun", 50e3);
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT,
+                from == "pad" ? new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), first, high, mun } : new[] { mun, first, high });
+            made.Name = from;
+            AuditResult audit = RuleAudit.Run(ForgedFlights.Play(world, made, false), launches);
+            output.WriteLine(audit.Table());
+            Assert.True(audit.WorstJump < 1000.0 && audit.Worst(LoopEventKind.Dock) < 5.0, "jump " + audit.WorstJump.ToString("F0", IC));
+        }
+
         // The first station, met from a tilted moon, goes round in a tilted plane: the path does not turn with that, and the second one
         // hardly ever stands to it as recorded. The flight is timed without the second.
         // catches: a flight that misses the edge of the moon and the first station too, as it did when nothing timed it.

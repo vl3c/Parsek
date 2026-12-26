@@ -22,9 +22,6 @@ namespace Parsek
             internal IBodyInfo Bodies;
         }
 
-        // The gap still changes a little until the ship is back on its own path.
-        private const double LeaveGapShare = 0.9;
-
         // A route is not timed to stations that no window within so long finds together, about 20 Kerbin years.
         private const double LongestSearchSeconds = 20.0 * 9203545.0;
 
@@ -87,7 +84,7 @@ namespace Parsek
                     continue;
                 stop.LeaveUT = trip.Stops[at].UndockUT;
                 stop.BiasSeconds = found.Docks[i].Match.BiasSeconds;
-                stop.LeaveGapMeters = LeaveGapShare * StationLeaveBlend.MaxGapMeters;
+                stop.LeaveGapMeters = StationLeaveBlend.MaxGapAtLeaveMeters;
                 found.Stops[i] = stop;
             }
             return found.Docks.Count > 0 ? found : null;
