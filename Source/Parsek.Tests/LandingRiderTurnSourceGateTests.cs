@@ -107,7 +107,8 @@ namespace Parsek.Tests
                 }),
                 ("bool TryResolveOrbitWorldPosition(", 1, new[]
                 {
-                    "worldPos = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT) .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
+                    "GhostPlaybackLogic.TailPlanetTurn turn = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT);",
+                    "worldPos = turn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
                 }),
                 // The continuity offset measures against the conic turned the way it is drawn.
                 ("private bool TryResolvePredictedOrbitTailContinuityOffset(", 1, new[]

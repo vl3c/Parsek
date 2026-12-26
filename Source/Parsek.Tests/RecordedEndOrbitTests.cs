@@ -192,6 +192,30 @@ namespace Parsek.Tests
             Assert.Equal(RecordedEndOrbit.SourceFrames, source);
         }
 
+        // catches: a stage kept for days on its orbit from before a probe pushed off it (0.12 m/s, 36 km off).
+        [Theory]
+        [InlineData(0.12, RecordedEndOrbit.SourceFrames)]
+        [InlineData(-0.12, RecordedEndOrbit.SourceFrames)]
+        [InlineData(0.001, RecordedEndOrbit.SourceLastSegment)]
+        public void APushAfterTheLastSegment_TakesTheConicOfTheLastFrames(double fasterBy, string expected)
+        {
+            Recording rec = FlybyPiece(segmentEnd: 3402000.0);
+            AddEndFrames(rec);
+            Assert.True(RecordedEndOrbit.TryBuild(rec, out OrbitSegment flown, out _, out _, MunOnly));
+            double mu = MunOnly("Mun").Value.Rotation.GravParameter;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(flown, mu,
+                out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(End, out Vector3d position, out Vector3d velocity);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(position,
+                velocity * (1.0 + fasterBy / velocity.magnitude), mu, End, out orbit));
+            rec.OrbitSegments[0] = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, "Mun", 3401000.0, 3402000.0);
+
+            Assert.True(RecordedEndOrbit.TryBuild(rec, out OrbitSegment built, out _, out string source, MunOnly));
+            Assert.Equal(expected, source);
+            if (expected == RecordedEndOrbit.SourceFrames)
+                Assert.Equal(flown.semiMajorAxis, built.semiMajorAxis, 3);
+        }
+
         [Fact]
         public void WithoutUsableFrames_TheLastSegmentCountsUnlessTheOrbitChangedAfterIt()
         {

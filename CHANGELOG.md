@@ -38,6 +38,10 @@ Not released yet.
   you watch no longer offers Set As Target, which did not last. (REWATCH-REAL-VESSEL-TARGETABLE)
 - **The Trajectories mod is off while you watch or rewatch** and comes back afterwards as you had
   it. (TRAJECTORIES-OFF-IN-WATCH)
+- **In a rewatch, `]` and `[` also reach a probe that coasts between two recordings,** no longer
+  ending on the ship you came from. (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
+- **A rewatch moves on at once when the next ship stands beside the one you watch,** such as from a
+  lander to its rover, with no countdown. (REWATCH-COUNTDOWN-BESIDE-THE-NEXT-SHIP)
 - **A rewatch no longer beeps at every EVA** or shows messages about science, contracts and world
   firsts, or from BetterTimeWarp, nor a grey marker in mid-view. (REWATCH-SCIENCE-NOTICES)
 - **A rewatch no longer stutters at rewards and old contract deadlines,** or freezes near the ground
@@ -72,20 +76,26 @@ Not released yet.
 - **Flaps, airbrakes and double solar panels open the right way on replays,** and a part you limited
   in the VAB opens only that far. (SECOND-DEPLOYABLE-NOT-RECORDED)
 - **Kerbals, landed ships and dropped stages rest on the ground in replays,** on slopes and at the
-  Space Center too, and so do placed science parts that turn real. (REWATCH-EVA-GHOST-HOVER)
+  Space Center too, and ships and placed science that turn real. (REWATCH-EVA-GHOST-HOVER)
 - **A lander stage left behind when its cabin undocks no longer explodes in the replay;** it stays
   where it landed and comes back after a rewind. (REMNANT-AFTER-UNDOCK-SEALED-DESTROYED)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half a
   second late. (PROBE-FIRST-HALF-SECOND-MISSING)
+- **A replayed stage stays beside the probe it let go,** far from the Sun and over a pause of days
+  too, no longer about 300 m off. (PROBE-JUMPS-300M-FROM-ITS-STAGE)
 - **A distant replayed ship drops its stages when they separate,** a big one no longer vanishes at a
   staging, and none shows as a plain sphere after an undock. (FAR-GHOST-KEEPS-DROPPED-STAGES)
 - **Two ships flying close together replay cleanly:** no jumping about after they enter the air, and
   each piece of a double breakup shows once. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
 - **One broken recording no longer stops the other replays,** and flights with parts or suits you
   have since removed cause no stutter or missing ship. (GHOST-KERBAL-OF-A-REMOVED-EXPANSION)
+- **Pieces of a ship that breaks up in an atmosphere burn on replays,** and so does any probe or
+  stage without an engine. (REWATCH-BREAKUP-PIECES-DO-NOT-BURN)
 
 ### Other mods
 
+- **With KerbalFX BlastFX, a separator it removes no longer explodes in the replay,** it vanishes as
+  it did in flight. (REMOVED-SEPARATOR-EXPLODES-IN-REPLAY)
 - **With IndicatorLights, a replayed ship's lamps show their part's real colour,** or are off, no
   longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **Kerbal Engineer's "Switch to Target" button works like a switch on the map:** it keeps your
@@ -139,8 +149,8 @@ Not released yet.
   on the map too, and every few hours between stations round one planet. (LOOPS-FOLLOW-STATIONS)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a replay of the station where it was. (LOOPED-DOCK-LIVE-STATION)
-- **A looped ship stays on the port while docked and in view after it undocks from your station,**
-  and no longer jumps away before or after. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
+- **A looped ship stays in view as it docks at your station, on the port and as it leaves,** and no
+  longer jumps away before or after. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that calls at several stations docks with each of them,** in orbit or on the
   ground; a few long tours still miss one. (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
@@ -277,8 +287,8 @@ Not released yet.
   each EVA or placed part is one row. (PROFILE-RESULT-COLUMN)
 - **The Mission Profile reads flights better:** hand-flown orbits, long RCS burns, rover drives,
   kerbals who board a ship, and `-` for a burn not measured. (MEASURED-COAST-HOLDS-A-FIRING)
-- **The Mission Profile keeps each moon's fly-by in its own group** and shows a break-up as one row.
-  (PROFILE-FLYBY-GROUPS-AND-BREAKUP)
+- **The Mission Profile keeps each moon's fly-by in its own group,** shows a break-up as one row and
+  leaves out a lander's low hops. (PROFILE-FLYBY-GROUPS-AND-BREAKUP)
 - **Long missions count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the Mission
   Profile and the rewatch box. (MISSION-CLOCK-YEARS-DAYS)
 - **A ship flown on from a saved mission shows its whole flight in Missions again,** and a probe you
@@ -304,8 +314,10 @@ Not released yet.
   (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
 - **A Re-Fly or rewind waits when another program is using your save,** and one that cannot start
   says so and puts your career right. (REWIND-FAILURE-LEFTOVERS)
-- **Seal works on a ship that landed safely,** and Stash there brings Fly and Seal instead of a row
-  with no buttons. (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
+- **A separated ship that ended safely shows Fly instead of Stash,** which warns that a merge
+  replaces its good ending; the STASH folder is now Unfinished Flights. (STASH-BUTTON-BECOMES-FLY)
+- **Seal works on a ship that landed safely:** Fly and Seal leave its row for good.
+  (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
 - **Esc on a Re-Fly, Seal or leave question no longer locks the controls** or hides map icons, and
   Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Leaving a flight or switching ships right as a stage separates keeps that stage's recording**

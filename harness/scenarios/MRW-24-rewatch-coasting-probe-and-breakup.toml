@@ -1,0 +1,130 @@
+schema = 1
+id = "MRW-24-rewatch-coasting-probe-and-breakup"
+# =====================================================================================
+# MISSION REWATCH: ] GOES TO A PROBE THAT COASTS BETWEEN TWO OF ITS RECORDINGS, AND THE PIECES OF A
+# PROBE THAT BREAKS UP IN AN ATMOSPHERE BURN.
+#
+# AUTHORED 2026-12-26 (todos REWATCH-SWITCH-TO-COASTING-PROBE-FAILS and
+# REWATCH-BREAKUP-PIECES-DO-NOT-BURN; both found in the log of the owner's rewatch of his Jool moons
+# mission on 2026-12-26, KSP.log in logs/flights/steam-2026-12-26_1850-jool-rewatch-done on his PC).
+#
+# HOST: the operator-local fixture `jool-probes` (GITIGNORED, the owner's Steam career, staged with
+# harness/tools/stage_local_fixture.py --no-quicksaves; the save must hold the Jool mission), tree
+# f8330bdcd268428eb6faedf7f71b117d, on steam-mirror (his mods, Firefly among them).
+#
+# PART 1, ut 150422012 to 150422045. The jump arrives on the ship just before its Poll probe comes
+# off. "Laythe 1 - Fly-By Probe" (ddaf1a63) came off the ship earlier and ended at 150421998.5; its
+# next recording starts at 150425106, so it coasts. ] steps from the ship to the Poll probe and then
+# to the Laythe probe. In the owner's rewatch that second step failed: the ghost was retired beside
+# its former carrier, the watch was lost and the probe was never offered again.
+#
+# PART 2, ut 223112652 to 223112664. "Poll 1 - Fly-By Probe" breaks up in Jool's air at 7.5 to 9.5
+# km/s: 1f78f54f until 223112654.96, e5c6c9ac until 656.20, 34dbbcc7 until 657.60, then the debris
+# 7a4ef328. The first has an engine; the other three have no heat-animated part, and in the owner's
+# rewatch none of them got its reentry effects.
+#
+# WHAT IT READS:
+#   1. The second ] loads the Laythe probe at its end, enters its watch, and the watch is still on it
+#      ten seconds later while it coasts.
+#   2. The reentry effects are built and lit for the pieces and for the debris, and no build is skipped.
+#   3. op=stop restores the folder.
+#
+# TIMING: 72.7 million seconds between the parts, in three jumps (the verb's own limit; the shape and
+# the budgets of a private flight of 2026-12-26 on this mission). Fast-lane checklist: one host, about
+# 45 s at 1x, retry none, tier operator (local fixture, steam-mirror: only while the owner is not
+# playing).
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch on the owner's Jool mission (operator-local fixture jool-probes, steam-mirror): ] steps from the ship to a probe and then to another probe that coasts between two of its recordings, and the watch stays on it; later a probe breaks up in Jool's air and each piece, none with a heat-animated part, burns; op=stop restores the folder."
+instanceProfile = "steam-mirror"
+tags = ["MRW-24", "rewatch", "far-watch", "watch-mode", "jool", "reentry-fx", "career",
+        "warp-rails", "operator-local-fixture", "steam-mods"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/jool-probes"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget: LoadGame 540 + Rewatch start 420 + four jumps 2040 + the 1x stretches 660 + the probes 120
+# + Rewatch stop 420 = 4200; runtime 5400 adds the inert steps.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 540 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "start", tree = "f8330bdcd268428eb6faedf7f71b117d" }, label = "rw", expect = "OK", budget = 420 },
+
+  # ---- 1. ] from the ship to the Poll probe, then to the coasting Laythe probe ----
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:53013073f1574a22a9d478233dd1e081:Separation:150422017.66" }, label = "j1", expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",   args = { ut = "150422030", maxRate = "1" },                     label = "w1",  expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "nextkey" },                     label = "k1",  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "150422034", maxRate = "1" },                     label = "w2",  expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "mrw24-second-key" },                                  expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "nextkey" },                     label = "k2",  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "150422044", maxRate = "1" },                     label = "w3",  expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw24-coasting-probe" },                        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "mrw24-ten-seconds-on" },                              expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "status" },                                       label = "s1",  expect = "OK" },
+
+  # ---- 2. the break-up over Jool ----
+  { cmd = "Rewatch",    args = { op = "jump", ut = "177000000" },                       label = "j2",  expect = "OK", budget = 540 },
+  { cmd = "Rewatch",    args = { op = "jump", ut = "203000000" },                       label = "j3",  expect = "OK", budget = 540 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:34dbbcc7de3046bb83bc9731078efcb4:StageSeparation:223112657.60" }, label = "j4", expect = "OK", budget = 540 },
+  # The watch is on the piece e5c6c9ac from 655.5 to 656.2; its flames are built in its first frames.
+  { cmd = "MissionMark", args = { label = "mrw24-breakup" },                                     expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "223112656.1", maxRate = "1" },                   label = "w4",  expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw24-piece" },                                 expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "223112664", maxRate = "1" },                     label = "w5",  expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "status" },                                       label = "s2",  expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                         label = "out", expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[Rewatch\\] Jump arrived row=event:53013073f1574a22a9d478233dd1e081:Separation:150422017\\.66 ",
+  "Ghost coasts past its end for the later recording: #[0-9]+ \"[^\"]*\" id=ddaf1a6374504ad1a71cd86df1e49a82 ",
+  # 1. The second key: the coasting probe is loaded at its end and its watch starts, before the next mark.
+  # A WarpToUT at 1x can stop up to 0.2 s short of its target, so ut 034 may read 033.8.
+  "MISSIONMARK label=mrw24-second-key (?:(?!MISSIONMARK label=)[\\s\\S])*Watch loads a ghost that flies on past its end: #[0-9]+ \"[^\"]*\" id=ddaf1a6374504ad1a71cd86df1e49a82 ut=15042203[3-6]\\.[0-9] loadedAt=150421998\\.5(?:(?!MISSIONMARK label=)[\\s\\S])*Watch focus \\(enter\\): watch=active rec=#[0-9]+ id=ddaf1a6374504ad1a71cd86df1e49a82 ",
+  "MISSIONMARK label=mrw24-ten-seconds-on (?:(?!MISSIONMARK label=)[\\s\\S])*\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=ddaf1a6374504ad1a71cd86df1e49a82 [^\\n]*watching=true",
+  # 2. The pieces burn: at least two of the ship's three, and the debris.
+  "\\[Rewatch\\] Jump arrived row=event:34dbbcc7de3046bb83bc9731078efcb4:StageSeparation:223112657\\.60 ",
+  "MISSIONMARK label=mrw24-breakup [\\s\\S]*Lazy reentry build fired for ghost #([0-9]+) \"Poll 1 - Fly-By Probe\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\1 \"[\\s\\S]*Lazy reentry build fired for ghost #(?!\\1 )([0-9]+) \"Poll 1 - Fly-By Probe\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\2 \"",
+  "MISSIONMARK label=mrw24-breakup [\\s\\S]*Lazy reentry build fired for ghost #([0-9]+) \"Poll 1 - Fly-By Probe Debris\"[^\\n]*body=Jool [\\s\\S]*ReentryFx: Activated for ghost #\\1 \"",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "recorded-relative-retired: [^\\n]*recordingId=ddaf1a6374504ad1a71cd86df1e49a82 [^\\n]*callsite=GhostPlaybackEngine\\.EnsureGhostVisualsLoadedForWatch",
+  "watch end: the switch to #[0-9]+ did not start",
+  "Lazy reentry build skipped for #",
+  "\\[Rewatch\\] Jump cancelled reason=",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+]
+
+[runtime]
+budgetSeconds = 5400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
