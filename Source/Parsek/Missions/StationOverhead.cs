@@ -303,6 +303,9 @@ namespace Parsek
         // Further off than this share of a lap it is the pass of another step.
         private const double MostOffAnEvenStep = 0.25;
 
+        /// <summary>How early or late the station may be.</summary>
+        internal double ToleranceSeconds => toleranceSeconds;
+
         // Early or late by no more than the station may be.
         internal bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
 
@@ -326,6 +329,18 @@ namespace Parsek
                 offsetSeconds -= leftover * CatchUp;
             }
             return false;
+        }
+
+        /// <summary>Everything the passes are worked out from, for a cache key.</summary>
+        internal void AddKeyTo(List<double> key)
+        {
+            orbit.GetStateAtUT(meetingUT, out Vector3d p, out Vector3d v);
+            key.AddRange(new[]
+            {
+                p.x, p.y, p.z, v.x, v.y, v.z, orbit.Period, meetingUT, meeting.x, meeting.y, meeting.z, meetingVelocity.x, meetingVelocity.y,
+                meetingVelocity.z, turnRate, recordedAheadSeconds, toleranceSeconds, lateLimitSeconds, BiasSeconds, PeriodSeconds, LeavesAtUT,
+                MissLimitMeters, TurnsIntoOrbit ? 1.0 : 0.0, MetWheneverItPasses ? 1.0 : 0.0,
+            });
         }
 
         public LoopPathTurn PathTurn => LoopPathTurn.WithGround;

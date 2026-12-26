@@ -211,10 +211,15 @@ namespace Parsek
 
         internal static void Write(string path, ConfigNode node)
         {
-            if (node == null)
-                throw new ArgumentNullException(nameof(node));
+            WritePayload(path, SerializeWrappedPayload(node));
+        }
 
-            byte[] payload = SerializeWrappedPayload(node);
+        /// <summary>Writes a payload <see cref="SerializeWrappedPayload"/> built. The file's bytes
+        /// depend on the payload alone.</summary>
+        internal static void WritePayload(string path, byte[] payload)
+        {
+            if (payload == null)
+                throw new ArgumentNullException(nameof(payload));
             if (payload.Length > MaxPayloadBytesLimit)
                 throw new InvalidOperationException($"Snapshot sidecar payload too large ({payload.Length} bytes)");
 
@@ -386,12 +391,13 @@ namespace Parsek
             return "unsupported snapshot sidecar";
         }
 
-        private static byte[] SerializeWrappedPayload(ConfigNode node)
+        /// <summary>The snapshot's text inside its wrapper node, as UTF-8.</summary>
+        internal static byte[] SerializeWrappedPayload(ConfigNode node)
         {
-            var wrapper = new ConfigNode(WrapperNodeName);
+            if (node == null)
+                throw new ArgumentNullException(nameof(node));
             string nodeName = string.IsNullOrEmpty(node.name) ? FallbackNodeName : node.name;
-            wrapper.AddNode(nodeName, node.CreateCopy());
-            return Encoding.UTF8.GetBytes(wrapper.ToString());
+            return Encoding.UTF8.GetBytes(ConfigNodeText.WriteWrapped(WrapperNodeName, nodeName, node));
         }
 
         private static ConfigNode DeserializeWrappedPayload(byte[] payload, out string nodeName)

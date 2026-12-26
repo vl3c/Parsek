@@ -101,9 +101,20 @@ namespace Parsek
         /// <paramref name="holdUT"/>. Pure.</summary>
         internal LaunchSideTurn FromTheWait(double holdUT)
         {
-            LeavesTheGroundAtUT = holdUT;
+            LeavesTheGroundAtUT = BeginsAtUT = holdUT;
             return this;
         }
+
+        /// <summary>The same for a flight that waits landed, and goes on from the ground: what follows
+        /// <paramref name="holdUT"/> stands on it. Pure.</summary>
+        internal LaunchSideTurn FromTheLiftoff(double holdUT)
+        {
+            BeginsAtUT = holdUT;
+            return this;
+        }
+
+        /// <summary>The recorded instant a launch-side turn begins, on a flight with another leg before it.</summary>
+        internal double BeginsAtUT { get; private set; } = double.NegativeInfinity;
 
         /// <summary>The same for an arrival timed to a station round <paramref name="target"/>: about the pole, or
         /// about the normal of the station's tilted orbit (<paramref name="axis"/>). Pure.</summary>
@@ -326,10 +337,10 @@ namespace Parsek
         /// <summary>The turns of this clock without its shift, for a ship on its station approach (which has a shift of
         /// its own); null when nothing is turned.</summary>
         internal LaunchCutClock TurnsAlone
-            => Turn == null && ArrivalTurn == null && pieceTurns == null ? null
+            => Turn == null && FirstLegTurn == null && ArrivalTurn == null && pieceTurns == null ? null
                 : turnsAlone ?? (turnsAlone = new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity)
                 {
-                    InertialConicBody = InertialConicBody, Turn = Turn, ArrivalTurn = ArrivalTurn,
+                    InertialConicBody = InertialConicBody, Turn = Turn, FirstLegTurn = FirstLegTurn, ArrivalTurn = ArrivalTurn,
                     pieceTurns = pieceTurns, ShiftsNothing = true,
                 });
 
@@ -338,7 +349,7 @@ namespace Parsek
         internal LaunchCutClock ForIndex(int index)
             => ArrivalCut == null || ArrivalCut.Covers(index) ? this
                 : withoutArrivalCut ?? (withoutArrivalCut = new LaunchCutClock(cutEnds, cutLengths, EndUT)
-                    { InertialConicBody = InertialConicBody, Turn = Turn, ArrivalTurn = ArrivalTurn });
+                    { InertialConicBody = InertialConicBody, Turn = Turn, FirstLegTurn = FirstLegTurn, ArrivalTurn = ArrivalTurn });
 
         /// <summary>Set on the clock of a wait round a launch moon: that moon, whose recorded orbits are
         /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBodies</c>). The moon
@@ -348,6 +359,10 @@ namespace Parsek
 
         /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>
         internal LaunchSideTurn Turn { get; set; }
+
+        /// <summary>The turn of what was flown before a wait on the way (<c>Reaim.ClimbToStation.Carried</c>), up to its
+        /// end; null on every other unit.</summary>
+        internal LaunchSideTurn FirstLegTurn { get; set; }
 
         /// <summary>The turn the window's orbits round its target took, null on every window but a turned one
         /// that ends in orbit there or at a moon of it.</summary>
@@ -367,7 +382,8 @@ namespace Parsek
         internal LaunchSideTurn TurnAt(double recordedUT)
             => pieceTurns != null
                 ? PieceTurnAt(recordedUT)
-                : Turn != null && recordedUT < Turn.EndUT && !(recordedUT < Turn.LeavesTheGroundAtUT) ? Turn
+                : Turn != null && recordedUT < Turn.EndUT && recordedUT >= Turn.BeginsAtUT ? Turn
+                : FirstLegTurn != null && recordedUT < FirstLegTurn.EndUT ? FirstLegTurn
                 : ArrivalTurn != null && recordedUT >= ArrivalTurn.StartUT ? ArrivalTurn.At(recordedUT) : null;
 
         private LaunchSideTurn PieceTurnAt(double recordedUT)
@@ -386,6 +402,7 @@ namespace Parsek
             {
                 InertialConicBody = clock?.InertialConicBody,
                 Turn = clock?.Turn,
+                FirstLegTurn = clock?.FirstLegTurn,
                 ArrivalTurn = arrivalTurn,
                 ArrivalCut = clock?.ArrivalCut,
             };

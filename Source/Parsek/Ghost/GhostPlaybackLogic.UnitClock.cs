@@ -81,6 +81,21 @@ namespace Parsek
             return DecideMemberRender(frame, memberStartUT, memberEndUT);
         }
 
+        /// <summary>
+        /// Turns the answer of <see cref="DecideUnitMemberRenderAt"/> for a member between two recordings of its flight
+        /// (<see cref="LoopUnit.IsHeldAtSeam"/>): it is drawn at its last sample. For the scenes seen from afar, where the ship
+        /// moves less than a pixel in that time; the flight engine carries it on by its motion (<see cref="SeamCarry"/>). Pure.
+        /// </summary>
+        internal static void HoldAtSeam(
+            in LoopUnit unit, int memberIndex, ref UnitMemberRenderDecision decision, ref double spanLoopUT)
+        {
+            if ((decision != UnitMemberRenderDecision.HiddenOutsideWindow && decision != UnitMemberRenderDecision.Render)
+                || !unit.IsHeldAtSeam(memberIndex, spanLoopUT, out double heldUT))
+                return;
+            decision = UnitMemberRenderDecision.Render;
+            spanLoopUT = heldUT;
+        }
+
         /// <summary>The same for the next launch, when it has left early while this one still flies
         /// (<see cref="DecideMemberSecondaryRender"/>). Only a unit with a launch hold has one. Pure.</summary>
         internal static BoundaryOverlapSecondaryDecision DecideUnitSecondaryRenderAt(

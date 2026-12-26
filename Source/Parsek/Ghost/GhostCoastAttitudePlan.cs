@@ -277,7 +277,7 @@ namespace Parsek
                 plan.segments.AddRange(traj.OrbitSegments);
 
             plan.stretches.Sort((a, b) => a.FirstUT.CompareTo(b.FirstUT));
-            plan.segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            plan.segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             if (window != null)
                 plan.JoinOffPathStretches();
             return plan;

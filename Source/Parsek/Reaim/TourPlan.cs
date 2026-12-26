@@ -489,7 +489,7 @@ namespace Parsek.Reaim
                 if (!s.isPredicted && !string.IsNullOrEmpty(s.bodyName) && (s.endUT > s.startUT || parted && s.endUT == s.startUT && s.startUT == spanStartUT))
                     segments.Add(s);
             }
-            segments.Sort((a, b) => a.startUT != b.startUT ? a.startUT.CompareTo(b.startUT) : a.endUT.CompareTo(b.endUT));
+            segments.SortCounted((a, b) => a.startUT != b.startUT ? a.startUT.CompareTo(b.startUT) : a.endUT.CompareTo(b.endUT));
             if (segments.Count == 0)
                 return Refuse(ReasonNoOrbits, out reason);
 

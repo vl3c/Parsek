@@ -524,7 +524,7 @@ namespace Parsek.Tests
                 var events = new List<SegmentEvent> { evt };
                 var node = new ConfigNode("ROOT");
 
-                TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+                TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
                 var deserialized = new List<SegmentEvent>();
                 TrajectoryTextSidecarCodec.DeserializeSegmentEvents(node, deserialized);
