@@ -100,6 +100,9 @@ namespace Parsek.Tests
             "LSD-17-route-orbital-f9-and-cold-load.toml", "IR-5-mun-route-dispatch-delivery.toml", "IR-3-route-refly-discard-merge.toml", "IR-14-route-on-off-back-to-save.toml",
         };
 
+        // A log's lines, each with its end. A pattern that looks for the line round a word tries again at every letter of it: seconds.
+        private static IEnumerable<string> Lines(string log) => log.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l + "\n");
+
         private static string AnyNames(string s) => Regex.Replace(Regex.Replace(Regex.Replace(s, "[0-9a-f]{32}", "TREE"),
             @"label=[a-z0-9-]+", "label=L"), @"name='[^']*'", "name=N");
 
@@ -336,6 +339,8 @@ namespace Parsek.Tests
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", true)]
         [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", false)]
         [InlineData("FFL-65-forged-kerbin-station-then-mun-station-route.toml", true)]
+        [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", false)]
+        [InlineData("FFL-132-duna-station-ike-station-kerbin-station-route.toml", true)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", false)]
         [InlineData("FFL-61-mun-stations-tug-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
@@ -378,15 +383,15 @@ namespace Parsek.Tests
                 // Written over and over; the plan of a flight with several ships by the route's clock and by the scene.
                 string many = new[] { "GhostNearVessel", "GhostCensus", "BLOCKED kind=WaitingForPartner", " flies ships=" }
                     .Concat(all.Contains(" flies ships=") ? new[] { "MissionLoopUnit: mission=", "ground launch " } : new string[0]).FirstOrDefault(p.Contains);
-                string rest = many != null ? Regex.Replace(all, "[^\n]*" + many + "[^\n]*\n", "") : all.Remove(from, to - from);
+                string rest = many != null ? string.Concat(Lines(all).Where(l => !l.Contains(many))) : all.Remove(from, to - from);
                 if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }
             missing.AddRange(forbidden.Where(p => Regex.IsMatch(all, p)).Select(p => "a good run writes " + p));
             // Every delivery on the timeline that holds, made twice, must red the lane.
             int back = !steps.Any(s => s.Cmd.StartsWith("InvokeRewind", StringComparison.Ordinal)) ? 0 : all.LastIndexOf("name='" + RouteStore.CommittedRoutes[0].Name + "' status=Active completed=1 skipped=0", StringComparison.Ordinal);
             Assert.True(back >= 0);
-            foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* (?:FIRED full cycle|last dock reached) [^\n]*\n"))
-                if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
+            foreach (string fired in Lines(all.Substring(back)).Where(l => l.Contains(" FIRED full cycle ") || l.Contains(" last dock reached ")))
+                if (!forbidden.Any(p => Regex.IsMatch(all + fired, p))) missing.Add("a second one passes: " + fired);
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + stops + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
                 "MISSIONMARK|FIRED|last dock reached|dispatch fired|listhandles|expect res|ladder base|go-back|rewind|Delivery write|LaunchCheck|LoopRoute[(]multi|Loop units live| tour=|launch worked out|\\[StationApproach\\]|station approach plan|not timed past"))));
         }

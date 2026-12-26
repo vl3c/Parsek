@@ -42,7 +42,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             var deserialized = new List<SegmentEvent>();
             TrajectoryTextSidecarCodec.DeserializeSegmentEvents(node, deserialized);
@@ -71,7 +71,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             // Verify no details key was written
             var seNodes = node.GetNodes("SEGMENT_EVENT");
@@ -96,7 +96,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             // Empty string treated same as null — no details key
             var seNodes = node.GetNodes("SEGMENT_EVENT");
@@ -120,7 +120,7 @@ namespace Parsek.Tests
             }
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             var deserialized = new List<SegmentEvent>();
             TrajectoryTextSidecarCodec.DeserializeSegmentEvents(node, deserialized);
@@ -144,7 +144,7 @@ namespace Parsek.Tests
             var events = new List<SegmentEvent>();
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             var seNodes = node.GetNodes("SEGMENT_EVENT");
             Assert.Empty(seNodes);
@@ -291,7 +291,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             var deserialized = new List<SegmentEvent>();
             TrajectoryTextSidecarCodec.DeserializeSegmentEvents(node, deserialized);
@@ -318,7 +318,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             var deserialized = new List<SegmentEvent>();
             TrajectoryTextSidecarCodec.DeserializeSegmentEvents(node, deserialized);
@@ -339,7 +339,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, events);
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), events);
 
             var deserialized = new List<SegmentEvent>();
             TrajectoryTextSidecarCodec.DeserializeSegmentEvents(node, deserialized);

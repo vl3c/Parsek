@@ -275,7 +275,7 @@ namespace Parsek.Display
             //     contiguous same-body samples MERGE into one leg, so the head-UT
             //     draw gate shows a whole non-orbital span (the full burn arc)
             //     instead of a single fragmented section.
-            pts.Sort((a, b) => a.ut.CompareTo(b.ut));
+            pts.SortCounted((a, b) => a.ut.CompareTo(b.ut));
 
             // Playtest-12 straight-chord fix: fill frameless below-surface-conic gaps with the
             // recorded conic's own shape so the landing descent renders curved instead of a long
@@ -289,7 +289,7 @@ namespace Parsek.Display
             int tailFilled = FillPredictedTailFromConics(
                 pts, rec, surface, gapSampler, out int tailSegments);
             if (gapFilled > 0 || tailFilled > 0)
-                pts.Sort((a, b) => a.ut.CompareTo(b.ut));
+                pts.SortCounted((a, b) => a.ut.CompareTo(b.ut));
 
             var run = new List<TrajectoryPoint>();
             string runBody = null;

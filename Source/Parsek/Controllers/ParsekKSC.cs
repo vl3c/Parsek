@@ -821,10 +821,11 @@ namespace Parsek
                         5.0);
                     return;
                 }
-                bool inRange = currentUT >= rec.StartUT && currentUT <= rec.EndUT;
+                double targetUT = SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT) ? heldUT : currentUT;
+                bool inRange = targetUT >= rec.StartUT && targetUT <= rec.EndUT;
                 // A ghost on the real clock carries no loop cycle, as in flight: when its mission's
                 // loop goes live, the handover tells it from cycle 0 (HandOverFirstRunKsc).
-                UpdateSingleGhostKsc(i, rec, currentUT, currentUT,
+                UpdateSingleGhostKsc(i, rec, currentUT, targetUT,
                     GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,
                     warpRate, suppressGhosts, suppressVisualFx);
             }
@@ -1401,6 +1402,8 @@ namespace Parsek
             var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
                 unit, currentUT, memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
                 out bool isInInterCycleTail);
+
+            GhostPlaybackLogic.HoldAtSeam(unit, i, ref decision, ref spanLoopUT);
 
             // Cycle-wrap / camera-handoff diagnostics: the first member to run this frame observes
             // the unit-wide transition and logs it once (rate-limited per unit owner).

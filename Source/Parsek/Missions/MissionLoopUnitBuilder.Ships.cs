@@ -309,7 +309,7 @@ namespace Parsek
                         return "another cadence " + built.CadenceSeconds.ToString("F0", CultureInfo.InvariantCulture);
                     if (members.Length != recorded.MemberIndices.Length)
                         return "other members " + members.Length.ToString(CultureInfo.InvariantCulture);
-                    double off = Math.Round((built.PhaseAnchorUT - recorded.PhaseAnchorUT) / window) - firstWindow;
+                    double off = Math.Round((WindowStartUT(built) - WindowStartUT(recorded)) / window) - firstWindow;
                     if (off != 0.0)
                     {
                         notBeforeUT -= off * window;
@@ -347,6 +347,11 @@ namespace Parsek
                 StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
             return refused;
         }
+
+        // What the windows of a ship are counted by: its first launch, or, where it may leave more than a window before the one
+        // it waits docked for, its first departure.
+        private static double WindowStartUT(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.MoonLaunch?.Climb?.Moon != null ? unit.ReaimSchedule.Value.FirstDepartureUT : unit.PhaseAnchorUT;
 
         private static Dictionary<string, int> CountingRows(
             Dictionary<string, int> indexById, IReadOnlyList<Recording> rows, IReadOnlyList<RecordingSupersedeRelation> supersedes)

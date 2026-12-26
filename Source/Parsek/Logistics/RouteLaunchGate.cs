@@ -25,19 +25,19 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Tells <paramref name="mission"/> which launches of <paramref name="route"/> stayed home, each by its
-        /// UT, for a flight with several ships under way: every ship is drawn or not for its own launch
+        /// <see cref="LaunchTimings.WindowUT"/>, for a flight with several ships under way: every ship is drawn or not for its own launch
         /// (<see cref="Mission.StayedHome"/>).
         /// </summary>
         internal static void HoldsBack(Route route, Mission mission, double ut)
         {
             mission.HeldLaunchUTs = null;
             mission.HeldFromUT = route != null && route.NextLaunchHeld && ut >= route.NextLaunchUT
-                ? route.NextLaunchUT : double.NaN;
+                ? route.NextLaunchUT + route.NextLaunchWaitSeconds : double.NaN;
             if (route?.HeldLaunches == null || route.HeldLaunches.Count == 0)
                 return;
             mission.HeldLaunchUTs = new List<double>(route.HeldLaunches.Count);
             foreach (HeldLaunch held in route.HeldLaunches)
-                mission.HeldLaunchUTs.Add(held.LaunchUT);
+                mission.HeldLaunchUTs.Add(held.WindowUT);
         }
     }
 }

@@ -33,10 +33,14 @@ namespace Parsek
             }
         }
 
-        private sealed class OnChangeState
+        /// <summary>One on-change identity's last printed state and its repeats since. A per-frame
+        /// caller may hold it between frames (<see cref="FindOnChangeState"/>).</summary>
+        internal sealed class OnChangeState
         {
-            public string LastKey;
-            public int SuppressedCount;
+            internal string LastKey;
+            internal int SuppressedCount;
+            // The table no longer holds it: a holder has to ask by identity again.
+            internal bool Forgotten;
         }
 
         // ThreadStatic so each xUnit thread gets its own rate-limit state.
@@ -193,6 +197,8 @@ namespace Parsek
         internal static void ResetRateLimits()
         {
             rateLimitStateByKey.Clear();
+            foreach (OnChangeState state in onChangeStateByIdentity.Values)
+                state.Forgotten = true;
             onChangeStateByIdentity.Clear();
         }
 
@@ -722,6 +728,33 @@ namespace Parsek
             VerboseOnChangeCore(subsystem, new StateKey(compositeIdentity), stateKey, messageState, messageFactory);
         }
 
+        /// <summary>
+        /// The state of an identity composed by <see cref="ComposeKey"/>, or null when nothing was
+        /// printed under it. For a caller that repeats the same state for many identities every
+        /// frame: it holds this and counts the repeat with <see cref="CountOnChangeRepeat"/>, which
+        /// hashes no text.
+        /// </summary>
+        internal static OnChangeState FindOnChangeState(string compositeIdentity)
+        {
+            return !string.IsNullOrEmpty(compositeIdentity)
+                && onChangeStateByIdentity.TryGetValue(new StateKey(compositeIdentity), out OnChangeState state)
+                ? state : null;
+        }
+
+        /// <summary>
+        /// What <see cref="VerboseOnChangeComposed"/> does for a state it printed last: counts one
+        /// more repeat and prints nothing. False, with nothing done, when <paramref name="held"/> is
+        /// not that state any more; the caller then makes the full call. The caller has checked
+        /// that Verbose lines are being written.
+        /// </summary>
+        internal static bool CountOnChangeRepeat(OnChangeState held, string stateKey)
+        {
+            if (held == null || held.Forgotten || held.LastKey != stateKey)
+                return false;
+            held.SuppressedCount++;
+            return true;
+        }
+
         private static void VerboseOnChangeCore<TState>(
             string subsystem,
             StateKey identity,
@@ -788,7 +821,11 @@ namespace Parsek
             if (keysToRemove == null)
                 return 0;
             for (int i = 0; i < keysToRemove.Count; i++)
+            {
+                if (table[keysToRemove[i]] is OnChangeState state)
+                    state.Forgotten = true;
                 table.Remove(keysToRemove[i]);
+            }
             return keysToRemove.Count;
         }
 
@@ -837,7 +874,10 @@ namespace Parsek
                 return 0;
 
             for (int i = 0; i < keysToRemove.Count; i++)
+            {
+                onChangeStateByIdentity[keysToRemove[i]].Forgotten = true;
                 onChangeStateByIdentity.Remove(keysToRemove[i]);
+            }
 
             return keysToRemove.Count;
         }

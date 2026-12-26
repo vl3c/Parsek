@@ -28,7 +28,7 @@ namespace Parsek.Reaim
             Func<string, bool> turnedAtTarget)
         {
             var candidates = new HashSet<Recording>();
-            string planet = i.LaunchBody, moon = i.LaunchMoon, outer = i.LaunchOuterMoon;
+            string planet = i.LaunchBody, moon = i.LaunchMoon ?? i.FirstLeg?.Moon, outer = i.LaunchOuterMoon;
             double from = i.SpanStartUT;
             foreach (IReadOnlyList<Recording> list in new[] { i.Members, i.LoopRiders })
                 for (int k = 0; list != null && k < list.Count; k++)

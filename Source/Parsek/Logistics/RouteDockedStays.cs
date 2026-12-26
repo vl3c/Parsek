@@ -814,7 +814,7 @@ namespace Parsek.Logistics
             }
             if (places.Count < 2)
                 return;
-            places.Sort((a, b) => a.ut.CompareTo(b.ut));
+            places.SortCounted((a, b) => a.ut.CompareTo(b.ut));
             if (places[0].ut > stay.DockUT + MovementEdgeSeconds
                 || places[places.Count - 1].ut < stay.UndockUT - MovementEdgeSeconds)
                 return;

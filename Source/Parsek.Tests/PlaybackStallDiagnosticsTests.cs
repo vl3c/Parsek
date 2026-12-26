@@ -62,7 +62,6 @@ namespace Parsek.Tests
         private static long RunIteration(PlaybackFlagsPassTimer timer, long t, int index, string id,
             long pre, long spawn, long commNet, long flags, long endSpawn = 0, int gcAtEnd = 0)
         {
-            timer.BeginIterationAt(t);
             timer.MarkPreAt(t + pre);
             timer.MarkEndSpawnAt(t + pre + endSpawn);
             timer.MarkSpawnAt(t + pre + spawn);
@@ -172,7 +171,6 @@ namespace Parsek.Tests
             var timer = MsTimer();
             timer.BeginPassAt(0, 1);
             timer.MarkLoopStartAt(0, 0);
-            timer.BeginIterationAt(0);
             timer.MarkPreAt(5);
             timer.MarkSpawnAt(25);
             timer.MarkCommNetAt(26);
