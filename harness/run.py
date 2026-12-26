@@ -234,6 +234,8 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-missing-part": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
     "spawn-below-zero": None,
+    # TSS-5's dropped piece with no ground sample: one committed tree, no RP.
+    "landed-piece-no-sample": None,
     # CI-14's resumed tug and its launch-id link row: one committed tree, no RP.
     "resumed-spawn-dock": None,
     # CI-15's split flight under rp_hcr_root, whose quicksave re-admits the host's own ships.
