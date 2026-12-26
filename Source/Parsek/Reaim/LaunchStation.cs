@@ -109,6 +109,11 @@ namespace Parsek.Reaim
         /// gone round by the same angle since the recorded one: one lap as the planet sees it. Pure.</summary>
         internal double TurnStepSeconds(double moonPeriodSeconds) => 1.0 / (1.0 / LapSeconds - 1.0 / moonPeriodSeconds);
 
+        /// <summary>How far the station has gone round, about <see cref="Axis"/> or the pole, since the recorded undock when
+        /// the ship undocks <paramref name="launchShiftSeconds"/> later; 0 for one the flight leaves on whole laps. Pure.</summary>
+        internal double DegreesSince(double launchShiftSeconds)
+            => WholeLapsOnly ? 0.0 : Lap.PathDegrees(360.0 * ((launchShiftSeconds - LateSeconds) / LapSeconds % 1.0));
+
         /// <summary>The launches a flight from this station round a moon may stand on, turned with both. Pure.</summary>
         internal MoonGroundSteps StepsWithItsMoon(
             double moonPeriodSeconds, Func<long, double> wholeShift, Func<double, MoonTurnAnswer> solvesAt)

@@ -65,6 +65,9 @@ namespace Parsek.Tests
                 ConstraintExtraction now = MissionPeriodicity.ExtractConstraints(null, windows, f.Committed, world);
                 Assert.Equal(Support.Supported, now.Support);
                 Assert.True(now.BasesLeftOut > 0);
+                Assert.NotEmpty(now.BaseMeetings);
+                Assert.All(now.BaseMeetings, key => Assert.Contains(f.Committed, r => r.TrackSections != null
+                    && r.TrackSections.Any(s => s.referenceFrame == ReferenceFrame.Relative && MissionPeriodicity.AnchorKey(r, s) == key)));
                 // A drive never leaves the ground, so not even the time of day matters to it.
                 Assert.Empty(now.Constraints);
 

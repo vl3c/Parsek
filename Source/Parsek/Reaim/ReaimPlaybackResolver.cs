@@ -1021,6 +1021,8 @@ namespace Parsek.Reaim
                 landing = default(LandingAim.Window);
             string notAimed = null, engagedLine = null;
             double cornerDeg = double.NaN;
+            // The window's path before it was asked to arrive later.
+            (string ArriveDecline, LiveShell Shell, Orbit Transfer, double TurnDeg, double EntryUT, double DepartureTurnDeg, string Line) own = default;
             bool aimed = landing.TurnsTheWayIn && TryAimAtTurnedEntry(
                 memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
                 progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned, landing.PsiDeg,
@@ -1034,6 +1036,7 @@ namespace Parsek.Reaim
                         memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
                         progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
                         ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
+                own = (arriveDecline, shell, transferOrbit, arrivalTurnDeg, soiEntryUT, departureTurnDeg, engagedLine);
                 // The path that arrives when the landing place has come round replaces this one, with its lines.
                 // Refused, the way in is turned to its place on the path that can reach it, else on this one.
                 aimed = landing.ArrivesLater && TryArriveLater(
@@ -1068,6 +1071,12 @@ namespace Parsek.Reaim
             }
             if (NeedsAnotherWayToTheMoon(plan, windowIndex, landing, aimed, arrivalTurned ? arrivalTurnDeg : 0.0))
             {
+                // It may keep the path it has, and then the clock waits at the edge: one that arrives later is not there yet.
+                if (arrivesLaterSeconds > 0.0)
+                {
+                    (arriveDecline, shell, transferOrbit, ownTurnDeg, soiEntryUT, departureTurnDeg, engagedLine) = own;
+                    cornerDeg = double.NaN;
+                }
                 MeetTheMoon(
                     memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
                     progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned, ownTurnDeg,
