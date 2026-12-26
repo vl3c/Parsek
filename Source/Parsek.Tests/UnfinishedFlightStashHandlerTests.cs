@@ -298,6 +298,77 @@ namespace Parsek.Tests
                 RecordingsTableUI.ResolveReFlyColumnAction(head));
         }
 
+        // The Re-Fly dropped a second ship before it crashed, so it has a rewind point of its own
+        // and its own row; the first piece must not offer the replaced landing again.
+        [Fact]
+        public void CutLaunch_WhoseReFlightHasItsOwnRewindPoint_OffersOnlyTheReFlight()
+        {
+            ParsekScenario scenario = InstallCutLaunch(
+                out Recording head, out Recording tip, out Recording stage, out _);
+            Recording crash = Rec("rec_crash", TerminalState.Destroyed, MergeState.CommittedProvisional);
+            crash.ChildBranchPointId = "bp_2";
+            var dropped = Rec("rec_dropped", TerminalState.Destroyed, MergeState.CommittedProvisional);
+            dropped.ParentBranchPointId = "bp_2";
+            RecordingTree tree = RecordingStore.CommittedTrees[0];
+            foreach (Recording rec in new[] { crash, dropped })
+            {
+                tree.AddOrReplaceRecording(rec);
+                RecordingStore.AddCommittedInternal(rec);
+            }
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "bp_2",
+                Type = BranchPointType.JointBreak,
+                ParentRecordingIds = new List<string> { "rec_crash" },
+                ChildRecordingIds = new List<string> { "rec_dropped" }
+            });
+            scenario.RewindPoints.Add(new RewindPoint
+            {
+                RewindPointId = "rp_2",
+                BranchPointId = "bp_2",
+                UT = 180.0,
+                FocusSlotIndex = 0,
+                ChildSlots = new List<ChildSlot> { Slot(0, "rec_crash"), Slot(1, "rec_dropped") }
+            });
+            scenario.RecordingSupersedes.Add(new RecordingSupersedeRelation
+            {
+                RelationId = "sup_1",
+                OldRecordingId = tip.RecordingId,
+                NewRecordingId = crash.RecordingId
+            });
+            scenario.BumpSupersedeStateVersion();
+            EffectiveState.ResetCachesForTesting();
+
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.None,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+            Assert.False(RecordingsTableUI.TryResolveSafeEndingRewindPoint(
+                head, out _, out _, out string reason));
+            Assert.Equal("endingReplaced", reason);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(crash));
+
+            var lines = new List<string>();
+            Action<string> before = ParsekLog.TestSinkForTesting;
+            bool? verbose = ParsekLog.VerboseOverrideForTesting;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = lines.Add;
+            try
+            {
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    if (pass == 1) lines.Clear();
+                    foreach (Recording rec in new[] { head, tip, stage, crash, dropped })
+                        RecordingsTableUI.ResolveReFlyColumnAction(rec);
+                }
+            }
+            finally
+            {
+                ParsekLog.TestSinkForTesting = before;
+                ParsekLog.VerboseOverrideForTesting = verbose;
+            }
+            Assert.DoesNotContain(lines, l => l.Contains("IsUnfinishedFlight="));
+        }
+
         [Fact]
         public void SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement()
         {
