@@ -1049,7 +1049,7 @@ namespace Parsek
         /// not stock <c>Orbit</c>'s" (FINDING A).
         /// <para>
         /// WHAT THE ANGLE IS. Stock <c>Orbit</c> builds its state from elements through exactly
-        /// the same 3-1-3 perifocal rotation <c>TwoBodyOrbit.FromPerifocal</c> does, then
+        /// the same 3-1-3 perifocal rotation <c>TwoBodyOrbit.WithRotation</c> does, then
         /// passes EVERY state vector it returns through <c>Planetarium.Zup.WorldToLocal</c>.
         /// <c>Planetarium.Zup</c> is <c>PlanetaryFrame(0, 90, inverseRotAngle)</c>, whose
         /// declination argument collapses the 3-1-3 to a PURE ROTATION ABOUT THE POLAR (z) AXIS by
@@ -3355,16 +3355,14 @@ namespace Parsek
                     velocityScale * (Eccentricity + cosTrue),
                     0.0);
 
-                position = FromPerifocal(perifocalPosition);
-                velocity = FromPerifocal(perifocalVelocity);
-            }
-
-            private Vector3d FromPerifocal(Vector3d perifocal)
-            {
-                return new Vector3d(
-                    r11 * perifocal.x + r12 * perifocal.y,
-                    r21 * perifocal.x + r22 * perifocal.y,
-                    r31 * perifocal.x + r32 * perifocal.y);
+                position = new Vector3d(
+                    r11 * perifocalPosition.x + r12 * perifocalPosition.y,
+                    r21 * perifocalPosition.x + r22 * perifocalPosition.y,
+                    r31 * perifocalPosition.x + r32 * perifocalPosition.y);
+                velocity = new Vector3d(
+                    r11 * perifocalVelocity.x + r12 * perifocalVelocity.y,
+                    r21 * perifocalVelocity.x + r22 * perifocalVelocity.y,
+                    r31 * perifocalVelocity.x + r32 * perifocalVelocity.y);
             }
 
             // The three angles never change after the orbit is made, and their sines and cosines cost more than
