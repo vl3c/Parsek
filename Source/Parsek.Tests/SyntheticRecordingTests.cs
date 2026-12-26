@@ -13838,7 +13838,7 @@ namespace Parsek.Tests
         // orbit they are on (todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN). Each spawns some time after
         // its end. The lane passes all three ends at the Space Center, which leaves an orbiting
         // ship's spawn to the flight scene, and enters flight at about UT 900: the Late Burn Probe
-        // is then some 360 s late and the Short Wait Probe 15 to 30 s. The Held Low Probe waits
+        // is then some 360 s late and the Short Wait Probe about 15 s. The Held Low Probe waits
         // longer still, because its 71 x 90 km orbit is under the safe altitude until about
         // UT 1002.6 (SS-1's orbit). A warp in flight makes no such wait: the held ghost's first
         // spawn attempt comes in the frame after the end, warp or not. The stored orbit and the

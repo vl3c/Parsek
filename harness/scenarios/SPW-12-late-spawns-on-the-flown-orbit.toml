@@ -2,7 +2,12 @@ schema = 1
 id = "SPW-12-late-spawns-on-the-flown-orbit"
 # =====================================================================================
 # SPW-12: A SHIP THAT SPAWNS LATE IS ON THE ORBIT IT FLEW.
-# (Todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN, 2026-12-26. AUTHORED, NOT YET FLOWN.)
+# (Todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN, 2026-12-26. LIVE-PROVEN, see below.)
+#
+# LIVE-PROVEN 2026-12-26 on its first flight: run 2026-12-26_1239, PASS attempt 1, 113 s (branch
+# commit 7937be12). Flight starts at UT 899.85 on the Kerbal X (index 0). Waits: Late Burn Probe
+# 358.66 s, Short Wait Probe 14.66 s, Held Low Probe 556.35 s; missM=0.0 for each. The code before
+# the fix has not flown this lane, so the red below is predicted only.
 #
 # THE DEFECT. A recording whose last burn came after its last stored orbit spawns on an orbit
 # built from its last two coast frames, and that orbit was placed with the planet's rotation of
@@ -16,11 +21,13 @@ id = "SPW-12-late-spawns-on-the-flown-orbit"
 # and the snapshot all hold the orbit from before the burn):
 # - `Late Burn Probe` (850 km orbit radius, inclined 12 deg) ends at UT 541.19: spawns on entering
 #   flight, about 360 s late.
-# - `Short Wait Probe` (800 km) ends at UT 885.19: spawns on entering flight too, 15 to 30 s late,
+# - `Short Wait Probe` (800 km) ends at UT 885.19: spawns on entering flight too, about 15 s late,
 #   a wait under the old 30 s limit, which put it 3 km or more off.
 # - `Held Low Probe` (SS-1's 71 x 90 km orbit) ends at UT 541.19 and is HELD by the terminal-orbit
-#   safety gate until its next safe UT, about 1002.6: about 460 s late. Its frames are below
-#   100 km, where the recorded velocity is relative to the turning ground.
+#   safety gate until its next safe UT, about 1002.6. It has no ghost after the load, and a spawn without
+#   one waits for the end of a warp (`RetryGhostlessSpawns`; SS-1's, which has a ghost, comes at
+#   the safe UT inside the warp), so it comes as WARP 2 ends, about 555 s late. Its frames are
+#   below 100 km, where the recorded velocity is relative to the turning ground.
 #
 # THE ROAD is SPW-9's: flight at the save's clock (each start is seen there, so the replay is owed),
 # the Space Center, a warp there past the three ends (it leaves an Orbiting end to the flight
@@ -44,10 +51,11 @@ id = "SPW-12-late-spawns-on-the-flown-orbit"
 # flight_efficiency.py after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-26, NOT YET FLOWN. Three injected recordings on eva2-lko-crewed whose last burn came after their last stored orbit spawn some time after their end: the ends are passed at the Space Center, which leaves an orbiting ship to the flight scene, and flight is entered by loading a save made there. One is about 360 s late, one 15 to 30 s, and one about 460 s because the terminal-orbit safety gate holds it. Each real ship must be on the orbit its last recorded frames flew (within 500 m, the SpawnTailPlacement in-game category), not on that orbit turned by the planet's rotation over the wait and not on the orbit from before the burn. Todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN."
+description = "LIVE-PROVEN 2026-12-26 (run 2026-12-26_1239, first flight). Three injected recordings on eva2-lko-crewed whose last burn came after their last stored orbit spawn some time after their end: the ends are passed at the Space Center, which leaves an orbiting ship to the flight scene, and flight is entered by loading a save made there. One is about 360 s late, one about 15 s, and one about 555 s because the terminal-orbit safety gate holds it into the next warp. Each real ship must be on the orbit its last recorded frames flew (within 500 m, the SpawnTailPlacement in-game category), not on that orbit turned by the planet's rotation over the wait and not on the orbit from before the burn. Todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN."
 instanceProfile = "stock-minimal"
 tags = ["SPW-12", "spawn", "end-spawn", "deferred-spawn", "terminal-orbit-safety",
-        "cold-load", "space-center", "injected-recordings", "warp", "ingame-batch", "kerbin", "sandbox"]
+        "cold-load", "space-center", "injected-recordings", "warp", "ingame-batch", "kerbin", "sandbox",
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
@@ -124,7 +132,7 @@ required = [
   "MISSIONMARK label=spw12-placement [\\s\\S]*?SpawnTailPlacement: rec=spw12-held-low [^\\r\\n]* frames=11 [^\\r\\n]* verdict=ok",
   "MISSIONMARK label=spw12-placement [\\s\\S]*?SpawnTailPlacement: rec=spw12-short-wait [^\\r\\n]* frames=11 [^\\r\\n]* verdict=ok",
   "SpawnTailPlacement summary: scene=FLIGHT compared=3 ok=3 bad=0 absent=0 noTail=0",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpawnTailPlacement scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpawnTailPlacement scene=FLIGHT",
   "savegame name=persistent folder=\\S+ saved=true[\\s\\S]*?MISSIONMARK label=spw12-placement ",
 ]
 forbidden = [
