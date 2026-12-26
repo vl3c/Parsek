@@ -18,11 +18,24 @@ namespace Parsek
         /// <summary>Whole points; a shared first splits them exactly (design 7.8).</summary>
         internal readonly int Points;
 
-        internal LadderMilestone(int points, params string[] stockIds)
+        /// <summary>A date counts only with <see cref="StandingMilestone.InOrbit"/>.</summary>
+        internal readonly bool OnlyInOrbit;
+
+        internal LadderMilestone(int points, params string[] stockIds) : this(points, false, stockIds)
+        {
+        }
+
+        private LadderMilestone(int points, bool onlyInOrbit, string[] stockIds)
         {
             Id = stockIds[0];
             StockIds = Array.AsReadOnly(stockIds);
             Points = points;
+            OnlyInOrbit = onlyInOrbit;
+        }
+
+        internal static LadderMilestone InOrbitOnly(int points, string stockId)
+        {
+            return new LadderMilestone(points, true, new[] { stockId });
         }
     }
 

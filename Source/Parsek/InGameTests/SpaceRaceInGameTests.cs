@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
+using FinePrint;
+using FinePrint.Utilities;
 using KSPAchievements;
 using Parsek.UI.Gallery;
 using UnityEngine;
@@ -17,10 +19,11 @@ namespace Parsek.InGameTests
 
         /// <summary>
         /// The ladder names stock's milestones by text, and only a running game holds the tree they come
-        /// from: a misspelt one would score nothing and say nothing. Needs no race save.
+        /// from: a misspelt one would score nothing and say nothing. The same game says what stock pays for
+        /// each (design 7.9), with its own configs and bodies. Needs no race save.
         /// </summary>
         [InGameTest(Category = "SpaceRace", Scene = GameScenes.SPACECENTER,
-            Description = "R4-02: every milestone id of the ladder standard-1 is one stock's progress tree gives a body of this game, under the id the ledger records it by")]
+            Description = "R4-02, R7-04: every milestone id of the ladder standard-1 is one stock's progress tree gives a body of this game, under the id the ledger records it by, and its points are what stock pays for it")]
         public void LadderMembersExistInStock()
         {
             InGameAssert.IsTrue(RaceLadder.IsKnown(RaceFormat.LadderStandard1), "the ladder new races get is not known");
@@ -59,12 +62,76 @@ namespace Parsek.InGameTests
                         wrong.Add(id);
                 }
             }
+            var otherPay = new List<string>();
+            int paid = 0;
+            foreach (LadderMilestone row in LadderStandard1.Rows)
+            {
+                foreach (string id in row.StockIds)
+                {
+                    CelestialBody body = BodyOf(id);
+                    if (!stock.Contains(id) || (id.IndexOf('/') > 0 && body == null))
+                        continue;
+                    paid++;
+                    int points = PointsStockPays(id, body);
+                    if (points != row.Points)
+                        otherPay.Add(id + "=" + row.Points + " (stock " + points + ")");
+                }
+            }
+            bool stockPay = StockPaysAsShipped();
             ParsekLog.Info(Tag, "LadderMembersExistInStock: rows=" + LadderStandard1.Rows.Count
-                + " found=" + found + " wrong=" + wrong.Count + " absentBodies=" + absent.Count);
+                + " found=" + found + " wrong=" + wrong.Count + " absentBodies=" + absent.Count
+                + " paid=" + paid + " otherPay=" + otherPay.Count + " stockPay=" + (stockPay ? "true" : "false"));
             InGameAssert.AreEqual(0, wrong.Count, "ids stock does not have: " + string.Join(", ", wrong));
+            // The ladder does not follow a mod that changes the payments, so there is nothing to compare with.
+            if (!stockPay)
+                InGameAssert.Skip("requires stock's own milestone payments; another mod changed them here");
+            InGameAssert.AreEqual(0, otherPay.Count, "points that are not what stock pays: " + string.Join(", ", otherPay));
             // A planet pack may leave a body out; stock's own system has all of them.
             if (absent.Count > 0)
                 InGameAssert.Skip("requires every body of the ladder; not in this game: " + string.Join(", ", absent));
+        }
+
+        private static CelestialBody BodyOf(string id)
+        {
+            string name = RaceLadder.BodyOf(id);
+            return name == null ? null : FlightGlobals.Bodies.Find(b => b.name == name);
+        }
+
+        /// <summary>One for each 1,000 funds of a Career game on Normal, whose multiplier of what one earns is 1.</summary>
+        private static int PointsStockPays(string id, CelestialBody body)
+        {
+            float funds = ProgressUtilities.WorldFirstStandardReward(ProgressRewardType.PROGRESS, Currency.Funds, TypeOf(id), body);
+            return Mathf.RoundToInt(funds / HighLogic.CurrentGame.Parameters.Career.FundsGainMultiplier / 1000f);
+        }
+
+        /// <summary>The numbers of stock's Contracts.cfg that the payments are made of.</summary>
+        private static bool StockPaysAsShipped()
+        {
+            return Mathf.Approximately(ContractDefs.Progression.Funds.BaseReward, 80000f)
+                && Mathf.Approximately(ContractDefs.Progression.PassiveBaseRatio, 0.2f)
+                && Mathf.Approximately(ContractDefs.Progression.PassiveBodyRatio, 0.3f)
+                && Mathf.Approximately(ContractDefs.Progression.OutlierMilestoneMultiplier, 1.5f);
+        }
+
+        /// <summary>The type each stock node awards itself under (decompiled <c>KSPAchievements</c>).</summary>
+        private static ProgressType TypeOf(string id)
+        {
+            switch (id.Substring(id.IndexOf('/') + 1))
+            {
+                case "ReachedSpace": return ProgressType.REACHSPACE;
+                case "Flyby": return ProgressType.FLYBY;
+                case "Orbit": return ProgressType.ORBIT;
+                case "Landing": return ProgressType.LANDING;
+                case "Splashdown": return ProgressType.SPLASHDOWN;
+                case "SurfaceEVA": return ProgressType.SURFACEEVA;
+                case "FlagPlant": return ProgressType.FLAGPLANT;
+                case "Spacewalk": return ProgressType.SPACEWALK;
+                case "Rendezvous": return ProgressType.RENDEZVOUS;
+                case "Docking": return ProgressType.DOCKING;
+                case "ReturnFromOrbit": return ProgressType.ORBITRETURN;
+                case "ReturnFromSurface": return ProgressType.LANDINGRETURN;
+                default: throw new System.ArgumentException("no stock type for " + id, nameof(id));
+            }
         }
 
         [InGameTest(Category = "SpaceRace", Scene = GameScenes.SPACECENTER,

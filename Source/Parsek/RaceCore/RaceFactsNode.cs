@@ -30,8 +30,21 @@ namespace Parsek
         internal readonly List<StandingDebugCompletion> DebugCompletions = new List<StandingDebugCompletion>();
         private readonly HashSet<string> completions = new HashSet<string>();
 
-        internal void Note(bool testTooling, IEnumerable<StandingMark> saveMarks, IEnumerable<StandingDebugCompletion> debugCompletions = null)
+        /// <summary>The ships that reached a body first, each id and date once.</summary>
+        internal readonly List<FlybyFact> Flybys = new List<FlybyFact>();
+        private readonly HashSet<string> flybys = new HashSet<string>();
+
+        internal const string NodeFlyby = "FLYBY";
+        private const string KeyCrossedUT = "crossedUT", KeyRecordedNow = "recordedNow", KeyPid = "pid", KeyGuid = "guid", KeyMission = "mission";
+
+        internal void Note(bool testTooling, IEnumerable<StandingMark> saveMarks, IEnumerable<StandingDebugCompletion> debugCompletions = null,
+            IEnumerable<FlybyFact> flybysSeen = null)
         {
+            foreach (FlybyFact flyby in flybysSeen ?? new FlybyFact[0])
+            {
+                if (flybys.Add(KeyOf(flyby)))
+                    Flybys.Add(flyby);
+            }
             foreach (StandingDebugCompletion completion in debugCompletions ?? new StandingDebugCompletion[0])
             {
                 if (completions.Add(KeyOf(completion)))
@@ -52,7 +65,7 @@ namespace Parsek
         {
             loaded = child.CreateCopy();
             Note(child.GetValue(StandingCodec.KeyTestTooling) == bool.TrueString, ReadMarks(child).Values,
-                ReadDebugCompletions(child));
+                ReadDebugCompletions(child), ReadFlybys(child));
         }
 
         public void Save(ConfigNode child)
@@ -89,6 +102,49 @@ namespace Parsek
                 added.AddValue(StandingCodec.KeyId, completion.MilestoneId);
                 added.AddValue(StandingCodec.KeyUT, completion.UT.ToString("R", CultureInfo.InvariantCulture));
             }
+            there = new HashSet<string>(ReadFlybys(child).ConvertAll(KeyOf));
+            foreach (FlybyFact flyby in Flybys)
+            {
+                if (there.Contains(KeyOf(flyby)))
+                    continue;
+                ConfigNode added = child.AddNode(NodeFlyby);
+                added.AddValue(StandingCodec.KeyId, flyby.MilestoneId);
+                added.AddValue(StandingCodec.KeyUT, flyby.UT.ToString("R", CultureInfo.InvariantCulture));
+                added.AddValue(KeyCrossedUT, flyby.CrossedUT.ToString("R", CultureInfo.InvariantCulture));
+                if (flyby.RecordedNow)
+                    added.AddValue(KeyRecordedNow, bool.TrueString);
+                if (flyby.Pid != 0)
+                    added.AddValue(KeyPid, flyby.Pid.ToString(CultureInfo.InvariantCulture));
+                if (flyby.LaunchGuid != null)
+                    added.AddValue(KeyGuid, flyby.LaunchGuid);
+                if (flyby.RecordingId != null)
+                    added.AddValue(StandingCodec.KeyRecordingId, flyby.RecordingId);
+                if (flyby.MissionId != 0)
+                    added.AddValue(KeyMission, flyby.MissionId.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        private static string KeyOf(FlybyFact flyby)
+        {
+            return flyby.UT.ToString("R", CultureInfo.InvariantCulture) + " " + flyby.MilestoneId;
+        }
+
+        private static List<FlybyFact> ReadFlybys(ConfigNode child)
+        {
+            var read = new List<FlybyFact>();
+            foreach (ConfigNode row in child.GetNodes(NodeFlyby))
+            {
+                var flyby = new FlybyFact
+                {
+                    MilestoneId = row.GetValue(StandingCodec.KeyId), RecordedNow = row.GetValue(KeyRecordedNow) == bool.TrueString,
+                    LaunchGuid = row.GetValue(KeyGuid), RecordingId = row.GetValue(StandingCodec.KeyRecordingId),
+                };
+                uint.TryParse(row.GetValue(KeyPid), NumberStyles.None, CultureInfo.InvariantCulture, out flyby.Pid);
+                uint.TryParse(row.GetValue(KeyMission), NumberStyles.None, CultureInfo.InvariantCulture, out flyby.MissionId);
+                if (!string.IsNullOrEmpty(flyby.MilestoneId) && TryReadDate(row, out flyby.UT) && TryReadDate(row, out flyby.CrossedUT, KeyCrossedUT))
+                    read.Add(flyby);
+            }
+            return read;
         }
 
         private static string KeyOf(StandingDebugCompletion completion)
@@ -109,9 +165,9 @@ namespace Parsek
             return read;
         }
 
-        private static bool TryReadDate(ConfigNode row, out double ut)
+        private static bool TryReadDate(ConfigNode row, out double ut, string key = StandingCodec.KeyUT)
         {
-            return double.TryParse(row.GetValue(StandingCodec.KeyUT), NumberStyles.Float, CultureInfo.InvariantCulture, out ut)
+            return double.TryParse(row.GetValue(key), NumberStyles.Float, CultureInfo.InvariantCulture, out ut)
                 && !double.IsNaN(ut) && !double.IsInfinity(ut);
         }
 

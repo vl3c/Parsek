@@ -54,9 +54,10 @@ GATES = (GATE_SYNCED, GATE_SHARED)
 KERBIN_DAY_SECONDS = 21600
 SHORT_ID_LENGTH = 8          # RaceIds.ShortLength
 # The rows of the ladder standard-1 a campaign flight can reach (LadderStandard1.cs); a CS
-# flight's other achievements (Kerbin/ReturnFromOrbit, Mun/ReturnFromFlyBy) are no rows.
-_ROW_RE = re.compile(r"^(?:ReachedSpace|Kerbin/Orbit|(?:Mun|Minmus)/(?:Flyby|Orbit|Landing|"
-                     r"SurfaceEVA|ReturnFromOrbit|ReturnFromSurface))$")
+# flight's other achievements (Mun/ReturnFromFlyBy, Mun/Spacewalk) are no rows.
+_ROW_RE = re.compile(r"^(?:ReachedSpace|Kerbin/(?:Orbit|Spacewalk|ReturnFromOrbit)|"
+                     r"(?:Mun|Minmus)/(?:Flyby|Orbit|Landing|SurfaceEVA|ReturnFromOrbit|"
+                     r"ReturnFromSurface))$")
 _PREFIX_RE = re.compile(r"^RACE-[0-9]+$")
 _AWARD_RE = re.compile(r"Milestone enriched: '([A-Za-z/]+)'")
 _PLAYER_ID_RE = re.compile(r"^p_[0-9a-f]{32}$")

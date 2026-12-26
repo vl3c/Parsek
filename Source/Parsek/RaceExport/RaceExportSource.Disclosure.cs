@@ -65,5 +65,11 @@ namespace Parsek
         {
             return FactCapture.DebugCompletions().ConvertAll(d => new StandingDebugCompletion { MilestoneId = d.MilestoneId, UT = d.UT });
         }
+
+        /// <summary>The ships that reached a body first.</summary>
+        internal static List<FlybyFact> KeptFlybys()
+        {
+            return FactCapture.Flybys();
+        }
     }
 }

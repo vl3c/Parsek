@@ -64,8 +64,15 @@ namespace Parsek.Tests.Race
                 ToolKind.TestTooling + "/-@81," + ToolKind.CheatOption + "/UnbreakableJoints@81.5");
             Race9LaneLogTests.Line(file, "TestRunner", "RaceFactsInGame", "", ": progression armed=", "1", " open=", "4", " kept=", "4", " uses=",
                 ToolKind.TestTooling + "/-@90," + ToolKind.DebugAction + "/" + DebugActions.MaxProgression + "@90.5");
+            Cheats("1", "off");
             Leftover("destroyed", "1", 1, 0);
             Leftover("unloaded", "1", 0, 0);
+        }
+
+        private static void Cheats(string race, string found)
+        {
+            Race9LaneLogTests.Line("RaceFactsTests.cs", "TestRunner", "RaceFactsInGame", "", ": cheats race=", race, " pressed=", found,
+                " left=", found);
         }
 
         private static void Sites(int home)
@@ -102,12 +109,19 @@ namespace Parsek.Tests.Race
             total = 0;
             lane.MainMenu();
             lane.Enter("fresh-career", null);
-            lane.Create();
+            lane.Create(allowTeleport: false);
             Race1LaneLogTests.Player bob = lane.Joined(new RaceJoinRequest { DisplayName = "Bob" }, "fresh-career-b");
             lane.Status(bob);
             lane.Label("race10-race");
+            var teleport = new TeleportEntryFacts
+            {
+                InFlightWithVessel = true, ClearToSave = true,
+                OffInThisRace = ParsekRaceCheatHold.TeleportIsOff, RaceWithoutParsek = ParsekRaceCheatHold.RaceWithoutParsek,
+            };
+            CheatTeleportTestMode.OnPlayerTeleportIntercepted(
+                CapturedTeleport.ForSetOrbit("CheatTeleport seam", 1, 0, 900000, 0, 0, 0, 0, 0), teleport);
             Batch("SpaceRaceFlight", 1, GameScenes.FLIGHT, Window);
-            Batch("RaceFacts", 6, GameScenes.FLIGHT, Facts);
+            Batch("RaceFacts", 7, GameScenes.FLIGHT, Facts);
             Batch("RaceSitesFlight", 6, GameScenes.FLIGHT, () => Sites(bob.Plan.Link.SiteSlot));
             lane.Label("race10-flown");
             Batch("RaceSitesTrackingStation", 1, GameScenes.TRACKSTATION, () =>
@@ -132,7 +146,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required");
-            Assert.Equal(19, required.Length);
+            Assert.Equal(21, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -141,8 +155,8 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData("the creator's site", " slot=1 session", " slot=0 session")]
         [InlineData("not a test game", "testGame=true name=Bob", "testGame=false name=Bob")]
-        [InlineData("a failed cell", "total=13 passed=13 failed=0", "total=13 passed=12 failed=1")]
-        [InlineData("a cell nobody pinned", "total=7 passed=7", "total=8 passed=8")]
+        [InlineData("a failed cell", "total=14 passed=14 failed=0", "total=14 passed=13 failed=1")]
+        [InlineData("a cell nobody pinned", "total=8 passed=8", "total=9 passed=9")]
         [InlineData("a category that runs nothing", "total=1 passed=1 failed=0 skipped=0", "total=1 passed=0 failed=0 skipped=1")]
         [InlineData("the wrong scene", "scene=TRACKSTATION", "scene=SPACECENTER")]
         [InlineData("skipped: the window", ".*WindowDraws.*", "")]
@@ -154,6 +168,9 @@ namespace Parsek.Tests.Race
         [InlineData("no mark for a cheat switch", ",CheatOption/UnbreakableJoints@81.5", "")]
         [InlineData("no mark for Max Progression", ",DebugAction/max-progression@90.5", "")]
         [InlineData("a milestone of Max Progression not kept", "open=4 kept=4", "open=4 kept=3")]
+        [InlineData("a cheat switch that goes on", "pressed=off", "pressed=on")]
+        [InlineData("a cheat left on", "left=off", "left=on")]
+        [InlineData("a teleport the game allows", "reason=OffInThisRace", "reason=NotInFlight")]
         [InlineData("a destroyed leftover filed twice", "destroyed=1 ended=0", "destroyed=2 ended=0")]
         [InlineData("a race row for a destroyed leftover", "destroyed=1 ended=0", "destroyed=1 ended=1")]
         [InlineData("an unloaded leftover ends", "(unloaded armed=1 destroyed=0) ended=0", "${1} ended=1")]
@@ -208,6 +225,8 @@ namespace Parsek.Tests.Race
                 .Where(p => p.Contains(": leftover ")).ToArray();
             Assert.Equal(3, leftovers.Length);
             lane.log.Clear();
+            Cheats("0", "on");
+            Assert.Matches(Patterns("required", "RACE-20-single-player-hosts.toml").Single(p => p.Contains(": cheats ")), string.Join("\n", lane.log));
             Leftover("destroyed", "0", 1, 0);
             Leftover("unloaded", "0", 0, 0);
             Leftover("deleted", "0", 0, 1);

@@ -71,8 +71,8 @@ namespace Parsek.Tests.Race
         [InlineData("a share after the end is not marked", " " + Bela + "@6160:after-the-end", "")]
         [InlineData("the lost share is not marked", Cora + "@760:history-incomplete ", "")]
         [InlineData("a late arrival is not marked", " " + Cora + "@760:arrived-late", "")]
-        [InlineData("Bela has points", "name='Bela' seq=3 points=0.00 held=0", "name='Bela' seq=3 points=1.00 held=1")]
-        [InlineData("another winner", "winners=" + Ada + "," + Cora, "winners=" + Ada)]
+        [InlineData("Bela has points", "name='Bela' seq=3 points=0.00 held=0", "name='Bela' seq=3 points=16.00 held=1")]
+        [InlineData("another winner", "winners=" + Ada, "winners=" + Cora)]
         [InlineData("a share after the end is in the final board", Bela + ":2,", Bela + ":3,")]
         [InlineData("nobody is told", ".*Message posted: .*\n", "")]
         [InlineData("the header does not say it", "after=! Ada, day 4, not scoring", "after=Ada, at day 4")]
@@ -90,7 +90,7 @@ namespace Parsek.Tests.Race
                     + Ada + "@80000:" + TestCommandBoardReadback.CannotWatchMark + "'", "race14-board" },
                 new[] { "RaceSync", string.Format(Outcome, Bela, RivalStandingOutcome.KeptPrevious, 2, 2), "race14-board" },
                 new[] { "RaceSync", Withdrawn, "race14-board" },
-                new[] { "RaceSync", Posted + "The race is over: Ada wins", "race14-window" });
+                new[] { "RaceSync", Posted + "The race is over: Ada and Cora are joint winners", "race14-window" });
         }
 
         /// <summary>On a busy PC the first pass ends before Cora's share is in, and says so.</summary>

@@ -3,8 +3,8 @@
 # What the flight and its patterns mean is written in the CS spec.
 #
 # AUTHORED 2026-12-26, NEVER FLOWN. Dan starts from the folders RACE-35b1-earlier-orbit and RACE-35c1-later-orbit left, put together, and launches at UT 21960.
-# Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob.
-# Holds after the flight: ReachedSpace Dan, Kerbin/Orbit Dan.
+# Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob, Kerbin/ReturnFromOrbit Bob.
+# Holds after the flight: ReachedSpace Dan, Kerbin/Orbit Dan, Kerbin/ReturnFromOrbit Dan.
 # The game's end date is far off.
 # Flies only through tools/campaign_runner.py --ladder game-four, which has that folder.
 
@@ -173,15 +173,18 @@ required = [
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_11111111111111111111111111111111,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_22222222222222222222222222222222,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_33333333333333333333333333333333,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
-  "listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=4 held=2\\s[\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
+  "listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=4 held=3\\s[\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
   "listhandles board row index=\\d+ id=ReachedSpace holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
   "listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
+  "listhandles board row index=\\d+ id=Kerbin/ReturnFromOrbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=race35d1-synced ut=",
   "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?MISSIONMARK label=race35d1-shared ut=",
-  "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=4 held=2\\s[\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
+  "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=4 held=3\\s[\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
   "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_44444444444444444444444444444444 names='Dan' [\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
   "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_44444444444444444444444444444444 names='Dan' [\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
+  "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/ReturnFromOrbit holders=p_44444444444444444444444444444444 names='Dan' [\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
   "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_22222222222222222222222222222222 to=p_44444444444444444444444444444444 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
   "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_22222222222222222222222222222222 to=p_44444444444444444444444444444444 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
+  "MISSIONMARK label=race35d1-synced ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit from=p_22222222222222222222222222222222 to=p_44444444444444444444444444444444 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race35d1-shared ut=",
   "MISSIONMARK label=race35d1-shared ut=[\\s\\S]*?listhandles kind=rivals [^\\n]*lane=on ghosts=[1-9][0-9]*\\s[\\s\\S]*?listhandles rivalGhost index=\\d+ rec=\\S+ player=p_222222 body=Kerbin alt=[0-9]{5,6} [\\s\\S]*?MISSIONMARK label=race35d1-looked ut=",
   "kscaction action=research-node target=engineering101 applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
   "kscaction action=research-node target=survivability applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
@@ -226,6 +229,7 @@ forbidden = [
   "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
   "\\[RaceBoard\\] Final board: ",
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit ",
+  "\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit ",
   "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=ReachedSpace ",
 ]
 

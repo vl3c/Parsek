@@ -956,13 +956,16 @@ class WriterSourceSyncTests(unittest.TestCase):
             value = re.search(r"\b(\w+)\.AddValue\((?:\w+\.)?(Key\w+),", line) \
                 or re.search(r"\bAddIfSet\((\w+), (Key\w+),", line)
             # A row that came in as a parameter is written for several nodes; the names above cover it.
-            if re.search(r"static void (?:WriteMilestone|AddNames|AddMarks)\(", line):
+            if re.search(r"static void (?:WriteOrbit|AddNames|AddMarks)\(", line):
                 at.pop("row", None)
+            if "static void WriteMilestone(" in line:
+                at["row"] = ("STANDING", "MILESTONES", "M")
             if value and value.group(1) in at:
                 written.add(at[value.group(1)] + (consts[value.group(2)],))
         self.assertGreater(len(written), 50)
         self.assertLessEqual({("STANDING", "LEFTOVERS", "L", "vtype"), ("STANDING", "FLAGS", "F", "pickupUT"),
-                              ("STANDING", "SEEN", "RIVAL", "seq")}, written)
+                              ("STANDING", "SEEN", "RIVAL", "seq"),
+                              ("STANDING", "MILESTONES", "M", "COAST", "REACHED", "sphereRadius")}, written)
         for path in sorted(written):
             with self.subTest(path="/".join(path)):
                 node = rf.STANDING
@@ -981,7 +984,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         keys.update(self._constants(self._source("RaceCore", "RaceLink.cs"), "Key"))
         text = self._source("RaceCore", "RaceManifest.cs")
         for method, allowed, more in (("WriteRace", rf.RACE, {"contentTableId", "allowUnscoredPlay",
-                                                              "MOD", "id", "version"}),
+                                                              "allowTeleportTest", "MOD", "id", "version"}),
                                       ("WritePlayer", rf.PLAYER, set())):
             with self.subTest(method=method):
                 start = text.index("static ConfigNode %s(" % method)
@@ -1017,7 +1020,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         found |= {constants[k] for k in re.findall(r"InfernalRoboticsServo\.(\w+)", lists)}
         table = self._source("Recording", "ModPartModuleTable.cs")
         for name in ("stateField", "presentField", "brokenField", "savedSpinField", "spinField",
-                     "vetoField", "levelField"):
+                     "vetoField", "levelField", "targetField", "leftFlag", "leftKnownFlag"):
             found |= set(re.findall(name + r'\s*=\s*"([^"]+)"', table))
         found.add(self._constants(table, "PanelKept")["PanelKeptKey"])
         self.assertEqual(self._names(rf.GHOST) - {"SNAPSHOT_SIDECAR", "VESSEL"}, found)

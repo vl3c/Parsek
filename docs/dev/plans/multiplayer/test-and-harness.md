@@ -1760,8 +1760,9 @@ so it is flown last, and only in such a window (2026-12-22).
   - Twins do share something: the Flea flight in `cs-career-mc1`, with its recording and mission id. Both
     export it, so the leak scan read it as the rival's. It leaves out the flights of the fixture an
     overlay is laid over (`raceparse.host_flight_ids`).
-  - `Kerbin/ReturnFromOrbit` and `Mun/ReturnFromFlyBy` are no rows of `standard-1`; section 4b's table
-    no longer has them, and the generator refuses a schedule that names one.
+  - `Mun/ReturnFromFlyBy` is no row of `standard-1`; section 4b's table
+    no longer has it, and the generator refuses a schedule that names it. `Kerbin/ReturnFromOrbit` is one since R7-04, and
+    RCA-1 and RCB-1 take it.
   - The gate column has two values, `synced` and `shared`: up to the board after the load, or the one
     after the flight as well. The structure facets are written report-only.
   - Player B is at seat 2 from the first lane (stage S3 with S1 and S2).
@@ -2414,6 +2415,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCA-0, RCB-0 (optional) | T-58 | operator | no | unestimated | A campaign from a race created by the seam |
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
 | RACE-29-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | 100 s | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
+| RACE-33-flyby-outside-flight | R7-05 | operator | no (kRPC) | unmeasured, 7 to 9 min | A ship left on its way passes the Mun with the player in the Tracking Station, and the first counts for it |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

@@ -21,7 +21,8 @@ tier = "operator"
 # the RaceFactsTrackingStation batch deletes such a copy by stock's own confirm: main's
 # VesselTerminated row is the only one. Two of R3E-09 (2026-12-24) turn a stock cheat switch on and
 # right-click Max Progression during a recording: neither leaves a tool use or a kept milestone.
-# The second asks for the batch's flight baseline back, so one quickload follows it.
+# The second asks for the batch's flight baseline back, so one quickload follows it. One of R7-03 presses a
+# cheat switch of the debug menu on and leaves another on: here both stay on (then the cell puts them back).
 #
 # This lane carries the tag `race`, so the lane-health rule that holds every single-player
 # lane to the same contract (`tools/run_index.py race-leaks`) skips it: the forbidden list
@@ -32,7 +33,7 @@ tier = "operator"
 # WHAT JOINS IT. It hosts the single-player halves of two race categories, each in its
 # scene (the cells that need a race save skip here). The first step is the one the batch cells
 # check; the second is pinned in the same pattern below and needs `batchVacuityOptOut`. A boot's
-# tally keeps every cell it has run: 6, then 7.
+# tally keeps every cell it has run: 7, then 8.
 #   RaceFacts                 FLIGHT        before ExitToSpaceCenter (race host RACE-10)
 #   RaceFactsTrackingStation  TRACKSTATION  after GoToTrackingStation (race host RACE-10)
 # RaceLooks (RACE-9) is not hosted: its cells write [RaceLooks] lines, which this lane refuses.
@@ -82,12 +83,13 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=TRACKSTATION mark=False active=False",
   # In the order the lane visits them.
   "(?s)\\[Race\\] Gate: not a race save [^\\n]* scene=FLIGHT .*?\\[Race\\] Gate: not a race save [^\\n]* scene=SPACECENTER .*?\\[Race\\] Gate: not a race save [^\\n]* scene=TRACKSTATION ",
-  # Pinned whole since 2026-12-24_0143: the funds cell skips on a sandbox save, the tally runs on.
-  "(?s)BATCH_COMPLETE v1 total=6 passed=5 failed=0 skipped=1 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=7 passed=6 failed=0 skipped=1 category=RaceFactsTrackingStation scene=TRACKSTATION",
+  # Pinned whole since 2026-12-24_0143, with R7-03's cell on top (not flown yet): the funds cell skips on a sandbox save, the tally runs on.
+  "(?s)BATCH_COMPLETE v1 total=7 passed=6 failed=0 skipped=1 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=8 passed=7 failed=0 skipped=1 category=RaceFactsTrackingStation scene=TRACKSTATION",
   # The cell read the single-player half, so the teleport itself was taken.
   "RaceFactsInGame: armed=0 uses=none",
   "RaceFactsInGame: switch armed=0 uses=none",
   "RaceFactsInGame: progression armed=0 open=[0-4] kept=0 uses=none",
+  "RaceFactsInGame: cheats race=0 pressed=on left=on",
   "RaceFactsInGame: leftover destroyed armed=0 destroyed=1 ended=0 terminated=0",
   "RaceFactsInGame: leftover unloaded armed=0 destroyed=0 ended=0 terminated=0",
   "RaceFactsInGame: leftover deleted armed=0 destroyed=[01] ended=0 terminated=1",

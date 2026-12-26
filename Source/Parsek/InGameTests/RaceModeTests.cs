@@ -1,6 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using KSP.UI;
+using TMPro;
+using UnityEngine.UI;
 
 namespace Parsek.InGameTests
 {
@@ -273,6 +276,13 @@ namespace Parsek.InGameTests
                 CheckPage(dialog, RaceSetupPage.ChangeFolder);
                 RaceSetupMenuTests.CheckRows(dialog.Popup);
                 yield return RaceSetupMenuTests.Shot("r118-shared-folder");
+                // Check only reads, and this folder is not there.
+                string missing = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "parsek-r701-missing");
+                TMP_InputField field = dialog.Popup.GetComponentInChildren<TMP_InputField>();
+                field.text = RaceSetupMenuTests.Pasted(missing);
+                dialog.Popup.GetComponentsInChildren<Button>().First(b => b.GetComponentInChildren<TMP_Text>().text == "Check").onClick.Invoke();
+                InGameAssert.AreEqual(missing, field.text, "a path pasted in quotes is corrected in its field");
+                InGameAssert.IsTrue(dialog.changeAnswer.Contains(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]), "and checked: " + dialog.changeAnswer);
                 dialog.Press(RaceSetupAct.Cancel);
                 yield return RaceSetupMenuTests.Frames(3);
                 CheckClosed(dialog);

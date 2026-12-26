@@ -22,6 +22,8 @@ namespace Parsek
         internal bool NoRetakes;
         /// <summary>Whether a KSP with other gameplay mods, or that differs from the race content table, may play without scoring (design 7.2).</summary>
         internal bool AllowUnscoredPlay = true;
+        /// <summary>Whether a player may practise with KSP's teleports (design 7.12); every other cheat is off.</summary>
+        internal bool AllowTeleportTest = true;
 
         /// <summary>Set by the automation seam and by nothing a player can reach (design 7.12).</summary>
         internal bool TestGame { get; set; }
@@ -131,6 +133,7 @@ namespace Parsek
                 PartSets = partSets,
                 ContentTableId = RaceContentTables.CurrentId,
                 AllowUnscoredPlay = request.AllowUnscoredPlay,
+                AllowTeleportTest = request.AllowTeleportTest,
                 ParsekVersion = install.ParsekVersion,
                 ModList = install.ModList,
             };

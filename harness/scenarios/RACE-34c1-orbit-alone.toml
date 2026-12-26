@@ -4,7 +4,7 @@
 #
 # AUTHORED 2026-12-26, NEVER FLOWN. Cora starts from the start folder and launches at UT 21960.
 # Holds after the load: nobody anything.
-# Holds after the flight: ReachedSpace Cora, Kerbin/Orbit Cora.
+# Holds after the flight: ReachedSpace Cora, Kerbin/Orbit Cora, Kerbin/ReturnFromOrbit Cora.
 
 schema = 1
 id = "RACE-34c1-orbit-alone"
@@ -133,11 +133,13 @@ required = [
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 ",
   "listhandles kind=board count=0 truncated=false ladder=standard-1 testGame=true players=3 held=0\\s[\\s\\S]*?MISSIONMARK label=race34c1-synced ut=",
   "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?MISSIONMARK label=race34c1-shared ut=",
-  "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=3 held=2\\s[\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
+  "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=3 held=3\\s[\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
   "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_33333333333333333333333333333333 names='Cora' [\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
   "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_33333333333333333333333333333333 names='Cora' [\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
+  "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/ReturnFromOrbit holders=p_33333333333333333333333333333333 names='Cora' [\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
   "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=none to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
   "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=none to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
+  "MISSIONMARK label=race34c1-synced ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit from=none to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race34c1-shared ut=",
   "kscaction action=research-node target=engineering101 applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
   "kscaction action=research-node target=survivability applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
   "Game state: TechResearched 'engineering101' \\(cost=5\\)",
@@ -180,6 +182,7 @@ forbidden = [
   "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
   "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit ",
+  "\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit ",
   "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=ReachedSpace ",
 ]
 

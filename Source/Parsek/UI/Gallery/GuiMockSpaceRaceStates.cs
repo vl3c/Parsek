@@ -35,7 +35,7 @@ namespace Parsek.UI.Gallery
             into.Add(New("spacerace.board.mid-race", Milestones,
                 "A race under way: held, late and further dates, two on one day, and every mark.",
                 new[] { "ClaimStatus.Unverified", "ClaimStatus.BadDate", "ClaimStatus.NotCheckedHere", "ClaimStatus.CannotWatchHere",
-                    "ClaimStatus.ToolMarked", "ClaimStatus.UncountedParts", "ClaimStatus.AfterSaveMark" },
+                    "ClaimStatus.ToolMarked", "ClaimStatus.UncountedParts", "ClaimStatus.AfterSaveMark", "ClaimStatus.NotInOrbit" },
                 MidRace));
             into.Add(New("spacerace.dates.mid-race", Dates, "The same race by date.",
                 new[] { "ClaimStatus.Unverified" }, MidRace));
@@ -86,6 +86,7 @@ namespace Parsek.UI.Gallery
             return FourPlayers().EndsIn(new TimeSpan(12, 4, 30, 0)).At("p1", 61.4).At(Own, 34.2).At("p3", 48).At("p4", 20.5)
                 .Reached("p1", "ReachedSpace", 1, 420).Reached(Own, "ReachedSpace", 1, 401).Reached("p3", "ReachedSpace", 2, 380)
                 .Reached("p1", "Kerbin/Orbit", 2, 900).Reached(Own, "Kerbin/Orbit", 4, 880)
+                .Reached("p1", "Kerbin/Spacewalk", 3, 2000).Docked("p1", 9, 3000).Docked("p3", 6, 1500, onGround: true)
                 .Reached("p1", "Mun/Flyby", 11, 6000).Reached("p3", "Mun/Flyby", 11, 5000).Reached("p4", "Mun/Flyby", 15, 100)
                 .Reached("p1", "Mun/Orbit", 11, 9000).Reached("p1", "Mun/Orbit", 30, 9000).Reached("p1", "Mun/Orbit", 44, 9000)
                 .Reached("p3", "Mun/Landing", 31, 8045).Claimed("p1", "Mun/Landing", 28, 100)
@@ -115,7 +116,8 @@ namespace Parsek.UI.Gallery
         {
             return FourPlayers().At("p1", 100).At(Own, 100).At("p3", 90).At("p4", 85)
                 .Reached("p1", "Mun/Orbit", 20, 100).Reached("p1", "ReachedSpace", 1, 500)
-                .Reached(Own, "Mun/Landing", 30, 100).Reached("p3", "Kerbin/Orbit", 3, 100);
+                .Reached(Own, "Kerbin/Rendezvous", 30, 100).Docked(Own, 30, 900).Reached(Own, "Kerbin/Spacewalk", 30, 1500)
+                .Reached("p3", "Kerbin/Orbit", 3, 100);
         }
 
         /// <summary>The standings of a race under construction, and the one call that turns them into what the window draws.</summary>
@@ -156,6 +158,16 @@ namespace Parsek.UI.Gallery
                 string id = "flight" + ++flights;
                 Of(player).Recordings.Add(new StandingRecording { Id = id, TreeId = id, StartUT = ut - 300, EndUT = ut + 3000 });
                 return Add(player, milestone, ut, id);
+            }
+
+            internal RaceInputs Docked(string player, int day, double secondOfDay, bool onGround = false)
+            {
+                Reached(player, "Kerbin/Docking", day, secondOfDay);
+                List<StandingMilestone> dates = Of(player).Milestones;
+                StandingMilestone date = dates[dates.Count - 1];
+                date.InOrbit = !onGround;
+                dates[dates.Count - 1] = date;
+                return this;
             }
 
             /// <summary>The player's last flight was flown with a cheat.</summary>

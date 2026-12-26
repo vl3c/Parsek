@@ -13,6 +13,8 @@ namespace Parsek.Patches
     /// call is the only trace of a crewed or uncrewed repeat. The prefix keeps the flags (and
     /// whether the node was already complete) as they were, the postfix hands them to <see cref="GameStateRecorder.OnMilestoneKindsChanged"/>,
     /// which stages one event per kind turned on. Nothing here changes stock state.
+    /// <para>In a multiplayer save it also notes the ship of a first fly-by (<see cref="FlybyCapture"/>): this call
+    /// names it, and the completion that follows does not.</para>
     /// </summary>
     [HarmonyPatch]
     internal static class MilestoneKindCapturePatch
@@ -62,7 +64,7 @@ namespace Parsek.Patches
             };
         }
 
-        static void Postfix(ProgressNode __instance, KindsBefore __state)
+        static void Postfix(ProgressNode __instance, object __0, KindsBefore __state)
         {
             if (!__state.Valid || __instance == null)
                 return;
@@ -74,6 +76,8 @@ namespace Parsek.Patches
                     GameStateRecorder.OnMilestoneKindsChanged(__instance, __state.Manned, __state.Unmanned,
                         __state.Complete, ReadUniversalTime());
                 }
+                if (FactCapture.Armed && !__state.Complete)
+                    FlybyCapture.Report(__instance, __0 as Vessel);
             }
             catch (Exception ex)
             {

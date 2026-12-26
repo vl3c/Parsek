@@ -155,6 +155,28 @@ namespace Parsek
             AddIfSet(row, KeyRecordingId, string.IsNullOrEmpty(milestone.RecordingId) ? null : milestone.RecordingId);
             if (withSince)
                 row.AddValue(KeySince, Number(milestone.Since));
+            if (milestone.InOrbit)
+                row.AddValue(KeyInOrbit, bool.TrueString);
+            if (milestone.Coast == null)
+                return;
+            ConfigNode coast = row.AddNode(NodeCoast);
+            coast.AddValue(KeyGravParameter, Number(milestone.Coast.GravParameter));
+            WriteOrbit(coast, milestone.Coast.LastOrbit);
+            ConfigNode reached = coast.AddNode(NodeReached);
+            reached.AddValue(KeySphereRadius, Number(milestone.Coast.SphereRadius));
+            WriteOrbit(reached, milestone.Coast.Reached);
+        }
+
+        private static void WriteOrbit(ConfigNode row, OrbitSegment orbit)
+        {
+            row.AddValue(KeyBody, orbit.bodyName);
+            row.AddValue(KeySma, Number(orbit.semiMajorAxis));
+            row.AddValue(KeyEcc, Number(orbit.eccentricity));
+            row.AddValue(KeyInc, Number(orbit.inclination));
+            row.AddValue(KeyLan, Number(orbit.longitudeOfAscendingNode));
+            row.AddValue(KeyArgPe, Number(orbit.argumentOfPeriapsis));
+            row.AddValue(KeyMna, Number(orbit.meanAnomalyAtEpoch));
+            row.AddValue(KeyEpoch, Number(orbit.epoch));
         }
 
         private static void AddSeen(ConfigNode node, Standing s)

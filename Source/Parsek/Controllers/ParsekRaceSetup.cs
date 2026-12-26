@@ -286,10 +286,11 @@ namespace Parsek
             }
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7} contentTable={8} unscored={9} wrote={10}{11}",
+                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7} contentTable={8} unscored={9}{10} wrote={11}{12}",
                 plan.Action, plan.Link.RaceId, plan.Link.PlayerId, plan.SaveName, plan.Link.SiteSlot, plan.Look,
                 plan.Link.GameMode, plan.Link.PartSets.Length > 0 ? string.Join(",", plan.Link.PartSets) : "none",
-                plan.Link.ContentTableId ?? "none", plan.Link.AllowUnscoredPlay ? "on" : "off", wrote, plan.LogTail));
+                plan.Link.ContentTableId ?? "none", plan.Link.AllowUnscoredPlay ? "on" : "off",
+                plan.Link.AllowTeleportTest ? "" : " teleport=off", wrote, plan.LogTail));
             try
             {
                 if (!save.Start(content.Any))

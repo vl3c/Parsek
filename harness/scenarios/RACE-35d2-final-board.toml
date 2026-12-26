@@ -3,7 +3,7 @@
 # What the flight and its patterns mean is written in the CS spec.
 #
 # AUTHORED 2026-12-26, NEVER FLOWN. Dan starts from the folder RACE-35c3-final-board left and does not fly.
-# Holds after the load: ReachedSpace Dan, Kerbin/Orbit Dan, Mun/Flyby Cora.
+# Holds after the load: ReachedSpace Dan, Kerbin/Orbit Dan, Kerbin/ReturnFromOrbit Dan, Mun/Flyby Cora.
 # The game's end date is reached: this is the final board.
 # Flies only through tools/campaign_runner.py --ladder game-four, which has that folder.
 
@@ -117,9 +117,10 @@ required = [
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_11111111111111111111111111111111,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_22222222222222222222222222222222,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_33333333333333333333333333333333,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
-  "listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=4 held=3\\s[\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
+  "listhandles kind=board count=4 truncated=false ladder=standard-1 testGame=true players=4 held=4\\s[\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
   "listhandles board row index=\\d+ id=ReachedSpace holders=p_44444444444444444444444444444444 names='Dan' [\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
   "listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_44444444444444444444444444444444 names='Dan' [\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
+  "listhandles board row index=\\d+ id=Kerbin/ReturnFromOrbit holders=p_44444444444444444444444444444444 names='Dan' [\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
   "listhandles board row index=\\d+ id=Mun/Flyby holders=p_33333333333333333333333333333333 names='Cora' [\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
   "\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",
   "\\[RaceBoard\\] Final board: winners=p_44444444444444444444444444444444 cutoffs=[\\s\\S]*?MISSIONMARK label=race35d2-synced ut=",

@@ -76,7 +76,9 @@ namespace Parsek.Patches
         /// <summary>The live decision for one hooked call, logging a player call that stays stock's.</summary>
         internal static bool ShouldIntercept(bool runOriginal, string call)
         {
-            bool inert = ParsekGameModeGate.IsInertForCurrentGame;
+            // In a race save whose Parsek is off after a failed load the teleport is refused, not left to stock.
+            bool inert = ParsekGameModeGate.IsInertForCurrentGame
+                && !(RaceGate.HasRaceMark && !ParsekGameModeGate.IsOffTimelineForCurrentSave(out _));
             CheatTeleportHookDecision decision = Decide(runOriginal, inert, replayBypass, IsOpen);
             if (decision == CheatTeleportHookDecision.PassThrough && IsOpen && runOriginal)
             {

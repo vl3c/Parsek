@@ -253,7 +253,7 @@ MOD_LIST = _allowed(MOD=_allowed("id version"))
 RACE = _allowed(
     "raceFormat raceId name createdRealTime gameMode difficultyDigest ladderId dateUnit "
     "calendar alternateSites endRealTime noRetakes testGame siteTableId contentTableId "
-    "allowUnscoredPlay parsekVersion",
+    "allowUnscoredPlay allowTeleportTest parsekVersion",
     DIFFICULTY=DIFFICULTY, PART_SETS=_allowed("SET"), MOD_LIST=MOD_LIST)
 # RaceGameTable.Build, one flat list of lines.
 CONTENT = _allowed("id mod node upgrade experiment resource physics world body part values variant")
@@ -270,7 +270,10 @@ STANDING = _allowed(STANDING=_allowed(
         "id tree startUT endUT prec ghost recordingFormatVersion recordingSchemaGeneration",
         TOOL=_MARK, UNCOUNTED=_allowed("why name ut"))),
     TREES=_allowed(TREE=_allowed("id hash proof")),
-    MILESTONES=_allowed(M=_allowed("id ut recordingId since")),
+    MILESTONES=_allowed(M=_allowed(
+        "id ut recordingId since inOrbit",
+        COAST=_allowed("gravParameter body sma ecc inc lan argPe mna epoch",
+                       REACHED=_allowed("sphereRadius body sma ecc inc lan argPe mna epoch")))),
     LEFTOVERS=_allowed(L=_allowed("recordingId fromUT untilUT vtype")),
     FLAGS=_allowed(F=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
@@ -320,7 +323,7 @@ _MODULE = _allowed(
     "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
     "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
-    "Enabled",
+    "Enabled flapTarget leadingEdgeExtended positionOnVesselSet wingIsPointingLeft",
     XSECTION=_allowed("h r"),
     PARACHUTE=_allowed(
         "parachuteName baseParachuteName capName preDeploymentAnimation deploymentAnimation "

@@ -65,8 +65,8 @@ namespace Parsek.Tests.Race
         [InlineData("told twice", "(.*Message posted: .*\n)", "$1$1")]
         [InlineData("another date in the message", "0:20:00 beats", "0:20:01 beats")]
         [InlineData("the later date wins", "names='Bela' ut=1200", "names='Bela' ut=3200")]
-        [InlineData("Ada keeps the point", "name='Ada' seq=1 points=0.00 held=0", "name='Ada' seq=1 points=1.00 held=1")]
-        [InlineData("a mark on the row", "(ut=1200 points=1.00 marks=')'", "$1" + Bela + "@1200:unverified:not-covered'")]
+        [InlineData("Ada keeps the point", "name='Ada' seq=1 points=0.00 held=0", "name='Ada' seq=1 points=24.00 held=1")]
+        [InlineData("a mark on the row", "(ut=1200 points=24.00 marks=')'", "$1" + Bela + "@1200:unverified:not-covered'")]
         [InlineData("the button does nothing", ".*Sync now requested.*\n", "")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

@@ -147,7 +147,7 @@ required = [
   "WhatIsSharedIsWholeForItsReader: seq=1 flights=0 files=0 ghosts=0",
 
   # ---- SpaceRace ----
-  "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0",
+  "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0 paid=[1-9][0-9]* otherPay=0 stockPay=true",
   "\\[SpaceRaceInGame\\] WindowDraws: scene=SPACECENTER boards=7 dates=[1-9][0-9]* closed=true",
 
   # ---- RaceLooks: all four looks, and the crew wore Bob's own before; the locked suit window ----

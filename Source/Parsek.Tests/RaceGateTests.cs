@@ -226,6 +226,7 @@ namespace Parsek.Tests
                 new[] { RaceLinkCodec.KeyPartSets, "breaking-ground" },
                 new[] { RaceLinkCodec.KeyContentTableId, "race-content-1" },
                 new[] { RaceLinkCodec.KeyAllowUnscoredPlay, "False" },
+                new[] { RaceLinkCodec.KeyAllowTeleportTest, "False" },
             })
             {
                 ConfigNode node = Mark();

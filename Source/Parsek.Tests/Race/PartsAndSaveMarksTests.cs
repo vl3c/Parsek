@@ -18,7 +18,7 @@ namespace Parsek.Tests.Race
     public class PartsAndSaveMarksTests : IDisposable
     {
         private const string Landing = "Mun/Landing", Orbit = "Mun/Orbit";
-        private const string AnaLands = "Mun/Landing: Ana @414000 3.00", BogdanLands = "Mun/Landing: Bogdan @241200 3.00";
+        private const string AnaLands = "Mun/Landing: Ana @414000 31.00", BogdanLands = "Mun/Landing: Bogdan @241200 31.00";
 
         public void Dispose()
         {
@@ -125,7 +125,7 @@ namespace Parsek.Tests.Race
             BoardFixture race = new BoardFixture().Reached(Bogdan, Orbit, Day(12)).Reached(Bogdan, Landing, Day(18)).Reached(Ana, Landing, Day(25));
             race.Of(Bogdan).SaveMarks.Add(Mark("a debug kind", "later", Day(30)));
             race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "heavyRocketry", Day(15)));
-            Assert.Equal("Mun/Orbit: Bogdan @241200 2.00; Mun/Landing: Ana @522000 3.00", Held(race.Board()));
+            Assert.Equal("Mun/Orbit: Bogdan @241200 25.00; Mun/Landing: Ana @522000 31.00", Held(race.Board()));
             SpaceRaceView view = View(race);
             Assert.Equal("day 18 m | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
                 Says(view, Bogdan));

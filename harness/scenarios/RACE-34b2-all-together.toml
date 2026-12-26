@@ -3,7 +3,7 @@
 # What the flight and its patterns mean is written in the CS spec.
 #
 # AUTHORED 2026-12-26, NEVER FLOWN. Bob starts from the folders RACE-34a1-orbit-alone and RACE-34b1-orbit-alone and RACE-34c1-orbit-alone left, put together, and does not fly.
-# Holds after the load: ReachedSpace Cora, Kerbin/Orbit Cora.
+# Holds after the load: ReachedSpace Cora, Kerbin/Orbit Cora, Kerbin/ReturnFromOrbit Cora.
 # Flies only through tools/campaign_runner.py --ladder game-three, which has that folder.
 
 schema = 1
@@ -101,11 +101,13 @@ required = [
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 ",
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_11111111111111111111111111111111,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_33333333333333333333333333333333,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
-  "listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=3 held=2\\s[\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
+  "listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=3 held=3\\s[\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
   "listhandles board row index=\\d+ id=ReachedSpace holders=p_33333333333333333333333333333333 names='Cora' [\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
   "listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_33333333333333333333333333333333 names='Cora' [\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
+  "listhandles board row index=\\d+ id=Kerbin/ReturnFromOrbit holders=p_33333333333333333333333333333333 names='Cora' [\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
   "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_22222222222222222222222222222222 to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_22222222222222222222222222222222 to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
+  "\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit from=p_22222222222222222222222222222222 to=p_33333333333333333333333333333333 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race34b2-synced ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -123,6 +125,7 @@ forbidden = [
   "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
   "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
   "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit ",
+  "\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/ReturnFromOrbit ",
   "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=ReachedSpace ",
 ]
 

@@ -118,7 +118,8 @@ namespace Parsek
             return written;
         }
 
-        private static bool IsRecordedNow(ParsekFlight flight, uint pid)
+        /// <summary>The same of the live flight scene; false in every other.</summary>
+        internal static bool IsRecordedNow(ParsekFlight flight, uint pid)
         {
             if (ReferenceEquals(null, flight))
                 return false;

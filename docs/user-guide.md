@@ -488,6 +488,29 @@ A click that reaches the action some other way (another mod, a different button)
 
 Research, part purchases, building upgrades, hires and contracts you handle at the Space Center are on the timeline the moment you do them, with or without a flight. Archiving a recording hides its rows only; its rewards stay and its ghost still flies.
 
+## Play with Friends
+
+Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. Whoever creates the game shares that folder with the others in that program, and each player types where it is on their own PC. First on the Mun is the earliest landing by game date: rewind and fly earlier to win. The same holds for every other first.
+
+Up to four players fly in the same solar system, each in their own time and in their own save. Nobody has to be online with the others.
+
+**Create a game**
+
+1. Make an empty folder inside your Dropbox, OneDrive or Syncthing folder. Share it with your friends in that program, and let them change files in it.
+2. Set the folder to always stay on your PC (in OneDrive "Always keep on this device", in Dropbox "Make available offline").
+3. In KSP's main menu pick **Start New**, **Multiplayer**, **Create a game** and give the path of the folder. You can paste it from Windows Explorer ("Copy as path"): quotes around it are taken off. **Check** says whether Parsek can use the folder. It cannot tell whether the folder is shared, so look in the program itself when a friend does not find the game.
+
+**Join a game**
+
+1. Accept the folder in the same program and wait until it is on your PC. Set it to always stay there.
+2. Pick **Start New**, **Multiplayer**, **Join a game** and give the path of the folder on your PC. It is usually another path than your friend's.
+
+**Go on another day** with **Multiplayer**, **Continue a game**, or with Resume Saved.
+
+**What you see of each other.** A flight goes to the folder once it is merged and you have left it. Your game looks for new flights about once a minute, but not while you fly. The **Space Race** button in the Parsek window shows who holds each first. A friend's flight flies in your game on its own date, so if that date is past for you, go back with **Warp to time** in the Timeline. The Multiplayer part of Settings shows how sharing stands, and has **Sync now**.
+
+**No retakes** is a choice of the creator. With it on, flying earlier does not take a first back once your game shows that a friend was there first.
+
 ## Automatic Behaviors
 
 Parsek handles several edge cases automatically. These are logged to `KSP.log` (search for `[Parsek]` or `[Parsek Scenario]`).
@@ -542,6 +565,7 @@ described are gone from Settings and cannot be turned off.
 - **Strategies switch on when their date comes** - A strategy your committed timeline activates later becomes active at exactly that moment, with no second setup cost. A one-time strategy such as the Bail-Out Grant pays out only once, however often you rewind.
 - **Strategy discounts follow what they discount** - With a strategy such as Aggressive Negotiations or Leadership Initiative active, a part purchase, a building repair or a contract penalty is booked at its discounted price, so a rewind and a second purchase never pay the discount twice.
 - **World firsts are per body** - Orbit, suborbit, flight, landing and the other body milestones are counted for each body separately: orbiting Kerbin first still lets a later Mun orbit pay its own milestone. Each world first pays once per career, to the earliest flight on the timeline that reaches it.
+- **First fly-bys in a multiplayer game** - The first fly-by of a moon or planet counts for the ship that made it, with the moment it got there, also while you are at the Space Center, in the Tracking Station or flying another ship. Parsek must have recorded that ship's last flight, and nobody may have touched the ship between that flight and the fly-by.
 - **Reverted flights stay out** - After a revert, career events captured during the reverted flight are hidden from milestones, the Timeline and the career ledger, because they belong to a recording that was never committed. Loading a save that brings that flight back makes them visible again.
 - **Loading a save restores that save** - Loading a save, with F9 or the Load menu, puts Parsek back exactly as that save was: its committed flights and their recordings, the career ledger and events, the Re-Fly merges, the Unfinished Flights and Rewind Points (a slot you sealed after the save is open again), vessel names, recording groups and missions are the ones the save holds. A flight committed after the save is gone, as at the save, and a flight that was in progress when you saved resumes with its recording as of that moment, even if you discarded it afterwards. Space Center actions you took after the save (tech, upgrades, hires, contracts) are undone. Recordings that other saves still need stay on disk, so loading an older save never damages a newer one. Parsek no longer rewrites your quicksave when you merge or discard a flight, so F9 always returns to the moment you pressed F5.
 - **Loading in a multiplayer game** - There F9 and the Load windows open only a save you made during a flight that is not merged yet, because the other players already have everything you merged. So when your ship crashes, F9 still works as long as you have not left the flight; after that, or for a save made at the Space Center, one message says why the save was not loaded, and Rewind or Re-Fly is the way to fly again. If KSP itself crashes in a flight, that flight is merged when you start the game again, as in single player: fly the ship on from the Tracking Station, where KSP's last autosave has it.
@@ -562,6 +586,7 @@ KSP's cheat menu and debug console work in a Parsek game, with a few rules so th
 - **Contracts.** A contract completed from the debug menu is a cheat too: after a rewind to before it, the contract stays active until the clock reaches that moment and then completes. A contract your timeline already completes, fails or cancels later cannot be completed from the debug menu, and Regenerate contracts does nothing while an active contract has a result on your timeline (the same blocked message as Mission Control's Cancel says why).
 - **Create kerbal** is a free hire at that moment. After a rewind or a Re-Fly to before it he comes back exactly as made when the clock reaches that moment. Loading a save made before you created him, or reverting the flight you created him in, removes him, unless a committed flight carried him.
 - **Hack Gravity is not available.** Its toggle and slider do nothing and a message says so.
+- **In a multiplayer game the cheats are off.** The switches, the money, science, technology and progress buttons, the physics sliders and the console commands for them do nothing and a message says so. A cheat you left on in another game is switched off when you open the multiplayer game; switch it on again in your own game if you want it. What only shows something, such as the biomes, still works. Teleports work unless whoever created the game switched off "Allow teleport test mode".
 - **Teleports leave the timeline.** Set Orbit, Set Position and Rendezvous (and the console's `/rendezvous`) first ask "Teleport and leave the Parsek timeline?". Teleport saves your game as `Parsek - before teleport`, reloads it with Parsek switched off, then teleports you. From then on Parsek records and changes nothing (no flights, ghosts, funds, milestones or contracts), and every save you make there stays off the timeline; loading one says so. Load `Parsek - before teleport`, or any save from before the teleport, to return to your timeline exactly as it was; nothing from the test session comes along. A teleport is refused, with the reason, during a Re-Fly, a rewatch or far watch, an open Merge / Discard question, and wherever stock would refuse a quicksave.
 - **Ghosts stay ghosts.** `/switch` never opens a ghost or a vessel a committed flight still uses, Rendezvous never parks you beside a ghost, and Kill all comets leaves alone a comet a committed flight grabs later.
 - **Supply routes.** Ore turned into fuel while Infinite propellant or Infinite electricity is on is not counted as cargo a supply route can deliver.

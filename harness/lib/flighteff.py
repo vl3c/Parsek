@@ -1192,6 +1192,7 @@ MISSION_MACHINES = {
     "b51_park_landing": "b5_decide",
     "b52_planned_departure": "b5_decide",
     "b4_reentry": "b4_decide", "b4_reentry_career": "b4_decide",
+    "b5_mun_coast": "mun_coast_decide",
     "b5_mun_flyby": "b5_decide", "b5_mun_flyby_return": "mfr_decide",
     "b6_minmus_flyby": "b5_decide", "b7_duna_flyby": "b5_decide",
     "bay1_runway_bays": "bay1_decide", "bdock_dock_transfer": "bdock_decide",

@@ -138,7 +138,8 @@ namespace Parsek.Tests.Race
         {
             Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "LadderMembersExistInStock: rows=",
                 LadderStandard1.Rows.Count.ToString(), " found=", LadderStandard1.Rows.Sum(r => r.StockIds.Count).ToString(),
-                " wrong=", "0", " absentBodies=", "0");
+                " wrong=", "0", " absentBodies=", "0", " paid=", LadderStandard1.Rows.Sum(r => r.StockIds.Count).ToString(),
+                " otherPay=", "0", " stockPay=", "true");
             Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "WindowDraws: scene=", "SPACECENTER",
                 " boards=", GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow).Count.ToString(), " dates=", "40", " closed=true");
         }
