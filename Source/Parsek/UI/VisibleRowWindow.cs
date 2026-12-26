@@ -144,7 +144,8 @@ namespace Parsek
         private Decision trailing;
         private bool mustDrawPassed;
         private bool firstInViewPassed;
-        private float scrollTop;
+        // The top edge of the view, from the first row.
+        private float firstInViewTop;
         // Where the first row stands in the list: below the list's own padding or header.
         private float listTop;
         // Repaint: the last row measured, and the space drawn since (below 0: none).
@@ -202,9 +203,12 @@ namespace Parsek
 
             // A list that got shorter leaves the scroll position past its end until IMGUI
             // clamps it later in the frame.
-            scrollTop = Math.Max(0f, Math.Min(input.ScrollY, listTop + TotalHeight - input.ViewportHeight)) - listTop;
+            float scrollTop = Math.Max(0f, Math.Min(input.ScrollY, listTop + TotalHeight - input.ViewportHeight)) - listTop;
             viewTop = scrollTop - Overscan;
             viewBottom = scrollTop + input.ViewportHeight + Overscan;
+            // Not the clamped one: the summed heights leave out the padding below the last row,
+            // so at the very end it lies that much too high. The overscan covers that, this not.
+            firstInViewTop = input.ScrollY - listTop;
         }
 
         private void RefreshGeneration(VisibleRowPass input)
@@ -253,7 +257,7 @@ namespace Parsek
             float height = item.Height > 0f ? item.Height : UnmeasuredHeight;
             float top = y + gap;
             y = top + height;
-            AtFirstRowInView = !firstInViewPassed && y > scrollTop + SameSize;
+            AtFirstRowInView = !firstInViewPassed && y > firstInViewTop + SameSize;
             firstInViewPassed |= AtFirstRowInView;
 
             bool draw = Decide(item, mustDraw, top, y);

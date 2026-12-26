@@ -399,6 +399,33 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: at the very end of a list the padding below its last row, which the summed
+        // heights leave out, pulls the view up: a row that has just left it counts as the first
+        // one in view, and the Timeline prints its Funds and Science there, unseen.
+        [Fact]
+        public void AtTheEndOfAList_TheFirstRowInViewIsNotTheHiddenOneAboveIt()
+        {
+            var list = new FakeList { Above = 4f };
+            for (int i = 0; i < 200; i++)
+                list.Rows.Add(new FakeRow { Key = new VisibleRowKey("t", "r" + i, 0), Height = 20f + i % 3 * 15f });
+            for (int f = 0; f < 3; f++) list.Frame();
+            float rowsEnd = list.ContentHeight;
+            // Every way the top of the view can cut the rows there.
+            for (float viewport = 400f; viewport < 500f; viewport++)
+            {
+                float scroll = rowsEnd + 8f - viewport;
+                list.Pass.ViewportHeight = viewport;
+                list.Pass.ScrollY = scroll;
+                List<int> drawn = list.Frame();
+                float bottom = 4f;
+                int first = 0;
+                while ((bottom += list.Rows[first].Height) <= scroll + 0.5f) first++;
+                Assert.Equal(first, list.FirstInView);
+                Assert.Equal(Enumerable.Range(first, 200 - first), drawn.Where(i => i >= first));
+                Assert.True(drawn.Count < 40, "viewport " + viewport + " drew " + drawn.Count);
+            }
+        }
+
         // Every table row of the tab must ask the window before it draws and report after: a row
         // drawn on its own is drawn on every pass, wherever the list is scrolled, and the rows
         // below it are placed as if it were not there.
