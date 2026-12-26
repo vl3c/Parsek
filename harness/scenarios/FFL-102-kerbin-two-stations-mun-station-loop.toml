@@ -3,7 +3,8 @@ id = "FFL-102-kerbin-two-stations-mun-station-loop"
 tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN'S GROUND BY TWO STATIONS ROUND KERBIN TO ONE ROUND THE MUN, TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-25 (todo MOON-TURN). First flight 2026-12-26_0050: every dock right, launch 0 on another plan than here. Flown dry by `ReplayLaneSpecTests`.
+# LIVE-PROVEN 2026-12-26_0205 PASS at 181aaf5de4, 599 s (todo MOON-TURN). First flight 2026-12-26_0050: every dock right,
+# launch 0 on another plan than here. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ship leaves when the lower station passes over the launch site as it
 # did, waits beside that one until the higher one stands to it as recorded, and beside the higher one until the way to the Mun
@@ -36,7 +37,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-ground-two-stations-mun-station) from the ground by two stations round Kerbin to one round the Mun, looped: on two launches running it docks at both live Kerbin stations, waits beside the higher one, crosses the edge of the Mun with no step and docks at the live Mun station (todo MOON-TURN)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-102", "forged-flight", "player-loop", "loop-playback", "two-stations", "station", "docking", "low-orbit", "seam-census", "kerbin", "mun", "map-render"]
+tags = ["FFL-102", "forged-flight", "player-loop", "loop-playback", "two-stations", "station", "docking", "low-orbit", "seam-census", "kerbin", "mun", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
