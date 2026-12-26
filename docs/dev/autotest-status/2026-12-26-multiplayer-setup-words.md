@@ -9,5 +9,6 @@ todo MP-CREATE-JOIN-PAGES, `docs/dev/design-competitive-multiplayer.md` 7.2).
   unchanged.
 - **How to connect, said first (R7-02).** The first page of Create and of Join has four lines more. RACE-21 finds both
   texts, logs how many lines each takes (at most three and one at UI Scale 1) and checks that the pages fit at 1, 1.5 and 2; in
-  its 1280x720 window the Create page scrolls at 1.5 now. RACE-19 is unchanged and gives the pages as a player walks them.
+  its 1280x720 window the Create page scrolls at 1.5 now. At 1 the page has to be 540 units high at most, so that it fits a
+  1080p screen at UI Scale 2. RACE-19 is unchanged and gives the pages as a player walks them.
 - **To look at:** `r115-create-1`, `r117-join-1` and their `-scale-1-5` and `-scale-2` pictures, `r19-create-1`, `r19-join-1`.

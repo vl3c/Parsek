@@ -19,7 +19,7 @@ namespace Parsek
             + "In that program, share it with your friends. Each of them picks Join a game and types where it is on their own PC.";
         internal const string ConnectJoin = SameFolder + "Your friend shares it with you in that program. Type or paste where it is on this PC.";
         /// <summary>Short enough for one line of a page.</summary>
-        internal const string HowToWin = "A first goes to the earliest date in the game: rewind and fly earlier to win it.";
+        internal const string HowToWin = "First on the Mun is the earliest landing by game date: rewind and fly earlier to win.";
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
         internal const string GameplayMods = "Tick the gameplay mods of this game. Only players with exactly these mods score, and the parts of the mods count.";

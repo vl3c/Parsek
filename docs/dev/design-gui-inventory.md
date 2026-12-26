@@ -16,7 +16,7 @@ is untouched.
 
 SURFACE CHANGE 2026-12-26, how to connect (owner ruling 2026-12-26, multiplayer R7-01 and R7-02, todo
 MP-CREATE-JOIN-PAGES): wording only. `New Multiplayer Game (1/3)` and `Join a Multiplayer Game (1/2)` begin with two texts:
-every player needs the same folder and how to share it, and that a first goes to the earliest date in the game. A pasted
+every player needs the same folder and how to share it, and, with the first landing on the Mun as the example, that the earliest game date wins. A pasted
 shared folder path is corrected in its field on Create, Join and the `Shared Folder` page of Settings.
 
 SURFACE CHANGE 2026-12-24, the gameplay mods of a multiplayer game (owner rulings 2026-12-24, multiplayer R1-28,

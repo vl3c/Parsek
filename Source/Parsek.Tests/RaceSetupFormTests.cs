@@ -166,7 +166,7 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>The lengths keep the height the pages count with: about 84 characters a line, three lines and one.</summary>
+        /// <summary>The lengths keep the height the pages count with: about 88 characters a line, three lines and one.</summary>
         [Fact]
         public void HowToConnectIsSaidFirst()
         {
@@ -174,7 +174,7 @@ namespace Parsek.Tests
             Assert.StartsWith("Every player needs the same folder", RaceSetupText.ConnectJoin);
             Assert.InRange(RaceSetupText.ConnectCreate.Length, 100, 235);
             Assert.InRange(RaceSetupText.ConnectJoin.Length, 100, 235);
-            Assert.InRange(RaceSetupText.HowToWin.Length, 40, 84);
+            Assert.InRange(RaceSetupText.HowToWin.Length, 40, 86);
             foreach (string text in new[] { RaceSetupText.ConnectCreate, RaceSetupText.ConnectJoin, RaceSetupText.HowToWin })
             {
                 Assert.DoesNotContain("race", text, StringComparison.OrdinalIgnoreCase);

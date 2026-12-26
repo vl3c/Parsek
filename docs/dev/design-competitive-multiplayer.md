@@ -1384,7 +1384,7 @@ must know stands on the page.
 The first page of Create and that of Join begin with how to connect (owner, 2026-12-26: "we need to explain it clearly in
 the first lines of the feature description etc."; built): every player needs the same folder, kept in step by a program
 such as Dropbox, OneDrive or Syncthing; the creator shares it in that program, and each player types where it is on their
-own PC. One line below says how a first is won: the earliest date in the game holds it. The user guide's chapter "Play
+own PC. One line below says how a first is won, with the Mun as the example: the landing with the earliest game date is the first. The user guide's chapter "Play
 with Friends", the README and the release notes begin the same way. Parsek cannot tell a folder no program shares from one that is
 shared, so it says this and refuses nothing.
 
@@ -1404,7 +1404,8 @@ shared, so it says this and refuses nothing.
   empty of any race, short enough for the longest paths in the folder and in the local
   copy, 6.3); no browse button and no folder picker (owner, 2026-11-15). A pasted path corrects itself (owner,
   2026-12-26; built): blanks and line breaks around it, one pair of straight or curly quotes, as Windows' "Copy as
-  path" adds them, the `file:///` and `%20` of a link and a separator at the end go when a button is pressed. The
+  path" adds them, the `file:///` and `%20` of a link and a separator at the end go when a button is pressed; a link to a folder of the
+  network, such as `file://nas/race`, becomes `\\nas\race`. The
   field then shows the path that is checked and kept. Create, Join and Settings do the same; Continue opens
   the path one of them kept. No name is corrected. Under the field, here
   and in Join, always stands the sentence "Set this folder to always stay on this PC.", because

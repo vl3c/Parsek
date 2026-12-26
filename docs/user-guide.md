@@ -490,7 +490,7 @@ Research, part purchases, building upgrades, hires and contracts you handle at t
 
 ## Play with Friends
 
-Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. Whoever creates the game shares that folder with the others in that program, and each player types where it is on their own PC. A first goes to the earliest date in the game: rewind and fly earlier to win it.
+Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. Whoever creates the game shares that folder with the others in that program, and each player types where it is on their own PC. First on the Mun is the earliest landing by game date: rewind and fly earlier to win. The same holds for every other first.
 
 Up to four players fly in the same solar system, each in their own time and in their own save. Nobody has to be online with the others.
 

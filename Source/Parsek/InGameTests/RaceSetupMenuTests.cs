@@ -198,6 +198,9 @@ namespace Parsek.InGameTests
                 yield return Click("Check");
                 InGameAssert.AreEqual(empty, Field(3).text, "the pasted path is corrected in its field");
                 InGameAssert.IsTrue(Shows(RaceSetupText.FolderReady), "an empty folder is ready");
+                CheckFits();
+                float high = dialog.Popup.popupWindow.GetComponent<RectTransform>().rect.height;
+                InGameAssert.IsTrue(high <= 540f, "the page fits a 1080p screen at UI scale 2, height=" + high);
                 yield return Shot("r115-create-1");
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next with everything in order");
