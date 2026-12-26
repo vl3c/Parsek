@@ -327,9 +327,18 @@ const oldLowOrbit = (R) => {
     l.kind == "same" && on(l, "dep") && pass > 2 * per(O[l.X.b].mu, O[l.X.b].R + O[l.X.b].lo * 1e3)
   );
 };
+// From a station down to the ground of the same body, on to more ground there or not, and up to the same station again or to none: the time between
+// two passes of that station over the recorded ground, 0 for any other route. The whole flight is flown over that ground, so one pass has
+// everything in place (MissionLoopUnitBuilder.StationToGround.cs, SameStationLaunch.cs). A station that hardly moves over the ground (passes more than
+// 20 years apart) is not timed so.
+const oldDown = ({ P }) => {
+  const [X, Y] = P,
+    pass = P.length > 1 && !X.g && Y.g && P.every((p) => p.b == X.b && (p.g || p.o == X.o)) ? TAU / Math.abs(X.o.w - Y.o.w) : 0;
+  return pass < 20 * KY ? pass : 0;
+};
 // From one station down to the ground of the same body and up to another one, and down again or not: the time between two passes of the first
-// station over the recorded ground (MissionLoopUnitBuilder.GroundBetweenStations.cs), 0 for any other route. A third station, or
-// the first one again, is not timed.
+// station over the recorded ground (MissionLoopUnitBuilder.GroundBetweenStations.cs), 0 for any other route. A third station
+// is not timed, the first one again is oldDown.
 const oldByGround = ({ P }) =>
   (P.length == 3 || (P.length == 4 && P[3].g)) && !P[0].g && P[1].g && !P[2].g && P[2].o != P[0].o && P.every((p) => p.b == P[0].b)
     ? TAU / Math.abs(P[0].o.w - P[1].o.w)
@@ -546,7 +555,7 @@ function runsOld(R, N = 12) {
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
   const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
-  const pass = oldTurned(R),
+  const pass = oldTurned(R) || oldDown(R),
     // a run to a station waits there for the next one; a run to a moon is flown as recorded
     circled = circles || (pass && R.cr < 0),
     sun = F && F.c.turn && F.c.anc == "Sun" ? planetTrip(R) : null;
@@ -845,7 +854,7 @@ const GAME = {
   },
   "orbit-to-landing": {
     old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
-    st: "Not built.",
+    st: "Built for a flight that comes from a station and meets no other one, for looped missions too.",
   },
   "planet-to-own-moon": {
     old: "Waits until the moon is back at its recorded place.",
@@ -986,6 +995,8 @@ function today(R, l, i, text) {
         : "Waits on the ground until the station passes over it as recorded.",
       "Circles in its last orbit until the landing place is under it.",
     ][i] + (i == 1 ? " When it would get there as soon from the next time the first station comes by, waits docked at that one instead." : "");
+  if (oldDown(R))
+    return i ? "Turned with the launch, so it ends at its place." : "Leaves when the station passes over the recorded ground, about once per lap. The whole flight is turned with the ground, so the ship lands on its place.";
   if (oldLowOrbit(R))
     return i ? "Circles in its last orbit until the landing place is under it." : "Takes off at once and circles in the low orbit of your flight until the station is in place.";
   if (both(l0) || (i && oldTurned(R)))
@@ -1010,7 +1021,9 @@ function game(R, l, i, id) {
   return {
     old: !GAME[id].old || l.tour ? old : today(R, l, i, old),
     st: ground && i < 2
-      ? "Built, for looped missions too, for a flight from one station by the ground to another. A third station, or the first one again, is not timed."
+      ? "Built, for looped missions too, for a flight from one station by the ground to another. A third station is not timed."
+      : oldDown(R)
+      ? "Built, for looped missions too."
       : id == "ground-to-station" && !oldTurned(R)
         ? "Built only for a route that stays round this body, with no stop on the ground on the way except between two stations. Leaving out the waiting laps is not built."
         : st,

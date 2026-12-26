@@ -227,7 +227,7 @@ namespace Parsek
         private double LadderSpacingAfter(in LadderLaunch prev)
         {
             if (prev.Meeting != null)
-                return Math.Max(minSpacing, ladder.SpanSeconds + Math.Max(0.0, prev.Meeting.ExtraSeconds));
+                return Math.Max(minSpacing, (stayCuts?.PlayedSeconds ?? ladder.SpanSeconds) + Math.Max(0.0, prev.Meeting.ExtraSeconds));
             double later = LadderLaterSeconds(prev.LaterSteps, prev.CirclingBack, ladder.Later.Length);
             double undocks = LadderUndockSeconds(prev.UndockWaits, double.PositiveInfinity);
             if (prev.Laps <= 0 && prev.Circling == null && later == 0.0 && undocks == 0.0)
@@ -1037,7 +1037,7 @@ namespace Parsek
                 double late = 0.0;
                 foreach (PathChange c in launch.Meeting.Changes)
                     late += eventUT >= c.AtUT ? c.Seconds : 0.0;
-                return late;
+                return late - StayCutSecondsBefore(eventUT);
             }
             double shift = launch.Circling != null && eventUT >= launch.Circling.AtUT ? launch.Circling.Seconds : 0.0;
             if (ladder.Coast != null && launch.Laps != 0
