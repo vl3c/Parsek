@@ -81,11 +81,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## LOOP-HOME-TO-A-DEPOT-NOT-AIMED: a loop that ends docked at a depot on the ground it started from is not aimed [FILED 2026-12-25; mission loops, medium; OPEN]
+## ~~LOOP-HOME-TO-A-DEPOT-NOT-AIMED~~: a loop that ends docked at a depot on the ground it started from was not aimed [FILED 2026-12-25, FIXED 2026-12-26 (1.0.6); mission loops, medium]
 
-- KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's, and it jumps 170 to 700 km when it starts down at home. As a supply route, and as a loop that only lands at home, it is clean.
-- KSC to a Kerbin station and back is exact, but leaves about every 4 days, once the station is back at its recorded place over the depot. As a loop that only lands at home it left every 2 hours 41 minutes.
-- Shown in the simulator's examples since every flight that ends on Kerbin docks at a depot there (owner, 2026-12-25 21:13).
+- What the player saw. KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's, and a jump of 170 to 700 km when it starts down at home. KSC to a Kerbin station and back: exact, but a launch about every 4 days, once the station is back at its recorded place over the depot. As a supply route, and as a loop that only lands at home, both were right.
+- Cause: a loop plays the docked stay at the depot in 10 s, and the aiming of a tour, of a launch from turning ground and of a longer low orbit refused any flight with a stay cut out.
+- **Fix:** a loop's stay is cut only before or after the flight, so nothing timed moves. A tour takes the flight and plays the stay as flown (`MissionLoopUnitBuilder.ReadTourStations`), and the two launches from the ground to one station and home get the cuts for their clock (`StayCutsAfterTheStation`). So do the launches that wait in low orbit first (`LadderMeetingTiming`), which else played a long stay in full while the next launch was spaced for the short one.
+- Left as it was: from the ground to two stations of its planet and home. The way down is not timed to the ground after a second station, with a depot or without, so there it keeps whole periods.
+- Tests: `HomeToADepotTests` (to stations and bases at Kerbin, the Mun, Minmus and Duna and back: with the depot as clean and as often as without, and a stay of an hour at the depot cut on every launch); 16 more made-up trips read the same both ways.
 
 ## ROUTE-LAYTHE-BASE-JOOL-STATION-ONCE: a flight from Laythe base to a Jool station flies only once [FILED 2026-12-25; supply routes and mission loops, low; OPEN]
 
@@ -681,10 +683,13 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). The list of the simulator's trips shows the few whose corner reads just under 90. Moho is looked at with its landings.
 - Tests: `LateArrivalTests` (every ship under way), `LandingCadenceReserveTests.Reserve_FlightLongerThanTheBound_TakesOneWindowMore`.
 
-## LOOP-ONE-LAUNCH-LEAVES-UNTURNED: on three trips from a moon to a station one launch of the first five leaves in the recorded direction [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, medium; OPEN]
+## ~~LOOP-ONE-LAUNCH-LEAVES-UNTURNED~~: on three trips from a moon to a station one launch of the first five left in the recorded direction [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium]
 
-- What the player sees: at the edge of Jool's or Kerbin's space the ship steps by one radius of that space and turns by 54 to 161 degrees, on that one launch.
-- `Bop station > Dres station` and `Bop base > Dres station`, the first launch (the first also comes in 46 radii beside Dres); `Mun base > Laythe station`, the third launch. The same as a loop and as a supply route. The other launches of these trips are clean.
+- What the player saw: at the edge of Jool's or Kerbin's space the ship stepped by one radius of that space and turned by 54 to 161 degrees, on that one launch: `Bop station > Dres station` and `Bop base > Dres station`, the first launch (the first also came in 46 radii beside Dres); `Mun base > Laythe station`, the third launch.
+- Cause: such a window goes next to half way round the Sun, where the plane through both ends stands steeply. A plane 90.6 degrees off the reference plane was taken for a path flown backwards, though it is as good as one of 89.4 where the planet's own orbit is tilted; or the steep plane, leaning to the other side, was laid flat backwards (178.9 degrees). The window then flew for another time than its launch had been turned for, and was not turned at all.
+- **Fix:** forwards or backwards is read against the orbit of the planet the ship leaves, for the recorded flight (`ReaimPlaybackResolver.RecordedLegGoesWith`) and for every window's path (`ReaimTransferSynthesizer.GoesAgainst`: the synthesizer, `OrbitDepartureTurn`, `OrbitArrivalTurn` and its fold), and laying the plane flat is told which way round to go (`ConstrainTransferPlane`, `AlongTarget`). So a flight home from a planet that goes round the Sun backwards itself (Geito of Minor Planets) is not flown against it either.
+- Measured: all ships of the three trips leave within a millionth of the space. What is left is one launch from the Bop base that comes in at Dres at 101 degrees and may step there by the owner's rule of 2026-12-23. The Minor Planets loop `ervo-ground-kerbin-orbit` lost a jump of 856 radii with it.
+- Tests: `SteepWindowTests` (every ship under way), `ReaimTransferSynthesizerTests.ConstrainTransferPlane_ToldTheWay_GoesThatWayFromASteepPlane` and `RecordedLegGoesWith_IsSaidOfTheOrbitOfTheBodyItLeaves`, the row in `MinorPlanetsMatrixTests`.
 
 ## LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; mission loops and supply routes, medium]
 
@@ -720,11 +725,13 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## LOOP-STEP-AT-THE-EDGE-OF-MINMUS: a looped or route ship from a station or base on Minmus to another planet steps up to 146 km as it leaves Minmus' space [FILED 2026-12-25 from the flight `minmus-station-bop-station`]
+## ~~LOOP-STEP-AT-THE-EDGE-OF-MINMUS~~: a looped or route ship from a station or base on Minmus to another planet stepped up to 220 km as it left Minmus' space [FILED 2026-12-25 from the flight `minmus-station-bop-station`; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium; lanes V49G, FFL-7, FFL-98 owe a flight]
 
-**Now:** from Minmus' ground or a station round it everything flown at Minmus turns about Minmus' pole, and the path past it about Minmus' own tilted orbit, then swung onto the point where the ship leaves Minmus' space (`LaunchTurnAxis.Turn`). A swing changes the direction from Kerbin, not the distance, so the rest stays: up to 20 km from its ground to Duna, 10 km from its station to Duna, 51 km (0.023 of its space) from its station to Jool, where the ship leaves straight away from Kerbin; 146 km (0.065) seen once, by way of an orbit round Jool. Rows `minmus-station-bop-station`, loop and route.
-
-**Idea:** aim the first coast round Kerbin again between that point and its own turned end, as `AimedCoast` does for a moon on a stretched orbit. The corner of 1 to 8 degrees at the edge stays either way.
+- What the player saw: a step of 0.02 to 0.1 radii of Minmus' space at its edge, on nearly every trip from a base or station there to another planet, and once in a while a jump by a whole space of Kerbin (Minmus station to a Dres base).
+- Cause: everything flown at Minmus turned about Minmus' pole, and the path past it about Minmus' own tilted orbit, then swung onto the point where the ship leaves Minmus' space (`LaunchTurnAxis.Turn`). A swing changes the direction from Kerbin, not the distance, so the rest stayed.
+- **Fix:** such a ship is aimed on its way from Minmus to Kerbin's edge, as from Ike, Gilly, Bop and Pol (`MoonLaunchAim`, asked first in `MissionLoopUnitBuilder.StampMoonTurn`): one burn on a new coast, and the ship leaves at the hour at which that costs least. Where the way out cannot be aimed (a burn round the Sun aimed from its own orbit, a station and the ground in one flight) it is turned and swung as before.
+- Measured, 50 trips from a Minmus base and station to every other planet, 12 launches of every ship: the step is below 0.00001 radii, launches come as often as before, the corner at Minmus' edge is at most 15 degrees (was 11) and at Kerbin's 34 (was 43). The recorded flight `minmus-ground-duna-recorded`: at most 0.0001 on 21 launches (was 0.0046), corner at most 18 degrees.
+- Tests: `MinmusEdgeTests` (every ship under way), `MoonGroundLoopFixtureTests` (the recorded flight, now with the bodies the game gives the builder), the rows `minmus-station-bop-station`, `minmus-base-part-lap-eve-station` and `minmus-base-one-lap-bop-station` of `ForgedMatrixTests`.
 
 ---
 

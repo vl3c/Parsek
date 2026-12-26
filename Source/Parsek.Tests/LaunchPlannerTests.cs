@@ -276,7 +276,8 @@ namespace Parsek.Tests
                 Refuses(method, taken, "meets-a-station", (ref LaunchPlanRequest r) => r.OriginRead = true);
                 Refuses(method, taken, "meets-a-station", (ref LaunchPlanRequest r) => r.StationLock.HaveCandidate = true);
                 Refuses(method, taken, "meets-a-station",
-                    (ref LaunchPlanRequest r) => r.DockedCuts = new List<GhostPlaybackLogic.LoopCut> { default });
+                    // A loop's are played; a supply route's own switch decides about its cuts.
+                    (ref LaunchPlanRequest r) => { r.DockedCuts = new List<GhostPlaybackLogic.LoopCut> { default }; r.Settings = LaunchSettings.For(new Mission("route-backing", r.Mission.TreeId, "route")); });
                 Refuses(method, taken, "finishes-earlier-run",
                     (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission, UnitTiming.Earlier()));
                 Refuses(method, Of("kerbin-duna-orbit"), "direct", (ref LaunchPlanRequest r) => { });

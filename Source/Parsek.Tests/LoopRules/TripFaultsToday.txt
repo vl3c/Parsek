@@ -1,7 +1,6 @@
 # What the game gets wrong today on the trips of the simulator's tab "All trips", the worst of the first five launches of each: SimulatorTripFaultsTests.
 # trip | way of replaying it: what: size; what: size. A jump is measured in radii of the body's space, a corner in degrees, a miss at a dock in km.
-# The causes, in docs/dev/todo-and-known-bugs.md: out of Minmus LOOP-STEP-AT-THE-EDGE-OF-MINMUS; into a body the sharp turns LOOP-JUMPS-ON-ARRIVAL and
-# REAIM-LANDING-ARRIVAL-TURN leave; to Dres station and to Laythe station LOOP-ONE-LAUNCH-LEAVES-UNTURNED.
+# The causes, in docs/dev/todo-and-known-bugs.md: into a body the sharp turns LOOP-JUMPS-ON-ARRIVAL and REAIM-LANDING-ARRIVAL-TURN leave.
 Bop base > Dres station | loop: jumps out of Jool, radii of its space: 1
 Bop base > Dres station | route: jumps out of Jool, radii of its space: 1
 Bop station > Dres station | loop: corner out of Jool, degrees: 96; jumps into Dres, radii of its space: 46; jumps out of Jool, radii of its space: 1

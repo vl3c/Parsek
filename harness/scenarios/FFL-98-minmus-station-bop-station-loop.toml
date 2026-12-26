@@ -21,7 +21,8 @@ tier = "operator"
 # nearly five years on. `ReplayLaneSpecTests` injects the same flight, flies these steps dry over the units the real builder
 # makes of it, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
 #
-# NOT GATED: the edge of Minmus, where a ship steps by up to 51 km (todo LOOP-STEP-AT-THE-EDGE-OF-MINMUS).
+# Since 2026-12-26 the ship is aimed on its way from Minmus to Kerbin's edge (todo LOOP-STEP-AT-THE-EDGE-OF-MINMUS), so it leaves
+# at another hour and the edge of Minmus has no step either: it is gated by the build's own line. RE-FLIGHT OWED.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no other lane flies from Minmus to a moon of Jool; one boot.
@@ -54,16 +55,16 @@ steps = [
   # A few seconds at 1x after each jump that is followed by another or by a save (stock Vessel.checkLanded, FFL-39).
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3}", maxRate = "1" }, expect = "OK", budget = 120 },
   # The third ship's first launch: up to 300 s before it from the pad, then loaded on the station round Minmus it leaves.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+20628352}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20628358}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+20635153}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20635159}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "ffl98-leave" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl98-leave", focusPid = "2710512000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl98-leave" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20628642}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20635443}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20628672}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20635473}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl98-left" }, expect = "OK" },
   # The map, from the pad: a jump with the station loaded would leave it where it stands (TimeJumpManager.ExecuteJump).
@@ -73,10 +74,10 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+20644813}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20644825}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+20645053}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20645065}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+20651614}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20651626}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+20651854}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+20651866}", maxRate = "1" }, expect = "OK", budget = 120 },
   # The first ship's fourth launch, whose way in at Jool is the far one.
   # 60 s before the edge Sun to Jool, then 180 s after it.
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+152012091}" }, expect = "OK", budget = 300 },
@@ -124,6 +125,7 @@ required = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "station=2710513000 round Bop timed: every launch takes a turn that has it at the dock",
+  "moon turn ELIGIBLE \\(Minmus, aimed on the way [^\\r\\n]*, from station=2710512000 [^\\r\\n]*\\): window 0 turn=",
   # THE THIRD SHIP leaves the real station and Kerbin's space as the turned launch it is.
   "departure turn engaged member=83a9785b7320e223ec6821e812431687#ship2 window=0 [^\\r\\n]* moon=Minmus ",
   "(?s)MISSIONMARK label=ffl98-leave (?:(?!MISSIONMARK label=ffl98-left ).)*?\\[GhostNearVessel\\] sample ghostRec=83a9785b7320e223ec6821e812431687#ship2 vesselPid=2710512000 [^\\r\\n]* radialM=-?[0-9]{1,2}\\.[0-9]{4} alongM=-?[0-9]{1,2}\\.[0-9]{4} ",
