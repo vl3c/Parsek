@@ -9,8 +9,7 @@ aimed launches).
 
 All three were flown on 2026-12-26 at 12edd3d425 and were green on the first attempt. Steps at the edges, measured in the game:
 
-| Lane | Run | Wall | Edges |
-|---|---|---|---|
-| V49G | `2026-12-26_0422` | 322 s | five clean: Minmus 2.0 and 3.7 km, Kerbin 6.8 and 13 km, Duna 39 km |
-| FFL-7 | `2026-12-26_0426` | 276 s | nine clean: Minmus 2 m, Kerbin and Duna 10 to 77 km |
-| FFL-98 | `2026-12-26_0427` | 292 s | clean at Kerbin, Jool and Bop (45 m); the game does not measure Minmus' edge here (`unmeasured why=reaimed-seam-instant-unknown`) |
+- V49G, `2026-12-26_0422`, 322 s: five edges clean, Minmus 2.0 and 3.7 km, Kerbin 6.8 and 13 km, Duna 39 km.
+- FFL-7, `2026-12-26_0426`, 276 s: nine edges clean, Minmus 2 m, Kerbin and Duna 10 to 77 km.
+- FFL-98, `2026-12-26_0427`, 292 s: clean at Kerbin, Jool and Bop (45 m); the game does not measure Minmus' edge here
+  (`unmeasured why=reaimed-seam-instant-unknown`).
