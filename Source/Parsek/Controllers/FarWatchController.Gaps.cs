@@ -754,6 +754,7 @@ namespace Parsek
                         segment.longitudeOfAscendingNode, segment.argumentOfPeriapsis,
                         segment.meanAnomalyAtEpoch, segment.epoch, body);
                     pos = orbit.getPositionAtUT(evalUT);
+                    pos += host.Positioner.PastEndJoinOffset(rec, segment, orbit, body, pos, evalUT);
                     vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(orbit.getOrbitalVelocityAtUT(evalUT));
                     valid = CameraDrone.ValidateState(pos - body.position, vel, body.Radius, body.gravParameter)
                         == CameraDroneStateCheck.Valid;

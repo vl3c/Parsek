@@ -134,6 +134,8 @@ steps = [
   # Launch 1: beside the ship from 120 s before its dock with the depot round Duna, which lasts 1,099,585 s.
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+7172242}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # The ship on the pad came out of the load above a moment ago; a watch is refused while it still settles.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+7172247}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "start", rec = "36c7688b8e5141f7809e2d4dbe9dc094", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+7172362}", maxRate = "10" }, expect = "OK", budget = 300 },
