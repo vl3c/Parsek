@@ -94,6 +94,10 @@ Not released yet.
   as they reach that moon's planet. (LOOP-JUMPS-ON-ARRIVAL)
 - **A loop that ends docked at a depot at home no longer jumps on the way,** and leaves as often
   as one that only lands there. (LOOP-HOME-TO-A-DEPOT-NOT-AIMED)
+- **A loop to a station or base at a moon of another planet and home again no longer jumps,** and
+  meets its station. (LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS)
+- **A flight from Minmus to a Jool station no longer misses it on one launch in twelve.**
+  (LOOP-MINMUS-TO-JOOL-STATION-MISSES-ONE-DOCK)
 - **A flight from a moon to another planet no longer jumps on a rare launch** as it leaves
   Jool's or Kerbin's space. (LOOP-ONE-LAUNCH-LEAVES-UNTURNED)
 - **A flight from Minmus to another planet no longer steps aside** as it leaves Minmus' space.

@@ -6,7 +6,7 @@ namespace Parsek.Reaim
     /// The moon that a piece of a flight past other planets comes to or leaves, where the piece, turned as a whole, does not
     /// lead to it: the coasts to and from it are aimed at where it is (<see cref="IMoonAim"/>). Where the moon alone says when
     /// the piece is flown, that is when it stands over the turned way. Where its ground or a station round it says so, the moon
-    /// may then be a little on or behind (<see cref="AtItsOwnTime"/>).
+    /// may then be a little on or behind.
     /// </summary>
     internal sealed class TourMoonAim
     {
@@ -15,7 +15,6 @@ namespace Parsek.Reaim
         // that: when the moon stands over the turned way, which is the same in every launch.
         private readonly Func<Func<double, double>, IMoonWindowAim> coasts;
         private readonly IMoonWindowAim overTheWay;
-        internal bool AtItsOwnTime => overTheWay == null;
         private readonly Func<double, double> clockDegrees;
 
         /// <param name="clockDegrees">How far the moon goes on in its lap until it stands over a way turned by so much.</param>

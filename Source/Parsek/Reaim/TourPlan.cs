@@ -1114,19 +1114,7 @@ namespace Parsek.Reaim
         {
             double from = piece.FromUT, until = piece.UntilUT;
             string ground = null;
-            var grounds = new List<KeyValuePair<string, double>>();
-            for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
-                if (groundTouches[i].Value >= from && groundTouches[i].Value <= until)
-                    grounds.Add(groundTouches[i]);
-            foreach (KeyValuePair<double, TourTie> met in partings.Met)
-                if (met.Key >= from && met.Key <= until)
-                {
-                    if (met.Value.Ground)
-                        grounds.Add(new KeyValuePair<string, double>(met.Value.Body, met.Value.RecordedUT));
-                    else
-                        piece.Ties.Add(met.Value);
-                }
-            foreach (KeyValuePair<string, double> touch in grounds)
+            foreach (KeyValuePair<string, double> touch in GroundsAndMeetings(piece, groundTouches, partings))
             {
                 TourBody body = bodies.Find(touch.Key);
                 if (body == null)
@@ -1174,6 +1162,25 @@ namespace Parsek.Reaim
                     if (cut.StartUT >= lapsFromUT && MayCut(piece, run, cut))
                         piece.Cuts.Add(cut);
             return null;
+        }
+
+        // The times the ship stands on the ground in this piece. The ships it meets there are tied at once.
+        private static List<KeyValuePair<string, double>> GroundsAndMeetings(
+            TourPiece piece, IReadOnlyList<KeyValuePair<string, double>> groundTouches, TourPartings partings)
+        {
+            var grounds = new List<KeyValuePair<string, double>>();
+            for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
+                if (groundTouches[i].Value >= piece.FromUT && groundTouches[i].Value <= piece.UntilUT)
+                    grounds.Add(groundTouches[i]);
+            foreach (KeyValuePair<double, TourTie> met in partings.Met)
+                if (met.Key >= piece.FromUT && met.Key <= piece.UntilUT)
+                {
+                    if (met.Value.Ground)
+                        grounds.Add(new KeyValuePair<string, double>(met.Value.Body, met.Value.RecordedUT));
+                    else
+                        piece.Ties.Add(met.Value);
+                }
+            return grounds;
         }
 
         // Notes when the ship is in the space of the moon its tilted station goes round. False when that is not known.
