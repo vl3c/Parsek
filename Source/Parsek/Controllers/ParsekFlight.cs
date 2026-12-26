@@ -530,6 +530,9 @@ namespace Parsek
             // The aligned placement's coast run, segment and pre-turn target
             // (design-ghost-attitude-seams.md 5), read by the same seam ease.
             public GhostCoastPlacement coast;
+            // How far the ending ghost was moved on past its last sample at a seam (SeamCarry);
+            // zero for every other placement.
+            public Vector3d seamCarryOffset;
         }
 
         internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();

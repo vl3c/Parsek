@@ -58,7 +58,7 @@ Not released yet.
 - **Recording starts when you drive off in a parked ship** or press Fly on a slow PC, and a nearby
   ship you only looked at stays recorded after a quickload. (FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
 - **Replayed ships no longer bob beside yours, blink out, stutter or show twice** where one recorded
-  piece ends and the next starts. (GHOST-COAST-CHORD-BOB)
+  piece ends and the next starts, as at a dock or an EVA. (GHOST-COAST-CHORD-BOB)
 - **Replayed ships no longer jump or stand still during a long coast** or on leaving a tiny moon;
   new recordings keep an orbit's place exactly. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
 - **Reentry flames show on replays up to about 2.3 km away,** and up to 3 nearby replayed ships stay
@@ -73,6 +73,8 @@ Not released yet.
   Space Center too, and so do placed science parts that turn real. (REWATCH-EVA-GHOST-HOVER)
 - **A lander stage left behind when its cabin undocks no longer explodes in the replay;** it stays
   where it landed and comes back after a rewind. (REMNANT-AFTER-UNDOCK-SEALED-DESTROYED)
+- **A probe that separates is on screen from its first moment** in new recordings, no longer half a
+  second late. (PROBE-FIRST-HALF-SECOND-MISSING)
 - **A distant replayed ship drops its stages when they separate,** a big one no longer vanishes at a
   staging, and none shows as a plain sphere after an undock. (FAR-GHOST-KEEPS-DROPPED-STAGES)
 - **Two ships flying close together replay cleanly:** no jumping about after they enter the air, and

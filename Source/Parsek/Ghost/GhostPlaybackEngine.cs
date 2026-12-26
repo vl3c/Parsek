@@ -528,6 +528,7 @@ namespace Parsek
                     if (entryFailurePause.Count > 0)
                         NotePlaybackEntryWorked(i, trajectories[i], flags[i]);
                 }
+                HideCarriedGhostsTakenOver(flags);
             }
             finally
             {
@@ -772,6 +773,15 @@ namespace Parsek
             {
                 HideEntryAtWarp(i, traj, f, ctx, state, ghostActive);
                 return;
+            }
+
+            // === Seam between two recordings: the ending ghost is drawn on until the next ones are ===
+            // Its completion waits with it, so a watch goes over to a ghost that is there.
+            if (pastEnd && IsCarriedAcrossSeam(i, traj, f, ctx.currentUT, state, out _))
+            {
+                inRange = true;
+                pastEnd = false;
+                pastEffectiveEnd = false;
             }
 
             // === Chain-seam handoff: shadow the head when the chain
