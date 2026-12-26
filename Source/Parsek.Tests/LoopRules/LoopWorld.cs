@@ -176,6 +176,8 @@ namespace Parsek.Tests.LoopRules
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
                 GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
+                LoopTails.BridgeBodiesForTesting = BridgeBodyOf;
+                LoopTails.BodiesForTesting = ExtrapolationBodies;
                 GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
                 // A route reads a body here to cut its docked stays; without it every stay is kept (body-lookup-failed).
                 RouteOrchestrator.LoopUnitBodyInfoForTesting = source;
@@ -216,6 +218,10 @@ namespace Parsek.Tests.LoopRules
             LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
             GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
+            LoopTails.BridgeBodiesForTesting = null;
+            LoopTails.BodiesForTesting = null;
+            LoopTails.Forget();
+            PlaybackRows.Clear();
             GhostMapPresence.FindBodyByNameForTesting = priorMapBody;
             GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = priorLive;
             RouteOrchestrator.LoopUnitBodyInfoForTesting = priorRoutes;
@@ -272,6 +278,19 @@ namespace Parsek.Tests.LoopRules
             BodyRotation? r = source.BodyRotationOf(name);
             return r == null ? (UnrecordedCoastBridge.BridgeBody?)null : new UnrecordedCoastBridge.BridgeBody { Rotation = r.Value };
         }
+
+        /// <summary>The bodies as the trajectory finalizer reads them, every ground at sea level.</summary>
+        internal Dictionary<string, ExtrapolationBody> ExtrapolationBodies()
+            => bodies.Values.ToDictionary(b => b.bodyName, b => new ExtrapolationBody
+            {
+                Name = b.bodyName, ParentBodyName = ParentOf(b.bodyName), GravitationalParameter = b.gravParameter, Radius = b.Radius,
+                AtmosphereDepth = b.atmosphereDepth, SphereOfInfluence = b.sphereOfInfluence,
+                ParentFrameState = ParentOf(b.bodyName) == null ? null : (ParentFrameStateResolver)((double ut, out Vector3d position, out Vector3d velocity) =>
+                {
+                    position = b.orbitDriver.orbit.getRelativePositionAtUT(ut);
+                    velocity = b.orbitDriver.orbit.getOrbitalVelocityAtUT(ut);
+                }),
+            });
 
         private sealed class LiveQuery : IStationApproachLiveQuery
         {

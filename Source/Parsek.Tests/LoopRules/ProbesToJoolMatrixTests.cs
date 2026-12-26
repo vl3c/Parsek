@@ -30,14 +30,14 @@ namespace Parsek.Tests.LoopRules
 
         internal static readonly MatrixRow[] Rows =
         {
-            Row("Laythe", Situations.FitsNoRule, true).Gap(NobodyRecorded, Parts(3110)),
-            Row("Pol", Situations.BurnRoundTheSun, true).Gap(NobodyRecorded, Parts(6.365e7)),
-            Row("Bop", Situations.BurnRoundTheSun, true).Gap(NobodyRecorded, Parts(6.365e7), Seen(5)),
-            Row("Vall", Situations.BurnRoundTheSun, true).Gap(NobodyRecorded, Parts(6.367e7), Seen(5)),
-            Row("Laythe", Situations.FitsNoRule, false).Gap(NobodyRecorded, Parts(3110)),
-            Row("Pol", Situations.BurnRoundTheSun, false).Gap(NobodyRecorded, Parts(6.365e7)),
-            Row("Bop", Situations.BurnRoundTheSun, false).Gap(NobodyRecorded, Parts(6.365e7), Seen(5)),
-            Row("Vall", Situations.BurnRoundTheSun, false).Gap(NobodyRecorded, Parts(6.367e7), Seen(5)),
+            Row("Laythe", Situations.FitsNoRule, true).Meets(),
+            Row("Pol", Situations.BurnRoundTheSun, true).Meets(),
+            Row("Bop", Situations.BurnRoundTheSun, true).Meets(),
+            Row("Vall", Situations.BurnRoundTheSun, true).Meets(),
+            Row("Laythe", Situations.FitsNoRule, false).Meets(),
+            Row("Pol", Situations.BurnRoundTheSun, false).Meets(),
+            Row("Bop", Situations.BurnRoundTheSun, false).Meets(),
+            Row("Vall", Situations.BurnRoundTheSun, false).Meets(),
         };
 
         public static IEnumerable<object[]> Keys => Rows.Select(r => new object[] { r.Key });

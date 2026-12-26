@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Reaim;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A looped or route ship is drawn all through its flight (owner ruling 2026-12-26): what it is drawn from where nobody
+    /// recorded it, when, and that nothing of it reaches the recording. The two bodies are made up: Home, and Moon standing
+    /// in one place beside it.
+    /// </summary>
+    [Collection("Sequential")]
+    public class LoopTailsTests : IDisposable
+    {
+        private const double HomeMu = 3.5316e12, HomeRadius = 600000.0, MoonMu = 6.5138398e10, MoonRadius = 200000.0;
+        private readonly List<string> logLines = new List<string>();
+
+        public LoopTailsTests()
+        {
+            Reset();
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            LoopTails.BodiesForTesting = Bodies;
+            LoopTails.BridgeBodiesForTesting = name => name != "Home" ? (UnrecordedCoastBridge.BridgeBody?)null
+                : new UnrecordedCoastBridge.BridgeBody
+                {
+                    Rotation = new TrajectoryMath.BoundaryFrame.BodyRotation
+                    {
+                        BodyName = "Home", Radius = HomeRadius, GravParameter = HomeMu, RotationPeriod = 21600.0,
+                    },
+                };
+        }
+
+        public void Dispose() => Reset();
+
+        private static void Reset()
+        {
+            LoopTails.BodiesForTesting = null;
+            LoopTails.BridgeBodiesForTesting = null;
+            LoopTails.Forget();
+            PlaybackRows.Clear();
+            ParsekLog.ResetTestOverrides();
+            RecordingStore.ResetForTesting();
+            MissionLoopUnitBuilder.SuppressLogging = false;
+        }
+
+        private static Dictionary<string, ExtrapolationBody> Bodies() => new Dictionary<string, ExtrapolationBody>
+        {
+            ["Home"] = new ExtrapolationBody { Name = "Home", GravitationalParameter = HomeMu, Radius = HomeRadius },
+            ["Moon"] = new ExtrapolationBody
+            {
+                Name = "Moon", ParentBodyName = "Home", GravitationalParameter = MoonMu, Radius = MoonRadius, SphereOfInfluence = 2429559.0,
+                ParentFrameState = (double ut, out Vector3d position, out Vector3d velocity) =>
+                {
+                    position = new Vector3d(-12000000.0, 0.0, 0.0);
+                    velocity = Vector3d.zero;
+                },
+            },
+        };
+
+        private static OrbitSegment Orbit(double start, double end, double sma = 700000.0, double ecc = 0.0, double meanAnomaly = 0.0)
+            => new OrbitSegment
+            {
+                bodyName = "Home", startUT = start, endUT = end, epoch = start,
+                semiMajorAxis = sma, eccentricity = ecc, meanAnomalyAtEpoch = meanAnomaly,
+            };
+
+        private static Recording Piece(string id, double start, double end, TerminalState? terminal = null, OrbitSegment? orbit = null)
+        {
+            var rec = new Recording
+            {
+                RecordingId = id, VesselName = "Ship " + id, ChainId = "C", ChainIndex = (int)start,
+                ExplicitStartUT = start, ExplicitEndUT = end, TerminalStateValue = terminal,
+            };
+            if (orbit.HasValue)
+                rec.OrbitSegments.Add(orbit.Value);
+            return rec;
+        }
+
+        private static Recording OnTheGround(string id, double start, double end, TerminalState? terminal = TerminalState.Landed)
+        {
+            Recording rec = Piece(id, start, end, terminal);
+            var frames = new List<TrajectoryPoint> { Ground(start, 1.0), Ground(end, 2.0) };
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.SurfaceStationary, referenceFrame = ReferenceFrame.Absolute,
+                startUT = start, endUT = end, frames = frames, checkpoints = new List<OrbitSegment>(),
+            });
+            rec.Points.AddRange(frames);
+            return rec;
+        }
+
+        private static TrajectoryPoint Ground(double ut, double longitude) => new TrajectoryPoint
+        {
+            ut = ut, bodyName = "Home", latitude = 0.5, longitude = longitude, altitude = 70.0,
+            rotation = Quaternion.identity, velocity = new Vector3(3f, 0f, 0f), recordedGroundClearance = double.NaN,
+        };
+
+        // ---- what it is drawn from
+
+        [Fact]
+        public void AShipLeftOnAnOrbit_GoesOnRoundIt()
+        {
+            Recording rec = Piece("a", 100.0, 200.0, TerminalState.Orbiting, Orbit(100.0, 200.0));
+            Recording view = LoopTails.Of(rec, 9000.0, null, out string how);
+
+            OrbitSegment tail = Assert.Single(view.Tail.Orbits);
+            Assert.True(tail.isPredicted);
+            Assert.Equal(("Home", 200.0, 9000.0), (tail.bodyName, tail.startUT, tail.endUT));
+            Assert.Equal(700000.0, tail.semiMajorAxis, 0);
+            Assert.Equal(2, view.OrbitSegments.Count);
+            Assert.Empty(view.TrackSections);
+            Assert.Same(view.Tail, DrawnTail.In(view.OrbitSegments));
+            Assert.Same(rec.OrbitSegments, DrawnTail.RecordedOnly(view.OrbitSegments));
+        }
+
+        [Fact]
+        public void NothingOfATail_ReachesTheRecording()
+        {
+            Recording rec = Piece("a", 100.0, 200.0, TerminalState.Orbiting, Orbit(100.0, 200.0));
+            Recording ground = OnTheGround("g", 100.0, 200.0);
+            Recording view = LoopTails.Of(rec, 9000.0, null, out _), standing = LoopTails.Of(ground, 9000.0, null, out _);
+
+            Assert.Same(rec, view.Flown);
+            Assert.Same(ground, standing.Flown);
+            Assert.Same(rec, rec.Flown);
+            Assert.Single(rec.OrbitSegments);
+            Assert.Null(rec.Tail);
+            Assert.Null(DrawnTail.In(rec.OrbitSegments));
+            Assert.Single(ground.TrackSections);
+            Assert.Equal(2, ground.Points.Count);
+        }
+
+        [Fact]
+        public void AShipOnTheGround_Stands()
+        {
+            Recording view = LoopTails.Of(OnTheGround("g", 100.0, 200.0), 9000.0, null, out string how);
+
+            Assert.Equal("stands", how);
+            Assert.Empty(view.Tail.Orbits);
+            TrackSection s = view.TrackSections.Last();
+            Assert.Equal((200.0, 9000.0, ReferenceFrame.Absolute), (s.startUT, s.endUT, s.referenceFrame));
+            Assert.All(s.frames, p => Assert.Equal((2.0, 70.0, 0f), (p.longitude, p.altitude, p.velocity.x)));
+        }
+
+        // catches: a ship drawn through the ground where its next recording finds it landed.
+        [Fact]
+        public void AShipThatComesDown_StandsWhereItsNextRecordingFindsIt()
+        {
+            // The lowest point is 100 km under the ground.
+            Recording rec = Piece("a", 100.0, 200.0, TerminalState.SubOrbital, Orbit(100.0, 200.0, 600000.0, 1.0 / 6.0, 3.0));
+            Recording view = LoopTails.Of(rec, 9000.0, OnTheGround("b", 9000.0, 9500.0), out string how);
+
+            OrbitSegment fall = Assert.Single(view.Tail.Orbits);
+            Assert.InRange(fall.endUT, 201.0, 3000.0);
+            TrackSection stand = Assert.Single(view.TrackSections);
+            Assert.Equal((fall.endUT, 9000.0), (stand.startUT, stand.endUT));
+            Assert.Equal(1.0, stand.frames[0].longitude);
+            Assert.EndsWith("then stands", how);
+        }
+
+        [Fact]
+        public void AShipThatReachesAMoon_GoesOnRoundTheMoon()
+        {
+            Recording rec = Piece("a", 100.0, 200.0, TerminalState.Orbiting, Orbit(100.0, 200.0, 6400000.0, 0.890625));
+            Recording view = LoopTails.Of(rec, 40000.0, null, out _);
+
+            Assert.True(view.Tail.Orbits.Count >= 2, view.Tail.Orbits.Count + " orbits");
+            Assert.Equal("Moon", view.Tail.Orbits[1].bodyName);
+            for (int i = 1; i < view.Tail.Orbits.Count; i++)
+                Assert.Equal(view.Tail.Orbits[i - 1].endUT, view.Tail.Orbits[i].startUT);
+            Assert.All(view.Tail.Orbits, s => Assert.True(s.isPredicted));
+        }
+
+        [Fact]
+        public void NoTail_WithoutTimeOrWithoutAPlace()
+        {
+            Assert.Null(LoopTails.Of(OnTheGround("g", 100.0, 200.0), 200.0, null, out _));
+            Assert.Null(LoopTails.Of(Piece("a", 100.0, 200.0), 900.0, null, out string how));
+            Assert.NotNull(how);
+        }
+
+        // ---- when
+
+        private static GhostPlaybackLogic.LoopUnitSet Loop(List<Recording> recs, Action<Mission> with = null)
+        {
+            var tree = new RecordingTree { Id = "t", RootRecordingId = recs[0].RecordingId };
+            foreach (Recording rec in recs)
+                tree.Recordings[rec.RecordingId] = rec;
+            var mission = new Mission("m", "t", "M") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 5000.0 };
+            with?.Invoke(mission);
+            return MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0);
+        }
+
+        private static (double Until, string Next)? TailOf(GhostPlaybackLogic.LoopUnitSet units, int member)
+            => units.UnitsByOwner.Values.Single().TryGetDrawnTail(member, out double until, out string next) ? (until, next) : ((double, string)?)null;
+
+        [Fact]
+        public void AnUnrecordedPause_IsDrawnToTheNextRecording_AndTimesNothing()
+        {
+            GhostPlaybackLogic.LoopUnitSet paused = Loop(new List<Recording> { Piece("a", 100.0, 200.0), Piece("b", 300.0, 400.0) });
+            GhostPlaybackLogic.LoopUnit unit = paused.UnitsByOwner.Values.Single();
+
+            Assert.Equal((300.0, "b"), TailOf(paused, 0));
+            Assert.Null(TailOf(paused, 1));
+            Assert.Equal(300.0, unit.MemberEndUT(0, 200.0));
+            Assert.Equal(200.0, unit.MemberFlownEndUT(0, 1.0));
+            Assert.Equal((100.0, 400.0), (unit.SpanStartUT, unit.SpanEndUT));
+        }
+
+        [Fact]
+        public void PiecesThatMeet_HaveNoTail()
+            => Assert.Null(TailOf(Loop(new List<Recording> { Piece("a", 100.0, 200.0), Piece("b", 200.0, 400.0) }), 0));
+
+        [Fact]
+        public void APieceTheMissionLeavesOut_IsNotReachedByATail()
+        {
+            var recs = new List<Recording> { Piece("a", 100.0, 200.0), Piece("b", 300.0, 400.0) };
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100.0, 200.0),
+            };
+            Assert.Same(windows, Drawn(windows, recs, 400.0));
+            // Cut short by the selection, it ends where the player cut it.
+            windows[0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100.0, 150.0);
+            windows[1] = new GhostPlaybackLogic.LoopUnit.MemberWindow(300.0, 400.0);
+            Assert.Same(windows, Drawn(windows, recs, 400.0));
+        }
+
+        [Theory]
+        [InlineData(TerminalState.Orbiting, true)]
+        [InlineData(TerminalState.SubOrbital, true)]
+        [InlineData(TerminalState.Landed, true)]
+        [InlineData(TerminalState.Splashed, true)]
+        [InlineData(TerminalState.Destroyed, false)]
+        [InlineData(TerminalState.Recovered, false)]
+        [InlineData(TerminalState.Docked, false)]
+        [InlineData(TerminalState.Boarded, false)]
+        public void AfterItsLastRecording_AShipThatFlewOn_IsDrawnToTheEndOfTheFlight(TerminalState terminal, bool drawnOn)
+        {
+            var recs = new List<Recording> { Piece("a", 100.0, 200.0, terminal) };
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100.0, 200.0),
+            };
+            Assert.Equal(drawnOn ? 900.0 : 200.0, Drawn(windows, recs, 900.0)[0].EndUT);
+        }
+
+        private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Drawn(
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<Recording> recs, double spanEnd)
+        {
+            var tree = new RecordingTree { Id = "t", RootRecordingId = recs[0].RecordingId };
+            foreach (Recording rec in recs)
+                tree.Recordings[rec.RecordingId] = rec;
+            return MissionLoopUnitBuilder.WithDrawnTails(windows, MissionStructureBuilder.Build(tree), recs,
+                recs.Select((r, i) => (r.RecordingId, i)).ToDictionary(p => p.RecordingId, p => p.i), spanEnd);
+        }
+
+        // ---- the rows of the scenes
+
+        private static (Recording A, Recording B, GhostPlaybackLogic.LoopUnitSet Units) Committed()
+        {
+            Recording a = OnTheGround("a", 100.0, 200.0, null), b = OnTheGround("b", 300.0, 400.0);
+            RecordingStore.AddCommittedInternal(a);
+            RecordingStore.AddCommittedInternal(b);
+            return (a, b, Loop(new List<Recording> { a, b }));
+        }
+
+        [Fact]
+        public void TheRows_AreTheRecordings_WhileNothingFlies()
+        {
+            (Recording a, _, GhostPlaybackLogic.LoopUnitSet units) = Committed();
+            LoopTails.Show(null);
+            Assert.Same(RecordingStore.CommittedRecordings, PlaybackRows.All);
+            LoopTails.Show(units);
+            Assert.NotSame(a, PlaybackRows.All[0]);
+            LoopTails.Show(null);
+            Assert.Same(RecordingStore.CommittedRecordings, PlaybackRows.All);
+        }
+
+        [Fact]
+        public void ARowDrawnOn_IsOneObject_AndFollowsItsRecording()
+        {
+            (Recording a, Recording b, GhostPlaybackLogic.LoopUnitSet units) = Committed();
+            LoopTails.Show(units);
+            Recording row = PlaybackRows.All[0];
+            Assert.Same(a, row.Flown);
+            Assert.Same(b, PlaybackRows.All[1]);
+            Assert.Same(a, PlaybackRows.WithoutTails[0]);
+            Assert.Same(row, PlaybackRows.Drawn(a));
+            Assert.Same(b, PlaybackRows.Drawn(b));
+            Assert.Equal(300.0, row.TrackSections.Last().endUT);
+
+            a.VesselName = "Renamed";
+            a.VesselSpawned = true;
+            LoopTails.Show(units);
+            Assert.Same(row, PlaybackRows.All[0]);
+            Assert.Equal(("Renamed", true), (row.VesselName, row.VesselSpawned));
+            Assert.Single(logLines, l => l.Contains("[LoopTail]") && l.Contains("drawn past its end: recording=a"));
+        }
+
+        // catches: the view of a recording served for the one that took its place in the list in mid-frame.
+        [Fact]
+        public void ARowThatMoved_IsTheRecordingThatStandsThere()
+        {
+            (_, Recording b, GhostPlaybackLogic.LoopUnitSet units) = Committed();
+            LoopTails.Show(units);
+            RecordingStore.RemoveCommittedAt(0, null);
+            Assert.Same(b, PlaybackRows.All[0]);
+        }
+
+        // ---- a launch that is aimed again
+
+        private static OrbitSegment Conic(string body, double start, double end, double lan, double sma = 1e7) => new OrbitSegment
+        {
+            bodyName = body, startUT = start, endUT = end, epoch = start, semiMajorAxis = sma, longitudeOfAscendingNode = lan,
+        };
+
+        private static List<OrbitSegment> Behind(OrbitSegment last, params OrbitSegment[] tail)
+            => ReaimPlaybackResolver.AddTail(new List<OrbitSegment> { last }, tail, "Sun",
+                "Duna", 40.0, "Kerbin", 15.0, 1000.0, 0.0, 5000.0);
+
+        [Fact]
+        public void ATailAtTheTarget_IsTurnedWithTheArrival()
+        {
+            List<OrbitSegment> drawn = Behind(Conic("Duna", 5000.0, 6000.0, 50.0), Conic("Duna", 6000.0, 7000.0, 10.0));
+            Assert.Equal(50.0, drawn[1].longitudeOfAscendingNode, 6);
+            Assert.Equal((6000.0, 7000.0), (drawn[1].startUT, drawn[1].endUT));
+        }
+
+        [Fact]
+        public void ATailBeforeTheDeparture_IsTurnedWithTheLaunch()
+            => Assert.Equal(25.0, Behind(Conic("Kerbin", 100.0, 200.0, 25.0), Conic("Kerbin", 200.0, 400.0, 10.0))[1].longitudeOfAscendingNode, 6);
+
+        // catches: a ship drawn on its recorded way round the Sun, which this launch does not fly.
+        [Fact]
+        public void ATailRoundTheSun_GoesOnAlongTheWindowsOwnOrbit()
+        {
+            OrbitSegment tail = Behind(Conic("Sun", 1500.0, 2000.0, 77.0, 2e10), Conic("Sun", 2000.0, 3000.0, 10.0, 1.5e10))[1];
+            Assert.Equal((77.0, 2e10, 1500.0), (tail.longitudeOfAscendingNode, tail.semiMajorAxis, tail.epoch));
+            Assert.Equal((2000.0, 3000.0, true), (tail.startUT, tail.endUT, tail.isPredicted));
+        }
+    }
+}

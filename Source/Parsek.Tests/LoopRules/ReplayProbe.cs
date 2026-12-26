@@ -92,13 +92,21 @@ namespace Parsek.Tests.LoopRules
         {
             this.world = world;
             this.units = units;
-            this.committed = committed;
+            this.committed = committed = DrawnRows(units, committed);
             oneShip = ship != null;
             main = unit = ship ?? units.UnitsByOwner.Values.Single(u => !units.UnitsByOwner.Values.Any(o => o.Parted.Any(p => p.OwnerIndex == u.OwnerIndex)));
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
             positioner = NewPositioner(units, out host);
             marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
             GhostMapPresence.NoteMapLoopUnits(units);
+        }
+
+        // The rows the scenes draw (PlaybackRows.ShowTails).
+        private static List<Recording> DrawnRows(GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed)
+        {
+            Dictionary<int, Recording> tails = LoopTails.RowsOf(units, committed);
+            PlaybackRows.ShowTails(tails);
+            return tails == null ? committed : committed.Select((r, i) => tails.TryGetValue(i, out Recording tail) ? tail : r).ToList();
         }
 
         /// <summary>The flight scene's positioner over a host with nothing but its orbit cache.</summary>

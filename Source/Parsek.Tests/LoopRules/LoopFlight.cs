@@ -301,7 +301,8 @@ namespace Parsek.Tests.LoopRules
 
         internal double StartOf(int member) => UnitOf(member).MemberStartUT(member, Committed[member].StartUT);
 
-        internal double EndOf(int member) => UnitOf(member).MemberEndUT(member, Committed[member].EndUT);
+        /// <summary>Where a member's own flight ends; it may be drawn on from there (<see cref="LoopTails"/>).</summary>
+        internal double EndOf(int member) => UnitOf(member).MemberFlownEndUT(member, Committed[member].EndUT);
 
         internal double EndUT => Unit.Parted.Select(u => u.SpanEndUT).Append(Unit.SpanEndUT).Max();
 

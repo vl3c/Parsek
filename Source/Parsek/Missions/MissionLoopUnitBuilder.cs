@@ -780,6 +780,9 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
+            if (launch.Parted != null)
+                foreach (LaunchPlan.PartedShip ship in launch.Parted)
+                    ship.MemberWindows = WithDrawnTails(ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT);
             AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
             if (parted != null)
             {
@@ -813,7 +816,7 @@ namespace Parsek
                 launch.Reaim, bodyInfo, ref launch.LaunchHold.Engaged, ref launch.LaunchHold.RotationPeriodSeconds, ref launch.LaunchHold.SoiExitUT);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
-                launch.OverlapCadenceSeconds, launch.MemberWindows ?? memberWindowByIndex, launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
+                launch.OverlapCadenceSeconds, WithDrawnTails(launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, spanEndUT), launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
                 launch.LoiterCuts, launch.ArrivalHold.HoldSeconds, launch.ArrivalHold.HoldAtUT,
                 launch.ArrivalHold.AlignPeriodSeconds, launch.ArrivalHold.AmberReason,
                 launch.LaunchHold.RotationPeriodSeconds, launch.LaunchHold.Engaged, launch.LaunchHold.SoiExitUT,

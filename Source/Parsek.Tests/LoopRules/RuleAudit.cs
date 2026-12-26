@@ -1016,7 +1016,9 @@ namespace Parsek.Tests.LoopRules
                         }
                 foreach ((Shown a, Shown b) in steps)
                 {
-                    if (b.Live - a.Live > StepSeconds * 2.0 + 1e-6
+                    // To the orbit a ship is left on where nobody recorded it, and from there to its next recording, it may
+                    // jump (owner ruling 2026-12-26).
+                    if (b.Live - a.Live > StepSeconds * 2.0 + 1e-6 || PastItsEnd(a) || PastItsEnd(b)
                         || events.Any(e => e.Kind == LoopEventKind.Edge && e.UT >= a.ReplayUT - 1.0 && e.UT <= b.ReplayUT + 1.0))
                         continue;
                     // A step the recording itself has there is part of the flight; it is read only for a step that counts.
@@ -1028,6 +1030,8 @@ namespace Parsek.Tests.LoopRules
                     launch.WorstJumpReplayUT = b.ReplayUT;
                 }
             }
+
+            private bool PastItsEnd(Shown s) => s.ReplayUT > f.EndOf(s.Member) + 1e-6;
 
             private static IEnumerable<double> Joints(Recording rec, double from, double to)
                 => (rec.TrackSections ?? new List<TrackSection>()).SelectMany(s => new[] { s.startUT, s.endUT })
