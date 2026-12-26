@@ -1382,6 +1382,7 @@ namespace Parsek
                 leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
                 MeshRenderer clone = leaf.gameObject.AddComponent<MeshRenderer>();
                 clone.sharedMaterials = mr.sharedMaterials;
+                dressing?.Apply(partName, prefab, mr, clone);
                 // A flame shape Firefly's patches add to a part (a shuttle, an Apollo pod): Firefly
                 // hides it on the real ship and draws flames on it, and so do ghosts.
                 if (GhostFireflyFx.IsEnvelopeName(mr.name))
@@ -1391,7 +1392,6 @@ namespace Parsek
                         $"    Part '{partName}' pid={persistentId}: flame shape '{mr.name}' kept hidden", 60.0);
                     continue;
                 }
-                dressing?.Apply(partName, prefab, mr, clone);
                 meshCount++;
                 added = true;
             }
