@@ -104,7 +104,7 @@ Not released yet.
   the station, not once in hundreds of days. (MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES)
 - **Loops and routes from a moon straight to a station round its planet launch far more often:**
   Mun every 2 days, not 6; Ike every 6 hours. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
-- **Loops and routes from a station to a base on a far moon launch every day or two** where they
+- **Loops and routes from a station to a base on a far moon launch about every 6 days** where they
   waited years: Eve to Gilly, Jool to Bop. (OPEN-COAST-TO-A-MOON-ONCE-IN-YEARS)
 - **Loops and routes between the stations of two small moons launch far more often:** Hale to
   Ovok every 42 days on average, not every 189. (STATIONS-OF-TWO-MOONS-SELDOM)
