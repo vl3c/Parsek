@@ -113,7 +113,7 @@ namespace Parsek.Tests.Race
             var cover = new FlightCover(new[]
             {
                 Flight("late", 500, 600), Flight("short", 150, 160), Flight("long", 100, 400),
-            });
+            }, new StandingLeftover[0]);
             Assert.Equal(shown ? null : FlightCover.NotCovered,
                 cover.WhyNotProved(new StandingMilestone { UT = ut, RecordingId = "short" }));
         }

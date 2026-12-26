@@ -17,6 +17,8 @@ namespace Parsek
         internal bool NeverShown;
         /// <summary><see cref="StandingMilestone.InOrbit"/>.</summary>
         internal bool InOrbit;
+        /// <summary>As <see cref="StandingMilestone.Coast"/>.</summary>
+        internal CoastToBody Coast;
     }
 
     /// <summary>
@@ -93,13 +95,20 @@ namespace Parsek
                 string flight = row.NeverShown ? ""
                     : !string.IsNullOrEmpty(row.RecordingId) ? row.RecordingId
                     : FlightAt(row, flights, firstShared);
+                // While its mission is flown on, a coasting ship's fly-by has the date stock saw and no flight. The
+                // standing has it already, with the date of the orbit.
+                if (flight.Length == 0 && carried.Exists(c => c.Coast != null && c.MilestoneId == row.MilestoneId && c.Coast.IsDateOf(c.UT, row.UT)))
+                    continue;
                 if ((flight.Length > 0 && !shared.Contains(flight)) || !CanBeShared(row))
                 {
                     if (!carried.Exists(c => KeyOf(c) == KeyOf(row.MilestoneId, row.UT, flight)))
                         table.LeftOut++;
                     continue;
                 }
-                var found = new StandingMilestone { MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight, InOrbit = row.InOrbit };
+                var found = new StandingMilestone
+                {
+                    MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight, InOrbit = row.InOrbit, Coast = row.Coast
+                };
                 found.Since = firstShared.TryGetValue(KeyOf(found), out int since) ? since : nextSeq;
                 string date = DateOf(found);
                 StandingMilestone there;
@@ -149,8 +158,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The flight that was being recorded at a date the ledger books to none (a ship that coasts past the
-        /// Mun while the player is in the Tracking Station); empty when there was none.
+        /// The flight that was being recorded at a date the ledger books to none; empty when there was none.
+        /// A fly-by of a ship nobody was flying does not come here: its ship is known (<see cref="CoastToBody"/>).
         ///
         /// <para>The one the date was shared with before stays, whatever was flown since: with another it
         /// would look like a new date. A recording begins and ends at a sample, so one that ends just

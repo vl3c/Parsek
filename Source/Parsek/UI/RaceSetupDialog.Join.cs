@@ -16,7 +16,7 @@ namespace Parsek
 
         private List<DialogGUIBase> JoinFolderPage()
         {
-            var parts = new List<DialogGUIBase> { WhiteLabel("Type or paste the path of the folder your friend shared with you.") };
+            var parts = new List<DialogGUIBase> { WhiteLabel(RaceSetupText.ConnectJoin), WhiteLabel(RaceSetupText.HowToWin) };
             parts.AddRange(FolderParts(join.SharedFolder, text => join.SharedFolder = text, () => join.SharedFolder,
                 () => ReadRace(), () => joinAnswer));
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel),

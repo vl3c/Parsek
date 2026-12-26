@@ -5,7 +5,8 @@ namespace Parsek
 {
     /// <summary>
     /// "The replay is the proof" (design 7.8): a date counts only while the player shares a flight of
-    /// that mission that was being recorded at that moment.
+    /// that mission that was being recorded at that moment. A fly-by of a ship nobody was flying counts too, when
+    /// the flight left the ship as it was until then and on an orbit that leads into the body at that date.
     ///
     /// <para>The rows come from another PC and there may be thousands of each, so a date is looked up
     /// and not searched for.</para>
@@ -28,9 +29,12 @@ namespace Parsek
         }
 
         private readonly Dictionary<string, TreeFlights> missionOf = new Dictionary<string, TreeFlights>(StringComparer.Ordinal);
+        private readonly Dictionary<string, StandingLeftover> leftBehind = new Dictionary<string, StandingLeftover>(StringComparer.Ordinal);
 
-        internal FlightCover(IEnumerable<StandingRecording> recordings)
+        internal FlightCover(IEnumerable<StandingRecording> recordings, IEnumerable<StandingLeftover> leftovers)
         {
+            foreach (StandingLeftover ship in leftovers)
+                leftBehind[ship.RecordingId] = ship;
             var missions = new Dictionary<string, TreeFlights>(StringComparer.Ordinal);
             foreach (StandingRecording rec in recordings)
             {
@@ -63,7 +67,15 @@ namespace Parsek
             if (!missionOf.TryGetValue(claim.RecordingId, out mission))
                 return FlightNotListed;
             int last = LastAtOrBefore(mission.Starts, claim.UT + SlackSeconds);
-            return last >= 0 && mission.LatestEnd[last] >= claim.UT - SlackSeconds ? null : NotCovered;
+            return last >= 0 && mission.LatestEnd[last] >= claim.UT - SlackSeconds || IsOnItsWay(claim) ? null : NotCovered;
+        }
+
+        private bool IsOnItsWay(StandingMilestone claim)
+        {
+            StandingLeftover ship;
+            return claim.Coast != null && leftBehind.TryGetValue(claim.RecordingId, out ship)
+                && ship.FromUT - SlackSeconds <= claim.UT && !(ship.UntilUT + SlackSeconds < claim.UT)
+                && claim.Coast.LeadsTo(claim.MilestoneId, claim.UT, SlackSeconds);
         }
 
         private static int LastAtOrBefore(double[] sorted, double value)

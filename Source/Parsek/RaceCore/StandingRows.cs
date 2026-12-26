@@ -48,6 +48,8 @@ namespace Parsek
         internal int Since;
         /// <summary>Of a docking: the flight's record has the docked ship in orbit at that moment.</summary>
         internal bool InOrbit;
+        /// <summary>The way to the body when nobody flew the ship then; null for any other date.</summary>
+        internal CoastToBody Coast;
     }
 
     /// <summary>

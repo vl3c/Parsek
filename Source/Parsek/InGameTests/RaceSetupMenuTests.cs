@@ -144,7 +144,7 @@ namespace Parsek.InGameTests
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "The Create pages over a folder of the cell's own: a bad folder is refused in words, stock's "
                 + "difficulty panel comes back to the page, the four suits are shown as pictures with their colors, "
-                + "the gameplay mods here are listed and ticked, what was typed is kept, and nothing is made. Photographs "
+                + "the gameplay mods here are listed and ticked, what was typed is kept, a path pasted in quotes corrects itself, and nothing is made. Photographs "
                 + "the three pages, also at UI scale 1.5 and 2.")]
         public IEnumerator CreatePagesOpen()
         {
@@ -158,6 +158,7 @@ namespace Parsek.InGameTests
                 yield return ToMultiplayer();
                 yield return Click("Create a game");
                 InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Create opens its first page");
+                CheckConnect(RaceSetupText.ConnectCreate);
                 Type(0, "Mun or <b>Bust</b>");
                 Type(1, "Jeb & Co");
                 Type(3, Path.Combine(shared, "missing"));
@@ -192,8 +193,14 @@ namespace Parsek.InGameTests
                         "field " + filled + " would not look empty once it is cleared: " + hint);
                 }
 
+                // As Windows' "Copy as path" gives it: the field shows what was taken (R7-01).
+                Type(3, Pasted(empty));
                 yield return Click("Check");
+                InGameAssert.AreEqual(empty, Field(3).text, "the pasted path is corrected in its field");
                 InGameAssert.IsTrue(Shows(RaceSetupText.FolderReady), "an empty folder is ready");
+                CheckFits();
+                float high = dialog.Popup.popupWindow.GetComponent<RectTransform>().rect.height;
+                InGameAssert.IsTrue(high <= 540f, "the page fits a 1080p screen at UI scale 2, height=" + high);
                 yield return Shot("r115-create-1");
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next with everything in order");
@@ -219,6 +226,7 @@ namespace Parsek.InGameTests
                     yield return Frames(5);
                     yield return ToMultiplayer();
                     yield return Click("Create a game");
+                    CheckConnect(RaceSetupText.ConnectCreate);
                     Type(3, Path.Combine(shared, "missing"));
                     yield return Click("Next");
                     CheckInSight(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]);
@@ -278,12 +286,14 @@ namespace Parsek.InGameTests
                 int files = Directory.GetFileSystemEntries(race).Length;
                 yield return ToMultiplayer();
                 yield return Click("Join a game");
+                CheckConnect(RaceSetupText.ConnectJoin);
                 Type(0, empty);
                 yield return Click("Next");
                 InGameAssert.IsTrue(dialog.Page == RaceSetupPage.JoinFolder && Shows(RaceSetupText.Reasons[RaceSetupReasons.FolderNoRace]),
                     "a folder without a game is refused in words");
-                Type(0, race);
+                Type(0, Pasted(race));
                 yield return Click("Check");
+                InGameAssert.AreEqual(race, Field(0).text, "the pasted path is corrected in its field");
                 InGameAssert.IsTrue(Shows("1 player found."), "the players are counted");
                 CheckFits();
                 yield return Shot("r117-join-1");
@@ -321,6 +331,7 @@ namespace Parsek.InGameTests
                     yield return Frames(5);
                     yield return ToMultiplayer();
                     yield return Click("Join a game");
+                    CheckConnect(RaceSetupText.ConnectJoin);
                     yield return Click("Check");
                     InGameAssert.IsTrue(Shows("1 player found."), "the answer stands beside Check");
                     CheckFits();
@@ -467,9 +478,28 @@ namespace Parsek.InGameTests
             Field(field).text = text;
         }
 
+        internal static string Pasted(string path)
+        {
+            return "\"" + path + Path.DirectorySeparatorChar + "\" ";
+        }
+
         private static bool Shows(string text)
         {
             return Parts(Ours.Dialog.Popup).OfType<DialogGUILabel>().Any(l => l.text != null && l.text.text.Contains(text));
+        }
+
+        /// <summary>The page begins with how to connect and how a first is won, as short as its height allows for (R7-02).</summary>
+        private static void CheckConnect(string connect)
+        {
+            List<DialogGUILabel> labels = Parts(Ours.Dialog.Popup).OfType<DialogGUILabel>().Take(2).ToList();
+            InGameAssert.IsTrue(labels.Count == 2 && labels[0].text.text == connect && labels[1].text.text == RaceSetupText.HowToWin,
+                "the page begins with how to connect");
+            labels.ForEach(l => l.text.ForceMeshUpdate());
+            int lines = labels[0].text.textInfo.lineCount, win = labels[1].text.textInfo.lineCount;
+            bool scrolls = Parts(Ours.Dialog.Popup).OfType<DialogGUIScrollList>().Any();
+            ParsekLog.Info(Tag, "how to connect: page=" + Ours.Dialog.Page + " scrolls=" + scrolls + " lines=" + lines + " win=" + win);
+            // A list is narrower than a page, and its height does not matter.
+            InGameAssert.IsTrue(scrolls || (lines <= 3 && win <= 1), "how to connect takes " + lines + " and " + win + " lines");
         }
 
         /// <summary>The page shows this answer once, and no list has to be scrolled to read it.</summary>

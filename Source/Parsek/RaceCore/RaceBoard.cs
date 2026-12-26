@@ -214,7 +214,7 @@ namespace Parsek
         {
             if (entries.Count == 0)
                 return;
-            FlightCover cover = player.CheckedHere ? new FlightCover(player.Applied.Recordings) : null;
+            FlightCover cover = player.CheckedHere ? new FlightCover(player.Applied.Recordings, player.Applied.Leftovers) : null;
             // Of a newer Parsek's too: a use it wrote down counts as it is stated, like its dates.
             var tools = new FlightTools(player.Applied.Recordings);
             Dictionary<string, FlightParts> parts = PartsOfFlights(player.Applied.Recordings);

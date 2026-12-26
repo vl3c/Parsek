@@ -337,13 +337,14 @@ These are binding. Quotes are the owner's words.
   offered and not taken. This replaces "a player may quickload to before a shared flight" of the first
   design (1.2, 7.5); what 7.5 says about older saves stays, for a save that comes back in another way.
 
-**2026-12-26**, after six reviews of the whole mode from the players' side. None of these is built yet; where a
+**2026-12-26**, after six reviews of the whole mode from the players' side. Those that are built say so; where a
 section below still describes today's build, it names the ruling. The tasks are in
 `plans/multiplayer/r7-owner-review.md`.
 
-- A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01).
+- A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01;
+  built).
 - How to connect is said first: "we need to explain it clearly in the first lines of the feature description etc."
-  (7.2, R7-02).
+  (7.2, R7-02; built).
 - The debug cheats are blocked in a multiplayer game: "we need to block these in multiplayer games, they're game
   breaking", on Infinite Propellant and No Crash Damage. This replaces "marked, worth nothing" of 2026-11-14 for
   every tool Parsek can refuse; the marks stay for what it cannot (7.12, R7-03).
@@ -353,7 +354,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - Second place earns nothing (decision card "Give later players a share of a milestone's points?", answer "Keep it as it
   is"; 7.8).
 - A fly-by reached while the player is outside the flight counts for the ship it happened to (decision card "Count the
-  fly-by and warn"; 7.8, R7-05).
+  fly-by and warn"; 7.8, R7-05). Built 2026-12-26.
 - The Space Race window has a Ranking tab and a common Timeline tab at least: "it should be clear from the structure of the
   Space Race window - each player ranked with their score, and we need to show where that score comes from" (7.13,
   R7-06).
@@ -438,7 +439,8 @@ most points wins.
 | Player presses F9 in a flight that is not merged yet | It goes back to the quicksave, as in single player. Nobody else has seen the flight |
 | Player loads a save from before a merged flight, or one made at the Space Center | Not loaded; one message says why. To fly at an earlier date they rewind (7.16) |
 | Player starts a Mission Rewatch | The replay shows the rivals as they were known when Rewatch was pressed. Sharing waits until the player is back (7.5) |
-| Player practises in teleport test mode | Allowed, and it leaves no mark. Nothing from the practice is shared or counts; the race goes on from the save loaded afterwards (7.12) |
+| Player opens the debug menu | KSP's cheats are off in a multiplayer game: a click says so and changes nothing, and one left on from another game is switched off at the load (7.12) |
+| Player practises in teleport test mode | Allowed unless the creator switched it off (7.2), and it leaves no mark. Nothing from the practice is shared or counts; the race goes on from the save loaded afterwards (7.12) |
 | The player's PC clock was wrong one evening | Only what was shared that evening can count wrong; the next share with a right clock repairs it (6.5) |
 | The end date passes | The board freezes on what was shared in time and names the winner. Everyone can keep playing |
 | Career mode | The player's own world-first rewards, contracts and funds work exactly as in single player, whatever the board says |
@@ -777,6 +779,8 @@ RaceManifest (race.cfg, written once by the creator)
                               counts and is not listed (7.2)
   allowUnscoredPlay: bool   - players who differ may play without scoring (7.2); true
                               unless the creator chose that they cannot play
+  allowTeleportTest: bool   - teleport test mode may be used in this game (7.2, 7.12, owner,
+                              2026-12-26); written only as False, absent means allowed
   testGame: bool            - a test game (7.12): written True only by the test
                               tools (the automation command seam's create step, or
                               the harness's fixture writer before the game starts);
@@ -911,7 +915,12 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               player's standing in which this exact date first
                               appeared, carried forward unchanged while the date
                               stands (7.10, 7.11); inOrbit = True only on a
-                              docking that was in orbit (7.9), absent otherwise
+                              docking that was in orbit (7.9), absent otherwise.
+                              A fly-by of a ship nobody was
+                              flying has a child COAST: the orbit its flight left it
+                              on and, in REACHED, the orbit and the sphere of
+                              influence of the body, the proof of a date after the
+                              end of the flight (7.8)
   LEFTOVERS { L recordingId fromUT untilUT vtype ... }
                             - what the player's flights left in the world and for
                               how long (7.7); untilUT empty = still there; vtype =
@@ -958,7 +967,7 @@ RaceLink (the race mark; in the save, in a scenario node of its own, 7.1)
                               SaveFormat.cs as the race-link row (15.7)
   raceId, playerId, siteSlot
   siteTableId, ladderId, dateUnit, calendar, alternateSites
-  contentTableId, partSets, allowUnscoredPlay
+  contentTableId, partSets, allowUnscoredPlay, allowTeleportTest (only when False)
   gameMode, difficultyDigest
   (identity and choices that never change after the save is created, so every
    kind of load can take it from the loaded save as is; siteSlot can change once,
@@ -969,7 +978,8 @@ RaceLink (the race mark; in the save, in a scenario node of its own, 7.1)
   The same scenario node carries two children with the lifetime of the save:
   SHARED { through }: how many of this player's standings were in the shared folder
   (7.2, 15.7), and
-  RACE_FACTS (test tooling ran, the debug completions, the save marks; 7.12). A
+  RACE_FACTS (test tooling ran, the debug completions, the save marks; 7.12; which
+  ship made each first fly-by and when, 7.8). A
   cold load and a quickload take it from the loaded save; a rewind, a Re-Fly start
   and a discarded Re-Fly keep what was known as well (15.7). No suit state is
   kept: the suit is locked to the look, and every load dresses the roster in it
@@ -1381,6 +1391,13 @@ window, like the window that opens it: multiplayer screens look like stock KSP
 that a page still fits the screen at the largest UI scale. A stock popup shows no Parsek hover text, so whatever a player
 must know stands on the page.
 
+The first page of Create and that of Join begin with how to connect (owner, 2026-12-26: "we need to explain it clearly in
+the first lines of the feature description etc."; built): every player needs the same folder, kept in step by a program
+such as Dropbox, OneDrive or Syncthing; the creator shares it in that program, and each player types where it is on their
+own PC. One line below says how a first is won, with the Mun as the example: the landing with the earliest game date is the first. The user guide's chapter "Play
+with Friends", the README and the release notes begin the same way. Parsek cannot tell a folder no program shares from one that is
+shared, so it says this and refuses nothing.
+
 **Create a race.** The creator sets (owner, 2026-11-15):
 
 - the race's name, which shows in the Join dialog, in the Space Race window and in each
@@ -1395,7 +1412,12 @@ must know stands on the page.
 - the shared folder's location, in the same dialog as the name and the look: a path field
   (typed or pasted; there is no folder picker) and a Validate button (exists, writable,
   empty of any race, short enough for the longest paths in the folder and in the local
-  copy, 6.3); no browse button and no folder picker (owner, 2026-11-15). Under the field, here
+  copy, 6.3); no browse button and no folder picker (owner, 2026-11-15). A pasted path corrects itself (owner,
+  2026-12-26; built): blanks and line breaks around it, one pair of straight or curly quotes, as Windows' "Copy as
+  path" adds them, the `file:///` and `%20` of a link and a separator at the end go when a button is pressed; a link to a folder of the
+  network, such as `file://nas/race`, becomes `\\nas\race`. The
+  field then shows the path that is checked and kept. Create, Join and Settings do the same; Continue opens
+  the path one of them kept. No name is corrected. Under the field, here
   and in Join, always stands the sentence "Set this folder to always stay on this PC.", because
   a file a sync program keeps online only has to be downloaded when the game opens it (15.9);
 - whether the shared launch sites are in use (7.3): off unless the creator turns it on. Stock's
@@ -1419,7 +1441,8 @@ must know stands on the page.
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
-- house rules: "no retakes" (7.11), off unless the creator turns it on;
+- house rules: "no retakes" (7.11), off unless the creator turns it on, and "Allow teleport test mode" (7.12), on
+  unless the creator turns it off (owner, 2026-12-26: "this should be a toggle when creating the multiplayer game");
 - their own display name, of at most 8 characters (owner, 2026-12-23), and their look: "your color and suit", a row of four pictures of the
   suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
   pictures are photographs of a kerbal in the very suit the race puts on him, taken in the main menu
@@ -1432,7 +1455,7 @@ must know stands on the page.
 
 There is no player count to set: a race always has four seats. Everything above except the creator's
 own name and look is fixed for good once the race is created: the mode, the difficulty the saves
-start from, the end date, "no retakes", the shared launch sites, the gameplay mods, the counted part sets
+start from, the end date, "no retakes", teleport test mode, the shared launch sites, the gameplay mods, the counted part sets
 and whether others may play without scoring never change, and nothing can change them later. After creating, the creator
 is a player like the others. The one setting that can change later is each player's own difficulty,
 in their own game, which is disclosed (7.12), apart from the progression settings, which are locked
@@ -1466,7 +1489,7 @@ home site, all or nothing as for Create. A joiner whose gameplay mods are not th
 page that they will not score, and which mods are the reason, or that they cannot join
 ("Gameplay mods" below); one who has them all reads that too. One who finds
 other differences between their mods and the creator's list sees them named, as information. The
-summary also names the game's mods, those that are here in another version, the ticked part sets and whether play without scoring is allowed, shows
+summary also names the game's mods, those that are here in another version, the ticked part sets and whether play without scoring and teleport test mode are allowed, shows
 the race name, followed by the words "Test game" when the race is one (7.12), and a set this
 install lacks is named as
 information ("Breaking Ground counts in this game; you do not have it: you can still join,
@@ -2461,6 +2484,28 @@ allowance matters because a flight is cut into several recordings (at a staging,
 atmosphere boundary, by a Re-Fly) and a milestone can fall on a boundary. An entry that fails
 is shown as "unverified" and scores nothing. Notes from the review:
 
+- **A fly-by needs no pilot, so there the orbit is the proof** (owner, 2026-12-26; built, R7-05). Stock reports
+  the first fly-by of a body for every ship in the game, also while the player is in the Space Center or the
+  Tracking Station or flies another ship. The ledger then names no flight, or the wrong one, and its date is the end of
+  the time step stock saw it in, up to half an hour late at the highest warp. The ledger stays as it is. In a
+  multiplayer save stock's call also tells which ship it was, and the race keeps that with the second the ship crossed the
+  border (`RACE_FACTS`). The share books the fly-by to the ship's own flight that covers the date or, when there is
+  none, to its last one before it, with the date that flight's last orbit gives. Every PC then checks from the shared file
+  alone: the ship was left alone from the end of that flight to the date (its LEFTOVERS row: no later flight, dock, board or
+  recovery), and by the elements in the row it crosses the body's border inwards within one second of the
+  date. Everything else stays unverified: a ship that was never recorded, one that was touched before, an orbit that
+  leads elsewhere, and a second body met on the way (only the orbit the flight ended on is followed). The recorded orbit may
+  differ from the second stock saw by a minute and a thousandth of the way. The fly-by of a flown ship is dated by the
+  crossing as well.
+  - A dropped piece can cross first, also one that was never recorded (past the limit of recorded debris; stock's number
+    of the launch, `mission` in the fact, tells its mission). The date is then that of a ship of its mission: by the orbit it was
+    left on, else the piece's own date when the mission was being flown then, else the moment a ship of the mission was
+    flown in over the border later on. With none of these it is unverified.
+  - A Re-Fly has the ship and the launch of the flight it replaces, but it is another way. Being flown at the old date it
+    shows nothing: the date counts only when the new flight left the ship on an orbit that leads there. When the new flight gets
+    there itself, stock reports that and the later date counts. A flight the optimizer cut or joined is still the same one.
+  - While a shared mission is flown on, its rows are those of the newest standing, and the fly-by is not
+    shared a second time without a flight.
 - Stock completes the "return from" milestones when the vessel touches down on Kerbin
   (checked in the stock code: on the change to landed or splashed), not at recovery, so they
   fall inside the flight.
@@ -2774,8 +2819,9 @@ when they differ from the race's:
 - **Cheat and debug tools, per flight.** Each recording entry of a standing says whether a
   tool from a fixed list was on or was used while that flight was recorded. The list is
   explicit, because "a cheat" is not one switch:
-  (Since 2026-12-26 the ruling is that Parsek blocks these tools in a race save, and that the creator chooses whether
-  teleport test mode is allowed; R7-03, not built yet. The marks below stay for what Parsek cannot refuse.)
+  (Since 2026-12-26 Parsek refuses these tools in a race save, "Blocked in a multiplayer game" below, and the creator
+  chooses whether teleport test mode is allowed. The marks stay for what Parsek cannot refuse, such as another mod
+  that does the same behind its back, and for the test games.)
   - the stock cheat options (`CheatOptions`): infinite propellant and electricity, no crash
     damage, unbreakable joints, ignore heat, ignore the EVA construction mass limit, ignore
     kerbal inventory limits, ignore the agency mindset on contracts, set position by middle
@@ -2846,9 +2892,28 @@ when they differ from the race's:
   milestone only once (7.8). Using a tool on the way to a first is therefore expensive, and
   the mark on the flight says so as soon as the flight is merged.
 
+  **Blocked in a multiplayer game** (owner, 2026-12-26: "we need to block these in multiplayer games, they're game
+  breaking"; R7-03, built). In a save with the race mark, Parsek on or off:
+  - *Switched off at every scene,* with one message when something was on: every `CheatOptions` switch but the four free
+    ones below, the armed object thrower, and the switch that stops drills and converters from heating.
+  - *Refused at the click,* with one message, the control showing what it was: those switches; the buttons for funds,
+    science, reputation, technology, facilities, experience and progress, and the console's commands for them;
+    the contract tools; create a kerbal and the kerbal material page; the comet tools; the sliders and switches of the
+    Physics pages. Hack gravity is refused in every Parsek game already.
+  - *Free:* clipping parts and the free part angles in the editor, the biome view, the pause at unpacking, everything that only
+    shows something, and the Difficulty page, whose settings stock's own window has too (they are disclosed, and the
+    progression ones are held).
+  - *The teleports* (set orbit, set position, rendezvous, `/rendezvous`) lead into teleport test mode, or are refused when
+    the creator switched it off. A save Parsek is off in after a failed load refuses them too, because there would be
+    no way back to the race from there. The middle-click position switch is a cheat option and is blocked in
+    both cases.
+  - *Not blocked:* a test game of the harness, and the practice itself, which is a copy that is thrown away.
+  - What was switched off stays off, also in a single-player save opened afterwards, where the debug menu switches it on
+    again. A physics value changed before the load is not put back; the content check compares it (7.2).
+
   **Practice does not count against you** (settled 2026-12-22 from the owner's words on teleport
-  test mode, "lets make sure we don't block it"). Teleport test mode is allowed in a race and
-  leaves no mark: not on the click, not on Cancel, not on Teleport. It plays in a copy of the game
+  test mode, "lets make sure we don't block it"). Teleport test mode is allowed in a race, unless its creator
+  switched it off (7.2), and leaves no mark: not on the click, not on Cancel, not on Teleport. It plays in a copy of the game
   that is thrown away, Parsek is off in it, and nothing from it is recorded, shared or counted. The
   player who teleports to the Mun on day 20, practises three landings, loads the return save and
   then really lands on day 26 scores day 26. The stock cheat switches are plain static fields that
@@ -3371,7 +3436,8 @@ not taken; the reasons above are the ones to answer first.
     board are joint winners; there is no tiebreak (7.10).
 12. **A milestone reached with no recording behind it** (a row the ledger holds without a
     flight): the exporter names the flight whose range covers the date; if there is none it
-    is listed as unverified and scores nothing (7.8). A row tagged to a flight that is no
+    is listed as unverified and scores nothing (7.8). A fly-by of a ship that was left on its
+    way there is the exception: its orbit shows it (7.8). A row tagged to a flight that is no
     longer effective is dropped, never credited to another flight.
 12a. **I played some days with Parsek removed.** What I reached then has no flight to show, so
     it is unverified and scores nothing, even if another flight of mine covers the date (7.8).
@@ -3500,7 +3566,7 @@ not taken; the reasons above are the ones to answer first.
     outside the counted sets scores 0, and if I run the in-game test runner during a flight,
     that mark alone does not cost the flight its points, as for the harness's players. The
     race stays a test game for everyone, me included (7.12).
-39. **I practise in teleport test mode.** Allowed, no mark. While I practise nothing is shared and
+39. **I practise in teleport test mode.** Allowed unless the creator switched it off, no mark. While I practise nothing is shared and
     no rival shows; I load the save it left me and the race goes on (7.12). If the end date
     passes meanwhile, my last share before it counts.
 40. **I start a Mission Rewatch in a race.** My rivals are drawn as they were known when I pressed
@@ -4014,7 +4080,7 @@ so none was asked; the owner can overrule any of them.
 | Choice | Follows from | Where |
 |--------|--------------|-------|
 | A rival's ship has one map icon from the pad to the landing, on both maps, in the owner's name and color; no path line inside an atmosphere at first. This turns around what question Q-23 had assumed (nothing inside an atmosphere) | rival ghosts show "on the map and in the Tracking Station" (2026-11-15) | 7.7, 15.6 |
-| Teleport test mode is allowed in a race, leaves no mark, and nothing from it is shared or counted | "lets make sure we don't block it" (2026-12-08) | 7.12 |
+| Teleport test mode is allowed in a race unless its creator switched it off, leaves no mark, and nothing from it is shared or counted | "lets make sure we don't block it" (2026-12-08); "this should be a toggle when creating the multiplayer game" (2026-12-26) | 7.2, 7.12 |
 | A Mission Rewatch draws rivals as known when it started; no Watch, Focus or target on them; sharing waits for the return | the rewatch rules (2026-12-01); no Watch on rivals (Q-07) | 7.5, 7.7 |
 | A cheat's mark travels with the cheat through a rewind | a tool marks everything after it (2026-11-15); a cheat keeps its moment (2026-12-11) | 7.12 |
 | A standing is stamped with the PC clock as it is, and its number gives the order; no message about a wrong clock | the last standing stamped before the end counts (D2) | 6.5, 7.10 |
@@ -4492,7 +4558,7 @@ The sizes and the order of the prerefactors are in 15.11.
 | `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3: `local.cfg` says so and `RaceSession.MarkNow` puts it into the mark), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
 | `RaceSession` | memory | one scene of the loaded save | Built by the race scenario module's load in each scene, from `RaceLink` and `local.cfg`, and dropped in its `OnDestroy`; its one static, `RaceSession.Current`, is tagged `scene` in `scripts/arch/lifetimes.toml` |
 | `SHARED { through }`, the highest number of this player's standings that were in the shared folder | the race scenario node, through the `IRaceScenarioChild` hook | the save | It only grows: every load takes the loaded save's number, and the exchange raises it to what this visit of the save has shared. A save that comes to another PC without its race directory waits by it for the sync program (7.2). |
-| The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load, which a quickload (F9) is too, takes the loaded save's copy; every other load (a scene change, a revert, a plain rewind, a Re-Fly start, a discarded Re-Fly) takes the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim, and so is what a newer build wrote inside this one. When a child does not load, the whole node is held and goes back as it was. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
+| The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12; which ship made each first fly-by and when it crossed the border, `FLYBY` rows, 7.8) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load, which a quickload (F9) is too, takes the loaded save's copy; every other load (a scene change, a revert, a plain rewind, a Re-Fly start, a discarded Re-Fly) takes the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim, and so is what a newer build wrote inside this one. When a child does not load, the whole node is held and goes back as it was. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
 | Rival store | memory | the loaded save, rebuilt each scene | Replaced whole, never edited in place |
 | `RaceLocal`: folder location, display name and look, show toggles, last export digest, time of the last sync, whether the first import after joining is done, who held each first when the player was last told and which final result they were told (7.8, 7.10); local copies of `race.cfg` and of the own `player.cfg` | `Race/local.cfg`, `Race/race.cfg` and `Race/own/player.cfg` beside the save | the machine | Not in the save, so no load rolls a setting back; missing file means "ask for the folder again" and the name and look are read back from the newest standing of the own mirror, else from `Race/own/player.cfg` (the join record, never edited); the Settings folder change rebuilds the shared `race.cfg` and `player.cfg` from the local copies |
 | Rival cache, witness log, own mirror | `Race/` beside the save | until deleted | Never named by the save, never synced. Checked in the inventory: no save-folder sweep walks unknown children of `Parsek/`, Parsek's own file collector walks only its recordings, rewind points and saves folders, and a race save has a footprint from birth so no pre-Parsek backup is taken. Three sweeps do take the whole folder and get the change of addition A7: `collect-logs.py`, the test-batch crash reconcile, and the in-game test runner's batch snapshot and restore |

@@ -37,6 +37,7 @@ namespace Parsek.Tests
             Assert.False(request.AlternateSites);
             Assert.False(request.NoRetakes);
             Assert.True(request.AllowUnscoredPlay);
+            Assert.True(request.AllowTeleportTest);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
             Assert.Equal(0, request.Look);
@@ -50,6 +51,7 @@ namespace Parsek.Tests
             form.Look = 3;
             form.NoRetakes = true;
             form.AllowUnscoredPlay = false;
+            form.AllowTeleportTest = false;
             form.AlternateSites = true;
             form.End = " 2027-01-31 20:00 ";
             form.SetCounts("restock-plus", false);
@@ -68,6 +70,7 @@ namespace Parsek.Tests
             Assert.Equal(3, plan.Look);
             Assert.True(race.NoRetakes && race.AlternateSites);
             Assert.False(race.AllowUnscoredPlay);
+            Assert.False(race.AllowTeleportTest);
             Assert.Equal(new[] { "making-history", "breaking-ground" }, race.PartSets);
             Assert.Equal(new DateTime(2027, 1, 31, 20, 0, 0, DateTimeKind.Local).ToUniversalTime(), race.EndRealTime);
         }
@@ -166,6 +169,29 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>The lengths keep the height the pages count with: about 88 characters a line, three lines and one.</summary>
+        [Fact]
+        public void HowToConnectIsSaidFirst()
+        {
+            Assert.StartsWith("Every player needs the same folder", RaceSetupText.ConnectCreate);
+            Assert.StartsWith("Every player needs the same folder", RaceSetupText.ConnectJoin);
+            Assert.InRange(RaceSetupText.ConnectCreate.Length, 100, 235);
+            Assert.InRange(RaceSetupText.ConnectJoin.Length, 100, 235);
+            Assert.InRange(RaceSetupText.HowToWin.Length, 40, 86);
+            foreach (string text in new[] { RaceSetupText.ConnectCreate, RaceSetupText.ConnectJoin, RaceSetupText.HowToWin })
+            {
+                Assert.DoesNotContain("race", text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("ghost", text, StringComparison.OrdinalIgnoreCase);
+                Assert.All(text, c => Assert.InRange(c, ' ', '~'));
+            }
+            // The user guide begins with the same words.
+            string guide = SourceTextCache.ReadAllText(Race.Race1LaneLogTests.Repo("docs", "user-guide.md"));
+            string chapter = guide.Substring(guide.IndexOf("## Play with Friends", StringComparison.Ordinal));
+            string first = RaceSetupText.ConnectCreate.Substring(0, RaceSetupText.ConnectCreate.IndexOf(". ", StringComparison.Ordinal) + 1);
+            Assert.StartsWith("## Play with Friends\n\n" + first, chapter.Replace("\r", ""));
+            Assert.Contains(RaceSetupText.HowToWin, chapter);
+        }
+
         [Fact]
         public void WhatIsLeftBehindIsSaid()
         {
@@ -262,6 +288,9 @@ namespace Parsek.Tests
         {
             string rules = Shown(RaceJoinPlanTests.Shared(change: request => request.AllowUnscoredPlay = false)).Rules(mode => mode);
             Assert.EndsWith("\nA KSP with other gameplay mods, another tech tree or changed parts cannot play.", rules);
+            Assert.Contains(" Teleport test mode is allowed.", rules);
+            Assert.Contains(" Teleport test mode is off.",
+                Shown(RaceJoinPlanTests.Shared(change: request => request.AllowTeleportTest = false)).Rules(mode => mode));
         }
 
         // Vera made the race: site 0, look 2.
@@ -277,7 +306,7 @@ namespace Parsek.Tests
             Assert.True(form.CanJoin);
             Assert.False(form.IsFull || form.StillArriving);
             Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
-            Assert.Equal("mode of CAREER. The game never ends.\nParts that count: the base game, Making History, ReStock+.\n"
+            Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that count: the base game, Making History, ReStock+.\n"
                 + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
             Assert.Equal(new[]

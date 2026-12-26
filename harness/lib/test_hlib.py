@@ -5268,7 +5268,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # in flight and 1 / 1 in the Tracking Station, the running totals in one pattern, the splits regexed; every
     # cell passed predicted). Not an H-series id. LEFT the same day (`_1831`), pinned whole. RE-ENTERED on
     # 2026-12-24 with R3E-09's two RaceFacts cells (4 -> 6, the running totals 1 / 7 / 13 / 14 / 15). LEFT the
-    # same day (`_0236`), pinned whole.
+    # same day (`_0236`), pinned whole. R7-03's cell made RaceFacts 7 here and on RACE-20 (all pass predicted,
+    # RACE-20's funds cell still skips).
     # The race campaign (multiplayer T-50) ENTERED on 2026-12-23: the CS lanes' own
     # LedgerGroundTruth batch, whose split the generator regexes while the schedule calls a
     # lane never flown. Each leaves with that word. All three LEFT on 2026-12-24
@@ -21161,7 +21162,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
             return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
         self.assertEqual([], check(self.OK))
         self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
-                                        parts="mh,rsp", unscored="off", endDate="2026-12-24T00:00:00Z")))
+                                        parts="mh,rsp", unscored="off", teleport="off",
+                                        endDate="2026-12-24T00:00:00Z")))
         self.assertEqual([], check(dict(self.OK, parts="installed")))
         for mods in ("all", "none", "CommunityTechTree,ThunderAerospace/TacLifeSupport"):
             self.assertEqual([], check(dict(self.OK, mods=mods)))
@@ -21177,6 +21179,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
                                ({"unscored": "no"}, "racesetup-arg-invalid"),
+                               ({"teleport": "no"}, "racesetup-arg-invalid"),
                                ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),
@@ -34438,6 +34441,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-15-content-check-launch-warning.toml",
                          "RACE-16-refused-load-modded-kerbin.toml",
                          "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml",
+                         "RACE-33-flyby-outside-flight.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -35073,8 +35077,10 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
     # 2026-12-24_0207) and RACE-28 (R1-29): one player each, in an empty folder. RACE-29 (R1-28) takes
-    # the race out of its run save, so the produced save has no player of its own.
+    # the race out of its run save, so the produced save has no player of its own. RACE-33 (R7-05) arms with
+    # its first green flight.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
+                                   "RACE-33-flyby-outside-flight.toml",
                                    "RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "RACE-15-content-check-launch-warning.toml",
                                    "RACE-16-refused-load-modded-kerbin.toml",

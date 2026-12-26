@@ -74,7 +74,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void WriteHeat(bool on)
+        internal static void WriteHeat(bool on)
         {
             if (ResourceSetup.Instance != null)
                 ResourceSetup.Instance.ResConfig.HeatEnabled = on;

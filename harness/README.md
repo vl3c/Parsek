@@ -1902,7 +1902,8 @@ readings = ["rcb1-synced", "rcb1-shared"]   # MissionMark labels, each after a L
 
 The expected holder of a row is the player whom stock awarded it first. That comes from
 the award lines of the log (`Milestone enriched:`), the date from the event line before
-each, the player from the save that was loaded, and the row's points from `LADDER`, a
+each (of a fly-by the crossing; of one with nobody flying the ship the date the game shares it
+with), the player from the save that was loaded, and the row's points from `LADDER`, a
 copy of `standard-1` that `test_raceboard.SourceSyncTests` holds to the game's. The awards
 of the lanes flown before come with the shared folder: each row lists its own and the
 handed ones (`awards`), and `tools/campaign_runner.py` writes them into the next stage's
@@ -4755,7 +4756,7 @@ added here in the same commit.
 `test_racefolder.WriterSourceSyncTests` reads the C# writers of the shared race files under `Source/Parsek/RaceCore/` and `Source/Parsek/RaceExport/`, and `GoldenFolderTests` the folders `Source/Parsek.Tests/Fixtures/FormatGolden/v4` and `v5`, so every key a writer shares is on `racefolder.py`'s list and a clean exported folder reads clean. It also reads the format numbers, `CreatorSlot`, the `copiedOut` note of `OwnMirrorIndex.cs` and the `MISSION` / `treeId` names the scan goes by. A new shared key is added there in the same commit.
 
 `test_racestructure.RaceSourceSyncTests` reads `StandingCodec*.cs`, `RaceManifest.cs`, `RaceLink.cs`, `RaceFormat.cs`, `RaceFileNames.cs`, `OwnMirror.cs` and `RaceLookTable.cs` under `Source/Parsek/RaceCore/` and `RaceExport/RaceExportSource.cs` for the names and limits `racestructure.py` reads a standing by; its other cells read the race and the save of `Source/Parsek.Tests/Fixtures/FormatGolden/v5`. A new race format updates the reader in the same commit.
-`test_raceboard.SourceSyncTests` reads `LadderStandard1.cs`, `RaceFormat.cs` and `RacePoints.cs` under `Source/Parsek/RaceCore/` for the ladder, and `TestCommandListHandlesBoard.cs`, `ParsekTestCommandAddon.ListHandles.cs`, `TestCommandMissionMark.cs`, `ParsekRaceBoot.cs` and `GameStateStore.cs` for the lines `raceboard.py` reads.
+`test_raceboard.SourceSyncTests` reads `LadderStandard1.cs`, `RaceFormat.cs` and `RacePoints.cs` under `Source/Parsek/RaceCore/` for the ladder, and `TestCommandListHandlesBoard.cs`, `ParsekTestCommandAddon.ListHandles.cs`, `TestCommandMissionMark.cs`, `ParsekRaceBoot.cs`, `GameStateStore.cs`, `FlybyCapture.cs` and `RaceExportSource.Flybys.cs` for the lines `raceboard.py` reads.
 
 `RaceCampaignLaneLogTests` (xUnit) reads the generated `RCA-*` and `RCB-*` specs, so a race pattern changed in `lib/racecampaign.py` is held against the C# that writes its line.
 

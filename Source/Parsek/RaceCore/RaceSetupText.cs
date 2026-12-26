@@ -10,6 +10,16 @@ namespace Parsek
     /// </summary>
     internal static class RaceSetupText
     {
+        /// <summary>
+        /// The first lines of the Create and the Join page (owner, 2026-12-26: "we need to explain it clearly in the
+        /// first lines"). A folder no program shares looks like any other, so this is said and nothing is refused.
+        /// </summary>
+        private const string SameFolder = "Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. ";
+        internal const string ConnectCreate = SameFolder
+            + "In that program, share it with your friends. Each of them picks Join a game and types where it is on their own PC.";
+        internal const string ConnectJoin = SameFolder + "Your friend shares it with you in that program. Type or paste where it is on this PC.";
+        /// <summary>Short enough for one line of a page.</summary>
+        internal const string HowToWin = "First on the Mun is the earliest landing by game date: rewind and fly earlier to win.";
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
         internal const string GameplayMods = "Tick the gameplay mods of this game. Only players with exactly these mods score, and the parts of the mods count.";
@@ -19,6 +29,11 @@ namespace Parsek
         internal const string OthersUnscored = "Others can play too, but do not score";
         internal const string OthersRefused = "Only players with exactly these mods can play";
         internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts, physics or planets.";
+        /// <summary>The creator's switch for practice by teleport, what it means, and what a joiner reads of it (owner, 2026-12-26).</summary>
+        internal const string TeleportSwitch = "Allow teleport test mode";
+        internal const string TeleportMeans = "To practise with KSP's Set Orbit and Set Position, in a copy that does not count. KSP's other cheats are always off.";
+        internal const string TeleportAllowed = "Teleport test mode is allowed.";
+        internal const string TeleportOff = "Teleport test mode is off.";
         private const string OtherKsp = "This KSP is not the one this game was made for:";
         private const string NotCompared = "Parsek could not compare this KSP with the one this game was made for:";
         internal const string NoEnd = "The game never ends.";

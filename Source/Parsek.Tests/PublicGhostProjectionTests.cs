@@ -641,6 +641,14 @@ namespace Parsek.Tests
             Assert.Contains("Rotating = False", shared);
             Assert.DoesNotContain("other", shared);
             Assert.DoesNotContain("Deployed", module("ModuleScienceExperiment"));
+            // Where a Firespitter wing's flaps and slats stand, and which side it is on.
+            string wing = Project(Snapshot(Part.Replace("mk1pod", "a\nMODULE\n{\nname = "
+                + ModPartModuleTable.FirespitterWingModuleName + "\nflapTarget = 15\nleadingEdgeExtended = True"
+                + "\nwingIsPointingLeft = True\npositionOnVesselSet = True\nflapSpeed = 1\n}")), out reason);
+            foreach (string kept in new[] { "flapTarget = 15", "leadingEdgeExtended = True", "wingIsPointingLeft = True",
+                "positionOnVesselSet = True" })
+                Assert.Contains(kept, wing);
+            Assert.DoesNotContain("flapSpeed", wing);
         }
 
         /// <summary>

@@ -98,13 +98,18 @@ namespace Parsek.Tests
             Assert.Equal(race.PartSets, back.PartSets);
             Assert.Equal("race-content-1", back.ContentTableId);
             Assert.False(back.AllowUnscoredPlay);
+            // Allowed is what a file says that does not name it, as in the bytes above.
+            Assert.True(back.AllowTeleportTest);
             Assert.Equal("False", back.Difficulty.GetValue("CanQuickLoad"));
             Assert.Equal("Parsek", back.ModList.GetNode("MOD").GetValue("id"));
 
             race.EndRealTime = null;
+            race.AllowTeleportTest = false;
+            Assert.Equal("False", RaceManifestCodec.WriteRace(race).GetValue("allowTeleportTest"));
             race.PartSets = new string[0];
             Assert.True(RaceManifestCodec.TryReadRace(ThroughText(RaceManifestCodec.WriteRace(race)), out back, out reason), reason);
             Assert.Null(back.EndRealTime);
+            Assert.False(back.AllowTeleportTest);
             Assert.Empty(back.PartSets);
 
             // No table in this build: the key is left out, not written empty.

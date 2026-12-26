@@ -14,24 +14,27 @@ tier = "operator"
 #
 #   SpaceRaceFlight           1 cell. The Space Race window opens in flight, draws the running race and each
 #                             sample board, and closes without a lock.
-#   RaceFacts                 6 cells, the race half (RACE-20 has the single-player half). A recording made
+#   RaceFacts                 7 cells, the race half (RACE-20 has the single-player half). A recording made
 #                             under the test tools carries their mark from its start, a teleport and
 #                             cheated funds, a cheat switch and Max Progression mark it too; a leftover that stock destroys has main's one
-#                             record and no race row, one that is unloaded has none.
+#                             record and no race row, one that is unloaded has none. And with the answer for a normal
+#                             game, a cheat switch pressed on in the debug menu goes back off and the switch of every scene
+#                             switches off one that was left on (R7-03).
 #   RaceSitesFlight           6 cells. The copies stand and the ship stands on each; a recovery is measured
 #                             from Bob's own site, the ground station sends from there, the circles of a parked
 #                             flight lie there, and his pad and grounds are `LaunchPad` and `KSC` to science.
 #   RaceSitesTrackingStation  1 cell. The map's KSC marker stands on Bob's own runway.
 #   RaceFactsTrackingStation  1 cell. A leftover deleted by stock's own confirm has main's one row.
 #
-# 1 / 6 / 6 / 1 / 1 pass, nothing is skipped. A boot's tally keeps every cell it has run, so the lines read 1, 7,
-# 13, 14 and 15. Each cell's own line is required below too.
+# 1 / 7 / 6 / 1 / 1 pass, nothing is skipped. A boot's tally keeps every cell it has run, so the lines read 1, 8,
+# 14, 15 and 16. The seventh RaceFacts cell and the refused teleport (R7-03) have not flown yet. Each cell's own line is required below too.
 #
 # FIRST FLIGHT `2026-12-23_1814`: PARSEK-FAIL, 12 of the 13 passed, the lines read as predicted. The leftover's
 # delete cell selected its ship in the frame it was built in, before stock's map object knew its vessel; stock broke
 # off the selection and lost its map camera with the ship. CommittedLeftoverFixture waits for the map object since.
 #
-# WHAT ONLY THIS LANE SHOWS. A batch outside the Space Center puts the save's Parsek folder back and leaves
+# WHAT ONLY THIS LANE SHOWS. Ana makes the game with teleport test mode off, so Bob's teleport on the pad, by the
+# Set Orbit page's own call, is refused in words and no dialog opens. A batch outside the Space Center puts the save's Parsek folder back and leaves
 # Parsek/Race/ where it is (`kept Parsek/Race/`), and the race runs on after it.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race10LaneLogTests (xUnit) plays the setup and the tallies
@@ -70,7 +73,7 @@ kind = "seam"
 # Runtime 2700 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "RaceSetup",   args = { action = "create", race = "Mun or Bust", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",   args = { action = "create", race = "Mun or Bust", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", look = "0", teleport = "off", as = "fresh-career-a" }, expect = "OK", budget = 300 },
   { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" },            expect = "OK" },
   { cmd = "RaceCommand", args = { action = "sync" },                                         expect = "OK", budget = 60 },
@@ -78,6 +81,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "race10-race" },                                   expect = "OK" },
   { cmd = "GoToEditor",  args = { facility = "VAB", craft = "Jumping Flea" },                expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "CheatTeleport", args = { op = "orbit", body = "Kerbin", sma = "900000" },         expect = "REJECTED" },
   { cmd = "RunTests",    args = { category = "SpaceRaceFlight" },                            expect = "OK", budget = 120 },
   { cmd = "RunTests",    args = { category = "RaceFacts" },                                  expect = "OK", budget = 180 },
   { cmd = "RunTests",    args = { category = "RaceSitesFlight" },                            expect = "OK", budget = 480 },
@@ -111,8 +115,11 @@ required = [
   # ---- where the cells run: the race Ana made, in Bob's save at slot 1, a test game ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 [^\\n]* folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race10-race ut=",
 
+  # ---- the creator's switch: in Bob's game too a teleport is refused ----
+  "\\[Race\\] Create: [^\\n]* unscored=on teleport=off wrote=[\\s\\S]*?\\[Race\\] Join: [^\\n]* unscored=on teleport=off wrote=[\\s\\S]*?MISSIONMARK label=race10-race ut=[\\s\\S]*?\\[CheatTeleport\\] Player teleport intercepted: kind=SetOrbit [\\s\\S]*?\\[CheatTeleport\\] Teleport refused at intercept: reason=OffInThisRace",
+
   # ---- the five batches in the lane's order ----
-  "(?s)MISSIONMARK label=race10-race ut=.*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpaceRaceFlight scene=FLIGHT.*?BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=13 passed=13 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT.*?MISSIONMARK label=race10-flown ut=.*?BATCH_COMPLETE v1 total=14 passed=14 failed=0 skipped=0 category=RaceSitesTrackingStation scene=TRACKSTATION.*?BATCH_COMPLETE v1 total=15 passed=15 failed=0 skipped=0 category=RaceFactsTrackingStation scene=TRACKSTATION",
+  "(?s)MISSIONMARK label=race10-race ut=.*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpaceRaceFlight scene=FLIGHT.*?BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=14 passed=14 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT.*?MISSIONMARK label=race10-flown ut=.*?BATCH_COMPLETE v1 total=15 passed=15 failed=0 skipped=0 category=RaceSitesTrackingStation scene=TRACKSTATION.*?BATCH_COMPLETE v1 total=16 passed=16 failed=0 skipped=0 category=RaceFactsTrackingStation scene=TRACKSTATION",
 
   # ---- SpaceRaceFlight ----
   "\\[SpaceRaceInGame\\] WindowDraws: scene=FLIGHT boards=7 dates=[1-9][0-9]* closed=true",
@@ -122,6 +129,7 @@ required = [
   "RaceFactsInGame: funds armed=1 uses=[^\\n]*CheatCurrency/funds@",
   "RaceFactsInGame: switch armed=1 uses=[^\\n]*CheatOption/UnbreakableJoints@",
   "RaceFactsInGame: progression armed=1 open=([1-4]) kept=\\1 uses=[^\\n]*DebugAction/max-progression@",
+  "RaceFactsInGame: cheats race=1 pressed=off left=off",
   "RaceFactsInGame: leftover destroyed armed=1 destroyed=1 ended=0 terminated=0",
   "RaceFactsInGame: leftover unloaded armed=1 destroyed=0 ended=0 terminated=0",
 
