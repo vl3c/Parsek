@@ -102,6 +102,55 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Policy]") && l.Contains("goes over to its coast: effUT=500.0 body=Mun"));
         }
 
+        // From beside a station of Ike home to Kerbin: coasts round four bodies, a burn under samples between the last two.
+        private static Recording HomeFromIke()
+        {
+            TrackSection Section(double from, double to, ReferenceFrame frame) => new TrackSection { startUT = from, endUT = to, referenceFrame = frame };
+            OrbitSegment Coast(double from, double to, string body, double sma)
+                => new OrbitSegment { startUT = from, endUT = to, bodyName = body, semiMajorAxis = sma, eccentricity = 0.2, epoch = from };
+            return new Recording
+            {
+                RecordingId = "home-from-ike",
+                VesselName = "Tug",
+                Points = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = 100, bodyName = "Ike", altitude = 5 },
+                    new TrajectoryPoint { ut = 5000, bodyName = "Kerbin", altitude = 5 },
+                },
+                TrackSections = new List<TrackSection>
+                {
+                    Section(100, 200, ReferenceFrame.Relative), Section(200, 1000, ReferenceFrame.OrbitalCheckpoint),
+                    Section(1000, 2000, ReferenceFrame.OrbitalCheckpoint), Section(2000, 3000, ReferenceFrame.OrbitalCheckpoint),
+                    Section(3000, 3100, ReferenceFrame.Absolute), Section(3100, 5000, ReferenceFrame.OrbitalCheckpoint),
+                },
+                OrbitSegments = new List<OrbitSegment>
+                {
+                    Coast(200, 1000, "Ike", 2e5), Coast(1000, 2000, "Duna", 5e6), Coast(2000, 3000, "Sun", 1.6e10), Coast(3100, 5000, "Kerbin", 9e6),
+                },
+            };
+        }
+
+        /// <summary>One jump from beside the station over whole pieces into another body's space (FFL-121, FFL-96: no icon for the rest of
+        /// the launch). Nothing of the pieces between is needed: every tick asks where the recording is now.</summary>
+        [UnityEntryFact]
+        public void AJumpOverSeveralPieces_PutsTheGhostOnTheOrbitItIsOnThen()
+        {
+            Recording rec = HomeFromIke();
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            foreach ((double ut, string body) in new[] { (500.0, "Ike"), (1500.0, "Duna"), (2500.0, "Sun"), (4000.0, "Kerbin") })
+            {
+                GhostMapPresence.ClearFlightMapPresenceState();
+                GhostMapPresence.flightStateVectorOrbitTrajectories[0] = rec;
+                GhostMapPresence.flightStateVectorCachedIndices[0] = 0;
+
+                StateVectorPass(ut);
+
+                Assert.Empty(GhostMapPresence.flightStateVectorOrbitTrajectories);
+                Assert.Equal(body, GhostMapPresence.flightLastMapOrbitByIndex[0].body);
+                Assert.Contains(logLines, l => l.Contains("goes over to its coast: ") && l.Contains("body=" + body));
+            }
+        }
+
         private static void StateVectorPass(double ut)
         {
             MethodInfo pass = typeof(GhostMapPresence).GetMethod("RunFlightMapStateVectorUpdatePass", BindingFlags.NonPublic | BindingFlags.Static);
