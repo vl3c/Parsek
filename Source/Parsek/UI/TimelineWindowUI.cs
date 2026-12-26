@@ -191,13 +191,6 @@ namespace Parsek
         private bool drawScienceColumn;
         private string previousFundsCell;
         private string previousScienceCell;
-        private int firstRowInView;
-        // Row tops / heights of the entry rows drawn on the last Repaint (draw order); the
-        // first row in view prints its numbers even inside a blank run.
-        private readonly List<float> repaintRowTops = new List<float>();
-        private readonly List<float> repaintRowHeights = new List<float>();
-        private readonly List<float> measuredRowTops = new List<float>();
-        private readonly List<float> measuredRowHeights = new List<float>();
         private readonly Dictionary<GUIStyle, GUIStyle> rightAlignedStyles =
             new Dictionary<GUIStyle, GUIStyle>();
         // Every row action (W, FF, R, Fly, Seal, Go to) is one Missions Interact pair
@@ -453,6 +446,13 @@ namespace Parsek
         private readonly List<int> drawRowIndices = new List<int>();
         private readonly List<int> drawRowCounts = new List<int>();
         private int lastLoggedRepeatsHidden = -1;
+        // The entries the two lists above were made from.
+        private List<TimelineEntry> drawRowsSource;
+
+        // Only the rows in view are drawn: the list grows with the whole career.
+        private readonly VisibleRowList entryRows =
+            new VisibleRowList("timeline-list-draw", "Timeline list");
+        private const int NowDividerRowKind = -1;
 
         internal bool OpenScrollPendingForTesting => openScrollPending;
 
@@ -479,6 +479,8 @@ namespace Parsek
         private WarpField warpFocusedField = WarpField.None;
         private string warpEditDraft = "";
         private Rect warpEditRect;
+        // The boxes are drawn after the list, whose drawn rows change with the scroll position.
+        private MovingFieldFocus warpFieldFocus;
         private int warpYear = 1, warpDay = 1, warpHour = 0, warpMinute = 0;
         private bool warpValuesLoaded;
         private const float WarpInputWidth = 36f;
@@ -1140,6 +1142,7 @@ namespace Parsek
                     warpFocusedField = kind;
                     warpEditDraft = committedValue.ToString(ic);
                     warpEditRect = default;
+                    warpFieldFocus.Seen(controlName);
                 }
             }
             else
@@ -1153,6 +1156,8 @@ namespace Parsek
                 GUI.SetNextControlName(controlName);
                 string newText = GUILayout.TextField(warpEditDraft, GUILayout.Width(WarpInputWidth));
                 EditFieldClickAway.CaptureLastControl(ref warpEditRect);
+                warpFieldFocus.GiveBack(controlName);
+                warpFieldFocus.Seen(controlName);
                 if (newText != warpEditDraft) warpEditDraft = newText;
 
                 if (submit) { CommitWarpField(); Event.current.Use(); }
@@ -1957,6 +1962,7 @@ namespace Parsek
 
         private void DrawEntryList()
         {
+            entryRows.BeginTiming();
             if (cachedTimeline == null || cachedTimeline.Count == 0)
             {
                 if (openScrollPending)
@@ -1980,7 +1986,8 @@ namespace Parsek
             int crossLinkRow = -1;
             float crossLinkRowTop = float.NaN;
             TimelineScrollTarget target = pendingScrollTarget;
-            if (!target.IsEmpty && Event.current.type == EventType.Repaint)
+            // A pending jump makes the next Layout draw every row, so that the row it wants is measured.
+            if (!target.IsEmpty && Event.current.type == EventType.Repaint && entryRows.DrewEveryRow)
             {
                 crossLinkRow = FindScrollTargetRow(
                     cachedTimeline, e => IsEntryVisible(e, currentUT), target, currentUT);
@@ -1998,37 +2005,33 @@ namespace Parsek
 
             // Row rects are real only on Repaint (Layout hands out dummy rects), so the open
             // scroll measures on the first Repaint and applies the offset for the next frame.
-            bool measureOpenScroll = openScrollPending && Event.current.type == EventType.Repaint;
+            bool measureOpenScroll = openScrollPending && Event.current.type == EventType.Repaint
+                && entryRows.DrewEveryRow;
             if (measureOpenScroll)
                 openScrollRowTops.Clear();
 
             // Identical visible rows at the same time draw as one row with an "(xN)" count.
             // Folded before the header so the time column can fit the countdown row's label.
-            int repeatsHidden = CollapseRepeatedRows(cachedTimeline, e => IsEntryVisible(e, currentUT),
-                currentUT, drawRowIndices, drawRowCounts);
-            if (repeatsHidden != lastLoggedRepeatsHidden)
+            // The Layout picks them and the frame's other passes keep them.
+            if (Event.current.type == EventType.Layout || !ReferenceEquals(drawRowsSource, cachedTimeline))
             {
-                lastLoggedRepeatsHidden = repeatsHidden;
-                ParsekLog.Verbose("Timeline",
-                    "Repeated rows: " + repeatsHidden.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " identical same-time row(s) folded into an (xN) count");
+                drawRowsSource = cachedTimeline;
+                int repeatsHidden = CollapseRepeatedRows(cachedTimeline, e => IsEntryVisible(e, currentUT),
+                    currentUT, drawRowIndices, drawRowCounts);
+                if (repeatsHidden != lastLoggedRepeatsHidden)
+                {
+                    lastLoggedRepeatsHidden = repeatsHidden;
+                    ParsekLog.Verbose("Timeline",
+                        "Repeated rows: " + repeatsHidden.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + " identical same-time row(s) folded into an (xN) count");
+                }
             }
             UpdateTimeColumnWidth(currentUT);
 
             DrawResourceColumnHeader();
 
-            // The first row in view prints its numbers even inside a run of equal ones,
-            // measured on the last Repaint (one frame behind a scroll, which is invisible).
-            firstRowInView = TimelineResourceColumns.FirstRowInView(
-                measuredRowTops, measuredRowHeights, timelineScrollPos.y);
             previousFundsCell = null;
             previousScienceCell = null;
-            bool measureRows = Event.current.type == EventType.Repaint;
-            if (measureRows)
-            {
-                repaintRowTops.Clear();
-                repaintRowHeights.Clear();
-            }
 
             timelineScrollPos = GUILayout.BeginScrollView(timelineScrollPos, GUILayout.ExpandHeight(true));
 
@@ -2038,6 +2041,16 @@ namespace Parsek
             bool dividerDrawn = false;
             bool countdownRowDrawn = false;
             rowHover.BeginList(Event.current.type == EventType.Repaint);
+            // While a warp box is open every row is drawn, so its control number moves once and
+            // not with every scroll; while the press that opened it is held, not at all.
+            bool warpBoxOpen = warpFocusedField != WarpField.None;
+            bool mouseHeld = GUIUtility.hotControl != 0;
+            bool drawAllRows = openScrollPending || !pendingScrollTarget.IsEmpty || (warpBoxOpen && !mouseHeld);
+            warpFieldFocus.BeginPass();
+            if (warpBoxOpen && drawAllRows && !entryRows.DrewEveryRow && Event.current.type == EventType.Layout)
+                warpFieldFocus.Take();
+            entryRows.BeginRows(timelineScrollPos.y, EntryRowHeightSignature(), drawAllRows,
+                holdRows: warpBoxOpen && mouseHeld);
 
             for (int r = 0; r < drawRowIndices.Count; r++)
             {
@@ -2057,17 +2070,18 @@ namespace Parsek
                 }
 
                 bool isFuture = entry.UT > currentUT;
-                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r], r);
+                if (!entryRows.BeginRow(EntryRowKey(entry)))
+                {
+                    PassOverResourceCells(i);
+                    continue;
+                }
+                DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r],
+                    entryRows.AtFirstRowInView);
+                entryRows.EndRow();
                 if (r == crossLinkRow)
                     crossLinkRowTop = GUILayoutUtility.GetLastRect().y;
                 if (measureOpenScroll && !dividerDrawn)
                     openScrollRowTops.Add(GUILayoutUtility.GetLastRect().y);
-                if (measureRows)
-                {
-                    Rect rowRect = GUILayoutUtility.GetLastRect();
-                    repaintRowTops.Add(rowRect.y);
-                    repaintRowHeights.Add(rowRect.height);
-                }
             }
 
             // Draw divider at the end if all entries are in the past
@@ -2076,18 +2090,13 @@ namespace Parsek
                 DrawNowDivider(currentUT);
             }
 
+            entryRows.EndRows();
             rowHover.EndList();
 
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
-
-            if (measureRows)
-            {
-                measuredRowTops.Clear();
-                measuredRowTops.AddRange(repaintRowTops);
-                measuredRowHeights.Clear();
-                measuredRowHeights.AddRange(repaintRowHeights);
-            }
+            entryRows.CaptureListView();
+            entryRows.LogDraw(() => $"entries={cachedTimeline.Count} rows={drawRowIndices.Count}");
 
             if (!float.IsNaN(crossLinkRowTop))
             {
@@ -2335,8 +2344,30 @@ namespace Parsek
             return (text ?? "") + " (x" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
         }
 
+        // Two entries that read the same are the same row to the list, whatever build of the
+        // cached timeline they come from; the ones left equal are told apart by their order.
+        private static VisibleRowKey EntryRowKey(TimelineEntry entry)
+            => new VisibleRowKey(entry.RecordingId, entry.DisplayText,
+                unchecked((((int)entry.Type * 397) ^ entry.UT.GetHashCode()) & int.MaxValue));
+
+        // The columns left of the description decide where its text wraps.
+        private int EntryRowHeightSignature()
+        {
+            unchecked
+            {
+                int h = (int)ParsekUI.AppliedUiComplexityMode;
+                h = h * 397 + timeColumnWidth.GetHashCode();
+                h = h * 397 + (drawFundsColumn ? fundsColumnWidth.GetHashCode() : 0);
+                return h * 397 + (drawScienceColumn ? scienceColumnWidth.GetHashCode() : 0);
+            }
+        }
+
+        // The "now" line is one row of the list, like the entries around it.
         private void DrawNowDivider(double currentUT)
         {
+            if (!entryRows.BeginRow(new VisibleRowKey(null, null, NowDividerRowKind)))
+                return;
+            GUILayout.BeginVertical();
             string utText = FormatTimelineEntryTimeLabel(
                 currentUT, currentUT, showCountdownTime: false);
 
@@ -2356,6 +2387,8 @@ namespace Parsek
                 GUILayout.ExpandWidth(true), GUILayout.Height(2f));
             GUILayout.EndHorizontal();
             GUILayout.Space(3);
+            GUILayout.EndVertical();
+            entryRows.EndRow();
         }
 
         /// <summary>Pure: the time column width from the measured width of its widest
@@ -2673,6 +2706,15 @@ namespace Parsek
                 previous = text;
         }
 
+        // A row out of view still counts as "the row above" for the next one.
+        private void PassOverResourceCells(int rowIndex)
+        {
+            string funds = CellText(fundsCellText, rowIndex);
+            if (!string.IsNullOrEmpty(funds)) previousFundsCell = funds;
+            string science = CellText(scienceCellText, rowIndex);
+            if (!string.IsNullOrEmpty(science)) previousScienceCell = science;
+        }
+
         /// <summary>The Funds / Science header above the list, aligned with the columns.
         /// Drawn outside the scroll view so it stays in sight.</summary>
         private void DrawResourceColumnHeader()
@@ -2704,7 +2746,7 @@ namespace Parsek
 
         private void DrawEntryRow(
             TimelineEntry entry, int rowIndex, bool isFuture, double currentUT, bool showCountdownTime,
-            int repeatCount, int drawRow)
+            int repeatCount, bool forcePrint)
         {
             GUILayout.BeginHorizontal();
 
@@ -2738,8 +2780,8 @@ namespace Parsek
             GUILayout.Label(time, showCountdownTime ? timelineCountdownStyle : style,
                 GUILayout.Width(timeColumnWidth));
 
-            // Funds / Science columns, right-aligned, blank while they repeat the row above.
-            bool forcePrint = drawRow == firstRowInView;
+            // Funds / Science columns, right-aligned, blank while they repeat the row above,
+            // but the first row in view always prints them.
             if (drawFundsColumn)
                 DrawResourceCell(CellText(fundsCellText, rowIndex), ref previousFundsCell, forcePrint, style, fundsColumnWidth);
             if (drawScienceColumn)

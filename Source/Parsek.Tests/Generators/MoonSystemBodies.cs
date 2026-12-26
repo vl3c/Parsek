@@ -86,6 +86,8 @@ namespace Parsek.Tests.Generators
             return system;
         }
 
+        internal IEnumerable<string> Names => bodies.Keys;
+
         internal IEnumerable<string> Moons
             => bodies.Values.Where(b => b.Parent != null && b.Parent != "Sun").Select(b => b.Name);
 

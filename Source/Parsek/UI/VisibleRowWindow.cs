@@ -117,6 +117,7 @@ namespace Parsek
             internal bool Drawn;
             internal bool HasSpace;
             internal float Space;
+            internal bool FirstInView;
         }
 
         private readonly Dictionary<VisibleRowKey, Item> items = new Dictionary<VisibleRowKey, Item>();
@@ -142,6 +143,10 @@ namespace Parsek
         private bool anySkipped;
         private Decision trailing;
         private bool mustDrawPassed;
+        private bool firstInViewPassed;
+        private float scrollTop;
+        // Where the first row stands in the list: below the list's own padding or header.
+        private float listTop;
         // Repaint: the last row measured, and the space drawn since (below 0: none).
         private Item measuredAbove;
         private float measuredAboveEnd;
@@ -165,6 +170,10 @@ namespace Parsek
         /// controls have moved. Rows below it move nothing of it.</summary>
         internal bool MustDrawRowMoves { get; private set; }
 
+        /// <summary>The row the last <see cref="Row"/> call asked about is the topmost one
+        /// in view.</summary>
+        internal bool AtFirstRowInView { get; private set; }
+
         internal void BeginPass(bool isLayout, VisibleRowPass input)
         {
             layout = isLayout;
@@ -173,6 +182,7 @@ namespace Parsek
             measuredSpace = -1f;
             current = null;
             MustDrawRowMoves = false;
+            AtFirstRowInView = false;
             if (!isLayout)
                 return;
 
@@ -181,6 +191,7 @@ namespace Parsek
             decisions.Clear();
             DrawnRows = 0;
             mustDrawPassed = false;
+            firstInViewPassed = false;
             y = 0f;
             previous = null;
             lastDrawn = null;
@@ -191,9 +202,9 @@ namespace Parsek
 
             // A list that got shorter leaves the scroll position past its end until IMGUI
             // clamps it later in the frame.
-            float scroll = Math.Max(0f, Math.Min(input.ScrollY, TotalHeight - input.ViewportHeight));
-            viewTop = scroll - Overscan;
-            viewBottom = scroll + input.ViewportHeight + Overscan;
+            scrollTop = Math.Max(0f, Math.Min(input.ScrollY, listTop + TotalHeight - input.ViewportHeight)) - listTop;
+            viewTop = scrollTop - Overscan;
+            viewBottom = scrollTop + input.ViewportHeight + Overscan;
         }
 
         private void RefreshGeneration(VisibleRowPass input)
@@ -242,6 +253,8 @@ namespace Parsek
             float height = item.Height > 0f ? item.Height : UnmeasuredHeight;
             float top = y + gap;
             y = top + height;
+            AtFirstRowInView = !firstInViewPassed && y > scrollTop + SameSize;
+            firstInViewPassed |= AtFirstRowInView;
 
             bool draw = Decide(item, mustDraw, top, y);
             if (draw)
@@ -273,7 +286,10 @@ namespace Parsek
             }
             item.Drawn = draw;
             previous = item;
-            decisions.Add(new Decision { Item = item, Drawn = draw, HasSpace = hasSpace, Space = space });
+            decisions.Add(new Decision
+            {
+                Item = item, Drawn = draw, HasSpace = hasSpace, Space = space, FirstInView = AtFirstRowInView,
+            });
             return draw;
         }
 
@@ -296,6 +312,7 @@ namespace Parsek
         {
             hasSpace = false;
             space = 0f;
+            AtFirstRowInView = false;
             // A row the Layout did not have: a click earlier in this very pass opened it. The
             // event is used up by then and IMGUI lays nothing out, so it may draw.
             if (cursor >= decisions.Count || !decisions[cursor].Item.Key.SameRow(key))
@@ -306,6 +323,7 @@ namespace Parsek
             Decision d = decisions[cursor++];
             hasSpace = d.HasSpace;
             space = d.Space;
+            AtFirstRowInView = d.FirstInView;
             if (d.HasSpace)
                 measuredSpace = d.Space;
             if (d.Drawn)
@@ -328,6 +346,8 @@ namespace Parsek
                 && Math.Abs(item.Height - height) <= SameSize;
             item.Height = height;
             item.MeasuredGeneration = generation;
+            if (ReferenceEquals(item, decisions[0].Item))
+                listTop = top;
             if (measuredAbove != null)
                 LearnGap(measuredAbove, item, top - measuredAboveEnd);
             measuredAbove = item;

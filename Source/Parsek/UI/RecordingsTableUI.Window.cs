@@ -470,6 +470,7 @@ namespace Parsek
                 wideScroll.BeginPinnedHeaderArea(parentUI.GetOpaqueWindowStyle());
                 DrawRecordingsTableHeader(committed);
 
+                rowList.BeginTiming();
                 renderedRowCounter = 0;
                 // Top-level rows have no enclosing row (the fields are restored in a
                 // finally by every nested draw; this is the belt to that).
@@ -609,6 +610,7 @@ namespace Parsek
 
                 // -- Draw tree --
                 bool deleted = false;
+                rowList.BeginRows(recordingsScrollPos.y, 0, drawAll: false, openEditField: OpenEditFieldName());
 
                 for (int i = 0; i < rootItems.Count && !deleted; i++)
                 {
@@ -632,12 +634,11 @@ namespace Parsek
                     }
                 }
 
+                rowList.EndRows();
                 GUILayout.EndVertical();
                 GUILayout.EndScrollView();
-
-                // Capture scroll view rect for tooltip visibility guard
-                if (Event.current.type == EventType.Repaint)
-                    scrollViewRect = GUILayoutUtility.GetLastRect();
+                rowList.CaptureListView();
+                rowList.LogDraw(() => $"recordings={committed.Count} roots={rootItems.Count}");
                 wideScroll.EndPinnedHeaderArea();
             }
 

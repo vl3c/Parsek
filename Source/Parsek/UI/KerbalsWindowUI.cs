@@ -146,6 +146,12 @@ namespace Parsek
         /// the other keys in that set are.</summary>
         internal const string PlainBucketKey = "(available)";
 
+        // Only the rows in view are drawn: a row for every kerbal on every mission.
+        private readonly VisibleRowList flightRows =
+            new VisibleRowList("kerbals-flights-draw", "Kerbals flights");
+        private const int FlightGroupRowKind = 0;
+        private const int FlightRowKind = 1;
+
         // Transient fold state for Flights groups. Default-unfolded means we only store
         // names that are currently folded, so HashSet fits the access pattern.
         // InvalidateCache does NOT clear this - fold is UI preference, not data.
@@ -186,6 +192,12 @@ namespace Parsek
         /// automation-only <c>UiAction op=tab</c> seam op can select a tab for a screenshot
         /// without a synthetic click. Transient either way - nothing persists it.
         /// </summary>
+        internal float ScrollYForTesting
+        {
+            get => kerbalsScrollPos.y;
+            set => kerbalsScrollPos.y = value;
+        }
+
         internal int SelectedTabForTesting
         {
             get { return selectedTab; }
@@ -658,16 +670,24 @@ namespace Parsek
                     }
                     else
                     {
+                        flightRows.BeginTiming();
                         DrawFlightsColumnHeader();
                         GUILayout.BeginVertical(parentUI.GetTableBodyBoxStyle());
+                        flightRows.BeginRows(kerbalsScrollPos.y, 0, drawAll: false);
                         for (int i = 0; i < vm.Flights.Count; i++)
                             DrawFlightGroup(vm.Flights[i]);
+                        flightRows.EndRows();
                         GUILayout.EndVertical();
                     }
                     break;
             }
 
             GUILayout.EndScrollView();
+            if (selectedTab == 1 && vm.Flights != null && vm.Flights.Count > 0)
+            {
+                flightRows.CaptureListView();
+                flightRows.LogDraw(() => $"kerbals={vm.Flights.Count} folded={foldedKerbals.Count}");
+            }
 
             // Bottom "hovered control help text" strip (shared house helper), drawn after
             // the tables (so the live GUI.tooltip read sees a hovered row) and directly
@@ -853,18 +873,26 @@ namespace Parsek
             bool folded = foldedKerbals.Contains(group.FoldKey);
             string arrow = folded ? FoldedArrow : UnfoldedArrow;
 
-            if (GUILayout.Button(
+            if (flightRows.BeginRow(new VisibleRowKey(group.FoldKey, null, FlightGroupRowKind)))
+            {
+                bool clicked = GUILayout.Button(
                     new GUIContent(arrow + " " + group.HeaderText,
                         "Folds or unfolds this kerbal's mission history."),
-                    groupHeaderStyle, GUILayout.ExpandWidth(true)))
-            {
-                ToggleFold(foldedKerbals, group.FoldKey,
-                    group.Rows != null ? group.Rows.Count : 0);
+                    groupHeaderStyle, GUILayout.ExpandWidth(true));
+                flightRows.EndRow();
+                if (clicked)
+                    ToggleFold(foldedKerbals, group.FoldKey,
+                        group.Rows != null ? group.Rows.Count : 0);
             }
 
             if (folded || group.Rows == null) return;
             for (int i = 0; i < group.Rows.Count; i++)
+            {
+                if (!flightRows.BeginRow(new VisibleRowKey(group.FoldKey, group.Rows[i].RecordingId, FlightRowKind)))
+                    continue;
                 DrawFlightRow(group.Rows[i]);
+                flightRows.EndRow();
+            }
         }
 
         private void DrawFlightRow(KerbalsPresentation.FlightRow row)
