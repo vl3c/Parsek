@@ -202,7 +202,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ExpectedSnapshotChange_Misses()
+        public void ExpectedSnapshotWhoseFileIsMissing_Misses()
         {
             var rec = BuildRecording("expect");
             var paths = WriteDirect(rec);
@@ -217,6 +217,33 @@ namespace Parsek.Tests
             Assert.False(Check(rec, paths, out string reason, out fromStamp));
             Assert.False(fromStamp);
             Assert.Equal("snapshot-ghost-missing", reason);
+        }
+
+        [Fact]
+        public void SnapshotDroppedFromMemory_OrBack_IsNotReadAgain_ButAChangedFileIs()
+        {
+            // A load outside the Space Center drops the vessel snapshots of all past flights.
+            var rec = BuildRecording("dropped");
+            var paths = WriteDirect(rec);
+            Assert.True(Check(rec, paths, out _, out _));
+            ConfigNode vessel = rec.VesselSnapshot;
+            Assert.NotNull(vessel);
+
+            rec.VesselSnapshot = null;
+            long reads = SidecarVerifiedStamps.PayloadReads;
+            Assert.True(Check(rec, paths, out _, out bool fromStamp));
+            Assert.True(fromStamp);
+            rec.VesselSnapshot = vessel;
+            Assert.True(Check(rec, paths, out _, out fromStamp));
+            Assert.True(fromStamp);
+            Assert.Equal(reads, SidecarVerifiedStamps.PayloadReads);
+
+            // The file is still watched while memory holds no snapshot.
+            rec.VesselSnapshot = null;
+            File.WriteAllBytes(paths.vessel, new byte[] { 1, 2, 3 });
+            Assert.False(Check(rec, paths, out string reason, out fromStamp));
+            Assert.False(fromStamp);
+            Assert.StartsWith("magic-mismatch", reason);
         }
 
         [Fact]

@@ -10,9 +10,9 @@ namespace Parsek
     /// whose inputs are unchanged reads no file contents (todo SAVE-CLEAN-RECORDINGS-RECHECKED).
     /// <para>The deep check is a function of: the recording id, its in-memory
     /// <c>Recording.SidecarEpoch</c>, its own <c>Recording.RecordingFormatVersion</c> (the layout
-    /// the header must name), whether a vessel / ghost snapshot is expected, the three
-    /// paths, and the bytes of the three files. A stamp holds all of them, with each file's bytes
-    /// stood in for by (exists, length, LastWriteTimeUtc ticks), read BEFORE the deep check so a
+    /// the header must name), whether a vessel / ghost snapshot is expected (which
+    /// only decides about a missing file), the three paths, and the bytes of the three files. A
+    /// stamp holds all of them, with each file's bytes stood in for by (exists, length, LastWriteTimeUtc ticks), read BEFORE the deep check so a
     /// change during it reads as a miss. Every Parsek sidecar write goes through a temp file and a
     /// replace, which gives the file a fresh write time; a truncation, append or external rewrite
     /// changes the length or the write time too.</para>
@@ -79,14 +79,18 @@ namespace Parsek
                     && AcceptedFormatVersion == other.AcceptedFormatVersion
                     && AcceptedSchemaGeneration == other.AcceptedSchemaGeneration
                     && AcceptedSnapshotFormatVersion == other.AcceptedSnapshotFormatVersion
-                    && VesselExpected == other.VesselExpected
-                    && GhostExpected == other.GhostExpected
                     && string.Equals(PrecPath, other.PrecPath, StringComparison.Ordinal)
                     && string.Equals(VesselPath, other.VesselPath, StringComparison.Ordinal)
                     && string.Equals(GhostPath, other.GhostPath, StringComparison.Ordinal)
                     && Prec.SameAs(other.Prec)
                     && Vessel.SameAs(other.Vessel)
-                    && Ghost.SameAs(other.Ghost);
+                    && Ghost.SameAs(other.Ghost)
+                    // The deep check verifies a snapshot file that exists whether or not one is
+                    // expected, so what is expected only decides about a file that is not there. A
+                    // load outside the Space Center drops the vessel snapshot of every past flight
+                    // from memory, and their files need no second read for it.
+                    && (!other.VesselExpected || other.Vessel.Exists)
+                    && (!other.GhostExpected || other.Ghost.Exists);
             }
         }
 

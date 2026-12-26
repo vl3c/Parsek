@@ -28,9 +28,12 @@ id = "SVC-1-save-and-frame-cost-steam-career"
 # WarpToUT; 3 dwell: ten seconds between saves, so each has new samples to write; 4 burns: none;
 # 5 b5 coasts: none; 6 fail fast: every verb refuses in one frame, retry none; 7 count windows:
 # a career's count is three digits; 8 tier: operator (local fixture).
+#
+# FLOWN 2026-12-26: 2026-12-26_1708 PASS (263 s); on main 2026-12-26_1713 red as meant. The last
+# required line was tightened after it: it must hold for the FIRST save after the load.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN. Save and frame cost on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): record the Jumping Flea on the pad, save four times while recording and once after, load, save twice; every save lists the recordings folder once, the first save after the load reads no recording again, and the bounds kept between frames are usable in the game."
+description = "Save and frame cost on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): record the Jumping Flea on the pad, save four times while recording and once after, load, save twice; every save lists the recordings folder once, the first save after the load reads no recording again, and the bounds kept between frames are usable in the game."
 instanceProfile = "steam-mirror"
 tags = ["SVC-1", "save", "performance", "career", "steam-mirror", "operator-local-fixture"]
 
@@ -86,7 +89,7 @@ required = [
   "OnSave: sidecar gate checked=[1-9][0-9]{2} [^\\n]*folderListing=[1-9][0-9]{2,}\\)",
   "OnSave: tree details written: ",
   "SaveRecordingFiles: id=[^\\n]* readableMirrorsEnabled=True wroteReadableTrajectory=True [^\\n]*unchangedReadableGhost=True",
-  "svc1-loaded[\\s\\S]*?OnSave: sidecar gate checked=[1-9][0-9]{2} current=[0-9]+ skippedByStamp=[1-9][0-9]{2} deepChecked=[0-9]{1,2} ",
+  "coldReason=save-file (?:(?!OnSave: sidecar gate)[\\s\\S])*OnSave: sidecar gate checked=[1-9][0-9]{2} current=[0-9]+ skippedByStamp=[1-9][0-9]{2} deepChecked=[0-9]{1,2} ",
 ]
 forbidden = [
   "folderListing=none",
