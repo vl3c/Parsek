@@ -22,14 +22,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, seen working in MRW-24 `2026-12-26_1747`]
+## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, LIVE-PROVEN by MRW-24 `2026-12-26_1942`]
 
 - Seen (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC, 18:33:55): `]` from the Poll probe to the Laythe probe did not start, the watch ended and was found again on the Poll probe with the default view. Afterwards `]` no longer offered the Laythe probe until its next recording began.
 - Cause: a ship that came off a carrier is retired where its recording has no place for it. The watch asked for that at the clock, half a minute past the end of the probe's recording, while the probe was drawn on its end orbit (new in 1.0.6). The retired ghost then counted as not drawn, so the key left it out.
 - **Fix:** a watch loads a ghost that flies on past its end (coasting, or waiting for its end spawn) as it was at the end (`GhostPlaybackEngine.ResolveWatchLoadUT`, fed by `IsGhostKeptPastEnd`); the policy puts it on its orbit in the same frame. Test: `ContinuationCoastTests.WatchOnACoastingSeparatedProbe_LoadsItAtItsEnd_AndDoesNotRetireIt`.
 - Not changed: a switch that fails for another reason still comes back with the default view, not the one the player had (`NoteViewForLostWatch` skips an exit that is part of a switch).
 
-## ~~REWATCH-BREAKUP-PIECES-DO-NOT-BURN~~: a replayed ship with no heat-animated part never showed reentry flames [FILED and FIXED 2026-12-26 (1.0.6) from the same log; ghosts, visual, medium; unit test, in-game cell, seen working in MRW-24 `2026-12-26_1747`]
+## ~~REWATCH-BREAKUP-PIECES-DO-NOT-BURN~~: a replayed ship with no heat-animated part never showed reentry flames [FILED and FIXED 2026-12-26 (1.0.6) from the same log; ghosts, visual, medium; unit test, in-game cell, LIVE-PROVEN by MRW-24 `2026-12-26_1942`]
 
 - Seen: the pieces of the Poll probe that broke up in Jool's air at 7.5 km/s, and a piece of debris of the Duna flight in both of its rewatches (`Lazy reentry build skipped ... state.heatInfos is null`). Any probe, piece or stage without an engine or another part with a heat animation was hit, not only break-ups.
 - Cause: such a ship has no list of heat-animated parts, and the build of the flames read that as "the ghost is being rebuilt", gave up and never tried again.
