@@ -694,6 +694,14 @@ namespace Parsek
                 return false;
             }
 
+            if (slot.SealedByPlayer)
+            {
+                reason = "sealedByPlayer";
+                rp = null;
+                slotListIndex = -1;
+                return false;
+            }
+
             string defaultReason;
             if (TryQualify(rec, slot, rp, out defaultReason))
             {

@@ -22,6 +22,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing [FOUND by the owner and FIXED 2026-12-26 (1.0.6); it is in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
+
+- Seen on a Duna mission that let a relay and a probe go. Its lander's row offers `Stash` + `Seal`. `Seal Permanently` ran (`Sealed slot=0 ... mergeState=Immutable->Immutable`) and both buttons stayed.
+- Cause: a ship that ended safely is closed from the start, and a seal was stored only as "closed", so nothing said that the player had pressed it. The other separated ship's open slot kept the rewind point, and with it the offer.
+- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedByPlayer`, a new optional key), and a sealed slot is no longer offered for Stash.
+- `UnfinishedFlightStashHandlerTests`: `Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad`.
+
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
 - Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.

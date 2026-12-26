@@ -723,6 +723,7 @@ File: `Source/Parsek/ChildSlot.cs`.
 | ~~`Sealed`~~ / ~~`SealedRealTime`~~ | (removed) | The original v0.9.1 per-slot seal bit + timestamp were removed by collapse-seal-into-mergestate. Open/closed is now read from the slot's effective tip `MergeState` (open iff `CommittedProvisional`, sealed iff `Immutable`). Seal flips the tip to `Immutable`; there is no in-game un-seal path (only loading a save made before the seal brings the open slot back). See section 2.2 / section 6.24. |
 | `Stashed` | `bool` | (v0.9.1) `true` when the player invoked the per-row Stash action on this slot, promoting a default-excluded stable terminal leaf into Unfinished Flights. Only spawnable stable terminals (`Landed`, `Splashed`, `Orbiting`, `SubOrbital`) qualify; `Recovered`, `Docked`, `Boarded`, and rows whose retire set holds a sealing row (section 2.12) are rejected by the resolver. Default `false`; legacy saves load with `false`. Stash is only possible while the backing RewindPoint still exists; it does not resurrect already-reaped RP quicksaves. |
 | `StashedRealTime` | `string` | (v0.9.1) Wall-clock ISO-8601 UTC timestamp the Stash was applied. Diagnostic only; null when `Stashed` is false. |
+| `SealedByPlayer` | `bool` | (1.0.6) `true` once the player pressed Seal on this slot. It only ends the Stash offer (section 6.24); open/closed is still the tip's `MergeState`. Default `false`; a slot sealed by an older build has no key. |
 
 Derived:
 - `EffectiveRecordingId(IReadOnlyList<RecordingSupersedeRelation>)` delegates to `EffectiveState.EffectiveRecordingId` (`EffectiveState.cs:78`). Forward walk from `OriginChildRecordingId`, cycle-guarded via visited set, returns the last-reached id when no further relation matches.
@@ -739,6 +740,7 @@ CHILD_SLOT
     disabledReason = no-live-vessel  # omitted when null
     stashed = True               # (v0.9.1) omitted when False
     stashedRealTime = 2026-...   # (v0.9.1) omitted when null
+    sealedByPlayer = True        # (1.0.6) omitted when False
 }
 ```
 
@@ -1668,6 +1670,7 @@ Handler (in a new `UnfinishedFlightSealHandler` static class or as a method on t
    - var slot = rp.ChildSlots[slotIdx]
    - resolve the slot's effective tip recording (slot.EffectiveRecordingId)
    - if tip.MergeState != Immutable: tip.MergeState = Immutable; tip.FilesDirty = true
+   - slot.SealedByPlayer = true (1.0.6; ends the Stash offer, see below)
    - Bump SupersedeStateVersion (so ERS / UF group cache invalidates).
    - Determine reaperImpact: walk all slots of rp, check SlotIsClosed for
      each; "willReap" if all closed, "stillBlocked" otherwise.
@@ -1678,6 +1681,8 @@ Handler (in a new `UnfinishedFlightSealHandler` static class or as a method on t
 ```
 
 **Seal flips the slot's effective tip `Recording.MergeState` from `CommittedProvisional` to `Immutable`** (the single open/closed source of truth). This is permanent and never reversed in-game. See §2.2.
+
+**Seal on a slot that is closed already (1.0.6).** A stable row that offers `Stash` + `Seal` has an `Immutable` tip, so the flip changes nothing there. The press is recorded as `ChildSlot.SealedByPlayer` instead, and the Stash resolver refuses the slot with `sealedByPlayer`: both buttons leave the row for good. The bit never says whether a slot is open; that is still read from the tip alone.
 
 ### 6.25 UI changes for Seal / Stash (v0.9.1)
 

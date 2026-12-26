@@ -9,7 +9,10 @@ namespace Parsek
     /// Per-row Seal action for Unfinished Flights. Seal permanently closes the
     /// slot by flipping its effective chain+supersede tip recording's
     /// MergeState from CommittedProvisional to Immutable (the single
-    /// open/closed source of truth). This cannot be undone.
+    /// open/closed source of truth). A slot whose ship ended safely is closed
+    /// already, so the seal is also recorded on the slot
+    /// (<see cref="ChildSlot.SealedByPlayer"/>), which ends its Stash offer.
+    /// This cannot be undone.
     /// </summary>
     internal static class UnfinishedFlightSealHandler
     {
@@ -107,6 +110,8 @@ namespace Parsek
                 tipRec.MergeState = MergeState.Immutable;
                 tipRec.FilesDirty = true;
             }
+            // Before the save below writes the slot.
+            slot.SealedByPlayer = true;
 
             var scenario = ParsekScenario.Instance;
             bool persistedBeforeReap = true;

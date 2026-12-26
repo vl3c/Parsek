@@ -3,6 +3,10 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-26, Stash and Seal on a ship that ended safely (todo
+SEAL-ON-A-LANDED-SHIP-DOES-NOTHING). No new control. `Seal` on a row that offers `Stash` + `Seal`
+now takes both buttons off that row for good.
+
 SURFACE CHANGE 2026-12-24, Camera Tools Continued in a watch (owner decision, todo
 CAMERA-TOOLS-IN-WATCH, `docs/dev/design-far-watch.md` 7.10): no new text. V while the mod films posts
 the existing `Camera: Free` / `Camera: Horizon Locked` of the view it gives back. The mod's own window
