@@ -76,6 +76,8 @@ namespace Parsek.Tests.LoopRules
         // How far an edge moves towards its new place each turn: less than all of it where the spheres are wide beside the
         // arcs (Jool's inner moons) and whole steps would swing round the answer.
         private double ease;
+        /// <summary>A rounding error added to every edge place (a part of it), so a test can see whether a flight hangs on one.</summary>
+        internal static double ShakeForTesting;
 
         internal ForgeTransfer(ForgeSky sky, List<Node> nodes) { this.sky = sky; Nodes = nodes; }
 
@@ -208,7 +210,7 @@ namespace Parsek.Tests.LoopRules
         private void MoveEdge(Edge e, ForgeConic c, bool outward, ref double moved)
         {
             double seconds = c.SecondsToRadius(sky.Soi(e.Body)), ut = c.PeriapsisUT + (outward ? seconds : -seconds);
-            Vector3d pos = c.Pos(ut);
+            Vector3d pos = c.Pos(ut) * (1.0 + ShakeForTesting);
             moved = Math.Max(moved, Math.Max((pos - e.Pos).magnitude, Math.Abs(ut - e.UT) * c.Vel(ut).magnitude));
             e.Pos += ease * (pos - e.Pos);
             e.UT += ease * (ut - e.UT);
