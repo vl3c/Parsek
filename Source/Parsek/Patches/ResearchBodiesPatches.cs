@@ -41,12 +41,13 @@ namespace Parsek.Patches
             return AccessTools.TypeByName(ControllerTypeName);
         }
 
-        /// <summary>The Prepare answer: the mod is loaded. Logs its absence once.</summary>
+        /// <summary>The Prepare answer: the mod's controller is there. Says once why it is not.</summary>
         internal static bool IsLoaded(string patchName)
         {
             if (ResolveController() != null)
                 return true;
-            ParsekLog.VerboseRateLimited(Tag, "absent", "ResearchBodies not loaded - " + patchName
+            ParsekLog.VerboseRateLimited(Tag, "absent",
+                LoadedMods.DescribeMissingType(ModName, ControllerTypeName, ModName) + " - " + patchName
                 + " and the other ResearchBodies hooks are skipped", 60.0);
             return false;
         }

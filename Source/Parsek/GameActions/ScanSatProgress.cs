@@ -147,7 +147,7 @@ namespace Parsek
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>SCANsat's members; null fields never happen, a missing one leaves Api null.</summary>
-        private sealed class Api
+        internal sealed class Api
         {
             internal PropertyInfo Controller;
             internal FieldInfo Loaded;
@@ -177,7 +177,9 @@ namespace Parsek
             {
                 var body = data == null ? null : api.Body.GetValue(data, null) as CelestialBody;
                 var coverage = data == null ? null : api.Coverage.GetValue(data, null) as short[,];
-                if (body != null && coverage != null && coverage.Length == ScanSatCoverage.Cells)
+                if (body == null || coverage == null)
+                    continue;
+                if (HasKnownSize(coverage, body.bodyName))
                     state[body.bodyName] = coverage;
             }
             return true;
@@ -241,7 +243,7 @@ namespace Parsek
                     api.AddBody.Invoke(controller, new[] { body, data });
                 }
                 var live = api.Coverage.GetValue(data, null) as short[,];
-                if (live == null || live.Length != ScanSatCoverage.Cells)
+                if (live == null || !HasKnownSize(live, kv.Key))
                     continue;
                 int added = MergeCells(live, (short[])kv.Value);
                 if (added == 0)
@@ -306,6 +308,18 @@ namespace Parsek
             bool scanning;
             return (moduleName == "SCANsat" || moduleName == "ModuleSCANresourceScanner")
                 && values != null && bool.TryParse(values.GetValue("scanning"), out scanning) && scanning;
+        }
+
+        /// <summary>Whether a live map has a cell per degree. One of another size (a SCANsat with a finer
+        /// map) is left alone, with one line for the body.</summary>
+        internal static bool HasKnownSize(short[,] live, string bodyName)
+        {
+            if (live.Length == ScanSatCoverage.Cells)
+                return true;
+            ParsekLog.WarnRateLimited(ModProgressRows.Tag, "scansat-map-size|" + bodyName, string.Format(IC,
+                "SCANsat: map of '{0}' is {1} x {2} cells, not 360 x 180: it is not kept on the timeline",
+                bodyName, live.GetLength(0), live.GetLength(1)), 300.0);
+            return false;
         }
 
         /// <summary>ORs <paramref name="add"/> into the live map; returns the cells changed.</summary>
@@ -373,7 +387,7 @@ namespace Parsek
 
         private static Api ResolveApi()
         {
-            Assembly assembly = FindLoadedAssembly();
+            Assembly assembly = LoadedMods.Find(AssemblyName)?.assembly;
             if (assembly == null)
             {
                 ParsekLog.Verbose(ModProgressRows.Tag, "SCANsat is not installed");
@@ -386,9 +400,22 @@ namespace Parsek
         /// are left alone and one line says which.</summary>
         private static Api ResolveApi(Assembly assembly)
         {
-            Type controller = assembly.GetType("SCANsat.SCANcontroller");
-            Type data = assembly.GetType("SCANsat.SCAN_Data.SCANdata");
-            Type util = assembly.GetType("SCANsat.SCANUtil");
+            Api found = FindApi(assembly.GetType("SCANsat.SCANcontroller"), assembly.GetType("SCANsat.SCAN_Data.SCANdata"),
+                assembly.GetType("SCANsat.SCANUtil"), out List<string> missing);
+            if (missing.Count > 0)
+            {
+                ParsekLog.Warn(ModProgressRows.Tag,
+                    $"SCANsat {assembly.GetName().Version}: members not found ({string.Join(", ", missing.ToArray())}) - " +
+                    "its maps are not kept on the timeline");
+                return null;
+            }
+            ParsekLog.Info(ModProgressRows.Tag, $"SCANsat {assembly.GetName().Version} found: its maps are kept on the timeline");
+            return found;
+        }
+
+        /// <summary>The members the maps are kept with, and what this SCANsat lacks of them.</summary>
+        internal static Api FindApi(Type controller, Type data, Type util, out List<string> missing)
+        {
             var found = new Api
             {
                 Controller = controller?.GetProperty("controller", AnyMember),
@@ -402,35 +429,15 @@ namespace Parsek
                 RegisterSensor = util?.GetMethod("registerSensorExternal", AnyMember, null,
                     new[] { typeof(Vessel), typeof(ProtoPartModuleSnapshot), typeof(Part) }, null),
             };
-            var missing = new List<string>();
+            missing = new List<string>();
             foreach (FieldInfo field in typeof(Api).GetFields(AnyMember))
             {
                 if (field.GetValue(found) == null)
                     missing.Add(field.Name);
             }
-            if (missing.Count > 0)
-            {
-                ParsekLog.Warn(ModProgressRows.Tag,
-                    $"SCANsat {assembly.GetName().Version}: members not found ({string.Join(", ", missing.ToArray())}) - " +
-                    "its maps are not kept on the timeline");
-                return null;
-            }
-            ParsekLog.Info(ModProgressRows.Tag, $"SCANsat {assembly.GetName().Version} found: its maps are kept on the timeline");
+            if (found.Coverage != null && found.Coverage.PropertyType != typeof(short[,]))
+                missing.Add("Coverage as short[,]");
             return found;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Assembly FindLoadedAssembly()
-        {
-            if (AssemblyLoader.loadedAssemblies == null)
-                return null;
-            for (int i = 0; i < AssemblyLoader.loadedAssemblies.Count; i++)
-            {
-                AssemblyLoader.LoadedAssembly loaded = AssemblyLoader.loadedAssemblies[i];
-                if (loaded?.assembly != null && loaded.assembly.GetName().Name == AssemblyName)
-                    return loaded.assembly;
-            }
-            return null;
         }
     }
 }

@@ -181,6 +181,9 @@ namespace Parsek
         public float Mach;
         /// <summary>The unsmoothed scalar, clamped 0..1.</summary>
         public float RawFx;
+        /// <summary>The scalar as stock keeps it, down to -0.2 in thin air: Firefly's strength starts below 0.</summary>
+        public float RawScalar;
+        public string Body;
     }
 
     /// <summary>
@@ -549,27 +552,6 @@ namespace Parsek
         /// ghost is not a vessel, so such a mod draws nothing on it.
         /// </summary>
         internal static readonly string[] StockAeroFxReplacementAssemblies = { "Firefly" };
-
-        /// <summary>
-        /// The replacement mod a loaded assembly is, or null. Matched on the assembly name or
-        /// the dll file name without its extension, ignoring case; a companion assembly
-        /// (FireflyAPI, FireflyInstallChecker) is not the mod itself.
-        /// </summary>
-        internal static string MatchStockAeroFxReplacement(string assemblyName, string dllName)
-        {
-            for (int i = 0; i < StockAeroFxReplacementAssemblies.Length; i++)
-            {
-                string known = StockAeroFxReplacementAssemblies[i];
-                if (string.Equals(assemblyName, known, StringComparison.OrdinalIgnoreCase))
-                    return known;
-                string dll = dllName;
-                if (!string.IsNullOrEmpty(dll) && dll.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-                    dll = dll.Substring(0, dll.Length - 4);
-                if (string.Equals(dll, known, StringComparison.OrdinalIgnoreCase))
-                    return known;
-            }
-            return null;
-        }
 
         /// <summary>
         /// The detail level the ghost sheath draws at: stock's own, except that while a mod

@@ -811,6 +811,9 @@ class PlanUnit:
     phase_anchor_ut: float = NAN
     is_reaim: Optional[bool] = None
     has_relaunch_schedule: Optional[bool] = None
+    # OPTIONAL: every window flies a path of its own, so neither a launch nor an
+    # arrival keeps the even step. Absent = False.
+    window_paths: Optional[bool] = None
     members: Tuple[PlanMember, ...] = ()
     loiter_cuts: Tuple[LoiterCut, ...] = ()
     arrival_hold_seconds: float = NAN
@@ -1209,6 +1212,7 @@ def _parse_unit(node: saveparse.SfsNode) -> PlanUnit:
         phase_anchor_ut=_num(node, "phaseAnchorUT"),
         is_reaim=_flag(node, "isReaim"),
         has_relaunch_schedule=_flag(node, "hasRelaunchSchedule"),
+        window_paths=_flag(node, "windowPaths"),
         members=tuple(
             PlanMember(index=int(_int(m, "index", -1) or -1),
                        rec_id=_text(m, "recId"),
@@ -1900,6 +1904,10 @@ UNEVAL_HOLD_ENGAGED_NEVER_RELEASED = "hold-engaged-never-released"
 # against, so it cannot be judged - but it also must not vanish: the clock DID
 # stand still. WARN + counted, so "no finding" keeps meaning "nothing happened".
 UNEVAL_HOLD_OBSERVED_WITHOUT_PLAN = "hold-observed-without-plan"
+# The unit's launches each fly a path of their own (``windowPaths``): a window's
+# between two planets, or a tour's, whose clock stands for the part of a lap the
+# ship goes on round the low orbit.
+UNEVAL_HOLD_WINDOW_PATHS = "hold-window-paths"
 UNEVAL_CUT_PERIOD_ABSENT = "cut-run-period-absent"
 UNEVAL_CUT_CONTAINMENT = "cut-dwell-containment-needs-recorded-clock"
 UNEVAL_DESCENT_PRIMITIVES_ABSENT = "descent-primitives-absent"
@@ -1963,6 +1971,7 @@ UNEVALUABLE_REASONS: Tuple[str, ...] = (
     UNEVAL_HOLD_RELEASE_ABSENT, UNEVAL_HOLD_RUN_UNATTRIBUTED,
     UNEVAL_HOLD_ENGAGED_NEVER_RELEASED,
     UNEVAL_HOLD_OBSERVED_WITHOUT_PLAN,
+    UNEVAL_HOLD_WINDOW_PATHS,
     UNEVAL_CUT_PERIOD_ABSENT, UNEVAL_CUT_CONTAINMENT,
     UNEVAL_DESCENT_PRIMITIVES_ABSENT, UNEVAL_DESCENT_HEAD_ABSENT,
     UNEVAL_POSITIONS_ABSENT, UNEVAL_PRIMITIVE_BODY_UNKNOWN,
@@ -2000,6 +2009,25 @@ TRUNCATED_CLOCK_EVENT_DEDUPE = "CLOCK_EVENT:dedupe-exhausted"
 # thins reuses this machinery by naming its kind here.
 TRUNCATED_DECIMATED_KINDS: Tuple[str, ...] = ("seam-endpoint-decimated",)
 UNEVAL_DECIMATED = "decimated-section"
+
+
+# The one family the writer records every frame, crossing or not.
+PER_FRAME_SECTIONS: Tuple[str, ...] = (
+    "seam_endpoint", "seam_endpoint" + TRUNCATED_GLOBAL_SUFFIX)
+_PER_FRAME_DROPS = frozenset(
+    "%s-%s" % (prefix, section) for prefix in (UNEVAL_DECIMATED, UNEVAL_TRUNCATED)
+    for section in PER_FRAME_SECTIONS)
+
+
+def unanswered_count(unevaluable: Dict[str, int]) -> int:
+    """What the ``unevaluable`` window is held against: the whole ledger, but the
+    lost records of a family written every frame ONCE per way they were lost. How
+    many of those there are says how long the map stayed open: a few minutes at
+    1x drop thousands, and a ceiling over them would never see an instrument
+    that stopped measuring. Every other family is written on a change, so there
+    a flood of lost records IS the finding (a flicker) and counts in full."""
+    return sum(1 if reason in _PER_FRAME_DROPS else count
+               for reason, count in unevaluable.items() if count)
 
 
 def truncation_is_decimation(kind: str) -> bool:
@@ -2772,6 +2800,12 @@ def _rule_hold(ctx: _Ctx) -> None:
     for unit in snap.units:
         w0 = unit.arrival_hold_seconds
         t_align = unit.arrival_align_period_seconds
+        if unit.window_paths:
+            # A longer way stands the clock as well, and what is waited at the
+            # target counts from the window's own arrival: the plan gives neither
+            # as a number, so no run here can be held against one.
+            ctx.uneval(UNEVAL_HOLD_WINDOW_PATHS)
+            continue
         if not _finite(w0) or w0 <= 0.0:
             # No PLANNED hold on this unit. Wave-1 simply skipped it, which left
             # hold pairs observed on such a unit claimed by no rule at all - the
@@ -4172,7 +4206,7 @@ def observed_composition_facets(
             # `_check_windows_against_facets`), and a unit cell pins the set.
             "dwells": len(snapshot.dwells),
             "cycles": len(cycles),
-            "unevaluable": sum(unevaluable.values()),
+            "unevaluable": unanswered_count(unevaluable),
             # The two list-key facets.
             "warpBuckets": metrics.get("warpBuckets", {b: 0 for b in WARP_BUCKETS}),
             "seamKinds": metrics.get("seamKinds", {}),

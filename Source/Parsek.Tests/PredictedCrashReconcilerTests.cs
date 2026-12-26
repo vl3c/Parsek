@@ -278,6 +278,23 @@ namespace Parsek.Tests
             Assert.Empty(firstObserved);
         }
 
+        // pins the premise of the host's owner trigger: an owned stage schedules nothing, and the
+        // same stage without an owner schedules its crash
+        [Fact]
+        public void EvaluatePass_AnOwnedStageSchedulesNothing_UntilTheOwnerIsGone()
+        {
+            var recs = new List<Recording> { PredictedStage("a", StageGuid, 1500.0) };
+            var owned = PredictedCrashReconciler.EvaluatePass(
+                recs, r => true, r => LiveInOrbit(), 1000.0, true, 1.0, new Dictionary<string, double>());
+            Assert.Equal(1, owned.Count(PredictedCrashReconcileOutcome.OwnedElsewhere));
+            Assert.True(double.IsPositiveInfinity(owned.NextDueUT));
+            Assert.False(owned.NeedsRecheck);
+
+            var free = PredictedCrashReconciler.EvaluatePass(
+                recs, r => false, r => LiveInOrbit(), 1000.0, true, 1.0, new Dictionary<string, double>());
+            Assert.Equal(1500.0 + PredictedCrashReconciler.CrashMarginSeconds, free.NextDueUT, 6);
+        }
+
         // catches: the live lookup running for every candidate every pass (bounded cost), and
         // the next due UT not following the earliest predicted crash
         [Fact]

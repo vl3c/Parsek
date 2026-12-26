@@ -22,7 +22,7 @@ function pad(body, Bo, tilt = 0, turn = 0, park = false) {
 // a point of the station's plane (the launch site lies at angle -90 degrees in it) in space; z points north
 const in3 = (c, [x, y]) => [x * Math.cos(c.tilt), y, x * Math.sin(c.tilt)],
   spin = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
-const speed = (c, s) => {
+const speedAt = (c, s) => {
   const p = in3(c, posB(c, s - 0.5)),
     q = in3(c, posB(c, s + 0.5));
   return [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
@@ -45,8 +45,8 @@ function passing(c, L, ph) {
     else lo = a;
   }
   const late = (lo + hi) / 2,
-    v = speed(c, s0 + late),
-    was = speed(c, 0),
+    v = speedAt(c, s0 + late),
+    was = speedAt(c, 0),
     u = spin(was, c.wr * L);
   return { late, miss: d(late), slant: Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2]) / Math.hypot(...was) };
 }

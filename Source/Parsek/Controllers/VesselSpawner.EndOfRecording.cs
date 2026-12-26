@@ -347,6 +347,8 @@ namespace Parsek
                     $"Spawn skipped for {logContext}: recording is null");
                 return;
             }
+            if (RefusesShipRow(rec, logContext))
+                return;
 
             if (TryAdoptExistingSourceVesselForSpawn(
                 rec,

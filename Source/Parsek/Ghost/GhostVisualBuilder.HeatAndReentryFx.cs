@@ -306,6 +306,8 @@ namespace Parsek
                 if (IsUnderWaterfallFx(mf.transform, null)) continue;
                 // A watched ghost carries the flight camera, and mods hang helper quads on it.
                 if (GhostMapPresence.IsUnderFlightCamera(mf.transform)) continue;
+                // A flame shape Firefly's patches add to the part is no hull either.
+                if (GhostFireflyFx.IsEnvelopeName(mf.name)) continue;
                 MeshRenderer mr = mf.GetComponent<MeshRenderer>();
                 if (mr == null) continue;
                 shellMeshes.Add(new FireShellMesh { mesh = mf.sharedMesh, transform = mf.transform, renderer = mr });
@@ -911,13 +913,20 @@ namespace Parsek
         /// </summary>
         internal static float ComputeReentryIntensity(float speed, float density, float machNumber,
             in AeroFxConstants constants, out float state)
+            => ComputeReentryIntensity(speed, density, machNumber, constants, out state, out _);
+
+        /// <summary>The same, with stock's scalar before the clamp in <paramref name="rawScalar"/>.</summary>
+        internal static float ComputeReentryIntensity(float speed, float density, float machNumber,
+            in AeroFxConstants constants, out float state, out float rawScalar)
         {
             state = 0f;
+            rawScalar = 0f;
             if (float.IsNaN(speed) || speed < 0f) return 0f;
             if (float.IsNaN(density) || density < 0f) return 0f;
             if (float.IsNaN(machNumber) || machNumber < 0f) return 0f;
             float fx = GhostAeroFx.ComputeFxScalar(density, speed, machNumber, constants, out state);
             if (float.IsNaN(fx)) { state = 0f; return 0f; }
+            rawScalar = fx;
             return Mathf.Clamp01(fx);
         }
     }

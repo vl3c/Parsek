@@ -169,6 +169,33 @@ namespace Parsek.Tests
             Assert.InRange(back, side.Progress[3], side.Progress[4]);
         }
 
+        // PP-64's adaptor shroud and goo bay doors: a quick swing, then a slow way back past the same
+        // pose. A picture taken inside the swing is read there, not where the way back passes it.
+        [Theory]
+        [InlineData(0.24, 0.6, 0, 1)]
+        // Not between the two poses: read off the points around it, so a wrong pose still shows.
+        [InlineData(0.12, 2.5, 4, 5)]
+        [InlineData(0.05, 3.5, 4, 5)]
+        // On a scout point: that point's own pose.
+        [InlineData(0.3, 1.0, 1, 1)]
+        public void ProgressOnScout_ASlowWayBack_KeepsTheRendersInterval(double pose, double at, int low, int high)
+        {
+            var scoutS = new List<double> { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 };
+            var scout = new List<PartParityMotionTrack> { Track("door", 0.0, 0.3, 0.26, 0.22, 0.18, 0.14) };
+            PartParityMotionSideProgress side = PartParityMotionRules.SideProgress(scout, 6);
+            Assert.InRange(PartParityMotionMetrics.ProgressOnScout(scout, side,
+                new List<PartParityMotionPose> { Pose(pose) }, scoutS, at), side.Progress[low] - 1e-9, side.Progress[high] + 1e-9);
+        }
+
+        [Fact]
+        public void IntervalAround_IsTheIntervalThePointStandsIn()
+        {
+            var s = new List<double> { 0.0, 1.0, 2.0 };
+            Assert.Equal(new[] { -1, 0, -1, 1, -1, -1 },
+                new[] { 0.0, 0.5, 1.0, 1.5, 2.0, 2.5 }.Select(x => PartParityMotionMetrics.IntervalAround(s, x)));
+            Assert.Equal(-1, PartParityMotionMetrics.IntervalAround(null, 0.5));
+        }
+
         [Fact]
         public void LocalMinimumFrom_WalksDownhillOnly()
         {

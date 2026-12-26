@@ -107,7 +107,8 @@ namespace Parsek
         ///     [x] CheckWheelDamageState       - WheelBroken / WheelRepaired
         ///     [x] CheckModPartModuleState     - the modules of ModPartModuleTable: DeployableExtended / DeployableRetracted,
         ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
-        ///                                       ModuleSpinStarted / Stopped, ModuleClipPlayed
+        ///                                       ModuleSpinStarted / Stopped, ModuleClipPlayed,
+        ///                                       ModulePoseSet
         ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded
         ///                                       (jetpack THRUST is flight-only by nature: a background
         ///                                        kerbal receives no input, so the edge never fires. That
@@ -458,6 +459,7 @@ namespace Parsek
                 heatLevels = state.animateHeatLevels,
                 brokenDeployables = state.brokenDeployables,
                 clipLevels = state.modClipLevels,
+                poseTargets = state.modPoseTargets,
             }, ut, BindPollSink(state, treeRec));
         }
 

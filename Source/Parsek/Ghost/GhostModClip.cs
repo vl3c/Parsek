@@ -35,7 +35,8 @@ namespace Parsek
         public ModClipKind kind;
         /// <summary>Held: shown only while the part is deployed.</summary>
         public bool onlyWhileDeployed;
-        /// <summary>A full run of the clip forwards / back.</summary>
+        /// <summary>A full run of the clip forwards / back. A loop whose way back takes 0 stops where
+        /// it stands.</summary>
         public double seconds = 1.0;
         public double returnSeconds = 1.0;
         /// <summary>What the clip waits after a deploy event: the deploy clip, or 0.</summary>
@@ -62,6 +63,10 @@ namespace Parsek
 
     internal static partial class GhostPlaybackLogic
     {
+        /// <summary>Pure: <see cref="ModClipGhostInfo.returnSeconds"/> of a row's clip.</summary>
+        internal static double ModClipReturnSeconds(ModClipRow row, double clipSeconds, double seconds)
+            => row.returnSpeed > 0f ? clipSeconds / row.returnSpeed : row.kind == ModClipKind.DeployLoop ? 0.0 : seconds;
+
         /// <summary>Pure: where a clip stands at <paramref name="ut"/>, 0 to 1.</summary>
         internal static double ModClipPositionAt(ModClipGhostInfo c, double ut)
         {
@@ -73,6 +78,7 @@ namespace Parsek
                 return phase < 0.0 ? phase + 1.0 : phase;
             }
             double travel = c.segmentTarget - c.segmentStartPosition;
+            if (travel == 0.0) return c.segmentTarget;
             // A stopped loop finishes its turn at its own return speed.
             bool back = travel < 0.0 || c.kind == ModClipKind.DeployLoop;
             double moved = elapsed / (back ? c.returnSeconds : c.seconds);
@@ -123,16 +129,17 @@ namespace Parsek
                 SendModClip(c, deployed ? c.level : 0.0, deployed ? c.deployReadyUT : ut, snap);
                 return true;
             }
+            double phase = snap ? 0.0 : ModClipPositionAt(c, ut);
+            bool stops = c.returnSeconds <= 0.0;
             if (deployed)
             {
                 c.looping = true;
                 c.segmentStartUT = snap ? 0.0 : c.deployReadyUT;
-                c.segmentStartPosition = 0.0;
+                c.segmentStartPosition = stops ? phase : 0.0;
                 return true;
             }
-            double phase = snap ? 0.0 : ModClipPositionAt(c, ut);
-            SendModClip(c, 0.0, ut, snap: true);
-            if (phase <= 0.0) return true;
+            SendModClip(c, stops ? phase : 0.0, ut, snap: true);
+            if (stops || phase <= 0.0) return true;
             c.segmentStartPosition = phase;
             c.segmentTarget = 1.0;
             return true;

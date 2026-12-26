@@ -282,8 +282,13 @@ namespace Parsek
                     info.transitionTargetFraction, info.transitionDurationSeconds, out complete);
             return ComputeDeployableTransitionFraction(
                 ut, info.transitionStartUT, info.transitionStartFraction,
-                info.transitionTargetFraction, info.clipLengthSeconds, out complete);
+                info.transitionTargetFraction, MotionClipSeconds(info), out complete);
         }
+
+        /// <summary>The clip length of an info's in-flight start-marked transition, by its direction.</summary>
+        internal static float MotionClipSeconds(DeployableGhostInfo info)
+            => info.transitionTargetFraction < 0.5f && !float.IsNaN(info.retractClipSeconds)
+                ? info.retractClipSeconds : info.clipLengthSeconds;
 
         /// <summary>
         /// The fraction an end-marked event's motion starts from: where the info is, or where its
@@ -377,6 +382,9 @@ namespace Parsek
                 if (!info.transitionActive)
                 {
                     info.currentDeployed = deployed;
+                    // A retract seed (a split after the player closed it) stows a clip that still
+                    // stands in the model's own pose, though its fraction is 0 already.
+                    if (info.atStartPose) ApplyDeployableFraction(info, target);
                     ReplayEndedDeployClipMotion(state, info, evt.ut);
                 }
                 return HasDeployablePose(info) ? GhostPartEventOutcome.Applied : GhostPartEventOutcome.NoResolvedVisual;

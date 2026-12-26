@@ -488,9 +488,14 @@ steps = [
   { cmd = "TimeJump", args = { ut = "5350759850" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
+  # A 1 s hold at 1x, as in V10: in the burn gap the orbit line is dark by design, and since the line comes back in
+  # the very frame of the next jump (run 2026-12-24_2310) the two spacers alone leave 8 frames, the detector's limit.
+  { cmd = "WarpToUT", args = { ut = "5350759851", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "5350760050" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
+  # The same before the ship is hidden at Duna.
+  { cmd = "WarpToUT", args = { ut = "5350760051", maxRate = "1" }, expect = "OK", budget = 120 },
   # W3 - THE DUNA ARRIVAL, the same -180 / -60 / +140 straddle of the recorded-map SOI
   # entry 5,360,143,945.17. Under a re-aimed window the arrival is `D0 + usedTof`, equal
   # to the recorded-map instant iff `usedTof == recordedTof`; the bracket covers both

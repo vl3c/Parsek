@@ -205,7 +205,7 @@ namespace Parsek
             if (info.sharedPoses == null) return;
             double endUT = info.transitionEventUT;
             if (double.IsNaN(endUT))
-                endUT = info.transitionStartUT + ClampDeployableClipSeconds(info.clipLengthSeconds)
+                endUT = info.transitionStartUT + ClampDeployableClipSeconds(MotionClipSeconds(info))
                     * Math.Abs(info.transitionTargetFraction - info.transitionStartFraction);
             double recordedUT = double.IsNaN(info.transitionEventUT) ? info.transitionStartUT : info.transitionEventUT;
             if (IsStartSeedUT(state, recordedUT)) return;

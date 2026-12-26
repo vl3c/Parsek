@@ -774,7 +774,10 @@ Two further facts a reader of this design needs about what shipped:
   `CLOCK_EVENT` (today only the `descent-phase` S4 site-align offset in its trigger;
   added 2026-12-22, not in the debounce key), `detailG` on `CLOCK_EVENT` (today only
   what a moon launch's `descent-phase` window adds to the even step; added
-  2026-12-24, not in the debounce key), `ownerIndex` and the
+  2026-12-24, not in the debounce key), `windowPaths` on `PLAN.UNIT` (written only
+  when true: every window flies a path of its own, so launches and arrivals leave
+  the even step and RC-HOLD counts the unit as `hold-window-paths` instead of
+  judging it; added 2026-12-24), `ownerIndex` and the
   recorded-clock stamps `openLoopUT` / `closeLoopUT` on `DWELL`, `jumpUtStep` on
   `DWELL` (the widest step a clock jump made, which `maxUtStep` leaves out; added
   2026-12-22; the verifier still judges that dwell at the wider of the two, so no

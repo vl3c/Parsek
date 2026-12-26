@@ -284,12 +284,14 @@ namespace Parsek.Tests
             unit = Unit(f, m);
 
             double now = GhostPlaybackLogic.NextLoopLaunchUT(unit, now0) + share * run;
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(now), now, out double seen, out _));
             Stand(now, dock.StationPid, 0.0, 20000.0);
             unit = Unit(f, m);
-            Assert.NotNull(unit.EarlierRun);
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(now), now, out double kept, out _));
+            Assert.Equal(seen, kept, 1);
 
-            now = GhostPlaybackLogic.NextLoopLaunchUT(unit, unit.EarlierRun.UntilUT - 1.0) + share * run;
-            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(now), now, out double seen, out _));
+            now = GhostPlaybackLogic.NextLoopLaunchUT(unit, (unit.EarlierRun?.UntilUT ?? now + (1.0 - share) * run) - 1.0) + share * run;
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(now), now, out seen, out _));
             Stand(now, dock.StationPid, 0.2, 0.0);
             unit = Unit(f, m);
             Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit.At(now), now, out double shown, out _));

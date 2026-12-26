@@ -240,11 +240,12 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Sixteen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  Seventeen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
-  `modded-procedural`, `modded-b9aero`, `modded-stations` and `stock-nofixes`.
+  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes` and
+  `modded-minor-planets`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -422,8 +423,8 @@ worktree before a campaign flight, since two worktrees' builds never hash the sa
 four libraries Parsek needs in `devSourcedMods` (Harmony, ModuleManager, ClickThroughBlocker,
 ToolbarControl): no `KSPCommunityFixes`, which every other profile carries and which replaces stock code
 Parsek reads, and none of the config-only mods. Every other key is stock-minimal's, which
-`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-3 (never
-flown). Provision it with `provision.py --profile stock-nofixes` from the same worktree as
+`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-3 (green
+2026-12-25). Provision it with `provision.py --profile stock-nofixes` from the same worktree as
 `stock-minimal`, as `stock-tree` above.
 
 `modded-restock.toml` (2026-11-22, owner ruling R6) is `modded-compat` with the four
@@ -513,7 +514,14 @@ and not one, so that no install carries 6 GB of packs and a fix re-flies one gro
   them, so an engine plume picture on it is reference and never judged. The bundled B9PartSwitch
   2.20.0 stays in the zip because the dev install's 2.21.0.4 is newer, and so does `BD_Extras`. Zip
   1.0 GB, 2.6 GB unpacked; its boot is the slowest of all the profiles, so the boot-stall watchdog
-  gives it 600 s to the main menu. Lanes PP-34 and PP-35.
+  gives it 600 s to the main menu. Lanes PP-34 and PP-35. Since 2026-12-24 (todo FIREFLY-ON-GHOSTS)
+  also Firefly 1.0.6 with FireflyAPI 1.0.0.0, zip 1.4 MB, about 2 MB unpacked: the one install with
+  Firefly, chosen because Bluedog's Apollo carries flame shapes made for it. Lanes PP-73 to PP-76.
+  Firefly turns the stock aero FX quality down to 0 there, so a stock reentry fire is not to be
+  photographed on it. PP-34 and PP-35 keep their readings: Firefly patches two of Bluedog's 1410 parts
+  (`bluedog_Apollo_CrewPod` and `bluedog_Apollo_Heatshield`, one hidden flame shape each, hidden on the
+  real part and on the ghost), adds no part, so each shard holds the same cases, and draws nothing
+  above the atmosphere, where both lanes sweep.
 
 All three provisioned and flown 2026-12-23. The D17 registry dimension stays `modded-compat`'s.
 
@@ -530,6 +538,14 @@ the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fi
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
 50320. Lanes PP-49 and PP-50.
 
+`modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
+packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
+Technologies 1.4.2, with SpaceDust 0.5.5 and SystemHeat 0.9.1, which Far Future Technologies needs. Its
+pin also owns the CommunityResourcePack, DeployableEngines and DynamicBatteryStorage folders every one of
+these zips bundles. Its plumes need Waterfall 0.10.3 or newer, which comes from the dev install. Zips 490
+MB. `test_provlib.ModdedNerteaProfileTests` asserts every other key equal to modded-compat's. kRPC port
+base 50340. Lanes PP-53 to PP-56.
+
 `modded-b9aero.toml` (2026-12-24, todo B9-SXT-VEN-PARTS) is `modded-restock` without ReStock and
 ReStockPlus (Ven's Stock Revamp conflicts with ReStock) plus ten pinned mods: B9 Aerospace 6.6.0 with
 its HX and Legacy packs, B9AnimationModules 1.7.0, SmokeScreen 2.9.1.0 and RasterPropMonitor 1.1.0.1
@@ -543,6 +559,27 @@ Planetside Exploration Technologies 1.0.2, Shuttle Orbiter Construction Kit 1.1.
 Storage 2 4.0.4, plus the dev install's own Waterfall, which the thrusters and spotlights of the first
 and third draw with. Zips 0.46 GB, about 0.96 GB unpacked. `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC
 port base 50380. Lanes PP-62 to PP-65.
+
+`modded-usi.toml` (2026-12-24, todo USI-FOUNDRIES-PARTS) is `modded-restock` plus four part mods with
+their own moving pieces, each pinned: USI Exploration Pack, Freight Transport Technologies and Karbonite
+(all 112.0.1) and Kerbal Foundries Continued 2.4.8.18. The USI zips bundle the same shared folders, so
+each folder has one pin: `usiexploration` owns `CommunityResourcePack` and `CommunityCategoryKit`,
+`freighttransport` the USI core parts, `usitools` the plugin; Firespitter is `modded-planes`' pin.
+Kerbal Foundries needs KSPWheel 0.16.14.33 and Textures Unlimited 1.6.4.30, pinned apart from the
+older copies its zip bundles, so any other profile whose mods run on KSPWheel can take the `kspwheel`
+pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPackProfileTests` asserts every other
+key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77.
+
+`modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
+one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
+0.33 GB; configs and textures, no plugin), and its own `instanceDir`
+(`automation/modded-minor-planets`); every other key is modded-planets', which
+`test_provlib.ModdedMinorPlanetsProfileTests` asserts key for key. It is a profile of its own because
+the mod adds 15 bodies to every save flown on it, five of them on other orbits when Outer Planets Mod
+is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 to OPM-13. It also takes the
+repository folder `ParsekTestMinorPlanetsTextures` (2026-12-25), three wrong texture names of release 1.1.1 put
+right: without it Kopernicus' "Missing Textures" window stays open in flight and locks the controls under the
+pointer, which refused OPM-13's warp (`2026-12-25_0138`, INVALID driver-gate). Take it out with a newer pin.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -967,7 +1004,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

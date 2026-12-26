@@ -107,7 +107,7 @@ namespace Parsek
                         && ParsekSettings.Current.ghostRenderTracing;
                     if (isReaim || seamTracing)
                     {
-                        Vector3 ghostWorldPos = state.ghost.transform.position;
+                        Vector3 ghostWorldPos = ReadGhostPosition(state.ghost);
                         if (isReaim)
                             LogReaimGhostTrace(index, seg, segmentIndex, ut, ghostWorldPos);
                         // Mode-AGNOSTIC Tier-C seam-teleport instrument: unlike the
@@ -175,7 +175,8 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = reaimed.Inner.TrackSections;
             if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource))
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource, ut)
+                || !JoinsItsOrbits(reaimed, frames[0].bodyName, activeLoopTurnBack, activeLoopTurnBack.KnobShiftSeconds))
                 return false;
 
             int playbackIdx = state.playbackIndex;
@@ -218,6 +219,27 @@ namespace Parsek
                 $"body={frames[0].bodyName} frames={frames.Count} source={frameSource} shift={turn.Seconds:F1}s",
                 5.0);
             return true;
+        }
+
+        /// <summary>
+        /// False for a sample of a window with an unturned arrival over ground that does not stand as it did in the
+        /// recording: the ship would leave its orbit at the start of every burn and come back at the end.
+        /// </summary>
+        private static bool JoinsItsOrbits(
+            Parsek.Reaim.ReaimedTrajectory window, string bodyName, LoopTurnBack turnBack, double knobShiftSeconds)
+        {
+            if (!window.SamplesJoinRecordedOrbits)
+                return true;
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), bodyName);
+            double period = body == null ? double.NaN : body.rotates ? body.rotationPeriod : double.PositiveInfinity;
+            if (turnBack.StandsWhereItWasInSpace(bodyName, period, knobShiftSeconds))
+                return true;
+            ParsekLog.VerboseRateLimited("Playback", $"landing-turn-section-off|{window.RecordingId}",
+                CultureInfo.InvariantCulture,
+                $"Re-aim ghost not placed on its recorded section: the ground of {bodyName} does not stand as recorded " +
+                $"rec={ParsekFlightPlaybackLane.ShortRecordingId(window.RecordingId)} offset={turnBack.ReplayOffsetSeconds:F1}s shift={knobShiftSeconds:F1}s",
+                5.0);
+            return false;
         }
 
         /// <summary>
@@ -438,11 +460,13 @@ namespace Parsek
         {
             lane.ClearOrbitCache();
             predictedOrbitTailContinuityCache?.Clear();
+            orbitJoins?.Clear();
         }
 
         void PositionGhostFromOrbit(GameObject ghost, OrbitSegment segment, double ut, long cacheKey,
             string recordingId = null, IPlaybackTrajectory traj = null, bool cacheContinuityOffset = true,
-            double planetTurnSeconds = 0.0, IPlaybackTrajectory attitudeTraj = null)
+            double planetTurnSeconds = 0.0, IPlaybackTrajectory attitudeTraj = null,
+            OrbitJoinRequest joinTo = default(OrbitJoinRequest))
         {
             lastOrbitPlacementTurn = default(GhostPlaybackLogic.TailPlanetTurn);
             lastOrbitPlacementCoast = default(GhostCoastPlacement);
@@ -519,6 +543,10 @@ namespace Parsek
                     5.0);
             }
             Vector3d worldPos = planetTurn.Apply(body.position, rawOrbitWorldPos);
+            Vector3d orbitJoinOffset = (Vector3d)planetTurn.ApplyVector((Vector3)OrbitJoinOffset(
+                joinTo.Rec != null ? joinTo : OrbitJoinOf(attitudeTraj ?? traj), segment, cacheKey, orbit, body,
+                rawOrbitWorldPos, ut, drawUT));
+            worldPos += orbitJoinOffset;
             Vector3d orbitContinuityOffset = Vector3d.zero;
             Vector3d rawOrbitContinuityOffset = Vector3d.zero;
             bool hasOrbitContinuityOffset = TryResolvePredictedOrbitTailContinuityOffset(
@@ -533,7 +561,8 @@ namespace Parsek
                 out double orbitContinuityBlendSeconds,
                 out string orbitContinuityAnchorSource,
                 cacheContinuityOffset && !planetTurn.Active,
-                planetTurn);
+                planetTurn,
+                orbitJoinOffset);
             if (hasOrbitContinuityOffset)
                 worldPos += orbitContinuityOffset;
             if (!ParsekFlight.IsFiniteVector3d(worldPos))
@@ -626,6 +655,7 @@ namespace Parsek
                     + " segmentUT=[" + segment.startUT.ToString("F3", CultureInfo.InvariantCulture)
                     + "," + segment.endUT.ToString("F3", CultureInfo.InvariantCulture) + "]"
                     + " rawWorld=" + GhostRenderTrace.FormatVector3d(rawOrbitWorldPos)
+                    + " joinOffset=" + GhostRenderTrace.FormatVector3d(orbitJoinOffset)
                     + " continuityHit=" + (hasOrbitContinuityOffset ? "true" : "false")
                     + " continuityAnchorUT=" + FormatFiniteOrNa(orbitContinuityAnchorUT, "F3")
                     + " continuityBlendSeconds=" + FormatFiniteOrNa(orbitContinuityBlendSeconds, "F3")
@@ -683,6 +713,7 @@ namespace Parsek
                 boundaryWorldRot = boundaryWorldRot,
                 attitudeAligned = attitudeAligned,
                 coast = coast,
+                orbitJoinOffset = orbitJoinOffset,
                 orbitContinuityOffset = rawOrbitContinuityOffset,
                 hasOrbitContinuityOffset = hasOrbitContinuityOffset,
                 orbitContinuityAnchorUT = orbitContinuityAnchorUT,
@@ -784,6 +815,32 @@ namespace Parsek
                 ? ResolveBodyFixedShiftSeconds(body).TurnAttitude(srfRel, body)
                 : srfRel;
         }
+
+        // The Unity reads and writes of a ghost, apart from the placement methods that headless tests run or patch.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Vector3 ReadGhostPosition(GameObject ghost) => ghost.transform.position;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Quaternion ReadGhostRotation(GameObject ghost) => ghost.transform.rotation;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void PlaceGhost(GameObject ghost, Vector3 position)
+        {
+            ghost.transform.position = position;
+            NoteGhostPositioned(ghost);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteGhostRotation(GameObject ghost, Quaternion rotation) => ghost.transform.rotation = rotation;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowGhost(GameObject ghost)
+        {
+            if (!ghost.activeSelf) ghost.SetActive(true);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void HideGhost(GameObject ghost) => ghost.SetActive(false);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static double ResolveBodyRadius(string bodyName)
@@ -897,8 +954,9 @@ namespace Parsek
         /// <summary>
         /// Draws a ghost past its recording end on the orbit it ended on, for the continuation
         /// coast (<see cref="ParsekPlaybackPolicy.UpdateContinuationCoasts"/>): the same orbit
-        /// placement and attitude decode as orbit playback, with no predicted-tail continuity
-        /// offset. With <paramref name="encodeEndAttitude"/> a segment without attitude data
+        /// placement and attitude decode as orbit playback, joined to the last recorded point and, when
+        /// <paramref name="next"/> goes on from it, to that one's first (<see cref="OrbitPointJoin"/>), with no
+        /// predicted-tail continuity offset. With <paramref name="encodeEndAttitude"/> a segment without attitude data
         /// first takes the ghost's current pose as its orbital-frame rotation (encoded against
         /// world velocity and world radial, the recorder's contract), so the coast keeps the
         /// attitude the ghost ended with. False when nothing was placed.
@@ -906,7 +964,7 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool TryPositionContinuationCoast(GameObject ghost, ref OrbitSegment segment,
             bool encodeEndAttitude, double ut, long cacheKey, string recordingId,
-            GhostPlaybackState state = null, IPlaybackTrajectory attitudeTraj = null)
+            GhostPlaybackState state = null, IPlaybackTrajectory attitudeTraj = null, Recording next = null)
         {
             if (ghost == null || !TrajectoryMath.HasUsableOrbitSegmentElements(segment))
                 return false;
@@ -932,7 +990,8 @@ namespace Parsek
                     ghost.transform.rotation, worldVel, (pos - body.position).normalized);
             }
             PositionGhostFromOrbit(ghost, segment, ut, cacheKey, recordingId, traj: null,
-                cacheContinuityOffset: false, attitudeTraj: attitudeTraj);
+                cacheContinuityOffset: false, attitudeTraj: attitudeTraj,
+                joinTo: new OrbitJoinRequest { Rec = attitudeTraj as Recording, PastEnd = true, Next = next });
             // The ghost's altitude and velocity from its orbit, for the watch camera's horizon
             // basis and the FX readers: a coasting or held ghost past its end is not interpolated,
             // so without this they kept the last point's frame (the Mun watch's horizon read
@@ -977,13 +1036,17 @@ namespace Parsek
         }
 
         /// <summary>World place on <paramref name="segment"/>'s orbit at <paramref name="ut"/>, through
-        /// the cached orbit <see cref="TryPositionContinuationCoast"/> draws with. Places nothing.</summary>
-        internal bool TryResolveOrbitPlace(OrbitSegment segment, long cacheKey, double ut, out Vector3d place)
+        /// the cached orbit <see cref="TryPositionContinuationCoast"/> draws with, joined to the points of
+        /// <paramref name="traj"/> as it is there. Places nothing.</summary>
+        internal bool TryResolveOrbitPlace(OrbitSegment segment, long cacheKey, double ut, out Vector3d place,
+            IPlaybackTrajectory traj, Recording next = null)
         {
             place = Vector3d.zero;
-            if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out _))
+            if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody body))
                 return false;
             place = orbit.getPositionAtUT(ut);
+            place += OrbitJoinOffset(new OrbitJoinRequest { Rec = traj as Recording, PastEnd = true, Next = next },
+                segment, cacheKey, orbit, body, place, ut, ut);
             return ParsekFlight.IsFiniteVector3d(place);
         }
 
@@ -1081,6 +1144,9 @@ namespace Parsek
             GhostPlaybackLogic.TailPlanetTurn tailTurn =
                 ResolveQueryTailTurn(traj, segment, riderState, body, targetUT);
             worldPos = tailTurn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
+            Vector3d tailJoin = (Vector3d)tailTurn.ApplyVector((Vector3)OrbitJoinOffset(OrbitJoinOf(traj), segment, cacheKey,
+                orbit, body, tailTurn.Unapply(body.position, worldPos), targetUT, targetUT + coastLeadSeconds));
+            worldPos += tailJoin;
             if (TryResolvePredictedOrbitTailContinuityOffset(
                     traj,
                     segment,
@@ -1093,7 +1159,8 @@ namespace Parsek
                     out _,
                     out _,
                     useCache: !tailTurn.Active,
-                    planetTurn: tailTurn))
+                    planetTurn: tailTurn,
+                    orbitJoin: tailJoin))
             {
                 worldPos += continuityOffset;
             }
@@ -1201,8 +1268,10 @@ namespace Parsek
 
             try
             {
-                worldPos = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT)
-                    .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
+                GhostPlaybackLogic.TailPlanetTurn turn = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT);
+                worldPos = turn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
+                worldPos += (Vector3d)turn.ApplyVector((Vector3)OrbitJoinOffset(OrbitJoinOf(traj), seg, cacheKey,
+                    orbit, body, turn.Unapply(body.position, worldPos), targetUT, targetUT + coastLeadSeconds));
                 if (!ParsekFlight.IsFiniteVector3d(worldPos))
                     return false;
 

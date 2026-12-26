@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 using static Parsek.Tests.BackgroundRecorderCharacterizationSupport;
 using static Parsek.Tests.ModPartModuleTests;
@@ -125,7 +126,8 @@ namespace Parsek.Tests
         [Fact]
         public void OnlyDMagicSharesOneClip_AndTheOlderRowsKeepTheirClipEnd()
         {
-            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked && !r.ownClip), r => Assert.StartsWith("DM", r.moduleName));
+            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked && !r.ownClip), r => Assert.True(
+                r.moduleName.StartsWith("DM") || r.moduleName == "USSimpleScience" || r.moduleName == "USAdvancedScience", r.moduleName));
             Assert.False(DeployRow(ModPartModuleTable.HabitatModuleName).startMarked);
             Assert.False(DeployRow(ModPartModuleTable.CurvedSolarPanelModuleName).startMarked);
         }
@@ -164,8 +166,22 @@ namespace Parsek.Tests
         [InlineData("DMAsteroidScanner", "yellowLight")]
         [InlineData("DMSeismicHammer", "hammerAnimation")]
         [InlineData("DMModuleScienceAnimateGeneric", "animationName sampleAnim")]
+        [InlineData("ModuleSpaceDustHarvester", "LoopAnimationName")]
+        [InlineData("USAnimateGeneric", "secondaryAnimationName")]
+        [InlineData("USAdvancedScience", "sampleAnimationName1 sampleAnimationName2")]
         public void AModulesClipSlots_StartAsTheyWereSaved(string module, string saved)
-            => Assert.StartsWith(saved + " ", string.Join(" ", DeployRow(module).clips.Select(c => c.clipField)) + " ");
+            => Assert.StartsWith(saved + " ",
+                string.Join(" ", DeployRow(module).clips.Select(c => c.clipField + c.clipSuffix)) + " ");
+
+        [Fact]
+        public void EveryModuleWithClips_HasItsSlotsPinned()
+        {
+            var pinned = typeof(DMagicPartModuleTests).GetMethod(nameof(AModulesClipSlots_StartAsTheyWereSaved))
+                .GetCustomAttributesData().Where(a => a.AttributeType == typeof(InlineDataAttribute))
+                .Select(a => (string)((IList<CustomAttributeTypedArgument>)a.ConstructorArguments[0].Value)[0].Value);
+            Assert.Equal(ModPartModuleTable.Rows.Where(r => r.clips != null).Select(r => r.moduleName).OrderBy(n => n),
+                pinned.OrderBy(n => n));
+        }
 
         [Fact]
         public void ADishThatIsAlsoAnAntenna_IsStillOwnedByTheModRow()
@@ -554,10 +570,11 @@ namespace Parsek.Tests
         [Fact]
         public void TheClipHolder_IsTheModuleTheGhostTakesItsClipsFrom()
         {
-            var names = new List<string> { "ModuleCommand", "PlanetaryModule", "DMModuleScienceAnimate" };
-            Assert.True(ModPartModulePoll.HoldsPartClips(names, 1, false));
-            Assert.False(ModPartModulePoll.HoldsPartClips(names, 2, false));
-            Assert.True(ModPartModulePoll.HoldsPartClips(new List<string> { "ModuleCommand", "DMBioDrill" }, 1, false));
+            // A module without clips of its own holds none, wherever it sits.
+            var names = new List<string> { "ModuleCommand", "PlanetaryModule", "DMModuleScienceAnimate", "DMBioDrill" };
+            Assert.Equal(2, ModPartModulePoll.ClipHolder(names, false));
+            Assert.Equal(-1, ModPartModulePoll.ClipHolder(names, true));
+            Assert.Equal(-1, ModPartModulePoll.ClipHolder(new List<string> { "ModuleCommand", "PlanetaryModule" }, false));
         }
 
         [Theory]
@@ -861,6 +878,34 @@ namespace Parsek.Tests
             Assert.Equal(0.0, GhostPlaybackLogic.ModClipPositionAt(c, 111.5), 6);
             Assert.Equal(GhostPartEventOutcome.NoInfoForPart, GhostPlaybackLogic.ApplyModClipEvent(
                 state, Evt(120.0, PartEventType.ModuleClipPlayed, 1f, 1), 0.0));
+        }
+
+        // SpaceDust's harvester sets its fan's speed to 0 and back to 1, whatever its angle.
+        [Fact]
+        public void ALoopWithNoWayBack_StopsWhereItStands_AndGoesOnFromThere()
+        {
+            ModClipRow fan = DeployRow("ModuleSpaceDustHarvester").clips[0];
+            ModClipGhostInfo c = Clip(ModClipKind.DeployLoop);
+            c.seconds = 4.0;
+            c.returnSeconds = GhostPlaybackLogic.ModClipReturnSeconds(fan, 4.0, 4.0);
+            GhostPlaybackState state = StateWith(c);
+            Assert.Equal(0.0, GhostPlaybackLogic.ModClipPositionAt(c, 50.0));
+            GhostPlaybackLogic.ApplyDeployLinkedMods(state, Evt(100.0, PartEventType.DeployableExtended), 0.0);
+            GhostPlaybackLogic.ApplyDeployLinkedMods(state, Evt(101.0, PartEventType.DeployableRetracted), 0.0);
+            foreach (double ut in new[] { 101.0, 102.0, 500.0 })
+                Assert.Equal(0.25, GhostPlaybackLogic.ModClipPositionAt(c, ut), 6);
+            GhostPlaybackLogic.ApplyDeployLinkedMods(state, Evt(600.0, PartEventType.DeployableExtended), 0.0);
+            Assert.Equal(0.5, GhostPlaybackLogic.ModClipPositionAt(c, 601.0), 6);
+        }
+
+        [Fact]
+        public void AClipsWayBack_IsItsReturnSpeed_ElseItsOwnSpeed_AndNoneForALoop()
+        {
+            double Back(ModClipKind kind, float speed) => GhostPlaybackLogic.ModClipReturnSeconds(
+                new ModClipRow { kind = kind, returnSpeed = speed }, 6.0, 3.0);
+            Assert.Equal(1.5, Back(ModClipKind.DeployLoop, 4f));
+            Assert.Equal(0.0, Back(ModClipKind.DeployLoop, 0f));
+            Assert.Equal(3.0, Back(ModClipKind.Held, 0f));
         }
 
         [Fact]

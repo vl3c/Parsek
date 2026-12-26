@@ -11,8 +11,9 @@ namespace Parsek.Tests.LoopRules
 {
     /// <summary>
     /// Puts a forged flight in a save the game can load: the injection preset family <c>forged-NAME</c>
-    /// (<see cref="ForgedFlights"/>, the stock system) and <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
-    /// <c>modded-planets</c> install). A new flight in either list is a preset by its name alone.
+    /// (<see cref="ForgedFlights"/>, the stock system), <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
+    /// <c>modded-planets</c> install) and <c>forged-mpe-NAME</c> (<see cref="MinorPlanetsFlights"/>, the
+    /// <c>modded-minor-planets</c> install), and the flights of <see cref="ProbesToJool"/>. A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
     /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
@@ -21,8 +22,11 @@ namespace Parsek.Tests.LoopRules
     /// </summary>
     internal static class ForgedSave
     {
-        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-";
+        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-";
         private const double SecondsAfterTheEnd = 100.0;
+        // The second part of VesselSnapshotBuilder.FlatProbeLander.
+        private const string FlatProbeLanderEngine = "liquidEngineMini.v2";
+        private const uint FlatProbeLanderEnginePid = 101111;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         // Three stock parts a committed save holds as the game wrote them: an X200-16 tank as root, a docking port, a probe core.
@@ -32,20 +36,33 @@ namespace Parsek.Tests.LoopRules
 
         internal static bool IsOuterPlanets(string preset) => preset.StartsWith(OuterPlanetsPrefix, StringComparison.Ordinal);
 
-        internal static LoopWorld World(string preset) => IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
+        internal static bool IsMinorPlanets(string preset) => preset.StartsWith(MinorPlanetsPrefix, StringComparison.Ordinal);
+
+        /// <summary>The flights of <see cref="ProbesToJool"/>: several ships, so not made from a list of stops.</summary>
+        internal static bool IsProbesToJool(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
+            && ProbesToJool.Names.Contains(preset.Substring(Prefix.Length));
+
+        internal static LoopWorld World(string preset) => IsMinorPlanets(preset) ? MinorPlanetsTable.World()
+            : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
         /// <summary>Forges the flight a preset names, in the world given.</summary>
         internal static ForgedFlight Flight(string preset, LoopWorld world)
         {
+            if (IsMinorPlanets(preset))
+                return MinorPlanetsFlights.Make(world, preset.Substring(MinorPlanetsPrefix.Length));
             if (IsOuterPlanets(preset))
                 return OuterPlanetsFlights.Make(world, preset.Substring(OuterPlanetsPrefix.Length));
+            if (IsProbesToJool(preset))
+                return ProbesToJool.Make(world, preset.Substring(Prefix.Length));
             if (preset.StartsWith(Prefix, StringComparison.Ordinal))
                 return ForgedFlights.Make(world, preset.Substring(Prefix.Length));
             throw new ArgumentException("not a forged preset: " + preset);
         }
 
         /// <summary>The id of the preset's tree, without making the flight.</summary>
-        internal static string TreeId(string preset) => ForgeIds.TreeId(ForgedFlights.FromUT, (IsOuterPlanets(preset)
+        internal static string TreeId(string preset) => IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
+            : ForgeIds.TreeId(ForgedFlights.FromUT, (IsMinorPlanets(preset)
+            ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
             ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
 
         /// <summary>The save's clock: whole seconds, so it is the same on every machine.</summary>
@@ -60,7 +77,7 @@ namespace Parsek.Tests.LoopRules
             using (LoopWorld world = World(preset))
             {
                 ForgedFlight f = Flight(preset, world);
-                WriteSidecars(f, Path.Combine(saveDir, "Parsek", "Recordings"));
+                WriteSidecars(preset, f, Path.Combine(saveDir, "Parsek", "Recordings"));
                 var tree = new ConfigNode("RECORDING_TREE");
                 f.Tree.Save(tree);
                 Mission entry = f.AsLoopMission();
@@ -72,7 +89,7 @@ namespace Parsek.Tests.LoopRules
                 foreach (string file in files.Select(n => Path.Combine(saveDir, n)).Where(File.Exists))
                 {
                     string host = File.ReadAllText(file);
-                    string staged = SetStage(writer.InjectIntoSave(host), f, ClockUT(f));
+                    string staged = SetStage(preset, writer.InjectIntoSave(host), f, ClockUT(f));
                     File.WriteAllText(file, host.Contains("\r\n") ? staged.Replace("\n", "\r\n") : staged);
                 }
             }
@@ -89,15 +106,26 @@ namespace Parsek.Tests.LoopRules
             return dir;
         }
 
-        private static void WriteSidecars(ForgedFlight f, string dir)
+        private static void WriteSidecars(string preset, ForgedFlight f, string dir)
         {
             foreach (Recording r in f.Committed)
             {
                 bool station = f.Stations.Any(s => s.Pid == r.VesselPersistentId);
-                WriteSidecars(r, station ? StationVessel(f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
+                if (!station) r.PartEvents.Add(EngineOffAtTheStart(r));
+                WriteSidecars(r, station ? StationVessel(preset, f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
                     : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build(), dir);
             }
         }
+
+        /// <summary>What the recorder writes for an idle engine (<c>PartStateSeeder.EmitEngineShutdownSentinel</c>). A ghost of a
+        /// recording with no engine event at all is taken for a dropped booster, and its engines burn.</summary>
+        private static PartEvent EngineOffAtTheStart(Recording r) => new PartEvent
+        {
+            ut = r.StartUT,
+            eventType = PartEventType.EngineShutdown,
+            partPersistentId = FlatProbeLanderEnginePid,
+            partName = FlatProbeLanderEngine,
+        };
 
         /// <summary>One committed row's files, written by the product, with a ghost to look at. No vessel snapshot: the game puts
         /// no real ship at the end of a flight nobody flew.</summary>
@@ -116,7 +144,7 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The save with its clock and the live stations set, its lines ended by LF. <paramref name="save"/> may hold
         /// both line ends: on Windows <see cref="ScenarioWriter"/> writes CRLF into a host save that has LF.</summary>
-        internal static string SetStage(string save, ForgedFlight f, double clock)
+        internal static string SetStage(string preset, string save, ForgedFlight f, double clock)
         {
             save = save.Replace("\r\n", "\n");
             int state = save.IndexOf("\tFLIGHTSTATE", StringComparison.Ordinal);
@@ -131,13 +159,13 @@ namespace Parsek.Tests.LoopRules
             int end = save.IndexOf(close, last, StringComparison.Ordinal) + close.Length;
             var nodes = new StringBuilder();
             foreach (ForgedStation s in f.Stations)
-                ScenarioWriter.WriteNode(nodes, StationVessel(s, clock), "VESSEL", 2);
+                ScenarioWriter.WriteNode(nodes, StationVessel(preset, s, clock), "VESSEL", 2);
             return save.Insert(end, nodes.ToString().Replace("\r\n", "\n"));
         }
 
         /// <summary>The station as a vessel on rails: the parts of <see cref="StationDonor"/>, the flight's own ids, on the
         /// flight's orbit told at <paramref name="ut"/>.</summary>
-        private static ConfigNode StationVessel(ForgedStation s, double ut)
+        private static ConfigNode StationVessel(string preset, ForgedStation s, double ut)
         {
             ConfigNode v = FixtureCorpus.LoadTextNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), StationDonorSave, "persistent.sfs"))
                 .GetNode("GAME").GetNode("FLIGHTSTATE").GetNodes("VESSEL").Single(n => n.GetValue("name") == StationDonor);
@@ -166,7 +194,7 @@ namespace Parsek.Tests.LoopRules
             orbit.SetValue("LAN", o.longitudeOfAscendingNode.ToString("R", IC));
             orbit.SetValue("MNA", o.meanAnomalyAtEpoch.ToString("R", IC));
             orbit.SetValue("EPH", o.epoch.ToString("R", IC));
-            orbit.SetValue("REF", OuterPlanetsTable.GameNumber(s.Body).ToString(IC));
+            orbit.SetValue("REF", (IsMinorPlanets(preset) ? MinorPlanetsTable.GameNumber(s.Body) : OuterPlanetsTable.GameNumber(s.Body)).ToString(IC));
             uint k = 0;
             foreach (ConfigNode part in v.GetNodes("PART"))
             {

@@ -27,7 +27,7 @@
 # no burns or coasts; (6) the mission flakes on a named phase within 60 s; (7) count exact;
 # (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (`2026-12-25_1458`, PASS, 66 s wall).
 # =============================================================================
 schema = 1
 id = "DKN-9-one-key-decouple-and-undock"
@@ -35,7 +35,7 @@ tier = "operator"
 description = "DKN-9 (todo SAME-FRAME-SEPARATION-DROPPED): two docked Kerbal X in orbit, recording; one press of an action group bound to a decoupler and a docking port lets go of the active half's service stage and of the other ship in the same frame. Both pieces must get a recording: a JointBreak with the stage, then the Undock. Before the fix the stage was never recorded."
 instanceProfile = "stock-minimal"
 tags = ["DKN-9", "undock", "decouple", "action-group", "same-frame", "coalescer", "kerbin",
-        "sandbox", "pending-flight"]
+        "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/docked-pair-one-key-lko"

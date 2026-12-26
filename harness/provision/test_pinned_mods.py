@@ -267,7 +267,10 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-parts.toml"}, holders)
+        # modded-nertea takes SystemHeat alone, which Far Future Technologies needs.
+        self.assertEqual({"modded-nertea.toml", "modded-parts.toml"}, holders)
+        self.assertEqual(["systemheat"], [
+            o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if o.get("pin") in want])
 
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
@@ -321,8 +324,20 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # modded-b9aero holds one of them, Firespitter, which SXT Continued needs.
+        # modded-usi takes it too, for the USI packs.
         self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
-                          "modded-b9aero.toml"}, holders)
+                          "modded-b9aero.toml", "modded-usi.toml"}, holders)
+
+    def test_the_firefly_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest (todo FIREFLY-ON-GHOSTS).
+        want = {
+            "firefly": ("1.0.6", "27dfac2da215f9f2a83571720e71eed6857c5af445d57a99fe9fd52a8943360b", ["Firefly"]),
+            "fireflyapi": ("1.0.0.0", "e58136ad0d22c7c4427b35061151ec367ea429592e798b4b8dff56a52b5fe2b0", ["FireflyAPI"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
 
     def test_the_procedural_part_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
@@ -346,6 +361,29 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-procedural.toml"}, holders)
+
+    def test_the_nertea_engine_and_tank_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
+        want = {
+            "kerbalatomics": ("1.3.4", "33fda9a71809fac42c99e7b621e27d929850bd9cf8c54e9bf801b91d84e29739",
+                              ["KerbalAtomics"]),
+            "cryoengines": ("2.0.8", "36e8458c1252c00aa25354e419a6e02a4c1c0989b652693dba362258f9e7d07d",
+                            ["CryoEngines"]),
+            "cryotanks": ("1.6.7", "3b708e3512a9f5f2a6885d0008dfde650eeca83b01eccb6e6829d2cc0d097024",
+                          ["CryoTanks"]),
+            "farfuturetechnologies": (
+                "1.4.2", "034c88676b776f997c0d3d0c9c6982fe9cac16e6f2de15d658e1fa503ec215ac",
+                ["FarFutureTechnologies", "CommunityResourcePack", "DeployableEngines",
+                 "DynamicBatteryStorage"]),
+            "spacedust": ("0.5.5", "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add",
+                          ["SpaceDust"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        opts = {o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if "pin" in o}
+        self.assertLessEqual(set(want), opts)
 
     def test_the_b9_sxt_and_ven_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
@@ -400,6 +438,35 @@ class PinnedModArtifactTests(unittest.TestCase):
                    if o.get("pin") in want}
         self.assertEqual({"modded-stations.toml"}, holders)
 
+    def test_the_usi_and_kerbal_foundries_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
+        usi = "UmbraSpaceIndustries/"
+        want = {
+            "usiexploration": ("112.0.1", "438bb531167116a14c74e394f231cae7f8064d0ba26c96c7b62012d91d0e551c",
+                               [usi + "ExpPack", usi + "SrvPack", usi + "SubPack", usi + "FX",
+                                "CommunityResourcePack", "CommunityCategoryKit"]),
+            "freighttransport": ("112.0.1", "a8a202606cf662c580ba1172fae6a1a766498b8b5b1ee180ef34017c887e70d7",
+                                 [usi + "FTT", usi + "Kontainers", usi + "ReactorPack", usi + "USICore"]),
+            "karbonite": ("112.0.1", "42a8013962d95a6d888740477fcddb5d534d80c2204185b89a9ddac22b604030",
+                          [usi + "Karbonite", usi + "KarbonitePlus"]),
+            "usitools": ("112.0.1", "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24",
+                         ["000_USITools"]),
+            "kerbalfoundries": ("2.4.8.18", "9eee70f6e0175af4a3ba62430a2bc87ec30b079216192208b92589818e59debc",
+                                ["KerbalFoundries"]),
+            "kspwheel": ("0.16.14.33", "a43027382a9f4cf0179c2d9c3aac5bf718f8ec585a4a0b3f020113af5f774aeb",
+                         ["KSPWheel"]),
+            "texturesunlimited": ("1.6.4.30", "51d5c2c8207ce9118ddeb712bfca46b956e226ed4e73260d520d5f2332e9a726",
+                                  ["000_TexturesUnlimited"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-usi.toml"}, holders)
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {
@@ -444,18 +511,31 @@ class PinnedModArtifactTests(unittest.TestCase):
                          pin["sha256"])
         self.assertEqual(["Kronometer"], pin["gamedataFolders"])
 
-    def test_only_modded_planets_pins_the_planet_pack_and_the_calendar_mod(self):
+    def test_the_minor_planets_pin_is_the_release_zip(self):
+        # Downloaded and hashed 2026-12-24. The zip spells its folder Gamedata.
+        pin = self.pins["minorplanetsexpansion"]
+        self.assertEqual("1.1.1", pin["version"])
+        self.assertEqual("bfe744fc4cdb97ebdfa029298e9fdd21b20184046e6bf4da5e61584c9ca71207",
+                         pin["sha256"])
+        self.assertEqual("Minor-Planets-Expansion/Gamedata", pin["gamedataRoot"])
+        self.assertEqual(["MPE"], pin["gamedataFolders"])
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-minor-planets.toml"],
+                         [n for n in names if any(o.get("pin") == "minorplanetsexpansion"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
+    def test_only_the_planet_installs_pin_the_planet_pack_and_the_calendar_mod(self):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         for key in ("outerplanetsmod", "kronometer"):
             holders = [n for n in names
                        if any(o.get("pin") == key
                               for o in _load("profiles/" + n).get("optionalMods", []))]
-            self.assertEqual(["modded-planets.toml"], holders, key)
+            self.assertEqual(["modded-minor-planets.toml", "modded-planets.toml"], holders, key)
 
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",
                      "profiles/modded-realchute.toml", "profiles/modded-parts.toml",
-                     "profiles/modded-planets.toml"):
+                     "profiles/modded-planets.toml", "profiles/modded-nertea.toml"):
             opts = {o["name"]: o for o in _load(prof)["optionalMods"]}
             self.assertEqual("utilityweight", opts["UtilityWeight"]["pin"], prof)
             self.assertEqual("picoport", opts["PicoPort"]["pin"], prof)

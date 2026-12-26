@@ -254,6 +254,9 @@ class TriggerTests(unittest.TestCase):
         self.assertEqual("stock shows no light here, so the start route's no-info is not applicable",
                          ppv.reason_phrase("flag:light-not-shown:start"))
         self.assertIn("light-not-shown", ppv.STATE_FLAG_FILTER_KINDS)
+        self.assertEqual("the engine has no exhaust, so the event route's no-info is not applicable",
+                         ppv.reason_phrase("flag:no-exhaust:event"))
+        self.assertIn("no-exhaust", ppv.STATE_FLAG_FILTER_KINDS)
 
     def test_a_views_pct_collapses_into_its_px_phrase_and_extra_phrases_count(self):
         line = ppv.trigger_line(["shape-blob-px:top=300", "shape-blob-pct:top=0.400",

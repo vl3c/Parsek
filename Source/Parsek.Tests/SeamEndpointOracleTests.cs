@@ -315,7 +315,8 @@ namespace Parsek.Tests
             int i = 0;
             while (i < il.Length)
             {
-                if (il[i] == 0x72) // ldstr
+                // ldstr with a user-string token: the same byte inside an operand is stepped over.
+                if (il[i] == 0x72 && i + 4 < il.Length && il[i + 4] == 0x70)
                 {
                     int token = System.BitConverter.ToInt32(il, i + 1);
                     string literal = null;
@@ -339,8 +340,8 @@ namespace Parsek.Tests
         public void EveryCaptureSkipReasonRendersAsItsOwnBucket()
         {
             // The reason set is DERIVED from the capture: every string literal
-            // ComputeSeamEndpointGeometry loads is one of its SeamEndpointSample.Skip reasons (the
-            // method carries no other literals), so a reason added there without a bucket reds here.
+            // ComputeSeamEndpointGeometry and its ResolveSeamInstants load is a skip reason (they
+            // carry no other literals than the ones named below), so a reason added there without a bucket reds here.
             // The old body hard-coded a test-local array, which is exactly what let the stated
             // purpose go unmet.
             //
@@ -353,8 +354,14 @@ namespace Parsek.Tests
             Assert.NotNull(capture);
 
             System.Collections.Generic.List<string> literals = LoadedStringLiterals(capture);
-            // The method also inlines the raw clock name (the destination-instant gate) and the two
-            // recorded seed kinds (the burn-ahead gate), which are emit-line vocabulary rather than
+            // The clock half of the capture, pure, hands its skip reasons back to it.
+            System.Reflection.MethodInfo instants = typeof(MapRenderProbe).GetMethod(
+                "ResolveSeamInstants",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(instants);
+            literals.AddRange(LoadedStringLiterals(instants));
+            // The two also inline the raw clock name (the destination-instant gate) and the three
+            // seed kinds (the burn-ahead and raw-clock gates), which are emit-line vocabulary rather than
             // skip reasons; they are excluded BY THE PRODUCTION CONSTANTS, so a renamed constant does
             // not quietly turn into a phantom reason.
             var seedKinds = new System.Collections.Generic.List<string>
@@ -362,6 +369,7 @@ namespace Parsek.Tests
                 MapRenderProbe.SeamClockRaw,
                 MapRenderProbe.SeamSeedKindFaithful,
                 MapRenderProbe.SeamSeedKindAdjusted,
+                MapRenderProbe.SeamSeedKindReaimed,
             };
             var reasons = new System.Collections.Generic.List<string>();
             foreach (string literal in literals)

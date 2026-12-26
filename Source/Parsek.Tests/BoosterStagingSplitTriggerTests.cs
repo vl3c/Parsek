@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using Xunit;
 
@@ -225,18 +226,68 @@ namespace Parsek.Tests
             Assert.True(preferLive);
         }
 
+        // Half a second at 2.2 km/s: the ship has flown 1118 m on since the seed. Replacing the
+        // seed for that left every probe dropped at speed with nothing recorded for its first
+        // half second (todo PROBE-FIRST-HALF-SECOND-MISSING).
         [Fact]
-        public void ShouldPreferLiveBreakupChildSeed_DirectSeedMissBeyondTolerance_ReturnsTrue()
+        public void ShouldPreferLiveBreakupChildSeed_ShipOnlyFlewOn_KeepsCapturedSeed()
         {
-            bool preferLive = ParsekFlight.ShouldPreferLiveBreakupChildSeed(
+            Assert.False(ParsekFlight.ShouldPreferLiveBreakupChildSeed(
                 childHasController: true,
                 liveVesselAvailable: true,
                 capturedSeedAvailable: true,
                 seedLiveRootDistanceMeters: 1118.66,
                 propagatedSeedLiveRootResidualMeters: 0.0,
-                toleranceMeters: 50.0);
+                toleranceMeters: 50.0));
+        }
 
-            Assert.True(preferLive);
+        [Theory]
+        [InlineData(1118.66, true)]
+        [InlineData(42.0, false)]
+        public void ShouldPreferLiveBreakupChildSeed_NoResidual_TheDistanceDecides(double distance, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlight.ShouldPreferLiveBreakupChildSeed(
+                childHasController: true,
+                liveVesselAvailable: true,
+                capturedSeedAvailable: true,
+                seedLiveRootDistanceMeters: distance,
+                propagatedSeedLiveRootResidualMeters: double.NaN,
+                toleranceMeters: 50.0));
+        }
+
+        // The seed's world position is read from its latitude and longitude half a second later,
+        // so it has turned with the body. Round the Sun that is 100 km.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void BodyFixedSeedResidual_InertialAndGroundRelativeVelocities_BothReachTheShip(bool inertial)
+        {
+            var start = new Vector3d(1000, 2000, 3000);
+            var orbital = new Vector3d(4000, 0, 600);
+            var ground = new Vector3d(195000, 0, 20);
+            Vector3d surface = orbital - ground;
+            const double dt = 0.5;
+            // Inertial: the ship moved by the orbital velocity and the seed by the ground's.
+            // Ground-relative: the scene turns with the body, so the seed stands still.
+            Vector3d ship = start + (inertial ? orbital : surface) * dt;
+            Vector3d seed = inertial ? start + ground * dt : start;
+            Vector3d v = inertial ? orbital : surface;
+            var velocity = new Vector3((float)v.x, (float)v.y, (float)v.z);
+
+            double residual = ParsekFlight.ComputeBodyFixedBreakupSeedResidualMeters(
+                seed, velocity, ground, 100.0, ship, 100.0 + dt);
+            Assert.True(residual < 0.1, residual.ToString("R", CultureInfo.InvariantCulture));
+
+            double wrongShip = ParsekFlight.ComputeBodyFixedBreakupSeedResidualMeters(
+                seed, velocity, ground, 100.0, ship + new Vector3d(0, 270, 0), 100.0 + dt);
+            Assert.Equal(270.0, wrongShip, 1);
+        }
+
+        [Fact]
+        public void BodyFixedSeedResidual_WindowTooLong_ReturnsNaN()
+        {
+            Assert.True(double.IsNaN(ParsekFlight.ComputeBodyFixedBreakupSeedResidualMeters(
+                Vector3d.zero, Vector3.zero, Vector3d.zero, 10.0, Vector3d.zero, 11.5)));
         }
 
         [Fact]

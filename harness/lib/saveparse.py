@@ -477,6 +477,8 @@ class FlightVesselRow:
     # SPACE_OBJECT_PART_NAMES / _rock_part_name): a free rock carries its own, and a
     # ship that grabbed one carries it among its parts.
     rock_parts: Tuple[str, ...] = ()
+    # The same PARTs by rock seed (see _rock_part_seed).
+    rock_seeds: Tuple[str, ...] = ()
     # The distinct kerbal names seated in the vessel's PARTs (each PART's `crew`
     # values), sorted: the `crewAboard` census.
     crew: Tuple[str, ...] = ()
@@ -924,6 +926,19 @@ def _rock_part_name(part: SfsNode, vessel_name: str, vessel_type: str) -> Option
     return UNNAMED_ROCK_PART
 
 
+def _rock_part_seed(part: SfsNode) -> Optional[str]:
+    """The seed of one rock PART, None for a part that is not a rock (or carries none).
+    Stock builds a rock's shape from it and a loaded rock persists it on its module;
+    a never-loaded rock has only its part uid, which stock takes as the seed."""
+    pair = SPACE_OBJECT_PART_NAMES.get(part.value("name") or "")
+    if pair is None:
+        return None
+    for module in part.nodes_named("MODULE"):
+        if module.value("name") == pair[0] and module.value("seed"):
+            return module.value("seed")
+    return part.value("uid") or None
+
+
 def _parse_flight_vessels(root: SfsNode) -> Tuple[FlightVesselRow, ...]:
     game = root.first("GAME")
     fs = game.first("FLIGHTSTATE") if game is not None else None
@@ -935,11 +950,13 @@ def _parse_flight_vessels(root: SfsNode) -> Tuple[FlightVesselRow, ...]:
         vtype = v.value("type") or ""
         rocks = tuple(n for n in (_rock_part_name(p, name, vtype)
                                   for p in v.nodes_named("PART")) if n is not None)
+        seeds = tuple(n for n in map(_rock_part_seed, v.nodes_named("PART"))
+                      if n is not None)
         crew = tuple(sorted({c for p in v.nodes_named("PART")
                              for c in p.values_named("crew") if c}))
         rows.append(FlightVesselRow(name=name, vessel_type=vtype,
                                     persistent_id=_parse_int(v.value("persistentId")),
-                                    rock_parts=rocks, crew=crew))
+                                    rock_parts=rocks, rock_seeds=seeds, crew=crew))
     return tuple(rows)
 
 
@@ -1239,11 +1256,23 @@ def space_object_part_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
     `vesselNames` census cannot give (it leaves SpaceObjects out, and a grabbed rock is
     no vessel of its own): a rock held by a ship AND left free as its own vessel, or
     spawned twice, counts 2 under its name. A rock the sandbox spawns during a run
-    counts under its own fresh name, so a window on a named rock is not moved by it."""
+    counts under its own fresh name, so a window on a named asteroid is not moved by
+    it. Stock names every undiscovered comet `UnknownComet`: a lane that grabs a comet
+    pins `spaceObjectSeeds` instead (space_object_seed_counts)."""
     counts: Dict[str, int] = {}
     for v in snapshot.flight_vessels:
         for rock in v.rock_parts:
             counts[rock] = counts.get(rock, 0) + 1
+    return counts
+
+
+def space_object_seed_counts(snapshot: ParsekSaveSnapshot) -> Dict[str, int]:
+    """space_object_part_counts by rock seed: one physical rock keeps its seed in the
+    ship that grabbed it and in a copy of it, and no other rock shares it."""
+    counts: Dict[str, int] = {}
+    for v in snapshot.flight_vessels:
+        for seed in v.rock_seeds:
+            counts[seed] = counts.get(seed, 0) + 1
     return counts
 
 
@@ -1743,6 +1772,8 @@ def observed_structure_facets(snapshot: Optional[ParsekSaveSnapshot]) -> Dict[st
                 "recordingNames": recording_name_counts(snapshot),
                 # Rock PARTs per rock name, free or grabbed (space_object_part_counts).
                 "spaceObjectParts": space_object_part_counts(snapshot),
+                # The same PARTs per rock seed (space_object_seed_counts).
+                "spaceObjectSeeds": space_object_seed_counts(snapshot),
                 # Vessels per seated kerbal (crew_aboard_counts).
                 "crewAboard": crew_aboard_counts(snapshot),
                 # FOREIGN_ANCHOR entries over the census rows: the live vessels
@@ -1790,15 +1821,16 @@ STRUCTURE_BLOCK = "structure"  # nested under [expectations.recordings]
 STRUCTURE_BLOCK_KEYS: Tuple[str, ...] = (
     GATING_KEY, "trees", "committedTrees", "recordings",
     "terminalStates", "branchPoints", "ghostChainNodes", "spawnedVessels",
-    "vesselNames", "recordingNames", "spaceObjectParts", "crewAboard",
-    "foreignAnchors")
+    "vesselNames", "recordingNames", "spaceObjectParts", "spaceObjectSeeds",
+    "crewAboard", "foreignAnchors")
 # The structure block's scalar (single-window) facets.
 STRUCTURE_SCALAR_KEYS: Tuple[str, ...] = (
     "trees", "committedTrees", "recordings", "ghostChainNodes", "spawnedVessels",
     "foreignAnchors")
 # The structure block's free-form name censuses ({ "<name>" = <window> }).
 STRUCTURE_NAME_CENSUS_KEYS: Tuple[str, ...] = (
-    "vesselNames", "recordingNames", "spaceObjectParts", "crewAboard")
+    "vesselNames", "recordingNames", "spaceObjectParts", "spaceObjectSeeds",
+    "crewAboard")
 
 # Gate 12. A SIBLING of `structure`, not a key inside it, and deliberately so:
 # gating is PER-BLOCK (see SaveStructureResult / adversarial-review finding 3),

@@ -202,7 +202,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ExpectedSnapshotChange_Misses()
+        public void ExpectedSnapshotWhoseFileIsMissing_Misses()
         {
             var rec = BuildRecording("expect");
             var paths = WriteDirect(rec);
@@ -217,6 +217,33 @@ namespace Parsek.Tests
             Assert.False(Check(rec, paths, out string reason, out fromStamp));
             Assert.False(fromStamp);
             Assert.Equal("snapshot-ghost-missing", reason);
+        }
+
+        [Fact]
+        public void SnapshotDroppedFromMemory_OrBack_IsNotReadAgain_ButAChangedFileIs()
+        {
+            // A load outside the Space Center drops the vessel snapshots of all past flights.
+            var rec = BuildRecording("dropped");
+            var paths = WriteDirect(rec);
+            Assert.True(Check(rec, paths, out _, out _));
+            ConfigNode vessel = rec.VesselSnapshot;
+            Assert.NotNull(vessel);
+
+            rec.VesselSnapshot = null;
+            long reads = SidecarVerifiedStamps.PayloadReads;
+            Assert.True(Check(rec, paths, out _, out bool fromStamp));
+            Assert.True(fromStamp);
+            rec.VesselSnapshot = vessel;
+            Assert.True(Check(rec, paths, out _, out fromStamp));
+            Assert.True(fromStamp);
+            Assert.Equal(reads, SidecarVerifiedStamps.PayloadReads);
+
+            // The file is still watched while memory holds no snapshot.
+            rec.VesselSnapshot = null;
+            File.WriteAllBytes(paths.vessel, new byte[] { 1, 2, 3 });
+            Assert.False(Check(rec, paths, out string reason, out fromStamp));
+            Assert.False(fromStamp);
+            Assert.StartsWith("magic-mismatch", reason);
         }
 
         [Fact]
@@ -467,9 +494,28 @@ namespace Parsek.Tests
             Assert.False(GameStateStore.WriteMirrorUnlessUnchanged(node, path));
             Assert.True(File.Exists(path));
 
-            // A Cold load forgets what this process wrote.
+            // A Cold load forgets what this process wrote; the file itself then answers.
             GameStateStore.ResetForSaveLoad();
+            DateTime before = File.GetLastWriteTimeUtc(path);
+            Assert.True(GameStateStore.WriteMirrorUnlessUnchanged(node, path));
+            Assert.Equal(before, File.GetLastWriteTimeUtc(path));
+            GameStateStore.ResetForSaveLoad();
+            node.SetValue("funds", "6");
             Assert.False(GameStateStore.WriteMirrorUnlessUnchanged(node, path));
+            Assert.Contains("funds = 6", File.ReadAllText(path));
+        }
+
+        [Fact]
+        public void OnlyTheLastBaselineOfOneUT_WritesTheirFile()
+        {
+            var node = new ConfigNode("BASELINES");
+            foreach (double ut in new[] { 0.0, 0.0, 50.0 })
+                node.AddNode(GameStateStore.BuildBaselineNode(new GameStateBaseline { ut = ut }));
+            Assert.True(GameStateStore.LoadBaselinesFromSaveNode(node));
+
+            Assert.True(GameStateStore.LaterBaselineSharesFile(0));
+            Assert.False(GameStateStore.LaterBaselineSharesFile(1));
+            Assert.False(GameStateStore.LaterBaselineSharesFile(2));
         }
     }
 }

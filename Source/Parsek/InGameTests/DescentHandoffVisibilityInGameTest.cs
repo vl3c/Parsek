@@ -124,7 +124,7 @@ namespace Parsek.InGameTests
             for (int iter = 0; iter < 4 && !converged; iter++)
             {
                 DescentTrigger.ComputeDescentTiming(
-                    cycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                    cycle, unit.PhaseAnchorForCycle(cycle), unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DestinationBodyRotationPeriodSeconds,
                     GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, cycle), unit.LoiterCuts,
                     out conicEnd, out entryUT, out triggerUT);
@@ -284,12 +284,8 @@ namespace Parsek.InGameTests
             GhostPlaybackLogic.LoopUnit unit, double liveUT, double memberStartUT, double memberEndUT,
             out double loopUT, out long unitCycle)
         {
-            return GhostPlaybackLogic.DecideUnitMemberRender(
-                liveUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                memberStartUT, memberEndUT, out loopUT, out unitCycle, out _,
-                unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT);
+            return GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, liveUT, memberStartUT, memberEndUT, out loopUT, out unitCycle, out _);
         }
 
         // Same readiness gate as RealSaveMissionInGameTests: the finder needs the mission store

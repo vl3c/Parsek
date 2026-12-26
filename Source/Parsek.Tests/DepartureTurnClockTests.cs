@@ -34,6 +34,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             Reset();
+            GroundLaunch.OffForTesting = false;
             MissionLoopUnitBuilder.SuppressLogging = false;
             RecordingStore.SuppressLogging = false;
             ParsekLog.ResetTestOverrides();
@@ -41,6 +42,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
+            GroundLaunch.OffForTesting = true; // the wait before the edge, which a start whose hour cannot turn it keeps
             OrbitDepartureTurn.SwitchOffForTesting = false;
             MissionLoopUnitBuilder.KeepsWholeDaysForTesting = KeptFirstLeg.OffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
@@ -1016,7 +1018,7 @@ namespace Parsek.Tests
                 }
             Assert.True(others > 100, "others " + others);
             Assert.Equal(1, inPlace);
-            Assert.Equal(new[] { "duna-park-recorded ced78481", "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
+            Assert.Equal(new[] { "duna-park-recorded ced78481", "duna-slow-trip-recorded bdb939d1", "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
@@ -1041,7 +1043,8 @@ namespace Parsek.Tests
                 FakeWindows(w => 0.0);
                 foreach (Built b in CommittedUnits(fx, true, null, AsNew))
                     Assert.True(b.Unit.PhaseAnchorUT - GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(b.Unit) < Day - 1.0
-                        && (!b.Unit.LaunchHoldEngaged // it starts in orbit: nothing waits, so nothing leaves early
+                        && (b.Unit.ReaimPlan.Value.KeptLeg != null // launches on the exact best day: the early launch lines the pad up
+                            || !b.Unit.LaunchHoldEngaged // it starts in orbit: nothing waits, so nothing leaves early
                             || b.Unit.CadenceSeconds != b.Unit.ReaimSchedule.Value.SynodicPeriodSeconds
                             || GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(b.Unit.PhaseAnchorUT, b.Unit.SpanStartUT, 0,
                                 b.Unit.CadenceSeconds, Day, b.Unit.ArrivalTurnSource) < 0.002), b.Name);

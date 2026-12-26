@@ -24,6 +24,32 @@ namespace Parsek.Logistics
         /// </summary>
         internal const string StoredPartTokenPrefix = "stored-part:";
 
+        /// <summary>Token prefix of a cargo item the station still has room for, all of which ships
+        /// already on the way will fill.</summary>
+        internal const string OnTheWayTokenPrefix = "on-the-way:";
+
+        /// <summary>
+        /// The token of a launch held only for cargo under way: names the first cargo item that
+        /// <paramref name="open"/>, the forecast without that cargo, still finds room for.
+        /// </summary>
+        internal static string OnTheWayToken(RouteRunForecast open)
+        {
+            IReadOnlyList<RouteRunCargo.CargoLine> lines = open.Cargo.Lines;
+            for (int stop = 0; stop < open.Cargo.StopCount; stop++)
+                for (int l = 0; l < lines.Count; l++)
+                    if (open.Delivered[l][stop] > 0.0)
+                        return OnTheWayTokenPrefix + TokenOf(lines[l]);
+            return OnTheWayTokenPrefix;
+        }
+
+        private static string TokenOf(RouteRunCargo.CargoLine line)
+        {
+            return line.IsPart
+                ? StoredPartTokenPrefix
+                    + (string.IsNullOrEmpty(line.Part.PartName) ? "<unknown>" : line.Part.PartName)
+                : line.Key;
+        }
+
         /// <summary>
         /// <see cref="HasRoom(RouteRunForecast, out string, out int)"/> for a run of
         /// <paramref name="route"/> that starts now. The caller returns the SAME probe instance
@@ -63,10 +89,7 @@ namespace Parsek.Logistics
                     if (!(lines[l].Delivery[stop] > 0.0))
                         continue;
                     fullStopIndex = stop;
-                    fullToken = lines[l].IsPart
-                        ? StoredPartTokenPrefix
-                            + (string.IsNullOrEmpty(lines[l].Part.PartName) ? "<unknown>" : lines[l].Part.PartName)
-                        : lines[l].Key;
+                    fullToken = TokenOf(lines[l]);
                     return false;
                 }
             }

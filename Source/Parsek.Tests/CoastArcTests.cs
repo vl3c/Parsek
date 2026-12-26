@@ -575,10 +575,12 @@ namespace Parsek.Tests
             Assert.True(positioner.TryResolvePlaybackWorldPosition(0, rec, null, edge + 1e-6, out Vector3d first));
             Assert.InRange((last - first).magnitude, 0.0, 0.01);
 
-            // A parent-anchored recording keeps its own coverage contract.
+            // A part that came off a ship is read there too (todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE):
+            // a refusal hid a probe's ghost and ended its rewatch.
             rec.ParentAnchorRecordingId = "gone";
-            Assert.False(positioner.TryResolvePlaybackWorldPosition(
-                0, rec, null, frames[3].ut + 0.5 * Step, out _));
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(
+                0, rec, null, frames[3].ut + 0.5 * Step, out Vector3d probe));
+            Assert.InRange((probe - Arc(frames, 3, 0.5f)).magnitude, 0.0, 1e-3);
         }
 
         // Without a shared sample only a short gap is bridged: here the samples are a step apart.

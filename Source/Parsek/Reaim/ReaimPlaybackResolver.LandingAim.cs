@@ -17,11 +17,20 @@ namespace Parsek.Reaim
         // launchBody null: the path starts from a burn round the Sun.
         private static LandingAim.Window DecideLandingWindow(in ReaimMissionPlan plan, long window,
             CelestialBody launchBody, CelestialBody targetBody, bool met, in LiveShell shell)
-            => LandingAim.DecideWindow(plan.LandingHold, window, met, shell.Shell.PsiDeg, shell.Inputs,
+            => plan.LandingHold.WaitSecondsOf != null ? default(LandingAim.Window)
+                : plan.LandingHold.WaitsInOrbit
+                ? new LandingAim.Window
+                {
+                    // The wait comes after the way in, so that one is turned to nothing but its own path. One without
+                    // a path to the edge jumps there.
+                    TurnsTheWayIn = !met, PsiDeg = NextToNoTurnDeg, AimCost = double.NaN,
+                    WaitSeconds = plan.LandingHold.HoldSeconds(window, met ? shell.Shell.PsiDeg : NextToNoTurnDeg),
+                }
+                : LandingAim.DecideWindow(plan.LandingHold, window, met, shell.Shell.PsiDeg, shell.Inputs,
                 t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, EndAt(launchBody), EndAt(targetBody));
 
-        private static LandingAim.End EndAt(CelestialBody body)
-            => body == null ? default(LandingAim.End) : new LandingAim.End { Mu = body.gravParameter, Radius = body.Radius };
+        private static TripCost.End EndAt(CelestialBody body)
+            => body == null ? default(TripCost.End) : new TripCost.End { Mu = body.gravParameter, Radius = body.Radius };
 
         // The window solved to the turned way in, launch side included (no psiDeg: to the way in turned to meet
         // the path). True: every ref is replaced and the solve's lines are written. False: nothing is touched
@@ -185,14 +194,15 @@ namespace Parsek.Reaim
         private static List<OrbitSegment> TurnOnlyTheWayIn(string memberId, IReadOnlyList<OrbitSegment> memberSegments,
             in ReaimMissionPlan plan, long window, ref double arrivalTurnDeg)
         {
-            if (!plan.LandingHold.TurnsWithoutAPath || !ShouldSolveLandingTurn(plan) || memberSegments == null)
+            bool waitsInOrbit = plan.LandingHold.WaitsInOrbit || plan.WaitsDockedAtItsStation;
+            if (!(plan.LandingHold.TurnsWithoutAPath || waitsInOrbit) || !ShouldSolveLandingTurn(plan) || memberSegments == null)
                 return null;
-            double psi = plan.LandingHold.TurnWithoutAPath(window);
+            double psi = waitsInOrbit ? NextToNoTurnDeg : plan.LandingHold.TurnWithoutAPath(window);
             if (plan.LandingHold.GroundTurnsByItself)
-                psi = TurnsThatMeetTheMoon(plan, window, 0.0, false).Concat(TurnsThatMeetTheMoon(plan, window, 0.0, true))
+                psi = TurnsThatMeetTheMoon(plan, window, 0.0, MoonReach.CheapBurn).Concat(TurnsThatMeetTheMoon(plan, window, 0.0, MoonReach.AnyBurn))
                     .DefaultIfEmpty(psi).First();
             List<OrbitSegment> turned = ReaimSegmentAssembler.TurnArrivalChain(
-                memberSegments, plan.ArrivalBodiesAt(psi), plan.RecordedArrivalUT, psi);
+                memberSegments, plan.ArrivalBodiesAt(window, psi), plan.RecordedArrivalUT, psi);
             if (turned == null)
                 return null;
             arrivalTurnDeg = psi;
@@ -202,20 +212,22 @@ namespace Parsek.Reaim
         }
 
         private static double CornerAt(in LiveShell shell, double psiDeg)
-            => LandingAim.CornerDegrees(shell.Inputs.EntryVel, psiDeg, shell.Shell.V2 - shell.Inputs.TargetVel);
+            => LandingAim.CornerDegrees(shell.Inputs.EntryVel, psiDeg, shell.Shell.V2 - shell.Inputs.TargetVel,
+                shell.Inputs.ArrivalAxis);
 
         private static void LogLandingWindow(string memberId, long window, in ReaimMissionPlan plan,
             in LandingAim.Window landing, bool aimed, bool met, double turnDeg, double cornerDeg, in LiveShell shell, string why)
         {
             if (!plan.LandingHold.Usable)
                 return;
-            LandingWay way = !landing.TurnsTheWayIn ? aimed ? LandingWay.ArrivesLater : LandingWay.WaitAtEdge
+            LandingWay way = !landing.TurnsTheWayIn ? plan.LandingHold.WaitsInOrbit ? LandingWay.WaitsInOrbit : aimed ? LandingWay.ArrivesLater : LandingWay.WaitAtEdge
                 : aimed ? LandingWay.AimedAtTurnedEntry
                 : met ? LandingWay.JumpsAtEdge : LandingWay.JumpsFromCentre;
+            // Of several moons the way in jumps at the edge on a path that arrives later too.
+            double later = way == LandingWay.ArrivesLater || plan.LandingHold.WaitSecondsOf != null ? landing.WaitSeconds : 0.0;
             ParsekLog.Info("Reaim", LandingAim.FormatLine(memberId, window, way, turnDeg,
-                way == LandingWay.ArrivesLater ? 0.0 : plan.LandingHold.HoldSeconds(window, turnDeg), landing.AimCost,
-                double.IsNaN(cornerDeg) ? CornerAt(shell, turnDeg) : cornerDeg, why,
-                way == LandingWay.ArrivesLater ? landing.WaitSeconds : 0.0));
+                later > 0.0 || way == LandingWay.ArrivesLater ? 0.0 : plan.LandingHold.HoldSeconds(window, turnDeg), landing.AimCost,
+                double.IsNaN(cornerDeg) ? CornerAt(shell, turnDeg) : cornerDeg, why, later));
         }
     }
 }

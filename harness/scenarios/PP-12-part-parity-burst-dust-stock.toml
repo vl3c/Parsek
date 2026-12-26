@@ -64,9 +64,9 @@ tier = "operator"
 # at 0. (8)/(9) tier operator by purpose (a report-only reading lane, about 8 minutes by the
 # rig's measures); flight_efficiency.py after the first green flight.
 #
-# FLOWN ONCE (2026-12-11), when it still had the dust label: INVALID on the dust control, the
-# burst controls ok. RE-FLIGHT OWED in this shape.
-description = "AUTHORED 2026-12-11 (its shape flew six times as the throwaway P9-burst-dust, 2026-11-28), flown once INVALID on its dust half, which was dropped 2026-12-24; re-flight owed: every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air, real against ghost, from the b1-pad-craft pad host over one label (pp12burst), judged by the partParity verifier row (controls, press, recompute and completeness gates; part verdicts report-only)."
+# LIVE-PROVEN 2026-12-25 (`2026-12-25_1953`, PASS, 318 s wall) in this shape. Its first flight
+# (2026-12-11), with the dust label still in, was INVALID on the dust control.
+description = "AUTHORED 2026-12-11 (its shape flew six times as the throwaway P9-burst-dust, 2026-11-28), flown once INVALID on its dust half, which was dropped 2026-12-24; live-proven 2026-12-25: every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air, real against ghost, from the b1-pad-craft pad host over one label (pp12burst), judged by the partParity verifier row (controls, press, recompute and completeness gates; part verdicts report-only)."
 instanceProfile = "stock-minimal"
 tags = ["part-parity", "ghost-visual", "PP-12"]
 

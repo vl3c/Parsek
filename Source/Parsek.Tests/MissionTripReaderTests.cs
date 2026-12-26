@@ -95,6 +95,50 @@ namespace Parsek.Tests
             Assert.Empty(trip.Stops);
             Assert.Equal(-1, trip.DestinationIndex);
             Assert.Null(trip.Problem);
+            // catches: a joint of the ship's own parts taken for one at a station (todo LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS).
+            Assert.All(tree.BranchPoints, bp => Assert.True(trip.IsBetweenOwnShips(bp), bp.Id));
+            // catches: the part let go taken for the station the loop is timed by, and one that leaves later cleared too early.
+            Assert.True(trip.PartsFromOwnShip(tree, PidNew, 100.0));
+            Assert.False(trip.PartsFromOwnShip(tree, PidNew, 99.0));
+            Assert.False(trip.PartsFromOwnShip(tree, PidB, 300.0));
+        }
+
+        // catches: a dock with a station, or the undock from it, read as one between the mission's own ships.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AStationsDockAndUndock_AreNotBetweenOwnShips(bool stationIsRecorded)
+        {
+            RecordingTree tree = OneStop(PidB, GuidB, PidNew, GuidNew, PidB, GuidB);
+            if (stationIsRecorded)
+            {
+                Add(tree, Rec("B0", PidB, GuidB, null, 0, 50, 100, childBp: "dock"));
+                tree.BranchPoints[0].ParentRecordingIds.Add("B0");
+            }
+            MissionTrip trip = Read(tree);
+
+            Assert.Null(trip.Problem);
+            Assert.All(tree.BranchPoints, bp => Assert.False(trip.IsBetweenOwnShips(bp), bp.Id));
+            Assert.All(new[] { PidB, PidNew }, pid => Assert.False(trip.PartsFromOwnShip(tree, pid, double.MaxValue)));
+        }
+
+        // catches: an undock let through on a flight that may have begun docked to a station.
+        [Fact]
+        public void ATripThatIsNotReadWhole_SaysNothingOfItsJoints()
+        {
+            RecordingTree tree = Tree("t", new[]
+            {
+                Rec("A0", PidA, GuidA, null, 0, 0, 100, childBp: "undock"),
+                Rec("A1", PidA, GuidA, null, 0, 100, 200, parentBp: "undock"),
+                Rec("L1", PidNew, GuidNew, null, 0, 100, 200, parentBp: "undock"),
+            }, new[] { BP("undock", BranchPointType.Undock, 100, new[] { "A0" }, new[] { "A1", "L1" }) });
+            tree.Recordings["A0"].StartSituation = "Orbiting";
+
+            MissionTrip trip = Read(tree);
+
+            Assert.NotNull(trip.Problem);
+            Assert.False(trip.IsBetweenOwnShips(tree.BranchPoints[0]));
+            Assert.False(trip.PartsFromOwnShip(tree, PidNew, 300.0));
         }
 
         [Fact]

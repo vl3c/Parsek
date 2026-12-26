@@ -507,16 +507,16 @@ namespace Parsek
         /// <summary>
         /// The time between two runs in words: "about every 2y 42d", and "about every 6h 0m, at times
         /// only after 2d 1h" when some gaps are much longer (<see cref="UnevenGapFactor"/>). Null when it
-        /// is not known. Pure.
+        /// is not known. <paramref name="waitsForStations"/> says why a window goes by without a ship. Pure.
         /// </summary>
-        internal static string FormatRunGap(double typicalSeconds, double longestSeconds)
+        internal static string FormatRunGap(double typicalSeconds, double longestSeconds, bool waitsForStations = false)
         {
             if (!(typicalSeconds > 0.0) || double.IsInfinity(typicalSeconds))
                 return null;
             string usual = "about every " + ParsekTimeFormat.FormatDuration(typicalSeconds);
-            return longestSeconds > UnevenGapFactor * typicalSeconds && !double.IsInfinity(longestSeconds)
-                ? usual + ", at times only after " + ParsekTimeFormat.FormatDuration(longestSeconds)
-                : usual;
+            if (longestSeconds > UnevenGapFactor * typicalSeconds && !double.IsInfinity(longestSeconds))
+                usual += ", at times only after " + ParsekTimeFormat.FormatDuration(longestSeconds);
+            return waitsForStations ? usual + ", when its stations are in place" : usual;
         }
 
         /// <summary>The read-only Every cell's hover. <paramref name="runGap"/> is the time between two

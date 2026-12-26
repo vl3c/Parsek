@@ -313,7 +313,7 @@ namespace Parsek.Tests
 
             string evaluate = MethodBody("GhostAeroFxRenderer.FireCap.cs", "private int EvaluateOffers(");
             Assert.Contains("GhostAeroFx.WithinReach(distance, radius, GhostAeroFx.ReachFor(reach, drewLastFrame))", evaluate);
-            Assert.Contains("DecideSheath(o.fx, mapView, thermalDebug, detailLevel, ready, inReach, ", evaluate);
+            Assert.Contains("DecideSheath(fx, mapView, thermalDebug, detailLevel, ready, inReach, ", evaluate);
             Assert.Equal(0, Occurrences(evaluate, "reach = "));
 
             string cameras = MethodBody("GhostAeroFxRenderer.cs", "private void DriveCameras(");

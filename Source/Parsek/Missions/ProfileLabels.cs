@@ -17,6 +17,7 @@ namespace Parsek
         internal const string EstimateMark = "~";
         internal const string Arrow = " -> ";
         // The hover tail of a placed part drawn as its Part placed row alone (design section 3).
+        internal const string BreakupSentence = "the ship came apart as it was destroyed, and no piece survived.";
         internal const string QuietPartSentence = "It stays where it was placed.";
         // The in-game cell prints the degree sign as stock KSP does.
         internal const string Degree = "\u00B0";
@@ -253,6 +254,9 @@ namespace Parsek
                     return word;
             }
         }
+
+        /// <summary>The one row of a ship that came apart as it was destroyed.</summary>
+        internal static string BreakupLabel(int pieces) => "Breakup (" + Pieces(pieces) + ")";
 
         internal static string Pieces(int n) => Count(n, "piece");
 

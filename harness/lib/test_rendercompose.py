@@ -2601,6 +2601,39 @@ class FacetTests(unittest.TestCase):
         self.assertEqual(2, block["planUnits"])
         self.assertEqual([], block["truncatedSections"])
 
+    def test_the_unevaluable_window_counts_lost_per_frame_records_once(self):
+        # A flight at 1x on the map drops thousands of seam endpoints. The
+        # ledger keeps their number; the window counts what went unanswered.
+        block = rc.observed_composition_facets(build(variant(
+            (ANCHOR_OBSERVED_END,
+             truncated_record("SEAM_ENDPOINT", pid=5001,
+                              kind="seam-endpoint-decimated", dropped=6001)
+             [:-len(ANCHOR_OBSERVED_END)]
+             + truncated_record("SEAM_ENDPOINT", pid=5001,
+                                kind="seam-endpoint", dropped=601)))))["renderComposition"]
+        self.assertEqual(6001, block["unevaluableReasons"][
+            "decimated-section-seam_endpoint"])
+        self.assertEqual(601, block["unevaluableReasons"][
+            "truncated-section-seam_endpoint"])
+        self.assertEqual(3, block["unevaluable"])  # the fixture's own one and two
+        self.assertEqual(5, rc.unanswered_count(
+            {"seam-endpoint-skipped": 4,
+             "truncated-section-seam_endpoint:global": 17,
+             "truncated-section-all:global": 0}))
+
+    def test_a_flood_of_lost_change_records_still_breaks_the_unevaluable_window(self):
+        # These are written on a change alone: thousands of them are a flicker, and no
+        # rule reports it but this window.
+        for section in ("LINE_BRANCH", "TRANSITION", "CLOCK_EVENT",
+                        "OWNERSHIP_CHANGE:global", "ALL:global", "DWELL"):
+            with self.subTest(section=section):
+                snap = build(variant((ANCHOR_OBSERVED_END, truncated_record(
+                    section, pid=5001, kind="family-cap", dropped=5000))))
+                res = rc.evaluate_render_composition(
+                    {"renderComposition": {"gating": True, "unevaluable": {"max": 1000}}}, snap)
+                self.assertTrue(any("unevaluable 5001" in m for m in res.mismatches),
+                                res.mismatches)
+
     def test_facets_record_the_rule_census_and_the_unevaluable_ledger(self):
         block = rc.observed_composition_facets(
             build(POSITIVE_MANIFEST))["renderComposition"]
@@ -3184,6 +3217,18 @@ class SchemaV11ClauseTests(unittest.TestCase):
         self.assertIn("no planned hold", warns[0].message)
         self.assertEqual(1, unevaluable[rc.UNEVAL_HOLD_OBSERVED_WITHOUT_PLAN])
         self.assertEqual(2, metrics["holdEventsWithoutPlan"])
+
+    def test_a_unit_whose_windows_fly_their_own_paths_is_counted_not_judged(self):
+        # Unit 0 plans a hold of its own and observes a run; with windowPaths the
+        # even step no longer says how long either is, whatever the run measured.
+        text = POSITIVE_MANIFEST.replace(
+            "hasRelaunchSchedule = True",
+            "hasRelaunchSchedule = True\n\t\t\twindowPaths = True", 1)
+        self.assertNotEqual(text, POSITIVE_MANIFEST)
+        _s, (findings, unevaluable, metrics) = rules_for(text)
+        self.assertEqual([], [f for f in findings if f.rule_id == rc.RULE_HOLD])
+        self.assertEqual(1, unevaluable[rc.UNEVAL_HOLD_WINDOW_PATHS])
+        self.assertEqual([], metrics["observedHoldSeconds"])
 
     def test_a_hold_less_unit_with_no_hold_run_says_nothing(self):
         # The other way. Unit 1 plans no hold AND its clock never stalled, so

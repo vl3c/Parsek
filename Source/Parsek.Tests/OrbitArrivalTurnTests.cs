@@ -691,6 +691,29 @@ namespace Parsek.Tests
             Assert.Equal(OrbitArrivalTurn.PlaneSolver, OrbitArrivalTurn.SolveShell(blind).PlaneReason);
         }
 
+        // catches: a loop from Minmus to a station round Jool whose eleventh launch flew a flat arc to Jool's centre and never
+        // came to the station: the one arc was steep, and the best fold too small to be told from it.
+        [Fact]
+        public void ASteepArc_IsTurned_WhereNoFoldIsLessSteep()
+        {
+            OrbitArrivalTurn.ShellInputs i = InclinedWindow(repinned: true);
+            i.Fold = TransferFoldPolicy.Never;
+            OrbitArrivalTurn.ShellResult steep = OrbitArrivalTurn.SolveShell(i);
+            Assert.Equal(OrbitArrivalTurn.ReasonTiltRepin, steep.Reason);
+
+            OrbitArrivalTurn.ShellResult r = OrbitArrivalTurn.KeptAsOneArc(steep, ReaimSegmentAssembler.FoldTooSmall);
+            Assert.True(r.Turned && !r.Folded && r.Reason == null);
+            Assert.Equal(ReaimSegmentAssembler.FoldTooSmall, r.PlaneReason);
+            Assert.Equal(steep.PsiDeg, r.PsiDeg);
+
+            // Any other refusal of the fold, or of the arc, stands.
+            Assert.False(OrbitArrivalTurn.KeptAsOneArc(steep, OrbitArrivalTurn.PlaneNoFold).Turned);
+            i.EntryPos = -1.0 * i.EntryPos;
+            r = OrbitArrivalTurn.KeptAsOneArc(OrbitArrivalTurn.SolveShell(i), ReaimSegmentAssembler.FoldTooSmall);
+            Assert.False(r.Turned);
+            Assert.Equal(OrbitArrivalTurn.ReasonNotInbound, r.Reason);
+        }
+
         [Fact]
         public void Fold_ArcInsideTheEntryRadius_IsJudgedOnTheArcDrawnThen()
         {

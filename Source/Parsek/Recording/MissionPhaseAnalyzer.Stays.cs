@@ -544,7 +544,8 @@ namespace Parsek
 
         // A transfer that ends around the parent of the body it left (not the launch body) is
         // an escape; one that comes back to an entry or a stay at the body it left after a
-        // flyby is a free return (4.8.4).
+        // flyby is a free return (4.8.4). A leg that leaves an orbit of the star and flies past
+        // planets always ends around the star again: it is a transfer to the last planet it passed.
         private static void NameLegs(Ctx ctx)
         {
             List<ProfilePhase> phases = ctx.Plan.Phases;
@@ -554,6 +555,15 @@ namespace Parsek
                 if (p.Kind != ProfilePhaseKind.Transfer || p.Rule == RuleParentLeg) continue;
                 if (string.IsNullOrEmpty(p.TargetBody))
                 {
+                    var left = ctx.Facts(p.Body);
+                    if (left.Known && string.IsNullOrEmpty(left.ParentName))
+                    {
+                        foreach (ProfilePhase sub in p.SubPhases)
+                            if (sub.Kind == ProfilePhaseKind.Flyby
+                                && SameBodyStrict(ctx.Facts(sub.Body).ParentName, p.Body))
+                                p.TargetBody = sub.Body;
+                        continue;
+                    }
                     if (!ComesBackToEntryOrStay(phases, i)) continue;
                     foreach (ProfilePhase sub in p.SubPhases)
                         if (sub.Kind == ProfilePhaseKind.Flyby) { p.FreeReturnBody = sub.Body; break; }

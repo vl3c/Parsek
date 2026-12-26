@@ -187,15 +187,12 @@ namespace Parsek
         /// A Ready reference at the spawn (plan Step 2 item 1, T1): the orbit the spawner
         /// will build for this recording's end, through its own resolver with no jump lag
         /// (<see cref="VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(Recording, CelestialBody, double, out Orbit, out string)"/>),
-        /// as elements. Built at <paramref name="nowUT"/>: a trajectory-tail seed turns with
-        /// the body's live rotation, so its node line is advanced to the spawn UT's rotation;
-        /// in frame F+1 (<paramref name="nowUT"/> == <paramref name="spawnUT"/>) that is no
-        /// correction, exactly the spawn's own build. A recording that does not spawn on a
-        /// recorded terminal orbit is refused (its endpoint state would need the recorded
-        /// velocity).
+        /// as elements. That orbit does not depend on when it is built, so the estimate made
+        /// before the jump is the spawn's own. A recording that does not spawn on a recorded
+        /// terminal orbit is refused (its endpoint state would need the recorded velocity).
         /// </summary>
         internal static bool TryResolveReadyEnd(
-            Recording rec, double spawnUT, double nowUT,
+            Recording rec, double spawnUT,
             out OrbitSegment segment, out CelestialBody body, out string seedSource, out string reason)
         {
             segment = default(OrbitSegment);
@@ -228,10 +225,7 @@ namespace Parsek
                 reason = "spawn-orbit-unresolved";
                 return false;
             }
-            double lanCorrection = TimeJumpPlacement.TailSeedLanCorrectionDegrees(
-                seedSource == VesselSpawner.TerminalOrbitSeedTrajectoryTail,
-                body.rotates, body.rotationPeriod, nowUT, spawnUT);
-            segment = SegmentFromOrbit(orbit, body.bodyName, lanCorrection, spawnUT, spawnUT);
+            segment = SegmentFromOrbit(orbit, body.bodyName, 0.0, spawnUT, spawnUT);
             return true;
         }
 
@@ -352,23 +346,23 @@ namespace Parsek
         /// The Ready reference's T1 orbit and spawn box for the scan, built once per recording
         /// and store version (the spawner's resolver logs at that build only).
         /// </summary>
-        private static ReadyEndEstimate GetReadyEndEstimateForScan(Recording rec, double nowUT)
+        private static ReadyEndEstimate GetReadyEndEstimateForScan(Recording rec)
         {
             int version = RecordingStore.StateVersion;
             string key = rec.RecordingId ?? string.Empty;
             if (readyEndCache.TryGetValue(key, out ReadyEndEstimate cached)
                 && IsReadyEndEstimateCurrent(cached, version))
                 return cached;
-            ReadyEndEstimate built = BuildReadyEndEstimate(rec, nowUT, hydrateSnapshot: false);
+            ReadyEndEstimate built = BuildReadyEndEstimate(rec, hydrateSnapshot: false);
             built.StateVersion = version;
             readyEndCache[key] = built;
             return built;
         }
 
-        private static ReadyEndEstimate BuildReadyEndEstimate(Recording rec, double nowUT, bool hydrateSnapshot)
+        private static ReadyEndEstimate BuildReadyEndEstimate(Recording rec, bool hydrateSnapshot)
         {
             var e = new ReadyEndEstimate();
-            e.Ok = TimeJumpReference.TryResolveReadyEnd(rec, rec.EndUT, nowUT,
+            e.Ok = TimeJumpReference.TryResolveReadyEnd(rec, rec.EndUT,
                 out e.Segment, out CelestialBody body, out e.SeedSource, out e.Reason);
             e.BodyName = body != null ? body.bodyName : null;
             if (hydrateSnapshot)
@@ -560,8 +554,8 @@ namespace Parsek
                 return false;
             }
             ReadyEndEstimate end = forClick
-                ? BuildReadyEndEstimate(rec, t0, hydrateSnapshot: true)
-                : GetReadyEndEstimateForScan(rec, t0);
+                ? BuildReadyEndEstimate(rec, hydrateSnapshot: true)
+                : GetReadyEndEstimateForScan(rec);
             CelestialBody body1 = end.Ok ? MapRenderProbe.ResolveBodyByName(end.BodyName) : null;
             if (!end.Ok || body1 == null)
             {
@@ -1111,7 +1105,7 @@ namespace Parsek
             Vector3d rEstimate = Vector3d.zero;
             bool haveEstimate = plan.EndBody != null
                 && TimeJumpReference.TryEvaluate(plan.EndSegment, plan.EndBody, placeUT, out rEstimate, out _);
-            if (!TimeJumpReference.TryResolveReadyEnd(rec, placeUT, placeUT,
+            if (!TimeJumpReference.TryResolveReadyEnd(rec, placeUT,
                     out OrbitSegment seg, out CelestialBody body, out string seedSource, out string endReason))
             {
                 reason = "reference-unresolved " + (endReason ?? "?");

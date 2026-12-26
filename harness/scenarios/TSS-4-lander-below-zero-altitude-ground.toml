@@ -34,7 +34,7 @@
 # (3) one 8 s dwell; (4)(5) no burns or coasts; (6) every verb refuses at once; (7) count exact;
 # (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (`2026-12-25_1454`, PASS, 97 s wall).
 # =============================================================================
 schema = 1
 id = "TSS-4-lander-below-zero-altitude-ground"
@@ -42,7 +42,7 @@ tier = "operator"
 description = "TSS-4 (todo SPAWN-BELOW-ZERO-ALTITUDE): a lander recorded on Mun ground below zero altitude (35.34, -76.64) is spawned at its recording's end from the Tracking Station. The landed floor must read the ground's real, negative height and put the ship 2 m above it; visited in flight it stands, LANDED. Before the fix the ground read as 0 and the ship hung hundreds of metres up."
 instanceProfile = "stock-minimal"
 tags = ["TSS-4", "spawn", "end-spawn", "tracking-station", "ts-handoff", "mun", "terrain",
-        "injected-recordings", "sandbox", "pending-flight"]
+        "injected-recordings", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

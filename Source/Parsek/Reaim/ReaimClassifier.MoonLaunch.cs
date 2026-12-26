@@ -25,7 +25,7 @@ namespace Parsek.Reaim
                     segs.Add(lineSegments[i]);
             if (segs.Count == 0)
                 return shape;
-            segs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segs.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
 
             string moon = segs[0].bodyName;
             string planet = bodyInfo.ReferenceBodyName(moon);

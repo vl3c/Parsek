@@ -103,6 +103,15 @@ namespace Parsek.Tests
             }, tags.ToArray());
         }
 
+        /// <summary>Firespitter's own wheel droops in free fall like a stock one; its other modules do not.</summary>
+        [Theory]
+        [InlineData("FSwheel", true)]
+        [InlineData("FSengineBladed", false)]
+        public void Tags_FirespittersWheelIsContextDependent(string module, bool expected)
+            => Assert.Equal(expected, PartParityCaseRules.ComputeTags(
+                new List<string> { module }, new List<bool> { false }, hidden: false)
+                .Contains(PartParityCaseRules.TagContextDependent));
+
         /// <summary>A resize module changes what the part looks like, so it is not an inert one.</summary>
         [Fact]
         public void Tags_AResizeModuleIsNamedAndNotInert()

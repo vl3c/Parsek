@@ -164,7 +164,7 @@ namespace Parsek
             if (!tree.BackgroundMap.ContainsKey(vesselPid))
                 EmitSeparationWindowHoldingChild(vesselPid, "held-piece-undock");
             if (!tree.BackgroundMap.ContainsKey(vesselPid)) return;
-            NoteBackgroundUndock(undockedPart.persistentId, Planetarium.GetUniversalTime());
+            NoteBackgroundUndock(undockedPart.persistentId, Planetarium.GetUniversalTime(), partsDockedPair: true);
             ParsekLog.Verbose("BgRecorder",
                 $"OnBackgroundPartUndock: docking-port undock on background vessel " +
                 $"part='{undockedPart.partInfo?.name}' pid={undockedPart.persistentId} vesselPid={vesselPid}");
@@ -187,14 +187,15 @@ namespace Parsek
             double ut = Planetarium.GetUniversalTime();
             if (!DockingPortSeparation.TryConsumePreAttachedUndock(
                     decoupledPart.persistentId, ut, "BgRecorder")) return;
-            NoteBackgroundUndock(decoupledPart.persistentId, ut);
+            NoteBackgroundUndock(decoupledPart.persistentId, ut, partsDockedPair: false);
             ParsekLog.Verbose("BgRecorder",
                 $"OnBackgroundPartDeCouple: pre-attached docking-port undock on background vessel " +
                 $"part='{decoupledPart.partInfo?.name}' pid={decoupledPart.persistentId} vesselPid={vesselPid}");
         }
 
-        internal void NoteBackgroundUndock(uint partPid, double ut)
+        internal void NoteBackgroundUndock(uint partPid, double ut, bool partsDockedPair)
         {
+            pendingBackgroundUndockPartsDockedPair = partsDockedPair;
             pendingBackgroundUndockPartPid = partPid;
             pendingBackgroundUndockUT = ut;
         }
@@ -311,8 +312,11 @@ namespace Parsek
             string splitCause = ClassifyBackgroundJointBreakCause(
                 joint.Child.persistentId, jointBreakUT, breakForce,
                 pendingBackgroundUndockPartPid, pendingBackgroundUndockUT);
+            uint undockedPortPid = 0u;
             if (splitCause == "UNDOCK")
             {
+                if (pendingBackgroundUndockPartsDockedPair)
+                    undockedPortPid = joint.Child.persistentId;
                 pendingBackgroundUndockPartPid = 0;
                 pendingBackgroundUndockUT = double.NaN;
             }
@@ -363,12 +367,13 @@ namespace Parsek
                     : null;
                 if (parentBoundaryPoint.HasValue)
                     parentBoundaryPoint = FlightRecorder.ApplyStructuralEventFlag(parentBoundaryPoint.Value);
-                pendingBackgroundSplitChecks[vesselPid] = (branchUT, recordingId, parentBoundaryPoint, splitCause);
+                pendingBackgroundSplitChecks[vesselPid] = (branchUT, recordingId, parentBoundaryPoint, splitCause, undockedPortPid);
 
                 ParsekLog.Info("BgRecorder",
                     $"Scheduled deferred split check for background vessel: " +
                     $"parentPid={vesselPid} branchUT={branchUT:F1} " +
-                    $"preBreakVesselCount={snapshot.Count} cause={splitCause ?? "BROKE_OFF"}");
+                    $"preBreakVesselCount={snapshot.Count} cause={splitCause ?? "BROKE_OFF"} " +
+                    $"undockedPort={undockedPortPid}");
             }
         }
 

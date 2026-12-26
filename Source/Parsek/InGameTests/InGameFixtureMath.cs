@@ -14,6 +14,35 @@ namespace Parsek.InGameTests
     /// </summary>
     internal static class InGameFixtureMath
     {
+        /// <summary>
+        /// How much later than its even step launch <paramref name="launch"/> of a loop between planets reaches the
+        /// target (negative: earlier): each window flies a path of its own (<c>Reaim.WindowPaths</c>), so an arrival
+        /// is anchor + launch * cadence + this. 0 for a unit whose windows fly the even step.
+        /// </summary>
+        internal static double ArrivesOffEvenStepSeconds(GhostPlaybackLogic.LoopUnit unit, long launch)
+            => unit.ReaimSchedule.HasValue && unit.ReaimSchedule.Value.Paths != null
+                ? unit.PathClock.OffsetSeconds(launch) - unit.ReaimSchedule.Value.Paths.DepartureOffsetSeconds(launch)
+                    + unit.ReaimSchedule.Value.Paths.ArrivalOffsetSeconds(launch) : 0.0;
+
+        /// <summary>
+        /// The joint wait at the target of launch <paramref name="launch"/>, and the whole shift from the recorded
+        /// arrival to the end of that wait, as the unit's clock works them out (<c>WindowPathLaunches</c>).
+        /// </summary>
+        internal static double JointHoldSeconds(GhostPlaybackLogic.LoopUnit unit, long launch, out double shiftSeconds)
+        {
+            double later = ArrivesOffEvenStepSeconds(unit, launch);
+            double entryOffset = unit.PhaseAnchorUT + later
+                + (GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - unit.SpanStartUT)
+                - unit.ArrivalHoldAtUT;
+            double hold = GhostPlaybackLogic.ComputePerLoopJointArrivalHoldSeconds(
+                Reaim.LandingTurnHold.HoldArrivingLater(unit.ArrivalHoldSeconds, later, unit.ArrivalAlignPeriodSeconds),
+                launch, unit.CadenceSeconds, unit.ArrivalAlignPeriodSeconds,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                entryOffset, unit.ArrivalJointMaxWholeHoldPeriods);
+            shiftSeconds = entryOffset + launch * unit.CadenceSeconds + hold;
+            return hold;
+        }
+
         // ─────────────────────────────────────────────────────────────
         //  Scene-space float tolerance
         // ─────────────────────────────────────────────────────────────

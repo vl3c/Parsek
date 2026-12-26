@@ -141,6 +141,8 @@ namespace Parsek.Tests
             Assert.Equal("servo", src);
             Assert.Equal(1.0, PartParityMotionPlan.ChoosePredicted(PartParityMotionRules.KindSurface, 2.0, 4.0, 1.0, 9.0, out src));
             Assert.Equal("surface", src);
+            Assert.Equal(1.0, PartParityMotionPlan.ChoosePredicted(PartParityMotionRules.KindPose, 2.0, 4.0, 1.0, 9.0, out src));
+            Assert.Equal("pose", src);
             Assert.Equal(2.0, PartParityMotionPlan.ChoosePredicted(PartParityMotionRules.KindClip, 2.0, 4.0, 1.0, 9.0, out src));
             Assert.Equal("playing-clip", src);
             Assert.Equal(9.0, PartParityMotionPlan.ChoosePredicted(PartParityMotionRules.KindClip, double.NaN, 4.0, 1.0, 9.0, out src));

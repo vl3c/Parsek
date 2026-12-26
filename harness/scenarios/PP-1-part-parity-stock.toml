@@ -51,13 +51,6 @@ tier = "operator"
 # run steps print one; the reset step's line says `op=reset ... controls=pending` and never
 # matches). The second pin is the seam applier's own OK line.
 #
-# SETTLE PROBE ON (2026-12-24, todo PARTPARITY-SETTLE-LOOPING-ANIMATION), for one flight: each
-# case still waiting on a moving animation 0.7 s in is also photographed there and again when
-# its wait ends, and compared in the log (design-part-ghost-parity.md 4.1). It changes no
-# sidecar and no verdict. Read each `settle probe step label=pp1:` line, then take
-# `settleProbe` out of the run steps. RE-FLIGHT OWED: also the first flight of the rule that
-# ends the wait on an animation held at speed 0.
-#
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: considered, not applied - FGV-1
 # flies the same host and setup, but its batch photographs fairings beside the active vessel
 # and a sweep's co-orbital spawns would share its frames and its 420 s budget; the sweep needs
@@ -96,8 +89,8 @@ steps = [
   # Clear the label directory so no earlier run's files mix in.
   { cmd = "PartParitySweep", args = { label = "pp1", op = "reset" }, expect = "OK", budget = 120 },
   # Two time-boxed steps over the whole part list in every skin; the second resumes.
-  { cmd = "PartParitySweep", args = { label = "pp1", op = "run", skins = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp1", op = "run", skins = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp1", op = "run", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp1", op = "run", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

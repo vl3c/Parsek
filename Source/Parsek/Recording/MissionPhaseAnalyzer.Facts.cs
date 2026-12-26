@@ -1063,6 +1063,10 @@ namespace Parsek
                 o = StructuralCoastOrbit(ctx, i);
             if (c.PredictedFall && o.Kind == ProfileOrbitKind.Unknown && string.IsNullOrEmpty(c.EncounterBody))
                 o = Falling(ctx, c.Body, ProfileEvidenceTier.Structural);
+            // A child line whose first coast shows no orbit of its own (all of it flown beside
+            // the ship that released it) is still on the parent's orbit.
+            if (i == 0 && !o.IsKnown && ctx.Line.ParentOrbit.IsKnown && SameBodyStrict(c.Body, ctx.Line.ParentOrbit.Body))
+                o = ctx.Line.ParentOrbit;
             if (c.ForcedFalling && o.Kind != ProfileOrbitKind.Falling)
             {
                 o.Periapsis = ctx.HasAtmosphere(c.Body) ? ProfilePeriapsis.InAir : ProfilePeriapsis.SubSurface;

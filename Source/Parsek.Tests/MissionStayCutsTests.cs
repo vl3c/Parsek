@@ -411,14 +411,25 @@ namespace Parsek.Tests
         [Fact]
         public void AMissionThatFliesAfterItsStays_StartsLater_AndFliesAtTheSameTimes()
         {
+            // A vessel beside the way that no recording names: the loop cannot tell a base from a station, so it has no
+            // launch window to move.
+            Relay unnamed = LoadRelay();
+            unnamed.Rec(LastLeg).OrbitSegments.Add(Orbit(350.0, 360.0));
+            foreach (Recording rec in unnamed.Tree.Recordings.Values)
+                for (int i = 0; i < rec.TrackSections.Count; i++)
+                    if (rec.TrackSections[i].referenceFrame == ReferenceFrame.Relative)
+                    {
+                        TrackSection s = rec.TrackSections[i];
+                        s.anchorVesselId = 0u;
+                        s.anchorRecordingId = "gone";
+                        rec.TrackSections[i] = s;
+                    }
+            Assert.Null(unnamed.Build(unnamed.NewMission(300.0)).LoiterCuts);
+            Assert.Contains(logLines, l => l.Contains("stay cuts refused: no-launch-window"));
+
+            // As recorded, the way off rover A is placed beside A, which stands: the flight waits for the pad alone.
             Relay relay = LoadRelay();
             relay.Rec(LastLeg).OrbitSegments.Add(Orbit(350.0, 360.0));
-            // As recorded, the way off rover A is placed beside A, a ship of another mission: the loop
-            // reads that as a meeting it cannot time and has no launch window to move.
-            Assert.Null(relay.Build(relay.NewMission(300.0)).LoiterCuts);
-            Assert.Contains(logLines, l => l.Contains("stay cuts refused: no-launch-window"));
-            foreach (Recording rec in relay.Tree.Recordings.Values)
-                rec.TrackSections.RemoveAll(s => s.referenceFrame == ReferenceFrame.Relative);
             Mission recorded = relay.NewMission(300.0);
             recorded.IsRouteOwned = true; // plans nothing: the unit as it was
             LoopUnit today = relay.Build(recorded);

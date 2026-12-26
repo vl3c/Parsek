@@ -14,9 +14,9 @@ namespace Parsek
         bool IsStationLive(LoopStationApproachPlan plan, double frameUT);
     }
 
-    // The station approach hide (the ghost docks with the live station and disappears into it until
-    // its undock), shared by every scene that draws a mission loop unit: the flight engine's 3D
-    // ghost, the flight map and Tracking Station surfaces (they all read
+    // The station approach hide (the docked pair and the pieces that are the station are left out while
+    // the live station exists: they would show it twice), shared by every scene that draws a mission loop
+    // unit: the flight engine's 3D ghost, the flight map and Tracking Station surfaces (they all read
     // ResolveTrackingStationSampleUT: the ghost map vessel, its icon and orbit line, the markers and
     // the polyline) and the Space Center ghost. One predicate, so a member hidden in flight is never
     // drawn beside the live station on the map.
@@ -112,7 +112,7 @@ namespace Parsek
         internal static bool LaunchMeetsStation(
             in LoopUnit unit, LoopStationApproachPlan plan, double currentUT)
             => !plan.IsLaterDock
-                || unit.Launches.TryGetActiveStationLeftover(currentUT, laterDock: true, out _, out _);
+                || unit.Launches.TryGetActiveStationLeftover(currentUT, plan.LaterDock, out _, out _);
 
         /// <summary>The step (seconds) the map's approach skew moves in. The ghost map vessel's orbit
         /// is re-seeded at each change of the sample's distance from the live clock, so a lead whose

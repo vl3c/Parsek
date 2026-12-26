@@ -1077,9 +1077,9 @@ namespace Parsek
         /// </summary>
         internal static System.Func<int> FloatingOriginFrameOverrideForTesting;
 
-        private static bool IsEnabled =>
+        internal static bool IsEnabled =>
             ForceEnabledForTesting
-            || (ParsekSettings.Current != null && ParsekSettings.Current.ghostRenderTracing);
+            || ParsekSettings.Current?.ghostRenderTracing == true;
 
         internal static bool IsLargePoseDelta(double deltaMeters, double expectedDeltaMeters)
         {

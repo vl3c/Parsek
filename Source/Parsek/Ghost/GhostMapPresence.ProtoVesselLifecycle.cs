@@ -243,7 +243,9 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Remove(ghostPid);
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
+            nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitAimedClock.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
@@ -513,7 +515,9 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Clear();
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
+            nextConicStartUTByPid.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitAimedClock.Clear();
             ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
@@ -954,7 +958,9 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Remove(ghostPid);
             ghostOrbitLoopShiftedPids.Remove(ghostPid);
             loopShiftedEdgeSpentPids.Remove(ghostPid);
+            nextConicStartUTByPid.Remove(ghostPid);
             ghostOrbitEpochShift.Remove(ghostPid);
+            ghostOrbitAimedClock.Remove(ghostPid);
             ghostOrbitLiveClockEpoch.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
@@ -1330,7 +1336,7 @@ namespace Parsek
         {
             if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel))
                 return;
-            var committedForTurn = RecordingStore.CommittedRecordings;
+            var committedForTurn = PlaybackRows.All;
             ApplyOrbitToVessel(vessel, segment, string.Format(ic, "recording #{0}", recordingIndex),
                 loopEpochShiftSeconds,
                 committedForTurn != null && recordingIndex >= 0 && recordingIndex < committedForTurn.Count
@@ -1352,7 +1358,7 @@ namespace Parsek
             // from the recording's raw OrbitSegments at the segment's raw start UT, then
             // shifted by the same loop epoch offset applied to ghostOrbitBounds above,
             // keeping the loop-shifted edge cases identical to per-segment arc clipping.
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             // Re-aim: a re-aim owner's body-frame bounds must come from the SAME re-aimed segment list
             // the orbit was applied from (effectiveOrbitSegments), not the recorded segments, so the
             // orbit-line draw window matches the re-aimed arc. Null for non-re-aim => recorded segments.
@@ -1547,14 +1553,16 @@ namespace Parsek
             // OrbitDriver tick that updateFromParameters() triggers reads the right shift + bounds
             // through GhostOrbitIconDrivePatch (otherwise that in-call frame would propagate at the
             // live clock against stale/absent bounds for one frame).
-            if (ghostOrbitEpochShift.TryGetValue(vessel.persistentId, out double shiftBefore)
-                && Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock(
-                    vessel.persistentId, MapRenderTrace.CurrentFrameCount(), segment, shiftBefore, loopEpochShiftSeconds))
+            double shiftBefore = StoredEpochShift(vessel.persistentId);
+            if (ReplaceSeedOfAnotherClock(
+                    vessel.persistentId, MapRenderTrace.CurrentFrameCount(), orb, segment, body,
+                    shiftBefore, loopEpochShiftSeconds, CurrentUTNow))
                 ParsekLog.VerboseRateLimited(Tag, "seed-of-another-clock|" + vessel.persistentId.ToString(ic),
                     string.Format(ic,
-                        "Map orbit and its clock changed together: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",
+                        "Map orbit changed: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",
                         logContext, body.name, shiftBefore, loopEpochShiftSeconds), 1.0);
             ghostOrbitEpochShift[vessel.persistentId] = loopEpochShiftSeconds;
+            ghostOrbitAimedClock[vessel.persistentId] = segment.aimedClockSeconds;
 
             // Store orbit segment time bounds for arc clipping (GhostOrbitArcPatch) + the
             // line-toggle Postfix, shifted into the LIVE frame for loop replay so the live-clock
@@ -1739,7 +1747,7 @@ namespace Parsek
         }
 
         /// <summary>Forwards to <see cref="GhostMapVessels.FindBodyByName"/>.</summary>
-        private static CelestialBody FindBodyByName(string bodyName)
+        internal static CelestialBody FindBodyByName(string bodyName)
             => GhostMapVessels.FindBodyByName(bodyName);
 
         /// <summary>
@@ -1903,6 +1911,33 @@ namespace Parsek
             out string bodyName,
             out GhostProtoOrbitSeedDiagnostics diagnostics)
         {
+            // The stored end is a dropped prediction's: the icon takes the orbit the piece ended on.
+            if (RecordedEndOrbit.StoredOrbitIsPastEnd(traj))
+            {
+                bool built = RecordedEndOrbit.TryBuild(traj, out OrbitSegment end, out _, out string endSource);
+                inclination = end.inclination;
+                eccentricity = end.eccentricity;
+                semiMajorAxis = end.semiMajorAxis;
+                lan = end.longitudeOfAscendingNode;
+                argumentOfPeriapsis = end.argumentOfPeriapsis;
+                meanAnomalyAtEpoch = end.meanAnomalyAtEpoch;
+                epoch = end.epoch;
+                bodyName = end.bodyName;
+                diagnostics = new GhostProtoOrbitSeedDiagnostics
+                {
+                    Source = built ? endSource : "none",
+                    EndpointBodyName = RecordedEndOrbit.LastRecordedBody(traj),
+                    FailureReason = built ? null : endSource,
+                    TailUT = double.NaN,
+                    TailSma = double.NaN,
+                    TailEcc = double.NaN,
+                    LatestSegmentEndUT = double.NaN,
+                    RotationDriftSeconds = double.NaN
+                };
+                PopulateTailSeedDiagnostics(traj, double.NaN, ref diagnostics);
+                return built;
+            }
+
             // PREDICTED-TAIL defect B: the endpoint seed walks the recording's OWN segments, and a
             // chain HEAD has none - the scene-exit predicted tail lives on the TIP. Hand it the
             // effective tip's list so `endpoint-segment` can seed the ghost instead of the resolver
@@ -2224,7 +2259,7 @@ namespace Parsek
         /// </summary>
         internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot, string recordingId)
         {
-            if (VesselNameStore.TryGetDisplayType(recordingId, out VesselType chosen))
+            if (VesselNameStore.TryGetDisplayType(ShipRowId.Recorded(recordingId), out VesselType chosen))
                 return chosen;
             return ResolveVesselType(vesselSnapshot);
         }

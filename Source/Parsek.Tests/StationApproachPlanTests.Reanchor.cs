@@ -196,6 +196,31 @@ namespace Parsek.Tests
                 positioner.DrawnPosition.ToString());
         }
 
+        // catches: a load onto the station minutes before the dock. The ship's model takes some frames to build, and the first
+        // reading that failed left the ship 9 km from the station until its next launch (IR-16, 2026-12-25_0211).
+        [Fact]
+        public void Reanchored_AFrameWithoutAPose_DoesNotLoseTheStation()
+        {
+            var positioner = new FakeStationPositioner
+            {
+                LiveStationPosition = new Vector3d(500.0, 0.0, 0.0),
+                OrdinaryPosition = new Vector3d(-800.0, 0.0, 0.0),
+                PoseNotReadYet = true,
+            };
+            LoopStationApproachPlan plan = ReanchoredEnginePlan();
+            Assert.True(UnitSet(BiasedSchedule(), plan).TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), plan));
+            MockTrajectory carrier = InTreeAnchoredCarrier();
+            Assert.True(DrawCarrier(engine, carrier, unit, 1175.0, out _));
+            Assert.False(engine.StationApproachRuntimeForTesting["carrier"].StationLost);
+            Assert.DoesNotContain(ApproachLines(), l => l.Contains("station lost mid-cycle"));
+
+            positioner.PoseNotReadYet = false;
+            Assert.True(DrawCarrier(engine, carrier, unit, 1199.9, out _));
+            Assert.Equal(1.0, positioner.ReanchoredDraws[positioner.ReanchoredDraws.Count - 1].Weight);
+            Assert.True((positioner.DrawnPosition - positioner.LiveStationPosition - PortOffset).magnitude < 0.5, positioner.DrawnPosition.ToString());
+        }
+
         // Fails if: a re-anchored final frame past the run's last piece (it may end up to 1 s
         // before the dock) falls back to the ordinary draw against the vessel the run was
         // recorded on, leaving the live station's port in the last second before the dock.
@@ -219,6 +244,51 @@ namespace Parsek.Tests
             Vector3d port = positioner.LiveStationPosition + PortOffset;
             Assert.True((positioner.DrawnPosition - port).magnitude < 0.5,
                 "drawn " + positioner.DrawnPosition + " port " + port);
+        }
+
+        // Fails if: a ship recorded on its own path up to the dock is not taken onto the live station, is not drawn on its
+        // own path first (nothing to blend from), or an Absolute section takes a plan that was not turned round.
+        [Fact]
+        public void TurnedRound_TheShipsOwnPathIsBlendedOntoTheLiveStation()
+        {
+            var positioner = new FakeStationPositioner
+            {
+                LiveStationPosition = new Vector3d(500.0, 0.0, 0.0),
+                OrdinaryPosition = new Vector3d(-800.0, 0.0, 0.0),
+            };
+            MockTrajectory carrier = InTreeAnchoredCarrier();
+            TrackSection own = carrier.TrackSections[0];
+            own.referenceFrame = ReferenceFrame.Absolute;
+            own.anchorRecordingId = null;
+            own.anchorVesselId = 0u;
+            carrier.TrackSections[0] = own;
+            carrier.Points = own.frames;
+            LoopStationApproachPlan plan = ReanchoredEnginePlan();
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), plan));
+            Assert.True(UnitSet(BiasedSchedule(), plan).TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+            DrawCarrier(engine, carrier, unit, 1199.9, out _);
+            Assert.Empty(positioner.ReanchoredDraws);
+
+            LoopStationApproachPlan turned = ReanchoredEnginePlan();
+            turned.IsTurnedRound = true;
+            Assert.Equal("turnedRound False -> True", plan.FirstDifference(turned));
+            engine = NewEngine(positioner, UnitSet(BiasedSchedule(), turned));
+            Assert.True(UnitSet(BiasedSchedule(), turned).TryGetUnitForMember(0, out unit));
+            positioner.OwnPathDraws = 0;
+
+            Assert.True(DrawCarrier(engine, carrier, unit, 1120.0, out LoopStationApproachFrame handOver));
+            Assert.Equal(StationApproachStretch.HandOver, handOver.Stretch);
+            Assert.Equal(1, positioner.OwnPathDraws);
+            Assert.InRange(Assert.Single(positioner.ReanchoredDraws).Weight, 0.01, 0.99);
+
+            Assert.True(DrawCarrier(engine, carrier, unit, 1199.9, out _));
+            Assert.Equal(1.0, positioner.ReanchoredDraws[1].Weight);
+            Assert.True((positioner.DrawnPosition - positioner.LiveStationPosition - PortOffset).magnitude < 0.5, positioner.DrawnPosition.ToString());
+
+            // The station goes: the ship stays on its own path.
+            positioner.StationLive = false;
+            Assert.True(DrawCarrier(engine, carrier, unit, 1175.0, out _));
+            Assert.True((positioner.DrawnPosition - positioner.OrdinaryPosition).magnitude < 1e-6, positioner.DrawnPosition.ToString());
         }
     }
 }

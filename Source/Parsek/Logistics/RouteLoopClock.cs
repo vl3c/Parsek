@@ -324,12 +324,14 @@ namespace Parsek.Logistics
             out long cycleIndex,
             out bool isInInterCycleTail)
         {
+            if (unit.Ships != null)
+                return TryGetNewestShipState(unit.Ships, currentUT, out loopUT, out cycleIndex, out isInInterCycleTail);
             bool ok = GhostPlaybackLogic.TryComputeUnitLoopUT(
                 unit, currentUT, out loopUT, out cycleIndex, out isInInterCycleTail);
-            // The parked tail is the span end put back through the cuts, whose rounding can land
-            // just short of it; a dock that IS the span end (a route's last one) would then not
-            // count until the next launch.
-            if (ok && isInInterCycleTail && GhostPlaybackLogic.CarriesStaticCuts(unit))
+            // The parked tail is the span end put back through the cuts and holds, whose rounding
+            // can land just short of it; a dock that IS the span end (a route's last one) would
+            // then not count until the next launch.
+            if (ok && isInInterCycleTail)
                 loopUT = unit.SpanEndUT;
             if (!ok || !unit.HasDescentTrigger)
                 return ok;
@@ -344,6 +346,71 @@ namespace Parsek.Logistics
             if (isInInterCycleTail && loopUT < unit.SpanEndUT)
                 isInInterCycleTail = false;
             return true;
+        }
+
+        // A flight with several ships under way (LoopUnit.Ships): the state of the ship that left last, under the
+        // flight's number of that launch.
+        private static bool TryGetNewestShipState(
+            GhostPlaybackLogic.FlightShips ships, double currentUT,
+            out double loopUT, out long launch, out bool isInInterCycleTail)
+        {
+            loopUT = ships[0].SpanStartUT;
+            launch = -1L;
+            isInInterCycleTail = false;
+            for (int s = 0; s < ships.Count; s++)
+            {
+                if (!TryGetRouteLoopState(ships[s], currentUT, out double own, out long cycle, out bool tail)
+                    || ships.LaunchOf(s, cycle) <= launch)
+                    continue;
+                launch = ships.LaunchOf(s, cycle);
+                loopUT = own;
+                isInInterCycleTail = tail;
+            }
+            if (launch >= 0L)
+                return true;
+            launch = 0L;
+            return false;
+        }
+
+        // The newest launch of a flight with several ships of which every launch up to it has docked there. A
+        // later one that docks before an earlier one waits for it, so a cursor passes the launches in order.
+        // A number no ship flies (one from before the further ships began to leave) is passed together with the
+        // next launch that has one: counted as docked before that, it would stand behind a run still between
+        // its stops.
+        private static long NewestDockedShipLaunch(
+            GhostPlaybackLogic.FlightShips ships, double recordedDockUT, double ut)
+        {
+            long ahead = long.MaxValue;
+            for (int s = 0; s < ships.Count; s++)
+                ahead = Math.Min(ahead, ships.LaunchOf(s, Math.Max(0L, DockCycleIndexAt(ships[s], recordedDockUT, ut) + 1L)));
+            long newest = ahead - 1L;
+            while (newest >= 0L && !ships.TryGetShip(newest, out _, out _))
+                newest--;
+            return newest;
+        }
+
+        /// <summary>
+        /// False for a launch number no ship flies: on a flight with several ships under way, one from
+        /// before the further ships began to leave (<see cref="Route.ShipsFromUT"/>). Its windows bring
+        /// nothing. Pure.
+        /// </summary>
+        internal static bool HasShip(in GhostPlaybackLogic.LoopUnit unit, long launch)
+            => unit.Ships == null || unit.Ships.TryGetShip(launch, out _, out _);
+
+        /// <summary>False for a launch the route sends no ship on: a number no ship flies (<see cref="HasShip"/>), or one that
+        /// would miss a station of the flight (<see cref="LaunchTimings.LeavesOut"/>).</summary>
+        internal static bool SendsShip(in GhostPlaybackLogic.LoopUnit unit, long launch)
+            => HasShip(unit, launch) && !unit.Launches.LeavesOut(launch);
+
+        /// <summary>The unit that flies launch <paramref name="launch"/> and that unit's own number of it:
+        /// the ship's on a flight with several under way, else the unit itself. Pure.</summary>
+        internal static GhostPlaybackLogic.LoopUnit UnitOfLaunch(
+            in GhostPlaybackLogic.LoopUnit unit, long launch, out long ownLaunch)
+        {
+            if (unit.Ships != null && unit.Ships.TryGetShip(launch, out int ship, out ownLaunch))
+                return unit.Ships[ship];
+            ownLaunch = launch;
+            return unit;
         }
 
         /// <summary>
@@ -426,7 +493,8 @@ namespace Parsek.Logistics
                 || !double.IsNaN(unit.ArrivalJointSecondaryToleranceSeconds)
                 || unit.ArrivalJointMaxWholeHoldPeriods != 0
                 || unit.ArrivalTurnSource != null
-                || unit.MoonLaunch != null;
+                || unit.MoonLaunch != null
+                || unit.PathClock != null;
         }
 
         /// <summary>
@@ -450,7 +518,8 @@ namespace Parsek.Logistics
                 + " arrivalJointMaxWholeHoldPeriods="
                 + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC)
                 + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none")
-                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.LaunchMoon : "none");
+                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.StartsAt : "none")
+                + (unit.PathClock != null ? " " + unit.ReaimSchedule.Value.Paths.DescribeRoom() : string.Empty);
         }
 
         /// <summary>
@@ -688,7 +757,7 @@ namespace Parsek.Logistics
             // A hold or launch-alignment argument moves the dock off the uniform arithmetic
             // (an arrival hold before the dock delays it by the hold): count down to the
             // window's instant on the drawn clock instead, the one the run queue fires at.
-            if (CarriesHoldArgs(unit))
+            if (CarriesHoldArgs(unit) || unit.Ships != null)
                 return TryComputeSecondsToNextDockInstant(
                     unit, nowUT, recordedDockUT, lastObservedLoopCycleIndex, out seconds);
 
@@ -789,7 +858,8 @@ namespace Parsek.Logistics
         /// The dock cycle index at <paramref name="ut"/>: the cycle whose dock at
         /// <paramref name="recordedDockUT"/> has most recently been reached
         /// (<see cref="ComputeDockCycleIndex"/> over <see cref="TryGetRouteLoopState"/>),
-        /// or -1 where the clock does not resolve (before the first launch). The warp
+        /// or -1 where the clock does not resolve (before the first launch). On a flight with several ships
+        /// under way it is the newest launch up to which all have docked there. The warp
         /// catch-up reads every instant off this function, so it is the same clock the
         /// ghost is drawn on and the same index the crossing detector compares with a
         /// cursor. Pure: no logging.
@@ -797,6 +867,8 @@ namespace Parsek.Logistics
         internal static long DockCycleIndexAt(
             GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, double ut)
         {
+            if (unit.Ships != null)
+                return NewestDockedShipLaunch(unit.Ships, recordedDockUT, ut);
             if (!TryGetRouteLoopState(unit, ut, out double loopUT, out long cycleIndex, out _))
                 return -1;
             return ComputeDockCycleIndex(loopUT, cycleIndex, recordedDockUT);
@@ -812,6 +884,7 @@ namespace Parsek.Logistics
         internal static bool IsClosedFormDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
         {
             return !unit.Launches.IsListed
+                && unit.Ships == null
                 && HasNoOrStaticCuts(unit)
                 && !unit.HasDescentTrigger
                 && !CarriesHoldArgs(unit);
@@ -824,13 +897,13 @@ namespace Parsek.Logistics
                 || GhostPlaybackLogic.CarriesStaticCuts(unit);
         }
 
-        // Game seconds from a launch of a closed-form unit to its dock: the recorded distance
-        // less the static cuts before the dock. The recorded distance to the bit without cuts,
+        // Game seconds from a launch to its dock, holds not counted: the recorded distance
+        // less the cuts before the dock (whole turns round the Sun can be years). The recorded distance to the bit without cuts,
         // or when the cuts leave nothing to play (the span clock ignores those).
         private static double PlayedSecondsToDock(GhostPlaybackLogic.LoopUnit unit, double recordedDockUT)
         {
             double recorded = recordedDockUT - unit.SpanStartUT;
-            if (!GhostPlaybackLogic.CarriesStaticCuts(unit)
+            if (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0
                 || GhostPlaybackLogic.TotalCutLength(unit.LoiterCuts) >= unit.SpanEndUT - unit.SpanStartUT)
                 return recorded;
             return GhostPlaybackLogic.CompressSpanUT(recordedDockUT, unit.LoiterCuts) - unit.SpanStartUT;

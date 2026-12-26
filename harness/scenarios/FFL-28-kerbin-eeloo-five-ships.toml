@@ -1,0 +1,169 @@
+schema = 1
+id = "FFL-28-kerbin-eeloo-five-ships"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN TO EELOO LEAVES AT EVERY WINDOW: FIVE SHIPS UNDER WAY AT ONCE, EACH FLIES CLEAN.
+# AUTHORED 2026-12-24, green on its first flight (2026-12-25_0102); new stops since for launches timed to the ground, flies again.
+#
+# RULES (docs/dev/route-and-loop-rules.md): a trip from one planet to another sends one ship at every transfer window, also
+# while earlier ships are still under way, at most 20 of one flight at once. Design: docs/dev/plans/plan-ships-at-every-window.md.
+#
+# HOST: B34's `eeloo-orbit-recorded`: the pad, a year of parking orbit, Eeloo. The flight is longer than four windows, so
+# until 2026-12-24 its loop left at every fifth. LP-11 flies three launches of the recorded ship.
+#
+# STOPS: seconds after the recorded ship's launch `StartLoopPlayback` warps to (`${s0.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside a flight or between two windows does. `ReplayLaneSpecTests` flies these
+# steps dry over every ship the real builder makes of this fixture, puts the drawn orbits of each past the real crossing
+# census, runs every log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# WHAT IT PROVES:
+#   1. The builder sends five ships, a window (9.8 million s) apart, on six rows each.
+#   2. Every ship crosses Kerbin's edge without a step, on its own launch and its own aim (`#ship1` to `#ship4`).
+#   3. Two of them find Eeloo in place, the second on its own arrival.
+#   4. The watch of a further ship follows that ship, not the recorded one.
+#   5. A save and an F9 with two ships under way changes neither, and the save holds the six recorded rows alone.
+# A RED MEANS: at an edge of `#shipN`, that ship drawn by the recorded ship's clock or aim; on the row count, rows of
+# further ships written into the save; on the watch, a row index of a further ship read as a recorded one.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LP-11 jumps from launch to launch of the recorded ship, over the further ships' edges.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the frame it is
+#     drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 460 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded), which now leaves at every window: five ships are under way at once, each crosses the edges without a step, one is watched, and a save and an F9 keep them."
+instanceProfile = "stock-minimal"
+tags = ["FFL-28", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "far-watch", "quickload", "kerbin", "eeloo", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eeloo-orbit-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "d4ce5c45adae4f3e89c4ac6bbec6b167", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "d4ce5c45adae4f3e89c4ac6bbec6b167" }, label = "s0", expect = "OK", budget = 300 },
+  # The recorded ship, Kerbin to Sun: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+37665}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+37677}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+37905}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+37917}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Ship 1, a window later, Kerbin to Sun: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9822333}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9822345}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9822573}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9822585}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Beside ship 1: its flying row is row 1 of the recording, after the six recorded rows.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", index = "7", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9822608}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # A save and an F9 with two ships under way: the save holds the recorded rows alone.
+  { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Ship 2, Kerbin to Sun: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19585244}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19585256}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19585484}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19585496}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Ship 3, Kerbin to Sun: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29370329}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29370341}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29370569}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29370581}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Ship 4, Kerbin to Sun, five ships under way: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39133505}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39133517}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+39133745}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+39133757}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The recorded ship, Sun to Eeloo: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+43660018}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+43660030}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+43660258}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+43660270}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Ship 1, Sun to Eeloo: 60 s before the edge, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+48946458}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+48946470}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+48946698}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+48946710}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert", "eccentric-inclined-targets"]
+D14 = ["kerbin", "eeloo", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: a loop records nothing, and no row of a further ship is ever saved.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=d4ce5c45adae4f3e89c4ac6bbec6b167 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Eeloo via Sun; ",
+  "flies ships=5 one each 1 window\\(s\\) rowsPerShip=6 firstLaunches=\\[",
+  "rows of further ships: 24 after 6 committed, came=24 went=0",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f]+#ship1 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True rec=#7 ",
+  # The rest after the F9.
+  "loadgame complete [\\s\\S]*?loadgame complete [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f]+#ship2 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f]+#ship3 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f]+#ship4 cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Eeloo verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f]+#ship1 cycle=[uo]0 from=Sun to=Eeloo verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "reaim window fell back faithful",
+  "keeps ONE ship",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Eeloo verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+#ship[1-4] cycle=[uo]\\d+ from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+#ship1 cycle=[uo]\\d+ from=Sun to=Eeloo verdict=(jump|unmeasured)",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

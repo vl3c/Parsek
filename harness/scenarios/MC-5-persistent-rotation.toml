@@ -18,8 +18,8 @@ tier = "nightly"
 # detection compared `LoadedAssembly.name == "PersistentRotation"`, which the only KSP
 # 1.12 build (PersistentRotationUpgraded 1.9.2.1: `PersistentRotationUpgraded.dll`,
 # KSPAssembly name "Persistent Rotation Upgraded") never satisfies, so the capture never
-# ran on any install; `FlightRecorder.MatchPersistentRotationAssembly` now accepts every
-# spelling. The mod is a PINNED optional mod of modded-compat (pins.toml
+# ran on any install; the start of a recording now accepts every
+# spelling (`FlightRecorder.PersistentRotationAssemblyNames`). The mod is a PINNED optional mod of modded-compat (pins.toml
 # [persistentrotation] + [spacetuxlibrary]) and absent from stock-minimal.
 #
 # THE SUBJECT: `fixtures/saves/mun-park-kerbalx`, MC-3's host (the Parsek-stripped

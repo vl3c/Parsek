@@ -1,0 +1,136 @@
+schema = 1
+id = "LP-14-tylo-bop-three-launches"
+# =====================================================================================
+# A LOOPED FLIGHT FROM TYLO TO BOP, WHOSE ORBIT IS TILTED BY 15 DEGREES AND STRETCHED: BOTH EDGES ON THREE LAUNCHES.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0050, on be33409b8).
+#
+# RULES (docs/dev/route-and-loop-rules.md section 7, between moons of one planet): the ship leaves when two of the bodies
+# stand to each other as recorded; the path is turned to one of them, with one burn on the way at each moon that is not
+# exactly there. Here the path follows Bop, and both coasts are aimed. Before, Tylo was up to 0.93 of its sphere off.
+#
+# HOST: B45's `tylo-bop-recorded`: one row, from a parking orbit round Tylo to one round Bop. V45M switches this loop on
+# and quits.
+# A RED MEANS: `verdict=jump`, a moon missed or a coast that does not meet the recorded path at its edge.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these steps dry over
+# the unit the real builder makes, runs every log pattern below over the lines the code writes, and prints the new
+# stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane flies this shape; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 240 s.
+#   9 flight_efficiency.py owed (the archive is on the PC).
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-25. Loops B45's recorded flight from Tylo to Bop (tylo-bop-recorded) for three launches running: the coast away from Tylo and the one to Bop are aimed each time, and neither edge shows a step."
+instanceProfile = "stock-minimal"
+tags = ["LP-14", "player-loop", "loop-playback", "moon-to-moon", "aimed-coast", "seam-census", "tylo", "bop", "jool", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/tylo-bop-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "e949decf348445768b14cf6053c2d192", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "e949decf348445768b14cf6053c2d192" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Tylo to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19708}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19720}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19948}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19960}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Jool to Bop, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+278613}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+278625}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+278853}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+278865}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "e949decf348445768b14cf6053c2d192" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Tylo to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+19708}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+19720}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+19948}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+19960}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Jool to Bop, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+278613}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+278625}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+278853}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+278865}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "e949decf348445768b14cf6053c2d192" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Tylo to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+19708}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+19720}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+19948}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+19960}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Jool to Bop, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+278613}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+278625}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+278853}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+278865}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["phase-lock"]
+D14 = ["tylo", "bop", "jool", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Watching a loop records nothing.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=e949decf348445768b14cf6053c2d192 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "turns to Tylo and Bop round Jool: \\[every=346969\\.47s [^\\r\\n]*tour=Tylo ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Tylo to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Bop verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Tylo to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Bop verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Tylo to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Jool to=Bop verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "is not turned to a moon: ",
+  "from=Tylo to=Jool verdict=(jump|unmeasured)",
+  "from=Jool to=Bop verdict=(jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

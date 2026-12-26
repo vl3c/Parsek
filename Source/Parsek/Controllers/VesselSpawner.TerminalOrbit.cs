@@ -877,8 +877,7 @@ namespace Parsek
         /// <summary>
         /// <see cref="TryBuildRecordedTerminalOrbitForSpawn(Recording, CelestialBody, double, out Orbit)"/>
         /// that also names the seed it used (<see cref="TerminalOrbitSeedTrajectoryTail"/> or
-        /// <see cref="TerminalOrbitSeedStoredSegment"/>; null when no seed was found). The Real Spawn
-        /// Control Ready move reads it: only a tail seed turns with the body's live rotation.
+        /// <see cref="TerminalOrbitSeedStoredSegment"/>; null when no seed was found).
         /// </summary>
         internal static bool TryBuildRecordedTerminalOrbitForSpawn(
             Recording rec, CelestialBody body, double ut, out Orbit orbit,
@@ -973,11 +972,24 @@ namespace Parsek
         internal const string TerminalOrbitSeedPatchedConicCarry = "patched-conic-carry";
 
         /// <summary>
+        /// How far a stored orbit may pass from the last recorded frame, and how much its speed may
+        /// differ there, for a spawn to take it instead of the orbit built from that frame. Far tighter
+        /// than <see cref="RecordedEndOrbit.SameOrbitMaxMeters"/>: a real vessel is placed on it, so a
+        /// small last burn has to count.
+        /// </summary>
+        internal const double SpawnSameOrbitMaxMeters = 50.0;
+        internal const double SpawnSameOrbitMaxMetersPerSecond = 0.25;
+
+        /// <summary>
         /// The recorded orbit seed an Orbiting spawn at <paramref name="ut"/> starts from, as a
         /// segment: the trajectory tail when it post-dates every stored orbit, else the
-        /// endpoint-aligned stored segment / terminal orbit. False when neither is available.
+        /// endpoint-aligned stored segment / terminal orbit. A stored orbit the tail still flies
+        /// (<see cref="PreferStoredOrbitOverTail"/>) wins over the tail. False when neither is
+        /// available. Neither seed depends on <paramref name="ut"/> or on <paramref name="body"/>,
+        /// which can be a moon the carried orbit has reached by then: a spawn resolves the seed twice,
+        /// first for the body it belongs to and then, with that body, for the orbit.
         /// </summary>
-        private static bool TryResolveTerminalOrbitSeed(
+        internal static bool TryResolveTerminalOrbitSeed(
             Recording rec,
             CelestialBody body,
             double ut,
@@ -988,54 +1000,109 @@ namespace Parsek
             seed = default(OrbitSegment);
             seedSource = null;
 
-            double inclination;
-            double eccentricity;
-            double semiMajorAxis;
-            double lan;
-            double argumentOfPeriapsis;
-            double meanAnomalyAtEpoch;
-            double epoch;
-            string orbitBodyName;
-
             // Trajectory tail takes precedence when its UT is later than every stored
             // OrbitSegment for the same body: the stored segment's elements have been
             // superseded by physics frames (typically a circ burn followed by a coast)
             // that the recorder did not promote to a fresh OrbitSegment.
-            if (TryDeriveTerminalOrbitSeedFromTrajectoryTail(
+            CelestialBody tailBody = ResolveTailSeedBody(rec, body);
+            bool hasTail = TryDeriveTerminalOrbitSeedFromTrajectoryTail(
                 rec,
-                body,
+                tailBody,
                 ut,
-                out inclination,
-                out eccentricity,
-                out semiMajorAxis,
-                out lan,
-                out argumentOfPeriapsis,
-                out meanAnomalyAtEpoch,
-                out epoch,
-                out orbitBodyName,
-                out tailDeclineReason))
-            {
-                seedSource = TerminalOrbitSeedTrajectoryTail;
-            }
-            else if (TryGetEndpointAlignedRecordedOrbitSeedForSpawn(
+                out double tailInclination,
+                out double tailEccentricity,
+                out double tailSemiMajorAxis,
+                out double tailLan,
+                out double tailArgumentOfPeriapsis,
+                out double tailMeanAnomalyAtEpoch,
+                out double tailEpoch,
+                out string tailBodyName,
+                out tailDeclineReason);
+            OrbitSegment tail = hasTail
+                ? SpawnSeedSegment(tailInclination, tailEccentricity, tailSemiMajorAxis, tailLan,
+                    tailArgumentOfPeriapsis, tailMeanAnomalyAtEpoch, tailEpoch, tailBodyName)
+                : default(OrbitSegment);
+
+            bool hasStored = TryGetEndpointAlignedRecordedOrbitSeedForSpawn(
                 rec,
-                out inclination,
-                out eccentricity,
-                out semiMajorAxis,
-                out lan,
-                out argumentOfPeriapsis,
-                out meanAnomalyAtEpoch,
-                out epoch,
-                out orbitBodyName))
-            {
-                seedSource = TerminalOrbitSeedStoredSegment;
-            }
-            else
-            {
+                out double inclination,
+                out double eccentricity,
+                out double semiMajorAxis,
+                out double lan,
+                out double argumentOfPeriapsis,
+                out double meanAnomalyAtEpoch,
+                out double epoch,
+                out string storedBodyName);
+            OrbitSegment stored = hasStored
+                ? SpawnSeedSegment(inclination, eccentricity, semiMajorAxis, lan,
+                    argumentOfPeriapsis, meanAnomalyAtEpoch, epoch, storedBodyName)
+                : default(OrbitSegment);
+
+            if (!hasTail && !hasStored)
                 return false;
+
+            bool useStored = !hasTail;
+            if (hasTail && hasStored)
+            {
+                useStored = PreferStoredOrbitOverTail(stored, tail, tailBody.gravParameter);
+                ParsekLog.VerboseRateLimited("Spawner",
+                    "spawn-seed-choice-" + (rec.RecordingId ?? "(null)") + (useStored ? "-stored" : "-tail"),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Spawn orbit seed choice: rec={0} use={1} tailUT={2:F2} storedEpoch={3:F2} spawnUT={4:F2} " +
+                        "tailSma={5:F1} storedSma={6:F1}",
+                        rec.RecordingId ?? "(null)",
+                        useStored ? TerminalOrbitSeedStoredSegment : TerminalOrbitSeedTrajectoryTail,
+                        tail.epoch, stored.epoch, ut, tail.semiMajorAxis, stored.semiMajorAxis));
             }
 
-            seed = new OrbitSegment
+            seed = useStored ? stored : tail;
+            seedSource = useStored ? TerminalOrbitSeedStoredSegment : TerminalOrbitSeedTrajectoryTail;
+            return true;
+        }
+
+        /// <summary>
+        /// The body whose last coast frames can seed <paramref name="rec"/>'s spawn: the one the
+        /// recording ends at (the body every orbit spawn starts from,
+        /// <see cref="ResolveSpawnBodyName"/>), whatever body the ship is in when it spawns. An
+        /// orbit carried into a moon's sphere is still the one flown round the planet, and coast
+        /// frames of an earlier pass of that moon never seed it. <paramref name="spawnBody"/> when
+        /// the recording names no end body; null when that body is not in the game.
+        /// </summary>
+        private static CelestialBody ResolveTailSeedBody(Recording rec, CelestialBody spawnBody)
+        {
+            if (!RecordingEndpointResolver.TryGetPreferredEndpointBodyName(rec, out string endBodyName)
+                || string.IsNullOrEmpty(endBodyName)
+                || string.Equals(endBodyName, OrbitSeedResolver.ResolveBodyName(spawnBody), StringComparison.Ordinal))
+                return spawnBody;
+
+            bool found = LiveVesselSnapshot.TryResolveBodyByName(endBodyName, out CelestialBody endBody);
+            ParsekLog.VerboseRateLimited("Spawner", "spawn-tail-body-" + (rec.RecordingId ?? "(null)"),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Spawn tail body: rec={0} endBody={1} spawnBody={2} found={3}",
+                    rec.RecordingId ?? "(null)",
+                    endBodyName,
+                    OrbitSeedResolver.ResolveBodyName(spawnBody) ?? "(null)",
+                    found));
+            return found ? endBody : null;
+        }
+
+        /// <summary>
+        /// Pure: does the last recorded frame still fly the stored orbit? Then the stored one is
+        /// used: it is stock's own, while the one built from two frames carries their rounding,
+        /// which grows with every orbit a held spawn waits.
+        /// </summary>
+        internal static bool PreferStoredOrbitOverTail(OrbitSegment stored, OrbitSegment tail, double gravParameter)
+        {
+            return string.Equals(stored.bodyName, tail.bodyName, StringComparison.Ordinal)
+                && RecordedEndOrbit.IsSameOrbitAt(stored, tail, gravParameter, tail.epoch,
+                    SpawnSameOrbitMaxMeters, SpawnSameOrbitMaxMetersPerSecond);
+        }
+
+        private static OrbitSegment SpawnSeedSegment(
+            double inclination, double eccentricity, double semiMajorAxis, double lan,
+            double argumentOfPeriapsis, double meanAnomalyAtEpoch, double epoch, string bodyName)
+        {
+            return new OrbitSegment
             {
                 startUT = epoch,
                 endUT = epoch,
@@ -1046,9 +1113,8 @@ namespace Parsek
                 argumentOfPeriapsis = argumentOfPeriapsis,
                 meanAnomalyAtEpoch = meanAnomalyAtEpoch,
                 epoch = epoch,
-                bodyName = orbitBodyName,
+                bodyName = bodyName,
             };
-            return true;
         }
 
         /// <summary>A stock orbit of <paramref name="seg"/>'s elements with <paramref name="ut"/> as its epoch.</summary>
@@ -1264,14 +1330,10 @@ namespace Parsek
         /// orbits that are not meaningful as the recording's "terminal" orbit.
         /// The tail's velocity is not trusted as recorded: its frame (surface-relative
         /// below the inverse-rotation altitude) and its world yaw are resolved from the
-        /// tail and the coast frame before it
-        /// (<see cref="OrbitReseed.TryFromRecordedTailPair"/>); a tail that cannot be
-        /// resolved is declined so the stored segment / terminal orbit seeds answer.
-        /// Also rejects when |spawnUT − tailUT| exceeds
-        /// <see cref="TailDerivedOrbitMaxRotationDriftSeconds"/> because
-        /// <c>body.GetWorldSurfacePosition</c> uses the body's current rotation,
-        /// not the rotation at the recorded UT — large deltas would shift LAN/argPe
-        /// by the body-rotation accumulated between candidate.ut and now.
+        /// tail and the coast frame before it; a tail that cannot be resolved is declined
+        /// so the stored segment / terminal orbit seeds answer. The orbit is built with the
+        /// body's rotation at the tail's own UT, so <paramref name="spawnUT"/>, which may be
+        /// hours later, never changes it.
         /// </summary>
         internal static bool TryDeriveTerminalOrbitSeedFromTrajectoryTail(
             Recording rec,
@@ -1334,17 +1396,6 @@ namespace Parsek
                             seed.TailUT,
                             seed.TerminalOrbitEpoch));
                 }
-                else if (declineReason == "rotation-drift-out-of-bounds")
-                {
-                    ParsekLog.Verbose("Spawner",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "Tail-derived terminal orbit skipped: rec={0} reason=rotation-drift-out-of-bounds tailUT={1:F2} spawnUT={2:F2} drift={3:F2}s limit={4:F2}s",
-                            recId,
-                            seed.TailUT,
-                            spawnUT,
-                            seed.RotationDriftSeconds,
-                            TailDerivedOrbitMaxRotationDriftSeconds));
-                }
                 else if (declineReason == "non-finite-elements")
                 {
                     ParsekLog.Warn("Spawner",
@@ -1379,6 +1430,16 @@ namespace Parsek
                             "TryDeriveTerminalOrbitSeedFromTrajectoryTail failed: rec={0} reason=exception",
                             recId));
                 }
+                else
+                {
+                    ParsekLog.Verbose("Spawner",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Tail-derived terminal orbit skipped: rec={0} reason={1} tailUT={2:F2} body={3}",
+                            recId,
+                            declineReason ?? "(unknown)",
+                            seed.TailUT,
+                            spawnBodyName ?? "(null)"));
+                }
                 return false;
             }
 
@@ -1396,7 +1457,8 @@ namespace Parsek
             ParsekLog.Verbose("Spawner",
                 string.Format(CultureInfo.InvariantCulture,
                     "Tail-derived terminal orbit: rec={0} body={1} tailUT={2:F2} sma={3:F1} ecc={4:F4} periAlt={5:F1} apoAlt={6:F1} " +
-                    "tailVelFrame={7} yaw={8:F3}deg residual={9:F3} recordedSpeed={10:F2} inertialSpeed={11:F2}",
+                    "tailVelFrame={7} yaw={8:F3}deg residual={9:F3} recordedSpeed={10:F2} inertialSpeed={11:F2} " +
+                    "lan={12:F4} spawnUT={13:F2} waited={14:F2}s",
                     recId,
                     seed.BodyName,
                     seed.TailUT,
@@ -1408,7 +1470,10 @@ namespace Parsek
                     seed.VelocityFrameYawDegrees,
                     seed.VelocityFrameResidual,
                     seed.RecordedSpeed,
-                    seed.InertialSpeed));
+                    seed.InertialSpeed,
+                    lan,
+                    spawnUT,
+                    seed.RotationDriftSeconds));
             return true;
         }
 

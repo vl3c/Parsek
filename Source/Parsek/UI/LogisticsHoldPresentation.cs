@@ -54,6 +54,9 @@ namespace Parsek
                 case RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull:
                 {
                     string resource = StripPrefix(detail, "destination-full-");
+                    string onTheWay = TryStripPrefix(resource, RouteDestinationCapacityCheck.OnTheWayTokenPrefix);
+                    if (onTheWay != null)
+                        return Fmt(LogisticsHoldClauses.DestinationFilledByShipsOnTheWay, CargoLabel(onTheWay, partTitle));
                     // Destination-capacity gate: an inventory-slot shortfall
                     // names the stored part ("stored-part:<partName>"); a bare
                     // token is a resource name.
@@ -398,6 +401,9 @@ namespace Parsek
                 case RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull:
                 {
                     string resource = StripPrefix(detail, "destination-full-");
+                    string onTheWay = TryStripPrefix(resource, RouteDestinationCapacityCheck.OnTheWayTokenPrefix);
+                    if (onTheWay != null)
+                        return Fmt(LogisticsHoldClauses.CompactShipsOnTheWay, CargoLabel(onTheWay, partTitle));
                     string storedPart = TryStripPrefix(resource, RouteDestinationCapacityCheck.StoredPartTokenPrefix);
                     if (storedPart != null)
                     {
@@ -628,6 +634,15 @@ namespace Parsek
             return string.IsNullOrEmpty(sentence)
                 ? LogisticsHoldClauses.HistoryHeldRowBare
                 : Fmt(LogisticsHoldClauses.HistoryHeldRow, sentence);
+        }
+
+        // A destination token's cargo: a resource name, or a stored part's label.
+        private static string CargoLabel(string token, System.Func<string, string> partTitle)
+        {
+            string storedPart = TryStripPrefix(token, RouteDestinationCapacityCheck.StoredPartTokenPrefix);
+            if (storedPart != null)
+                return PartLabel(storedPart, partTitle);
+            return string.IsNullOrEmpty(token) ? "cargo" : token;
         }
 
         // A stored part's player-facing label: its title when the resolver knows one,

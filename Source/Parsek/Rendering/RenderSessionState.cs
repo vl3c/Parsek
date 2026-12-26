@@ -122,6 +122,7 @@ namespace Parsek.Rendering
         {
             ac = default;
             if (string.IsNullOrEmpty(recordingId)) return false;
+            recordingId = ShipRowId.Recorded(recordingId);
             lock (Lock)
             {
                 return Anchors.TryGetValue(
@@ -177,6 +178,8 @@ namespace Parsek.Rendering
         {
             if (string.IsNullOrEmpty(recordingId) || sectionIndex < 0)
                 return null;
+            // Filled per recording; every ship of the flight is corrected alike.
+            recordingId = ShipRowId.Recorded(recordingId);
 
             bool hasStart;
             bool hasEnd;

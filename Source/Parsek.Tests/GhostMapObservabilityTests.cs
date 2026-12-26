@@ -814,6 +814,36 @@ namespace Parsek.Tests
             Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(2999.99, 3000.01));
         }
 
+        // catches (todo MAP-LINE-DARK-AFTER-A-BURN, lane FFL-41 run 2026-12-25_0028): the map line dark
+        // from the end of a burn to the next timed reseed, up to half a second at 1x.
+        [Fact]
+        public void AnyGhostHeadReachedItsNextConic_AfterABurn_FiresOnceAtItsStart()
+        {
+            const uint pid = 7;
+            const double shift = 5000.0;
+            var orbits = new List<OrbitSegment>
+            {
+                new OrbitSegment { startUT = 100.0, endUT = 200.0 },
+                new OrbitSegment { startUT = 220.0, endUT = 300.0 },
+                new OrbitSegment { startUT = 320.0, endUT = 400.0 },
+            };
+            Assert.False(GhostMapPresence.AnyGhostHeadReachedItsNextConic(0.0, 1e9));
+
+            GhostMapPresence.NoteNextConicStart(pid, orbits, 205.0, shift);
+            Assert.False(GhostMapPresence.AnyGhostHeadReachedItsNextConic(5205.0, 5219.99));
+            Assert.True(GhostMapPresence.AnyGhostHeadReachedItsNextConic(5219.99, 5220.01));
+            Assert.False(GhostMapPresence.AnyGhostHeadReachedItsNextConic(5220.01, 5220.03));
+
+            // A ghost that has an applied conic is the edge scan's, not this one's.
+            GhostMapPresence.ghostOrbitBounds[pid] = (5220.0, 5300.0);
+            Assert.False(GhostMapPresence.AnyGhostHeadReachedItsNextConic(5219.99, 5220.01));
+            GhostMapPresence.ghostOrbitBounds.Remove(pid);
+
+            // Past the last orbit there is no next one.
+            GhostMapPresence.NoteNextConicStart(pid, orbits, 450.0, shift);
+            Assert.False(GhostMapPresence.AnyGhostHeadReachedItsNextConic(0.0, 1e9));
+        }
+
         [Fact]
         public void ShouldRunMapOrbitReseed_HeadCrossedEdge_RunsAtAnyWarp()
         {

@@ -269,7 +269,7 @@ namespace Parsek.UI.Gallery
 
             internal Recording Build()
             {
-                rec.PartEvents.Sort((a, b) => a.ut.CompareTo(b.ut));
+                rec.PartEvents.SortCounted((a, b) => a.ut.CompareTo(b.ut));
                 return rec;
             }
 

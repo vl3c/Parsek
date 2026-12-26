@@ -46,6 +46,13 @@ namespace Parsek
         /// </summary>
         internal bool movesTransform;
 
+        /// <summary>False where the emitter spreads its own new particles along its motion
+        /// (<see cref="GhostSmokeScreenEmitter"/>): the old ones then take the origin shift alone.</summary>
+        internal bool particlesDrift = true;
+
+        /// <summary>The emitter's velocity in the physics frame; zero until two readings agree.</summary>
+        internal Vector3 EmitterVelocity => driftVelocity;
+
         private Vector3 ownWorldVelocity;
         private bool drifts;
         private static bool? plainSystemsDrift;
@@ -299,7 +306,7 @@ namespace Parsek
             if (ps == null) return;
             int count = ps.particleCount;
             if (count == 0) return;
-            Vector3 driftStep = e.drifts ? e.driftVelocity * Time.deltaTime : Vector3.zero;
+            Vector3 driftStep = e.drifts && e.particlesDrift ? e.driftVelocity * Time.deltaTime : Vector3.zero;
             ParticleSystem.Particle[] buffer = ps.GetParticleBuffer();
             for (int i = count - 1; i >= 0; i--)
                 buffer[i].position = ShiftParticle(buffer[i].position, shift, driftStep, Random.value);

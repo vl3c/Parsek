@@ -1,14 +1,14 @@
 schema = 1
 id = "LP-3-laythe-vall-ten-years-on"
 # =====================================================================================
-# A LOOPED FLIGHT FROM LAYTHE TO VALL TEN YEARS AFTER IT WAS SWITCHED ON: VALL IS STILL IN PLACE, LAYTHE HAS
-# MOVED OFF BY A QUARTER OF ITS SPHERE. AUTHORED 2026-12-24, LIVE-PROVEN
+# A LOOPED FLIGHT FROM LAYTHE TO VALL TEN YEARS AFTER IT WAS SWITCHED ON: BOTH MOONS ARE STILL IN PLACE.
+# AUTHORED 2026-12-24, LIVE-PROVEN
 # the same day: `2026-12-24_0751` PASS (40b3c160c6).
 #
-# RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the launch waits until
-# both moons are back at their recorded places. Two Laythe orbits are 105,961.8 s and one Vall orbit is
-# 105,962.1 s, so a loop that launches every Vall orbit leaves Laythe 0.33 s further off its place each time:
-# nothing on launch 1, 287 s after 868 launches, which is 920 km of the 3,724 km of Laythe's sphere.
+# RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the ship
+# leaves when Laythe and Vall stand to each other as recorded, and its path is turned to where they are. Until 2026-12-24
+# it left every whole Vall orbit (105,962.1 s against 105,961.8 s for two of Laythe), and after 868 launches Laythe was
+# 920 km off its place, a quarter of its sphere.
 # V17M and V21M look at the first two launches of a moon tour; no lane has looked at a late one.
 #
 # HOST: B17's `vall-transfer-recorded`: one row, from a parking orbit round Laythe to one round Vall.
@@ -22,12 +22,9 @@ id = "LP-3-laythe-vall-ten-years-on"
 # WHAT IT PROVES:
 #   1. Laythe and Vall are in place on launch 0.
 #   2. On the first launch after ten Kerbin years Vall is in place too.
-#   3. Laythe's edge there is read by name and may be `clean` or `phase-locked` (the loose band the census
-#      gives a launch that the schedule accepts); it may not be a `jump`. Modelled today: 0.2489 of its sphere.
+#   3. So is Laythe, which was a quarter of its sphere off before the path was turned (`MoonTour`).
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
-# crossings must stay clean.
-# A RED MEANS: Vall off its place late, or Laythe outside the band: the launches drift more than modelled.
+# A RED MEANS: a moon off its place late: the launches drift.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: V17M / V17T fly launches 0 and 1 of this loop, with no census.
@@ -38,7 +35,7 @@ id = "LP-3-laythe-vall-ten-years-on"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "Loops B17's recorded flight from Laythe to Vall (vall-transfer-recorded) and looks at both edges on launch 0 and on the first launch ten Kerbin years later: Vall is in place both times, Laythe drifts by a quarter of its sphere and is read by name."
+description = "Loops B17's recorded flight from Laythe to Vall (vall-transfer-recorded) and looks at both edges on launch 0 and on the first launch ten Kerbin years later: both moons are in place both times."
 instanceProfile = "stock-minimal"
 tags = ["LP-3", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "long-run", "laythe", "vall", "jool", "map-render", "flown"]
 
@@ -104,12 +101,13 @@ required = [
   "missionconfig applied: mission='[^']*' tree=9aa3c87c95a147388e6220bd36796fd9 loop=True [^\\r\\n]*unitBuilt=True ",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Laythe and Vall round Jool: \\[every=105961\\.43s [^\\r\\n]*tour=Laythe>Vall",
   "FastForwardToEventUT: jumping to UT=",
   "PhaseLock APPLIED: mission='[^']*' tree=9aa3c87c95a147388e6220bd36796fd9 [^\\r\\n]*zeroDrift=yes",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Laythe to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Vall verdict=clean ",
   # The launch ten years on is number 860 to 879.
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]8[67][0-9] from=Laythe to=Jool verdict=(?:clean|phase-locked) ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]8[67][0-9] from=Laythe to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]8[67][0-9] from=Jool to=Vall verdict=clean ",
 ]
 forbidden = [

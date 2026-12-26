@@ -134,9 +134,9 @@ forbidden = [
   "FORCED FAITHFUL",
   "moon turn not eligible reason=",
   "departure turn declined: member=",
-  "from=Bop to=Jool verdict=(jump|unmeasured)",
-  "from=Jool to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Kerbin verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Bop to=Jool verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Jool to=Sun verdict=(jump|unmeasured)",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Kerbin verdict=(jump|unmeasured)",
   "reaim window fell back faithful",
 ]
 

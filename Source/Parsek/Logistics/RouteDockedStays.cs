@@ -50,8 +50,8 @@ namespace Parsek.Logistics
         /// <summary>A <see cref="RouteDockedStays"/> <c>Next*</c> or <c>Reason*</c> token; null when
         /// the station is told.</summary>
         public string Reason;
-        /// <summary>The run docks again after it. Those docks are not timed: they are flown the recorded
-        /// time after the dock here.</summary>
+        /// <summary>The run docks again after it: the loop build reads those docks itself, each a leg of
+        /// its own (MissionLoopUnitBuilder.FurtherLegs.cs).</summary>
         public bool MoreStopsAfter;
 
         public bool IsTold => Reason == null;
@@ -158,6 +158,11 @@ namespace Parsek.Logistics
         /// recordings (<see cref="RouteSplitStay"/>). Its movement is not measured.</summary>
         public bool Split;
 
+        /// <summary>For a landed stay of a stored route: why another ship the run draws does not let any
+        /// of it be left out (a <see cref="MissionStayCuts.AnotherShip"/> token), and its recording. Null
+        /// when none is in the way.</summary>
+        public string OtherShip, OtherShipRecordingId;
+
         /// <summary>The section 4 row the stay falls in (a <c>Row*</c> token), "-" when none.</summary>
         public string Row = "-";
 
@@ -258,10 +263,9 @@ namespace Parsek.Logistics
         internal const string NextStopOnSurface = "next-stop-on-surface";
         internal const string NextStopInDoubt = "next-stop-may-be-the-same-vessel";
         internal const string NextStationUnnamed = "next-station-unnamed";
-        internal const string NextStopThenBack = "comes-back-after-the-next-station";
 
-        // Beside a next station that is told: the docks after it are flown as recorded.
-        internal const string LaterStopsNotTimed = "later-stops-not-timed";
+        // Beside a next station that is told: the run docks again after it.
+        internal const string MoreStops = "more-stops-after";
 
         private struct WindowEntry
         {
@@ -363,9 +367,31 @@ namespace Parsek.Logistics
                 if (placement == null)
                     Classify(stay, windows[i], recordings, windows, drawn, spanStartUT, spanEndUT,
                         bodyGravParameter, bodyRotationPeriod, bodyRadius, isStartStation);
+                if (stay.Landed && stay.IsTold)
+                    ReadOtherShips(stay, windows[i].Carrier, recordings, drawn, bodyRadius);
                 stays.Add(stay);
             }
             return stays;
+        }
+
+        // All ships of a launch play on one clock: a drive or a flight of another one, a tug's or a kerbal's,
+        // would jump over the docked time this one leaves out.
+        private static void ReadOtherShips(
+            RouteDockedStay stay, Recording carrier, IDictionary<string, Recording> recordings,
+            List<RouteDrawnStretch> drawn, Func<string, double> bodyRadius)
+        {
+            var pair = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Recording piece in DockedOrbitReader.PiecesOf(recordings, carrier))
+                pair.Add(MissionStayCuts.KeyOf(piece) ?? "");
+            var ships = new List<MissionStayCutPlan.DrawnRecording>(drawn.Count);
+            foreach (RouteDrawnStretch d in drawn)
+            {
+                if (d.Recording != null)
+                    ships.Add(new MissionStayCutPlan.DrawnRecording { Recording = d.Recording, StartUT = d.StartUT, EndUT = d.EndUT });
+            }
+            string missingBody = null; // the caller's radius lookup names it
+            stay.OtherShip = MissionStayCuts.AnotherShip(
+                ships, pair, stay.DockUT, stay.UndockUT, bodyRadius, out stay.OtherShipRecordingId, ref missingBody);
         }
 
         private static readonly List<RouteAnalysisStop> NoAnalysisStops = new List<RouteAnalysisStop>();
@@ -788,7 +814,7 @@ namespace Parsek.Logistics
             }
             if (places.Count < 2)
                 return;
-            places.Sort((a, b) => a.ut.CompareTo(b.ut));
+            places.SortCounted((a, b) => a.ut.CompareTo(b.ut));
             if (places[0].ut > stay.DockUT + MovementEdgeSeconds
                 || places[places.Count - 1].ut < stay.UndockUT - MovementEdgeSeconds)
                 return;
@@ -978,17 +1004,17 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The station the run flies on to after a stay in orbit: the first later dock that is not
-        /// at the stay's own vessel. Null when there is none, or it is the start station (a way
-        /// back). Told only when it is a named vessel in orbit round the stay's body and the run flies
-        /// to it through space round that body; every doubt gives a reason, and the stay is then flown
-        /// as recorded. Docks after it are marked, not timed, and one back at a station the run was at
-        /// before is a reason too. Pure, from the recording alone.
+        /// at the stay's own vessel. Null when there is none, or when it is the start station and the run
+        /// docks nowhere else after it (a way back). Told only when it is a named vessel in orbit round
+        /// the stay's body and the run flies to it through space round that body; every doubt gives a reason, and the stay is then flown
+        /// as recorded. Docks after it are marked. Pure, from the recording alone.
         /// </summary>
         private static RouteDockedNext ReadNextStation(
             RouteDockedStay stay, RouteConnectionWindow stayWindow, List<WindowEntry> windows,
             double spanEndUT, Func<RouteEndpoint, bool> isStartStation)
         {
             RouteDockedNext next = null;
+            bool atStart = false;
             for (int i = 0; i < windows.Count; i++)
             {
                 RouteConnectionWindow w = windows[i].Window;
@@ -998,13 +1024,9 @@ namespace Parsek.Logistics
                 if (next != null)
                 {
                     next.MoreStopsAfter = true;
-                    // Waiting for the next station gives up the phase the run keeps with those it was at.
-                    if (!w.EndpointAtDock.HasValue || RouteVisits.MatchVessel(stayWindow, w) != RouteVisits.VesselMatch.Different
-                        || (isStartStation != null && isStartStation(w.EndpointAtDock.Value)))
-                    {
-                        next.Reason = next.Reason ?? NextStopThenBack;
-                        return next;
-                    }
+                    if (atStart && w.EndpointAtDock.HasValue && !w.EndpointAtDock.Value.IsSurface
+                        && !isStartStation(w.EndpointAtDock.Value))
+                        atStart = false;
                     continue;
                 }
                 if (!IsFinite(w.DockUT) || !w.EndpointAtDock.HasValue || string.IsNullOrEmpty(w.EndpointAtDock.Value.BodyName))
@@ -1023,15 +1045,17 @@ namespace Parsek.Logistics
                         next = null; // docked at the stay's own station again
                         continue;
                     }
-                    if (isStartStation != null && isStartStation(e))
-                        return null;
+                    atStart = isStartStation != null && isStartStation(e);
                     if (vessel == RouteVisits.VesselMatch.InDoubt)
                         next.Reason = NextStopInDoubt;
                     else if (e.VesselPersistentId == 0 || string.IsNullOrEmpty(e.LaunchGuid))
                         next.Reason = NextStationUnnamed;
                 }
             }
-            if (next == null || !next.IsTold)
+            // A run that ends with its way back picks the launch for both docks (ReturnsToStart).
+            if (next == null || atStart)
+                return null;
+            if (!next.IsTold)
                 return next;
             if (stay.Rest == RouteDockedStayRest.LeavesBody)
                 next.Reason = ReasonTransferWindow;
@@ -1182,7 +1206,7 @@ namespace Parsek.Logistics
             return next == null ? ""
                 : " next=" + (next.IsTold
                     ? next.StationPid.ToString(ic) + "@" + FormatNumber(next.DockUT, ic)
-                        + (next.MoreStopsAfter ? " " + LaterStopsNotTimed : "")
+                        + (next.MoreStopsAfter ? " " + MoreStops : "")
                     : "cannot-tell:" + next.Reason);
         }
 

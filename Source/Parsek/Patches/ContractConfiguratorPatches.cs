@@ -29,6 +29,7 @@ namespace Parsek.Patches
     {
         private const string Tag = "StockUiOverlay";
 
+        internal const string AssemblyName = "ContractConfigurator";
         internal const string ContractConfiguratorTypeName = "ContractConfigurator.ContractConfigurator";
         internal const string MissionControlUiTypeName = "ContractConfigurator.Util.MissionControlUI";
 
@@ -76,8 +77,8 @@ namespace Parsek.Patches
         }
 
         /// <summary>
-        /// The Prepare answer for a CC patch class: true when the CC type is loaded. Logs
-        /// CC's absence once, at Verbose, because running without CC is the normal case.
+        /// The Prepare answer for a CC patch class: true when the CC type is loaded. Says once why
+        /// not, at Verbose, because running without CC is the normal case.
         /// </summary>
         internal static bool IsTypeLoaded(string typeName, string patchName)
         {
@@ -86,7 +87,8 @@ namespace Parsek.Patches
             if (!absenceLogged)
             {
                 absenceLogged = true;
-                ParsekLog.Verbose(Tag, "Contract Configurator not loaded (" + typeName + " absent) - " + patchName
+                ParsekLog.Verbose(Tag,
+                    LoadedMods.DescribeMissingType("Contract Configurator", typeName, AssemblyName) + " - " + patchName
                     + " and the other CC hooks are skipped; the stock Mission Control hooks cover every row");
             }
             return false;

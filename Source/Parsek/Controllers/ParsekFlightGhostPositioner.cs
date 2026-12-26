@@ -272,7 +272,8 @@ namespace Parsek
         {
             return string.IsNullOrEmpty(source.BodyFixedRecordingId)
                 ? 0.0
-                : turnBack.AnchoredBodyFixedShiftFor(source.BodyFixedRecordingId, source.BodyFixedBodyName);
+                : turnBack.AsHandedOut(
+                    turnBack.AnchoredBodyFixedShiftFor(source.BodyFixedRecordingId, source.BodyFixedBodyName), source.BodyFixedBodyName);
         }
 
         /// <summary>
@@ -338,7 +339,8 @@ namespace Parsek
                         traj.TrackSections,
                         splineSectionIdx,
                         out List<TrajectoryPoint> bridgedFrames,
-                        out string bridgedFrameSource))
+                        out string bridgedFrameSource,
+                        ut))
                 {
                     bodyFixedFrames = bridgedFrames;
                     pointFrameSource = bridgedFrameSource;

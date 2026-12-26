@@ -104,6 +104,78 @@ namespace Parsek.Tests
             }
         }
 
+        // A flight that waits docked for its window goes up on the last usable pass before it.
+        // catches: a pass after the undock, one left out in between, a wait longer than the planner makes room for, and a
+        // pass a tilted or stretched station does not make as recorded.
+        [Theory]
+        [InlineData(0.0, 0.0, 0.0)]
+        [InlineData(0.0, 180.0, 500.0)]
+        [InlineData(0.04, 0.0, -300.0)]
+        [InlineData(0.02, 5.0, 0.0)]
+        [InlineData(0.0, 50.0, 900.0)]
+        public void TheLastPassBeforeAnUndock_IsTheLatestUsableOne_AndTheWaitFitsItsRoom(double e, double inclination, double bias)
+        {
+            StationLiveOrbit s = Station(200000.0, e, inclination);
+            StationMeetingPoint meeting = MeetingOf(s);
+            s.Elements.epoch -= bias;
+            StationOverhead o = StationOverhead.TryBuild(meeting, s, StationMeetingPointTests.Bodies("Kerbin").Value, bias, 20.0, 600.0, out string reason);
+            Assert.True(o != null, reason);
+            double room = o.LongestGapSeconds();
+            Assert.False(double.IsInfinity(room));
+            var climb = new Parsek.Reaim.ClimbToStation(StationMeetingPointTests.Bodies("Kerbin").Value, MeetingUT, MeetingUT + 5000.0, MeetingUT + 5005.0,
+                4990.0, room, o.PeriodSeconds, o.BiasSeconds, o.LastPassBefore);
+            for (int i = 0; i < 60; i++)
+            {
+                double undock = 3.7e7 + i * 7321.0, launch = climb.LaunchShiftSeconds(undock);
+                Assert.InRange(climb.WaitSeconds(undock), 0.0, room);
+                Assert.True(o.TryReadPass(launch, out double late, out double miss));
+                Assert.InRange(late, -0.01, 0.01);
+                Assert.InRange(miss, 0.0, o.MissLimitMeters);
+                for (long k = (long)Math.Floor((launch + o.BiasSeconds) / o.PeriodSeconds) + 2; k * o.PeriodSeconds - o.BiasSeconds < undock + 4990.0 - 60.0; k++)
+                    Assert.False(o.ExactPass(k, out bool usable) <= undock + 4990.0 && usable, "a later pass at " + k);
+            }
+        }
+
+        // A flight turned into the station's own orbit meets it, whatever its tilt.
+        // catches: a tilt said about the path after its turn about the pole, which leads as far past the station as none; one
+        // that meets the station's place and crosses its path; and a stretched orbit met at another height.
+        [Theory]
+        [InlineData(0.0, 3.0, true)]
+        [InlineData(0.0, 10.0, true)]
+        [InlineData(0.0, 60.0, true)]
+        [InlineData(0.05, 0.0, false)]
+        public void AFlightTurnedIntoTheStationsOrbit_MeetsATiltedOne(double e, double inclination, bool meets)
+        {
+            StationLiveOrbit s = Station(150000.0, e, inclination);
+            StationMeetingPoint meeting = MeetingOf(s);
+            StationOverhead o = Build(s);
+            int Usable() => Enumerable.Range(1, 299).Count(k => { o.ExactPass(k, out bool good); return good; });
+            int before = Usable();
+            Assert.Null(o.TiltAt(o.PeriodSeconds, o.TurnRadians(o.PeriodSeconds)));
+            Assert.Equal(meets, o.TryAllowTurnIntoOrbit());
+            Assert.Equal(meets, o.TurnsIntoOrbit);
+            if (!meets)
+                return;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                s.Elements, s.BodyGravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(MeetingUT, out Vector3d _, out Vector3d flown);
+            int tilted = 0;
+            for (int k = 1; k < 300; k++)
+            {
+                double at = o.ExactPass(k, out bool usable), turn = o.TurnRadians(at);
+                if (!usable || !(o.TiltAt(at, turn) is TrajectoryMath.AxisTurn tilt))
+                    continue;
+                tilted++;
+                orbit.GetStateAtUT(MeetingUT + at, out Vector3d position, out Vector3d velocity);
+                TrajectoryMath.AxisTurn whole = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), turn * 180.0 / Math.PI).After(tilt);
+                Assert.InRange((whole.Rotate(meeting.Inertial) - position).magnitude, 0.0, 5.0);
+                Assert.InRange((whole.Rotate(flown) - velocity).magnitude, 0.0, 0.01);
+            }
+            // Far over, a station that keeps to no even step is out of reach of some.
+            Assert.InRange(Usable(), inclination > 45.0 ? before + 100 : 299, 299);
+            Assert.InRange(tilted, 100, 299 - before);
+        }
+
         [Fact]
         public void AStationFlyingTheOtherWay_PassesMoreOften()
         {

@@ -1,6 +1,6 @@
 schema = 1
 id = "V23T-mun-landing-ts-arrival"
-# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLOWN GREEN `2026-12-26_0211`
 # (`docs/dev/plans/plan-route-catch-up-hop.md` section 10): a loop between Kerbin and the
 # Mun now has one launch every 25503.765 s, when the pad stands under the Mun again, and
 # the whole flight is drawn turned about Kerbin's axis. PREDICTED: cycle 1 launches at

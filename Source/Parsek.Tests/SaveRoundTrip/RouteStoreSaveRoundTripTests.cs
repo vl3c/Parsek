@@ -83,11 +83,7 @@ namespace Parsek.Tests.SaveRoundTrip
             var cargoRt = new FieldRoundTrip(RetiredRouteCargoSaveRoundTripTests.Specs(), seed: 50000);
             RetiredRouteCargoSaveRoundTripTests.Populate(cargoRt, RouteEventType.RouteCargoDelivered);
 
-            StaticValue<Dictionary<string, Dictionary<uint, Dictionary<string, double>>>>("cargoEscrow")
-                ["escrowRoute"] = new Dictionary<uint, Dictionary<string, double>>
-                {
-                    [7u] = new Dictionary<string, double> { ["LiquidFuel"] = 3.5 },
-                };
+            RouteStore.ReserveCargo("escrowRoute", 7u, "LiquidFuel", 3.5, "cycle-0");
         }
 
         [Fact]

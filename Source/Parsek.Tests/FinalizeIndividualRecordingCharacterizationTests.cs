@@ -142,7 +142,13 @@ namespace Parsek.Tests
             {
                 if (prop.GetIndexParameters().Length > 0 || !IsVisible(prop.GetGetMethod(true))) continue;
                 string text;
-                try { text = Format(prop.GetValue(rec, null), MaxDepth); }
+                try
+                {
+                    object value = prop.GetValue(rec, null);
+                    // Recording.Flown is the recording itself on every recording that is no drawn view.
+                    if (ReferenceEquals(value, rec)) continue;
+                    text = Format(value, MaxDepth);
+                }
                 catch (TargetInvocationException ex) { text = "<throws " + ex.InnerException?.GetType().Name + ">"; }
                 map["p." + prop.Name] = text;
             }

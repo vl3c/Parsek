@@ -22,7 +22,7 @@ namespace Parsek.Tests
         private const string RouteId = "route-hand-over";
         private readonly List<string> lines = new List<string>();
         private readonly ITestOutputHelper output;
-        private readonly StockReaimBodies stock = new StockReaimBodies();
+        private readonly LoopRules.LoopWorld stock = LoopRules.LoopWorld.Stock();
         private readonly Env env = new Env();
 
         public RouteTimingHandOverTests(ITestOutputHelper output)
@@ -32,7 +32,8 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = l => lines.Add(l);
             RouteOrchestrator.FreezeCatchUpClockForTesting();
-            RouteOrchestrator.LoopUnitBodyInfoForTesting = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = stock.Bodies;
             RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) => new RouteOrchestrator.OriginDebitOutcome
                 { ActualDebited = new Dictionary<string, double> { { "LiquidFuel", 10.0 } }, OriginVesselPid = 77u };
             RouteOrchestrator.DeliveryRowEmitterForTesting = (r, ut, e, cycleId, stop, bump) =>
@@ -51,6 +52,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
@@ -96,7 +98,7 @@ namespace Parsek.Tests
                     SourceRefs = new List<RouteSourceRef> { new RouteSourceRef { RecordingId = tree.Recordings.Keys.First(), TreeId = tree.Id } },
                 };
                 GhostPlaybackLogic.LoopUnit? built = RouteOrchestrator.ResolveLoopUnit(route, 1.0);
-                if (!built.HasValue || !built.Value.IsReaim)
+                if (!built.HasValue || !built.Value.FliesAimedOrbits)
                     continue;
                 GhostPlaybackLogic.LoopUnit u = built.Value;
                 route.DispatchInterval = route.TransitDuration = u.SpanEndUT - u.SpanStartUT;
@@ -135,6 +137,8 @@ namespace Parsek.Tests
                 for (long c = Math.Max(0L, RouteLoopClock.DockCycleIndexAt(unit, dock, fromUT) + 1);
                     RouteLoopClock.DockCycleIndexAt(unit, dock, toUT) >= c; c++)
                 {
+                    if (!RouteLoopClock.HasShip(unit, c))
+                        continue;
                     double lo = fromUT, hi = toUT;
                     while (hi - lo > 1e-4)
                     {
@@ -199,20 +203,26 @@ namespace Parsek.Tests
             new object[] { "mun-duna-recorded", new[] { 0.3, 0.8 } },
         };
 
+        public static IEnumerable<object[]> RoutesAndLoads() =>
+            Routes().SelectMany(r => new[] { 0, 1 }.Select(half => new[] { r[0], r[1], half }));
+
         // catches: a route that drops the cargo of the ship on its way, pays it twice, launches before that ship
         // has arrived, or keeps launching at the older windows, whenever the save is first loaded, however
-        // coarse the ticks after it, and whether or not it is saved and loaded again on the way.
+        // coarse the ticks after it, and whether or not it is saved and loaded again on the way. Three loads a
+        // case (a search of launches each), to stay within the 10 s a test may take.
         [Theory]
-        [MemberData(nameof(Routes))]
-        public void EveryDockIsPaidOnce_TheRunUnderWayOnTheOlderClock_ThenTheTrueWindows(string fixture, double[] stopsAt)
+        [MemberData(nameof(RoutesAndLoads))]
+        public void EveryDockIsPaidOnce_TheRunUnderWayOnTheOlderClock_ThenTheTrueWindows(
+            string fixture, double[] stopsAt, int half)
         {
             var bad = new List<string>();
-            int underWay = 0;
+            int underWay = 0, several = 0;
             Route seed = EarlierRoute(fixture, stopsAt);
             GhostPlaybackLogic.LoopUnit old = Earlier(seed);
             double first = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT), cadence = old.CadenceSeconds;
             double run = old.SpanEndUT - old.SpanStartUT;
-            foreach (double at in new[] { -0.3 * cadence, 100.0, 0.4 * run, 0.93 * run, cadence + 0.6 * run, 0.9 * cadence })
+            var loads = new[] { -0.3 * cadence, 100.0, 0.4 * run, 0.93 * run, cadence + 0.6 * run, 0.9 * cadence };
+            foreach (double at in loads.Where((_, i) => i % 2 == half))
             {
                 double loadUT = first + at, endUT = loadUT + 2.6 * cadence;
                 if (loadUT <= old.SpanEndUT)
@@ -221,17 +231,7 @@ namespace Parsek.Tests
                 foreach (string way in new[] { "ticks", "one-jump", "reloads" })
                 {
                     Route route = SaveAt105AndLoad(seed, old, loadUT);
-                    if (expected == null)
-                    {
-                        GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
-                        double untilUT = unit.EarlierRun?.UntilUT ?? loadUT;
-                        if (untilUT > loadUT)
-                            underWay++;
-                        List<double> due = DockInstants(route, old, loadUT, untilUT);
-                        due.AddRange(DockInstants(route, unit, untilUT, endUT));
-                        expected = Show(due);
-                        Assert.True(due.Count >= stopsAt.Length, expected);
-                    }
+                    double untilUT = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value.EarlierRun?.UntilUT ?? loadUT;
                     double step = way == "one-jump" ? endUT - loadUT : 0.013 * cadence;
                     RouteOrchestrator.SetClockRate(1000.0);
                     RouteOrchestrator.Tick(loadUT, env);
@@ -246,16 +246,98 @@ namespace Parsek.Tests
                     for (int i = 0; i < 20; i++)
                         RouteOrchestrator.Tick(endUT, env);
                     RouteOrchestrator.SetClockRate(1.0);
+                    if (expected == null)
+                    {
+                        // Today's clock with the ships of every window, which count from the load or the hand-over.
+                        GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, endUT).Value;
+                        if (untilUT > loadUT)
+                            underWay++;
+                        if (unit.Ships != null)
+                            several++;
+                        List<double> due = DockInstants(route, old, loadUT, untilUT);
+                        due.AddRange(DockInstants(route, unit, untilUT, endUT));
+                        expected = Show(due);
+                        Assert.True(due.Count >= stopsAt.Length, expected);
+                    }
                     string got = Show(Delivered());
                     if (got != expected)
                         bad.Add(way + " load=launch+" + at.ToString("F0", IC) + "\n  got      " + got + "\n  expected " + expected);
-                    if (!double.IsNaN(route.TrueWindowsFromUT) && way != "reloads" || !route.HasBackingClock)
+                    if (!double.IsNaN(route.TrueWindowsFromUT) && way != "reloads" || !(route.HasBackingClock || route.CountsTodaysLaunches))
                         bad.Add(way + " load=launch+" + at.ToString("F0", IC) + " is not settled on today's clock");
                 }
             }
-            output.WriteLine(fixture + " under way at the load: " + underWay.ToString(IC));
-            Assert.Equal(fixture != "eve-orbit-recorded", underWay > 0);
+            output.WriteLine(fixture + " under way at the load: " + underWay.ToString(IC) + ", with several ships: " + several.ToString(IC));
+            // Half 1 holds a load with a ship on its way for every route; half 0 not for each.
+            Assert.True(underWay > 0 || half == 0);
             Assert.True(bad.Count == 0, string.Join("\n", bad.Take(12)));
+        }
+
+        public static IEnumerable<object[]> TodaysRoutes() => new[]
+        {
+            "duna-direct-recorded", "eve-orbit-recorded", "moho-orbit-recorded", "dres-orbit-recorded",
+            "eeloo-orbit-recorded", "jool-orbit-recorded", "jool-laythe-recorded",
+        }.Select(f => new object[] { f });
+
+        private Route Started(string fixture, double at, out double startUT)
+        {
+            Route route = EarlierRoute(fixture, at);
+            RouteStore.AddRoute(route);
+            startUT = Earlier(route).SpanEndUT + 1000.0;
+            RouteOrchestrator.RestartLoopObservation(route, startUT);
+            RouteOrchestrator.Tick(startUT + 1.0, env);
+            return route;
+        }
+
+        // catches: a route that only ever ran on today's clock taken for a 1.0.5 one at every load, where both
+        // count the same even step: the ship jumped by weeks or went back to the pad, and a run was paid twice.
+        [Theory]
+        [MemberData(nameof(TodaysRoutes))]
+        public void ARouteOfToday_KeepsItsClock_OverLoadsInTheMiddleOfARun(string fixture)
+        {
+            Route route = Started(fixture, 0.5, out double startUT);
+            GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, startUT + 1.0).Value;
+            Assert.True(unit.FliesOwnPaths); // aimed for each launch: a window's own path, or past a moon
+            double launchUT = GhostPlaybackLogic.NextLoopLaunchUT(unit, startUT), run = unit.SpanEndUT - unit.SpanStartUT;
+            double untilUT = launchUT + Math.Max(2.3 * unit.CadenceSeconds, run + 1.3 * unit.CadenceSeconds); // past the last load
+            List<double> docks = DockInstants(route, unit, startUT, untilUT);
+            foreach (double part in new[] { 0.02, 0.4, 0.95 })
+            {
+                double loadUT = launchUT + part * run;
+                RouteOrchestrator.Tick(loadUT, env);
+                TickAll(loadUT);
+                route = Reload(loadUT);
+                GhostPlaybackLogic.LoopUnit after = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
+                Assert.Null(after.EarlierRun);
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, loadUT, out double was, out long wasCycle));
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(after, loadUT, out double now, out long nowCycle));
+                Assert.Equal(wasCycle, nowCycle);
+                Assert.Equal(was, now, 1);
+            }
+            for (double t = launchUT + run; t < untilUT; t += 0.05 * unit.CadenceSeconds)
+                RouteOrchestrator.Tick(t, env);
+            TickAll(untilUT);
+            Assert.Equal(Show(docks), Show(Delivered()));
+        }
+
+        // catches: "arrives X later" of the Logistics window without what the window's own path takes longer
+        // or shorter: 41 days on the way to Duna.
+        [Theory]
+        [MemberData(nameof(TodaysRoutes))]
+        public void TheStatedArrival_IsTheRunsOwn(string fixture)
+        {
+            Route route = Started(fixture, 1.0, out double startUT);
+            route.RunLengthSeconds = double.NaN;
+            GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, startUT + 1.0).Value;
+            double cut = GhostPlaybackLogic.TotalCutLength(unit.LoiterCuts);
+            // Launches found by a search are known once somebody asked for them.
+            for (double at = startUT, k = 0; k < 5; k++)
+                at = unit.Launches.NextLaunchUT(at);
+            for (long k = 0; k < 4; k++)
+            {
+                double launchUT = unit.Launches.LaunchUT(k);
+                Assert.Equal(unit.Launches.EndUT(k) - launchUT + cut,
+                    RouteOrchestrator.NextRunTransitSeconds(route, launchUT - 1000.0), 0);
+            }
         }
 
         // The single-stop delivery with the pause an armed Send once ends in, which the row emitter leaves out.
@@ -277,10 +359,11 @@ namespace Parsek.Tests
 
         // The Duna route a player's own save holds (status Active, Send once armed). The released 1.0.5 ran it on
         // this clock; its spacing and first window are written out here from that build.
-        private static Route SavedDunaRoute()
+        private Route SavedDunaRoute()
         {
             LoadFixture("interbody-route-recorded");
             ConfigNode save = ConfigNode.Load(Path.Combine(FixtureCorpus.HarnessSavesRoot(), "interbody-route-recorded", "persistent.sfs"));
+            Assert.True(stock.AddStationsFromSave(save) > 0); // the route holds without its station
             RouteStore.LoadRoutesFrom((save.GetNode("GAME") ?? save).GetNodes("SCENARIO").Single(n => n.GetValue("name") == "ParsekScenario"));
             return RouteStore.CommittedRoutes.Single(r => r.Id == "71a983a16dc04d78bc2a2b90f1d184b0");
         }
@@ -483,7 +566,7 @@ namespace Parsek.Tests
                     TickAll(laterUT);
                     if (fewer)
                         Assert.True(RouteCadence.ApplyMultiplier(route, 2, laterUT));
-                    RouteEventLog.ResetForTesting();
+                    RouteEventLog.RemoveWhere(e => e.UT > loadUT, "rewind");
                     RouteRewindClassifier.ResetCycleStateForRewind(route, loadUT);
                     RouteLoadReconcile.RestoreLoopPositionFromSave(new[] { route }, new[] { saved }, loadUT, loadUT, out _, out _);
                     for (int i = 0; i <= 20; i++)

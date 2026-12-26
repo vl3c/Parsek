@@ -125,6 +125,11 @@ namespace Parsek
         /// the ship cannot take up an error on its way there. Read by the station ladder.</summary>
         public bool StationHasNoLead;
 
+        /// <summary>The run under way was launched by the clock of 1.0.5
+        /// (<c>LaunchSettings.FollowsEarlierRules</c>), where a station round a moon of the target closed the
+        /// whole arrival: it stays closed until that run is over.</summary>
+        public bool MoonStationClosesArrival;
+
         /// <summary>The station's part in a supply route's station ladder (lock plan gap 1):
         /// <see cref="StationRole.None"/> everywhere else, which every non-ladder rule ignores.</summary>
         public StationRole Role;
@@ -244,6 +249,26 @@ namespace Parsek
         /// <summary>Route focus only: anchors that did not resolve and were skipped
         /// (<see cref="MissionPeriodicity.RendezvousFocusTally.Unresolved"/>).</summary>
         public int RendezvousFocusUnresolvedAnchors;
+
+        /// <summary>Vessels met on the ground, which ask for no constraint
+        /// (<see cref="MissionPeriodicity.LeaveOutBases"/>).</summary>
+        public int BasesLeftOut;
+
+        /// <summary>The meetings with those vessels (<see cref="MissionPeriodicity.AnchorKey"/>); null for none.</summary>
+        public List<string> BaseMeetings;
+
+        /// <summary>The same constraints for a run launched by the clock of 1.0.5
+        /// (<see cref="PhaseConstraint.MoonStationClosesArrival"/>).</summary>
+        internal ConstraintExtraction ForAnEarlierRun()
+        {
+            ConstraintExtraction earlier = this;
+            earlier.Constraints = Constraints?.ConvertAll(c =>
+            {
+                c.MoonStationClosesArrival = c.Kind == ConstraintKind.VesselOrbital;
+                return c;
+            });
+            return earlier;
+        }
     }
 
     /// <summary>
@@ -358,7 +383,7 @@ namespace Parsek
             out double periodSeconds, out string orbitBodyName);
     }
 
-    internal static class MissionPeriodicity
+    internal static partial class MissionPeriodicity
     {
         // Set true in tests to silence the per-extraction / per-solve Verbose summaries.
         internal static bool SuppressLogging;
@@ -490,7 +515,8 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
-            StationLockFocus rendezvousFocus = default(StationLockFocus))
+            StationLockFocus rendezvousFocus = default(StationLockFocus),
+            bool leavesOutBases = true)
         {
             var result = new ConstraintExtraction
             {
@@ -794,6 +820,10 @@ namespace Parsek
                 focus = StationLockFocus.None;
             }
             result.RendezvousFocusApplied = focus.IsSet;
+            if (leavesOutBases)
+                result.BasesLeftOut = LeaveOutBases(
+                    vesselAnchors, memberWindows, selfPid, selfGuid, committed, bodyInfo, missionTag,
+                    out result.BaseMeetings);
             if (vesselAnchors.Count > 0)
             {
                 VesselOrbitalClassification cls = ClassifyVesselOrbitalConstraint(
@@ -1683,7 +1713,8 @@ namespace Parsek
             StationLadderStay ladderStay = default,
             StationLadderCoast ladderCoastBack = null,
             MissionRelaunchSchedule.StayCuts stayCuts = null,
-            CirclingDeparture ladderCircling = null, CirclingDeparture ladderCirclingBack = null)
+            CirclingDeparture ladderCircling = null, CirclingDeparture ladderCirclingBack = null,
+            IReadOnlyList<StationLegOn> ladderFurther = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1699,7 +1730,7 @@ namespace Parsek
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
                     committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay,
-                    ladderCoastBack, ladderCircling, ladderCirclingBack);
+                    ladderCoastBack, ladderCircling, ladderCirclingBack, ladderFurther);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -2721,6 +2752,12 @@ namespace Parsek
             public string OwnerRecordingId;
         }
 
+        /// <summary>The entry a Relative section of a member belongs to. Pure.</summary>
+        internal static string AnchorKey(Recording owner, in TrackSection sec)
+            => "o:" + owner.RecordingId + "|" + (sec.anchorVesselId != 0
+                ? "pid:" + sec.anchorVesselId.ToString(CultureInfo.InvariantCulture)
+                : "rec:" + sec.anchorRecordingId);
+
         /// <summary>
         /// Collects the vessel anchors of a member's Relative-frame TrackSections that overlap
         /// the included window (rendezvous / dock). A non-loop Relative section carries an
@@ -2759,9 +2796,7 @@ namespace Parsek
                     continue;
                 // Keyed per (owner member, recorded anchor identity): the classifier reattributes
                 // self-anchored entries to their OWNER, so entries must not merge across owners.
-                string key = "o:" + rec.RecordingId + "|" + (sec.anchorVesselId != 0
-                    ? "pid:" + sec.anchorVesselId.ToString(CultureInfo.InvariantCulture)
-                    : "rec:" + sec.anchorRecordingId);
+                string key = AnchorKey(rec, sec);
                 if (anchors.TryGetValue(key, out VesselAnchorInfo existing))
                 {
                     bool earlier = segStart < existing.EarliestUT;
@@ -3037,8 +3072,7 @@ namespace Parsek
             // Orbital constraint (never transited, or transited with degenerate orbit data, e.g.
             // a Sun-orbiting depot - OrbitPeriod(Sun) is degenerate) has no alignment basis:
             // fail closed.
-            if (orbitBodyName != launchBody
-                && !HasOrbitalConstraintForBody(bodyConstraints, orbitBodyName))
+            if (!FliesRoundBody(bodyConstraints, launchBody, orbitBodyName, bodyInfo))
             {
                 rejectReason =
                     $"rendezvous anchor pid={pid.ToString(CultureInfo.InvariantCulture)} orbits " +
@@ -3156,6 +3190,18 @@ namespace Parsek
             }
 
             return AnchorCandidateOutcome.Resolved;
+        }
+
+        /// <summary>Whether the mission flies round the body: the one it launches from, one it enters, or the planet
+        /// of a moon it left (the moon's own constraint stands for that planet, which gets none). Pure.</summary>
+        internal static bool FliesRoundBody(
+            IReadOnlyList<PhaseConstraint> constraints, string launchBody, string bodyName, IBodyInfo bodyInfo)
+        {
+            if (string.IsNullOrEmpty(bodyName))
+                return false;
+            return bodyName == launchBody || HasOrbitalConstraintForBody(constraints, bodyName)
+                || (bodyInfo != null && HasOrbitalConstraintForBody(constraints, launchBody)
+                    && bodyInfo.ReferenceBodyName(launchBody) == bodyName && bodyInfo.OrbitPeriod(bodyName) > 0.0);
         }
 
         /// <summary>True when the constraint list carries an Orbital constraint for
@@ -3393,6 +3439,8 @@ namespace Parsek
         public double EffectiveSpanSeconds;    // span - totalCut + inserts (per-launch spacing)
         /// <summary>How this launch draws the mission; null when as the unit does every launch.</summary>
         public ILaunchPath Path;
+        /// <summary>When the last ship of the flight has arrived, where ships part from it; 0 elsewhere.</summary>
+        public double FlightEndUT;
     }
 
     /// <summary>Where a locked station sits in a schedule's constraint groups.</summary>
@@ -3447,6 +3495,9 @@ namespace Parsek
 
         /// <summary>Station ladder only: the launch's circling, null for none.</summary>
         public LadderCircling Circling;
+
+        /// <summary>Loops between stations only: <see cref="LadderLaunch.UndockWaits"/>.</summary>
+        public double[] UndockWaits;
     }
 
     /// <summary>
@@ -4266,10 +4317,17 @@ namespace Parsek
         /// wait. The body-fixed shift is computed only
         /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
+            => LaunchRetimesCoastToStation(cycleIndex)
+                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
+                    && (l.Later != null || l.UndockWaits != null));
+
+        /// <summary>The same for what lies before the dock the launches are timed to: later waits, and a changed stay
+        /// at that station, leave the way to it as it was.</summary>
+        internal bool LaunchRetimesCoastToStation(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Circling != null || l.Later != null));
+                    && (l.Laps != 0 || l.Circling != null || l.LandingSeconds > 0.0));
         }
 
         /// <summary>

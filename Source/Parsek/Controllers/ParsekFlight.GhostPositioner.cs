@@ -392,7 +392,7 @@ namespace Parsek
                 ? watchMode.WatchProtectionRecordingIndex
                 : protectedIndex;
             bool isWatchProtectedRecording = GhostPlaybackLogic.IsWatchProtectedRecording(
-                RecordingStore.CommittedRecordings, RecordingStore.CommittedTrees, watchProtectionIndex, recIdx);
+                PlaybackRows.All, RecordingStore.CommittedTrees, watchProtectionIndex, recIdx);
             return (isWatchedGhost, watchProtectionIndex, isWatchProtectedRecording);
         }
 

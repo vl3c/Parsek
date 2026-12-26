@@ -5,7 +5,7 @@ id = "STR-4-transponders-and-negotiations-across-rewind"
 # (todo CROSS-SYSTEM-COVERAGE-GAPS-2026-10-16, "strategies across any timeline operation":
 # "Still open: ... Aggressive Negotiations and Recovery Transponder"). AUTHORED 2026-11-06
 # (branch `str4`); LIVE-PROVEN 2026-11-07 (`2026-11-07_0408`). SPEC CHANGED 2026-12-06 (owner ruling 2026-12-06, todo
-# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED), RE-FLIGHT OWED: the post-rewind upgrade click
+# FACILITY-UPGRADE-EARLIER-THAN-COMMITTED), RE-FLOWN GREEN `2026-12-26_0616`: the post-rewind upgrade click
 # (expected REJECTED), its dismiss and its three refusal tokens are removed, because an ordinary
 # committed upgrade no longer refuses an earlier one; the `str4-refused` marker stays as the
 # anchor the crossing tokens read.

@@ -158,7 +158,8 @@ namespace Parsek
             // Stock's scalar on the ghost's own density, speed and Mach (G.7 "Y1 design"); the
             // density is stock's, from the pressure and the full temperature read above.
             float rawIntensity = GhostVisualBuilder.ComputeReentryIntensity(
-                speed, (float)density, machNumber, GhostAeroFxRenderer.Constants, out float aeroState);
+                speed, (float)density, machNumber, GhostAeroFxRenderer.Constants, out float aeroState,
+                out float rawScalar);
             info.aeroState = aeroState;
             info.lastInputs = new AeroFxInputs
             {
@@ -170,6 +171,8 @@ namespace Parsek
                 TemperatureOffset = temperatureOffset,
                 Mach = machNumber,
                 RawFx = rawIntensity,
+                RawScalar = rawScalar,
+                Body = bodyName,
             };
 
             float smoothedIntensity = Mathf.Lerp(info.lastIntensity, rawIntensity,
@@ -267,6 +270,8 @@ namespace Parsek
             string vesselName, GhostPlaybackState state = null)
         {
             info.aeroState = 0f;
+            info.lastInputs.RawScalar = 0f;
+            info.fireflyStrength = 0f;
             DriveReentryLayers(info, 0f, Vector3.zero, recIdx, bodyName, altitude, 0f, vesselName, state);
             info.lastIntensity = 0f;
         }

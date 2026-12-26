@@ -107,7 +107,8 @@ namespace Parsek.Tests
                 }),
                 ("bool TryResolveOrbitWorldPosition(", 1, new[]
                 {
-                    "worldPos = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT) .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
+                    "GhostPlaybackLogic.TailPlanetTurn turn = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT);",
+                    "worldPos = turn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
                 }),
                 // The continuity offset measures against the conic turned the way it is drawn.
                 ("private bool TryResolvePredictedOrbitTailContinuityOffset(", 1, new[]
@@ -132,10 +133,10 @@ namespace Parsek.Tests
             Assert.Equal(1, traced);
             Assert.Equal(listed + traced, Count(p, ".getPositionAtUT("));
             Assert.Equal(0, Count(p, ".getTruePositionAtUT("));
-            // The live station reads (StationApproach, and the start-station lead in
-            // RelativeAnchor.ApplyStartStationLead, two evaluations) are a live vessel's own
-            // orbit, not a ghost's.
-            Assert.Equal(3, Count(p, ".getRelativePositionAtUT("));
+            // The live station reads (StationApproach, its pose and the axes of its orbit, and the
+            // start-station lead in RelativeAnchor.ApplyStartStationLead, two evaluations) are a
+            // live vessel's own orbit, not a ghost's.
+            Assert.Equal(4, Count(p, ".getRelativePositionAtUT("));
         }
 
         /// <summary>Review C1, after the framed checkpoint moved onto its conic (PR 3337): the
@@ -165,6 +166,21 @@ namespace Parsek.Tests
             Assert.Contains("GhostPlaybackLogic.TailPlanetTurn segTurn = lastOrbitPlacementTurn;", p);
             Assert.Contains("segTurn.ApplyVector(GhostSurfaceVelocity.FromOrbitVelocity( zupVelocity, "
                 + "segBody.getRFrmVel(segTurn.Unapply(segBody.position, ghostWorldPos))))", p);
+        }
+
+        /// <summary>The attitude measure (dRotDeg) turns its expectation with the orbit by the rule the draw
+        /// uses. Without it AP-1 read 95.5 deg on a loop launched when Kerbin had turned by that much.</summary>
+        [Fact]
+        public void AttitudeTrace_TurnsWithTheOrbitAsTheDrawDoes()
+        {
+            string p = Positioner();
+            string trace = Body(p, "private static bool TryResolveOrbitAttitudeForTrace(");
+            Assert.Contains("if (framedCheckpoint || turnBack.ConicTurn(segment) != null) GhostPlaybackLogic.TryResolveTailPlanetTurn( "
+                + "body, ResolveCheckpointOrbitTurnSeconds(turnBack, segment.bodyName), out turn);", trace);
+            Assert.Contains("expected = turn.ApplyRotation(ghostRot);", trace);
+            Assert.Contains("activeLoopTurnBack.ConicTurn(segment) != null) planetTurnSeconds = "
+                + "ResolveCheckpointOrbitTurnSeconds(activeLoopTurnBack, segment.bodyName).Seconds;",
+                Body(p, "void PositionGhostFromOrbit("));
         }
 
         /// <summary>Review C2: the distance / zone query passes the ghost state to every orbit
@@ -202,7 +218,7 @@ namespace Parsek.Tests
             int scope = debris.IndexOf("SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);", StringComparison.Ordinal);
             Assert.True(resolve >= 0 && scope > resolve, "the rider body is resolved, then the scope opens");
             int render = debris.IndexOf("RenderInRangeGhost(", scope, StringComparison.Ordinal);
-            int clear = debris.IndexOf("finally { landingRiderScopeBody = null; }", scope, StringComparison.Ordinal);
+            int clear = debris.IndexOf("finally { landingRiderScopeBody = null; ClearDrawnShiftScope(); }", scope, StringComparison.Ordinal);
             Assert.True(render > scope && clear > render, "the scope wraps the render and is cleared in a finally");
             Assert.Equal(1, Count(debris, "SetLandingRiderScope("));
 

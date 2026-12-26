@@ -306,7 +306,7 @@ namespace Parsek
             foreach (MissionProfileLine l in drawn) AddFact(profile, CrewFact(ctx, l, drawn));
             AddFact(profile, CareerFact(ctx.Request.Career));
             AddFact(profile, CraftFact(drawn));
-            AddFact(profile, VesselsFact(drawn));
+            AddFact(profile, VesselsFact(drawn.FindAll(l => !ctx.EmittedLines.Contains(l.LineId ?? ""))));
             AddFact(profile, DebrisFact(ctx.Request.Tree, drawn));
             profile.Rows.Add(new MissionProfileRow
             {

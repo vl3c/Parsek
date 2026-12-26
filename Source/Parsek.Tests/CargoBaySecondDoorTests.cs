@@ -94,6 +94,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AnAnimationBesideAControlSurface_IsNeitherRecordedNorOnTheGhost()
+        {
+            // SXT's folding wing: the part's deploy events are its flap's.
+            Part wing = MakeVessel("wing", Door("Fold"), Module<ModuleControlSurface>("ModuleControlSurface")).parts[0];
+            Assert.True(FlightRecorder.SkipsStandaloneAnimateGeneric(wing, out _));
+            Assert.False(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(wing, out _));
+            Part door = MakeVessel("door", Door("Fold")).parts[0];
+            Assert.True(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(door, out string clip));
+            Assert.Equal("Fold", clip);
+        }
+
+        [Fact]
         public void APartWithNoBay_IsPolledWhole()
         {
             Part p = MakeVessel("doors", Door("Left"), Door("Right")).parts[0];

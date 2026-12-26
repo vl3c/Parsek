@@ -74,15 +74,14 @@ namespace Parsek.Reaim
             one.MidDeg = 0.0;
             one.FoldUT = double.NaN;
             one.DepartDeg = LatitudeGap(v1Drawn - i.LaunchVelocity, i.ExitVel);
-            one.ArriveDeg = LatitudeGap(v2Drawn - i.TargetVel, i.EntryVel);
+            one.ArriveDeg = LatitudeGap(v2Drawn - i.TargetVel, EntryVelAt(i, one.PsiDeg));
 
             one.PlaneReason = KeepOneArcReason(i.Fold, one);
             if (one.PlaneReason != null)
                 return one;
             if (!TryFold(i, one, out ShellResult folded, out string refusal))
             {
-                one.PlaneReason = refusal;
-                return one;
+                return KeptAsOneArc(one, refusal);
             }
             if (one.Turned && !(LargestCorner(folded) < LargestCorner(one)))
             {
@@ -129,6 +128,29 @@ namespace Parsek.Reaim
             return LargestCorner(one) <= KeepOneArcDeg ? PlaneCornersSmall : null;
         }
 
+        /// <summary>Test-only: such an arc jumps where it arrives, as an arc that cannot be turned for another reason
+        /// does.</summary>
+        internal static bool LeavesSteepArcsForTesting;
+
+        /// <summary>True when no arc is less steep than the one refused as too steep: the best fold bends by next to
+        /// nothing. Laid flat it would miss where the ship comes in, so it is turned after all. Pure.</summary>
+        internal static bool IsTheLeastSteep(string oneArcReason, string foldRefusal)
+            => oneArcReason == ReasonTiltRepin && foldRefusal == ReaimSegmentAssembler.FoldTooSmall && !LeavesSteepArcsForTesting;
+
+        /// <summary>The one-arc answer of a window whose fold is refused, turned where there is none less steep
+        /// (<see cref="IsTheLeastSteep"/>). The tilt is the last thing one arc is asked (<see cref="SolveOneArc"/>), so
+        /// everything else fits. Pure.</summary>
+        internal static ShellResult KeptAsOneArc(ShellResult one, string refusal)
+        {
+            one.PlaneReason = refusal;
+            if (IsTheLeastSteep(one.Reason, refusal))
+            {
+                one.Turned = true;
+                one.Reason = one.Detail = null;
+            }
+            return one;
+        }
+
         // NaN (no recorded state to compare with) is left out of the largest corner.
         internal static double LargestCorner(in ShellResult r)
         {
@@ -142,6 +164,12 @@ namespace Parsek.Reaim
             if (departDeg > worst) worst = departDeg;
             return worst;
         }
+
+        // The recorded arrival's velocity after its turn, for its latitude alone: a turn about the pole keeps that, so
+        // it is left out there.
+        private static Vector3d EntryVelAt(in ShellInputs i, double psiDeg)
+            => i.ArrivalAxis == Vector3d.zero || double.IsNaN(psiDeg)
+                ? i.EntryVel : RotateAbout(i.ArrivalAxis, i.EntryVel, psiDeg);
 
         internal static double LatitudeGap(Vector3d vinf, Vector3d recorded)
         {
@@ -157,11 +185,15 @@ namespace Parsek.Reaim
         internal static bool TryFold(in ShellInputs i, in ShellResult one, out ShellResult f, out string refusal)
         {
             f = one;
+            double latestFold = i.LatestFoldSeconds ?? double.PositiveInfinity;
             Vector3d sweepNormal = Vector3d.Cross(i.R1, i.LaunchVelocity) * (i.Prograde ? 1.0 : -1.0);
-            if (!TryBearing(i.EntryVel, out double entryVelBearing, out double entryLatitude)
+            // About a tilted axis the way in stands higher or lower with each turn.
+            double entryLatitude = 0.0;
+            if (!TryBearing(i.ArrivalAxis, i.EntryVel, out double entryVelBearing, out _)
+                || !TryBearing(EntryVelAt(i, i.FixedPsiDeg ?? one.PsiDeg), out _, out entryLatitude)
                 || !BrokenPlaneTransfer.TryChooseHinge(i.Solver, i.Mu, i.R1, i.TargetPos, i.TofSeconds,
-                    sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge)
-                || !TryBearing(hinge.Legs.V2 - i.TargetVel, out double centreBearing, out double centreLat))
+                    sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge, latestFold, i.MayLeave)
+                || !TryBearing(i.ArrivalAxis, hinge.Legs.V2 - i.TargetVel, out double centreBearing, out double centreLat))
             {
                 refusal = PlaneNoFold;
                 return false;
@@ -193,13 +225,13 @@ namespace Parsek.Reaim
             for (int pass = 0; pass < ShellPasses; pass++)
             {
                 psiBuilt = psi;
-                r2 = i.ToCentre ? i.TargetPos : i.TargetPos + RotateAboutPole(i.EntryPos, psiBuilt);
+                r2 = i.ToCentre ? i.TargetPos : i.TargetPos + RotateAbout(i.ArrivalAxis, i.EntryPos, psiBuilt);
                 psiDBuilt = psiD;
                 if (i.TurnDeparture)
                     r1 = i.R1 + RotateAboutPole(i.ExitPos, psiDBuilt);
                 if (!BrokenPlaneTransfer.TrySolve(i.Solver, i.Mu, r1, r2, i.TofSeconds, sweepNormal,
-                        hinge.HingeDir, out legs)
-                    || !TryBearing(legs.V2 - i.TargetVel, out double b, out _))
+                        hinge.HingeDir, out legs, i.MayLeave)
+                    || !TryBearing(i.ArrivalAxis, legs.V2 - i.TargetVel, out double b, out _))
                 {
                     refusal = FoldGateReason(ReasonSolver);
                     return false;
@@ -215,6 +247,11 @@ namespace Parsek.Reaim
                 }
                 psiD = i.ExitFixed ? 0.0 : Wrap180(d - exitBearing);
             }
+            if (!(legs.HingeSeconds < latestFold))
+            {
+                refusal = ReaimSegmentAssembler.FoldOutsideLeg;
+                return false;
+            }
             if (legs.BendDeg < MinFoldBendDeg)
             {
                 refusal = ReaimSegmentAssembler.FoldTooSmall;
@@ -223,8 +260,8 @@ namespace Parsek.Reaim
             double foldUT = i.DepartureUT + legs.HingeSeconds;
             if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, legs.V1.xzy, i.Mu, i.DepartureUT, out var first)
                 || !BallisticExtrapolator.TwoBodyOrbit.TryCreate(legs.HingePos.xzy, legs.HingeVelOut.xzy, i.Mu, foldUT, out var second)
-                || ReaimTransferSynthesizer.IsRetrogradeTransfer(first.Inclination * 180.0 / Math.PI) != !i.Prograde
-                || ReaimTransferSynthesizer.IsRetrogradeTransfer(second.Inclination * 180.0 / Math.PI) != !i.Prograde)
+                || ReaimTransferSynthesizer.GoesAgainst(sweepNormal, r1, legs.V1)
+                || ReaimTransferSynthesizer.GoesAgainst(sweepNormal, legs.HingePos, legs.HingeVelOut))
             {
                 refusal = FoldGateReason(ReasonSolver);
                 return false;
@@ -279,7 +316,7 @@ namespace Parsek.Reaim
             f.HingeVelOut = legs.HingeVelOut;
             f.MidDeg = legs.BendDeg;
             f.DepartDeg = LatitudeGap(legs.V1 - i.LaunchVelocity, i.ExitVel);
-            f.ArriveDeg = LatitudeGap(legs.V2 - i.TargetVel, i.EntryVel);
+            f.ArriveDeg = LatitudeGap(legs.V2 - i.TargetVel, EntryVelAt(i, psiBuilt));
             refusal = null;
             return true;
         }
@@ -303,7 +340,7 @@ namespace Parsek.Reaim
             Vector3d vinf = v2 - i.TargetVel;
             double vinfMag = vinf.magnitude;
             return vinfMag > 0.0
-                ? Vector3d.Dot(RotateAboutPole(i.EntryPos, psiDeg) / i.EntryPos.magnitude, vinf / vinfMag)
+                ? Vector3d.Dot(RotateAbout(i.ArrivalAxis, i.EntryPos, psiDeg) / i.EntryPos.magnitude, vinf / vinfMag)
                 : double.NaN;
         }
 

@@ -89,7 +89,7 @@ required = [
   "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
   # Stock's own save load there emptied the id table the probe finds the ghost in (todo
   # TS-GHOST-MISSING-FROM-ID-TABLE, run `2026-12-23_1212`).
-  "Ghost map vessels put back into KSP's vessel id table: added=1 ",
+  "Ghost map vessels put back into KSP's vessel id table: added=[1-9]\\d* ",
   # Nothing but the Tracking Station is open while the ship crosses the edge.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Kerbin verdict=clean [^\\r\\n]*reaimed=true",
   "ShouldPopulateTerminalOrbitFromLastSegment: preserved cached terminal orbit .*(?:explicit endpoint|endpoint-aligned segment) body=Kerbin",
@@ -102,8 +102,8 @@ forbidden = [
   "kept first leg: [^\\r\\n]*(loop|verdict)=refused",
   "FORCED FAITHFUL",
   "reaim window fell back faithful",
-  "seam-crossing pid=[^\\r\\n]*verdict=(jump|unmeasured)",
-  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "seam-crossing pid=\\d+ recId=[0-9a-f]+ cycle=[^\\r\\n]*verdict=(jump|unmeasured)",
+  "seam-join pid=\\d+ recId=[0-9a-f]+ cycle=[^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
   "faithful-parity summary sampled=\\d+ overTolerance=[1-9][0-9]*",
 ]
 

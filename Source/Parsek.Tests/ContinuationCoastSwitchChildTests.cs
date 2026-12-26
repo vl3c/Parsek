@@ -347,7 +347,7 @@ namespace Parsek.Tests
             RecordingStore.AddRecordingWithTreeForTesting(later);
         }
 
-        private static Recording Ended(string id, double start, double end, string guid)
+        internal static Recording Ended(string id, double start, double end, string guid)
         {
             return new Recording
             {
@@ -379,12 +379,12 @@ namespace Parsek.Tests
             };
         }
 
-        private static GhostPlaybackEngine MakeEngine()
+        internal static GhostPlaybackEngine MakeEngine()
         {
             return new GhostPlaybackEngine(null) { DestroyGhostResourcesOverrideForTesting = s => { } };
         }
 
-        private static ParsekPlaybackPolicy MakePolicy(GhostPlaybackEngine engine, Func<double> ut,
+        internal static ParsekPlaybackPolicy MakePolicy(GhostPlaybackEngine engine, Func<double> ut,
             Func<float> now, Func<int> watched, List<string> calls, Func<bool> laterDrawn,
             Func<int, Recording, int> findNext = null)
         {

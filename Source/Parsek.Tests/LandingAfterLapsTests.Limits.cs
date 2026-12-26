@@ -70,7 +70,7 @@ namespace Parsek.Tests
             var committed = new List<Recording> { Ship(90.0) };
             committed[0].OrbitSegments[1] = Orbit(UndockUT + 50.0, LastEnd, 800000.0, 90.0);
             Assert.Null(Keep(committed, Run(), Extraction()));
-            Assert.Contains(logLines, l => l.Contains("no changed number of laps brings its place back within 24 hours")
+            Assert.Contains(logLines, l => l.Contains("no changed number of laps brings its place back within 4 turns of the body")
                 && l.Contains("every launch flies its recorded laps"));
         }
 
@@ -307,6 +307,31 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a mother ship whose recorded pieces differ by a few metres (8 m round Duna) forbidding every wait on
+        // a slow body, because they were compared over the longest wait looked for and not the longest one needed; and
+        // a wait from a tilted orbit longer than the mother ship goes on beside it.
+        [Theory]
+        [InlineData(0.0, 8.0, 1.0)]
+        [InlineData(60.0, 1.0, 1.0)]
+        [InlineData(60.0, 8.0, 0.5)]
+        public void OnASlowBody_AMotherShipOnAlmostOneOrbit_LeavesTheWait(double tilt, double metres, double ofTheWait)
+        {
+            const double slowDay = 1210000.0;
+            Recording left = Left("left", false, Orbit(UndockUT, LastEnd + 200.0, 705000.0),
+                Orbit(LastEnd + 200.0, End, 705000.0 + metres));
+            var committed = new List<Recording> { Ship(tilt), left };
+            ConstraintExtraction x = Extraction();
+            LandingWait alone = Keep(new List<Recording> { Ship(tilt) }, Run(), x, day: slowDay)?.Landing?.Wait;
+            LandingWait beside = Keep(committed, Run(), x, day: slowDay)?.Landing?.Wait;
+            Assert.NotNull(alone);
+            Assert.NotNull(beside);
+            double needed = alone.LongestNeeded();
+            output.WriteLine(FormattableString.Invariant(
+                $"needed {needed:F0} s of {alone.LongestSeconds:F0}, beside {beside.LongestSeconds:F0} s"));
+            Assert.True(needed < 0.5 * alone.LongestSeconds);
+            Assert.InRange(beside.LongestSeconds / needed, ofTheWait == 1.0 ? 0.999 : 0.0, ofTheWait * 1.001);
+        }
+
         // catches: a base on the ground read as a ship the wait would leave behind, or drawn turned round the
         // planet by the laps and the wait while the ship comes down on its place.
         [Fact]
@@ -341,21 +366,24 @@ namespace Parsek.Tests
         [Fact]
         public void MapWindow_OfAShipThatPlaysOn_EndsLaterByTheWait()
         {
-            var inserts = new List<LoopInsert> { new LoopInsert { AtUT = 100.0, Seconds = 30.0, LapSeconds = 50.0, Holds = true } };
+            var timing = new LaunchTimingEntry
+            {
+                Inserts = new List<LoopInsert> { new LoopInsert { AtUT = 100.0, Seconds = 30.0, LapSeconds = 50.0, Holds = true } },
+            };
             foreach (double loopUT in new[] { 90.0, 100.0, 110.0 })
             {
                 double start = 80.0, end = 120.0;
-                Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(inserts, 100.0, 80.0, 120.0, loopUT, ref start, ref end));
+                Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(timing, 100.0, 80.0, 120.0, loopUT, ref start, ref end));
                 Assert.Equal(80.0, start);
                 Assert.Equal(150.0, end);
             }
             double s = 120.0, e = 160.0;
-            Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(inserts, 100.0, 120.0, 160.0, 130.0, ref s, ref e));
+            Assert.True(GhostPlaybackLogic.WidenBoundsByPlayOn(timing, 100.0, 120.0, 160.0, 130.0, ref s, ref e));
             Assert.Equal(150.0, s);
             Assert.Equal(190.0, e);
             s = 40.0;
             e = 90.0;
-            Assert.False(GhostPlaybackLogic.WidenBoundsByPlayOn(inserts, 100.0, 40.0, 90.0, 60.0, ref s, ref e));
+            Assert.False(GhostPlaybackLogic.WidenBoundsByPlayOn(timing, 100.0, 40.0, 90.0, 60.0, ref s, ref e));
             Assert.Equal(90.0, e);
         }
 

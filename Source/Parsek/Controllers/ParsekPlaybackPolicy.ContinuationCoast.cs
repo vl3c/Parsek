@@ -18,6 +18,8 @@ namespace Parsek
         public string RecordingId;
         public string VesselName;
         public string TakeoverRecordingId;
+        // The recording that id names when the coast began.
+        public Recording Takeover;
         public double EndUT;
         public double TakeoverUT;
         public double TakeoverEndUT;
@@ -27,6 +29,7 @@ namespace Parsek
         public long OrbitCacheKey;
         public GhostPlaybackState State;
         public float ReachedTakeoverRealTime = float.NaN;
+        public float TakeoverBuildRealTime = float.NaN;
         public bool PositionFailureLogged;
         public bool UnloadedVisualsLogged;
         public bool PastTakeoverEndLogged;
@@ -70,6 +73,10 @@ namespace Parsek
         /// <summary>Real seconds of the plain end hold a watched coast falls back to.</summary>
         internal const float ContinuationCoastFallbackHoldSeconds = 3f;
 
+        /// <summary>Real seconds a watched coast leaves the engine to draw the later recording's ghost
+        /// before it asks for the visuals itself, and between two such asks.</summary>
+        internal const float ContinuationCoastTakeoverBuildSeconds = 1f;
+
         // Below every int-derived orbit cache key (the ~base keys stop at -2^31) and far above
         // the checkpoint key space (long.MinValue plus recording-index strides of 1e12).
         private const long ContinuationCoastOrbitCacheKeyBase = -(1L << 32);
@@ -87,6 +94,7 @@ namespace Parsek
         internal Action<ContinuationCoast, bool> ApplyContinuationCoastVisibilityOverrideForTesting;
         internal Func<float> WarpRateOverrideForTesting;
         internal Func<int, bool> TakeoverCompletionFiredOverrideForTesting;
+        internal Func<int, bool> BuildWatchedTakeoverOverrideForTesting;
         internal Action<int, double> PlaceTakeoverPastItsEndOverrideForTesting;
         internal Action<float, double, float> StartEndWatchHoldOverrideForTesting;
 
@@ -94,12 +102,14 @@ namespace Parsek
         // version and watched identity (the engine asks once per ghost per frame at high warp).
         private int watchSuccessorCacheWatched = -1;
         private int watchSuccessorCacheVersion = int.MinValue;
+        private object watchSuccessorCacheShips;
         private string watchSuccessorCacheGuid;
         private int watchSuccessorCacheIndex = -1;
         // The walk past successors the clock has already passed (ResolveWatchSuccessorIndexAt):
         // its answer holds for currentUT in (walkFromUT, walkToUT].
         private int watchSuccessorWalkWatched = -1;
         private int watchSuccessorWalkVersion = int.MinValue;
+        private object watchSuccessorWalkShips;
         private string watchSuccessorWalkGuid;
         private double watchSuccessorWalkFromUT = double.NaN;
         private double watchSuccessorWalkToUT = double.NaN;
@@ -107,6 +117,7 @@ namespace Parsek
         // The control-split carrier for the warp hide, asked once per frame (every slot asks).
         private int controlSplitCarrierWatched = -1;
         private int controlSplitCarrierVersion = int.MinValue;
+        private object controlSplitCarrierShips;
         private double controlSplitCarrierUT = double.NaN;
         private int controlSplitCarrierIndex = -1;
 
@@ -121,12 +132,13 @@ namespace Parsek
         /// </summary>
         internal int ResolveWatchSuccessorIndex(int watchedIndex)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null)
                 return -1;
             int version = RecordingStore.StateVersion;
             string guid = CurrentWatchedIdentityGuid();
             if (watchedIndex == watchSuccessorCacheWatched && version == watchSuccessorCacheVersion
+                && ReferenceEquals(watchSuccessorCacheShips, PlaybackRows.ShipRowsKey)
                 && string.Equals(guid, watchSuccessorCacheGuid, StringComparison.Ordinal))
                 return watchSuccessorCacheIndex;
             var scenario = ParsekScenario.Instance;
@@ -135,6 +147,7 @@ namespace Parsek
                 object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes, guid);
             watchSuccessorCacheWatched = watchedIndex;
             watchSuccessorCacheVersion = version;
+            watchSuccessorCacheShips = PlaybackRows.ShipRowsKey;
             watchSuccessorCacheGuid = guid;
             watchSuccessorCacheIndex = successor;
             ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
@@ -155,7 +168,7 @@ namespace Parsek
         internal int ResolveWatchSuccessorIndexAt(int watchedIndex, double currentUT)
         {
             int first = ResolveWatchSuccessorIndex(watchedIndex);
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (first < 0 || first >= committed.Count || committed[first] == null || double.IsNaN(currentUT))
                 return first;
             if (!(committed[first].EndUT < currentUT))
@@ -163,6 +176,7 @@ namespace Parsek
             int version = RecordingStore.StateVersion;
             string guid = CurrentWatchedIdentityGuid();
             if (watchedIndex == watchSuccessorWalkWatched && version == watchSuccessorWalkVersion
+                && ReferenceEquals(watchSuccessorWalkShips, PlaybackRows.ShipRowsKey)
                 && string.Equals(guid, watchSuccessorWalkGuid, StringComparison.Ordinal)
                 && currentUT > watchSuccessorWalkFromUT && !(currentUT > watchSuccessorWalkToUT))
                 return watchSuccessorWalkIndex;
@@ -183,6 +197,7 @@ namespace Parsek
             }
             watchSuccessorWalkWatched = watchedIndex;
             watchSuccessorWalkVersion = version;
+            watchSuccessorWalkShips = PlaybackRows.ShipRowsKey;
             watchSuccessorWalkGuid = guid;
             watchSuccessorWalkFromUT = fromUT;
             watchSuccessorWalkToUT = committed[at].EndUT < currentUT ? double.PositiveInfinity : committed[at].EndUT;
@@ -199,7 +214,7 @@ namespace Parsek
         /// </summary>
         internal bool IsWatchSuccessorWarpExemptSlot(int index, int watchedIndex, double currentUT)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null)
                 return false;
             // A Profile jump's follow hands the watch to the row's side at each separation
@@ -224,12 +239,13 @@ namespace Parsek
         /// </summary>
         internal int ResolveControlSplitCarrierForWarp(int watchedIndex, double currentUT)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (watchedIndex < 0 || watchedIndex >= committed.Count || committed[watchedIndex] == null
                 || double.IsNaN(currentUT))
                 return -1;
             int version = RecordingStore.StateVersion;
             if (watchedIndex == controlSplitCarrierWatched && version == controlSplitCarrierVersion
+                && ReferenceEquals(controlSplitCarrierShips, PlaybackRows.ShipRowsKey)
                 && currentUT == controlSplitCarrierUT)
                 return controlSplitCarrierIndex;
             var scenario = ParsekScenario.Instance;
@@ -239,7 +255,8 @@ namespace Parsek
             // The watch's follow stands down for these (WatchModeController.ControlSplitStandDownReason),
             // so the carrier is not the watch's next ship and keeps the ordinary warp hide.
             Recording watchedRec = committed[watchedIndex];
-            if (carrier >= 0 && (GhostPlaybackEngine.ShouldLoopPlayback(watchedRec) || RewatchHooks.CallIsJumpFollowActive()
+            if (carrier >= 0 && (watchedRec.ShipRowOf != null
+                    || GhostPlaybackEngine.ShouldLoopPlayback(watchedRec) || RewatchHooks.CallIsJumpFollowActive()
                     || (engine != null && engine.TryResolveUnitMemberPlaybackUT(
                         watchedIndex, currentUT, watchedRec.StartUT, watchedRec.EndUT, out _))))
                 carrier = -1;
@@ -249,6 +266,7 @@ namespace Parsek
                     watchedIndex, committed[watchedIndex].RecordingId, carrier, currentUT));
             controlSplitCarrierWatched = watchedIndex;
             controlSplitCarrierVersion = version;
+            controlSplitCarrierShips = PlaybackRows.ShipRowsKey;
             controlSplitCarrierUT = currentUT;
             controlSplitCarrierIndex = carrier;
             return carrier;
@@ -272,7 +290,8 @@ namespace Parsek
         /// (<see cref="FarWatchGapDecisions.EndsWithVesselFlyingOn"/>) coasts too, and one that stores no orbit,
         /// or stores one older than its last burn (<see cref="IsStoredOrbitOlderThanItsEnd"/>), takes
         /// the conic of its last recorded frames
-        /// (<see cref="CoastBridgePlayback.TryBuildEndConic"/>).
+        /// (<see cref="CoastBridgePlayback.TryBuildEndConic"/>). An end whose stored orbit is dated after
+        /// it (a dropped prediction's) takes the orbit it was flown on (<see cref="RecordedEndOrbit"/>).
         /// </summary>
         internal static bool TryChooseContinuationCoastSegment(
             Recording rec, bool endsOnOrbitSegment,
@@ -289,6 +308,8 @@ namespace Parsek
                 source = "terminal-not-orbiting";
                 return false;
             }
+            if (RecordedEndOrbit.StoredOrbitIsPastEnd(rec))
+                return RecordedEndOrbit.TryBuild(rec, out segment, out encodeEndAttitude, out source, bodiesForEndConic);
             if (endsOnOrbitSegment && rec.OrbitSegments != null && rec.OrbitSegments.Count > 0)
             {
                 OrbitSegment last = rec.OrbitSegments[
@@ -372,7 +393,8 @@ namespace Parsek
         /// held ghost, the far-watch drone and the map vessel through a continuation gap all read
         /// it, so none of them follows the last orbit segment while CommNet and the spawn use a
         /// later orbit (a recording whose last segment precedes a burn flown in points). An
-        /// escape end keeps the coast's choice (todo FAR-WATCH-ESCAPE-END-COAST). The seed's
+        /// escape end keeps the coast's choice (todo FAR-WATCH-ESCAPE-END-COAST), and so does an end
+        /// whose stored orbit is dated after it (<see cref="RecordedEndOrbit"/>). The seed's
         /// attitude is encoded from the ghost at its first placement, as for the terminal orbit.
         /// </summary>
         internal static bool TryResolveContinuationEndOrbit(Recording rec, double ut,
@@ -405,7 +427,12 @@ namespace Parsek
             OrbitSegment seed;
             string seedSource;
             bool seeded = false;
-            if (VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec)
+            if (RecordedEndOrbit.StoredOrbitIsPastEnd(rec))
+            {
+                seed = default(OrbitSegment);
+                seedSource = "stored-orbit-after-end";
+            }
+            else if (VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec)
                 && !Recording.IsEscapeTrajectoryTerminal(rec))
             {
                 try
@@ -430,6 +457,8 @@ namespace Parsek
             switch (ChooseContinuationEndOrbitSource(seeded, chosen))
             {
                 case ContinuationEndOrbitSource.SpawnSeed:
+                    if (TryReplaceTailSeed(rec, seedSource, out segment, out encodeEndAttitude, out source))
+                        return true;
                     segment = seed;
                     encodeEndAttitude = true;
                     source = "spawn-seed:" + (seedSource ?? "(none)");
@@ -441,6 +470,21 @@ namespace Parsek
                         source = seedSource ?? "none";
                     return false;
             }
+        }
+
+        /// <summary>
+        /// Pure: a coast whose spawn seed was built from the last frames reads the recorded end orbit
+        /// instead when there is one, so it takes the same conic as the map icon and the camera. Both are
+        /// built with the body's rotation at the last frame.
+        /// </summary>
+        internal static bool TryReplaceTailSeed(Recording rec, string seedSource, out OrbitSegment segment,
+            out bool encodeEndAttitude, out string source, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = null)
+        {
+            segment = default(OrbitSegment);
+            encodeEndAttitude = false;
+            source = null;
+            return seedSource == VesselSpawner.TerminalOrbitSeedTrajectoryTail
+                && RecordedEndOrbit.TryBuild(rec, out segment, out encodeEndAttitude, out source, bodies);
         }
 
         /// <summary>Periapsis clearance above the atmosphere top (or the surface) an unfinished end's orbit needs.</summary>
@@ -603,10 +647,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the UT the coast's end orbit is built at: the completion's own UT, so a
-        /// trajectory-tail seed (built with the body's rotation now) is not off by the rotation
-        /// over a completion fired well past the end at high warp; the end itself when the
-        /// completion's UT is unknown or before it.
+        /// Pure: the UT the coast's end orbit is built at: the completion's own UT, which can be
+        /// well past the end at high warp (a closed orbit is carried through a moon's sphere up to
+        /// it); the end itself when the completion's UT is unknown or before it.
         /// </summary>
         internal static double ChooseCoastSeedUT(double completionUT, double endUT)
         {
@@ -996,13 +1039,86 @@ namespace Parsek
                 return false;
             }
 
-            Recording takeover = committed[takeoverIndex];
+            BeginContinuationCoast(evt.Index, rec, state, watched, takeoverIndex, takeoverUT, segment, encode, segmentSource);
+            return true;
+        }
+
+        /// <summary>
+        /// At the end of a chain piece whose next piece starts after a stretch nobody recorded (longer than a split,
+        /// <see cref="SeamCarry.MaxGapSeconds"/>): keep the ghost coasting on its end orbit until that piece starts
+        /// (todo SHIP-GONE-IN-A-CHAIN-PAUSE). <paramref name="nextPieceUT"/> is that start, NaN when there is no such pause.
+        /// False, and the caller holds the ghost where it ended, when it has no orbit that clears its body.
+        /// </summary>
+        internal bool TryStartChainPauseCoast(PlaybackCompletedEvent evt, bool watched, out double nextPieceUT)
+        {
+            nextPieceUT = double.NaN;
+            var committed = RecordingStore.CommittedRecordings;
+            if (evt == null || evt.LoopFirstRun || evt.Index < 0 || evt.Index >= committed.Count
+                || engine.IsLoopUnitMember(evt.Index))
+                return false;
+            Recording rec = committed[evt.Index];
+            int next = ResolveChainNextSlotIndex(evt.Index);
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || next < 0 || next >= committed.Count)
+                return false;
+            next = ResolvePieceThatFlies(next, committed, CurrentTimelineInactiveRecordingReasons(committed));
+            Recording piece = committed[next];
+            double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(piece);
+            if (!(startUT - rec.EndUT > SeamCarry.MaxGapSeconds) || !(evt.CurrentUT < startUT)
+                || !IsCoastTakeoverCandidate(piece, CurrentCoastEffectiveIds(), CurrentTimelineInactiveRecordingReasons(committed)))
+                return false;
+            nextPieceUT = startUT;
+            if (!engine.TryGetGhostState(evt.Index, out GhostPlaybackState state) || state == null)
+                return false;
+            if (!TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(evt.CurrentUT, rec.EndUT),
+                    out OrbitSegment segment, out bool encode, out string source, allowUnfinishedClearOrbit: true))
+            {
+                LogNoContinuationCoast(evt.Index, rec, watched, "chain pause without an orbit to coast on (" + source + ")");
+                return false;
+            }
+            BeginContinuationCoast(evt.Index, rec, state, watched, next, startUT, segment, encode, source);
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="next"/>, or, when that chain piece holds a single moment (a flight taken over by
+        /// another recording in the instant it was picked up), the recording of the same ship that goes on from it.
+        /// Nothing is drawn for a single moment, so a coast that waited for it would miss its hand-over and end a
+        /// watch. <paramref name="next"/> stays when nothing goes on from it.
+        /// </summary>
+        internal static int ResolvePieceThatFlies(int next, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
+        {
+            const double tol = GhostCommNetMath.ContinuationTakeoverToleranceSeconds;
+            Recording piece = committed[next];
+            // Every step ends later than the one before it, so this ends.
+            while (piece != null)
+            {
+                double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(piece);
+                if (piece.EndUT - startUT > tol)
+                    break;
+                GhostCommNetMath.ResolveContinuationTakeover(piece, committed, null, timelineInactiveIds, out Recording carrier);
+                if (carrier == null
+                    || !(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(carrier) >= startUT - tol))
+                    return next;
+                piece = carrier;
+            }
+            for (int i = 0; i < committed.Count; i++)
+                if (ReferenceEquals(committed[i], piece))
+                    return i;
+            return next;
+        }
+
+        private void BeginContinuationCoast(int index, Recording rec, GhostPlaybackState state, bool watched,
+            int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource)
+        {
+            Recording takeover = RecordingStore.CommittedRecordings[takeoverIndex];
             continuationCoastSerial++;
             var coast = new ContinuationCoast
             {
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName,
                 TakeoverRecordingId = takeover.RecordingId,
+                Takeover = takeover,
                 EndUT = rec.EndUT,
                 TakeoverUT = takeoverUT,
                 TakeoverEndUT = takeover.EndUT,
@@ -1017,9 +1133,8 @@ namespace Parsek
                 "{0} past its end for the later recording: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
                 "takeover=#{6} id={7} orbit={8} body={9}",
                 watched ? "Watch hold extended: the watched ghost coasts" : "Ghost coasts",
-                evt.Index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT,
+                index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT,
                 takeoverIndex, takeover.RecordingId, segmentSource, segment.bodyName ?? "(none)"));
-            return true;
         }
 
         private static void LogNoContinuationCoast(int index, Recording rec, bool watched, string why)
@@ -1064,6 +1179,12 @@ namespace Parsek
                 if (!double.IsNaN(currentUT) && currentUT >= coast.TakeoverUT && float.IsNaN(coast.ReachedTakeoverRealTime))
                     coast.ReachedTakeoverRealTime = now;
                 float waited = float.IsNaN(coast.ReachedTakeoverRealTime) ? float.NaN : now - coast.ReachedTakeoverRealTime;
+                if (!takeoverDrawn && intact && takeoverCandidate && index == watchedIndex
+                    && IsTakeoverBuildDue(waited, coast.TakeoverBuildRealTime, now))
+                {
+                    coast.TakeoverBuildRealTime = now;
+                    takeoverDrawn = TryBuildWatchedTakeover(coast, index, takeoverIndex, currentUT);
+                }
                 bool takeoverCompleted = takeoverIndex >= 0 && (TakeoverCompletionFiredOverrideForTesting != null
                     ? TakeoverCompletionFiredOverrideForTesting(takeoverIndex)
                     : engine.HasPastEndCompletionFired(takeoverIndex));
@@ -1129,6 +1250,41 @@ namespace Parsek
             return watched ? engine.HasActiveGhost(takeoverIndex) : engine.HasGhost(takeoverIndex);
         }
 
+        /// <summary>Pure: has a watched coast waited long enough at the takeover, and since its last ask, to build the ghost itself?</summary>
+        internal static bool IsTakeoverBuildDue(float waitedRealSeconds, float lastBuildRealTime, float now)
+        {
+            return waitedRealSeconds >= ContinuationCoastTakeoverBuildSeconds
+                && !(now - lastBuildRealTime < ContinuationCoastTakeoverBuildSeconds);
+        }
+
+        /// <summary>
+        /// The later recording's ghost exists but its visuals are unloaded: the distance tier drops
+        /// those of a ghost beyond the render range of the camera, and the camera is at the ghost that
+        /// coasts. When the two are apart (the pause crossed into another sphere of influence, a burn
+        /// nobody recorded) the hand-over would never come, so the visuals are loaded for the watch, as
+        /// when a watch is entered on a far ghost.
+        /// </summary>
+        private bool TryBuildWatchedTakeover(ContinuationCoast coast, int index, int takeoverIndex, double currentUT)
+        {
+            bool built;
+            if (BuildWatchedTakeoverOverrideForTesting != null)
+            {
+                built = BuildWatchedTakeoverOverrideForTesting(takeoverIndex);
+            }
+            else
+            {
+                IPlaybackTrajectory traj = RecordingAt(takeoverIndex);
+                if (traj == null || !engine.HasGhost(takeoverIndex))
+                    return false;
+                built = engine.EnsureGhostVisualsLoadedForWatch(
+                    takeoverIndex, traj, Math.Min(currentUT, traj.EndUT), currentUT);
+            }
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Watched coast loads the later recording's ghost for the hand-over: #{0} id={1} takeover=#{2} id={3} ut={4:F1} until={5:F1} built={6}",
+                index, coast.RecordingId, takeoverIndex, coast.TakeoverRecordingId, currentUT, coast.TakeoverUT, built));
+            return built;
+        }
+
         private void PositionContinuationCoast(ContinuationCoast coast, int index, double currentUT)
         {
             bool placed;
@@ -1154,7 +1310,7 @@ namespace Parsek
             {
                 placed = host.Positioner.TryPositionContinuationCoast(coast.State.ghost, ref coast.Segment,
                     coast.EncodeEndAttitude, currentUT, coast.OrbitCacheKey, coast.RecordingId,
-                    attitudeTraj: CoastTrajectoryAt(index, coast.RecordingId), state: coast.State);
+                    attitudeTraj: CoastTrajectoryAt(index, coast.RecordingId), next: coast.Takeover, state: coast.State);
             }
             coast.EncodeEndAttitude = false;
             if (placed && coast.State != null)

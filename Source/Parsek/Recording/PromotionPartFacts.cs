@@ -70,6 +70,9 @@ namespace Parsek
         /// <summary>The held clips of a covered module: slot and the level that is the clip end,
         /// for those whose level the snapshot saves. Null for none.</summary>
         internal List<KeyValuePair<int, float>> savedModClips;
+
+        /// <summary>The ordinals of the part's recorded mod poses (<see cref="ModPartPoses"/>); null for none.</summary>
+        internal List<int> modPoses;
         internal bool hasFairing;
 
         // The module of each per-module family the snapshot reader has an opinion on, when its

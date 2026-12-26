@@ -815,7 +815,9 @@ answer, head, segStart, segEnd, period, hyperbolic, liveSma, liveEcc)`, returnin
   (`GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge`, an edge, so a head past its last conic
   never runs them every frame; a loop-shifted ghost fires once per conic end and is armed again only
   over a second inside a conic, since a span clock held at a conic's end rewrites its live-frame
-  bounds to the live clock every tick, todo LOOP-MAP-LINE-DARK-AT-JOIN), so the conic is applied before this LateUpdate. A creation seed
+  bounds to the live clock every tick, todo LOOP-MAP-LINE-DARK-AT-JOIN), so the conic is applied before this LateUpdate. A burn has no
+  applied conic to cross; its end is the start of the next one, noted by the state-vector update
+  (`AnyGhostHeadReachedItsNextConic`, todo MAP-LINE-DARK-AFTER-A-BURN, 2026-12-25). A creation seed
   whose applied bounds the head never crosses (a map vessel seeded on another orbit before its head
   reaches a conic) is no edge and may keep its one tick; FRM-2 shows which.
 - `StockFullPeriod`: a line stored over a period or more (today's rule), fallback or not.

@@ -39,6 +39,7 @@ namespace Parsek
             clone.deployedRobotArmScannerModules = new HashSet<ulong>(source.deployedRobotArmScannerModules ?? new HashSet<ulong>());
             clone.spinningParts = new HashSet<uint>(source.spinningParts ?? new HashSet<uint>());
             clone.modClipLevels = new Dictionary<ulong, float>(source.modClipLevels ?? new Dictionary<ulong, float>());
+            clone.modPoseTargets = new Dictionary<ulong, float>(source.modPoseTargets ?? new Dictionary<ulong, float>());
             clone.animateHeatLevels = new Dictionary<ulong, HeatLevel>(source.animateHeatLevels ?? new Dictionary<ulong, HeatLevel>());
             clone.activeEngineKeys = new HashSet<ulong>(source.activeEngineKeys ?? new HashSet<ulong>());
             clone.lastThrottle = new Dictionary<ulong, float>(source.lastThrottle ?? new Dictionary<ulong, float>());
@@ -241,7 +242,8 @@ namespace Parsek
             DiffUlongSet(before.deployedControlSurfaceModules, after.deployedControlSurfaceModules);
             DiffUlongSet(before.deployedRobotArmScannerModules, after.deployedRobotArmScannerModules);
 
-            DiffModClipLevels(before.modClipLevels, after.modClipLevels, Emit);
+            DiffModValues(before.modClipLevels, after.modClipLevels, PartEventType.ModuleClipPlayed, Emit);
+            DiffModValues(before.modPoseTargets, after.modPoseTargets, PartEventType.ModulePoseSet, Emit);
             DiffAnimateHeat(before, after, Emit);
             DiffEngines(before, after, Emit);
             DiffRcs(before, after, Emit);
@@ -282,9 +284,10 @@ namespace Parsek
             return result;
         }
 
-        /// <summary>A mod clip that holds another level after the span; a level gone is rest (0).</summary>
-        private static void DiffModClipLevels(
-            Dictionary<ulong, float> before, Dictionary<ulong, float> after,
+        /// <summary>A mod clip that holds another level, or a mod pose with another target, after the
+        /// span; one gone is rest (0).</summary>
+        private static void DiffModValues(
+            Dictionary<ulong, float> before, Dictionary<ulong, float> after, PartEventType type,
             System.Action<uint, int, PartEventType, float> emit)
         {
             var keys = new SortedSet<ulong>();
@@ -297,7 +300,7 @@ namespace Parsek
                 after?.TryGetValue(key, out now);
                 if (System.Math.Abs(now - was) < ModClipEvents.LevelEpsilon) continue;
                 FlightRecorder.DecodeEngineKey(key, out uint pid, out int slot);
-                emit(pid, slot, PartEventType.ModuleClipPlayed, now);
+                emit(pid, slot, type, now);
             }
         }
 

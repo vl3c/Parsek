@@ -90,6 +90,7 @@ namespace Parsek
                 $"engines={sets.activeEngineKeys.Count} rcs={sets.activeRcsKeys.Count} " +
                 $"converters={sets.activeConverterParts.Count} damagedWheels={sets.damagedWheelParts.Count} spinning={(sets.spinningParts != null ? sets.spinningParts.Count : 0)} " +
                 $"modClips={(sets.modClipLevels != null ? sets.modClipLevels.Count : 0)} " +
+                (sets.modPoseTargets != null && sets.modPoseTargets.Count > 0 ? $"modPoses={sets.modPoseTargets.Count} " : "") +
                 $"evaJetpack={sets.jetpackDeployedParts.Count} evaRagdoll={sets.ragdollParts.Count}");
         }
 
@@ -867,6 +868,25 @@ namespace Parsek
                 }
             }
 
+            // modPoseTargets: the pose ordinal as moduleIndex, the target as value.
+            if (sets.modPoseTargets != null && sets.modPoseTargets.Count > 0)
+            {
+                var poseKeys = new List<ulong>(sets.modPoseTargets.Keys);
+                poseKeys.Sort();
+                for (int k = 0; k < poseKeys.Count; k++)
+                {
+                    FlightRecorder.DecodeEngineKey(poseKeys[k], out uint pid, out int ordinal);
+                    float target = sets.modPoseTargets[poseKeys[k]];
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT, partPersistentId = pid, eventType = PartEventType.ModulePoseSet,
+                        partName = NameFor(pid), value = target, moduleIndex = ordinal,
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: ModulePoseSet pid={pid} pose={ordinal} " +
+                        $"part='{NameFor(pid)}' target={target.ToString("F2", CultureInfo.InvariantCulture)}");
+                }
+            }
+
             // realChuteCanopyStates: the same rule per canopy, the canopy index as moduleIndex.
             if (sets.realChuteCanopyStates != null && sets.realChuteCanopyStates.Count > 0)
             {
@@ -1313,6 +1333,9 @@ namespace Parsek
         /// <summary>The held level of each mod clip not at rest (<see cref="PartEventType.ModuleClipPlayed"/>),
         /// keyed <see cref="FlightRecorder.EncodeEngineKey"/>(pid, clip slot).</summary>
         public Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
+        /// <summary>The target of each mod pose away from its rest (<see cref="PartEventType.ModulePoseSet"/>),
+        /// keyed <see cref="FlightRecorder.EncodeEngineKey"/>(pid, pose ordinal).</summary>
+        public Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
         public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
         public HashSet<ulong> activeEngineKeys = new HashSet<ulong>();
         public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();

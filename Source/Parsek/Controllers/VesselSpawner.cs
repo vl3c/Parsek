@@ -624,8 +624,8 @@ namespace Parsek
             return closing > 0.0 ? distance / closing : double.PositiveInfinity;
         }
 
-        /// <summary>The trajectory-tail seed (built from body-fixed samples with the
-        /// body's live rotation) as <c>seedSource</c>.</summary>
+        /// <summary>The trajectory-tail seed (built from the last two body-fixed samples with
+        /// the body's rotation at the last one's UT) as <c>seedSource</c>.</summary>
         internal const string TerminalOrbitSeedTrajectoryTail = "trajectory-tail";
         internal const string TerminalOrbitSeedStoredSegment = "stored-segment";
 
@@ -634,15 +634,6 @@ namespace Parsek
         // boundary noise where a frame and a segment end at the same UT.
         internal const double TailDerivedOrbitFreshnessEpsilon =
             OrbitSeedResolver.TailDerivedOrbitFreshnessEpsilon;
-
-        // Max permitted (spawnUT − tailUT) before the rotation drift between body's
-        // current rotation and its rotation at candidate.ut grows large enough to
-        // shift the orbit's LAN/argPe by more than the spawn safety margin. 30 s on
-        // Kerbin (period 21 600 s) is ~0.5° of LAN drift; on slower bodies (Mun
-        // tidally-locked, Minmus 5.5 h period) the drift is much smaller. Re-Fly
-        // spawns at currentUT ≈ tailUT comfortably satisfy this.
-        internal const double TailDerivedOrbitMaxRotationDriftSeconds =
-            OrbitSeedResolver.TailDerivedOrbitMaxRotationDriftSeconds;
 
         #region Extracted helpers
 

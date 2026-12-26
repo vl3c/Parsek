@@ -114,6 +114,7 @@ namespace Parsek.Tests
             Assert.True(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(ReFlySwitchGate.PathMapSwitchTo));
             Assert.False(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(ReFlySwitchGate.PathAlarmJump));
             Assert.False(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(ReFlySwitchGate.PathConsoleSwitch));
+            Assert.False(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(ReFlySwitchGate.PathKerbalEngineer));
             Assert.False(MapFocusObjectOnSelectPatch.StockReadsFarSwitchRule(null));
         }
 

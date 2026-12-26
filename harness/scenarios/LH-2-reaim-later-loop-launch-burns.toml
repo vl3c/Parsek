@@ -1,5 +1,8 @@
 schema = 1
 id = "LH-2-reaim-later-loop-launch-burns"
+# 2026-12-24 RE-TIMED FOR LAUNCHES AT THE HOUR KERBIN'S GROUND POINTS THE SHIP RIGHT, RE-FLOWN GREEN `2026-12-25_2220`
+# (docs/dev/plans/plan-reaim-moon-launch.md section 19): the launches below moved and nothing waits short
+# of the edge of Kerbin's sphere any more. Every stop is an offset from a launch and stays.
 # =====================================================================================
 # A LATER LOOP OF A FLIGHT TO ANOTHER PLANET FLIES ITS BURNS AT KERBIN, AND THE BURN AFTER A
 # SHORTENED PARKING ORBIT IS ON THAT ORBIT (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT and
@@ -42,11 +45,14 @@ id = "LH-2-reaim-later-loop-launch-burns"
 # MissionLoopUnitBuilder over stock bodies, each live time read back through
 # TryComputeUnitLoopUT with loop error 0.000 s). Every target is an offset from the `relaunchUt`
 # the seam answers, so no body constant matters:
-#   span [26.240, 20393408.243], phase anchor 31222080.681, cadence 22785806.612, launch hold on
+#   span [26.240, 20393408.243], phase anchor 20974670.102 (launch 0), cadence 22785806.612, no launch hold
 #   cut 2704.316 + 8436247.830, shift ends at the recorded SOI exit 8490936.215
-#   launches (the departure turn on, DepartureHoldSeamTests.TheLaunchLanes_NameTheUnitsLaunches):
-#   loop 0 31217119.898, loop 1 54001593.240, loop 2 76793224.983. The turn moves a launch, never
-#   what an offset from it shows: the clock runs 1:1 from the pad to the wait before the SOI exit.
+#   launches (timed to Kerbin's ground, DepartureHoldSeamTests.TheLaunchLanes_NameTheUnitsLaunches):
+#   loop 0 20974670.102, loop 1 43136741.795, loop 2 66484720.229 (since 2026-12-24 every window leaves on its
+#   own best day, at the hour the ground points the ship right, and a loop switched on before that day of a
+#   window already begun takes that window; on the
+#   even clock 31217119.898, 54001593.240, 76793224.983). The turn moves a launch, never
+#   what an offset from it shows: the clock runs 1:1 from the pad to the SOI exit.
 #   loop 1            offset from launch   recorded UT              altitude    ship to ghost
 #   far watch start        1003.0          1029.240                 543 km      1464 km
 #   coast by samples       1060.9- 1216.1  1087.176-1242.296        570-627 km  1515-1628 km
@@ -78,9 +84,9 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #   8 / 9 owed after the first green flight. The red flight took 282 s.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-22, NOT YET GREEN: 2026-12-22_2049 red on one line this spec asked for wrongly, corrected since, everything else matched (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through the burn between its parking orbits, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Needs a build whose position read carries the draw's shift (after 866be813e4)."
+description = "RE-TIMED 2026-12-24, RE-FLOWN GREEN `2026-12-25_2220` (see the top of this file). AUTHORED 2026-12-22, green since 2026-12-23_0008 (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through the burn between its parking orbits, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Needs a build whose position read carries the draw's shift (after 866be813e4)."
 instanceProfile = "stock-minimal"
-tags = ["loop-playback", "reaim", "launch-hold", "loiter-cut", "interplanetary", "dres", "far-watch", "editor-route", "pending-flight"]
+tags = ["loop-playback", "reaim", "ground-launch", "loiter-cut", "interplanetary", "dres", "far-watch", "editor-route", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dres-orbit-recorded"
@@ -136,6 +142,8 @@ required = [
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "missionconfig applied:",
   "ENGAGED re-aim Kerbin->Dres via Sun",
+  # Its launches are timed to Kerbin's ground (2026-12-24, not flown).
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch Kerbin->Dres TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s cadence=22785806\\.6s",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' launch parking orbit cut by 843624[78]\\.[0-9]s: recorded samples after it shifted to stay on their orbit until soiExit=8490936\\.[0-9]",
   # The burn between loop 1's parking orbits, at the recording's own altitude. The recording id is
   # new on every load (the ascent split's second half).

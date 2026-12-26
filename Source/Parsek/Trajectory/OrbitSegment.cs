@@ -34,6 +34,12 @@ namespace Parsek
         internal double aimedClockSeconds;
 
         /// <summary>
+        /// A coast to or from a moon's edge, aimed for one launch of a loop: its shape is not the recorded one, so no
+        /// recorded sample stands in for it on the map. False on every recorded orbit; never saved.
+        /// </summary>
+        internal bool isAimedCoast;
+
+        /// <summary>
         /// Vessel rotation relative to the orbital velocity frame; identity = prograde.
         /// Default (0,0,0,0) = no data (old recordings).
         /// </summary>

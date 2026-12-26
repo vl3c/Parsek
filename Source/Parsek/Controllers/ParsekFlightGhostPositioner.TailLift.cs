@@ -9,7 +9,7 @@ namespace Parsek
     {
         /// <summary>
         /// Resolves a recording by id without driving the active scene's
-        /// playback context: the catalog's flat committed list, so the
+        /// playback context: the catalog's flat list of the rows drawn, so the
         /// preview-source tail-lift resolver can locate a recording outside
         /// the active playback scope. A null catalog reads
         /// <see cref="RecordingPlaybackCatalog.Own"/>.

@@ -355,6 +355,21 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, x => x.Contains("station ladder: base=") && x.Contains(" next="));
         }
 
+        // catches: a run that comes back to B, with nothing before that dock to wait at, given a wait on its way
+        // out, which takes B off the place it is met at.
+        [Fact]
+        public void TheUnit_ThatComesBackWithNowhereToWait_FliesAsRecorded()
+        {
+            F.Loaded f = F.Load();
+            Mission m = Backing(f, SecondDockUT, F.StationBPid);
+            m.RouteLadderStay = default;
+            m.KnownTrip.Stops[1].Station = m.KnownTrip.Stops[0].Station;
+            MissionRelaunchSchedule s = Unit(f, m).RelaunchSchedule;
+            Assert.Contains(logLines, x => x.Contains(" no waits: a station the run comes back to would be off its place"));
+            for (long c = 0; c < 5; c++)
+                Assert.Null(Get(s, c).Later);
+        }
+
         // catches: a moved or gone C that does not hold the route the way A and B do, or a release
         // without the resumed message (the reading that held it forgotten).
         [Fact]

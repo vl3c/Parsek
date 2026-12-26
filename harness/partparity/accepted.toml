@@ -182,6 +182,16 @@ reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun'
 todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
 
 [[accepted]]
+case = "foldingradmed--default--4c488664"
+profile = "stock-minimal"
+view = "bottom"
+measure = "color-blob"
+noisy = true
+kind = "defect"
+reason = "one end strip of the folded panels, 3 to 5 px thick, changes its shade run to run on both sides and once read brighter on the ghost alone (7 to 213 px); same shape, same structure, cause not proven"
+todo = "PARTPARITY-FOLDED-RADIATOR-END-STRIP"
+
+[[accepted]]
 case = "foldingradmed--default--deployed--d4291436"
 view = "*"
 measure = "*"

@@ -106,6 +106,7 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Vall and Tylo round Jool: \\[every=211922\\.00s [^\\r\\n]*tour=Vall>Tylo",
   "ExtractConstraints: launch body Vall from the earliest segment \\(first orbit Vall off=[^,\\r\\n]+, first surface Tylo off=",
   "ExtractConstraints: moon-rooted frame launchMoon=Vall planet=Jool launchMoonPeriod=",
   "ExtractConstraints: tree=\\w+ members=3 launchBody=Vall ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Tylo\\) same-parent P=2119[0-9]{2}\\.[0-9]+ off=[^;\\r\\n]+; Orbital\\(Vall\\) same-parent P=1059[0-9]{2}\\.[0-9]+ off=[^\\]\\r\\n]+\\]",

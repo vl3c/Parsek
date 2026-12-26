@@ -1854,7 +1854,9 @@ namespace Parsek.Tests
         // field's address, which is reported by itself); a compiler-generated closure or
         // cached-delegate field; and the lookup's own state, written only by the lookup and
         // its build. Nothing else: no renderer field, no static of another type, no field of a
-        // recording, a unit set or any other object a later draw could read.
+        // recording, a unit set or any other object a later draw could read. One exception: the
+        // bounds a recording keeps of its own lists. They carry no answer of the lookup, only what
+        // the walk of those lists gives, and every read compares the lists (TrajectoryBoundsMemo).
         internal static bool IsAllowedHelperFieldWrite(IlFieldWriteWalk.FieldWrite w)
             => IsAllowedHelperFieldWrite(w, LookupOwners);
 
@@ -1868,6 +1870,7 @@ namespace Parsek.Tests
             if (t.IsValueType && !w.Field.IsStatic) return true;
             if (OwnedBy(t, new[] { typeof(ParsekLog) })) return true;
             if (CompilerGenerated(t)) return true;
+            if (IsKeptBoundsWrite(w)) return true;
             if (!OwnedBy(w.Method.DeclaringType, owners)) return false;
             if (w.Field.IsStatic) return false;
             // The lookup's build reads a struct member of a Profile object through its address
@@ -1875,6 +1878,12 @@ namespace Parsek.Tests
             if (w.Op == "ldflda" && w.Field.FieldType.IsValueType) return true;
             return OwnedBy(t, owners);
         }
+
+        private static bool IsKeptBoundsWrite(IlFieldWriteWalk.FieldWrite w)
+            => !w.Field.IsStatic
+                && (w.Method.DeclaringType == typeof(TrajectoryBoundsMemo) || w.Method.DeclaringType == typeof(Recording))
+                && (w.Field.DeclaringType == typeof(TrajectoryBoundsMemo)
+                    || (w.Field.DeclaringType == typeof(Recording) && w.Field.Name == "boundsMemo"));
 
         // catches: a mutable static declared on the lookup or an object its build makes (the
         // IL walk refuses a write to one; this reds even before anything writes it).

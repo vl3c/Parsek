@@ -174,7 +174,7 @@ namespace Parsek
             // one place for the whole hold: it is flown on round the coast's own orbit.
             if (bodyStateLookup != null && loopTurnBack.CoastLeadSeconds != 0.0
                 && rec.Points != null && rec.Points.Count > 0
-                && GhostPlaybackLogic.TryFindFlownOrbitAt(rec, targetUT, out OrbitSegment heldCoast))
+                && GhostPlaybackLogic.TryFindFlownOrbitAt(rec, targetUT, out OrbitSegment heldCoast, openToo: true))
             {
                 return TryResolveKscTailPose(
                     rec, heldCoast, targetUT, surfaceLookup, bodyStateLookup, out pose,
@@ -442,6 +442,8 @@ namespace Parsek
                         tailSegment, mu, lastPoint.ut, out Vector3d anchorOffset, out _))
                 {
                     Vector3d continuity = lastPointWorld - turn.Apply(bodyPos, bodyPos + anchorOffset);
+                    if (LoopTails.JumpsTo(rec, continuity.magnitude))
+                        blendWeight = 0.0;
                     worldPos = worldPos + continuity * blendWeight;
                 }
                 else

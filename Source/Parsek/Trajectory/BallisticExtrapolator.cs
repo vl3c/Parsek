@@ -2790,7 +2790,7 @@ namespace Parsek
             longitude = Math.Atan2(position.y, position.x) * RadToDeg;
         }
 
-        private static bool TryGetNextPeriapsisUT(
+        internal static bool TryGetNextPeriapsisUT(
             TwoBodyOrbit orbit,
             double startUT,
             double endUT,

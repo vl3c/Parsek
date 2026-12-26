@@ -34,7 +34,7 @@ namespace Parsek.Tests
         /// </summary>
         [Theory]
         [InlineData("moho-orbit-recorded", 9, 12, 0, 0)]
-        [InlineData("dres-orbit-recorded", 1, 1, 19, 0)]
+        [InlineData("dres-orbit-recorded", 0, 0, 21, 0)]
         [InlineData("eve-orbit-recorded", 0, 0, 21, 0)]
         [InlineData("eeloo-orbit-recorded", 0, 0, 21, 0)]
         [InlineData("duna-direct-recorded", 0, 0, 21, 0)]

@@ -5,8 +5,8 @@ id = "LP-2-laythe-tylo-warp-over-edges-ts"
 # TRACKING STATION. AUTHORED 2026-12-24, LIVE-PROVEN
 # the same day: `2026-12-24_0618` PASS (79e77a840, first flight).
 #
-# RULES (docs/dev/route-and-loop-rules.md section 7): the launch waits until the moons stand as recorded.
-# Laythe circles Jool four times for one orbit of Tylo, so one Tylo orbit is the step. V44M switches this
+# RULES (docs/dev/route-and-loop-rules.md section 7): the ship leaves when the moons stand to each other as
+# recorded. Laythe circles Jool four times for one orbit of Tylo: every 70,641 s. V44M switches this
 # loop on and quits. Laythe is the fastest moon in the game (3.2 km/s round Jool): a launch one
 # second off is a step of 3.2 km.
 #
@@ -22,10 +22,9 @@ id = "LP-2-laythe-tylo-warp-over-edges-ts"
 #   1. Launch 0: a ship WARPED over an edge (up to 50x, never a jump) changes bodies with no step, at
 #      Laythe and at Tylo.
 #   2. Launch 1: Laythe's edge again, and Tylo's in the Tracking Station.
-# READ, NOT GATED: Tylo's ratio, modelled 0.0006 and 0.0011.
+# READ, NOT GATED: Tylo's ratio, modelled 0.0000 (0.0006 and 0.0011 before the path was turned).
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
-# crossings must stay clean.
+# SINCE 2026-12-24 the path is turned to where the two moons are (`MoonTour`).
 # A RED MEANS: `verdict=jump`, a moon missed; `unmeasured`, a warped frame that skipped the edge by more
 # than the census can read across.
 #
@@ -103,6 +102,7 @@ required = [
   "missionconfig applied: mission='[^']*' tree=31e761fd179a43d3a27d5d7282af5324 loop=True [^\\r\\n]*unitBuilt=True ",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Laythe and Tylo round Jool: \\[every=70640\\.86s [^\\r\\n]*tour=Laythe>Tylo",
   "FastForwardToEventUT: jumping to UT=",
   "PhaseLock APPLIED: mission='[^']*' tree=31e761fd179a43d3a27d5d7282af5324 [^\\r\\n]*zeroDrift=yes",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Laythe to=Jool verdict=clean ",

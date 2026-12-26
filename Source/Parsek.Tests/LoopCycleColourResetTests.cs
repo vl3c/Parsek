@@ -76,5 +76,27 @@ namespace Parsek.Tests
             Assert.Single(owned);
             Assert.Equal("_EmissiveColor", owned[material]);
         }
+
+        // A copy the reentry glow made would leave a pulsing engine's nozzle glow and lasers frozen.
+        [Fact]
+        public void PulseEngineColours_AreSharedWithTheReentryGlow()
+        {
+            GhostAnimatedColor Colour(Material m) => new GhostAnimatedColor
+            {
+                colors = new List<NozzleGlowColor> { new NozzleGlowColor { material = m, property = "_TintColor" } },
+            };
+            Material nozzle = Alive<Material>(), laser = Alive<Material>();
+            var pulse = new GhostPulseEngine { emissive = Colour(nozzle) };
+            pulse.effects.Add(new GhostPulseEffect { colors = new List<GhostAnimatedColor> { Colour(laser) } });
+            pulse.effects.Add(new GhostPulseEffect());
+            var state = new GhostPlaybackState
+            {
+                waterfallPlumes = new GhostWaterfallPlumes { pulses = new List<GhostPulseEngine> { pulse, new GhostPulseEngine() } },
+            };
+            Dictionary<Material, string> owned = GhostPlaybackLogic.CollectGhostOwnedMaterials(state);
+            Assert.Equal(2, owned.Count);
+            Assert.Equal("_TintColor", owned[nozzle]);
+            Assert.Equal("_TintColor", owned[laser]);
+        }
     }
 }

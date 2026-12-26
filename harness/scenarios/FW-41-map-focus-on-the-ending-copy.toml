@@ -25,9 +25,8 @@
 # pass's Hidden mode (`TryDescribeIconCarrierMember` answers for a recording's own map vessel
 # only), nothing is watched, and the copy's 1x end stretch keeps its last orbit.
 #
-# READ FROM THE CODE, NOT FLOWN: every new token. GUESSED: that both copies have their map
-# vessel at A+550 (FW-31 `2026-12-22_0952` drew copy 1 at its own 42x to 49x s) and that the
-# recording shows no map ghost of its own once the loop is off (the ship itself flies on).
+# READ ON THE FIRST FLIGHT: both copies have their map vessel at A+550, and the recording shows no
+# map ghost of its own once the loop is off (the ship itself flies on).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) FW-31's flight up to its loop; not added to it,
 # because its far watch owns the camera and the copy ends inside its near-watch stretch;
@@ -36,14 +35,14 @@
 # (4)(5) no burns or coasts; (6) retry none; (7) cycles, copies and map vessels exact;
 # (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN. Needs a DLL with `MapCamera recording=`.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_2009`, PASS, 184 s wall). Needs a DLL with `MapCamera recording=`.
 # =====================================================================================
 schema = 1
 id = "FW-41-map-focus-on-the-ending-copy"
 tier = "operator"
 description = "FW-41 (todo MAP-COPY-BOOKKEEPING): FW-31's looped orbit mission with two launches in flight and the map camera on the older one. When that launch ends the camera must be handed to the ship before its map vessel is destroyed, stock's map must not throw, and the map must hold one ghost vessel after it and none once the loop is off."
 instanceProfile = "stock-minimal"
-tags = ["FW-41", "map-view", "map-camera", "loop-playback", "overlap", "kerbin", "sandbox", "pending-flight"]
+tags = ["FW-41", "map-view", "map-camera", "loop-playback", "overlap", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

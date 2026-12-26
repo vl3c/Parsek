@@ -864,6 +864,30 @@ namespace Parsek.Tests
                 MapRenderTrace.ResolveIconPositionCheck(false, hasOrbit, suppressed, lifted));
         }
 
+        // catches: the map vessel a looped ship keeps while its piece is not flying being compared, on the
+        // orbit of the last launch, with the orbit of a new launch that was aimed anew (lane FFL-97).
+        [Theory]
+        [InlineData(true, "False", "NONE", true)]
+        [InlineData(false, "False", "NONE", false)]
+        [InlineData(true, "True", "NONE", false)]
+        [InlineData(true, "False", "OBJ", false)]
+        [InlineData(true, "<null>", "NONE", false)]
+        [InlineData(true, null, null, false)]
+        public void IsNothingDrawn_NeedsTheRecordAndTheRendererToAgree(
+            bool hides, string line, string icons, bool expected)
+        {
+            Assert.Equal(expected, MapRenderTrace.IsNothingDrawn(hides, line, icons));
+        }
+
+        [Fact]
+        public void ResolveIconPositionCheck_NothingDrawn_ChecksNothing_ButAPlacedPoseStillIs()
+        {
+            Assert.Equal(MapRenderTrace.IconPositionCheck.None,
+                MapRenderTrace.ResolveIconPositionCheck(false, true, false, false, nothingDrawn: true));
+            Assert.Equal(MapRenderTrace.IconPositionCheck.PlacedPose,
+                MapRenderTrace.ResolveIconPositionCheck(true, true, false, false, nothingDrawn: true));
+        }
+
         [Fact]
         public void IsPlacedIconOffPose_IconAtItsRecordPose_NoAnomaly()
         {

@@ -13,9 +13,10 @@ id = "IR-5-mun-route-dispatch-delivery"
 # Active and, since ROUTE-SEND-PAUSED-GHOST-MID-DRIVE (2026-12-12), restarts the loop clock
 # at the press the way Activate does (`loopRestarted=1`, `loopAnchorUT -1->` the press).
 # The route's launches are timed to the station round the Mun (rules file section 6): the first one at
-# or after the press leaves at 87672398.27, 13 hours on, waits 519.05 s in the ship's low orbit round
-# Kerbin and docks at 87758271.39 (launch + 85354.07 as recorded + the wait), so the wait is a rails
-# WarpToUT to 87758400. `ReplayLaneSpecTests` holds both numbers. Until 2026-12-24 it was timed by whole
+# or after the press leaves at 87628487.31, 53 minutes on, waits 2125.03 s in the ship's low orbit round
+# Kerbin and docks at 87715966.41 (launch + 85354.07 as recorded + the wait), so the wait is a rails
+# WarpToUT to 87716100 (until 2026-12-25, when it did not come in beside its station yet: 87672398.27
+# and 87758271.39). `ReplayLaneSpecTests` holds both numbers. Until 2026-12-24 it was timed by whole
 # days and laps round the Mun: launch 96298494.21, dock 96453104.49. The cycle fires whole in one tick (single-stop path:
 # no `LoopRoute(multi)` line and no `ArmedPause:` line), then pauses
 # `delivered-then-paused`. A long TimeJump would epoch-shift the 45-recording corpus, so
@@ -71,10 +72,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoMerge",          value = "true" },  expect = "OK" },
   { cmd = "RouteCommand", args = { action = "send-once", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
   # Save clock 87625311.31; B32 measured the load landing within 8 s of it. The send restarts the loop
-  # clock at the press; the dock is at 87758271.39 (header), so warp about 130 s past it, at the Space
+  # clock at the press; the dock is at 87715966.41 (header), so warp about 130 s past it, at the Space
   # Center (no active vessel to cap the ladder).
   { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",   args = { ut = "87758400", maxRate = "100000" },    expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",   args = { ut = "87716100", maxRate = "100000" },    expect = "OK", budget = 540 },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]

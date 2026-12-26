@@ -78,6 +78,43 @@ namespace Parsek.Tests
             Assert.Contains("B1", m.ExcludedIntervalKeys);
         }
 
+        // The partner's half was flown again: the tick of the new attempt is a key of the journey,
+        // and the replaced attempt's stays one, as in the mission's own tree.
+        [Fact]
+        public void Reconcile_KeepsTheKeyOfAReflownPartnerHalf()
+        {
+            var tb = CrossTreeDockFixture.PartnerTree();
+            var ta = CrossTreeDockFixture.ControllerTree();
+            var fork = CrossTreeDockFixture.Rec("B1new", CrossTreeDockFixture.PidB, CrossTreeDockFixture.GuidB,
+                "CB3", 0, CrossTreeDockFixture.UndockUT, 420, parentBp: "undockbp");
+            ta.Recordings[fork.RecordingId] = fork;
+            var m = AddMission("m1", "tb", "B mission");
+            m.IncludedForeignDockLinkIds.Add(CrossTreeDockFixture.DockBpId);
+            m.ExcludedIntervalKeys.Add("B1");
+            m.ExcludedIntervalKeys.Add("B1new");
+            var scenario = new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>
+                {
+                    new RecordingSupersedeRelation
+                    {
+                        RelationId = "rsr_B1", OldRecordingId = "B1", NewRecordingId = "B1new", UT = 1000.0,
+                    },
+                },
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            try
+            {
+                Assert.Equal(0, MissionStore.ReconcileSelections(new List<RecordingTree> { tb, ta }));
+            }
+            finally
+            {
+                ParsekScenario.SetInstanceForTesting(null);
+            }
+            Assert.Contains("B1", m.ExcludedIntervalKeys);
+            Assert.Contains("B1new", m.ExcludedIntervalKeys);
+        }
+
         [Fact]
         public void Reconcile_DropsForeignKey_WhenLinkGone()
         {

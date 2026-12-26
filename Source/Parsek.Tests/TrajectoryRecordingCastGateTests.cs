@@ -29,6 +29,7 @@ namespace Parsek.Tests
             { "GhostMapPresence.IsMaterializedForMapPresence", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.ResolveGhostProtoPresenceTerminal", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.ResolveLiveSegmentBearingChainTip", "not run: own map presence; rivals have their own" },
+            { "GhostMapPresence.RunFlightMapStateVectorUpdatePass", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.TryDecideMapPresenceInputGate", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.TryDecideMapPresenceMaterializedGate", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.TryDecideTerminalFallbackGate", "not run: own map presence; rivals have their own" },
@@ -37,9 +38,18 @@ namespace Parsek.Tests
             { "GhostPlaybackLogic.IsLockedStation", "not run: a rival's flight is never part of a loop" },
             { "GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording", "accepted loss: an engine already hot when a later piece of a flight starts begins cold" },
             { "GhostPlaybackLogic.ResolveTimelineEndFlagWalkUT", "keeps out: only the flag walk's end, and a rival has no flag events" },
+            { "GhostPlaybackLogic.SettlePersistedGlowLevels", "not used as a flight: only words a log line; the history lookup it calls is listed above" },
             { "GroundPartPlacement.IsCommittedPlacedPartMember", "accepted loss: a placed ground part appears at its first sample, not at its placement" },
+            { "LoopTails.JumpsTo", "not run: a rival's flight is never part of a loop" },
+            { "LoopTurnBackBodies.Unwrap", "not run: a rival's flight is never part of a loop" },
+            { "ParsekFlightGhostPositioner.OrbitJoinOf", "accepted loss: where the recorded points meet a stored orbit a rival's ship is not moved onto the points" },
+            { "ParsekFlightGhostPositioner.TryPositionContinuationCoast", "accepted loss: where the recorded points meet a stored orbit a rival's ship is not moved onto the points" },
+            { "ParsekFlightGhostPositioner.TryResolveOrbitPlace", "accepted loss: where the recorded points meet a stored orbit a rival's ship is not moved onto the points" },
+            { "ParsekPlaybackPolicy.MayCompletionSpawn", "not run: the own lane's policy; a rival never becomes a vessel" },
             { "RecordedRelativeAnchorPoseResolver.TryFindFocusRecording", "keeps out: falls to a lookup by id, which a rival's paired id never answers; no relative section reaches it" },
+            { "ReaimPlaybackResolver.TailDigest", "not run: a rival's flight is never part of a loop" },
             { "Recording.CreateReadViewWithTrackSections", "not a trajectory: clones a Recording" },
+            { "Recording.CreateShipRow", "not a trajectory: clones a Recording" },
         };
 
         private static List<string> FoundSites()

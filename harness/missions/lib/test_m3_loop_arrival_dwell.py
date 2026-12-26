@@ -161,6 +161,17 @@ class M3DwellFlowTests(unittest.TestCase):
         self.assertTrue(all(r.met for r in rows),
                         [(r.name, r.met) for r in rows])
 
+    def test_each_window_moves_by_its_own_seconds_later(self):
+        # A window that leaves off its even step (route-and-loop-rules.md, G7): earlier at the departure,
+        # later at the target, and once more later where the ship parks.
+        st = self._armed()
+        st = mlib.replace(st, params=mlib.replace(
+            st.params, departs_later=-500.5, arrives_later=700.0, parks_later=750.0))
+        for offset, later in ((89448.917, -500.5), (4474604.451, 700.0), (4506361.14, 750.0)):
+            self.assertAlmostEqual(10000.0 + offset + later, mlib._m3_window_ut(st, offset), 3)
+        self.assertEqual((0.0, 0.0, 0.0),
+                         (params().departs_later, params().arrives_later, params().parks_later))
+
     def test_hold_cancels_residual_warp_on_entry(self):
         st = self._armed()
         st, _ = mlib.m3_decide(st, snap(ut=3.0, camera_mode="Map"))

@@ -182,6 +182,8 @@ namespace Parsek
             });
             foreach (BranchPoint bp in events)
             {
+                if (IsBetweenOwnShips(bp))
+                    trip.OwnShipJoints.Add(bp.Id);
                 if (bp.Type == BranchPointType.Undock)
                 {
                     ReadUndock(trip, bp);
@@ -190,6 +192,16 @@ namespace Parsek
                 foreach (MissionTripStation station in StationsMetAt(bp, windows))
                     AddDock(trip, bp, station);
             }
+        }
+
+        // Every recorded side of a dock or an undock, before it and after it, is a ship of the mission alone. A dock
+        // names its partner even when that one was not recorded, so its sides are read with it.
+        private bool IsBetweenOwnShips(BranchPoint bp)
+        {
+            List<Contents> sides = bp.Type == BranchPointType.Dock
+                ? new List<Contents>(SidesOf(bp)) : RecordingsOf(bp.ParentRecordingIds).ConvertAll(ContentsOf);
+            sides.AddRange(ChildrenOf(bp).ConvertAll(ContentsOf));
+            return sides.Count > 0 && sides.TrueForAll(c => c.Own && c.Stations.Count == 0);
         }
 
         // The stop's station leaves the ship: the undock's children hold them apart.
@@ -211,6 +223,7 @@ namespace Parsek
                     if (ReferenceEquals(trip.Stops[i].Station, station))
                     {
                         trip.Stops[i].UndockUT = bp.UT;
+                        trip.Stops[i].UndockUTs.Add(bp.UT);
                         break;
                     }
             }
@@ -233,6 +246,8 @@ namespace Parsek
             if (last != null && ReferenceEquals(last.Station, station))
             {
                 last.Docks++;
+                if (!double.IsNaN(last.UndockUT))
+                    last.Away.Add(new KeyValuePair<double, double>(last.UndockUT, bp.UT));
                 last.UndockUT = double.NaN;
                 return;
             }

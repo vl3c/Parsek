@@ -190,7 +190,7 @@ namespace Parsek.Tests
             Assert.Equal("race_a", previous.Link.RaceId);
             Assert.Equal(RaceGateTransition.Switched, RaceGate.Apply(RaceGate.Decide(Mark("race_b", "3"), true, false), out previous));
 
-            Assert.Equal(RaceGateTransition.Left, RaceGate.Clear(out previous));
+            Assert.Equal(RaceGateTransition.LeftRace, RaceGate.Clear(out previous));
             Assert.Equal("race_b", previous.Link.RaceId);
             Assert.False(RaceGate.HasRaceMark);
             Assert.False(RaceGate.IsRaceActive);

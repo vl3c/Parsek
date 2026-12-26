@@ -188,11 +188,11 @@ namespace Parsek
                     }
 
             var structureCache = new Dictionary<string, MissionStructure>(StringComparer.Ordinal);
-            var viewCache = new Dictionary<string, MissionThroughLineView>(StringComparer.Ordinal);
             var intervalKeyCache = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             // M-MIS-8: derived cross-tree dock links per mission tree (reused across same-tree
-            // missions), and foreign composition roots per foreign tree.
+            // missions), and the partner's side per foreign tree. Composition roots are own trees'.
             var linksCache = new Dictionary<string, List<ForeignDockLink>>(StringComparer.Ordinal);
+            var partnerCache = new Dictionary<string, PartnerTreeView>(StringComparer.Ordinal);
             var compRootsCache = new Dictionary<string, List<MissionCompositionNode>>(StringComparer.Ordinal);
             // Design Q6 (chapter grouping): built lazily on the first mission that actually has
             // an interval exclusion to judge, so a store with no trimmed mission pays nothing.
@@ -242,30 +242,20 @@ namespace Parsek
                         if (!m.IncludedForeignDockLinkIds.Contains(link.LinkId)
                             || !byId.TryGetValue(link.ForeignTreeId, out RecordingTree foreignTree))
                             continue;
-                        if (!structureCache.TryGetValue(foreignTree.Id, out MissionStructure fs))
+                        if (!partnerCache.TryGetValue(foreignTree.Id, out PartnerTreeView partner))
                         {
-                            fs = MissionStructureBuilder.Build(foreignTree);
-                            structureCache[foreignTree.Id] = fs;
+                            partner = new PartnerTreeView(foreignTree, EffectiveState.CurrentSupersedesOrEmpty());
+                            partnerCache[foreignTree.Id] = partner;
                         }
-                        if (!viewCache.TryGetValue(foreignTree.Id, out MissionThroughLineView fv))
-                        {
-                            fv = MissionThroughLineBuilder.Build(fs);
-                            viewCache[foreignTree.Id] = fv;
-                        }
-                        if (!compRootsCache.TryGetValue(foreignTree.Id, out List<MissionCompositionNode> fRoots))
-                        {
-                            fRoots = MissionCompositionBuilder.Build(fs);
-                            compRootsCache[foreignTree.Id] = fRoots;
-                        }
-                        var journeySet = new HashSet<string>(
-                            MissionCrossTreeDock.ComputePartnerJourneyLegIds(foreignTree, link),
-                            StringComparer.Ordinal);
-                        var journeyWindows = MissionCrossTreeDock.ComputeJourneyWindowsByOwner(
-                            fs, fv, journeySet);
                         if (foreignValidKeys == null)
                             foreignValidKeys = new HashSet<string>(StringComparer.Ordinal);
-                        MissionCrossTreeDock.CollectJourneySelectableKeys(
-                            fRoots, journeyWindows, foreignValidKeys);
+                        CollectJourneyKeys(partner.Flight.Structure, partner.Lines, partner.Roots,
+                            MissionCrossTreeDock.ComputePartnerJourneyLegIds(partner.Flight, link), foreignValidKeys);
+                        // The replaced attempt's keys stay valid, as they do for the mission's own tree.
+                        if (partner.Flight.AnyReplaced)
+                            CollectJourneyKeys(partner.Flight.RawStructure,
+                                MissionThroughLineBuilder.Build(partner.Flight.RawStructure), partner.RawRoots,
+                                MissionCrossTreeDock.ComputePartnerJourneyLegIds(foreignTree, link), foreignValidKeys);
                     }
                 }
 
@@ -421,6 +411,13 @@ namespace Parsek
                 excluded.Remove(stale[s]);
             return stale.Count;
         }
+
+        private static void CollectJourneyKeys(
+            MissionStructure structure, MissionThroughLineView lines, List<MissionCompositionNode> roots,
+            List<string> journeyLegIds, HashSet<string> into)
+            => MissionCrossTreeDock.CollectJourneySelectableKeys(roots,
+                MissionCrossTreeDock.ComputeJourneyWindowsByOwner(
+                    structure, lines, new HashSet<string>(journeyLegIds, StringComparer.Ordinal)), into);
 
         // Collects the HeadLegId of every SELECTABLE composition node (intervals / branches that
         // carry an include checkbox; not roster atoms) into <paramref name="into"/>, recursing into

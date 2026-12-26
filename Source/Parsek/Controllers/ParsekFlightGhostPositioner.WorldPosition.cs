@@ -59,13 +59,17 @@ namespace Parsek
         /// caller that names none (the ghost CommNet node, which stands for the real flight on the live
         /// clock and never for a loop copy) reads the recorded place. A ship that circles between its burns
         /// (<see cref="LoopCircling"/>) is where the orbit has carried it, or with
-        /// <paramref name="beforeCircling"/> where it was recorded.
+        /// <paramref name="beforeCircling"/> where it was recorded. A ship held docked
+        /// (<see cref="GhostPlaybackState.dockedHold"/>) is on the live station's port, which its recorded
+        /// dock spot need not be near.
         /// </summary>
         internal bool TryResolvePlaybackWorldPosition(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null,
             bool beforeCircling = false)
         {
+            if (state?.dockedHold != null && TryResolveDockedHoldPosition(state.dockedHold, traj, playbackUT, out worldPos))
+                return true;
             LoopCircling circling = ResolveQueryCircling(index, traj, playbackUT, out bool shadowSections);
             if (circling != null && !beforeCircling)
                 return TryResolveCirclingWorldPosition(
@@ -108,7 +112,7 @@ namespace Parsek
                     lane.Catalog);
             bool authoredGapHasShadow =
                 skipRecordedRelativeResolverForAuthoredFrameGap
-                && diagnostic.BodyFixedFramesCoverUT;
+                && diagnostic.SectionSurfaceDrawsUT;
 
             if (!authoredGapHasShadow
                 && TryResolveOrbitTailWorldPosition(
@@ -119,10 +123,16 @@ namespace Parsek
 
             if (traj.TrackSections != null && traj.TrackSections.Count > 0)
             {
-                int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
+                int sectionIdx = GhostPlaybackEngine.DrawnSectionIndex(traj, playbackUT, shadowSections);
                 if (sectionIdx >= 0)
                 {
                     var section = traj.TrackSections[sectionIdx];
+                    if (!shadowSections
+                        && TryGetStationLeaveTarget(traj, playbackUT, out RelativeSectionPlaybackTarget leaving)
+                        && TryResolveRelativeWorldPosition(
+                            leaving.Section.frames, playbackUT, leaving, traj.RecordingFormatVersion, out worldPos,
+                            WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut)))
+                        return true;
                     if (section.referenceFrame == ReferenceFrame.Relative)
                     {
                         var target = new RelativeSectionPlaybackTarget(
@@ -221,7 +231,7 @@ namespace Parsek
                         // is drawn.
                         if (TryResolveCheckpointSectionOrbitPoint(
                                 index, sectionIdx, section, playbackUT,
-                                WorldPositionLoopTurnBack(state, playbackUT, coastLeadSeconds, unstampedCut), traj.RecordingId,
+                                WorldPositionLoopTurnBack(state, playbackUT, coastLeadSeconds, unstampedCut), traj,
                                 out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint,
                                 queryRiderState: state))
                         {
@@ -244,7 +254,8 @@ namespace Parsek
                         traj.TrackSections,
                         sectionIdx,
                         out List<TrajectoryPoint> bodyFixedFrames,
-                        out _))
+                        out _,
+                        playbackUT))
                     {
                         // Section-local absolute frames are authoritative at
                         // frame boundaries. The flat Points list can contain
@@ -379,7 +390,8 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = reaimed.Inner.TrackSections;
             if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _))
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _, playbackUT)
+                || !JoinsItsOrbits(reaimed, frames[0].bodyName, WorldPositionLoopTurnBack(state, playbackUT), knobShift))
                 return false;
             int sectionCachedIndex = 0;
             if (!TryResolvePointWorldPosition(
@@ -475,6 +487,89 @@ namespace Parsek
 
             return TryResolvePointWorldPosition(
                 points, ref cachedIndex, targetUT, out worldPos, flatPointSections);
+        }
+
+        /// <summary>
+        /// Body-fixed samples that carry an Absolute section from its <paramref name="last"/> own sample to its end:
+        /// the following sections' samples up to the first one at or past the end, or, where an orbit checkpoint comes
+        /// next, the place that orbit takes over. Null at a <paramref name="playbackUT"/> the section's own samples
+        /// reach and when nothing on the same body follows. A stretch without samples of
+        /// <see cref="UnrecordedCoastBridge.MinHoleSeconds"/> or more before the orbit is no straight way to it.
+        /// </summary>
+        internal static List<TrajectoryPoint> FramesPastSectionEnd(
+            List<TrackSection> trackSections, int sectionIdx, TrajectoryPoint last, double playbackUT)
+        {
+            if (playbackUT <= last.ut)
+                return null;
+            double endUT = trackSections[sectionIdx].endUT;
+            List<TrajectoryPoint> past = null;
+            TrajectoryPoint reached = last;
+            for (int i = sectionIdx + 1; i < trackSections.Count; i++)
+            {
+                TrackSection next = trackSections[i];
+                if (next.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                {
+                    if (!IsSurfaceSection(trackSections[sectionIdx])
+                        && TryGoOnAlongNextOrbit(next, endUT, reached, out TrajectoryPoint onOrbit))
+                        (past ?? (past = new List<TrajectoryPoint>())).Add(onOrbit);
+                    return past;
+                }
+
+                List<TrajectoryPoint> frames = GetAbsolutePlaybackFrameList(next);
+                if (frames == null)
+                    return past;
+                for (int k = 0; k < frames.Count; k++)
+                {
+                    TrajectoryPoint candidate = frames[k];
+                    if (!string.Equals(candidate.bodyName, last.bodyName, StringComparison.Ordinal))
+                        return past;
+                    if (!(candidate.ut > reached.ut + 1e-6))
+                        continue;
+                    (past ?? (past = new List<TrajectoryPoint>())).Add(candidate);
+                    reached = candidate;
+                    if (candidate.ut >= endUT)
+                        return past;
+                }
+            }
+            return past;
+        }
+
+        // A landed ship stands where it was recorded; the orbit of one is a path through the ground.
+        private static bool IsSurfaceSection(TrackSection section)
+            => section.environment == SegmentEnvironment.SurfaceMobile
+                || section.environment == SegmentEnvironment.SurfaceStationary;
+
+        // The last sample moved over the ground as the recorded orbit moves from the sample's time to the instant the
+        // checkpoint takes over. Only the way it goes is read from the orbit: the samples of a piece turned with its
+        // planet are longitudes of their own, so a place read off the orbit can be thousands of km from them.
+        private static bool TryGoOnAlongNextOrbit(
+            TrackSection checkpoint, double sectionEndUT, TrajectoryPoint last, out TrajectoryPoint point)
+        {
+            point = last;
+            List<OrbitSegment> orbits = checkpoint.recordedCheckpoints ?? checkpoint.checkpoints;
+            double ut = Math.Max(sectionEndUT, checkpoint.startUT);
+            if (!(ut > last.ut + 1e-6) || ut - last.ut >= UnrecordedCoastBridge.MinHoleSeconds
+                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, last.ut, PlaybackBodyRotation,
+                    out string fromBody, out double fromLat, out double fromLon, out double fromAlt)
+                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, ut, PlaybackBodyRotation,
+                    out string toBody, out double toLat, out double toLon, out double toAlt)
+                || !string.Equals(fromBody, last.bodyName, StringComparison.Ordinal)
+                || !string.Equals(toBody, last.bodyName, StringComparison.Ordinal))
+                return false;
+            double turned = (toLon - fromLon) % 360.0;
+            point.ut = ut;
+            point.latitude += toLat - fromLat;
+            point.longitude += turned > 180.0 ? turned - 360.0 : turned < -180.0 ? turned + 360.0 : turned;
+            point.altitude += toAlt - fromAlt;
+            return true;
+        }
+
+        private static TrajectoryMath.BoundaryFrame.BodyRotation? PlaybackBodyRotation(string bodyName)
+        {
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), bodyName);
+            return object.ReferenceEquals(body, null)
+                ? (TrajectoryMath.BoundaryFrame.BodyRotation?)null
+                : Parsek.Rendering.AnchorPropagator.ReadBodyRotationCore(body);
         }
 
         internal static bool TryFindAdjacentAbsolutePlaybackFrame(

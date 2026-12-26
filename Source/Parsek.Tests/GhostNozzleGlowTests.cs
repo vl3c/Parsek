@@ -304,8 +304,10 @@ namespace Parsek.Tests
             Assert.Equal((double)0.5f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.75f, 0f, 0.025f, 10.0), 4);
             Assert.Equal(0f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.75f, 0f, 0.025f, 1000.0));
             // SetScalar switches on at 0.5 exactly.
-            Assert.Equal(1f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0f, 0.5f, 1f, 2.0));
-            Assert.Equal(0f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0f, 0.499f, 1f, 2.0));
+            Assert.Equal(1f, GhostPlaybackLogic.ComputeNozzleGlowRamp(
+                0f, GhostPlaybackLogic.NozzleGlowRampEnd(0.5f), 1f, 2.0));
+            Assert.Equal(0f, GhostPlaybackLogic.ComputeNozzleGlowRamp(
+                0f, GhostPlaybackLogic.NozzleGlowRampEnd(0.499f), 1f, 2.0));
             Assert.Equal(0.3f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.3f, 1f, 1f, -1.0));
             Assert.Equal(0.3f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.3f, 1f, 1f, double.NaN));
             Assert.Equal(0.3f, GhostPlaybackLogic.ComputeNozzleGlowRamp(0.3f, 1f, 0f, 5.0));
@@ -1526,6 +1528,15 @@ namespace Parsek.Tests
         [InlineData("FXModuleAnimateRCS", false, false)]
         public void HeatClipMissing_OnlyForAModuleAnimateHeatWithoutItsClip(string source, bool modelHoldsClip, bool expected)
             => Assert.Equal(expected, GhostVisualBuilder.IsHeatClipMissing(source, modelHoldsClip));
+
+        // PP-60: Ven's Twitch and SXT's Commodore stay dark in stock (their clip's target is not
+        // in the model); the ghost's nozzle glowed orange with the generic colours.
+        [Theory]
+        [InlineData("ModuleAnimateHeat", false)]
+        [InlineData("FXModuleAnimateThrottle", true)]
+        [InlineData("FXModuleAnimateRCS", true)]
+        public void GenericHeatColours_AreNotForAModuleAnimateHeat(string source, bool expected)
+            => Assert.Equal(expected, GhostVisualBuilder.UsesGenericHeatRamp(source));
 
         [Fact]
         public void HeatEvents_OnAPartWhoseClipIsMissing_DrawNothing()

@@ -80,6 +80,7 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Laythe and Tylo round Jool: \\[every=70640\\.86s [^\\r\\n]*tour=Laythe>Tylo",
   "ExtractConstraints: moon-rooted frame launchMoon=Laythe planet=Jool launchMoonPeriod=",
   "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Laythe ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Tylo\\) same-parent P=[^;\\r\\n]+; Orbital\\(Laythe\\) same-parent P=",
   "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=\\w+ anchor [^ \\r\\n]+ P=2119[0-9]{2}(\\.[0-9]+)? method=dominant-intercept cadence [^ \\r\\n]+ fixedCadenceResidual=[^ \\r\\n]+ fixedCadenceWithinTol=yes",

@@ -9,7 +9,7 @@ namespace Parsek.Tests
     /// (docs/dev/plan-launch-boundary-overlap.md, Design B): the gated advance helper
     /// (<see cref="GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds"/>), the dual-clock frame
     /// (<see cref="GhostPlaybackLogic.ComputeSpanLoopFrame"/>) emitting a SECONDARY on the zero-slack loops, and
-    /// the per-member decision (<see cref="GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender"/> /
+    /// the per-member decision (<see cref="GhostPlaybackLogic.DecideUnitSecondaryRenderAt"/> /
     /// <see cref="GhostPlaybackLogic.ResolveTrackingStationSampleFrame"/>). Covers plan section 9 tests 1-4:
     /// - the gated helper returns the capped advance on a slack&gt;0 loop and the FULL raw delta on a zero-slack loop;
     /// - the zero-slack loop emits HasSecondary inside the borrow window, false outside, with the section 7 invariants
@@ -298,7 +298,7 @@ namespace Parsek.Tests
             }
         }
 
-        // === Test 4: DecideBoundaryOverlapSecondaryRender - per-member independence =================
+        // === Test 4: DecideUnitSecondaryRenderAt - per-member independence =================
 
         [Fact]
         public void DecideSecondary_RendersInMemberWindow_HiddenOutside()
@@ -311,34 +311,22 @@ namespace Parsek.Tests
 
             // The secondary's in-SOI ascent loopUT is near spanStart; a member spanning the whole recording
             // contains it -> Render.
-            var render = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                inBorrowUT, ZAnchor, ZS0, ZS1, ZCad, ZS0, ZS1,
-                out double secUT, out long secCycle,
-                schedule: null, loiterCuts: null, arrivalHoldSeconds: 0.0, arrivalHoldAtUT: double.NaN,
-                arrivalHoldAlignPeriod: double.NaN, launchBodyRotationPeriod: ZTsid, launchHoldEngaged: true,
-                soiExitAtUT: ZSoiExit);
+            var render = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                ZeroSlackUnit(), inBorrowUT, ZS0, ZS1, out double secUT, out long secCycle);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render, render);
             Assert.Equal(2, secCycle);
             Assert.True(secUT >= ZS0 - Tol && secUT <= ZS1 + Tol);
 
             // A member window that EXCLUDES the secondary's ascent leg (e.g. only [700,1000], the late part of the
             // recording) -> HiddenOutsideWindow (the secondary is the in-SOI ascent, near spanStart, < 700).
-            var hidden = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                inBorrowUT, ZAnchor, ZS0, ZS1, ZCad, 700.0, ZS1,
-                out double _, out long _,
-                schedule: null, loiterCuts: null, arrivalHoldSeconds: 0.0, arrivalHoldAtUT: double.NaN,
-                arrivalHoldAlignPeriod: double.NaN, launchBodyRotationPeriod: ZTsid, launchHoldEngaged: true,
-                soiExitAtUT: ZSoiExit);
+            var hidden = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                ZeroSlackUnit(), inBorrowUT, 700.0, ZS1, out double _, out long _);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.HiddenOutsideWindow, hidden);
 
             // Outside the borrow window -> NoSecondary.
             double outBorrowUT = ZAnchor + 1 * ZCad + 200.0;
-            var none = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                outBorrowUT, ZAnchor, ZS0, ZS1, ZCad, ZS0, ZS1,
-                out double _, out long _,
-                schedule: null, loiterCuts: null, arrivalHoldSeconds: 0.0, arrivalHoldAtUT: double.NaN,
-                arrivalHoldAlignPeriod: double.NaN, launchBodyRotationPeriod: ZTsid, launchHoldEngaged: true,
-                soiExitAtUT: ZSoiExit);
+            var none = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                ZeroSlackUnit(), outBorrowUT, ZS0, ZS1, out double _, out long _);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary, none);
         }
 
@@ -349,29 +337,30 @@ namespace Parsek.Tests
             // regardless of the member window or the probe UT (invariant 2: no secondary on aligned loops).
             for (double t = AAnchor; t <= AAnchor + 4.0 * ACad; t += 19.0)
             {
-                var d = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    t, AAnchor, AS0, AS1, ACad, AS0, AS1, out double _, out long _,
-                    schedule: null, loiterCuts: null, arrivalHoldSeconds: 0.0, arrivalHoldAtUT: double.NaN,
-                    arrivalHoldAlignPeriod: double.NaN, launchBodyRotationPeriod: ATsid, launchHoldEngaged: true,
-                    soiExitAtUT: ASoiExit);
+                var d = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                AlignedUnit(), t, AS0, AS1, out double _, out long _);
                 Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary, d);
             }
         }
 
         // === ResolveTrackingStationSampleFrame - primary + optional secondary via the LoopUnit =====
 
-        private static GhostPlaybackLogic.LoopUnitSet BuildZeroSlackUnit()
-        {
-            var unit = new GhostPlaybackLogic.LoopUnit(
-                0, new[] { 0 }, ZS0, ZS1, ZCad, ZAnchor, ZCad, null, null, null, null,
+        private static GhostPlaybackLogic.LoopUnit ZeroSlackUnit() => HeldUnit(ZS0, ZS1, ZCad, ZAnchor, ZTsid, ZSoiExit);
+        private static GhostPlaybackLogic.LoopUnit AlignedUnit() => HeldUnit(AS0, AS1, ACad, AAnchor, ATsid, ASoiExit);
+
+        private static GhostPlaybackLogic.LoopUnit HeldUnit(
+            double s0, double s1, double cadence, double anchor, double day, double soiExit)
+            => new GhostPlaybackLogic.LoopUnit(
+                0, new[] { 0 }, s0, s1, cadence, anchor, cadence, null, null, null, null,
                 loiterCuts: null, arrivalHoldSeconds: 0.0, arrivalHoldAtUT: double.NaN,
                 arrivalAlignPeriodSeconds: double.NaN, arrivalAmberReason: null,
-                launchBodyRotationPeriodSeconds: ZTsid, launchHoldEngaged: true,
-                recordedSoiExitUT: ZSoiExit);
-            return new GhostPlaybackLogic.LoopUnitSet(
-                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
+                launchBodyRotationPeriodSeconds: day, launchHoldEngaged: true,
+                recordedSoiExitUT: soiExit);
+
+        private static GhostPlaybackLogic.LoopUnitSet BuildZeroSlackUnit()
+            => new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, ZeroSlackUnit() } },
                 new Dictionary<int, int> { { 0, 0 } });
-        }
 
         [Fact]
         public void TsSampleFrame_PrimaryPlusSecondary_InBorrowWindow()

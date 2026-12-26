@@ -1,0 +1,109 @@
+schema = 1
+id = "PP-71-part-parity-firespitter-states"
+tier = "operator"
+# PART GHOST PARITY OF FIRESPITTER'S MOVING PARTS, END POSES (todo FIRESPITTER-WINGS). PP-70
+# photographs the motion; this lane presses the same poses and photographs where they END: the
+# F-86 wing's flap at 40 degrees and its slat out, the air brake at 45, the engines tilted by
+# 90. Each case stands beside three ghosts: the one the recorded part events pose, the one
+# built from the deployed snapshot, and the stowed reference. PP-31's shape
+# (docs/dev/design-part-ghost-parity.md, D.13).
+#
+# CASES. Counted over the configs of the pinned Firespitter 7.17: 8. Seven poses (the wing's
+# flap and slat, each with the wing on the ship's right and on its left; the air brake; the
+# small and the large tilting engine) and the bomber cockpit's stock animation. `states=` takes
+# state words, not families, so the lane asks for `deployed`; the pack's one lamp is PP-31's.
+#
+# WHAT TO READ FIRST. The mod does not save how far a pose has come, only its target, so a real
+# part loaded deployed runs there from its rest while the ghost stands at the target at once.
+# The sweep photographs the real part after it has stood still for half a second, so the
+# snapshot ghost must match it. The flap stands 0.34 degrees off its model by the mod's own
+# sum; the ghost does the same.
+#
+# SIZING. 8 cases at 2.2 to 4 s each are about half a minute, plus 150 s of boot, load and
+# controls. If the step answers `done=false` the run reads INVALID(parity-incomplete): add a
+# run step, never a longer one.
+#
+# GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
+# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the
+# `state cases:` line, one flap and one air brake that reached their pose, and no
+# `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-31 flies the same
+# cases among about 215 others in four steps; this one answers for the poses in a few minutes.
+# (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
+# measurement; a step ends when its cases are done. (4)/(5) No burns, no coasts. (6) `[retry]
+# policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps. (7)
+# Recording count pinned at 0. (8) Tier: operator, 135 s. (9) flight_efficiency.py
+# check owed.
+#
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_0502, 135 s): 8 of 8 cases pass.
+description = "LIVE-PROVEN 2026-12-25 (todo FIRESPITTER-WINGS): part ghost parity of Firespitter's moving parts on modded-planes: the F-86 wing's flap and slat out (right and left), the air brake open and the engines tilted beside their Parsek ghosts in LKO, in one source-filtered PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-planes"
+tags = ["part-parity", "ghost-visual", "modded-planes", "flown", "PP-71"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # One time-boxed step holds the whole selection with room to spare.
+  { cmd = "PartParitySweep", args = { label = "pp71", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp71", op = "run", source = "Firespitter", states = "deployed", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp71 op=run ok=true label=pp71 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp71 elapsed=[0-9.]+s label=pp71 done=(true|false) ",
+  # The step planned an orbit state run.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=deployed contexts=none install=[1-9][0-9]* \\(",
+  # A flap and an air brake reached their pose, and the recorder's own poll wrote it. The line
+  # also says at what frame rate the real part moved (a wing's speed follows it, design D.13).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case fsfighterjetwing--[^ ]*: pose FSwing\\.flapTarget moved for [0-9.]+s at [0-9.]+ frames a game second, steps=frame .* poseEvents=[1-9]",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case fsairbrake--[^ ]*: pose FSairBrake\\.targetAngle moved for [0-9.]+s at [0-9.]+ frames a game second, steps=tick poseEvents=[1-9][0-9]* activeVesselTicks=[1-9][0-9]*",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, 1 reset of 120 s, 1 run step) come to 1080 s;
+# the rest is the slower boot of the modded install.
+budgetSeconds = 1320
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -41,6 +41,8 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = l => lines.Add(l);
             ParsekLog.VerboseOverrideForTesting = true;
+            // The lanes' patterns read these lines, and other test classes leave the builder silenced.
+            MissionLoopUnitBuilder.SuppressLogging = false;
             GhostPlaybackLogic.ResetForTesting();
         }
 

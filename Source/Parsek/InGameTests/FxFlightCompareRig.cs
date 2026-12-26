@@ -206,8 +206,18 @@ namespace Parsek.InGameTests
             return sb.ToString();
         }
 
+        /// <summary>Firefly draws the real ship's fire instead of stock and keeps stock's at 0
+        /// (lane PP-74). Raising it would draw both, and the rig's isolation frames, which switch
+        /// stock's off, then show the real ship's fire still on.</summary>
+        private static bool FireflyInstalled() => GhostAeroFxRenderer.FindFireflyAssembly() != null;
+
         private void RaiseAeroQuality(string leg)
         {
+            if (FireflyInstalled())
+            {
+                ParsekLog.Info(Tag, $"{leg} aero fx quality left at {GameSettings.AERO_FX_QUALITY.ToString(Ic)}: Firefly draws the fire | {AeroLine()}");
+                return;
+            }
             AerodynamicsFX a = Aero();
             int detailBefore = DetailLevel(a);
             if (!aeroQualitySaved) { aeroQualityBefore = GameSettings.AERO_FX_QUALITY; aeroQualitySaved = true; }
@@ -762,7 +772,7 @@ namespace Parsek.InGameTests
             RecordMark(mark, v);
             Vessel booster = FindLoadedVesselWithPart(boosterPartPid, v);
             Part boosterPart = booster != null ? FindPart(booster, boosterPartPid) : null;
-            List<Plan.ShotPlan> plan = Plan.AeroMarkShots(boosterPart != null);
+            List<Plan.ShotPlan> plan = Plan.AeroMarkShots(boosterPart != null, FireflyInstalled());
             var frames = new Dictionary<string, Color32[]>();
             Plan.PoseSpec current = null;
             int w = 0, h = 0;

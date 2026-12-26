@@ -85,6 +85,9 @@ namespace Parsek.Tests.Logistics
         {
             internal double UT;
             internal long LastFired = -1;
+            // Launches are checked too; the first one is in the air when the first tick runs.
+            internal long LastLaunched;
+            internal HashSet<long> HeldAtLaunch = new HashSet<long>();
             internal int Delivered;
             internal int Blocked;
             internal int ShortDelivered;
@@ -97,6 +100,7 @@ namespace Parsek.Tests.Logistics
             {
                 var copy = (PaymentModel)MemberwiseClone();
                 copy.Amounts = new Dictionary<long, double>(Amounts);
+                copy.HeldAtLaunch = new HashSet<long>(HeldAtLaunch);
                 return copy;
             }
         }
@@ -112,13 +116,23 @@ namespace Parsek.Tests.Logistics
         {
             m.UT = ut;
             long dock = ModelDockCycle(ut);
-            // Every owed cycle runs, oldest first (warp catch-up).
-            while (m.LastFired < dock)
+            long launched = (long)Math.Floor((ut - Anchor) / Cadence);
+            // Every launch and every owed cycle, oldest first (warp catch-up): a launch comes before
+            // its own dock and after the dock of the cycle before it.
+            while (m.LastFired < dock || m.LastLaunched < launched)
             {
-                long cycle = ++m.LastFired;
-                // Held only when the outpost is full; otherwise it takes what it has room for.
                 double room = PaymentOutpostCapacity - m.Outpost;
-                if (room < RouteRunCargo.SmallestDelivery)
+                if (m.LastLaunched < launched && m.LastLaunched <= m.LastFired)
+                {
+                    m.LastLaunched++;
+                    if (room < RouteRunCargo.SmallestDelivery)
+                        m.HeldAtLaunch.Add(m.LastLaunched);
+                    continue;
+                }
+                long cycle = ++m.LastFired;
+                // Held only when the outpost is full, as the ship leaves or as it arrives; otherwise
+                // it takes what it has room for.
+                if (m.HeldAtLaunch.Contains(cycle) || room < RouteRunCargo.SmallestDelivery)
                 {
                     m.Blocked++;
                     continue;

@@ -460,7 +460,7 @@ namespace Parsek
                         || e.eventType == PartEventType.EngineThrottle)
                         events.Add(e);
             }
-            events.Sort((a, b) => a.ut.CompareTo(b.ut));
+            events.SortCounted((a, b) => a.ut.CompareTo(b.ut));
             var on = new HashSet<ulong>();
             var firings = new List<KeyValuePair<double, double>>();
             double open = double.NaN;

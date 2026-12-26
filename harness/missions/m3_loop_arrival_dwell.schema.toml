@@ -28,6 +28,21 @@ required = true
 type = "number"
 min = 0.0
 
+# How much later than on its even step launch 0 shows each of the three moments: every window flies its own path
+# (docs/dev/route-and-loop-rules.md, G7). Negative is earlier; omitted is the even step. ReplayLaneSpecTests works
+# all three out from the loop the game would build.
+[params.departsLaterSeconds]
+required = false
+type = "number"
+
+[params.arrivesLaterSeconds]
+required = false
+type = "number"
+
+[params.parksLaterSeconds]
+required = false
+type = "number"
+
 [params.loopIntervalSeconds]
 required = false
 type = "number"

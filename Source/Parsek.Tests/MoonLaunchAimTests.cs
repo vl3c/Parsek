@@ -216,7 +216,7 @@ namespace Parsek.Tests
                 else
                     Assert.Equal(17, k);
             }
-            Assert.InRange(most, fromGround ? 0.0 : MoonBends.MaxEdgeStep, MoonLaunchAim.MaxEdgeStep);
+            Assert.InRange(most, fromGround ? 0.0 : MoonBend.MaxEdgeStep, MoonLaunchAim.MaxEdgeStep);
         }
 
         // A window without an aimed way out keeps its aimed arrival: neither path turns with the other there.
@@ -230,7 +230,7 @@ namespace Parsek.Tests
             ReaimMissionPlan plan = f.Unit.ReaimPlan.Value;
             ReaimWindowPlanner.ReaimWindowSchedule whole = MoonLaunchPlanner.OnWholeOrbits(f.Unit.ReaimSchedule.Value);
             whole = MoonLaunchPlanner.WithTurns(whole, whole.MoonLaunch.TurnsFrom(whole.FirstDepartureUT,
-                (ut, fixedExit) => new MoonTurnAnswer { Decline = "no-way-out" }, plan.MoonExitAim));
+                (w, ut, fixedExit) => new MoonTurnAnswer { Decline = "no-way-out" }, plan.MoonExitAim));
             Recording ship = f.Committed[f.Unit.TransferMemberIndex];
             int landings = 0;
             for (long k = 0; k < 8; k++)

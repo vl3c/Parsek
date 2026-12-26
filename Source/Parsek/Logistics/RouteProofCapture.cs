@@ -1519,17 +1519,21 @@ namespace Parsek
         /// window's <see cref="RouteConnectionWindow.EndpointRootPartUId"/> when BOTH are
         /// known; an unknown value on either side degrades to the part-pid overlap.
         /// </param>
-        /// <param name="recordingStartUT">This recording's start UT.</param>
-        /// <param name="transportStartResources">This recording's transport-half start resources (the OPEN-window end manifest).</param>
-        /// <param name="transportStartInventory">This recording's transport-half start inventory (the OPEN-window end manifest).</param>
+        /// <param name="endUT">
+        /// The moment the span ends: this recording's start, or the undock when the window is the
+        /// one of the whole stay (<see cref="RouteSplitStay.WindowsOfStay"/>). That undock may be
+        /// the one that closed the window.
+        /// </param>
+        /// <param name="transportEndResources">The transport half's resources at <paramref name="endUT"/> (the OPEN-window end manifest).</param>
+        /// <param name="transportEndInventory">The transport half's inventory at <paramref name="endUT"/> (the OPEN-window end manifest).</param>
         internal static PredecessorPickupEvidence ClassifyPredecessorPickup(
             IReadOnlyList<RouteConnectionWindow> predecessorWindows,
             IReadOnlyList<uint> transportHalfPartPids,
             IReadOnlyList<uint> originHalfPartPids,
             uint originHalfRootPartUId,
-            double recordingStartUT,
-            Dictionary<string, ResourceAmount> transportStartResources,
-            List<InventoryPayloadItem> transportStartInventory)
+            double endUT,
+            Dictionary<string, ResourceAmount> transportEndResources,
+            List<InventoryPayloadItem> transportEndInventory)
         {
             var evidence = new PredecessorPickupEvidence();
             if (predecessorWindows == null || predecessorWindows.Count == 0)
@@ -1575,9 +1579,9 @@ namespace Parsek
                 return evidence;
             }
 
-            if (double.IsNaN(recordingStartUT)
-                || latest.DockUT > recordingStartUT
-                || (latest.IsComplete && latest.UndockUT > recordingStartUT))
+            if (double.IsNaN(endUT)
+                || latest.DockUT > endUT
+                || (latest.IsComplete && latest.UndockUT > endUT))
             {
                 evidence.Outcome = PredecessorPickupOutcome.WindowAfterRecordingStart;
                 return evidence;
@@ -1601,8 +1605,8 @@ namespace Parsek
                     evidence.Outcome = PredecessorPickupOutcome.TransportPartSetDrift;
                     return evidence;
                 }
-                endResources = transportStartResources;
-                endInventory = transportStartInventory;
+                endResources = transportEndResources;
+                endInventory = transportEndInventory;
             }
 
             if (endResources == null && endInventory == null)
@@ -1611,9 +1615,18 @@ namespace Parsek
                 return evidence;
             }
 
+            // Both dock manifests were read off one snapshot, and a ship that held nothing of a
+            // kind reads null there. So one known manifest makes the other an empty one, not an
+            // unknown one; with neither there is nothing to compare against.
+            if (latest.DockTransportResources == null && latest.DockTransportInventory == null)
+            {
+                evidence.Outcome = PredecessorPickupOutcome.Unmeasurable;
+                return evidence;
+            }
+
             OriginPickupKind rise = ClassifyOriginPickup(
-                latest.DockTransportResources, endResources,
-                latest.DockTransportInventory, endInventory);
+                latest.DockTransportResources ?? new Dictionary<string, ResourceAmount>(), endResources,
+                latest.DockTransportInventory ?? new List<InventoryPayloadItem>(), endInventory);
 
             if (rise == OriginPickupKind.Gain)
                 evidence.Outcome = PredecessorPickupOutcome.GainFromPredecessorWindow;
@@ -1811,7 +1824,8 @@ namespace Parsek
             string activeSideLiveVesselGuid = null,
             IReadOnlyList<RouteConnectionWindow> predecessorConnectionWindows = null,
             double recordingStartUT = double.NaN,
-            string predecessorContext = null)
+            string predecessorContext = null,
+            string stayWindowRecordingId = null)
         {
             string context = string.IsNullOrEmpty(recordingContext) ? "<none>" : recordingContext;
             string utToken = undockUT.ToString("R", CultureInfo.InvariantCulture);
@@ -1877,15 +1891,19 @@ namespace Parsek
                 return false;
             }
 
-            // THE AUTHORITATIVE SIGNAL: did a connection window on this recording WITNESS this
+            // THE AUTHORITATIVE SIGNAL: did a connection window of this docked stay WITNESS this
             // pair's dock, and which half did it call its transport. Also the fact the bind
-            // gate keys on - a witnessed dock that moved nothing aboard is a delivery.
-            bool dockWitnessed = TryResolveWitnessedDockTransportHalf(
+            // gate keys on - a witnessed dock that moved nothing aboard is a delivery. The window
+            // may be on an earlier leg of the stay (stayWindowRecordingId names it): then this
+            // recording did not see the dock itself, and its own manifests span only the last leg.
+            bool stayWitnessed = TryResolveWitnessedDockTransportHalf(
                 recordingConnectionWindows,
                 halfA.PartPersistentIds,
                 halfB.PartPersistentIds,
                 out bool windowNamesHalfATransport,
                 out bool windowNamesHalfBTransport);
+            bool witnessedOnEarlierLeg = stayWitnessed && !string.IsNullOrEmpty(stayWindowRecordingId);
+            bool dockWitnessed = stayWitnessed && !witnessedOnEarlierLeg;
 
             // THE CROSS-CHECK: which half's own admitted cargo ROSE across the docked span.
             // Each half is measured against the snapshot that actually HOLDS it after the
@@ -2001,29 +2019,39 @@ namespace Parsek
             // two conditions, and both are load-bearing:
             //
             //   * the in-recording pickup is NOT already a Gain - a rise measured here needs
-            //     no help and must keep its own spelling;
+            //     no help and must keep its own spelling (but see the whole stay below);
             //   * the dock was NOT witnessed in this recording. A witnessed dock that moved
             //     nothing onto the transport is POSITIVE delivery evidence, and a stale
             //     window one recording back must never overturn what this recording saw.
             //
             // A contradicted flow reading is refused below regardless, so the predecessor is
             // not consulted there either: it cannot arbitrate WHICH half was the run.
+            //
+            // When an earlier leg of this same stay holds the dock's window, that window is the
+            // one asked, over the WHOLE stay: its dock to this undock. A load before the split
+            // counts, and a stay that gave more than it took is a delivery even when the last leg
+            // took some back.
             PredecessorPickupEvidence predecessorEvidence = null;
-            if (pickup != OriginPickupKind.Gain && !dockWitnessed && !halfDecision.FlowContradictsFocus)
+            if ((pickup != OriginPickupKind.Gain || witnessedOnEarlierLeg)
+                && !dockWitnessed && !halfDecision.FlowContradictsFocus)
             {
                 predecessorEvidence = ClassifyPredecessorPickup(
-                    predecessorConnectionWindows,
+                    witnessedOnEarlierLeg ? recordingConnectionWindows : predecessorConnectionWindows,
                     transportHalf.PartPersistentIds,
                     originHalf.PartPersistentIds,
                     originHalf.RootPartUId,
-                    recordingStartUT,
-                    startTransportResources,
-                    startInventoryBaseline);
-                if (predecessorEvidence.IsValidating)
+                    witnessedOnEarlierLeg ? undockUT : recordingStartUT,
+                    witnessedOnEarlierLeg ? undockTransportResources : startTransportResources,
+                    witnessedOnEarlierLeg ? undockTransportInventory : startInventoryBaseline);
+                if (predecessorEvidence.IsValidating && pickup != OriginPickupKind.Gain)
                     pickup = OriginPickupKind.GainFromPredecessorWindow;
+                else if (pickup == OriginPickupKind.Gain
+                    && predecessorEvidence.Outcome == PredecessorPickupOutcome.NoRise)
+                    pickup = OriginPickupKind.Carried;
             }
+            string evidenceRecordingId = witnessedOnEarlierLeg ? stayWindowRecordingId : predecessorContext;
             string predecessorToken =
-                $"predecessor={(string.IsNullOrEmpty(predecessorContext) ? "<none>" : predecessorContext)} " +
+                $"predecessor={(string.IsNullOrEmpty(evidenceRecordingId) ? "<none>" : evidenceRecordingId)} " +
                 $"predecessorPickup={(predecessorEvidence != null ? predecessorEvidence.Outcome.ToString() : "not-consulted")} " +
                 $"predecessorWindow={(predecessorEvidence != null ? (predecessorEvidence.WindowId ?? "<none>") : "<none>")} " +
                 $"predecessorDockUT={(predecessorEvidence != null ? predecessorEvidence.DockUT.ToString("R", CultureInfo.InvariantCulture) : "NaN")} " +
@@ -2033,7 +2061,7 @@ namespace Parsek
             // or a no-op re-dock, and under the ruling neither is an origin; a cargo flow that
             // contradicts focus with no window to arbitrate is refused for want of evidence.
             OriginBindGate gate = ClassifyOriginBindGate(
-                pickup, dockWitnessed, halfDecision.FlowContradictsFocus);
+                pickup, stayWitnessed, halfDecision.FlowContradictsFocus);
             if (IsBindRefusal(gate))
             {
                 ParsekLog.Info("Flight",

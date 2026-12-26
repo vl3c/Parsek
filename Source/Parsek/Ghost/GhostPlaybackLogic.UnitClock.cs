@@ -12,15 +12,43 @@ namespace Parsek
         /// the clock is added here and reaches every reader. Pure.
         /// </summary>
         internal static SpanLoopFrame ComputeUnitLoopFrame(in LoopUnit unit, double ut)
+            => WithSecondWait(unit, ut, ComputeUnitLoopFrameWithoutSecondWait(unit, ut));
+
+        private static SpanLoopFrame ComputeUnitLoopFrameWithoutSecondWait(in LoopUnit unit, double ut)
         {
-            return ComputeSpanLoopFrame(
+            if (ut == lastFrameUT && SameClock(unit, lastFrameUnit))
+                return lastFrame;
+            lastFrame = unit.PathClock != null ? unit.PathClock.FrameAt(ut) : ComputeSpanLoopFrame(
                 ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                 unit.RelaunchSchedule, unit.LoiterCuts,
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
                 unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            lastFrameUnit = unit;
+            lastFrameUT = ut;
+            return lastFrame;
         }
+
+        // The last answer: a scene asks for every member of a unit at the same instant, and a flight with
+        // twenty ships has hundreds of members. Every input of the clock is compared, so it is never another's.
+        private static LoopUnit lastFrameUnit;
+        private static double lastFrameUT = double.NaN;
+        private static SpanLoopFrame lastFrame;
+
+        private static bool SameClock(in LoopUnit a, in LoopUnit b)
+            => a.PhaseAnchorUT.Equals(b.PhaseAnchorUT) && a.SpanStartUT.Equals(b.SpanStartUT) && a.SpanEndUT.Equals(b.SpanEndUT)
+                && a.CadenceSeconds.Equals(b.CadenceSeconds)
+                && ReferenceEquals(a.RelaunchSchedule, b.RelaunchSchedule) && ReferenceEquals(a.LoiterCuts, b.LoiterCuts)
+                && a.ArrivalHoldSeconds.Equals(b.ArrivalHoldSeconds) && a.ArrivalHoldAtUT.Equals(b.ArrivalHoldAtUT)
+                && a.ArrivalAlignPeriodSeconds.Equals(b.ArrivalAlignPeriodSeconds)
+                && a.LaunchBodyRotationPeriodSeconds.Equals(b.LaunchBodyRotationPeriodSeconds)
+                && a.LaunchHoldEngaged == b.LaunchHoldEngaged && a.RecordedSoiExitUT.Equals(b.RecordedSoiExitUT)
+                && a.ArrivalJointSecondaryPeriodSeconds.Equals(b.ArrivalJointSecondaryPeriodSeconds)
+                && a.ArrivalJointSecondaryToleranceSeconds.Equals(b.ArrivalJointSecondaryToleranceSeconds)
+                && a.ArrivalJointMaxWholeHoldPeriods == b.ArrivalJointMaxWholeHoldPeriods
+                && ReferenceEquals(a.ArrivalTurnSource, b.ArrivalTurnSource) && ReferenceEquals(a.MoonLaunch, b.MoonLaunch)
+                && ReferenceEquals(a.PathClock, b.PathClock);
 
         /// <summary>The recorded time <paramref name="unit"/> plays at <paramref name="ut"/> and the launch
         /// it belongs to, with <paramref name="isInInterCycleTail"/> for the wait between two launches.
@@ -51,6 +79,21 @@ namespace Parsek
             unitCycle = frame.CycleIndex;
             isInInterCycleTail = frame.IsInInterCycleTail;
             return DecideMemberRender(frame, memberStartUT, memberEndUT);
+        }
+
+        /// <summary>
+        /// Turns the answer of <see cref="DecideUnitMemberRenderAt"/> for a member between two recordings of its flight
+        /// (<see cref="LoopUnit.IsHeldAtSeam"/>): it is drawn at its last sample. For the scenes seen from afar, where the ship
+        /// moves less than a pixel in that time; the flight engine carries it on by its motion (<see cref="SeamCarry"/>). Pure.
+        /// </summary>
+        internal static void HoldAtSeam(
+            in LoopUnit unit, int memberIndex, ref UnitMemberRenderDecision decision, ref double spanLoopUT)
+        {
+            if ((decision != UnitMemberRenderDecision.HiddenOutsideWindow && decision != UnitMemberRenderDecision.Render)
+                || !unit.IsHeldAtSeam(memberIndex, spanLoopUT, out double heldUT))
+                return;
+            decision = UnitMemberRenderDecision.Render;
+            spanLoopUT = heldUT;
         }
 
         /// <summary>The same for the next launch, when it has left early while this one still flies

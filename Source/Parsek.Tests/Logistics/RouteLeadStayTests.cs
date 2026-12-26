@@ -183,6 +183,47 @@ namespace Parsek.Tests.Logistics
             }
         }
 
+        // catches: a loaded paused route whose row shows N times its run length until it is activated, or the
+        // gap of the old "every N loops" after a new one.
+        [Fact]
+        public void PausedRoute_ShowsItsWindowsAfterATick_AndTheGapOfItsNewCadence()
+        {
+            route.Status = RouteStatus.Paused;
+            double ut = fixture.SaveUT;
+            RouteStaySwitch.AfterTick(new[] { route }, ut);
+            Assert.False(RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
+                route, ut, out _, out RouteWindowBasis basis, out _));
+            Assert.True(RouteWindowBasisPresentation.IsWindowedBasis(basis));
+            Assert.True(RouteOrchestrator.TryGetRunGaps(route, ut, out double once, out _));
+
+            Assert.True(RouteCadence.ApplyMultiplier(route, 40, ut));
+            RouteStaySwitch.AfterTick(new[] { route }, ut);
+            Assert.True(RouteOrchestrator.TryGetRunGaps(route, ut, out double fortieth, out _));
+            Assert.True(fortieth > 2.0 * once, $"{once} {fortieth}");
+            route.Status = RouteStatus.Active;
+            Assert.True(RouteOrchestrator.TryGetRunGaps(route, ut, out double active, out _));
+            Assert.Equal(active, fortieth);
+        }
+
+        // catches: the unit asked for once more per tick (a whole signature each time), above all on the
+        // many routes that leave nothing out.
+        [Fact]
+        public void ATick_AsksForTheUnitOnceAtMost()
+        {
+            route.Status = RouteStatus.Active;
+            LoopUnit unit = Unit(fixture.SaveUT);
+            int asked = 0;
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => { asked++; return unit; };
+
+            RouteStaySwitch.AfterTick(new[] { route }, unit.RelaunchSchedule.FirstLaunchUT + 10.0);
+            Assert.Equal(1, asked);
+            Assert.False(route.HasCutRun);
+
+            route.StayCutPlan = new RouteStayCutPlan();
+            RouteStaySwitch.AfterTick(new[] { route }, unit.RelaunchSchedule.FirstLaunchUT + 10.0);
+            Assert.Equal(1, asked);
+        }
+
         // catches: a route timed to a launch window switched in the middle of a run (the run under
         // way would vanish), or not once it is parked, or its next launch lost.
         [Fact]

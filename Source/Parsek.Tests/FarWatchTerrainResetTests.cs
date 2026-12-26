@@ -27,16 +27,6 @@ namespace Parsek.Tests
             Assert.False(FarWatchTerrainReset.ShouldReset(parallax, started, alive, active, disabled));
         }
 
-        [Theory]
-        [InlineData("Parallax", true)]
-        [InlineData("ParallaxContinued", true)]
-        [InlineData("Kopernicus", false)]
-        [InlineData(null, false)]
-        public void ParallaxAssembly(string name, bool expected)
-        {
-            Assert.Equal(expected, FarWatchTerrainReset.IsParallaxAssembly(name));
-        }
-
         [Fact]
         public void ResetLine_IsInvariant()
         {

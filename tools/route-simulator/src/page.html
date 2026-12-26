@@ -31,23 +31,16 @@
       </div>
     </section>
     <div id="vR">
-      <section class="band sea">
-        <p>
-          <span
-            >Pick an example, or build a route below the examples: where the ship starts, every place it stops and where it
-            ends, on the ground or in orbit. The page flies it again and again and shows every wait.</span
-          >
-        </p>
-        <div id="rask"></div>
-        <p class="l" id="rexs" style="margin-top: 14px">Examples</p>
-        <div id="rex"></div>
+      <section class="band sea cfg">
         <ol id="rst"></ol>
-        <details id="rcmp">
-          <summary>Compare all loiter choices</summary>
-          <p class="l" id="rcmpn"></p>
-          <div class="scroll"><table id="rcmpt"></table></div>
-        </details>
-        <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
+        <div class="more">
+          <details id="rcmp">
+            <summary>Compare all loiter choices</summary>
+            <p class="l" id="rcmpn"></p>
+            <div class="scroll"><table id="rcmpt"></table></div>
+          </details>
+          <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
+        </div>
       </section>
       <section class="band" id="res">
         <div class="name">
@@ -63,11 +56,7 @@
             <div class="seg" id="rmo"></div>
           </fieldset>
         </div>
-        <div class="fig" id="rfig"></div>
-        <p class="note days" style="margin-top: 10px"></p>
-        <p id="rbad"></p>
-        <p class="note" id="rswn"></p>
-        <div class="stage" style="margin-top: 26px">
+        <div class="stage">
           <div>
             <svg
               id="rorb"
@@ -92,6 +81,10 @@
             <div class="scroll"><table id="rtab"></table></div>
           </div>
         </div>
+        <div class="fig" id="rfig" style="margin-top: 30px"></div>
+        <p class="note days" style="margin-top: 10px"></p>
+        <p id="rbad"></p>
+        <p class="note" id="rswn"></p>
         <h2 style="margin-top: 44px">Launch after launch</h2>
         <div class="key sq" style="margin: 0 auto 12px">
           <span><i style="background: var(--ship)"></i>Flying</span
@@ -124,10 +117,13 @@
             <h3>Today's game</h3>
             <p>What the current build of Parsek 1.0.6 does.</p>
             <ul>
-              <li>It times the first station, or the moon or planet the ship flies to.</li>
-              <li>What comes after that is mostly flown as recorded, so later stops can be missed.</li>
-              <li>When no launch fits, it takes the closest one.</li>
-              <li>Loops do not circle, and the ship can leave where Station A is not.</li>
+              <li>
+                <b>The numbered examples and the trips of "All trips"</b> are not calculated here. The game's own code played a test flight of nearly every
+                one, as a supply route and as a looped mission. You see its launches, its waits, the way the ship flew and every place it missed.
+              </li>
+              <li>The faults of the game are in there too, and every jump. They are named under the numbers, with the launches that have them.</li>
+              <li>The test flight is not the one of the Ideal: it can wait in another low orbit or land at another place. The text under the picture says so.</li>
+              <li><b>For any other route</b> it is only an estimate, and for supply routes only. It can be far off for moons and bases, so a link leads to the nearest example.</li>
             </ul>
           </div>
           <div>
@@ -151,10 +147,56 @@
                 ground. To a low orbit round the planet itself it is left out, and its time is not counted.
               </li>
               <li>A pass by a moon is drawn at a greater distance than it really has, so that you can see it.</li>
-              <li>Today's launch and dock times were checked against 15 test flights. A landing on Minmus was not.</li>
+              <li>In "Today's game" the numbered examples and the trips of "All trips" have the real orbits, tilted and stretched, seen from the north. The points above are not about them.</li>
+              <li>Today's launch and dock times were checked against test flights in KSP: 11 for the examples, 17 for the estimate.</li>
             </ul>
           </div>
         </div>
+      </section>
+    </div>
+    <div id="vE" hidden>
+      <section class="band sea" id="rexs">
+        <p>
+          <span>Routes that players build, and hard cases. Click one to see it fly in the first tab. There you can change it.</span>
+        </p>
+        <div id="rask"></div>
+        <div id="rex"></div>
+      </section>
+    </div>
+    <div id="vT" hidden>
+      <section class="band sea">
+        <p>
+          <span
+            >Every trip from one place to another, with its launches in the Ideal and in today's game. Look for the rows where the two
+            differ. Each graph has a length of time of its own, and each row begins at its first launch. Click a graph to see that trip fly on the
+            map: on the Today row the way the game flies it.</span
+          >
+        </p>
+        <div class="ctl">
+          <div class="sf">
+            <label>From<select id="tfrom"></select></label><label>To<select id="tto"></select></label>
+          </div>
+          <fieldset>
+            <legend>Order</legend>
+            <div class="seg" id="tby"></div>
+          </fieldset>
+        </div>
+        <div class="key sq">
+          <span><i style="background: var(--ship)"></i>Flying</span
+          ><span><i style="background: var(--ship); opacity: 0.32"></i>Circling</span
+          ><span><i style="background: var(--ink)"></i>At a stop</span
+          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked or on the ground</span
+          ><span><i style="background: var(--soft)"></i>Flying, but misses a stop</span
+          ><span><i style="background: var(--b); width: 8px; height: 8px; border-radius: 50%"></i>Today's game: a jump or another fault on some launch</span>
+        </div>
+        <p class="note" style="margin-top: 14px">
+          Today's game is not calculated here: the game's own code played a test flight of every trip between the stock planets, as a route and as a
+          loop. A trip to the Space Center ends at a depot there. For trips to the bodies of Outer Planets Mod it is an estimate.
+        </p>
+      </section>
+      <section class="band" id="tall">
+        <p class="l" id="tcount" aria-live="polite"></p>
+        <div id="tlist"></div>
       </section>
     </div>
     <div id="vS" hidden>
@@ -306,7 +348,7 @@
             for less than one lap. That is not built.
           </li>
           <li>
-            <b>Between two bodies</b> the Ideal is planned and not built. A route sends one ship at a time. Only between two
+            <b>Between two bodies</b> the Ideal is planned and not built. A route or a loop sends one ship at a time. Only between two
             planets, when a trip takes longer than the wait for the next launch window, a new ship leaves while the last one is still flying.
           </li>
           <li>

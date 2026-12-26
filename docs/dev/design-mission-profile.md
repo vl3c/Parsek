@@ -290,6 +290,20 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
   and the child line's header (rule R2 of the 2026-12-19 report, which folded those too, stays
   unapproved: it would change the worked example of Appendix A.3). The build log counts the folds
   as `evaFolded=N`.
+- R5, a ship that breaks up as it is destroyed is one `Breakup` row (owner 2026-12-26: "i think it
+  got destroyed and the profile thought there was a separation"; todo PROFILE-FLYBY-GROUPS-AND-BREAKUP).
+  KSP splits each piece off as a vessel of its own, so a probe burning up was recorded as two
+  separations and drawn as `Separated`, a header, `Flight` and `End: Destroyed` per piece. A
+  destroyed line's separations of its last second are its break-up when every vessel they split
+  off, and every vessel those split off, was destroyed too within 10 s of the first split
+  (`MissionProfileBuilder.FindBreakup`). They are drawn as one event row `Breakup (n pieces)`
+  (vessels and debris counted), hover `the ship came apart as it was destroyed, and no piece
+  survived`, followed by the line's one `End: Destroyed`; the pieces draw no line and are not in the
+  Summary's vessel list. A watched piece marks the `Breakup` row, whose `>>>` watches the ship.
+  Every row stays when the ship flew on for more than a second, or when any piece survived, lasted
+  longer, was flown again, was clipped or docked, or let a kerbal out. A kerbal who left the ship
+  itself in that second keeps the EVA row. Only the rows change: the recordings, their ghosts and the lines'
+  plans stay as they are. The build log counts `breakups=N breakupLinesFolded=N`.
 
 ### 3.1 Phase kinds
 
@@ -301,7 +315,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
 | Orbit | `<Body> orbit` | an orbit is reached (the end of a circularization, capture or raise maneuver; after an SOI exit into a bound clear orbit: the end of the arrival maneuver, or the SOI exit itself, and only when the ship then goes around, docks, the line ends there, or an arrival maneuver put it there and it took a further burn to leave, 4.8.3 ii) | the start of the maneuver that leaves it (4.8), or the line's end |
 | Transfer | `Transfer to <Body>` / `Return to <launch body>` / `<Body> free return` / `Escape from <Body>` (4.8.4) | start of the departure maneuver out of an orbit (the LAST one when the orbit was raised over several revolutions, owner ruling 2026-12-03, 4.8.3) or end of an injection | the end of the capture maneuver (burn or aerocapture), a direct entry, on an airless body the braking maneuver of a straight-down arrival or else the low band, or, after an SOI exit into a bound clear orbit, the point where that orbit becomes a stay (4.8.3 ii) |
-| Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit | SOI exit (inside the transfer) |
+| Flyby (sub-phase) | `<Body> flyby` | SOI entry with no capture before the SOI exit, however low the pass went (the low band and the air are part of it) | the exit from that body's SOI, moons included: a moon passed on the way is a flyby of its own INSIDE the planet's, and so is an `Atmospheric flyby` inside its body's. `reached` counts heights over the fly-by's own body only. A body the line never left again (it fell in, was captured, or the recording stopped) has no flyby |
 | Rendezvous | `Rendezvous with <partner>` | the first burn of the earliest maneuver the walk back from the dock reaches, never before the partner is in the SOI (section 4.5) | the dock |
 | Docked | `Docked to <partner>` / `Docked: <partner> aboard` | dock | undock, or the line's end |
 | Deorbit | `Deorbit` (atmosphere body) | start of the maneuver that drops Pe into the atmosphere from an orbit the ship was staying in (4.8.3) | first atmosphere entry |
@@ -325,10 +339,10 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Liftoff / Takeoff | `Liftoff` | first leave-surface boundary |
 | Stage separation | `Stage separation (n pieces)`; the hover names each piece's ending (crashed, burned up, landed, in orbit) from its debris recording's terminal state, and the delta-v the dropped fuel took with it (owner decision 2026-11-22) | JointBreak / Breakup branch points whose children are all debris, grouped per batch (the Log's batching; `debrisCount`) |
 | Separation | `Separated: <vessel>` | branch point to a controlled child (a child line opens) |
-| Breakup | `Breakup (n pieces, m vessels)` | a Breakup branch point with controlled survivors (their lines open) |
+| Breakup | `Breakup (n pieces, m vessels)` | a Breakup branch point with controlled survivors (their lines open); `Breakup (n pieces)` when the ship and every piece were destroyed (section 3, R5) |
 | Burn | named by what it did (4.4, plain names: owner decision 2026-11-22) | the burn definition of 4.3 |
 | Atmosphere exit / entry | `Atmosphere exit` / `Atmosphere entry` | env boundary (physics sections) or the conic crossing the atmosphere top (on-rails sections) |
-| SOI change | `Entered Mun SOI` / `Left Mun SOI` | body change between sections; never at a cross-body teleport (below) |
+| SOI change | `Entered Mun SOI` / `Left Mun SOI` | body change between sections; never at a cross-body teleport (below). An event sits in the deepest sub-phase that holds it, and an exit in the transfer or flyby it ends (`Left Jool SOI` is the last row of `Jool flyby`, not the first of `Sun orbit`); an exit that ends neither (the ship left with no burn) opens the phase after it |
 | Docking / Undocking | `Docked: <partner>` / `Undocked: <partner>` | Dock / Undock branch points (partner names via the Log's partner resolver) |
 | Docked by another mission | `Docked: <partner> (mission '<other mission>')` / `Undocked: <partner> (mission '<other mission>')` | a dock another mission recorded onto this mission's vessel: it lives in the other tree, so the line builder reads it from the same source the Missions tab's `Docked partner` rows read; named, never expanded (default taken 2026-11-22, owner may override). Built: `MissionCrossTreeDock.FindLinks` plus the partner journey walk for the undock, over the request's `CommittedTrees` / `TreeMissionName` (filled by the UI; null: none); placed at its UT in the deepest phase covering it, or after the line's End row with the hover `<label>: docked by another mission after this recording ended; not recorded here.` when this recording had stopped; an excluded interval drops it; a Board claim reads `Boarded: <kerbal> (mission '<m>')` |
 | Switched to | `Switched to <vessel>` | the first recording of a vessel that joined the tree at a vessel switch (`VesselSwitchContinuation`); its line starts there, top level unless its identity already has a line, which it then continues |
@@ -1006,6 +1020,12 @@ has not gone around; otherwise as today. The analyzer reads one line at a time, 
 analyzes a parent line before its children and hands the child that one fact (the leg's kind and
 target at the separation instant).
 
+A child released from an ORBIT stay gets that orbit the same way (`MissionPhaseAnalyzer.ParentOrbitAt`,
+2026-12-26): when its first coast shows no orbit of its own (all of it flown beside the ship that
+released it), it is on the orbit the parent was staying in, since a separation adds a few m/s at
+most. Without it a probe that burned soon after its release read `In space` and `Burn`. The child's
+own orbit always wins, and nothing is handed over in the middle of a parent's maneuver.
+
 #### 4.8.4 Names and smaller rules
 
 - `Deorbit burn` on every body (4.4). Inside a Descent every later burn until touchdown is a
@@ -1033,7 +1053,9 @@ target at the separation instant).
   circularization, rendezvous, docked, surface, deorbit, descent, reentry or atmosphere phase, or
   the line stops on the leg with its last orbit falling at that body. Any other such leg (one that
   ends hyperbolic in the body's SOI, say) is a bare `Transfer` (todo PROFILE-STEP2-REVIEW-LEFTOVERS
-  item 1). The `<Body> flyby` sub-phase inside it keeps its name.
+  item 1). The `<Body> flyby` sub-phase inside it keeps its name. A leg out of an orbit of the STAR
+  is never one: past a planet the ship is always round the star again, so it reads `Transfer to
+  <the last planet it passed>` (2026-12-26; three probes past Jool read `Jool free return`).
 - `Escape from <Body>`: a departure with no encounter. By (ii) it ends where a stay around the
   parent becomes real (the SOI exit when the ship then simply orbits the Sun or the recording ends
   there; the end of a later arrival maneuver), and `Sun orbit` follows.
@@ -1078,6 +1100,9 @@ target at the separation instant).
 | Mun to Minmus with a large burn in Kerbin's SOI | one `Transfer to Minmus`; the large burn is a `Correction`; no second Transfer |
 | Clear orbit, Pe lowered into the air, four braking passes, raise | `Periapsis lowering` opens `Aerobraking` |
 | Around the Mun and back, no capture | `Mun free return` from the departure maneuver to the entry, `Mun flyby` inside it |
+| From a Sun orbit past Jool, with a moon of Jool on the way, back round the Sun | `Transfer to Jool`; `Jool flyby` in it holds `Entered Jool SOI`, `<Moon> flyby` with the moon's own entry and exit, and `Left Jool SOI` |
+| From a Sun orbit past a moon of Jool, then down into Jool | `Transfer to Jool` with `Entered Jool SOI` and `<Moon> flyby`, no `Jool flyby`; then `Reentry` |
+| A probe burns up and KSP splits it in pieces, all destroyed within seconds | `Reentry` with `Atmosphere entry`, `Breakup (n pieces)`, `End: Destroyed` |
 | Escape burn, recording ends in solar orbit | `Escape from Kerbin`, then `Sun orbit` |
 | Kerbin to Duna with a mid-course burn, large or small | one `Transfer to Duna`; the burn is a `Correction` |
 | A burn out and back inside two minutes | one `Orbit change` |
@@ -1624,7 +1649,8 @@ section 10): every flight flown after it ships carries real figures.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
   inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
-  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4), and
+  `quietParts=N lonePhasesDropped=N evaFolded=N breakups=N breakupLinesFolded=N` (section 3, R1, R3
+  to R5), and
   `measureBurnPoints=N` (4.8.1: points left out of a measured coast only because they lie in a
   firing span) and `measureCutCoasts=N` (coasts with a firing inside, each side read apart).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):

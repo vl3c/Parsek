@@ -17,12 +17,14 @@ namespace Parsek
             UsesTripStations = route || LoopsFollowStations;
             MayCircle = route;
             OneShipAtATime = mission.IsRouteOwned;
+            ShipsFollowTheFirst = mission.IsRouteOwned;
             TurnsGroundLaunch = StationLadder.GroundLaunchesTurn
                 && (route ? mission.RouteLaunchesFromGround : LoopsFollowStations);
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
+            StartsOver = timing.StartsOver;
             KeepsLaunchChain = mission.RouteCarriesLaunchChain && !timing.StartsOver;
             LaunchesFromEveryWindow = !mission.RouteCarriesLaunchChain;
         }
@@ -48,8 +50,14 @@ namespace Parsek
         /// <summary>The ship may change the length of a lap between stations, for up to 2% more fuel.</summary>
         internal readonly bool MayCircle;
 
-        /// <summary>A copy never launches before the last one has ended.</summary>
+        /// <summary>A copy never launches before the last one has ended. A flight between planets sends a
+        /// ship at every window all the same (<see cref="MissionLoopUnitBuilder.ShipsFor"/>).</summary>
         internal readonly bool OneShipAtATime;
+
+        /// <summary>Someone counts the launches of a flight between planets, one clock at a time: its further
+        /// ships wait for a word from when they count (<see cref="Mission.RouteShipsFromUT"/>), and none
+        /// leaves while the recorded one still finishes a run on an earlier clock.</summary>
+        internal readonly bool ShipsFollowTheFirst;
 
         /// <summary>A launch from the ground may turn to a station that passes over the launch
         /// site.</summary>
@@ -70,6 +78,9 @@ namespace Parsek
         /// <summary>The launches found are kept as announced ones; off for a unit worked out only to be
         /// read.</summary>
         internal readonly bool AnnouncesLaunches;
+
+        /// <summary>The launches take over from an earlier clock (<see cref="UnitTiming.StartsOver"/>).</summary>
+        internal readonly bool StartsOver;
 
         /// <summary>The launches are counted on from the chain the mission carries. A chain that takes over
         /// from an earlier clock starts at its first launch, whatever its cursors count: they are the earlier

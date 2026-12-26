@@ -285,6 +285,21 @@ namespace Parsek.Tests
             });
         }
 
+        // catches: a ship that passes a small moon fast drawn on a straight line between the last point before
+        // that moon's edge and the first one after it.
+        [Theory]
+        [InlineData(-0.123, 146013.0, true)]
+        [InlineData(-0.123, 5.0, false)]
+        [InlineData(0.123, 0.5, false)]
+        [InlineData(0.0, 146013.0, false)]
+        public void FastPassOfASmallMoon_IsUsableByItsLowestPoint(double sma, double ecc, bool usable)
+        {
+            Assert.Equal(usable, TrajectoryMath.HasUsableOrbitSegmentElements(new OrbitSegment
+            {
+                semiMajorAxis = sma, eccentricity = ecc, bodyName = "Hale",
+            }));
+        }
+
         [Fact]
         public void PositiveSma_AboveRadius_IsUsable()
         {

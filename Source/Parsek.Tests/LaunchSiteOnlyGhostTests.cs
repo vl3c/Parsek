@@ -122,6 +122,34 @@ namespace Parsek.Tests
                 && l.Contains("vesselsHidden=1 recordingsHidden=2"));
         }
 
+        /// <summary>Todo FRAME-COST-MANY-RECORDINGS: a body's radius is a lookup by name in the
+        /// game's body list, so a parked vessel's thousands of points ask it once.</summary>
+        [Fact]
+        public void ALongParkedRecording_AsksItsBodyOnce_AndStillReadsABodyChange()
+        {
+            Recording rec = Rec("parked", 1111u, null, TerminalState.Landed, 100.0, 160.0);
+            TrajectoryPoint at = rec.Points[0];
+            for (int i = 0; i < 500; i++)
+            {
+                at.ut = 200.0 + i;
+                rec.Points.Add(at);
+            }
+            int asked = 0;
+            double? Radius(string body) { asked++; return HomeRadius(body); }
+            var vessel = new List<Recording> { rec };
+
+            Assert.True(LaunchSiteOnlyGhost.IsLaunchSiteOnlyVessel(vessel, PadRetirement, Radius, null, out string site));
+            Assert.Equal("KSC pad", site);
+            // Once for the circles, once for the walk.
+            Assert.Equal(2, asked);
+
+            // The same place on another body, in the middle of the recording.
+            at = rec.Points[250];
+            at.bodyName = "Mun";
+            rec.Points[250] = at;
+            Assert.False(LaunchSiteOnlyGhost.IsLaunchSiteOnlyVessel(vessel, PadRetirement, Radius, null, out _));
+        }
+
         // A plane left on a first-level Runway's start spot, and one that taxied to the same place
         // (todo RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS).
         [Theory]

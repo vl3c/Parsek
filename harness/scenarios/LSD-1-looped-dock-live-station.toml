@@ -12,8 +12,9 @@ tier = "operator"
 # own recorded track at a skewed clock (lead), then blended onto the live station over at
 # least 20 s (hand-over: lerp / slerp from the body-fixed sample to the live station pose
 # applied to the recorded offset), then held on it to the port with the skew returned to
-# zero (final). It docks and disappears; the docked pair and the station's own piece stay
-# undrawn while the live station exists, and the ship is drawn again from its undock (2026-12-24).
+# zero (final). While docked it stands on the live station's port (2026-12-24, todo
+# LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH); the docked pair and the station's own piece stay
+# undrawn while the live station exists, and the ship leaves from there at its undock.
 #
 # THE HOST is `bdock-relative-recorded` (the produced save of a green BDOCK-1 flight on a
 # step-4 build), read from the committed bytes: tree 2 is 55111233ca554938af70def7a82db7a5
@@ -87,9 +88,13 @@ tier = "operator"
 # +8475, 9.4 s past the last after-dock member.
 #
 # THE MAP AROUND THE DOCK (2026-12-24, todo FLIGHTS-OWED-BY-FINISHED-FIXES row
-# LOOPED-DOCK-LIVE-STATION; NOT FLOWN YET with it). A map dump and a picture 24 s before the
+# LOOPED-DOCK-LIVE-STATION; flown green 2026-12-25_0004, 292 s). A map dump and a picture 24 s before the
 # dock (the docking ship's own map vessel) and one 1.5 s after it, inside the 4.1 s in which the
-# recordings after the dock still play and must stay hidden: no ghost map vessel and no marker.
+# recordings after the dock still play: the docked ship's map vessel is there with its icon hidden
+# (the live station has its own), and no marker takes its place. The flight's probe (58843aab, a
+# spent stage left in its own orbit at UT 691) plays to 8855.65, after the dock, so its icon stays:
+# two ghost map vessels, one icon hidden. The flight 2026-12-24_2330 asked for `protoGhosts=0`, which
+# forgot both; the dock (2.94 m) and the docked hold were right.
 # The icon's place on the station is read from the before picture and the dump.
 #
 # READ-ONLY on the fixture: the lane runs on the harness's throwaway staged copy and no
@@ -103,7 +108,7 @@ tier = "operator"
 #   8 tier: operator by the calibration discipline until the first green flight.
 #   9 run tools/flight_efficiency.py on the first green flight.
 # =====================================================================================
-description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest) in flight, loop the chaser's tree 55111233 and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the docked pair stays undrawn."
+description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest) in flight, loop the chaser's tree 55111233 and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the ship stands on the port and has no icon of its own on the map."
 instanceProfile = "stock-minimal"
 tags = ["LSD1", "missions", "loop", "docking", "station", "flown"]
 
@@ -162,9 +167,10 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch HandOver->Final member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach origin=(skewed-clock|window-end) [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m [^\\r\\n]*maxSeamJump=(?:[0-9]{1,3}|[1-4][0-9]{3})\\.[0-9]{2}m ",
   "\\[Parsek\\]\\[VERBOSE\\]\\[StationApproach\\] after-dock hide: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ loopUT=[0-9.]+ station pid=3620499050 is live",
-  # The map: one ghost map vessel drawn just before the dock, none and no marker right after it.
+  # The map: ghost map vessels just before the dock; right after it the docked ship's icon is hidden and only the
+  # probe's is left, with no marker.
   "(?s)MISSIONMARK label=lsd1-before (?:(?!MISSIONMARK label=lsd1-docked ).)*?capture frame=[0-9]+ scene=FLIGHT [^\\r\\n]* protoGhosts=[1-9][^\\r\\n]*[\\r\\n](?:(?!capture frame=).)*?dumpmapgeometry ok label=lsd1-before scene=FLIGHT [^\\r\\n]* ghosts=[1-9]",
-  "(?s)MISSIONMARK label=lsd1-docked (?:(?!dumpmapgeometry ok ).)*?capture frame=[0-9]+ scene=FLIGHT [^\\r\\n]* protoGhosts=0 [^\\r\\n]* markersDrawn=0 [^\\r\\n]*[\\r\\n](?:(?!capture frame=).)*?dumpmapgeometry ok label=lsd1-docked scene=FLIGHT ",
+  "(?s)MISSIONMARK label=lsd1-docked (?:(?!dumpmapgeometry ok ).)*?capture frame=[0-9]+ scene=FLIGHT [^\\r\\n]* protoGhosts=2 [^\\r\\n]* markersDrawn=0 [^\\r\\n]* iconHidden=1 [^\\r\\n]*[\\r\\n](?:(?!capture frame=).)*?dumpmapgeometry ok label=lsd1-docked scene=FLIGHT ",
 ]
 forbidden = [
   "missionconfig rejected", "missionconfig error",
