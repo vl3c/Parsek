@@ -363,7 +363,7 @@ namespace Parsek.Tests
         private static readonly string[] ClockFunctions =
         {
             "TryComputeSpanLoopUT", "ComputeSpanLoopFrame", "DecideUnitMemberRender",
-            "DecideBoundaryOverlapSecondaryRender", "ComputeCappedLaunchAdvanceSeconds",
+            "ComputeCappedLaunchAdvanceSeconds",
             "ComputePerLoopLaunchAdvanceSeconds",
             "ComputeBoundaryOverlapAdvanceSeconds", "ComputeFirstInstanceLaunchAdvanceSeconds",
             "ResolveSpanLoopLaunchAdvances", "ResolveSpanLoopHoldsAndSlack",
@@ -452,7 +452,6 @@ namespace Parsek.Tests
             string[] clock =
             {
                 "TryComputeSpanLoopUT", "ComputeSpanLoopFrame", "DecideUnitMemberRender",
-                "DecideBoundaryOverlapSecondaryRender",
             };
             var copies = new List<string>();
             foreach (string path in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))

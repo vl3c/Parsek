@@ -53,7 +53,7 @@ namespace Parsek.TestCommands
         /// per-frame liveness check is what sees it.
         /// </summary>
         CleanShip,
-        /// <summary>The V key's body on the watched ghost: Free / Horizon (lane FW-40).</summary>
+        /// <summary>The V key's body on the watched ghost: Free / Horizon.</summary>
         VKey,
     }
 

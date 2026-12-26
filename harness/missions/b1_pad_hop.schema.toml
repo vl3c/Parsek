@@ -121,3 +121,10 @@ max = 5000.0
 [params.chuteDescentPhysicsWarp]
 required = false
 type = "bool"
+
+# Optional, off when absent: open the chute by firing the next stage, as a player does,
+# instead of kRPC's Parachute.Deploy, which does nothing on a RealChute part (RCH-1). The
+# craft must hold its chute in the stage after the booster's.
+[params.chuteByStaging]
+required = false
+type = "bool"

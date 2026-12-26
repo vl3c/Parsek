@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Reaim;
 using Parsek.Tests.Generators;
+using Parsek.Tests.LoopRules;
 using Xunit;
 
 namespace Parsek.Tests
@@ -12,7 +13,7 @@ namespace Parsek.Tests
     public partial class ReaimKeptFirstLegLaneSpecTests
     {
         private static GhostPlaybackLogic.LoopUnit LowCaptureUnit(
-            MoonLaunchFixture.Chain chain, double switchOnUT, out Recording rec, bool olderClock = false)
+            MoonLaunchFixture.Chain chain, double switchOnUT, IBodyInfo bodies, out Recording rec, bool olderClock = false)
         {
             OptimizerRepeatPassSweepTests.Reset();
             RecordingBuilder b = LowCaptureOrbitFixture.BuildRecording(chain);
@@ -33,7 +34,6 @@ namespace Parsek.Tests
             };
             var trees = new List<RecordingTree> { tree };
             var committed = new List<Recording> { rec };
-            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
             GhostPlaybackLogic.LoopUnit unit;
             Assert.True(olderClock
                 ? MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
@@ -64,9 +64,9 @@ namespace Parsek.Tests
         public void LowCapture_OnTheOlderClock_WaitsOnKerbinsLeg_BeforeTheExit()
         {
             MoonLaunchFixture.Chain chain = LowCaptureOrbitFixture.BuildChain();
-            using (var stock = new StockReaimBodies())
+            using (LoopWorld stock = LoopWorld.StockAsTheGameReadsIt())
             {
-                GhostPlaybackLogic.LoopUnit unit = LowCaptureUnit(chain, chain.EndUT + 2000.0, out _, olderClock: true);
+                GhostPlaybackLogic.LoopUnit unit = LowCaptureUnit(chain, chain.EndUT + 2000.0, stock.Bodies, out _, olderClock: true);
                 double exitUT = unit.ReaimPlan.Value.RecordedSoiExitUT;
                 Assert.False(unit.ReaimPlan.Value.DepartureTurnEligible);
                 Assert.True(unit.LaunchHoldEngaged);
@@ -82,11 +82,14 @@ namespace Parsek.Tests
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec("LCO-1-dres-low-capture-orbit-loop.toml");
             MoonLaunchFixture.Chain chain = LowCaptureOrbitFixture.BuildChain();
-            using (var stock = new StockReaimBodies())
+            using (LoopWorld stock = LoopWorld.StockAsTheGameReadsIt())
             {
                 double jumpPast = Math.Ceiling(chain.EndUT / 1000.0) * 1000.0 + 1000.0;
-                GhostPlaybackLogic.LoopUnit unit = LowCaptureUnit(chain, jumpPast + 30.0, out Recording rec);
-                Assert.True(unit.PhaseAnchorUT > jumpPast + 1000.0);
+                GhostPlaybackLogic.LoopUnit unit = LowCaptureUnit(chain, jumpPast + 30.0, stock.Bodies, out Recording rec);
+                DepartureTurnLaneSyncTests.ForgetTheWindowsOfADroppedBuild(lines);
+                // The loop is switched on while a window is open: the even step is over, the launch is not.
+                Assert.True(unit.PhaseAnchorUT < jumpPast);
+                Assert.True(unit.LaunchUTForCycle(0) > jumpPast + 1000.0);
                 var jumps = new List<double>(); var untils = new List<double>();
                 var onMap = new List<(double At, string Body, long Cycle)>();
                 void Stop(long w, double recordedUT, double by, double until, string body)
@@ -112,18 +115,18 @@ namespace Parsek.Tests
                         Stop(w, burn, -100.0, 40.0, null);
                 }
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + "\n" + string.Join("\n", jumps.Zip(untils, (a, b) => a.ToString("F0", IC) + " " + b.ToString("F0", IC))));
-                Fly(unit, rec, stock, onMap);
-                foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
+                Fly(unit, rec, n => stock[n], onMap);
+                foreach (string l in lines.Where(l => l.Contains("seam-") || l.Contains(" window="))) output.WriteLine(l);
                 Assert.Equal(jumps, Stops(spec, "TimeJump"));
                 Assert.Equal(untils, Stops(spec, "WarpToUT"));
                 Assert.Contains("{ cmd = \"TimeJump\", args = { ut = \"" + jumpPast.ToString("F0", IC) + "\" }", spec);
                 Assert.Contains("injectedRecordings = \"low-capture-orbit\"", spec);
                 Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + LowCaptureOrbitFixture.TreeId + "\", mode = \"follow\" }")).Count);
                 Check(spec, 11,
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
                     "departure turn declined: member=x",
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Sun to=Dres verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Dres verdict=unmeasured ratio=",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Sun to=Dres verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Dres verdict=unmeasured ratio=",
                     "MissionLoopUnit: mission='x' orbit-arrival cut-at-target",
                     "landing turn not eligible reason=not-landing (Kerbin->Dres)",
                     "MissionLoopUnit: mission='x' target parking orbit cut by 160316.0s",

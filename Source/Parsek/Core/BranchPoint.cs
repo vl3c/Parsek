@@ -60,8 +60,9 @@ namespace Parsek
         // "DECOUPLE" (background split, crash coalescer), "UNDOCK" (every docking-port
         // undock: background, focused, or a clicked pre-attached port's Undock in either
         // recorder) or "BROKE_OFF" (a joint that broke under force, either recorder); null
-        // elsewhere (an EVA reads by its type). A focused docking-port Undock also names the
-        // undocked port in DecouplerPartId; the background undock leaves it 0.
+        // elsewhere (an EVA reads by its type). An Undock branch point also names the undocked
+        // port in DecouplerPartId. A background undock of a docked pair recorded before 1.0.6
+        // reads JointBreak + "UNDOCK" with DecouplerPartId 0.
         public string SplitCause;
         public uint DecouplerPartId;           // Part that triggered separation (0 if not applicable)
 

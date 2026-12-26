@@ -186,8 +186,9 @@ namespace Parsek
 
         /// <summary>
         /// A deploy also starts (a retract stops) the part's deploy-driven ModuleAnimationGroup
-        /// loop, the orbital scanner's spin, keyed on the recorded event UT. Tallied only for a
-        /// part that has one, so a plain deployable adds no converter-loop line.
+        /// loop, the orbital scanner's spin, keyed on the UT its deploy motion ends: stock's Update
+        /// (ModuleAnimationGroup, decompiled) asks for activity only once the deploy clip has
+        /// stopped. Tallied only for a part that has one, so a plain deployable adds no line.
         /// </summary>
         internal static void RecordDeployDrivenLoop(
             GhostPartEventApplyTally tally, GhostPlaybackState state, PartEvent evt, bool deployed)
@@ -197,7 +198,20 @@ namespace Parsek
                 evt.eventType,
                 GhostPartEventSurface.ConverterLoop,
                 evt.partPersistentId,
-                ApplyDeployDrivenLoopStateWithOutcome(state, evt.partPersistentId, deployed, evt.ut));
+                ApplyDeployDrivenLoopStateWithOutcome(state, evt.partPersistentId, deployed,
+                    evt.ut + (deployed ? RemainingDeploySeconds(state, evt) : 0.0)));
+        }
+
+        /// <summary>Pure over the state: how long the deploy motion this event just started still runs;
+        /// 0 for a part that stands already or has no deploy clip.</summary>
+        internal static double RemainingDeploySeconds(GhostPlaybackState state, PartEvent evt)
+        {
+            if (state?.deployableInfos == null
+                || !state.deployableInfos.TryGetValue(evt.partPersistentId, out DeployableGhostInfo info)) return 0.0;
+            if (info?.clips != null) info = SelectDeployableClip(info, DeployClipIndexOf(evt));
+            if (info == null || !info.transitionActive || info.transitionTargetFraction < 0.5f) return 0.0;
+            double share = info.transitionTargetFraction - info.transitionStartFraction;
+            return Math.Max(0.0, info.transitionStartUT + share * ClampDeployableClipSeconds(MotionClipSeconds(info)) - evt.ut);
         }
 
         /// <summary>
@@ -402,6 +416,13 @@ namespace Parsek
                         GhostPartEventSurface.ModuleClip,
                         evt.partPersistentId,
                         ApplyModClipEvent(state, evt, trajectoryStartUT));
+                    break;
+                case PartEventType.ModulePoseSet:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.ModulePose,
+                        evt.partPersistentId,
+                        ApplyModPoseEvent(state, evt, trajectoryStartUT));
                     break;
                 // S7: evt.ut is the loop's phase origin, which is what makes a scrubbed or
                 // looping replay land on the SAME pose for the same recorded moment.

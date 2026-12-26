@@ -1,8 +1,8 @@
 schema = 1
 id = "NCF-3-database-reload-no-fixes"
-# STOCK KSP WITHOUT KSPCommunityFixes (todo NEXT-TESTS-TO-BUILD-2026-11-11). AUTHORED
-# 2026-12-24, NEVER FLOWN. The profile `stock-nofixes` carries only Harmony, ModuleManager,
-# ClickThroughBlocker, ToolbarControl, Parsek and the test stack; provision it from the same
+# STOCK KSP WITHOUT KSPCommunityFixes (todo NEXT-TESTS-TO-BUILD-2026-11-11). LIVE-PROVEN
+# 2026-12-25 (`2026-12-25_2016`, PASS, 106 s wall). The profile `stock-nofixes` carries only Harmony,
+# ModuleManager, ClickThroughBlocker, ToolbarControl, Parsek and the test stack; provision it from the same
 # worktree as stock-minimal (run.py admits it only on a byte-identical Parsek.dll).
 #
 # CHEATDB-1's steps, host and tokens, unchanged (a twin; when CHEATDB-1 moves, move this).
@@ -10,8 +10,8 @@ id = "NCF-3-database-reload-no-fixes"
 # Database reload to its end, where KSPCommunityFixes replaces the loader and stops stock's
 # with an exception it throws on purpose.
 #
-# READ ON THE FIRST FLIGHT: `otherExceptions=` (1 on CHEATDB-1, that intended stop; 0 is
-# expected here), `seconds=` (12.8 there; the cell waits up to 420) and the part count.
+# READ ON THE FIRST FLIGHT, now pinned: `otherExceptions=0` (1 on CHEATDB-1, that intended stop) and
+# the split 2 / 0. The reload took 19.7 s (12.8 there).
 #
 # THE INSTALL WITNESS: `Load(Assembly): KSPCommunityFixes` is KSP's own line for the plugin
 # it must NOT load; hit, the wrong install flew and the run proves nothing.
@@ -19,7 +19,7 @@ id = "NCF-3-database-reload-no-fixes"
 tier = "operator"
 description = "NCF-3 (todo NEXT-TESTS-TO-BUILD-2026-11-11): CHEATDB-1's Database reload with a Space Center ghost alive, on stock KSP without KSPCommunityFixes, so stock's own loader runs it."
 instanceProfile = "stock-nofixes"
-tags = ["NCF-3", "ingame-batch", "ksc-scene", "cheats", "database-reload", "no-community-fixes", "pending-flight"]
+tags = ["NCF-3", "ingame-batch", "ksc-scene", "cheats", "database-reload", "no-community-fixes", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
@@ -60,8 +60,8 @@ required = [
   "startloopplayback initiated:",
   "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
   "ParsekKSC initialized, \\d+ committed recordings, [1-9]\\d* eligible for KSC ghost playback",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=CheatMenuFollowUps scene=SPACECENTER",
-  "\\[CheatMenuFollowUpsTest\\] Database reload done: .* parsekProblems=0 otherExceptions=[0-9]+",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=CheatMenuFollowUps scene=SPACECENTER",
+  "\\[CheatMenuFollowUpsTest\\] Database reload done: .* parsekProblems=0 otherExceptions=0",
   "\\[CheatMenuFollowUpsTest\\] KSC ghosts rebuilt after reload: destroyed=[1-9][0-9]* rebuilt=[1-9]",
 ]
 forbidden = [

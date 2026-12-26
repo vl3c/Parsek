@@ -257,7 +257,10 @@ allowedAnomalies = []
 # `_2149` / `_2226` / `_2325`, `2026-09-29_2153`); L5's 3 on `2026-10-07_0032` was
 # the pad split this rule removes. No other expectation here reads the count or a
 # recording index.
-count = { min = 2, max = 2 }
+# 1 OR 2 SINCE 2026-12-26: the landing split needs 5.0 s on the ground too, and how long the capsule stands before it is
+# recovered depends on the PC. It stood 5.72 s on `2026-12-22_1239` (two recordings) and 4.78 s on `2026-12-26_0503` (one, red
+# against the old pin of 2, and right by the rule; green on `2026-12-26_0613`). 1 still proves that the flight was recorded and committed.
+count = { min = 1, max = 2 }
 
 [expectations.logContracts]
 # FIVE tokens. The first two are the flight-leg pair, measured on every prior flight

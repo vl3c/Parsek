@@ -21,6 +21,8 @@ namespace Parsek
         public bool spins;
         public float spinBaseSpeed;
         public float spinSpeedMult;
+        // A B9 Aerospace clip: what gives its target. Null for a stock one.
+        public GhostB9ClipDrive drive;
     }
 
     /// <summary>What decides whether a recorded engine power tells the vessel's throttle.</summary>
@@ -646,7 +648,8 @@ namespace Parsek
                     $"Throttle glow '{partName}' pid={persistentId}: drivers={throttleDrivers.Count} " +
                     $"bound={throttleGlows}" + DescribeNozzleGlows(heatInfo), 60.0);
             BuildReStockRcsGlow(prefab, modelRoot, ghostModelNode, cloneMap, ref heatInfo, persistentId, partName);
-            List<NozzleGlowPlan> plans = CollectNozzleGlowPlans(prefab, partNode, modelRoot);
+            List<NozzleGlowPlan> plans = AddB9ClipPlans(
+                prefab, partNode, CollectNozzleGlowPlans(prefab, partNode, modelRoot));
             if (plans == null) return;
 
             string partKey = ProceduralPartCopy.CacheName(prefab);
@@ -678,6 +681,7 @@ namespace Parsek
                     vesselThrottleUnrecorded = plan.vesselThrottleUnrecorded,
                     approachRate = GhostPlaybackLogic.ComputeNozzleGlowRate(plan.responseSpeed),
                     initialLevel = plan.initialLevel,
+                    drive = plan.drive,
                 };
                 for (int k = 0; k < plan.moduleIndices.Length; k++)
                     glow.moduleKeys[k] = FlightRecorder.EncodeEngineKey(persistentId, plan.moduleIndices[k]);
@@ -771,6 +775,7 @@ namespace Parsek
                 if (trusted) continue;
                 heatInfo.nozzleGlows[i].initialLevel = 0f;
                 heatInfo.nozzleGlows[i].initialRamp = 0f;
+                if (heatInfo.nozzleGlows[i].drive != null) heatInfo.nozzleGlows[i].drive.litAtStart = false;
             }
         }
 

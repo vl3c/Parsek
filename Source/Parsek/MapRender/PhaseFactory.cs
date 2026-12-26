@@ -148,7 +148,8 @@ namespace Parsek.MapRender
 
             return new PhaseChain(
                 traj.RecordingId, committedIndex, instanceKey, phases,
-                geometry.WindowStartUT, geometry.WindowEndUT, geometry.IsFaithfulFallback);
+                geometry.WindowStartUT, geometry.WindowEndUT, geometry.IsFaithfulFallback,
+                geometry.LeftOutCoasts);
         }
 
         /// <summary>

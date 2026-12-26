@@ -15,6 +15,8 @@ namespace Parsek.Reaim
         /// <summary>The body it goes round, null for the root of the system.</summary>
         internal string Parent;
         internal double Mu, SoiRadius;
+        /// <summary>From here on out an orbit is clear of its air and its mountains.</summary>
+        internal double ClearRadius;
         /// <summary>How long one turn against the stars takes; negative on a body that spins backwards, 0 or
         /// NaN on one that does not spin.</summary>
         internal double DaySeconds;
@@ -22,7 +24,24 @@ namespace Parsek.Reaim
         /// <summary>Its orbit round <see cref="Parent"/>; the default on the root.</summary>
         internal TwoBodyOrbit Orbit;
 
-        internal double LapSeconds => Orbit.Period;
+        /// <summary>One lap; of a ship on an open orbit that of a circle as far out as its lowest point.</summary>
+        internal double LapSeconds => Orbit.IsElliptic ? Orbit.Period
+            : 2.0 * Math.PI * Math.Sqrt(Math.Pow(Orbit.PeriapsisRadius, 3.0) / Orbit.GravitationalParameter);
+
+        internal double MeanRadius => Orbit.IsElliptic ? Orbit.SemiMajorAxis : Orbit.PeriapsisRadius;
+
+        /// <summary>True when a flight that meets it at one place of its lap also meets it, turned, at any other: how far
+        /// out and how high it stands changes by less than its own space reaches.</summary>
+        internal bool StandsAlikeAllRound
+        {
+            get
+            {
+                StateAt(Orbit.Epoch, out Vector3d position, out Vector3d velocity);
+                Vector3d pole = Vector3d.Cross(position, velocity).normalized;
+                double tilt = Math.Sqrt(pole.x * pole.x + pole.y * pole.y);
+                return 2.0 * Orbit.SemiMajorAxis * (Orbit.Eccentricity + tilt) < SoiRadius;
+            }
+        }
 
         internal void StateAt(double ut, out Vector3d position, out Vector3d velocity)
             => Orbit.GetStateAtUT(ut, out position, out velocity);
@@ -48,7 +67,13 @@ namespace Parsek.Reaim
 
         internal TourBodyMemo(ITourBodies from) { this.from = from; }
 
+        /// <summary>The game's bodies themselves, which may know more of them.</summary>
+        internal ITourBodies Source => from;
+
         public string HomeName => from.HomeName;
+
+        /// <summary>Adds a station that goes round the root like a planet (<see cref="TourStation.Body"/>).</summary>
+        internal void Add(TourBody station) => known[station.Name] = station;
 
         /// <summary>The year the waits are counted in: a lap of the home world, or of the planet it is a moon of, round the
         /// root. NaN when there is none.</summary>

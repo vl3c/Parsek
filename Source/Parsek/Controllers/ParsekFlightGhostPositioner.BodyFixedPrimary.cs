@@ -33,15 +33,12 @@ namespace Parsek
             bracketBeforeUT = double.NaN;
             bracketAfterUT = double.NaN;
 
-            double firstBodyFixedUT;
-            double lastBodyFixedUT;
-            if (state?.ghost == null
-                || !ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
-                    target.Section,
-                    playbackUT,
-                    out firstBodyFixedUT,
-                    out lastBodyFixedUT))
+            if (state?.ghost == null)
+                return false;
+            if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(target.Section, playbackUT, out _, out _))
             {
+                if (TryDrawBodyFixedPrimaryEdgeSeam(traj, state, playbackUT, target))
+                    return true;
                 // Single-sample body-fixed primary data is rejected: InterpolateAndPosition
                 // would snap to that one point and we'd render a stale pose
                 // for the rest of the window.
@@ -158,6 +155,33 @@ namespace Parsek
             // / Velocity. Callers do NOT need to invoke SetInterpolated separately.
             state.SetInterpolated(interpResult);
             return true;
+        }
+
+        /// <summary>The body-fixed primary past the section's last sample or before its first
+        /// (<see cref="TryDrawRelativeSectionEdgeSeam"/>), in the turn and shift the samples beside it
+        /// are drawn in.</summary>
+        private bool TryDrawBodyFixedPrimaryEdgeSeam(
+            IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, RelativeSectionPlaybackTarget target)
+        {
+            double savedBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            GhostPlaybackState savedPositioningState = positioningState;
+            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            BeginRelativeLoopTurnBack(state, playbackUT, target.RecordingId, target.Section);
+            InterpolationResult interpResult;
+            bool drawn;
+            try
+            {
+                drawn = TryDrawRelativeSectionEdgeSeam(traj, state, target, playbackUT, out interpResult);
+            }
+            finally
+            {
+                EndLoopTurnBack();
+                activeBodyFixedShiftSeconds = savedBodyFixedShiftSeconds;
+                positioningState = savedPositioningState;
+            }
+            if (drawn)
+                state.SetInterpolated(interpResult);
+            return drawn;
         }
 
         /// <summary>

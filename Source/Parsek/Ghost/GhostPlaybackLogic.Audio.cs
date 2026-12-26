@@ -628,11 +628,15 @@ namespace Parsek
             {
                 foreach (var info in state.audioInfos.Values)
                 {
-                    if (info.audioSource != null && info.audioSource.isPlaying)
+                    if (info.audioSource != null && IsPlaying(info.audioSource))
                         StopLoopedGhostAudio(info, "muted");
                 }
             }
         }
+
+        // Apart, so that a headless caller whose ghost has no sound never compiles the Unity call.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool IsPlaying(AudioSource source) => source.isPlaying;
 
         /// <summary>
         /// Unmute ghost audio. Active engines will resume on next throttle event.

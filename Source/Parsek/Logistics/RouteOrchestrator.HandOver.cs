@@ -82,6 +82,54 @@ namespace Parsek.Logistics
                     $"ut={clockUT.ToString("R", IC)}");
         }
 
+        /// <summary>
+        /// Says from when the further ships of a flight between planets count (<see cref="Route.ShipsFromUT"/>),
+        /// once the route's unit runs today's timing: from the loop anchor on a route that starts, from now (the
+        /// loaded clock after a load) on one that flew one ship until then. Forgotten when the flight has one ship
+        /// again. True when it changed so that the unit has to be resolved again.
+        /// </summary>
+        internal static bool CountFurtherShips(Route route, in GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (unit.EarlierRun != null || !route.IsLoopRoute)
+                return false;
+            double before = route.ShipsFromUT;
+            if (unit.Ships != null)
+            {
+                // The cursors count a flight with fewer ships: the others were not under way.
+                if (!route.HasBackingClock || !(route.BackingCadenceSeconds > 1.5 * unit.CadenceSeconds))
+                    return false;
+                route.ShipsFromUT = currentUT;
+            }
+            else if (!StartsWithFurtherShips(unit))
+                route.ShipsFromUT = double.NaN;
+            else if (double.IsNaN(before))
+            {
+                bool ran = !HasNoConsumedCursor(route) || route.HasBackingClock;
+                // Its cursors count the launches of one ship: a save that does not say so is settled on that clock
+                // first, or a window it was paid for would count as one of another ship's.
+                if (ran)
+                    ReconcileCursorClock(route, unit, currentUT);
+                route.ShipsFromUT = ran || route.TrueWindowsFromUT > route.LoopAnchorUT
+                    ? (double.IsNaN(route.TrueWindowsFromUT) ? currentUT : route.TrueWindowsFromUT) : route.LoopAnchorUT;
+            }
+            if (SameUT(before, route.ShipsFromUT))
+                return false;
+            ParsekLog.Info(Tag,
+                $"Route ships: route {ShortIdForLog(route)} further ships leave from " +
+                $"{before.ToString("R", IC)}->{route.ShipsFromUT.ToString("R", IC)} " +
+                $"loopAnchorUT={route.LoopAnchorUT.ToString("R", IC)} ut={currentUT.ToString("R", IC)}");
+            return true;
+        }
+
+        /// <summary>Whether a route on <paramref name="unit"/>, its flight's own ship, gets further ones once their
+        /// launches count (<see cref="Route.ShipsFromUT"/>): only a trip from one planet, or one of its moons, to
+        /// another has several at once. Everything round one planet keeps one, a trip between two of its moons too
+        /// (owner 2026-12-24).</summary>
+        internal static bool StartsWithFurtherShips(in GhostPlaybackLogic.LoopUnit unit) =>
+            unit.Ships == null && unit.EarlierRun == null && MissionLoopUnitBuilder.WindowsPerLaunch(unit) > 1
+                && Reaim.OrbitArrivalTurn.IsSystemRoot(unit.ReaimPlan?.CommonAncestor,
+                    (LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance).ReferenceBodyName);
+
         private static bool HasNoConsumedCursor(Route route)
         {
             for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)

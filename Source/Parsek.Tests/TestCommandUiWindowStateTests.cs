@@ -152,6 +152,17 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandUiWindowState.StateKeyInvalidReason, reject);
         }
 
+        // catches: the Missions tab's list offset key dropped from the window's table.
+        [Fact]
+        public void ScrollYIsAValueShapedMissionsKeyToo()
+        {
+            Assert.True(TestCommandUiWindowState.TryResolveKey(
+                TestCommandUiAction.MissionsWindow, TestCommandUiWindowState.ScrollYKey,
+                out UiStateKeySpec spec, out string reject));
+            Assert.Null(reject);
+            Assert.Equal(UiStateKeyKind.Value, spec.Kind);
+        }
+
         // catches: the removed Recordings-tab Info toggle's key coming back (the toggle,
         // its columns and the window-widening state were removed 2026-09-26).
         [Fact]

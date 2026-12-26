@@ -146,6 +146,12 @@ id = "V27M-rover-route-endpoint-substituted-map-lines"
 # skippedCycles 10, status still Active, so the route still ghost-drives. FLOWN GREEN `2026-12-23_1505` (a
 # reading of the routes block with it); last flown green on `2026-11-17_1430`.
 #
+# RE-TIMED 2026-12-24 (todo ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL): no ship leaves for a full
+# station any more, so no run after the second is drawn. The jump goes to 1050, 16 s into run 1, which
+# leaves at about 1033 for the 4.8 that still fit and docks at about 1078: the same moment of the run as
+# 1600 was of run 12. Run 0 docked at about 1028 with the rebind. The save at ~1059 is before the second
+# dock: completedCycles 1, skippedCycles 0. RVR-18 keeps the runs after it.
+#
 # ID: V27 is reserved in the roadmap's gap register (this lane's commit adds the
 # reservation), `M` because the host observed is the player flight map; the KSC boot is
 # H59's second-host reading carried along, not a `K` lane. No open PR claims a V27 id
@@ -274,15 +280,15 @@ steps = [
   { cmd = "RouteCommand", args = { action = "create", tree = "73e50f1e3aa24c299919016cd9e92269", name = "V27M Substituted Endpoint" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "V27M Substituted Endpoint" }, expect = "OK", budget = 120 },
   # The dispatch, the proximity walk and the rebind all happen inside this jump (RVR-2 /
-  # H59 / RVR-18 all measured the dispatch at ut=1600 on these bytes). The map is opened
+  # H59 / RVR-18 all measured the dispatch inside the jump). The map is opened
   # only after it, so every polyline / KSC line post-dates the transfer.
-  { cmd = "TimeJump",     args = { ut = "1600" },                             expect = "OK", budget = 300 },
+  { cmd = "TimeJump",     args = { ut = "1050" },                             expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                    expect = "OK" },
   { cmd = "RecordingState",                                                    expect = "OK" },
   { cmd = "EnterMapView",                                                     expect = "OK", budget = 120 },
-  # 1x FLIGHT time to UT 1609: the map-open dwell, ~8 s after the jump to 1600 (30 inert steps before 2026-10-07: since PR #2017 one costs a
+  # 1x FLIGHT time to UT 1059: the map-open dwell, ~8 s after the jump to 1050 (30 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "1609", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1059", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ExitMapView",                                                      expect = "OK", budget = 120 },
   { cmd = "RunTests",     args = { category = "RouteGhostPlacement" },     expect = "OK", budget = 300 },
   { cmd = "SaveGame",     args = { name = "persistent" },                     expect = "OK", budget = 120 },
@@ -291,9 +297,9 @@ steps = [
   # H59's second host, carried along: the KSC boot reloads the SaveGame taken above, whose
   # STOP already names `A`, and resolves the landed members' surface playback from it.
   { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  # 1x Space Center time to UT 1616: the KSC dwell, ~6 s after the save at ~1609 (20 inert steps before 2026-10-07: since PR #2017 one costs a
+  # 1x Space Center time to UT 1066: the KSC dwell, ~6 s after the save at ~1059 (20 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "1616", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1066", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ExportRenderManifest",                                             expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
@@ -339,9 +345,6 @@ required  = [
   "Route endpoint transferred: route=[0-9a-f]{8} stop=0 role=destination from=2123618197/'<unknown>' to=2875537755/'A' step=proximity distance=[0-9]+\\.[0-9]{2} body=Kerbin at ut=",
   "Endpoint resolved: step=root-part rootPartUId=3962694490 pid=2875537755 reason=-",
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0",
-  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6(?!;)",
-  "Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=1",
-  "cycle=cycle-2 BLOCKED kind=DestinationFull reason=LiquidFuel",
   # ---- the route still ghost-drives after it ----
   "SelectGhostDrivingBackingMissions: ghostDriving=1 skippedByStatus=0 skippedNull=0 skippedByStation=0 totalRoutes=1",
   "\\[Mission\\] Mission loop units rebuilt \\(signature changed\\): committed=5 routeMissions=1",
@@ -373,15 +376,15 @@ forbidden = [
 
 # GATING since the armed re-flight: the shape of the reading run's produced save, plus the
 # identity facet that flips if the rebind ever stops persisting. The two run counts were
-# RE-PINNED 2026-12-23 by calculation (header) and were read on that flight.
+# RE-PINNED 2026-12-24 by calculation (header).
 [expectations.routes]
 gating                = true
 count                 = { min = 1, max = 1 }
 dormant               = { min = 0, max = 0 }
 stops                 = { min = 1, max = 1 }
 sourceRefs            = { min = 2, max = 2 }
-completedCycles       = { min = 2, max = 2 }
-skippedCycles         = { min = 10, max = 10 }
+completedCycles       = { min = 1, max = 1 }
+skippedCycles         = { min = 0, max = 0 }
 statuses              = { Active = { min = 1, max = 1 } }
 originBodies          = { Kerbin = { min = 1, max = 1 } }
 destinationBodies     = { Kerbin = { min = 1, max = 1 } }

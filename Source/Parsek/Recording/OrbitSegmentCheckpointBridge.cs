@@ -1162,7 +1162,7 @@ namespace Parsek
             // every Ensure would see the list as unsorted, re-sort it, report
             // Resorted=1, dirty the recording and invalidate its annotations - on
             // every pass, forever. One comparator, no drift.
-            sections.Sort(compareTrackSections);
+            sections.SortCounted(compareTrackSections);
         }
 
         private static bool EnsureTrackSectionsSorted(List<TrackSection> sections)
@@ -1201,7 +1201,7 @@ namespace Parsek
             if (segments == null || segments.Count < 2)
                 return;
 
-            segments.Sort((a, b) =>
+            segments.SortCounted((a, b) =>
             {
                 int cmp = a.startUT.CompareTo(b.startUT);
                 if (cmp != 0) return cmp;

@@ -205,6 +205,22 @@ namespace Parsek.Tests
             Assert.Equal("station", GhostPlaybackLogic.NormalizeTurnBackAnchorId(" station "));
         }
 
+        // Another mission's station the loop keeps no time with: the ship is drawn on its own samples beside it.
+        // catches: a looped ship up to a planet's width away from its own coast while it comes in at such a station.
+        [Fact]
+        public void BesideAnotherMissionsStation_TheShipTurnsWithItsOwnCoast_ButNotBesideALoopsLiveAnchor()
+        {
+            Recording chaser = Partner("chaser", "Minmus", null);
+            TrackSection beside = chaser.TrackSections[1];
+            beside.anchorVesselId = 77u;
+            chaser.TrackSections[1] = beside;
+            string key = GhostPlaybackLogic.TurnBackAnchorKey(beside);
+            Assert.Equal(LoopOffsetSeconds, TurnBackOf(0, new List<IPlaybackTrajectory> { chaser }, Unit(0)).AnchoredShiftFor(key, "Minmus", Knob));
+
+            chaser.LoopAnchorVesselId = 77u;
+            Assert.Equal(Knob, TurnBackOf(0, new List<IPlaybackTrajectory> { chaser }, Unit(0)).AnchoredShiftFor(key, "Minmus", Knob));
+        }
+
         [Fact]
         public void ParentAndDebris_BodyFixedPrimaryTurnsLikeTheParent()
         {

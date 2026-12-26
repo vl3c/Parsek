@@ -73,12 +73,14 @@ namespace Parsek
             // Every sidecar write of this save shares one wait budget for a file another
             // program holds for a moment (SidecarLockRetry).
             SidecarLockRetry.BeginScope("save");
+            TreeSaveDetailLog.Begin();
             try
             {
                 SaveTreeRecordingsInLockScope(node);
             }
             finally
             {
+                ParsekLog.Verbose("Scenario", TreeSaveDetailLog.End());
                 LogSidecarLockSummary(SidecarLockRetry.EndScope());
             }
         }
@@ -113,6 +115,9 @@ namespace Parsek
             ConfigNode carrySourceParsekNode = null;
             string carrySourcePath = null;
             int treesWithUnwritable = 0, unwritableTotal = 0, splicedTotal = 0;
+            SidecarFolderListing listing = committedTrees.Count > 0
+                ? SidecarFolderListing.TryRead(RecordingPaths.ResolveSaveScopedPath(System.IO.Path.Combine("Parsek", "Recordings")))
+                : null;
             for (int t = 0; t < committedTrees.Count; t++)
             {
                 var tree = committedTrees[t];
@@ -122,7 +127,7 @@ namespace Parsek
                 List<string> carryIds = null;
                 foreach (var rec in tree.Recordings.Values)
                 {
-                    if (!EnsureRecordingFilesCurrentForSave(rec, CommittedTreeKind))
+                    if (!EnsureRecordingFilesCurrentForSave(rec, CommittedTreeKind, listing))
                     {
                         if (unwritableIds == null)
                         {
@@ -196,6 +201,7 @@ namespace Parsek
                     $"{splicedTotal.ToString(CultureInfo.InvariantCulture)} kept their on-disk sidecar keys, " +
                     "every tree and every other recording was written from memory");
 
+            long committedMs = gateStopwatch.ElapsedMilliseconds;
             SaveActiveTreeIfAny(node);
             SavePendingTreeIfAny(node);
 
@@ -208,7 +214,8 @@ namespace Parsek
                 + " payloadReads=" + (SidecarVerifiedStamps.PayloadReads - payloadReadsBefore).ToString(CultureInfo.InvariantCulture)
                 + " stamps=" + SidecarVerifiedStamps.Count.ToString(CultureInfo.InvariantCulture)
                 + " in " + gateStopwatch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + "ms"
-                + " (tree saves included)");
+                + " (tree saves included; committedTrees=" + committedMs.ToString(CultureInfo.InvariantCulture)
+                + "ms folderListing=" + (listing != null ? listing.Count.ToString(CultureInfo.InvariantCulture) : "none") + ")");
             ParsekLog.Info("Scenario", FormatRecordingLayoutSummary(
                 SidecarGateLayoutRow - layoutRowBefore,
                 SidecarGateLayoutColumn - layoutColumnBefore,
@@ -275,7 +282,10 @@ namespace Parsek
                 + " rewritten=" + rewritten.ToString(CultureInfo.InvariantCulture);
         }
 
-        internal static bool EnsureRecordingFilesCurrentForSave(Recording rec, string treeKind)
+        /// <summary><paramref name="listing"/> is the recordings folder as listed at the start of this
+        /// save, before any of <paramref name="rec"/>'s files could be written; null asks each file.</summary>
+        internal static bool EnsureRecordingFilesCurrentForSave(
+            Recording rec, string treeKind, SidecarFolderListing listing = null)
         {
             SidecarGateCalls++;
             if (rec != null)
@@ -285,7 +295,7 @@ namespace Parsek
                 else if (rec.RecordingFormatVersion == TrajectorySidecarV2.FormatVersion)
                     SidecarGateLayoutColumn++;
             }
-            bool current = EnsureRecordingFilesCurrentForSaveCore(rec, treeKind);
+            bool current = EnsureRecordingFilesCurrentForSaveCore(rec, treeKind, listing);
             if (current)
                 SidecarGatePasses++;
             return current;
@@ -307,7 +317,8 @@ namespace Parsek
             return true;
         }
 
-        private static bool EnsureRecordingFilesCurrentForSaveCore(Recording rec, string treeKind)
+        private static bool EnsureRecordingFilesCurrentForSaveCore(
+            Recording rec, string treeKind, SidecarFolderListing listing)
         {
             if (rec == null)
                 return false;
@@ -319,11 +330,15 @@ namespace Parsek
             // deep check earlier and nothing the check depends on changed since
             // (SidecarVerifiedStamps holds what that is).
             string currentReason;
-            bool filesCurrent = RecordingSidecarStore.AreRecordingFilesCurrentForSave(rec, out currentReason);
+            // A recording with something new to write is written whatever its files hold, so they
+            // are not read first; only a trajectory that was never written is told apart.
+            bool filesCurrent = rec.FilesDirty
+                ? RecordingSidecarStore.TrajectoryFileExists(rec, out currentReason)
+                : RecordingSidecarStore.AreRecordingFilesCurrentForSave(rec, listing, out currentReason);
             // A restore-attempt member shares its head with the committed copy, and the epoch
             // check alone cannot tell their bytes apart (the clone starts at the committed
             // copy's epoch): a committed rewrite at the same epoch must not read as current.
-            if (filesCurrent
+            if (filesCurrent && !rec.FilesDirty
                 && string.Equals(treeKind, ActiveTreeKind, StringComparison.Ordinal)
                 && CommittedTreeRestoreAttempt.IsCommittedTreeRestoreAttemptRecordingId(rec.RecordingId)
                 && !RecordingSidecarStore.TrajectoryHeadHoldsNamedBytes(rec, out string headReason))
@@ -1038,35 +1053,46 @@ namespace Parsek
             // Persist the folders (ids, names, nesting, hidden flags, recording ids). The
             // committed and pending recordings are the store's own; the in-flight tree's and
             // every tree's auto folders come from here.
+            var phases = Stopwatch.StartNew();
             CollectFolderSaveSources(out List<Recording> folderRecordings, out List<string> folderNames);
             GroupHierarchyStore.SaveInto(node, folderRecordings, folderNames);
 
             // Each game-state node is built once, written to its external file (kept as a
             // mirror for the offline tools) and carried in the save's GAME_STATE node, which a
             // cold load reads (design-load-restores-the-save.md 4.3).
+            long foldersMs = phases.ElapsedMilliseconds;
             var eventsBuild = GameStateStore.BuildEventsNode(
                 RecordingStore.CommittedTreeRestoreAttemptTreeId,
                 RecordingStore.CommittedTreeRestoreAttemptReason);
             GameStateStore.WriteEventsNode(eventsBuild);
             node.AddValue("gameStateEventCount", GameStateStore.EventCount);
 
+            long eventsMs = phases.ElapsedMilliseconds;
             var baselinesNode = new ConfigNode(BaselinesNodeName);
-            int baselinesWritten = 0, baselinesUnchanged = 0;
-            foreach (var baseline in GameStateStore.Baselines)
+            int baselinesWritten = 0, baselinesUnchanged = 0, baselinesSharedName = 0;
+            for (int i = 0; i < GameStateStore.Baselines.Count; i++)
             {
+                GameStateBaseline baseline = GameStateStore.Baselines[i];
                 ConfigNode baselineNode = GameStateStore.BuildBaselineNode(baseline);
                 if (baselineNode == null)
                     continue;
+                baselinesNode.AddNode(baselineNode);
+                if (GameStateStore.LaterBaselineSharesFile(i))
+                {
+                    baselinesSharedName++;
+                    continue;
+                }
                 if (GameStateStore.WriteBaselineNode(baseline, baselineNode, out bool baselineUnchanged))
                 {
                     if (baselineUnchanged) baselinesUnchanged++;
                     else baselinesWritten++;
                 }
-                baselinesNode.AddNode(baselineNode);
             }
+            long baselinesMs = phases.ElapsedMilliseconds;
             if (baselinesWritten + baselinesUnchanged > 0)
                 ParsekLog.Verbose("Scenario",
-                    $"OnSave: baseline mirror files written={baselinesWritten} unchangedSkipped={baselinesUnchanged}");
+                    $"OnSave: baseline mirror files written={baselinesWritten} unchangedSkipped={baselinesUnchanged} " +
+                    $"sharedNameSkipped={baselinesSharedName}");
 
             // Flush any uncaptured game state events into a milestone before saving.
             // Handles events that happened without a recording commit (e.g. tech
@@ -1094,6 +1120,7 @@ namespace Parsek
             MilestoneStore.WriteMilestonesNode(milestonesNode);
             MilestoneStore.SaveMutableState(node);
 
+            long milestonesMs = phases.ElapsedMilliseconds;
             // Save ledger to external file
             ConfigNode ledgerNode = Ledger.BuildSaveNode();
             LedgerOrchestrator.OnSave(ledgerNode);
@@ -1108,7 +1135,9 @@ namespace Parsek
                 $"milestones={MilestoneStore.MilestoneCount}, baselines={GameStateStore.BaselineCount}, " +
                 $"ledgerRows={Ledger.Actions.Count}, pendingScience={GameStateRecorder.PendingScienceSubjects.Count}, " +
                 $"attemptEvents={(eventsBuild.AttemptEvents != null ? eventsBuild.SkippedAttemptEvents : 0)}, " +
-                $"attemptTree={RecordingStore.CommittedTreeRestoreAttemptTreeId ?? "<none>"})");
+                $"attemptTree={RecordingStore.CommittedTreeRestoreAttemptTreeId ?? "<none>"}) " +
+                $"folders={foldersMs}ms events={eventsMs - foldersMs}ms baselines={baselinesMs - eventsMs}ms " +
+                $"milestones={milestonesMs - baselinesMs}ms ledger={phases.ElapsedMilliseconds - milestonesMs}ms");
         }
 
         /// <summary>

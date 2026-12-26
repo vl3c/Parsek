@@ -20,7 +20,7 @@ namespace Parsek
                 || !bodyStateLookup(circling.Orbit.bodyName, out Vector3d bodyPos, out double mu))
                 return true;
             var turn = default(GhostPlaybackLogic.TailPlanetTurn);
-            BodyFixedTurn shift = loopTurnBack.CirclingOrbitTurn(circling.Orbit.bodyName);
+            BodyFixedTurn shift = loopTurnBack.CirclingOrbitTurn(circling);
             if (!shift.IsNone && (tailTurnLookup == null
                     || !tailTurnLookup(circling.Orbit.bodyName, shift, out turn)))
                 return true;

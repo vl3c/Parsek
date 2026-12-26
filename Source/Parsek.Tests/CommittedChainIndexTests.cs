@@ -632,8 +632,75 @@ namespace Parsek.Tests
             Assert.Null(CommittedChainIndexScope.ActiveFor(RecordingStore.CommittedRecordings, RecordingStore.StateVersion));
         }
 
+        /// <summary>Todo FRAME-COST-MANY-RECORDINGS: one index built again and again over a list
+        /// whose rows change in between answers as the walks after every change, though a build
+        /// over unchanged rows takes the facts of the last one.</summary>
+        [Fact]
+        public void KeptFacts_AfterAnyChangeOfARow_AnswerAsTheWalks()
+        {
+            var rows = new List<Recording>();
+            for (int m = 0; m < 6; m++)
+                for (int p = 0; p < 5; p++)
+                    rows.Add(Rec("m" + m.ToString(CultureInfo.InvariantCulture), p, endUT: 100 * m + p, splitRuleVersion: 4));
+            rows.Add(EndedRow("bp-1", 7u));
+            rows.Add(ChildAt("bp-1", 7u));
+            rows.Add(ChildAt("bp-2", 8u, "switch-a"));
+            rows.Add(EndedRow("bp-2", 9u));
+            var probes = new[] { "m0", "m1", "m2", "m3", "m4", "m5", "new", null, "" };
+            var index = new CommittedChainIndex();
+            var changes = new List<KeyValuePair<string, Action>>();
+            void Add(string name, Action change) => changes.Add(new KeyValuePair<string, Action>(name, change));
+            Add("nothing", () => { });
+            Add("end", () => rows[4].ExplicitEndUT = 9000.0);
+            Add("end NaN", () => rows[4].ExplicitEndUT = double.NaN);
+            Add("end by a point", () => rows[9].Points.Add(new TrajectoryPoint { ut = 12345.0 }));
+            Add("loop", () => rows[6].LoopPlayback = true);
+            Add("loop off", () => rows[6].LoopPlayback = false);
+            Add("chain index", () => rows[10].ChainIndex = 60);
+            Add("branch", () => rows[13].ChainBranch = rows[14].ChainBranch = 1);
+            Add("another branch", () => rows[14].ChainBranch = 2);
+            Add("chain id", () => rows[15].ChainId = "new");
+            Add("chain id gone", () => rows[16].ChainId = null);
+            Add("switch stamp gone", () => rows[32].SwitchSegmentSessionId = null);
+            Add("child's pid", () => rows[31].VesselPersistentId = 9u);
+            Add("child's branch point", () => rows[31].ParentBranchPointId = "bp-2");
+            Add("child leaves", () => rows[31].ParentBranchPointId = null);
+            Add("switch stamp", () => rows[32].SwitchSegmentSessionId = "switch-b");
+            Add("two rows swapped", () => { Recording r = rows[20]; rows[20] = rows[23]; rows[23] = r; });
+            Add("row replaced", () => rows[21] = Rec("m4", 21, endUT: 7777.0, splitRuleVersion: 4));
+            Add("row removed", () => rows.RemoveAt(0));
+            Add("row added", () => rows.Add(Rec("m5", 99, endUT: 1.0, splitRuleVersion: 4)));
+
+            foreach (KeyValuePair<string, Action> change in changes)
+            {
+                change.Value();
+                index.Build(rows);
+                AssertSameAnswers(index, rows, null, probes, change.Key);
+                index.Release();
+                Assert.Null(index.BuiltFrom);
+                index.Build(rows);
+                AssertSameAnswers(index, rows, null, probes, change.Key + ", built again");
+            }
+
+            // Another list with as many rows of its own is another build, whatever chain the last
+            // question of the build before was about.
+            var other = rows.Select((r, i) => Rec("m0", i, endUT: i, splitRuleVersion: 4)).ToList();
+            Assert.False(index.IsChainLooping(rows[0].ChainId));
+            index.Build(other);
+            Assert.Equal(RecordingChainQueries.GetChainEndUTWalk(rows[0], other), index.GetChainEndUT(rows[0]));
+            index.Build(rows);
+            Assert.False(index.IsChainLooping(rows[0].ChainId));
+            index.Build(new List<Recording> { Rec("in its slot", 0, loop: true) });
+            Assert.False(index.IsChainLooping(rows[0].ChainId));
+            index.Build(other);
+            AssertSameAnswers(index, other, null, probes, "another list");
+            index.Build(null);
+            Assert.False(index.IsChainLooping("m0"));
+        }
+
         /// <summary>A rebuild over a list it has seen allocates nothing (mono's per-thread
-        /// counter; the Windows .NET Framework host has none and the cell returns).</summary>
+        /// counter; the Windows .NET Framework host has none and the cell returns), whether the
+        /// rows still read the same or one of them changed.</summary>
         [Fact]
         public void Rebuild_OfASteadyList_AllocatesNothing()
         {
@@ -649,6 +716,8 @@ namespace Parsek.Tests
             long before = AllocatedBytes();
             for (int i = 0; i < 20; i++)
             {
+                if (i >= 10)
+                    rows[i].ExplicitEndUT = 1000.0 + i;
                 index.Build(rows);
                 index.GetChainPredecessorIndex(rows[i]);
                 index.GetChainEndUT(rows[i]);

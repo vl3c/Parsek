@@ -16,6 +16,7 @@ namespace Parsek
     internal sealed class HullcamBridge
     {
         internal const string Tag = "Hullcam";
+        internal const string AssemblyName = "HullcamVDSContinued";
         internal const string CameraTypeName = "HullcamVDS.MuMechModuleHullCamera";
         internal const string KerbalCameraTypeName = "HullcamVDS.EVACamera";
         internal const string FilterTypeName = "HullcamVDS.MovieTimeFilter";
@@ -56,7 +57,8 @@ namespace Parsek
             cameraType = AccessTools.TypeByName(CameraTypeName);
             if (cameraType == null)
             {
-                ParsekLog.Verbose(Tag, "HullcamVDS not loaded: V has no ship cameras to show");
+                ParsekLog.Verbose(Tag, LoadedMods.DescribeMissingType("HullcamVDS", CameraTypeName, AssemblyName)
+                    + ": V has no ship cameras to show");
                 return;
             }
             currentCamera = AccessTools.DeclaredField(cameraType, "sCurrentCamera");

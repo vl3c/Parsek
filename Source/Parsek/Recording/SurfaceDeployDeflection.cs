@@ -116,7 +116,7 @@ namespace Parsek
                     if (!cs.usesMirrorDeploy)
                     {
                         if (v == null || v.ReferenceTransform == null) { detail = "no vessel reference transform"; return false; }
-                        Transform baseT = LiveFields.ReadBaseTransform(cs) ?? cs.transform;
+                        Transform baseT = LiveFields.ReadBaseTransform(cs) ?? OwnTransform(cs);
                         comSideX = (Quaternion.Inverse(v.ReferenceTransform.rotation)
                             * (baseT.position - v.CurrentCoM)).x;
                     }
@@ -135,6 +135,10 @@ namespace Parsek
                 return false;
             }
         }
+
+        // Kept out of TryReadCore, which a headless caller runs for an airbrake, a blade or a mirrored surface.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Transform OwnTransform(ModuleControlSurface cs) => cs.transform;
 
         private static class LiveFields
         {

@@ -16,6 +16,8 @@ namespace Parsek.Reaim
         private readonly MissionTour tour;
         private readonly TourPlan plan;
         private readonly TourLaunch launch;
+        // By piece, null for one whose coasts are not aimed at a moon.
+        private readonly IMoonWindowAim[] coasts;
 
         /// <summary>The launch's turns, as the body-fixed samples take them.</summary>
         public LaunchCutClock Clock { get; }
@@ -25,26 +27,46 @@ namespace Parsek.Reaim
             this.tour = tour;
             plan = tour.Plan;
             this.launch = launch;
+            coasts = new IMoonWindowAim[plan.Pieces.Count];
+            for (int i = 0; i < coasts.Length; i++)
+                coasts[i] = plan.MoonAims[i]?.CoastsOf(plan.Pieces[i], launch.Aim.AnchorUT[i]);
             Func<string, double, double> groundAngleDeg = (name, ut) => tour.Bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
-            var turns = new LaunchSideTurn[plan.Pieces.Count];
-            for (int i = 0; i < turns.Length; i++)
-                turns[i] = LaunchSideTurn.OfPiece(launch.Aim.Turn[i], plan.FromUT(i), plan.UntilUT(i), plan.Pieces[i].Planet, groundAngleDeg);
-            Clock = LaunchCutClock.OfTour(turns);
+            var turns = new List<LaunchSideTurn>();
+            // A ship that stands on the ground for longer than recorded goes round with it.
+            foreach (TourArc link in plan.Arcs)
+                if (link.Stay != null && link.Stay.OnTheGround)
+                    turns.Add(LaunchSideTurn.OnTheGround(link.Stay.FromUT, link.Stay.UntilUT));
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
+                turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg,
+                    part.Moon, part.AtTheMoon));
+            Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
+
+        /// <summary>True when it is made of the same rows of the committed list as <paramref name="other"/>. Pure.</summary>
+        internal bool IsOnRowsOf(MissionTour other) => tour.Line.SequenceEqual(other.Line);
 
         /// <summary>True when what was recorded at <paramref name="recordedUT"/> is drawn, turned; false on the way
         /// between two planets. Pure.</summary>
         internal bool IsNearAPlanet(double recordedUT) => plan.PieceAt(recordedUT) >= 0;
 
-        internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
+        // Beside a station round the Sun nothing stands on what was recorded: the ship is on the launch's own orbits there too.
+        private bool IsTurned(double recordedUT) => plan.PieceAt(recordedUT) is int at && at >= 0 && plan.Pieces[at].Station == null
+            && recordedUT <= plan.Pieces[at].EdgeUT;
+
+        internal bool TryGetTurnAt(double recordedUT, string bodyName, out TrajectoryMath.AxisTurn turn)
         {
-            int i = plan.PieceAt(recordedUT);
-            turn = i >= 0 ? launch.Aim.Turn[i] : default(TrajectoryMath.AxisTurn);
-            return i >= 0;
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
+                if (recordedUT >= part.FromUT && recordedUT <= part.UntilUT)
+                {
+                    turn = part.TurnOn(bodyName);
+                    return true;
+                }
+            turn = default(TrajectoryMath.AxisTurn);
+            return false;
         }
 
         public bool FliesAnArcAt(string recordingId, double recordedUT)
-            => !IsNearAPlanet(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
+            => !IsTurned(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
 
         // Drawn every frame, so each is made once.
         private readonly Dictionary<int, KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>> drawn =
@@ -59,7 +81,7 @@ namespace Parsek.Reaim
             if (!drawn.TryGetValue(member, out KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory> made)
                 || !ReferenceEquals(made.Key, recorded))
                 drawn[member] = made = new KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>(recorded,
-                    Of(recorded, tour.LineUntilUT(member))
+                    Of(recorded, tour.LineUntilUT(member), tour.PlacesOf(member))
                         // No part in the launch: over before it begins.
                         ?? new ReaimedTrajectory(recorded, Clock, new List<OrbitSegment>(), new List<PartEvent>(),
                             recorded.StartUT, recorded.StartUT - 1.0));
@@ -72,8 +94,15 @@ namespace Parsek.Reaim
                 || !ReferenceEquals(made.Key, recorded))
             {
                 bool any = tour.TryGetWindow(member, out double from, out double until);
+                double lineUntilUT = tour.LineUntilUT(member);
+                if (any && DrawnTail.In(recorded) != null)
+                {
+                    // The launch's window is the recording's; what is drawn past its end flies the arcs too, as in Of.
+                    until = Math.Max(until, recorded[recorded.Count - 1].endUT);
+                    plan.Clip(lineUntilUT, ref from, ref until);
+                }
                 orbits[member] = made = new KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>(recorded,
-                    any ? SegmentsOf(recorded, tour.LineUntilUT(member), from, until) : new List<OrbitSegment>());
+                    any ? SegmentsOf(tour.IdOf(member), recorded, tour.PlacesOf(member), lineUntilUT, from, until) : new List<OrbitSegment>());
             }
             return made.Value;
         }
@@ -81,36 +110,67 @@ namespace Parsek.Reaim
         /// <summary>How well the launch fits, for the log.</summary>
         public override string ToString()
             => string.Format(CultureInfo.InvariantCulture, "way={0} corner={1:F1} misfit={2:F0}",
-                string.Join("-", plan.Pieces.Select(p => p.Planet)), launch.Aim.CornerDeg, launch.Aim.SpeedMisfit);
+                string.Join("-", plan.Planets), launch.Aim.CornerDeg, launch.Aim.SpeedMisfit);
 
         /// <summary>
         /// <paramref name="recorded"/> as this launch flies it. Up to <paramref name="lineUntilUT"/>
         /// (<c>MissionTour.LineUntilUT</c>) it is the ship's own line, which flies the arcs; a ship that is left then
         /// stays at that planet. Null when it is not of the line and none of it is flown near a planet. Pure.
         /// </summary>
-        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT)
+        internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT, TourShipPlaces places = null)
         {
             double from = recorded.StartUT, until = recorded.EndUT;
             if (!plan.Clip(lineUntilUT, ref from, ref until))
                 return null;
-            List<OrbitSegment> segments = SegmentsOf(recorded.OrbitSegments, lineUntilUT, from, until);
-            return new ReaimedTrajectory(recorded, Clock, segments, EventsOf(recorded.PartEvents), from, until);
+            List<OrbitSegment> segments = SegmentsOf(recorded.RecordingId, recorded.OrbitSegments, places, lineUntilUT, from, until);
+            if (GoesOn(recorded.OrbitSegments, until))
+                until = Math.Max(until, recorded.EndUT);
+            IPlaybackTrajectory flown = recorded;
+            for (int i = 0; i < coasts.Length; i++)
+                flown = coasts[i]?.TrajectoryOf(flown, launch.Aim.TurnDeg[i]) ?? flown;
+            return new ReaimedTrajectory(flown, Clock, segments, EventsOf(recorded.PartEvents), from, until);
         }
 
-        private List<OrbitSegment> SegmentsOf(List<OrbitSegment> recorded, double lineUntilUT, double from, double until)
+        private List<OrbitSegment> SegmentsOf(string recordingId, List<OrbitSegment> recorded, TourShipPlaces places, double lineUntilUT, double from, double until)
         {
             var segments = new List<OrbitSegment>();
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
-                for (int i = 0; i < plan.Pieces.Count; i++)
+                foreach (TourLaunch.TurnedPart part in launch.Parts)
                     if (!string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
-                        Add(segments, launch.Aim.Turn[i].Turn(s), Math.Max(from, plan.FromUT(i)), Math.Min(until, plan.UntilUT(i)));
+                        Add(segments, part.TurnOn(s.bodyName).Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
             if (lineUntilUT > from)
                 foreach (OrbitSegment s in launch.Segments)
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
                         Add(segments, s, from, until);
-            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            if (!(lineUntilUT >= until))
+                launch.AddBesideStations(plan, recorded, places, Math.Max(from, lineUntilUT), until, segments);
+            segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
+            for (int i = 0; i < coasts.Length; i++)
+            {
+                if (coasts[i] == null)
+                    continue;
+                // Only what is flown near the planet: the arcs round the root are aimed already.
+                int at = i;
+                bool IsThere(OrbitSegment s) => s.startUT >= plan.FromUT(at) && s.startUT < plan.UntilUT(at)
+                    && !string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal);
+                List<OrbitSegment> there = segments.FindAll(IsThere);
+                segments.RemoveAll(IsThere);
+                segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
+                segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
+            }
+            if (segments.Count > 0 && GoesOn(recorded, until))
+            {
+                OrbitSegment last = segments[segments.Count - 1];
+                last.endUT = Math.Max(last.endUT, recorded[recorded.Count - 1].endUT);
+                segments[segments.Count - 1] = last;
+            }
             return segments;
         }
+
+        // A ship is drawn on where the launch has no way for it: past the end of its recording (Recording.Tail), and one that
+        // was left when the ship of the tour went on. It stays on the orbit it is on there.
+        private static bool GoesOn(List<OrbitSegment> recorded, double until)
+            => recorded != null && recorded.Count > 0 && (DrawnTail.In(recorded) != null || recorded[recorded.Count - 1].endUT > until);
 
         private static void Add(List<OrbitSegment> to, OrbitSegment s, double from, double until)
         {
@@ -136,7 +196,7 @@ namespace Parsek.Reaim
                 bool near = IsNearAPlanet(e.ut);
                 if (near && held.Count > 0)
                 {
-                    double edgeUT = plan.Pieces[plan.PieceAt(e.ut)].EntryUT;
+                    double edgeUT = plan.ArrivesUT(plan.PieceAt(e.ut));
                     foreach (PartEvent h in held)
                     {
                         PartEvent lit = h;

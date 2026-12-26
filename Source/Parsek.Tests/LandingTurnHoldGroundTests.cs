@@ -126,6 +126,45 @@ namespace Parsek.Tests
             Assert.Equal(slow.GroundTurn(3), slow.TurnWithoutAPath(3));
         }
 
+        // catches: a station taken for ground, which turns with the path: its place on its lap has to come round by itself.
+        [Theory]
+        [InlineData(65517.9, 3400.0)]
+        [InlineData(GillyLap, 9000.0)]
+        [InlineData(100000.0, 40000.0)]
+        public void EveryWindow_FindsTurns_WithTheStationAtTheDock(double lap, double stationLap)
+        {
+            LandingTurnHold.Terms t = Terms(lap, stationLap, 0.4 * lap);
+            t.GroundKeepsItsDirection = true;
+            t.GroundAheadSeconds = 700.0;
+            Assert.True(t.GroundTurnsByItself);
+            for (long window = 0; window < 40; window++)
+            {
+                List<double> turns = t.TurnsOntoItsGround(window);
+                Assert.InRange(turns.Count, (int)Math.Floor(lap / stationLap - 1e-6), (int)Math.Ceiling(lap / stationLap + 1e-6) + 1);
+                Assert.NotEmpty(turns);
+                foreach (double psi in turns)
+                {
+                    double later = t.GroundAheadSeconds + t.ArrivalShiftSeconds(window) + t.HoldSeconds(window, psi);
+                    Assert.InRange(Math.Abs(Math.IEEERemainder(later, stationLap)), 0.0, 1e-2);
+                }
+            }
+        }
+
+        [Fact]
+        public void TheWindowsDigest_TellsAStationFromGround()
+        {
+            ulong Digest(bool station, double ahead = 0.0)
+            {
+                LandingTurnHold.Terms t = Terms(GillyLap, GillyDay);
+                t.GroundKeepsItsDirection = station;
+                t.GroundAheadSeconds = ahead;
+                return ReaimWindowDigest.Compute(null, new ReaimMissionPlan { LandingTurnEligible = true, LandingHold = t },
+                    new ReaimWindowPlanner.ReaimWindowSchedule());
+            }
+            Assert.NotEqual(Digest(false), Digest(true));
+            Assert.NotEqual(Digest(true), Digest(true, 100.0));
+        }
+
         // catches: a running loop that keeps the angles of another moon day after its ships changed.
         [Fact]
         public void TheWindowsDigest_ReadsTheGroundsTerms_OnlyWhereItTurnsByItself()

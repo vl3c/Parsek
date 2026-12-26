@@ -905,6 +905,7 @@ namespace Parsek
                 deployedRobotArmScannerModules = state.deployedRobotArmScannerModules,
                 spinningParts = state.spinningParts,
                 modClipLevels = state.modClipLevels,
+                modPoseTargets = state.modPoseTargets,
                 animateHeatLevels = state.animateHeatLevels,
                 activeEngineKeys = state.activeEngineKeys,
                 allEngineKeys = state.allEngineKeys,

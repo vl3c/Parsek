@@ -311,7 +311,7 @@ namespace Parsek
             bool rewatchLocked = RewatchEditLock.IsLocked;
             bool auto = mission.LoopTimeUnit == LoopTimeUnit.Auto;
 
-            string controlName = "MissionLoopPeriod_" + mission.Id;
+            string controlName = LoopPeriodControlName(mission.Id);
 
             // Fixed-width period cell: every state fills exactly the period slot (a read-only
             // value label of that width, or the value field + gap + unit button), so nothing in

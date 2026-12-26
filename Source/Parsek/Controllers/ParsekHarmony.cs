@@ -71,6 +71,10 @@ namespace Parsek
             ParsekLog.Info("Init",
                 FormatSessionStartMessage(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
             ParsekLog.Info("Harmony", $"Harmony patches applied: {applied} succeeded, {failed} failed");
+            if (TrajectoryBoundsMemo.Usable)
+                ParsekLog.Info("Init", "Recording bounds are kept between frames: listCounter=usable");
+            else
+                ParsekLog.Warn("Init", "Recording bounds are worked out on every read: listCounter=unusable");
 
             StartupNotices.Enqueue(StartupNotices.BuildPatchFailureNotice(applied + failed, failedPatchNames));
             CheckInstallLocation();

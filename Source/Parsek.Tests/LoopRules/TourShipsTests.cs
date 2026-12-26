@@ -94,7 +94,7 @@ namespace Parsek.Tests.LoopRules
         {
             foreach (int i in flight.Unit.MemberIndices)
                 if (flight.Committed[i].RecordingId != "part")
-                    Assert.Equal(flight.Committed[i].EndUT, flight.Unit.MemberEndUT(i, flight.Committed[i].EndUT), 3);
+                    Assert.Equal(flight.Committed[i].EndUT, flight.Unit.MemberFlownEndUT(i, flight.Committed[i]), 3);
         }
 
         [Fact]
@@ -119,6 +119,34 @@ namespace Parsek.Tests.LoopRules
             DrawsTheShipToItsEnd(flight);
             AuditResult audit = RuleAudit.Run(flight, 3);
             Assert.DoesNotContain(Situations.Judge(flight, audit), b => b.Rule == LoopRule.Ground);
+        }
+
+        // ------------------------------------------------------------------ several ships to one station
+
+        // catches: a further ship that waits for, docks with or is placed beside a real station that was moved,
+        // while the recorded ship flies on as recorded.
+        [Fact]
+        public void EveryShipToAMovedStation_FliesToTheRecordedOne()
+        {
+            LoopFlight flight = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT,
+                Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Station("D", "Jool", 20000e3)), false);
+            GhostPlaybackLogic.LoopUnitSet Set() => MissionLoopUnitBuilder.Build(
+                new List<Mission> { flight.Mission }, flight.Trees, flight.Committed, 30.0, world.Bodies);
+            GhostPlaybackLogic.LoopUnitSet inPlace = Set();
+            Assert.True(inPlace.Count > 1, "one ship: " + flight.Refusal);
+            Assert.All(inPlace.UnitsByOwner.Values, u => Assert.Null(u.StationsAsRecorded));
+
+            uint station = Assert.Single(world.StationPids);
+            world.RemoveStation(station);
+            GhostPlaybackLogic.LoopUnitSet moved = Set();
+            Assert.Equal(inPlace.UnitsByOwner.Keys.OrderBy(k => k), moved.UnitsByOwner.Keys.OrderBy(k => k));
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit> unit in moved.UnitsByOwner)
+            {
+                Assert.Equal(inPlace.UnitsByOwner[unit.Key].PhaseAnchorUT, unit.Value.PhaseAnchorUT, 3);
+                Assert.Equal(new[] { station }, unit.Value.StationsAsRecorded);
+                for (LoopStationApproachPlan dock = unit.Value.StationApproach; dock != null; dock = dock.Next)
+                    Assert.True(dock.AsRecorded, "owner " + unit.Key);
+            }
         }
 
         // ------------------------------------------------------------------ a moon on the way out

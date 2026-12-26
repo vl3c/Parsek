@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// One transform of a ghost that a mod module moves by code (<see cref="ModPoseRow"/>). Its angle, or
+    /// its share of the way, is a closed form of the playback UT: from where it stood at the last event to
+    /// the recorded target at the module's own rate. It is written at the rest too, because
+    /// <c>FSwing</c> stands its flap at the aileron's rest, not at the flap's own.
+    /// </summary>
+    internal sealed class ModPoseGhostInfo
+    {
+        public uint partPersistentId;
+        /// <summary>The pose's place among all poses of the part (<see cref="ModPartPoses.FirstOrdinal"/>).</summary>
+        public int ordinal;
+        public Transform transform;
+        /// <summary>Slide: the two ends are used and the angles are not.</summary>
+        public bool slides;
+        /// <summary>The rotation the angle is added to: the rest of a Turn, else none.</summary>
+        public Quaternion before = Quaternion.identity;
+        public Vector3 baseAngles;
+        /// <summary>The Euler angles of a target of one degree, the side of the ship included.</summary>
+        public Vector3 anglesPerDegree;
+        public Vector3 fromPosition, toPosition;
+        public Quaternion fromRotation, toRotation;
+        public bool slideTurns;
+        public double unitsPerSecond = 1.0;
+
+        /// <summary>The start snapshot's target, which a restarted event walk goes back to.</summary>
+        public float spawnTarget;
+
+        public double target;
+        public double segmentStartUT;
+        public double segmentStartValue;
+        /// <summary>The value last written; NaN before the first write.</summary>
+        public double writtenValue = double.NaN;
+    }
+
+    internal static partial class GhostPlaybackLogic
+    {
+        /// <summary>Pure: a pose's angle or share of the way at <paramref name="ut"/>.</summary>
+        internal static double ModPoseValueAt(ModPoseGhostInfo p, double ut)
+        {
+            double elapsed = ut - p.segmentStartUT;
+            if (double.IsNaN(elapsed) || double.IsInfinity(elapsed) || elapsed < 0.0) elapsed = 0.0;
+            double travel = p.target - p.segmentStartValue;
+            double moved = elapsed * p.unitsPerSecond;
+            return moved >= Math.Abs(travel) ? p.target : p.segmentStartValue + Math.Sign(travel) * moved;
+        }
+
+        /// <summary>Pure: sends a pose to a target, from where it stands or at once.</summary>
+        internal static void SendModPose(ModPoseGhostInfo p, double target, double ut, bool snap)
+        {
+            p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
+            p.segmentStartUT = ut;
+            p.target = target;
+        }
+
+        private static List<ModPoseGhostInfo> ModPosesOf(GhostPlaybackState state)
+            => state?.synthesizedMotionInfos?.modPoses;
+
+        /// <summary>Pure: back to the start snapshot's targets, moving nothing.</summary>
+        private static void ResetModPoses(GhostPlaybackState state)
+        {
+            List<ModPoseGhostInfo> poses = ModPosesOf(state);
+            for (int i = 0; poses != null && i < poses.Count; i++)
+                SendModPose(poses[i], poses[i].spawnTarget, 0.0, snap: true);
+        }
+
+        /// <summary>The start snapshot's saved targets. The real part runs there from its rest after a load,
+        /// the ghost stands there.</summary>
+        internal static int ApplyModPoseBaseline(GhostPlaybackState state, uint pid, SnapshotPartBaseline baseline)
+        {
+            List<ModPoseGhostInfo> poses = ModPosesOf(state);
+            int applied = 0;
+            for (int i = 0; poses != null && i < poses.Count; i++)
+            {
+                ModPoseGhostInfo p = poses[i];
+                if (p.partPersistentId != pid) continue;
+                p.spawnTarget = 0f;
+                for (int n = 0; baseline.modPoseTargets != null && n < baseline.modPoseTargets.Count; n++)
+                    if (baseline.modPoseTargets[n].Key == p.ordinal) p.spawnTarget = baseline.modPoseTargets[n].Value;
+                SendModPose(p, p.spawnTarget, 0.0, snap: true);
+                WriteModPose(p, p.spawnTarget);
+                applied++;
+            }
+            return applied;
+        }
+
+        /// <summary>A recorded <see cref="PartEventType.ModulePoseSet"/>. An event at the trajectory's start is
+        /// a state and snaps.</summary>
+        internal static GhostPartEventOutcome ApplyModPoseEvent(
+            GhostPlaybackState state, PartEvent evt, double trajectoryStartUT)
+        {
+            List<ModPoseGhostInfo> poses = ModPosesOf(state);
+            if (poses == null) return GhostPartEventOutcome.NoFamilyState;
+            ModPoseGhostInfo p = poses.Find(
+                x => x.partPersistentId == evt.partPersistentId && x.ordinal == evt.moduleIndex);
+            if (p == null) return GhostPartEventOutcome.NoInfoForPart;
+            if (p.target == evt.value) return GhostPartEventOutcome.AlreadyInState;
+            SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
+            return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>Writes every pose that moved since its last write.</summary>
+        private static void DriveModPoses(GhostPlaybackState state, SynthesizedMotionGhostInfos synth, double currentUT)
+        {
+            int moved = 0;
+            for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
+            {
+                double value = ModPoseValueAt(synth.modPoses[i], currentUT);
+                if (value == synth.modPoses[i].writtenValue) continue;
+                WriteModPose(synth.modPoses[i], value);
+                moved++;
+            }
+            if (moved > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", "mod-pose-drive-" + (state.vesselName ?? "unknown"),
+                    $"Mod part poses driven: {moved} (vessel='{state.vesselName ?? "unknown"}')", 10.0);
+        }
+
+        /// <summary>The Unity half of a restart: every pose that moved goes back to the start snapshot's.</summary>
+        private static int RestoreModPoses(SynthesizedMotionGhostInfos synth)
+        {
+            int restored = 0;
+            for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
+            {
+                if (synth.modPoses[i].writtenValue == synth.modPoses[i].spawnTarget) continue;
+                WriteModPose(synth.modPoses[i], synth.modPoses[i].spawnTarget);
+                restored++;
+            }
+            return restored;
+        }
+
+        /// <summary>Pure: Unity's <c>Quaternion.Euler</c>: Z first, then X, then Y.</summary>
+        internal static Quaternion EulerRotation(Vector3 degrees)
+            => TrajectoryMath.PureMultiply(
+                TrajectoryMath.PureAngleAxis(degrees.y, new Vector3(0f, 1f, 0f)),
+                TrajectoryMath.PureMultiply(
+                    TrajectoryMath.PureAngleAxis(degrees.x, new Vector3(1f, 0f, 0f)),
+                    TrajectoryMath.PureAngleAxis(degrees.z, new Vector3(0f, 0f, 1f))));
+
+        /// <summary>Pure: the local rotation of a pose that turns, at an angle.</summary>
+        internal static Quaternion ModPoseRotation(ModPoseGhostInfo p, double value)
+            => TrajectoryMath.PureMultiply(p.before, EulerRotation(p.baseAngles + p.anglesPerDegree * (float)value));
+
+        /// <summary>Pure: the local position of a pose that slides, at a share of the way.</summary>
+        internal static Vector3 ModPosePosition(ModPoseGhostInfo p, double value)
+            => p.fromPosition + (p.toPosition - p.fromPosition) * (float)Math.Min(Math.Max(value, 0.0), 1.0);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteModPose(ModPoseGhostInfo p, double value)
+        {
+            p.writtenValue = value;
+            if (p.transform == null) return;
+            if (!p.slides)
+            {
+                p.transform.localRotation = ModPoseRotation(p, value);
+                return;
+            }
+            p.transform.localPosition = ModPosePosition(p, value);
+            if (p.slideTurns)
+                p.transform.localRotation = TrajectoryMath.PureSlerp(
+                    p.fromRotation, p.toRotation, (float)Math.Min(Math.Max(value, 0.0), 1.0));
+        }
+    }
+}

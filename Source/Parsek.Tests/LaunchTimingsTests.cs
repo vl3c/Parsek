@@ -100,7 +100,7 @@ namespace Parsek.Tests
                 // The station error is this launch's own, and the planet has turned on by its waits.
                 double at = unit.Launches.LaunchUT(n), end = unit.Launches.EndUT(n) - 1.0;
                 Assert.Equal(s.TryGetStationLeftoverSeconds(n, out double leftover),
-                    unit.Launches.TryGetActiveStationLeftover(at + 1.0, false, out launch, out double got));
+                    unit.Launches.TryGetActiveStationLeftover(at + 1.0, 0, out launch, out double got));
                 Assert.Equal(n, launch);
                 Assert.Equal(leftover, got);
                 double waited = end + 1.0 - at - (unit.SpanEndUT - unit.SpanStartUT);
@@ -156,7 +156,7 @@ namespace Parsek.Tests
             Assert.False(t.TryGetActiveTiming(t.LaunchUT(3) + 1.0, out _, out _));
             Assert.False(t.TryGetRecheckUT(0.0, out _, out _));
             Assert.True(double.IsNaN(t.EndUT(-1)));
-            Assert.False(t.TryGetActiveStationLeftover(t.LaunchUT(3) + 1.0, false, out _, out _));
+            Assert.False(t.TryGetActiveStationLeftover(t.LaunchUT(3) + 1.0, 0, out _, out _));
             Assert.False(t.TryGetStartStation(out _, out _, out _));
             Assert.Equal(0.0, t.PlanetTurnSeconds(t.LaunchUT(3) + 1.0, unit.SpanStartUT, true));
             Assert.False(t.TryGetEventUT(3, unit.SpanEndUT, out _));

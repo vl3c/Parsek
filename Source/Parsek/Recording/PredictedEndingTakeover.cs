@@ -135,7 +135,7 @@ namespace Parsek
         {
             if (rec == null)
                 return double.NaN;
-            double endUT = rec.EndUT;
+            double endUT = rec.Tail?.FromUT ?? rec.EndUT;
             // Most recordings carry no prediction at all: answered without walking their samples.
             if (!HasPredictedData(rec))
                 return endUT;

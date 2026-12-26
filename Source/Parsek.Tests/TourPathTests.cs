@@ -90,6 +90,9 @@ namespace Parsek.Tests
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-duna-orbit-and-back")]
+        [InlineData("kerbin-eve-orbit-duna-ground-and-back")]
+        [InlineData("kerbin-ike-ground-and-back")]
         [InlineData("kerbin-past-tylo-laythe")]
         [InlineData("kerbin-past-mun-duna")]
         [InlineData("kerbin-station-duna-station")]
@@ -111,9 +114,12 @@ namespace Parsek.Tests
                 for (int k = 1; k < 400; k++)
                 {
                     double ut = rec.StartUT + (rec.EndUT - rec.StartUT) * k / 400.0;
-                    if (!path.TryGetTurnAt(ut, out TrajectoryMath.AxisTurn turn) || IsCut(ut))
-                        continue;
                     Vector3d flown = forged.TruePlace(ut, out string body);
+                    if (!path.TryGetTurnAt(ut, body, out TrajectoryMath.AxisTurn turn) || IsCut(ut))
+                        continue;
+                    // The way to or from a moon the launch meets at its own hour is another path than the flown one.
+                    if (drawn.OrbitSegments.Any(s => s.isAimedCoast && ut >= s.startUT && ut <= s.endUT))
+                        continue;
                     Vector3d recorded = world.BodyPos(body, ut) + flown, seenThen = At(rec, i, ut);
                     Vector3d expected = world.BodyPos(body, LiveAt(ut)) + turn.Rotate(seenThen - world.BodyPos(body, ut));
                     Vector3d? at = Drawn(i, drawn, ut);
@@ -131,6 +137,8 @@ namespace Parsek.Tests
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-duna-orbit-and-back")]
+        [InlineData("kerbin-eve-orbit-duna-ground-and-back")]
         [InlineData("kerbin-duna-burn-round-the-sun")]
         public void FromTheFirstMomentToTheLast_TheShipIsDrawn_AndNeverJumps(string name)
         {
@@ -187,6 +195,19 @@ namespace Parsek.Tests
             Assert.True(lit > 0, "the flight has no burn round the Sun");
         }
 
+        // A stay cuts what was flown at a planet in two: what was lit on the way in is lit at the edge, in the second half too.
+        [Fact]
+        public void ABurnLitOnTheWay_IsLitAtTheEdge_AfterAStayToo()
+        {
+            Launch("kerbin-duna-orbit-and-back");
+            Assert.NotNull(tour.Plan.Arcs[1].Stay);
+            double onTheWay = tour.Plan.Arcs[0].StartUT + 100.0, after = tour.Plan.Pieces[2].ExitUT - 5000.0;
+            Assert.True(after > tour.Plan.Pieces[2].FromUT);
+            Assert.Equal(new[] { (tour.Plan.Pieces[1].EntryUT, 2u), (after, 5u) },
+                path.EventsOf(new List<PartEvent> { E(onTheWay, PartEventType.EngineIgnited, 2), E(after, PartEventType.EngineIgnited, 5) })
+                    .Select(e => (e.ut, e.partPersistentId)));
+        }
+
         private static PartEvent E(double ut, PartEventType type, uint pid = 1, float value = 0.5f)
             => new PartEvent { ut = ut, eventType = type, partPersistentId = pid, value = value };
 
@@ -218,7 +239,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WhatIsNotTheShip_IsDrawnNearThePlanetItWasLeftAt_AndNotBetweenPlanets()
+        public void WhatIsNotTheShip_IsDrawnNearThePlanetItWasLeftAt_ToItsEnd_AndNotWhenItWasLeftBetweenPlanets()
         {
             Launch("kerbin-past-eve-moho");
             TourPiece eve = tour.Plan.Pieces[1];
@@ -229,10 +250,11 @@ namespace Parsek.Tests
             stage.OrbitSegments.Add(Within(tour.Plan.Recorded.First(s => s.bodyName == "Sun"), eve.ExitUT, eve.ExitUT + 1e6));
             ReaimedTrajectory drawn = path.Of(stage, double.NegativeInfinity);
             Assert.Equal(eve.EntryUT + 100, drawn.StartUT);
-            Assert.Equal(eve.ExitUT, drawn.EndUT);
+            Assert.Equal(eve.ExitUT + 1e6, drawn.EndUT); // where the launch has no way for it, it stays on the orbit it is on
             OrbitSegment only = Assert.Single(drawn.OrbitSegments);
             Assert.Equal("Eve", only.bodyName);
-            Assert.True(path.TryGetTurnAt(eve.EntryUT, out TrajectoryMath.AxisTurn turn));
+            Assert.Equal(drawn.EndUT, only.endUT);
+            Assert.True(path.TryGetTurnAt(eve.EntryUT, "Eve", out TrajectoryMath.AxisTurn turn));
             double ut = eve.EntryUT + 200;
             Assert.True((world.OrbitPos(only, ut) - turn.Rotate(world.OrbitPos(atEve, ut))).magnitude < 1.0);
 
@@ -251,11 +273,15 @@ namespace Parsek.Tests
             carrier.OrbitSegments.AddRange(tour.Plan.Recorded.Where(s => s.bodyName == "Eve"));
             carrier.OrbitSegments.Add(Within(tour.Plan.Recorded.Last(), tour.Plan.EndUT - 10, tour.Plan.EndUT));
             ReaimedTrajectory drawn = path.Of(carrier, eve.EntryUT + 100);
-            Assert.Equal(eve.ExitUT, drawn.EndUT);
+            Assert.Equal(carrier.EndUT, drawn.EndUT);
             Assert.Contains(drawn.OrbitSegments, s => s.bodyName == "Sun" && s.startUT < eve.EntryUT);
-            Assert.DoesNotContain(drawn.OrbitSegments, s => s.endUT > eve.ExitUT);
+            OrbitSegment stays = Assert.Single(drawn.OrbitSegments, s => s.endUT > eve.ExitUT);
+            Assert.Equal("Eve", stays.bodyName);
+            Assert.Equal(drawn.EndUT, stays.endUT);
             double onTheWay = 0.5 * (tour.Plan.Arcs[0].StartUT + tour.Plan.Arcs[0].EndUT);
-            Assert.Equal(onTheWay, path.Of(carrier, onTheWay).EndUT);
+            OrbitSegment last = path.Of(carrier, onTheWay).OrbitSegments.Last();
+            Assert.True(last.startUT < onTheWay && last.bodyName == "Sun");
+            Assert.Equal(carrier.EndUT, last.endUT);
         }
 
         private static OrbitSegment Within(OrbitSegment s, double from, double until)

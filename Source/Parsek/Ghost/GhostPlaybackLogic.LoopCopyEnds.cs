@@ -146,10 +146,10 @@ namespace Parsek
         }
 
         /// <summary>The recorded UT launch <paramref name="cycle"/> of a uniform unit has reached, past
-        /// the span end included. A moon launch's wait in its parking orbit counts too. Pure.</summary>
+        /// the span end included. A wait in the parking orbit of a launch moon, or docked, counts too. Pure.</summary>
         internal static double UnitInstanceLoopUT(in LoopUnit unit, long cycle, double currentUT)
         {
-            if (unit.MoonLaunch?.Pad != null)
+            if (unit.MoonLaunch != null && unit.MoonLaunch.WaitsOnTheWay)
                 return unit.SpanStartUT + ApplyMoonWaitToPhase(
                     unit.MoonLaunch, cycle, currentUT - unit.LaunchUTForCycle(cycle), unit.LoiterCuts, unit.SpanStartUT);
             return unit.SpanStartUT

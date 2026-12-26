@@ -28,9 +28,10 @@ tier = "operator"
 # THE NUMBERS, computed from the fixture by `StationOverheadTests` (none measured in flight):
 #   every pass 2743.65 s, one launch per 6 passes (16461.88 s; the flight takes 16058.02 s);
 #   the turn of every orbit of this run 35667.42 s of Kerbin's spin (235.8 degrees);
-#   at the dock the Depot is 4.90 s from the turned dock along its orbit, which the timing-only
-#   approach takes up (this recording holds no approach relative to the station), and about
-#   9.3 km higher or lower than recorded, its own orbit being slightly stretched.
+#   at the dock the Depot is 4.90 s from the turned dock along its orbit and about 9.3 km higher or
+#   lower than recorded, its own orbit being slightly stretched: the last coasts are aimed there, and
+#   for the last 7.84 s the ship comes in to the live Depot (the recording holds the Depot relative
+#   to the ship then, turned round), to the recorded 2.94 m.
 #   Unloads 80.28 LiquidFuel and 98.12 Oxidizer.
 #
 # WATCH ITEMS of the first flight, all clean:
@@ -107,11 +108,11 @@ count = { min = 22, max = 22 }
 required = [
   "station overhead schedule: mission=5420f805fcbb453b8d5928b71393f14b-backing station=3620499050 \\[every=2743\\.6[0-9]s bias=-?[0-9]\\.[0-9]{2}s missLimit=673[0-9]{2}m usable=1\\.000\\] ",
   "MissionLoopUnit: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 turns with Kerbin: [^\\r\\n]* firstLaunch=3708[78]\\.[0-9]{2} spacing=16058\\.02s cadence=16461\\.[89][0-9]s",
-  "station approach plan: mode=TimingOnly station=3620499050 [^\\r\\n]* meeting=17478\\.25 [^\\r\\n]*dock=17478\\.25 ",
+  "station approach plan: mode=LiveApproach station=3620499050 [^\\r\\n]* meeting=17470\\.41 handOverEnd=17478\\.25 dock=17478\\.25 [^\\r\\n]*reanchoredFrom=station recording 0c8ec58d618246e38eafedc116a262c8 turned round from 17470\\.41 ",
   "Route ladder base: route 5420f805 base [^\\r\\n]*next cycle=1 rung=1 laps=0 ut=3708[78]\\.[0-9]+",
   # The transfer orbit (15030.99 to 17208.72), turned, on the map.
   "(?s)MISSIONMARK label=lsd19-orbit (?:(?!MISSIONMARK label=lsd19-approach ).)*?Map conic turned with the planet \\(R4b loop tail\\): site=[^ \\r\\n]+ rec=a85a7ae00da043c28e13fe221630ce85 body=Kerbin seg=\\[15031\\.0,17208\\.7\\] turnSeconds=-3566[78]\\.[0-9]{2} ",
-  "(?s)MISSIONMARK label=lsd19-approach (?:(?!MISSIONMARK label=lsd19-docked ).)*?\\[StationApproach\\] dock reached: member=#21 \"Kerbal X\" cycle=1 mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=17478\\.25 [^\\r\\n]* ghostToStation=(?:[0-9]{1,4}|1[0-4][0-9]{3})\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd19-approach (?:(?!MISSIONMARK label=lsd19-docked ).)*?\\[StationApproach\\] dock reached: member=#21 \"Kerbal X\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=17478\\.25 [^\\r\\n]* ghostToStation=[0-9]\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=lsd19-approach (?:(?!MISSIONMARK label=lsd19-docked ).)*?LoopRoute: route 5420f805 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=531[45][0-9]\\.?[0-9]*; [^\\r\\n]*runUT=5314[567]\\.[0-9]+",
   "dumpmapgeometry ok label=lsd19-orbit scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
   "dumpmapgeometry ok label=lsd19-approach scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",

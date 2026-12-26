@@ -63,6 +63,9 @@ namespace Parsek
         public List<TrajectoryPoint> frames;    // For Absolute/Relative (null until initialized)
         public List<TrajectoryPoint> bodyFixedFrames; // For Relative only: body-fixed world-coordinate primary surface
         public List<OrbitSegment> checkpoints;  // For OrbitalCheckpoint (null until initialized)
+        // On a copy whose orbits are turned or aimed for one launch: the orbits as recorded, which the samples beside them
+        // were flown with (only their change over a few seconds is read). Null on a recording; never saved.
+        internal List<OrbitSegment> recordedCheckpoints;
         public float sampleRateHz;              // Actual recording sample rate
         public TrackSectionSource source;       // Data provenance (for diagnostics)
         public float boundaryDiscontinuityMeters; // Position gap at section start vs previous section end (0 = no gap)
@@ -75,6 +78,15 @@ namespace Parsek
         // override, ahead of the body / Surface / ExoPropulsive short-circuits.
         // Persisted as text "seam=1" and a binary bool in the current v0 layout.
         public bool isBoundarySeam;
+
+        /// <summary>This section with the orbits one launch flies in place of the recorded ones.</summary>
+        internal TrackSection WithLaunchOrbits(List<OrbitSegment> orbits)
+        {
+            TrackSection copy = this;
+            copy.recordedCheckpoints = recordedCheckpoints ?? checkpoints;
+            copy.checkpoints = orbits;
+            return copy;
+        }
 
         public override string ToString()
         {

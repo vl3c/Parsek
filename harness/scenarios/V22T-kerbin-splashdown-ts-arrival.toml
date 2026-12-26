@@ -269,7 +269,11 @@ steps = [
 #   SmoothingSplineList` (SmoothingPipeline.cs:554, the fixture's committed `.pann`
 #   sidecars decoded at load) and `Pannotations write OK: recordingId=... bytes=N`
 #   (:804, a `.pann` written after the trajectory commit). Read and write of the same
-#   sidecar format in one run; every archived V22T log carries both (7 reads / 3 writes).
+#   sidecar format in one run; every archived V22T log carries both (7 reads / 3 writes)
+#   until the smoothing algorithm's stamp rose above the fixture's 1 (now 3, PRs 3138 and
+#   3382). From then on the same 7 files are read up to their header, judged stale
+#   (`Pannotations whole-file invalidation: ... reason=alg-stamp-drift`) and written again,
+#   so the pattern takes either line (red `2026-12-25_2314` on this alone).
 # ARMED RE-FLIGHT `2026-09-25_2026` PASS attempt 1 (DLL sha256 47e1b430, origin/main
 #   7c90492bd): the handoff line for #2 "Kerbal X" pid 2708531065, 7 reads, 3 writes.
 #   NEGATIVE CONTROL offline over that log: each token with a reversed literal, and
@@ -328,7 +332,7 @@ required  = [
   # with the `Tracking-station handoff spawned` forbid below.
   "Chain spawn stamp moved to the tip: chain=\\S+ from '28b6e543d67c4d1c9e4763b451c01df5' \\(chain index [0-9]+\\) to '[0-9a-f]+' \\(chain index [0-9]+\\) spawnedPid=2708531065 vessel='Kerbal X'",
   # D16 sidecar-pann (2026-09-25, see [dimensionsCovered]).
-  "Pannotations read OK: recordingId=[0-9a-f]+ block=SmoothingSplineList ",
+  "Pannotations (?:read OK: recordingId=[0-9a-f]+ block=SmoothingSplineList |whole-file invalidation: recordingId=[0-9a-f]+ reason=alg-stamp-drift )",
   "Pannotations write OK: recordingId=[0-9a-f]+ bytes=[1-9][0-9]* ",
 ]
 forbidden = [

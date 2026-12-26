@@ -578,9 +578,10 @@ namespace Parsek
                 if (!IsMoment(r))
                     continue;
                 // A quiet placed part's line draws no row: its Part placed row (on the kerbal's
-                // line) stands in for it, so watching the part marks that row.
+                // line) stands in for it, so watching the part marks that row. So does a Breakup
+                // row for the pieces it folds.
                 if (lineId != null && !string.Equals(r.LineId, lineId, StringComparison.Ordinal)
-                    && !string.Equals(r.FoldedLineId, lineId, StringComparison.Ordinal))
+                    && !r.FoldedLineIds.Contains(lineId))
                     continue;
                 if (IsAhead(TargetUTFor(r), nowUT))
                     continue;

@@ -84,6 +84,8 @@ namespace Parsek
                 //   frames and settles hidden first, as any new ghost does: a short blank at the seam,
                 //   never a wrong picture. The camera hand-over they also serve needs a watched
                 //   rival.
+                // - seamSuccessors, seamUntilUT, seamWaitsForBuild: the same loss. They hold the ending
+                //   ghost until the next piece is drawn, and the header names no next piece either.
                 bool skip = verdict != RivalLaneVerdict.Play;
                 flags[i] = new TrajectoryPlaybackFlags
                 {

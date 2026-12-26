@@ -36,7 +36,6 @@ namespace Parsek
     internal static class OrbitSeedResolver
     {
         internal const double TailDerivedOrbitFreshnessEpsilon = 1e-3;
-        internal const double TailDerivedOrbitMaxRotationDriftSeconds = 30.0;
 
         internal delegate bool TailSeedResolverOverride(
             IPlaybackTrajectory traj,
@@ -128,27 +127,16 @@ namespace Parsek
                 return false;
             }
 
-            // A terminal orbit captured from the live vessel at recording end carries
-            // stock's own frame-correct elements, with an epoch at (or after) the last
-            // physics frame. The tail state vector cannot beat it: the recorded velocity
-            // is in the Unity world frame of the recording session, whose polar rotation
-            // (Planetarium.InverseRotAngle) is not recorded and differs in any later
-            // session, so a tail seed built against today's body rotation carries a
-            // wrong flight-path angle.
+            // A terminal orbit captured from the live vessel at recording end carries stock's
+            // own elements, with an epoch at (or after) the last physics frame. The tail
+            // cannot beat it: its orbit is rebuilt from two rounded samples, and the frame of
+            // the recorded velocity has to be found from them first.
             double terminalOrbitEpoch = ResolveTerminalOrbitEpoch(traj, bodyName);
             seed.TerminalOrbitEpoch = terminalOrbitEpoch;
             if (IsFinite(terminalOrbitEpoch)
                 && candidate.ut <= terminalOrbitEpoch + TailDerivedOrbitFreshnessEpsilon)
             {
                 seed.DeclineReason = "terminal-orbit-newer-than-tail";
-                return false;
-            }
-
-            if (use == TailSeedUse.Spawn
-                && IsFinite(currentUT)
-                && Math.Abs(currentUT - candidate.ut) > TailDerivedOrbitMaxRotationDriftSeconds)
-            {
-                seed.DeclineReason = "rotation-drift-out-of-bounds";
                 return false;
             }
 
@@ -159,12 +147,6 @@ namespace Parsek
             if (!IsFinite(recordedVelocity))
             {
                 seed.DeclineReason = "non-finite-state-vector";
-                return false;
-            }
-
-            if (use == TailSeedUse.Spawn && !IsFinite(body.position))
-            {
-                seed.DeclineReason = "non-finite-body-position";
                 return false;
             }
 
@@ -180,52 +162,37 @@ namespace Parsek
                 return false;
             }
 
+            if (use == TailSeedUse.Spawn)
+                return TryBuildSpawnTailSeed(traj, body, bodyName, previousFrame, candidate, ref seed);
+
             try
             {
                 Orbit reseeded = new Orbit();
-                if (use == TailSeedUse.MapPresence)
+                if (!TryResolveRotationPeriod(body, out double rotationPeriod))
                 {
-                    if (!TryResolveRotationPeriod(body, out double rotationPeriod))
-                    {
-                        seed.DeclineReason = "historical-rotation-unavailable";
-                        return false;
-                    }
-
-                    double initialRotation = ResolveInitialRotation(body);
-                    bool historicalResolved = OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocity(
-                        reseeded,
-                        body,
-                        previousFrame,
-                        candidate,
-                        rotationPeriod,
-                        initialRotation,
-                        out OrbitReseed.HistoricalTailPairSeedInputs historical,
-                        traj?.RecordingId);
-                    CopyResolution(ref seed, historical.Resolution, historicalResolved);
-                    if (!historicalResolved)
-                    {
-                        seed.DeclineReason = historical.FailureReason ?? RecordedTailVelocityResolver.DeclineNoFit;
-                        return false;
-                    }
-
-                    seed.UsedHistoricalBodyRotation = true;
-                    seed.HistoricalLongitude = historical.InertialLongitude;
+                    seed.DeclineReason = "historical-rotation-unavailable";
+                    return false;
                 }
-                else
+
+                double initialRotation = ResolveInitialRotation(body);
+                bool historicalResolved = OrbitReseed.TryFromHistoricalLatLonAltAndRecordedVelocity(
+                    reseeded,
+                    body,
+                    previousFrame,
+                    candidate,
+                    rotationPeriod,
+                    initialRotation,
+                    out OrbitReseed.HistoricalTailPairSeedInputs historical,
+                    traj?.RecordingId);
+                CopyResolution(ref seed, historical.Resolution, historicalResolved);
+                if (!historicalResolved)
                 {
-                    bool pairResolved = OrbitReseed.TryFromRecordedTailPair(
-                        reseeded,
-                        body,
-                        previousFrame,
-                        candidate,
-                        out RecordedTailVelocityResolution resolution);
-                    CopyResolution(ref seed, resolution, pairResolved);
-                    if (!pairResolved)
-                    {
-                        seed.DeclineReason = resolution.DeclineReason ?? RecordedTailVelocityResolver.DeclineNoFit;
-                        return false;
-                    }
+                    seed.DeclineReason = historical.FailureReason ?? RecordedTailVelocityResolver.DeclineNoFit;
+                    return false;
                 }
+
+                seed.UsedHistoricalBodyRotation = true;
+                seed.HistoricalLongitude = historical.InertialLongitude;
 
                 if (!IsFiniteOrbitSeedElements(reseeded))
                 {
@@ -255,6 +222,96 @@ namespace Parsek
                 seed.DeclineReason = "exception";
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The spawn seed: the conic through the tail pair in the stored element frame of the
+        /// tail's own moment (body-fixed longitude + the body's rotation angle AT THE TAIL UT,
+        /// the LAN every recorded <see cref="OrbitSegment"/> carries), as
+        /// <see cref="UnrecordedCoastBridge.TryBuildEndConic"/> builds an end conic. Nothing
+        /// here reads the body's rotation of now, so the orbit is the same whenever the spawn
+        /// fires: a warp or a taken spot can hold it for any time after the recording's end
+        /// (todo TAIL-SEED-ROTATION-DRIFT-AT-SPAWN: placed with the live rotation, the orbit
+        /// turned with the planet, 204 m a second at 100 km over Kerbin).
+        /// </summary>
+        private static bool TryBuildSpawnTailSeed(
+            IPlaybackTrajectory traj,
+            CelestialBody body,
+            string bodyName,
+            TrajectoryPoint previous,
+            TrajectoryPoint tail,
+            ref TailDerivedOrbitSeed seed)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation rot =
+                ReadBodyRotationCore(body);
+            if (!TrajectoryMath.BoundaryFrame.IsUsable(rot))
+            {
+                seed.DeclineReason = UnrecordedCoastBridge.DeclineBodyUnavailable;
+                return false;
+            }
+
+            bool lifted = UnrecordedCoastBridge.TryLiftPair(
+                previous,
+                tail,
+                rot,
+                body.inverseRotThresholdAltitude,
+                (lat, lon, alt) => UnrecordedCoastBridge.SurfaceYup(lat, lon, alt, rot.Radius),
+                out OrbitReseed.HistoricalTailPairSeedInputs inputs,
+                out string failureReason);
+            CopyResolution(ref seed, inputs.Resolution, lifted);
+            if (!lifted)
+            {
+                seed.DeclineReason = failureReason ?? RecordedTailVelocityResolver.DeclineNoFit;
+                return false;
+            }
+
+            seed.UsedHistoricalBodyRotation = true;
+            seed.HistoricalLongitude = inputs.InertialLongitude;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                    inputs.Inputs.PositionForUpdate,
+                    inputs.Inputs.VelocityForUpdate,
+                    rot.GravParameter,
+                    tail.ut,
+                    out BallisticExtrapolator.TwoBodyOrbit orbit))
+            {
+                seed.DeclineReason = "non-finite-elements";
+                return false;
+            }
+
+            seed.Segment = BallisticExtrapolator.CreateSegmentStoredFrame(
+                orbit,
+                bodyName,
+                PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(traj),
+                traj.EndUT);
+            if (!TrajectoryMath.HasUsableOrbitSegmentElements(seed.Segment))
+            {
+                seed.DeclineReason = "non-finite-elements";
+                return false;
+            }
+
+            seed.Accepted = true;
+            seed.DeclineReason = null;
+            return true;
+        }
+
+        // The same read as AnchorPropagator.ReadBodyRotationCore (and the Missions copy in
+        // FlightGlobalsBodyInfo.StationGeometry). Calling AnchorPropagator from here would add a
+        // new backward Recording -> Rendering pair (model -> features), which the pinned layer
+        // ratchet (scripts/arch/layer_pins.toml) refuses, and the shared home below both,
+        // Trajectory, is a headless module where a CelestialBody read is a pinned leak.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static TrajectoryMath.BoundaryFrame.BodyRotation ReadBodyRotationCore(CelestialBody body)
+        {
+            return new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = body.bodyName,
+                Radius = body.Radius,
+                GravParameter = body.gravParameter,
+                RotationPeriod = body.rotationPeriod,
+                InitialRotationDeg = body.initialRotation,
+                Rotates = body.rotates,
+                FixedRotationAngleDeg = body.rotationAngle,
+            };
         }
 
         private static void CopyResolution(

@@ -113,7 +113,8 @@ namespace Parsek.MapRender
         // +/-SeedFreshnessFrames tolerance, keyed on the intent (not a FixedUpdate stamp) - the design
         // section-8 "scene.Apply(intent)" sourcing. Every consumer (the owned-draw routing, the proto/marker
         // consumers, IsDirectorTracking) reads this one stamp, so they can never disagree.
-        private static readonly Dictionary<uint, int> tracedPathIntentByPid = new Dictionary<uint, int>();
+        // EndUT: where the traced path of the stamp ends (assembled-chain UT).
+        private static readonly Dictionary<uint, (int Frame, double EndUT)> tracedPathIntentByPid = new Dictionary<uint, (int Frame, double EndUT)>();
 
         internal static void Reset()
         {
@@ -187,8 +188,8 @@ namespace Parsek.MapRender
         /// </summary>
         internal static bool IsDirectorTracedPathActiveFromIntent(uint pid, int currentFrame)
         {
-            return tracedPathIntentByPid.TryGetValue(pid, out int f)
-                && System.Math.Abs(currentFrame - f) <= SeedFreshnessFrames;
+            return tracedPathIntentByPid.TryGetValue(pid, out var stamp)
+                && System.Math.Abs(currentFrame - stamp.Frame) <= SeedFreshnessFrames;
         }
 
         /// <summary>
@@ -214,7 +215,7 @@ namespace Parsek.MapRender
         internal static void SetTracedPathIntentStampForTesting(uint pid, int intentFrame)
         {
             if (intentFrame < 0) tracedPathIntentByPid.Remove(pid);
-            else tracedPathIntentByPid[pid] = intentFrame;
+            else tracedPathIntentByPid[pid] = (intentFrame, double.NaN);
         }
 
         /// <summary>
@@ -288,22 +289,50 @@ namespace Parsek.MapRender
         /// that leg (<paramref name="shiftBefore"/> to <paramref name="shiftNow"/>: a landing that arrives later
         /// takes its whole hold at the edge). The drive reads the seed's elements on the clock stored now, so
         /// for one frame it would place the old leg's orbit by the hold away. Legs that share one clock keep
-        /// the seed, and so does a clock that moves on one orbit (a wait), but for the halves of an aimed arc, which
-        /// are read on two clocks. The orbits are compared by
-        /// the rule the seed joined their recorded pieces by, never the spans or epochs: a ship that stands through a
+        /// the seed until the ship has left it: with the recorded instant (<paramref name="liveUT"/> on
+        /// <paramref name="shiftNow"/>) outside the seed's span and inside the new leg's, the old orbit would be drawn
+        /// for one more frame, which time warp shows. The seed stays also for a clock that moves on one orbit
+        /// (a wait), but for the halves of an aimed arc, which are read on two clocks. The orbits are compared by
+        /// the rule the seed joined their recorded pieces by, never by spans or epochs: a ship that stands through a
         /// wait gets a new clock at every refresh, where a dropped seed throws its icon off for a frame.
+        /// A vessel that had no clock (<paramref name="shiftBefore"/> NaN: it was placed by its samples in between)
+        /// takes one now, which is a clock that moved.
         /// </summary>
         internal static bool DropStockConicSeedOfAnotherClock(
-            uint pid, int currentFrame, OrbitSegment applied, double shiftBefore, double shiftNow)
+            uint pid, int currentFrame, OrbitSegment applied, double shiftBefore, double shiftNow,
+            System.Func<double> liveUT)
         {
             if (!seedByPid.TryGetValue(pid, out StockConicSeed s)
-                || !(System.Math.Abs(shiftNow - shiftBefore) > SeedClockMovedSeconds)
+                || s.Frame >= currentFrame
                 || (s.Seg.aimedClockSeconds == applied.aimedClockSeconds
-                    && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied)))
+                    && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(s.Seg, applied))
+                || (System.Math.Abs(shiftNow - shiftBefore) <= SeedClockMovedSeconds
+                    && !HasGoneOnTo(applied, s.Seg, liveUT() - shiftNow)))
                 return false;
             DropStockConicSeedOfEarlierFrame(pid, currentFrame);
-            return !seedByPid.ContainsKey(pid);
+            return true;
         }
+
+        /// <summary>
+        /// When the Director stops holding the last conic inside a gap
+        /// (<see cref="GhostRenderDirector.Decide(GhostSample, GhostRenderIntent, string)"/>), drops its seed too:
+        /// it would stay fresh for <see cref="SeedFreshnessFrames"/> more frames, and the drive and the line are to
+        /// read the orbit applied to the map vessel from this frame on.
+        /// </summary>
+        internal static void DropConicLeftBehind(
+            uint pid, string recordingId, in GhostSample sample, in GhostRenderIntent prior, in GhostRenderIntent intent)
+        {
+            if (sample.Coverage != Coverage.InInteriorGap || intent.Visible || !prior.Visible)
+                return;
+            bool dropped = seedByPid.Remove(pid);
+            seedLoopUnitByPid.Remove(pid);
+            ParsekLog.Verbose("MapRender", string.Format(CultureInfo.InvariantCulture,
+                "Held orbit left behind: pid={0} rec={1} driveUT={2:F1} body={3} orbitEndUT={4:F1} gapStartUT={5:F1} seedDropped={6}",
+                pid, recordingId ?? "?", sample.DriveUT, prior.FrameBodyName ?? "?", prior.SegmentEndUT, sample.GapStartUT, dropped));
+        }
+
+        private static bool HasGoneOnTo(in OrbitSegment applied, in OrbitSegment last, double ut)
+            => ut >= applied.startUT && ut <= applied.endUT && (ut < last.startUT || ut > last.endUT);
 
         // Above the noise of a shift worked out anew each frame, below any step an icon shows.
         private const double SeedClockMovedSeconds = 0.01;
@@ -373,12 +402,13 @@ namespace Parsek.MapRender
         /// to go: the traced stamp wins over an older seed. A hidden decision leaves both to run out.
         /// </summary>
         internal static void StampIntent(
-            uint pid, int frame, in GhostRenderIntent intent, bool inUnit, in GhostPlaybackLogic.LoopUnit unit)
+            uint pid, int frame, in GhostRenderIntent intent, bool inUnit, in GhostPlaybackLogic.LoopUnit unit, bool onLeftOutCoast = false)
         {
             if (!intent.Visible)
                 return;
             if (intent.Treatment == Treatment.StockConic && intent.Payload.HasConic)
             {
+                MoveClockToTheOtherHalf(pid, frame, intent.Payload.Conic);
                 seedByPid[pid] = new StockConicSeed
                 {
                     Frame = frame,
@@ -393,8 +423,30 @@ namespace Parsek.MapRender
             }
             else if (intent.Treatment == Treatment.TracedPath)
             {
-                tracedPathIntentByPid[pid] = frame;
+                tracedPathIntentByPid[pid] = (frame, onLeftOutCoast ? double.NaN : intent.SegmentEndUT);
             }
+        }
+
+        /// <summary>
+        /// Where the traced path this ghost is on ends (assembled-chain UT), as decided this very frame, never older: a frame
+        /// later the ship can be on the next orbit. A head past it stands in the gap after the path, whose leg the polyline goes
+        /// on drawing (<see cref="GhostTrajectoryPolylineRenderer.FindHeadLeg"/>). NaN on any other
+        /// treatment, and on a coast the chain leaves out (<see cref="GhostSample.LeftOutCoast"/>): the ship flies on along it.
+        /// </summary>
+        internal static double TracedPathEndUTThisFrame(uint pid, int currentFrame)
+            => tracedPathIntentByPid.TryGetValue(pid, out var stamp) && stamp.Frame == currentFrame
+                ? stamp.EndUT : double.NaN;
+
+        // An aimed coast flown longer or shorter than recorded is one orbit in two halves, each read on its own clock.
+        // The drive reads the seed on the shift stored for the vessel, and the map pass renews that shift only every
+        // half second at 1x: without this the icon stands off by the difference of the clocks until then.
+        private static void MoveClockToTheOtherHalf(uint pid, int frame, in OrbitSegment now)
+        {
+            if (!TryGetFreshStockConicSeed(pid, frame, out OrbitSegment last, out _)
+                || last.aimedClockSeconds == now.aimedClockSeconds
+                || !TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(last, now))
+                return;
+            GhostMapPresence.MoveGhostOrbitClock(pid, now.aimedClockSeconds);
         }
 
         // The frame's ghost pids, copied in the set's own order so the loop below indexes a list:
@@ -539,6 +591,7 @@ namespace Parsek.MapRender
                         pid, traj.RecordingId, idx, currentUT, in prior, in intent,
                         sample.Coverage, sample.SegmentIndex, spineDroveTypedChain: phaseChain != null);
                     priorIntentByPid[pid] = intent;
+                    DropConicLeftBehind(pid, traj.RecordingId, in sample, in prior, in intent);
 
                     // C1 RETIRE-NOT-HELD raise (design §6.4 / §10.7): a member whose sample resolved
                     // OUTSIDE its window (it should RETIRE this frame) yet was kept VISIBLE because the
@@ -569,7 +622,7 @@ namespace Parsek.MapRender
                     bool memberIsReaimOwner =
                         units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit ownerUnit)
                         && ownerUnit.FliesAimedOrbits;
-                    bool sampleInSegment = sample.Coverage == Coverage.InSegment;
+                    bool sampleInSegment = sample.HasOwnGeometry;
                     if (ShouldSkipReaimSegment(
                             intent.Visible, scene.IsStarBody(intent.FrameBodyName),
                             memberIsReaimOwner, chainHasReaimedSegments, sampleInSegment))
@@ -598,7 +651,7 @@ namespace Parsek.MapRender
 
                     GhostPlaybackLogic.LoopUnit seedUnit = default(GhostPlaybackLogic.LoopUnit);
                     bool inUnit = units != null && units.TryGetUnitForMember(idx, out seedUnit);
-                    StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit);
+                    StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit, sample.LeftOutCoast.Payload.HasConic);
 
                     // Phase 5b: the GhostRenderReconciler.NoteIntent write was removed here - its store
                     // lost its last production reader at the Phase-8 unwiring (the intent-vs-old-truth
@@ -651,8 +704,9 @@ namespace Parsek.MapRender
         // The Kerbin-escape / destination-arrival legs (frame body NOT a star) never reach the skip test, so
         // they always render. <paramref name="frameBodyIsStar"/> is the live
         // <c>IGhostMapScene.IsStarBody(intent.FrameBodyName)</c> result (kept out so this stays Unity-free /
-        // unit-testable); <paramref name="sampleInSegment"/> is <c>sample.Coverage == Coverage.InSegment</c>
-        // for THIS frame (false for a held interior gap, which intent.Visible alone cannot distinguish).
+        // unit-testable); <paramref name="sampleInSegment"/> is <c>sample.HasOwnGeometry</c>
+        // for THIS frame (false for a held interior gap, which intent.Visible alone cannot distinguish; true on a
+        // coast the chain leaves out, one that grazes the star).
         internal static bool ShouldSkipReaimSegment(
             bool intentVisible, bool frameBodyIsStar, bool memberIsReaimOwner,
             bool chainHasReaimedSegments, bool sampleInSegment)

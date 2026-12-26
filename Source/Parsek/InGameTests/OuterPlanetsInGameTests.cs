@@ -242,12 +242,15 @@ namespace Parsek.InGameTests
 
         private static string DescribeBody(CelestialBody b)
         {
+            Orbit o = b.orbit;
             return string.Format(IC,
-                "body: name={0} index={1} parent={2} radius={3:R} atmosphereDepth={4:R} soi={5:R} mu={6:R} rotationPeriod={7:R} sma={8:R}",
+                "body: name={0} index={1} parent={2} radius={3:R} atmosphereDepth={4:R} soi={5:R} mu={6:R} rotationPeriod={7:R} sma={8:R} ecc={9:R} inc={10:R} lan={11:R} argPe={12:R} mna={13:R} epoch={14:R}",
                 b.bodyName, b.flightGlobalsIndex,
                 b.referenceBody != null && b.referenceBody != b ? b.referenceBody.bodyName : "(none)",
                 b.Radius, b.atmosphere ? b.atmosphereDepth : 0.0, b.sphereOfInfluence, b.gravParameter,
-                b.rotationPeriod, b.orbit != null ? b.orbit.semiMajorAxis : 0.0);
+                b.rotationPeriod, o != null ? o.semiMajorAxis : 0.0,
+                o != null ? o.eccentricity : 0.0, o != null ? o.inclination : 0.0, o != null ? o.LAN : 0.0,
+                o != null ? o.argumentOfPeriapsis : 0.0, o != null ? o.meanAnomalyAtEpoch : 0.0, o != null ? o.epoch : 0.0);
         }
     }
 }

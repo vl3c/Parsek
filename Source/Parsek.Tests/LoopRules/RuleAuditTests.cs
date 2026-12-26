@@ -26,11 +26,13 @@ namespace Parsek.Tests.LoopRules
         }
 
         // plan-reaim-moon-launch.md, the flight of 2026-12-23 in the game: turn 56.248 degrees, Minmus's edge at 0.0047 of its
-        // sphere (10,471 m), Kerbin's at 0.0002, Duna's at 0.0008; over all windows 0.0005 to 0.0091.
+        // sphere (10,471 m), Kerbin's at 0.0002, Duna's at 0.0008; over all windows 0.0005 to 0.0091. That build did not aim the
+        // way out from Minmus, so it is not aimed here either: a step the game has shown is what the audit is held to.
         // catches: an audit that has drifted away from what the game shows.
         [Fact]
         public void TheEdges_AreAsTheFlightInTheGameHadThem()
         {
+            world.MoonOrbitsKnown = false;
             AuditResult audit = RuleAudit.Run(LoopFlight.Fixture(world, "minmus-ground-duna-recorded").Loop());
             List<AuditRow> minmus = audit.Of(LoopEventKind.Edge).Where(r => r.Event.Body == "Minmus").ToList();
             Assert.Equal(5, minmus.Count);
@@ -38,6 +40,17 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(minmus.Max(r => r.SphereFraction), 0.0085, 0.0095);
             Assert.All(audit.Of(LoopEventKind.Edge).Where(r => r.Event.Body != "Minmus"), r => Assert.InRange(r.SphereFraction, 0.0, 0.001));
             Assert.InRange(minmus.Max(r => r.CornerDeg), 0.1, 9.5);
+        }
+
+        // The same flight today, 2026-12-26_0422 in the game: Minmus's edge at 2.0 and 3.7 km, 0.0016 of its sphere at most.
+        // catches: a way out from Minmus that is turned but not aimed.
+        [Fact]
+        public void TheEdges_OfTheAimedFlight_HaveNoStep()
+        {
+            AuditResult audit = RuleAudit.Run(LoopFlight.Fixture(world, "minmus-ground-duna-recorded").Loop());
+            Assert.Equal(5, audit.Of(LoopEventKind.Edge).Count(r => r.Event.Body == "Minmus"));
+            Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.SphereFraction, 0.0, 0.001));
+            Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.CornerDeg, 0.0, 18.5));
         }
 
         // One made-up launch that breaks one thing at a time.

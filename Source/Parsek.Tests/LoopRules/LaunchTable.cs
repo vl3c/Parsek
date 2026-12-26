@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -36,8 +37,10 @@ namespace Parsek.Tests.LoopRules
             long first = 0;
             while (UT(first) <= afterUT)
                 first++;
-            for (long k = first; k < first + count; k++)
-                at.Add(new Launch { Cycle = k, UT = UT(k), EndUT = UT(k + 1) });
+            // A supply route sends no ship on a launch that would miss one of its stations.
+            for (long k = first; at.Count < count && k < first + 10 * count; k++)
+                if (!unit.Launches.LeavesOut(k))
+                    at.Add(new Launch { Cycle = k, UT = UT(k), EndUT = UT(k + 1) });
             return at;
         }
 
@@ -57,6 +60,13 @@ namespace Parsek.Tests.LoopRules
                 double next = unit.RelaunchSchedule.NextLaunchAfter(launchUT + 1.0);
                 if (!(next > launchUT + 1.0))
                     break;
+                // To ask a searched schedule who flies at the next launch is to search for the one after it, and where 20 ships
+                // take turns that is 20 windows.
+                if (at.Count == count && unit.RelaunchSchedule.DrawsEachLaunch)
+                {
+                    at[count - 1] = new Launch { Cycle = cycle, UT = launchUT, EndUT = next };
+                    break;
+                }
                 ut = next;
             }
             return at;
@@ -73,7 +83,12 @@ namespace Parsek.Tests.LoopRules
             // A launch's own cuts hold the unit's among them.
             if (unit.RelaunchSchedule != null && unit.RelaunchSchedule.TryGetLaunchTiming(cycle, out LaunchTimingEntry own) && own.Cuts != null)
                 return own.Cuts;
-            return unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>();
+            IEnumerable<GhostPlaybackLogic.LoopCut> cuts = unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>();
+            // A way between two planets shorter than the recorded one is over before the recorded time of it is.
+            double later = unit.PathClock?.ArrivesLaterSeconds(cycle) ?? 0.0;
+            return later < 0.0
+                ? cuts.Concat(new[] { new GhostPlaybackLogic.LoopCut { StartUT = unit.AimedArrivalUT + later, LengthSeconds = -later } })
+                : cuts;
         }
 
         /// <summary>The rule the unit is timed by, for a log line.</summary>

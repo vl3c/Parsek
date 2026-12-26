@@ -2,7 +2,7 @@
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 // wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
 // How the mission is replayed: "route" is a supply route; "loop" is a looped mission, which never circles for a station, stays one lap of the
-// station at a dock in orbit, and sends a new copy at every launch that fits. Only the ideal rules read it. Set it before build().
+// station at a dock in orbit. Only the ideal rules read it. Set it before build().
 let REPLAY = "route";
 const useReplay = (v) => void (REPLAY = v),
   loops = () => REPLAY == "loop";
@@ -872,10 +872,10 @@ function runsNew(R0, N = 12) {
       return o;
     },
     next = (r) => {
-      // A route flies one ship at a time. Only a trip from one planet to another has a ship for every window, when one flight takes longer than
-      // the time between two. A loop starts a copy at every launch that fits, whatever the mission is.
+      // One ship at a time, for a route and for a loop. Only a trip from one planet to another has a ship for every window, when one flight
+      // takes longer than the time between two.
       const w = between(R, r),
-        q = loops() || (far && r.end - r.L > w) ? following(R, r) : null;
+        q = far && r.end - r.L > w ? following(R, r) : null;
       // when a ship can leave at any time, the next one leaves when this one is done
       return q && (w || q.L - r.L > 120) ? q : runNew(R, r.end, after1(R, r));
     },

@@ -364,12 +364,25 @@ namespace Parsek.Tests
         [Fact]
         public void MissingDockBaseline_CannotFabricateARise()
         {
-            // The window has no dock-side transport manifest at all. ClassifyOriginPickup's
-            // null-baseline rule then reads Carried, not Gain, and this door must not
-            // upgrade it: no baseline means no delta.
+            // The window has no dock-side transport manifest at all: no baseline means no delta.
             RouteConnectionWindow noBaseline = OpenLoadWindow();
             noBaseline.DockTransportResources = null;
-            Assert.Equal(RouteProofCapture.PredecessorPickupOutcome.NoRise, Classify(noBaseline).Outcome);
+            Assert.Equal(RouteProofCapture.PredecessorPickupOutcome.Unmeasurable, Classify(noBaseline).Outcome);
+        }
+
+        // catches: a container loaded in an earlier session not counted. A ship that held no items
+        // at the dock reads null there (and after a save), and its known resources tell that null
+        // from an unread one.
+        [Fact]
+        public void NoItemsAtTheDock_AContainerAboardLaterIsARise()
+        {
+            RouteConnectionWindow window = OpenLoadWindow(dockTransportLf: 20.0);
+            Assert.Null(window.DockTransportInventory);
+            Assert.Equal(
+                RouteProofCapture.PredecessorPickupOutcome.GainFromPredecessorWindow,
+                Classify(window,
+                    transportStartResources: Manifest("LiquidFuel", 20.0),
+                    transportStartInventory: Inv("DeployedCentralStation", 1)).Outcome);
         }
 
         // ==============================================================

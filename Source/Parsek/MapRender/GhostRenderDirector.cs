@@ -26,24 +26,50 @@ namespace Parsek.MapRender
             switch (sample.Coverage)
             {
                 case Coverage.InSegment:
-                    return new GhostRenderIntent(
-                        visible: true,
-                        treatment: sample.Treatment,
-                        driveUT: sample.DriveUT,
-                        frameBodyName: sample.FrameBodyName,
-                        payload: sample.Segment.Payload,
-                        label: label);
+                    return Drawn(sample.Segment, sample.Treatment, sample.DriveUT, label);
 
                 case Coverage.InInteriorGap:
-                    // Hold the last intent: no blink, no retire, no icon jump. The held surface stays
-                    // put until coverage resumes; an interior gap is a brief, off-camera flexible-SOI
-                    // seam by construction (design §3.3 / §6.4). With nothing drawn yet, stay hidden.
-                    return priorIntent.Visible ? priorIntent : GhostRenderIntent.Hidden(label);
+                    // A coast whose orbit dips under the ground is in no segment, for hours (FIX #27), and has no
+                    // samples in a gap: its own orbit is all there is to draw. A held traced leg stays, as it is
+                    // the flown path into that coast.
+                    if (sample.LeftOutCoast.Payload.HasConic
+                        && !(priorIntent.Visible && priorIntent.Treatment == Treatment.TracedPath))
+                        return Drawn(sample.LeftOutCoast, Treatment.StockConic, sample.DriveUT, label);
+                    // Hold the last intent: no blink, no retire, no icon jump.
+                    if (priorIntent.Visible && !IsPartTheShipHasLeft(sample, priorIntent))
+                        return priorIntent;
+                    // No frame fell on the flown leg before the gap (fast warp, a jump, a scene load): it is
+                    // drawn as if one had, or the map shows no line at all here. An orbit before the gap is
+                    // not: the ship can have left it for hours.
+                    return sample.BeforeGap.Treatment == Treatment.TracedPath
+                        ? Drawn(sample.BeforeGap, sample.BeforeGap.Treatment, sample.BeforeGap.EndUT, label)
+                        : GhostRenderIntent.Hidden(label);
 
                 default: // OutsideWindow → pre-launch / past end / inter-cycle tail → render nothing
                     return GhostRenderIntent.Hidden(label);
             }
         }
+
+        private static GhostRenderIntent Drawn(RenderSegment segment, Treatment treatment, double driveUT, string label)
+            => new GhostRenderIntent(
+                visible: true,
+                treatment: treatment,
+                driveUT: driveUT,
+                frameBodyName: segment.FrameBodyName,
+                payload: segment.Payload,
+                label: label,
+                segmentEndUT: segment.EndUT);
+
+        /// <summary>
+        /// PURE: is the held part another one than the ship was on when the gap began? The clock can come
+        /// into a gap past the part flown before it, by a jump or a frame of fast warp. That part is not the
+        /// ship's any more, so it is not held; a traced leg only when the leg before the gap can be drawn for it. The segment
+        /// before a gap at the start of a recording is the last one of the recording before, whose end is a
+        /// sample away at most.
+        /// </summary>
+        private static bool IsPartTheShipHasLeft(GhostSample gap, GhostRenderIntent held)
+            => (held.Treatment == Treatment.StockConic || gap.BeforeGap.Treatment == Treatment.TracedPath)
+                && !(System.Math.Abs(held.SegmentEndUT - gap.GapStartUT) <= ProximityRateSelector.MidInterval);
 
         /// <summary>
         /// Phase 3 (migration plan §5): the typed-spine entry point. Samples a <see cref="PhaseChain"/>

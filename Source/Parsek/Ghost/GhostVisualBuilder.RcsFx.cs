@@ -192,7 +192,7 @@ namespace Parsek
                     continue;
                 }
 
-                ConfigNode effectsNode = partConfig.GetNode("EFFECTS");
+                ConfigNode effectsNode = PristinePartFxResolver.ReadEffectsNode(partConfig);
 
                 // Determine the running effect name from the module.
                 // ModuleRCSFX exposes runningEffectName; base ModuleRCS defaults to "running".
@@ -200,6 +200,16 @@ namespace Parsek
                 var rcsFX = rcs as ModuleRCSFX;
                 if (rcsFX != null && !string.IsNullOrEmpty(rcsFX.runningEffectName))
                     runningEffect = rcsFX.runningEffectName;
+
+                bool hasPlume = waterfallPlumeModules != null && waterfallPlumeModules.Contains(moduleIndex);
+                // Stock's plain ModuleRCS never plays an EFFECTS group: it puffs its own prefab.
+                bool ownPuffs = rcsFX == null && !hasPlume;
+                if (ownPuffs && BuildPlainRcsPuffs(prefab, rcs, info, partName, modelRoot, ghostModelNode,
+                        cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize))
+                {
+                    result.Add(info);
+                    continue;
+                }
 
                 // Only scan the effect group matching runningEffectName
                 // (prevents picking up engine FX on mixed engine+RCS parts)
@@ -219,7 +229,6 @@ namespace Parsek
                 // group (the group itself survives, audio-only). Recover the pristine
                 // definitions from the on-disk cfg; gate closed on stock installs.
                 // Not for a module whose own Waterfall plume the ghost draws.
-                bool hasPlume = waterfallPlumeModules != null && waterfallPlumeModules.Contains(moduleIndex);
                 if (fxDefinitions.Count == 0 && !hasPlume && WaterfallCompat.PartHasWaterfallModule(prefab))
                 {
                     TryApplyPristineRcsFxFallback(prefab, moduleIndex, partName, fxDefinitions,
@@ -436,6 +445,85 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The puffs of a plain <c>ModuleRCS</c> (SXT's MEM and X-405): stock's <c>SetupFX</c>
+        /// hangs one <c>Effects/fxPrefabName</c> under every thruster at <c>fxOffset</c> /
+        /// <c>fxOffsetRot</c>, and <c>FXGroup.SetPower</c> sizes its own system by the nozzle's
+        /// power. False (nothing added) when the prefab or the thrusters are missing.
+        /// </summary>
+        private static bool BuildPlainRcsPuffs(
+            Part prefab, ModuleRCS rcs, RcsGhostInfo info, string partName,
+            Transform modelRoot, Transform ghostModelNode, Dictionary<Transform, Transform> cloneMap,
+            bool raiseRcsVisualOnly, Dictionary<string, bool> selectedVariantGameObjects,
+            GhostPartScaleResult partSize)
+        {
+            Transform[] nozzles = prefab.FindModelTransforms(rcs.thrusterTransformName);
+            var puff = string.IsNullOrEmpty(rcs.fxPrefabName)
+                ? null
+                : Resources.Load("Effects/" + rcs.fxPrefabName) as GameObject;
+            if (nozzles == null || nozzles.Length == 0 || puff == null)
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", $"rcs-plain-miss-{partName}-{info.moduleIndex}",
+                    $"RCS '{partName}' midx={info.moduleIndex}: plain ModuleRCS prefab='{rcs.fxPrefabName}' " +
+                    $"found={puff != null} thrusters={(nozzles != null ? nozzles.Length : 0)}, no puffs of its own", 60.0);
+                return false;
+            }
+
+            CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
+            bool inherits = LegacyPlumeInheritsPartScale(prefab, rcs, partSize);
+            for (int n = 0; n < nozzles.Length; n++)
+            {
+                if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0
+                    && !IsRendererEnabledByVariantRule(nozzles[n], modelRoot, selectedVariantGameObjects, out _, out _))
+                    continue;
+                Transform parent = ResolveGhostFxParent(
+                    nozzles[n], prefab.transform, modelRoot, ghostModelNode, cloneMap);
+                if (parent == null) continue;
+
+                GameObject fx = Object.Instantiate(puff);
+                fx.SetActive(true);
+                // Stock assigns transform.parent, which keeps the prefab's world scale.
+                fx.transform.SetParent(parent, true);
+                fx.transform.localRotation = Quaternion.Euler(rcs.fxOffsetRot);
+                fx.transform.localPosition = rcs.fxOffset;
+                ApplyFxNestScale(fx.transform, parent, ghostModelNode, partSize.Factor, true, inherits);
+                ApplyPlumeScale(fx, GhostPartScalePlume.LegacyGroup, partSize);
+
+                int emittersBefore = info.kspEmitters.Count;
+                StripKspFxControllers(fx, info.kspEmitters);
+                for (int e = emittersBefore; e < info.kspEmitters.Count; e++) info.kspEmitterNozzles.Add(n);
+
+                int first = info.particleSystems.Count;
+                int added = ConfigureGhostEngineParticleSystems(fx, info.particleSystems);
+                if (added == 0)
+                {
+                    Object.Destroy(fx);
+                    continue;
+                }
+                for (int p = first; p < info.particleSystems.Count; p++)
+                {
+                    info.particleThrusters.Add(new RcsParticleThruster
+                        { transformName = rcs.thrusterTransformName, thrusterIndex = n });
+                    if (raiseRcsVisualOnly)
+                        info.particleSystems[p].GetComponent<ParticleSystemRenderer>().enabled = true;
+                }
+                if (n < RcsNozzleMask.MaxNozzles) info.mappedNozzleMask |= 1 << n;
+                // Stock's group holds the prefab's own system alone.
+                info.fxRules.Add(EngineFxBuilder.NewLegacyFxRule(
+                    GhostEngineFxRuleKind.LegacyPower, info.particleSystems[first]));
+                info.fxRuleNozzles.Add(n);
+            }
+            if (info.particleSystems.Count == 0) return false;
+
+            info.maskUsable = GhostEngineFxPower.IsRcsFxNozzleMapped(0, 0, info.recordedNozzles)
+                && info.kspEmitterNozzles.Count == info.kspEmitters.Count;
+            ParsekLog.VerboseRateLimited("GhostVisual", $"rcs-plain-{partName}-{info.moduleIndex}",
+                $"RCS '{partName}' midx={info.moduleIndex}: plain ModuleRCS prefab='{rcs.fxPrefabName}' " +
+                $"nozzles={info.activeNozzles}/{info.recordedNozzles} systems={info.particleSystems.Count} " +
+                $"mask {(info.maskUsable ? "usable" : "ignored")}", 60.0);
+            return true;
+        }
+
+        /// <summary>
         /// The nozzles the recorded power is the mean over (stock's <c>thrusterTransforms</c> walk,
         /// other part variants' included) and those the selected variant leaves active.
         /// </summary>
@@ -487,14 +575,16 @@ namespace Parsek
             for (int r = 0; r < info.fxRules.Count; r++)
             {
                 KSPParticleEmitter emitter = info.fxRules[r].emitter;
-                for (int e = 0; e < info.kspEmitters.Count; e++)
+                for (int e = 0; e < info.kspEmitters.Count && emitter != null; e++)
                 {
                     KspEmitterRef emitterRef = info.kspEmitters[e];
                     if (emitterRef.emitter != emitter) continue;
                     emitterRef.stockRuled = true;
                     info.kspEmitters[e] = emitterRef;
                 }
-                ParticleSystem ruled = emitter.GetComponent<ParticleSystem>();
+                ParticleSystem ruled = emitter != null
+                    ? emitter.GetComponent<ParticleSystem>()
+                    : info.fxRules[r].system;
                 for (int s = 0; s < info.particleBaselines.Count && s < info.particleSystems.Count; s++)
                 {
                     if (ruled == null || info.particleSystems[s] != ruled) continue;

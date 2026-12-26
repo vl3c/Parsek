@@ -311,8 +311,6 @@ namespace Parsek
                         // after the cut parking orbit moves with the ship. 0 for every other parent.
                         double parentKnobShift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                             parentIdx, ctx.currentUT, parentLoopUT, currentLoopUnits, i);
-                        if (state != null)
-                            state.bodyFixedShiftSeconds = parentKnobShift;
                         // A turned rider is stamped before anything places it or measures its
                         // distance, the state created inside the render included (review C3).
                         SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);
@@ -321,9 +319,8 @@ namespace Parsek
                         if (launchCutUnit.HasValue)
                         {
                             LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle);
-                            if (state != null)
-                                state.launchCut = launchCutScope;
                         }
+                        SetDrawnShiftScope(state, parentKnobShift, launchCutScope, default(StartStationPhase));
                         try
                         {
                             if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
@@ -332,15 +329,13 @@ namespace Parsek
                                     ref state, ref ghostActive))
                             {
                                 if (state != null)
-                                {
                                     state.loopCycleIndex = parentCycle;
-                                    state.bodyFixedShiftSeconds = parentKnobShift;
-                                }
                             }
                         }
                         finally
                         {
                             landingRiderScopeBody = null;
+                            ClearDrawnShiftScope();
                         }
                     }
                     else if (debrisFallEnded && state != null && state.loopCycleIndex >= 0)
@@ -1621,7 +1616,7 @@ namespace Parsek
                     5.0);
                 positioner.PositionFromOrbit(index, traj, state, loopUT);
             }
-            else
+            else if (parentAnchored || !TryPositionBesideLeftStation(index, traj, state, loopUT, suppressFx))
             {
                 positioner.PositionLoop(index, traj, state, loopUT, suppressFx);
             }

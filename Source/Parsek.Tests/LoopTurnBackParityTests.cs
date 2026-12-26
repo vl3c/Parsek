@@ -219,6 +219,22 @@ namespace Parsek.Tests
             GhostTrajectoryPolylineRenderer.StampRelativeShadowMasks(
                 absoluteOnly, new List<TrackSection> { sections[0] });
             Assert.Null(absoluteOnly[0].relativeShadowAnchor);
+
+            // A moment on its own path between two stretches beside a station turns with them, as the marker does
+            // there; a recording with a coverage contract of its own keeps it on its own path.
+            TrackSection before = anchored, after = anchored;
+            before.startUT = 0; before.endUT = 10;
+            after.startUT = 10.04; after.endUT = 30;
+            var blink = new List<TrackSection>
+                { before, Section(SegmentEnvironment.ExoPropulsive, "Minmus", 10, 10.04), after };
+            var around = new List<GhostTrajectoryPolylineRenderer.LegPolyline>
+            {
+                new GhostTrajectoryPolylineRenderer.LegPolyline { recordedUTs = new[] { 5.0, 10.01, 10.03, 20.0 } },
+            };
+            GhostTrajectoryPolylineRenderer.StampRelativeShadowMasks(around, blink);
+            Assert.Equal(new[] { "station", "station", "station", "station" }, around[0].relativeShadowAnchor);
+            GhostTrajectoryPolylineRenderer.StampRelativeShadowMasks(around, blink, ownCoverage: true);
+            Assert.Equal(new[] { "station", null, null, "station" }, around[0].relativeShadowAnchor);
         }
 
         // ---- map marker / icon / Tracking Station placement ----
@@ -336,7 +352,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
         }
 
-        private static string Src(params string[] parts)
+        internal static string Src(params string[] parts)
         {
             var all = new List<string> { RepoRoot(), "Source", "Parsek" };
             all.AddRange(parts);
@@ -402,7 +418,7 @@ namespace Parsek.Tests
             string head = Src("Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments,", head);
             Assert.Contains("LegDrawPosition(leg, i, turnBackSeconds, turnBack,", head);
-            Assert.Contains("StampRelativeShadowMasks(legs, rec.TrackSections)",
+            Assert.Contains("StampRelativeShadowMasks(legs, rec.TrackSections, ",
                 Src("Display", "GhostTrajectoryPolylineRenderer.Builder.cs"));
             Assert.Contains("turnBackSeconds: turnBackSeconds,", Src("MapRender", "TracedPathTreatment.cs"));
             Assert.Contains("turnBack: turnBack", Src("MapRender", "TracedPathTreatment.cs"));

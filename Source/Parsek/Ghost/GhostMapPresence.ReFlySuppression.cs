@@ -21,7 +21,7 @@ namespace Parsek
         /// </summary>
         internal static bool IsSuppressedByActiveSession(int recordingIndex)
         {
-            return SessionSuppressionState.IsSuppressedRecordingIndex(recordingIndex);
+            return SessionSuppressionState.IsSuppressedRecordingIndex(PlaybackRows.RecordedIndexOf(recordingIndex));
         }
 
         /// <summary>

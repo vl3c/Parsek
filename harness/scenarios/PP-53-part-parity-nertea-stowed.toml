@@ -1,0 +1,93 @@
+schema = 1
+id = "PP-53-part-parity-nertea-stowed"
+tier = "operator"
+# PART GHOST PARITY OF NERTEA'S ENGINES AND TANKS, STOWED (todo NERTEA-PARTS-2). Kerbal
+# Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust: every part in
+# every skin stowed beside its Parsek ghost in LKO on the modded-nertea install
+# (harness/provision/profiles/modded-nertea.toml). PP-28's shape.
+#
+# The sweep's `source=` filter is the first path segment of a part's model url. The case count
+# below was read from the packs' configs, not from a sweep, so compare the manifest's case
+# list with the packs on the first flight.
+#
+# SIZING. 105 parts and about 284 cases (every B9 subtype of its own look) at 0.5 to 0.85 s
+# each, plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds`
+# and the next one resumes where it stopped; a step after the sweep is done answers at once.
+# If the last step answers `done=false` the run reads INVALID(parity-incomplete): add run
+# steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline.
+# Every warn and fail is looked at in the viewer (harness/tools/part_parity_view.py) and
+# written down: fixed, a known gap, or not Parsek's.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-28's host and steps. (2) The
+# one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
+# flight_efficiency.py check owed.
+#
+# Green 2026-12-25 (run 2026-12-25_0313).
+description = "(todo NERTEA-PARTS-2) part ghost parity of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust on modded-nertea: every part in every skin stowed beside its Parsek ghost in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-nertea"
+tags = ["part-parity", "ghost-visual", "modded-nertea", "PP-53"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Two time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp53", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp53", op = "run", source = "KerbalAtomics,CryoEngines,CryoTanks,FarFutureTechnologies,SpaceDust", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp53", op = "run", source = "KerbalAtomics,CryoEngines,CryoTanks,FarFutureTechnologies,SpaceDust", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line (every control ok, no case crashed), then the
+  # seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp53 op=run ok=true label=pp53 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp53 elapsed=[0-9.]+s label=pp53 done=(true|false) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, the reset 120, 2 run steps) come to 1620 s; the
+# rest is the slower boot of the modded install.
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

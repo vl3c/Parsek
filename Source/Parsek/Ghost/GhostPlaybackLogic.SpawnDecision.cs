@@ -1170,7 +1170,7 @@ namespace Parsek
                     continue;
                 // A branch point a split moved onto a later chain segment that the vessel flew
                 // on past does not end the segment either.
-                if (bp.ParentRecordingIds != null && bp.ParentRecordingIds.Contains(rec.RecordingId)
+                if (ListsId(bp.ParentRecordingIds, rec.RecordingId)
                     && !SplitParentLinks.IsFlownPastOnLaterSegment(rec, bp))
                 {
                     string treeLabel = !string.IsNullOrEmpty(tree.Id) ? tree.Id : (tree.TreeName ?? "(pending)");
@@ -1181,6 +1181,21 @@ namespace Parsek
                     return true;
                 }
             }
+            return false;
+        }
+
+        /// <summary>
+        /// <c>ids.Contains(id)</c> without the comparer call per entry (false for a null list): the
+        /// safety net above asks it of every branch point of the tree, for every recording, on
+        /// every flight frame.
+        /// </summary>
+        internal static bool ListsId(List<string> ids, string id)
+        {
+            if (ids == null)
+                return false;
+            for (int i = 0; i < ids.Count; i++)
+                if (string.Equals(ids[i], id))
+                    return true;
             return false;
         }
 

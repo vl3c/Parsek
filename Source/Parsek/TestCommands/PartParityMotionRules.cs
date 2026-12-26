@@ -218,8 +218,10 @@ namespace Parsek.TestCommands
         internal const string FamilyAnimateGeneric = PartParityStateRules.FamilyAnimateGeneric;
         internal const string FamilyAirbrake = PartParityStateRules.FamilyAirbrake;
         internal const string FamilyParachute = PartParityStateRules.FamilyParachute;
+        internal const string FamilyModDeploy = PartParityStateRules.FamilyModDeploy;
         internal const string FamilyRobotics = "robotics";
         internal const string FamilyControlSurface = "control-surface";
+        internal const string FamilyModulePose = PartParityStateRules.FamilyModulePose;
         internal const string FamilyLight = PartParityStateRules.FamilyLight;
         internal const string FamilyCabinLight = PartParityStateRules.FamilyCabinLight;
 
@@ -228,7 +230,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
-            FamilyLight, FamilyCabinLight,
+            FamilyModDeploy, FamilyModulePose, FamilyLight, FamilyCabinLight,
         };
 
         /// <summary>The P6 families whose state P7 reaches by motion (their P6 cases map to
@@ -236,7 +238,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] P6MotionFamilies =
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
-            FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute,
+            FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyModDeploy, FamilyModulePose,
         };
 
         // ----- the motion= words (H.1) -----
@@ -249,6 +251,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
+            FamilyModDeploy, FamilyModulePose,
         };
 
         /// <summary>Every word a <c>motion=</c> csv may name: the families and <c>light</c>
@@ -257,7 +260,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
-            ArgLight,
+            FamilyModDeploy, FamilyModulePose, ArgLight,
         };
 
         /// <summary>The <c>motion=</c> word that selects a family.</summary>
@@ -274,7 +277,10 @@ namespace Parsek.TestCommands
         /// <summary>A light's brightness ramp (a reading run only).</summary>
         internal const string KindFade = "fade";
 
-        internal static readonly string[] Kinds = { KindClip, KindServo, KindSurface, KindCanopy, KindFade };
+        /// <summary>A mod module's transform moved by code at a rate of its own (D.13).</summary>
+        internal const string KindPose = "pose";
+
+        internal static readonly string[] Kinds = { KindClip, KindServo, KindSurface, KindCanopy, KindFade, KindPose };
 
         internal const string StatePrefix = "motion-";
         internal const string StateDeployed = "motion-deployed";
@@ -346,7 +352,7 @@ namespace Parsek.TestCommands
             PartParityStateRules.ExcludeGroundDeploy, PartParityStateRules.ExcludeNoPose,
             PartParityStateRules.ExcludeFairingBay, PartParityStateRules.ExcludeBayDeployNotAnimated,
             PartParityStateRules.ExcludeNoAnimation, PartParityStateRules.ExcludeAutoDeploy,
-            PartParityStateRules.ExcludeNoControl,
+            PartParityStateRules.ExcludeNoControl, PartParityStateRules.ExcludeNoPress,
         };
 
         // ----- the frame schedule (H.2) -----
@@ -387,6 +393,9 @@ namespace Parsek.TestCommands
 
         internal const double ServoSweepDeg = 45.0;
         internal const double PistonSweepFraction = 0.5;
+
+        /// <summary>The longest a piston is sent for, so it ends inside <see cref="MaxPredictedSeconds"/>.</summary>
+        internal const double PistonSweepMaxSeconds = 24.0;
         internal const double SurfaceStillDeg = PartParityStateRules.AirbrakeStillDeg;
         internal const double SurfaceStillWindowSeconds = PartParityStateRules.AirbrakeWindowSeconds;
 
@@ -489,6 +498,10 @@ namespace Parsek.TestCommands
         /// <summary>The real-vs-real and late controls' subject (P6's state control part).</summary>
         internal const string ControlPart = PartParitySweepPlan.ControlStatePart;
 
+        /// <summary>The real-vs-real control's subjects, picked by
+        /// <see cref="PartParitySweepPlan.ChooseStockModelSubject"/>.</summary>
+        internal static readonly string[] RealVsRealCandidates = { ControlPart, "commDish" };
+
         /// <summary>The slow control's subject: a start-marked family (H.3).</summary>
         internal const string ControlSlowPart = "airbrake1";
 
@@ -516,6 +529,12 @@ namespace Parsek.TestCommands
         internal const double LateLagMin = 0.98;
         internal const double LateLagMax = 1.02;
         internal const double LateDurationTolerance = 0.02;
+
+        /// <summary>Whether a control surface whose filler stands at <paramref name="fillerOffset"/> needs
+        /// the side an editor-built craft carries (stock sets <c>usesMirrorDeploy</c> in the editor):
+        /// stock else takes the side of the centre of mass, and level with it the sign flips from
+        /// frame to frame.</summary>
+        internal static bool SurfaceSideUndecided(UnityEngine.Vector3 fillerOffset) => Math.Abs(fillerOffset.x) < 0.01f;
 
         // ----- waves and counts -----
 
@@ -573,15 +592,17 @@ namespace Parsek.TestCommands
                         PartParityStateRules.ContextAlone));
                     continue;
                 }
-                if (s.Family == FamilyAnimateGeneric && IsColourOnlyClip(ModuleAt(part, s.ModuleIndex)))
+                if ((s.Family == FamilyAnimateGeneric || s.Family == FamilyModDeploy || s.Family == FamilyDeployable)
+                    && IsColourOnlyClip(ModuleAt(part, s.ModuleIndex)))
                 {
-                    // Its clip moves no transform (colours only): no pose to time (P6's no-pose).
+                    // Its clip moves no transform (colours only, a lock): no pose to time (P6's no-pose).
                     r.Exclusions.Add(Ex(name, s.Family, s.Module, s.ModuleIndex, PartParityStateRules.ExcludeNoPose,
                         PartParityStateRules.ContextAlone));
                     continue;
                 }
                 string kind = s.Family == FamilyAirbrake ? KindSurface
-                    : s.Family == FamilyParachute ? KindCanopy : KindClip;
+                    : s.Family == FamilyParachute ? KindCanopy
+                    : s.Family == FamilyModulePose ? KindPose : KindClip;
                 cases.Add(FromP6(s, kind, k.Context, false));
             }
             foreach (PartParityStateExclusion e in p6.Exclusions)
@@ -657,7 +678,7 @@ namespace Parsek.TestCommands
             => m?.Config != null && string.IsNullOrEmpty(m.Value(KeyDeployAnimationName));
 
         /// <summary>
-        /// Whether a standalone <c>ModuleAnimateGeneric</c>'s deploy clip moves no transform
+        /// Whether a standalone <c>ModuleAnimateGeneric</c>'s (or a deployable's) deploy clip moves no transform
         /// (todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS: ReStock's surface scanner switches its
         /// screen colour only). The motion run times poses, so such a case has no progress to
         /// read on either side; it is the P6 <c>no-pose</c> exclusion. Its colour is judged by
@@ -695,7 +716,9 @@ namespace Parsek.TestCommands
                 r.Cases.Add(new PartParityCaseKey
                 {
                     Part = part, Source = source, Skin = skin, SkinOrdinal = 0,
-                    State = same > 1 ? PartParityStateRules.TiebreakWord(o.State, o.ModuleIndex) : o.State,
+                    State = same > 1
+                        ? PartParityStateRules.TiebreakWord(o.State, o.ModuleIndex) + PartParityPoseRules.TiebreakSuffix(o.StateOption?.Pose)
+                        : o.State,
                     Context = o.Context, MotionOption = o,
                 });
             }
@@ -812,10 +835,13 @@ namespace Parsek.TestCommands
 
         /// <summary>A servo's target (H.2): toward its upper limit by <see cref="ServoSweepDeg"/>
         /// (a piston by <see cref="PistonSweepFraction"/> of its travel), stopping at the
-        /// limit; from a rest at the upper limit, the same toward the lower one.</summary>
-        internal static double ServoTarget(bool piston, double rest, double min, double max)
+        /// limit; from a rest at the upper limit, the same toward the lower one. A piston goes no
+        /// further than it runs in <see cref="PistonSweepMaxSeconds"/> (HabTech2's mobile
+        /// transporter travels 100 m at 1 m/s).</summary>
+        internal static double ServoTarget(bool piston, double rest, double min, double max, double traverseVelocity = double.NaN)
         {
             double step = piston ? PistonSweepFraction * Math.Abs(max - min) : ServoSweepDeg;
+            if (piston && traverseVelocity > 0.0) step = Math.Min(step, traverseVelocity * PistonSweepMaxSeconds);
             if (max - rest > 1e-9) return Math.Min(rest + step, max);
             return Math.Max(rest - step, min);
         }
@@ -1290,7 +1316,7 @@ namespace Parsek.TestCommands
             switch (controlId)
             {
                 case TestCommandPartParitySweep.ControlMotionRealVsReal:
-                    return ControlPart + " x2 in one wave, pressed in the same frame, copy B's live frames as the ghost rows";
+                    return "one antenna x2 in one wave, pressed in the same frame, copy B's live frames as the ghost rows";
                 case TestCommandPartParitySweep.ControlMotionGhostSlow:
                     return ControlSlowPart + " at motion-deployed, a second event route with its built clip length doubled";
                 case TestCommandPartParitySweep.ControlMotionGhostLate:

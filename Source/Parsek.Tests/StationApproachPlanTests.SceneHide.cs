@@ -7,7 +7,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     // The station approach hide outside the flight engine (review finding E3, todo
-    // LOOPED-DOCK-LIVE-STATION): owner ruling Q4 says the ghost docks and disappears, so the
+    // LOOPED-DOCK-LIVE-STATION): the recordings after the dock would show the live station twice, so the
     // members after the dock (and a timing-only carrier docked early) must not be drawn by the map,
     // the Tracking Station or the Space Center while the live station exists. Every map and
     // Tracking Station surface reads GhostPlaybackLogic.ResolveTrackingStationSampleUT, the Space

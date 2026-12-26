@@ -262,6 +262,44 @@ namespace Parsek.Tests
             Assert.Equal(expected, FarWatchDecisions.IsFollowTargetJump(jumpM, dt));
         }
 
+        /// <summary>
+        /// Lane LP-17 (2026-12-26_1330): the watch starts on Kerbin's pad, the ghost stands by its real station at Duna,
+        /// 25.6 Gm away, and a transform's position moves in steps of 2,048 m there. The velocity read before the camera
+        /// moved is some 50 km/s off. It is read anew on the second jump in a row, not carried for the whole watch.
+        /// </summary>
+        [Fact]
+        public void AWrongFirstVelocity_IsReadAnewOnTheSecondJumpInARow()
+        {
+            const double dt = 0.02;
+            var speed = new Vector3d(900.0, 0, 0);
+            var start = new Vector3d(1.2e6, 0, 0);
+            Vector3d prev = start, velocity = new Vector3d(52000.0, 0, 0);
+            bool jumped = false;
+            int jumps = 0;
+            for (int tick = 1; tick <= 50; tick++)
+            {
+                Vector3d r = start + speed * (tick * dt);
+                bool jump = FarWatchDecisions.IsFollowTargetJump(FarWatchDecisions.FollowTargetJumpMeters(r, prev, velocity, dt), dt);
+                if (!FarWatchDecisions.KeepsVelocityOverJump(jump, jumped))
+                    velocity = (r - prev) / dt;
+                jumps += jump ? 1 : 0;
+                jumped = jump;
+                prev = r;
+            }
+            Assert.Equal(2, jumps);
+            Assert.Equal(speed.x, velocity.x, 3);
+        }
+
+        [Theory]
+        [InlineData(false, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(true, false, true)] // one teleport: not the ghost's speed
+        [InlineData(true, true, false)]
+        public void KeepsVelocityOverJump_OnlyOverTheFirst(bool jump, bool jumpedLastTick, bool keeps)
+        {
+            Assert.Equal(keeps, FarWatchDecisions.KeepsVelocityOverJump(jump, jumpedLastTick));
+        }
+
         [Fact]
         public void IsFollowTargetJump_AGhostAtOrbitalSpeedIsNeverAJump()
         {
@@ -313,7 +351,8 @@ namespace Parsek.Tests
             int write = IndexOrFail(body, "CameraDrone.WriteState(");
             Assert.True(IndexOrFail(body, "NoteFollowTargetJump(", write) > write);
             // A same-body jump carries the last velocity, not the teleport's finite difference.
-            Assert.Contains("if (canDifference && !targetJump)", body);
+            Assert.Contains("if (canDifference && !keepVelocity)", body);
+            Assert.Contains("followTargetJumpedLastTick = targetJump;", body);
             string sample = MethodBody(src, "internal void SampleGhostDeviation()");
             int window = IndexOrFail(sample, "InFollowJumpSampleWindow(ReadFrameCountCore(), ghostDevSkipUntilFrame)");
             Assert.True(window < IndexOrFail(sample, "ghostDevSamples++;"));

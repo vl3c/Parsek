@@ -1254,8 +1254,7 @@ namespace Parsek
                 $"attitude={(spawnBox.WorldRotation.HasValue ? "recorded" : "unknown (enclosing cube)")}" +
                 (exemptVesselPid != 0 ? $", exemptPid={exemptVesselPid} (T57)" : ""));
 
-            Collider[] hits = Physics.OverlapBox(worldCenter, halfExtents, worldRotation,
-                PartOverlapLayerMask, QueryTriggerInteraction.Ignore);
+            Collider[] hits = PartCollidersIn(worldCenter, halfExtents, worldRotation);
 
             if (hits == null || hits.Length == 0)
             {
@@ -1277,7 +1276,7 @@ namespace Parsek
                 Collider hit = hits[i];
                 if (hit == null) continue;
 
-                Part part = FlightGlobals.GetPartUpwardsCached(hit.gameObject);
+                Part part = PartOf(hit);
                 if (part == null)
                 {
                     nonPartHits++;
@@ -1379,6 +1378,14 @@ namespace Parsek
 
             return (anyOverlap, closestDist, blockerName, blockerVessel);
         }
+
+        // The Unity calls of CheckOverlapAgainstLoadedVessels, apart so that a headless test can patch that method.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static Collider[] PartCollidersIn(Vector3 center, Vector3 halfExtents, Quaternion rotation)
+            => Physics.OverlapBox(center, halfExtents, rotation, PartOverlapLayerMask, QueryTriggerInteraction.Ignore);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static Part PartOf(Collider hit) => FlightGlobals.GetPartUpwardsCached(hit.gameObject);
 
     }
 }

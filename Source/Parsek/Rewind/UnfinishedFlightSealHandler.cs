@@ -9,7 +9,10 @@ namespace Parsek
     /// Per-row Seal action for Unfinished Flights. Seal permanently closes the
     /// slot by flipping its effective chain+supersede tip recording's
     /// MergeState from CommittedProvisional to Immutable (the single
-    /// open/closed source of truth). This cannot be undone.
+    /// open/closed source of truth). A slot whose ship ended safely is closed
+    /// already, so the seal is also recorded on the slot
+    /// (<see cref="MarkSealedForGood"/>), which ends its Stash offer.
+    /// This cannot be undone.
     /// </summary>
     internal static class UnfinishedFlightSealHandler
     {
@@ -107,6 +110,8 @@ namespace Parsek
                 tipRec.MergeState = MergeState.Immutable;
                 tipRec.FilesDirty = true;
             }
+            // Before the save below writes the slot.
+            int marked = MarkSealedForGood(slot, scenarioForSupersedes);
 
             var scenario = ParsekScenario.Instance;
             bool persistedBeforeReap = true;
@@ -152,8 +157,41 @@ namespace Parsek
                 $"Sealed slot={slotListIndex} rec={rec.RecordingId ?? "<no-id>"} " +
                 $"bp={rp.BranchPointId ?? "<no-bp>"} rp={rp.RewindPointId ?? "<no-rp>"} " +
                 $"tip={tipId ?? "<no-tip>"} mergeState={oldState}->{newState} " +
-                $"terminal={terminal} reaperImpact={impact} reaped={reaped}");
+                $"terminal={terminal} reaperImpact={impact} reaped={reaped} " +
+                $"slotsMarked={marked}");
             return true;
+        }
+
+        /// <summary>
+        /// Writes <see cref="ChildSlot.SealedForGood"/> on <paramref name="slot"/> and on every
+        /// other slot with the same effective tip, and returns how many slots carry it. A ship
+        /// that dropped two controllable parts has one slot in each of the two rewind points: a
+        /// row resolves to the newest point, and falls back to the older one when that is reaped.
+        /// </summary>
+        internal static int MarkSealedForGood(ChildSlot slot, ParsekScenario scenario)
+        {
+            if (slot == null) return 0;
+            slot.SealedForGood = true;
+            int marked = 1;
+            if (object.ReferenceEquals(null, scenario) || scenario.RewindPoints == null)
+                return marked;
+
+            string tipId = slot.EffectiveRecordingId(scenario.RecordingSupersedes);
+            if (string.IsNullOrEmpty(tipId)) return marked;
+            foreach (RewindPoint point in scenario.RewindPoints)
+            {
+                if (point?.ChildSlots == null) continue;
+                foreach (ChildSlot other in point.ChildSlots)
+                {
+                    if (other == null || object.ReferenceEquals(other, slot)
+                        || !string.Equals(other.EffectiveRecordingId(scenario.RecordingSupersedes),
+                            tipId, StringComparison.Ordinal))
+                        continue;
+                    other.SealedForGood = true;
+                    marked++;
+                }
+            }
+            return marked;
         }
 
         private static Recording FindCommittedRecordingById(string recordingId)

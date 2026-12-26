@@ -266,8 +266,10 @@ namespace Parsek
         // Cache of the composition-over-time trees (one list of root nodes per tree id), built
         // from the same MissionStructure and dropped with missionViewCache.
         // M-MIS-8: caches for the cross-tree partner-journey affordance - the derived dock links
-        // per mission tree, and each link's journey leg ids (keyed by link id). Dropped with
-        // missionViewCache.
+        // per mission tree, each link's journey leg ids (keyed by link id), and the partner's side
+        // per foreign tree. Dropped with missionViewCache.
+        private readonly Dictionary<string, PartnerTreeView> partnerTreeCache =
+            new Dictionary<string, PartnerTreeView>(System.StringComparer.Ordinal);
         private readonly Dictionary<string, List<ForeignDockLink>> foreignLinksCache =
             new Dictionary<string, List<ForeignDockLink>>();
         private readonly Dictionary<string, List<string>> journeyLegsCache =
@@ -1241,6 +1243,7 @@ namespace Parsek
         internal void DrawMissionsTabContent(WideWindowScroll wideScroll)
         {
             EnsureStyles();
+            BeginPassTiming();
 
             // No per-pass mode latch here: every gate in this tab reads
             // ShowsLoopAuthoringControls(ParsekUI.AppliedUiComplexityMode) at its own draw
@@ -1381,6 +1384,9 @@ namespace Parsek
             // horizontal padding so columns align with the header above.
             GUILayout.BeginVertical(tableBodyBoxStyle);
 
+            // Only the rows in view are drawn; each row asks BeginRow first.
+            BeginRows();
+
             // Per-tree index numbers (1-based, in committed-tree order); renaming a mission
             // never changes it.
             Dictionary<string, int> treeIndex = BuildTreeIndexMap(trees);
@@ -1405,24 +1411,30 @@ namespace Parsek
 
                 var (structure, view) = GetMissionView(tree);
 
-                // Mission periodicity (Phase-1 / Tier-1 solution), computed ONCE per mission here
-                // and shared by the header's period cell + the summary's countdown, so we
-                // extract/solve only once per frame per mission. Only looping missions need it; a
-                // non-looping mission gets the no-solution default (no countdown).
-                MissionPeriodicityDisplay periodicity = mission.LoopPlayback
-                    ? ComputeMissionPeriodicity(mission, view)
-                    : default;
+                bool barHoldsOpenField = mission.Id == renamingMissionId
+                    || mission.Id == loopPeriodFocusedMissionId;
+                if (BeginRow(RowKindMissionBar, mission, null, barHoldsOpenField))
+                {
+                    // Mission periodicity (Phase-1 / Tier-1 solution), computed ONCE per mission here
+                    // and shared by the header's period cell + the summary's countdown, so we
+                    // extract/solve only once per frame per mission. Only looping missions need it; a
+                    // non-looping mission gets the no-solution default (no countdown).
+                    MissionPeriodicityDisplay periodicity = mission.LoopPlayback
+                        ? ComputeMissionPeriodicity(mission, view)
+                        : default;
 
-                // The bar's Start event cell is the first vessel row's start event. A collapsed
-                // mission draws only its bar and needs no names, so it reads that event off the
-                // composition roots instead of building the named rows.
-                string startEventText = collapsed
-                    ? MissionVesselRowBuilder.FirstRowStartEvent(
-                        GetCountingFlight(tree).RowRoots(GetCompositionRoots(tree)))
-                    : MissionPresentation.MissionStartEventText(GetVesselRows(tree));
-                DrawMissionHeader(mission, ordered[i].index, view, periodicity,
-                    GetSummaryFacts(tree), startEventText, collapsed);
-                CaptureRevealAnchor(mission);
+                    // The bar's Start event cell is the first vessel row's start event. A collapsed
+                    // mission draws only its bar and needs no names, so it reads that event off the
+                    // composition roots instead of building the named rows.
+                    string startEventText = collapsed
+                        ? MissionVesselRowBuilder.FirstRowStartEvent(
+                            GetCountingFlight(tree).RowRoots(GetCompositionRoots(tree)))
+                        : MissionPresentation.MissionStartEventText(GetVesselRows(tree));
+                    DrawMissionHeader(mission, ordered[i].index, view, periodicity,
+                        GetSummaryFacts(tree), startEventText, collapsed);
+                    EndRow();
+                    CaptureRevealAnchor(mission);
+                }
                 if (collapsed)
                     continue;
                 var vesselRows = GetVesselRows(tree);
@@ -1467,18 +1479,20 @@ namespace Parsek
                 rowCount += DrawForeignDockLinkRows(mission, tree, trees);
             }
 
+            EndRows();
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
+            CaptureListView();
             wideScroll?.EndPinnedHeaderArea();
 
             // A target that survived a full Repaint pass is not in the list (its tree is gone,
             // or a filter this method does not clear is dropping it). Drop it rather than let it
-            // sit and fire on some unrelated future frame.
-            if (Event.current.type == EventType.Repaint)
+            // sit and fire on some unrelated future frame. A reveal asked for after this frame's
+            // Layout waits for the next one, which draws every row.
+            if (Event.current.type == EventType.Repaint && rowWindow.DrewEveryRow)
                 DropPendingReveal("it was not drawn in the mission list");
 
-            ParsekLog.VerboseRateLimited("UI", "missions-tab-draw",
-                $"Missions tab: missions={missionCount} rows={rowCount}", 5.0);
+            LogTabDraw(missionCount, rowCount);
         }
 
         // Abandons an unconsumed cross-link target, loudly. Silent expiry would leave the player

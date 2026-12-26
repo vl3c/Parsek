@@ -1,0 +1,77 @@
+schema = 1
+id = "SGH-4-stage-beside-its-probe"
+# =====================================================================================
+# A STAGE THAT LET A PROBE GO STAYS WHERE IT WAS FLOWN WHEN ITS RECORDING ENDS.
+#
+# AUTHORED 2026-12-26 (todos PROBE-JUMPS-300M-FROM-ITS-STAGE and
+# STAGE-COASTS-ON-ITS-ORBIT-FROM-BEFORE-THE-PROBE-LEFT). LIVE-PROVEN on its first flight 2026-12-26_1742
+# (b8b351e43b): PASS in 70 s, worst 0.05 m off with the stored orbit 300 m aside, 0.00 m after the pause round
+# the Sun (stored orbit 33,944 m off) and 1.29 m after the one round the Mun.
+#
+# HOST: `mun-landing-recorded-v4`, as SGH-1 and SGH-3: it boots into FLIGHT on a landed ship. The flights are made up.
+#
+# WHAT THE BATCH PROVES (`StageBesideProbe`, 2 declarations, FLIGHT, batch-allowed):
+# 1. Two stages and their probes are played 15 km overhead by the real ghost engine with the real flight
+#    positioner, on the running clock. Each stage's recording ends 10 s after the split and its ghost goes over to
+#    the orbit it ends on; that orbit is stored 300 m aside of the recorded points, as in the owner's mission. The
+#    second stage was pushed 0.12 m/s faster after its orbit was stored. In every frame each ghost is within 2 m of
+#    where it was flown, and the stage and its probe are as far apart as flown.
+# 2. The same two stages, round the Sun 286,875 s later and round the Mun 6 h later, are where their next
+#    recording begins (2 m and 100 m). The stored orbit alone is off by kilometres for the pushed one.
+#
+# NOT COVERED: the hand-over of a watch between two recordings (ContinuationCoastTests), and the far watch's camera.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 host reused, made-up recordings;
+# 2 to 5 no warps, burns or coasts, one wait of about 18 s on the running clock; 6 retry "none"; 7 the tally is
+# pinned whole (2 of 2); 8 operator; 9 the whole run takes 70 s, KSP's start and quit included.
+# =====================================================================================
+tier = "operator"
+description = "The StageBesideProbe in-game category on mun-landing-recorded-v4: a made-up stage's ghost stays beside the probe it let go when its recording ends and its orbit, stored 300 m aside, takes over, and after a pause of days it is where its next recording begins."
+instanceProfile = "stock-minimal"
+tags = ["SGH-4", "ghost-visual", "ingame-batch", "recorded-fixture", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded-v4"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "StageBesideProbe" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=StageBesideProbe scene=FLIGHT",
+  "\\[TestRunner\\] StageBesideProbe: body=Mun push=0\\.00 orbit=recorded-last-segment pointFrames=[0-9]+ coastFrames=[0-9]+ worstInPointsM=[01]\\.[0-9]+ worstCoastM=[01]\\.[0-9]+ worstApartErrorM=[01]\\.[0-9]+ storedOrbitOffM=[23][0-9][0-9]\\b",
+  "\\[TestRunner\\] StageBesideProbe: body=Mun push=0\\.12 orbit=recorded-end-frames pointFrames=[0-9]+ coastFrames=[0-9]+ worstInPointsM=[01]\\.[0-9]+ worstCoastM=[01]\\.[0-9]+ worstApartErrorM=[01]\\.[0-9]+ storedOrbitOffM=[23][0-9][0-9]\\b",
+  "\\[TestRunner\\] StageAfterPause: body=Sun push=0\\.00 orbit=recorded-last-segment pauseS=286875 offAtEndM=[01]\\.[0-9]+ offAtNextM=[01]\\.[0-9]+ ",
+  "\\[TestRunner\\] StageAfterPause: body=Sun push=0\\.12 orbit=recorded-end-frames pauseS=286875 offAtEndM=[01]\\.[0-9]+ offAtNextM=[01]\\.[0-9]+ storedOffAtEndM=[23][0-9][0-9] storedOffAtNextM=[1-9][0-9]{4,}",
+  "\\[TestRunner\\] StageAfterPause: body=Mun push=0\\.00 orbit=recorded-last-segment pauseS=21600 ",
+  "\\[TestRunner\\] StageAfterPause: body=Mun push=0\\.12 orbit=recorded-end-frames pauseS=21600 ",
+  "\\[Playback\\] Orbit joined to its recorded points: rec=ingame-stage-0 .* pastEnd=True ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Engine\\]",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

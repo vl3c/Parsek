@@ -195,6 +195,26 @@ namespace Parsek.Tests
                 && l.Contains("endpointPhase=TrajectoryPoint"));
         }
 
+        // catches: the end tail answering with a dropped prediction's end before the icon's own seed
+        // is asked (todo CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION).
+        [Fact]
+        public void TryResolveEndpointTailForMapPresence_StoredOrbitDatedAfterTheEnd_Rejected()
+        {
+            Recording rec = MakeNoSegmentTerminalOrbitRecording(
+                recordingId: "syn-past-end",
+                terminalOrbitBody: "Kerbin",
+                lastPointBody: "Kerbin");
+            InstallAcceptedTailSeed();
+            rec.TerminalOrbitEpoch = rec.EndUT;
+            Assert.True(Resolve());
+
+            rec.TerminalOrbitEpoch = rec.EndUT + 90000.0;
+            Assert.False(Resolve());
+
+            bool Resolve() => GhostMapPresence.TryResolveEndpointTailForMapPresence(
+                rec, 500.0, null, true, out _, out _, out _, acceptTerminalOrbitSource: true);
+        }
+
         [Fact]
         public void TryResolveEndpointTailForMapPresence_TerminalOrbitSource_RejectedWithoutFlag()
         {

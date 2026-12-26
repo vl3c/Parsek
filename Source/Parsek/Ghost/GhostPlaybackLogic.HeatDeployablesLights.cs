@@ -281,6 +281,7 @@ namespace Parsek
             // Also with nothing to pose (an info that holds a panel's break subtree alone, its clip
             // moving nothing): tracking starts by it, IsDeployablePoseFullyDeployedForTracker.
             info.deployFraction = fraction;
+            info.atStartPose = false;
             if (applied)
             {
                 if (shared != null)
@@ -288,6 +289,49 @@ namespace Parsek
                 ApplyLookAtConstraints(info.lookAtConstraints);
             }
             return applied;
+        }
+
+        /// <summary>
+        /// Puts every clip stock stops at start (<see cref="DeployableGhostInfo.startPoses"/>) and the
+        /// save calls stowed into the model's own pose. Its fraction stays 0, so its first recorded
+        /// motion runs from the stowed end, as stock's does. One saved deployed keeps the deployed pose:
+        /// the recorder's start seed shows that too, and a recording can start in the scene the player
+        /// deployed it in. A transform a sibling clip shares is left to the shared write. Returns how
+        /// many clips were posed.
+        /// </summary>
+        internal static int ShowDeployStartPoses(DeployableGhostInfo info)
+        {
+            if (info == null) return 0;
+            if (info.clips == null) return WriteDeployStartPose(info) ? 1 : 0;
+            int posed = 0;
+            for (int i = 0; i < info.clips.Count; i++)
+                if (WriteDeployStartPose(info.clips[i])) posed++;
+            return posed;
+        }
+
+        private static bool WriteDeployStartPose(DeployableGhostInfo info)
+        {
+            if (info?.startPoses == null || info.currentDeployed) return false;
+            WriteDeployStartTransforms(info);
+            info.atStartPose = true;
+            return true;
+        }
+
+        // Transform writes are ECalls; NoInlining keeps them out of the methods xUnit calls
+        // (see SetBreakSubtreeActive).
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void WriteDeployStartTransforms(DeployableGhostInfo info)
+        {
+            for (int i = 0; i < info.startPoses.Length; i++)
+            {
+                Transform t = info.transforms[i].t;
+                if (t == null || (info.sharedTransforms != null && info.sharedTransforms[i])) continue;
+                t.localPosition = info.startPoses[i].pos;
+                t.localRotation = info.startPoses[i].rot;
+                t.localScale = info.startPoses[i].scale;
+            }
+            ApplyLookAtConstraints(info.lookAtConstraints);
         }
 
         /// <summary>
@@ -680,7 +724,7 @@ namespace Parsek
             float startFraction = info.transitionActive
                 ? ComputeDeployableTransitionFraction(
                     evt.ut, info.transitionStartUT, info.transitionStartFraction,
-                    info.transitionTargetFraction, info.clipLengthSeconds, out _)
+                    info.transitionTargetFraction, MotionClipSeconds(info), out _)
                 : info.deployFraction;
 
             info.transitionActive = true;
@@ -795,7 +839,7 @@ namespace Parsek
             {
                 Transform jettisonTransform = jetInfo.jettisonTransforms[i];
                 if (jettisonTransform == null) continue;
-                jettisonTransform.gameObject.SetActive(!jettisoned);
+                SetTransformShown(jettisonTransform, !jettisoned);
                 applied = true;
             }
             if (applied) jetInfo.shroudHidden = jettisoned;
@@ -804,6 +848,10 @@ namespace Parsek
                 ? GhostPartEventOutcome.Applied
                 : GhostPartEventOutcome.NoResolvedVisual;
         }
+
+        // Apart, so that a headless caller whose ghost has no panel never compiles the Unity calls.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void SetTransformShown(Transform t, bool shown) => t.gameObject.SetActive(shown);
 
         /// <summary>
         /// Hides the jettison transforms the part starts with hidden
@@ -1212,7 +1260,7 @@ namespace Parsek
         /// playback, with the shader property its owner drives: light lens
         /// (<c>_EmissiveColor</c>) and flare (<c>_TintColor</c>), colour-changer materials
         /// (their <c>shaderProperty</c>), a nozzle glow's when it is a colour curve on materials
-        /// of its own, and the colours a deployable's clip drives. The reentry glow reuses these instead of re-cloning
+        /// of its own, the colours a deployable's clip drives and those a pulse engine drives. The reentry glow reuses these instead of re-cloning
         /// them (<see cref="GhostVisualBuilder.DecideReentryGlowMaterial"/>). Other HeatGhostInfo
         /// materials are not listed: the glow skips heat-managed parts outright.
         /// </summary>
@@ -1280,7 +1328,24 @@ namespace Parsek
                     if (m != null && !owned.ContainsKey(m))
                         owned[m] = modClips[c].colors[i].property;
                 }
+            List<GhostPulseEngine> pulses = state.waterfallPlumes?.pulses;
+            for (int p = 0; pulses != null && p < pulses.Count; p++)
+            {
+                AddOwned(owned, pulses[p].emissive);
+                for (int e = 0; e < pulses[p].effects.Count; e++)
+                    for (int c = 0; c < pulses[p].effects[e].colors.Count; c++)
+                        AddOwned(owned, pulses[p].effects[e].colors[c]);
+            }
             return owned;
+        }
+
+        private static void AddOwned(Dictionary<Material, string> owned, GhostAnimatedColor animated)
+        {
+            for (int i = 0; animated != null && i < animated.colors.Count; i++)
+            {
+                Material m = animated.colors[i].material;
+                if (m != null && !owned.ContainsKey(m)) owned[m] = animated.colors[i].property;
+            }
         }
 
         private static void AddOwned(Dictionary<Material, string> owned, List<Material> materials, string property)

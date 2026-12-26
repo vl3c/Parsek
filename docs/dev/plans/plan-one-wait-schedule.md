@@ -223,6 +223,8 @@ Built and on. `StationLadder.NextStationWaitsEnabled` (read once, by `RouteBacki
 switch: with it off `Mission.RouteNextDockUT` is never set and the later docks are flown as recorded. Proven headless
 only: no lane has flown it.
 
+- Since 2026-12-24 every dock after C is timed too (todo ROUTE-LATER-STATIONS-NOT-TIMED); see "Further legs" below.
+  Where this section says a later dock is refused or flown as recorded, that note replaces it.
 - Shape. `RouteDockedStays` tells `RouteDockedStay.NextStation` for a stay in orbit whose next dock at another vessel is
   the run's last one, in orbit round the same body, at a vessel with a pid and a launch guid. A re-dock at the stay's own
   station may stand before it. Refused, each with its reason on the `Docked stays:` line (`next=cannot-tell:...`): a
@@ -244,6 +246,17 @@ only: no lane has flown it.
   reading could change it, so the route would stay parked for ever without a reason.
 - Saved and announced as in 4.2 (`LADDER_WAIT`). The signature names C, its dock, the stay and C's live class and bias
   (`NS:`).
+
+**Further legs (built 2026-12-24).** `MissionLoopUnitBuilder.ReadFurtherLegs` reads one `StationLegOn` per stop after
+C (`StationLadderInput.FurtherLegs`), up to the first stop on the ground, round another body, or whose dock the
+recording does not tell. `MissionRelaunchSchedule.LadderWithFurtherLegs` times them after the launch, C and the way
+there are settled: each leg starts from the error the last one left and takes the fewest laps, docked at the station
+before it or coasting on the leg, that bring its station in (no search over products). A turned launch is only tried
+where every such station passes near enough (`LadderCanMeetLater`); a leg that then finds no wait is flown as recorded. A stop at a station the run was at is a leg like any other; only when a dock
+before it has nowhere to wait is nothing waited for (`FurtherStations.MayWait`), because the way back relies on the
+recorded phase. Every further station has its own live reading (`StationLoopCancel`, keyed by leg), so a gone or moved
+one holds a route, and its own approach plan (`LoopStationApproachPlan.LaterDock` counts the docks). Loops take the
+same path. Saved and announced waits: the places of the further legs follow those of C in `LADDER_WAIT`.
 
 **The rule for a C that is gone or moved, in player words:** a route flies only while every station it visits is on the
 orbit it was recorded on. When C is destroyed or moved, no new run leaves, the cargo for B included, and the route

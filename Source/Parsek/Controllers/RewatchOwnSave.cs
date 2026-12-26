@@ -281,8 +281,12 @@ namespace Parsek
                         throw new IOException("the duplicate differs path=" + files[i].Path);
                 }
                 at = null;
-                Step("rename-duplicate");
-                Directory.Move(unfinished, target);
+                // Windows renames no folder while another program (a virus scanner) reads one of its new files.
+                FileIOUtils.RetryWhileHeld(last =>
+                {
+                    Step("rename-duplicate");
+                    Directory.Move(unfinished, target);
+                }, budget);
                 return files.Count;
             }
             catch (Exception)

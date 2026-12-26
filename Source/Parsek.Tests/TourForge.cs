@@ -33,7 +33,8 @@ namespace Parsek.Tests
         {
             if (Flat)
                 ecc = inc = 0.0;
-            var body = new TourBody { Name = name, Parent = parent, Mu = mu, SoiRadius = soi, DaySeconds = day, InitialRotationDeg = 40.0 };
+            var body = new TourBody { Name = name, Parent = parent, Mu = mu, SoiRadius = soi, DaySeconds = day, InitialRotationDeg = 40.0,
+                ClearRadius = FloorOf(name) };
             if (parent != null)
                 Xunit.Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(new OrbitSegment
                 {

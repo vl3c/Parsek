@@ -40,6 +40,8 @@ namespace Parsek
             "Desert_Launch_Site", "Desert_Airfield", "Woomerang_Launch_Site", "Island_Airfield",
         };
 
+        private const string RunwayPieceTagPrefix = "KSC_Runway";
+
         /// <summary>Test seam (this thread only): replaces the read of the game's two lists.</summary>
         [ThreadStatic]
         internal static Func<List<Entry>> ReaderForTesting;
@@ -73,6 +75,22 @@ namespace Parsek
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The stock site a vessel's <c>landedAt</c> names: a stock name itself, or "Runway" for a
+        /// part of the Space Center's runway. The second level of a career's Runway writes the Unity
+        /// tag of the piece the wheels touch (<c>KSC_Runway_09</c>, measured in game); the other
+        /// levels write "Runway". Stock reads both as the Runway
+        /// (<c>MiniBiome.ConvertTagtoLandedAt</c>, decompiled KSP 1.12.5). Null for any other name.
+        /// </summary>
+        internal static string StockSiteOfLandedAt(string landedAt)
+        {
+            if (IsStockName(landedAt))
+                return landedAt;
+            return landedAt != null && landedAt.StartsWith(RunwayPieceTagPrefix, StringComparison.Ordinal)
+                ? "Runway"
+                : null;
         }
 
         /// <summary>

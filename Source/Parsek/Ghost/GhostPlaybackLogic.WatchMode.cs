@@ -172,6 +172,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The row a further ship (<see cref="PlaybackRows"/>) plays the recording at
+        /// <paramref name="recordedIndex"/> on, or -1 when that ship does not fly it. Trees, branch
+        /// points and supersede relations name recorded flights only, so what a ship flies on in is
+        /// asked of its recorded flight and the answer brought back to the same ship with this.
+        /// </summary>
+        internal static int RowOfShip(IReadOnlyList<Recording> rows, int recordedIndex, int ship)
+        {
+            if (rows == null || recordedIndex < 0 || recordedIndex >= rows.Count || rows[recordedIndex] == null)
+                return -1;
+            return ship <= 0
+                ? recordedIndex
+                : FindRecordingIndexById(rows, ShipRowId.Of(rows[recordedIndex].RecordingId, ship));
+        }
+
+        // "Is the ghost at this recorded index live" for one ship: false where it has no row.
+        private static Func<int, bool> OnShip(IReadOnlyList<Recording> rows, int ship, Func<int, bool> isGhostActive)
+        {
+            if (isGhostActive == null)
+                return null;
+            return recorded =>
+            {
+                int row = RowOfShip(rows, recorded, ship);
+                return row >= 0 && isGhostActive(row);
+            };
+        }
+
+        /// <summary>
         /// Resolves the slot index of the chain continuation for the given
         /// slot, or -1 if none. Used by
         /// <see cref="ChainHandoffLogic"/> via the engine callback wired in
@@ -198,6 +225,10 @@ namespace Parsek
             if (committed == null || slotIndex < 0 || slotIndex >= committed.Count)
                 return -1;
             Recording current = committed[slotIndex];
+            if (current != null && current.ShipRowOf != null)
+                return RowOfShip(committed, ResolveChainNextSlotIndex(
+                    FindRecordingIndexById(committed, current.ShipRowOf.RecordingId), committed, supersedes),
+                    ShipRowId.ShipOf(current.RecordingId));
             if (current == null
                 || string.IsNullOrEmpty(current.ChainId)
                 || current.ChainIndex < 0
@@ -308,6 +339,13 @@ namespace Parsek
         {
             const int MaxRecursionDepth = 10;
             if (currentRec == null || committed == null || depth > MaxRecursionDepth) return -1;
+
+            if (currentRec.ShipRowOf != null)
+            {
+                int ship = ShipRowId.ShipOf(currentRec.RecordingId);
+                return RowOfShip(committed, FindNextWatchTarget(currentRec.ShipRowOf, committed, trees,
+                    OnShip(committed, ship, isGhostActive), supersedes, watchedIdentityGuid, depth), ship);
+            }
 
             // Case 1: Chain continuation (same chainId, next chainIndex, branch 0)
             if (!string.IsNullOrEmpty(currentRec.ChainId) && currentRec.ChainIndex >= 0
@@ -999,6 +1037,10 @@ namespace Parsek
             const int MaxRecursionDepth = 10;
             if (currentRec == null || committed == null || depth > MaxRecursionDepth)
                 return false;
+            if (currentRec.ShipRowOf != null)
+                return TryGetPendingWatchActivationUT(currentRec.ShipRowOf, committed, trees,
+                    OnShip(committed, ShipRowId.ShipOf(currentRec.RecordingId), isGhostActive), out activationUT,
+                    supersedes, watchedIdentityGuid, depth);
 
             // Case 1: Chain continuation.
             if (!string.IsNullOrEmpty(currentRec.ChainId)

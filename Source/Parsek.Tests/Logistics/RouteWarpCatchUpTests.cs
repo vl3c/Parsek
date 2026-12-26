@@ -735,7 +735,6 @@ namespace Parsek.Tests.Logistics
                 Rows(RouteEventType.RouteDispatched).Select(e => e.RouteCycleId).ToArray());
             Assert.Equal(20L, route.Stops[0].LastFiredCycleIndex);
             Assert.Equal(19L, route.Stops[1].LastFiredCycleIndex);
-            Assert.Contains(logLines, l => l.Contains("seed deferred - a run is under way"));
             Assert.Contains(logLines, l => l.Contains("Route cursor seed:") && l.Contains("seeded at"));
         }
 
@@ -780,7 +779,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(2L, route.Stops[1].LastFiredCycleIndex);
             Assert.False(RouteOrchestrator.IsLoopCycleUnderWay(route));
 
-            Assert.True(RouteOrchestrator.TrySeedPendingCursors(route, Unit(), 2350.0));
+            Assert.True(RouteOrchestrator.SeedPendingCursors(route, Unit(), 2350.0));
 
             Assert.Equal(3L, route.Stops[0].LastFiredCycleIndex);
             Assert.Equal(3L, route.Stops[1].LastFiredCycleIndex);

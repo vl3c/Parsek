@@ -1,5 +1,11 @@
 schema = 1
 id = "V5-ts-loop-arrival"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN `2026-12-25_2337`
+# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
+# after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at
+# 25,064,765.2 and enters Duna's space at 30,416,400.7; the park is 135.5 s after it, as before.
+# Every stop stands at the same moment of the flight as before. UTs, run ids and readings named
+# below are the even clock's and are history.
 # =====================================================================================
 # V5: THE FIRST TRACKING-STATION OBSERVATION OF A LOOPED INTERPLANETARY GHOST.
 #
@@ -136,7 +142,7 @@ id = "V5-ts-loop-arrival"
 #   TRACKSTATION. ProtoIcon GhostCreated census: Duna FLIGHT 1, Duna TRACKSTATION 2.
 #
 tier = "operator"
-description = "The FIRST tracking-station observation of a looped, re-aimed, INTERPLANETARY ghost: arm the loop and jump the clock past the corrected cycle-0 Duna arrival seam in FLIGHT, SaveGame, then re-enter through LoadGame scene=trackstation and dwell with mapRenderTracing armed. Flown + armed 2026-08-08: the TS host's own ghost-creation count is the anti-vacuity gate and it answered 1 (a zero there would still be the finding), and both save-structure blocks now gate - the one committed spec that writes a save mid-run and reads it back through a second scene load must author nothing durable."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2337` (see the top of this file). The FIRST tracking-station observation of a looped, re-aimed, INTERPLANETARY ghost: arm the loop and jump the clock past the corrected cycle-0 Duna arrival seam in FLIGHT, SaveGame, then re-enter through LoadGame scene=trackstation and dwell with mapRenderTracing armed. Flown + armed 2026-08-08: the TS host's own ghost-creation count is the anti-vacuity gate and it answered 1 (a zero there would still be the finding), and both save-structure blocks now gate - the one committed spec that writes a save mid-run and reads it back through a second scene load must author nothing durable."
 instanceProfile = "stock-minimal"
 tags = ["V5", "flown", "tracking-station", "loop-arrival", "interplanetary", "reaim", "map-render", "reading-iteration"]
 
@@ -174,7 +180,7 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, expect = "OK", budget = 300 },
   # FORWARD TO 135.5 s PAST THE CORRECTED CYCLE-0 ARRIVAL SEAM (FLIGHT-only):
   # the ghost is now just inside Duna's SOI.
-  { cmd = "TimeJump", args = { ut = "28781320" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30416536" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock. Ghost ProtoVessels are
   # stripped by ParsekScenario.OnSave -> GhostMapPresence.StripFromSave, so the
   # save carries no transient ghost vessels into the TS half.

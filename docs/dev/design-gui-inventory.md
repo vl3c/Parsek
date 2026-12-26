@@ -3,6 +3,17 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-26, Stash and Seal on a ship that ended safely (todo
+SEAL-ON-A-LANDED-SHIP-DOES-NOTHING). No new control. `Seal` on a row that offers `Stash` + `Seal`
+now takes both buttons off that row for good. After `Stash`, a launch recorded in several pieces
+shows `Fly` + `Seal` on its row, as every other row did, and the mission's own line keeps
+`Rewind`.
+
+SURFACE CHANGE 2026-12-24, Camera Tools Continued in a watch (owner decision, todo
+CAMERA-TOOLS-IN-WATCH, `docs/dev/design-far-watch.md` 7.10): no new text. V while the mod films posts
+the existing `Camera: Free` / `Camera: Horizon Locked` of the view it gives back. The mod's own window
+is untouched.
+
 SURFACE CHANGE 2026-12-24, the gameplay mods of a multiplayer game (owner rulings 2026-12-24, multiplayer R1-28,
 todo MP-GAMEPLAY-MODS): the race setup dialog has one more page, `New Multiplayer Game (2/3)`, between the two of
 Create, which are `(1/3)` and `(3/3)` now: a scrolling list of checkboxes, one per gameplay mod (`<title> <version> (<n>
@@ -11,6 +22,7 @@ are ticked, and in a game only for players with exactly these mods. Without a ga
 in the list's place. The second Join page names the game's mods and the ones that are here in another version, and the
 part sets' line on `(3/3)` says that the parts of the game's mods count too. Two refusals join the pages and the message of a
 refused load (3.14): mods that are missing, mods that are not in this game. No other window, dialog or message.
+
 SURFACE CHANGE 2026-12-24, the cabin view in a watch (owner request, todo IVA-VIEW-IN-WATCH,
 `docs/dev/design-far-watch.md` 7.9): wording only. The same mode label and V message as for the
 hull cameras below also name a crewed cabin's view, `[IVA, Jebediah Kerman]` and
@@ -19,7 +31,7 @@ control; the cabin's own instruments are stock's 3D props.
 
 SURFACE CHANGE 2026-12-24, Trajectories in a watch (owner request, todo TRAJECTORIES-OFF-IN-WATCH,
 `docs/dev/mod-compatibility-notes.md` "Trajectories"): only with that mod. While a watch or a rewatch
-runs, the mod's own toolbar button is in stock's greyed state and its lines, window and navball marks
+runs, the mod's own toolbar button takes no click (same icon) and its lines, window and navball marks
 are hidden. Nothing drawn by Parsek, no text.
 
 SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,
@@ -27,6 +39,10 @@ SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-
 box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in place of `[Free]` /
 `[Horizon]`, and a V press that picks one posts `Camera: NavCam (2 of 4)` where the two modes post
 theirs. No new window, dialog, overlay or control.
+
+SURFACE CHANGE 2026-12-24, a paused route's Every cell (todo ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH): on
+launch windows it reads as an active one does: `window` / `2nd window` in Basic, the greyed interval
+field with the window's name in Advanced, and the same hovers. No new control or text.
 
 SURFACE CHANGE 2026-12-24, the time between two runs (owner, design rule 4 of
 `docs/dev/route-and-loop-rules.md`, todo ROUTE-TIME-BETWEEN-RUNS): wording only, in texts that were
@@ -1055,6 +1071,10 @@ names it and in the expanded `after undock: X left` line (a ship KSP re-pidded a
 the same vessel and keeps its name). Empty state: `No missions recorded yet.`, one sentence in the
 house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every window).
 
+Only the rows in view are drawn, with an empty space of the exact height for the rest
+(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
+`BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`).
+
 The header row sits outside the scroll view and every header cell is 32 px tall
 (`ColHeaderHeight`). Each mission is a two-line BAR whose lines lay out the same columns as
 every row under them (`DrawMissionValueRow` / `DrawMissionActionLine`), so each heading
@@ -1855,7 +1875,7 @@ Route History rows (N is the run's position in dispatch order):
 | RouteDispatched | `Run N: Sent`, or `Run N: Sent once` for a run armed by Send, plus the cargo the launch took from an origin vessel: `, cost 257.8 LiquidFuel, 315.1 Oxidizer` (`RouteHistoryBuilder.SentCostSuffix`); a Space Center launch is free and shows no cost | the origin (`KSC` / `-`) |
 | RouteCargoPickedUp | `Run N: Picked up <amounts>` (`(the source was short)` when it was) | the pickup stop's place and vessel |
 | RouteCargoDelivered | `Run N: Delivered <amounts>` (`40.0 of 150.0 LiquidFuel (110.0 did not fit)` when short); the row that finishes a run | the stop's place and vessel |
-| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
+| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: ships on the way will fill the destination's room for LiquidFuel` (since 2026-12-24; Status cell `LiquidFuel on the way`), `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
 | RoutePaused | `Paused` (a player Pause), `Paused after the run` (delivered, partly delivered, or delivered on a replayed crossing), `Paused after a held run`, `Stopped: flight missing` / `flight changed` | `-` |
 | RouteResumed | `Activated` (player), `Resumed` (automatic) | `-` |
 | RouteEndpointLost | `Stopped: destination lost` / `origin lost` | `-` |
@@ -2842,7 +2862,7 @@ wave-6 lane plan, the grammar and refusals in
 | `op=state key=srcRecordings\|srcActions\|srcEvents` | the three source-OFF row-population branches, all reading `true` in every existing dump | Timeline |
 | `op=state key=archived` | the Recordings tab's Archive header filter ON (archived rows listed there; zero hosts carry one today) | Missions |
 | `op=state key=customRange` + `key=preset` | the Custom range (the window's only two sliders; between 2026-09-24 PR #1792 and the preset-row revert the key opened a Time fold), the `From:` / `To:` labels (zero hits), the four ranged presets and the active-range readout (that readout was removed 2026-09-25) | Timeline |
-| `op=state key=scrollY` | the window's first scrolled PNG. Note the dump already carried below-fold content with full rects, so this buys the PICTURE, not the data | Timeline |
+| `op=state key=scrollY` | the window's first scrolled PNG. Note the dump already carried below-fold content with full rects, so this buys the PICTURE, not the data | Timeline, Missions (Missions tab, 2026-12-26) |
 | `op=state key=expandedStats` | (REMOVED 2026-09-26 with the Recordings tab's Info toggle; the key no longer exists) | - |
 | ~~`op=state key=archivedMissions`~~ (removed 2026-09-30; the archive filter became per-mission Collapse, `op=expand key=mission:<id>`) | whole missions dropping out; the only way to exercise `DisplayBlockRendersAnything` and the corner-connector precedence table | Missions (Missions tab) |
 | `op=sort` | 20 Missions sort states, 16 Logistics, 10 Spawn Control - all zero captured, and each is materially different (the arrow moves AND the row order does, including group-vs-recording interleaving) | Missions, Logistics, Spawn Control |

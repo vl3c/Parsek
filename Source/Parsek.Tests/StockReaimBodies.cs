@@ -79,5 +79,41 @@ namespace Parsek.Tests
             PatchedConics.CalculatePatch = priorPatch;
             Planetarium.Zup = priorZup;
         }
+
+        /// <summary>What the builder reads of these bodies in the game, their orbits and turning too: a moon's launches are aimed
+        /// with them. Without (<see cref="OrbitArrivalTurnFixtureTests.RotatingStockBodies"/>) they are only turned.</summary>
+        internal IBodyInfo AsInTheGame() => new InGame(this);
+
+        private sealed class InGame : IBodyInfo, IMoonOrbitSource, IStationGeometrySource
+        {
+            private readonly StockReaimBodies stock;
+            private readonly OrbitArrivalTurnFixtureTests.RotatingStockBodies facts = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+
+            internal InGame(StockReaimBodies of) { stock = of; }
+
+            public double RotationPeriod(string b) => facts.RotationPeriod(b);
+            public double OrbitPeriod(string b) => facts.OrbitPeriod(b);
+            public string ReferenceBodyName(string b) => facts.ReferenceBodyName(b);
+            public double SoiRadius(string b) => facts.SoiRadius(b);
+            public double OrbitalVelocity(string b) => facts.OrbitalVelocity(b);
+            public double GravParameter(string b) => facts.GravParameter(b);
+            public double Radius(string b) => facts.Radius(b);
+            public bool TryGetVesselOrbit(uint pid, string recordedVesselGuid, out double periodSeconds, out string orbitBodyName)
+                => facts.TryGetVesselOrbit(pid, recordedVesselGuid, out periodSeconds, out orbitBodyName);
+
+            public StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid) => default(StationLiveOrbit);
+
+            public StationLiveOrbit ReadBodyOrbit(string name)
+                => stock.bodies.TryGetValue(name ?? "", out CelestialBody b) && !ReferenceEquals(b.orbitDriver, null)
+                    ? FlightGlobalsBodyInfo.ReadBodyOrbitCore(b) : default(StationLiveOrbit);
+
+            public TrajectoryMath.BoundaryFrame.BodyRotation? BodyRotationOf(string name)
+                => !stock.bodies.TryGetValue(name ?? "", out CelestialBody b) ? (TrajectoryMath.BoundaryFrame.BodyRotation?)null
+                    : new TrajectoryMath.BoundaryFrame.BodyRotation
+                    {
+                        BodyName = name, Radius = b.Radius, GravParameter = b.gravParameter, RotationPeriod = b.rotationPeriod,
+                        InitialRotationDeg = b.initialRotation, Rotates = true,
+                    };
+        }
     }
 }

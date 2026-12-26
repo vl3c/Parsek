@@ -180,7 +180,7 @@ VIEW_FIELDS: Tuple[str, ...] = (
 STATE_FLAG_FILTER_KINDS: Tuple[str, ...] = (
     pp.FLAG_STATE_NOT_MODELLED_PREFIX.rstrip(":"), pp.FLAG_STATE_NOT_RECORDED,
     pp.FLAG_START_POSE_NOT_FIRST_FRAME, pp.FLAG_STATE_INVISIBLE,
-    pp.FLAG_LIGHT_NOT_SHOWN_PREFIX.rstrip(":"),
+    pp.FLAG_LIGHT_NOT_SHOWN_PREFIX.rstrip(":"), pp.FLAG_NO_EXHAUST_PREFIX.rstrip(":"),
 )
 ROUTES: Tuple[str, ...] = (pp.ROUTE_EVENT, pp.ROUTE_START)
 # The FX families and states come after P6's (design E.7); ``light`` / ``lit`` are both.
@@ -404,6 +404,9 @@ _REASON_RES: Tuple[Tuple["re.Pattern[str]", Callable[["re.Match[str]"], str]], .
     (re.compile(r"^flag:%s(%s|%s)$" % (re.escape(pp.FLAG_LIGHT_NOT_SHOWN_PREFIX),
                                         pp.ROUTE_EVENT, pp.ROUTE_START)),
      lambda m: "stock shows no light here, so the %s route's no-info is not applicable" % m.group(1)),
+    (re.compile(r"^flag:%s(%s|%s)$" % (re.escape(pp.FLAG_NO_EXHAUST_PREFIX),
+                                        pp.ROUTE_EVENT, pp.ROUTE_START)),
+     lambda m: "the engine has no exhaust, so the %s route's no-info is not applicable" % m.group(1)),
     (re.compile(r"^flag:(.*)$"), lambda m: "flag %s" % m.group(1)),
     (re.compile(r"^press-proof: ?(.*)$"),
      lambda m: "press proof contradicts the setup status: %s" % m.group(1)),

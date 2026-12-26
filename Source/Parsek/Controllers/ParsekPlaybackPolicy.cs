@@ -1230,6 +1230,17 @@ namespace Parsek
             return evt != null && evt.Flags.isMidChain && evt.PastEffectiveEnd;
         }
 
+        /// <summary>
+        /// Whether a completion reaches the spawn branch. The row of a further ship of a looped
+        /// flight (<see cref="PlaybackRows"/>) never does, whatever its flags say: only the recorded
+        /// flight leaves a vessel, holds a spawn or is written to.
+        /// </summary>
+        internal static bool MayCompletionSpawn(PlaybackCompletedEvent evt)
+        {
+            return evt != null && evt.Flags.needsSpawn && evt.PastEffectiveEnd && !evt.Flags.isMidChain
+                && !((evt.Trajectory as Recording)?.ShipRowOf != null);
+        }
+
         private void HandlePlaybackCompleted(PlaybackCompletedEvent evt)
         {
             if (TryHoldCompletionForContinuationCoast(evt))
@@ -1244,13 +1255,17 @@ namespace Parsek
             // Mid-chain segments: hold ghost at final position
             if (evt.Flags.isMidChain && !evt.PastEffectiveEnd)
             {
+                // A stretch nobody recorded comes before the next piece: the ship is on its orbit
+                // until then, and so is its ghost and the watch on it.
+                if (TryStartChainPauseCoast(evt, isWatched, out double nextPieceUT))
+                    return;
                 // Auto-follow watch mode to next chain segment
                 if (isWatched)
                 {
-                    var committed = RecordingStore.CommittedRecordings;
+                    var committed = PlaybackRows.All;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
-                        int nextTarget = host.FindNextWatchTargetFromPolicy(evt.Index, committed[evt.Index]);
+                        int nextTarget = FindNextWatchTargetOnCompletion(evt.Index, committed[evt.Index]);
                         if (nextTarget >= 0)
                         {
                             if (host.TransferWatchToNextSegmentFromPolicy(nextTarget))
@@ -1273,8 +1288,11 @@ namespace Parsek
                             // so UpdateWatchCamera retries FindNextWatchTarget every frame.
                             // Without this, the camera stays stuck on the stale ghost position
                             // indefinitely (no retry mechanism, no hold timer).
-                            float holdSeconds = DeferredWatchTransferHoldSeconds;
-                            host.StartWatchHoldFromPolicy(CurrentHoldRealTime() + holdSeconds);
+                            GhostPlaybackLogic.ComputePendingWatchHoldWindow(DeferredWatchTransferHoldSeconds,
+                                CurrentHoldRealTime(), evt.CurrentUT, nextPieceUT, EndHoldWarpRate(),
+                                out float holdUntilRealTime, out float holdMaxRealTime);
+                            StartEndWatchHold(holdUntilRealTime, nextPieceUT, holdMaxRealTime);
+                            float holdSeconds = holdUntilRealTime - CurrentHoldRealTime();
                             ParsekLog.Info("Policy",
                                 $"Mid-chain watch hold started for #{evt.Index}: " +
                                 $"next chain ghost not spawned yet, retrying for {holdSeconds:F0}s");
@@ -1297,7 +1315,7 @@ namespace Parsek
 
             // Spawn vessel if needed
             bool spawned = false;
-            if (evt.Flags.needsSpawn && evt.PastEffectiveEnd && !evt.Flags.isMidChain)
+            if (MayCompletionSpawn(evt))
             {
                 bool isWarp = IsWarpActiveOverrideForTesting != null
                     ? IsWarpActiveOverrideForTesting()
@@ -1452,7 +1470,7 @@ namespace Parsek
                 if (isWatched && !spawned && !evt.Flags.needsSpawn)
                 {
                     // Try to find a continuation (tree branch or chain) to auto-follow
-                    var committed = RecordingStore.CommittedRecordings;
+                    var committed = PlaybackRows.All;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
                         int nextTarget = FindNextWatchTargetOnCompletion(evt.Index, committed[evt.Index]);
@@ -2047,9 +2065,7 @@ namespace Parsek
                 return HeldGhostAction.Hold;
 
             // A spawn waiting for its armed Ready placement holds without consuming a retry,
-            // so the first retry after the placement fires in that frame. A throttled retry
-            // would spawn up to a second later, and a trajectory-tail end orbit is rebuilt
-            // with the body's live rotation at spawn time, off the placed group's spot.
+            // so the first retry after the placement fires in that frame, not up to a second later.
             if (spawnDeferredForPlacement)
                 return HeldGhostAction.Hold;
 
@@ -2833,7 +2849,7 @@ namespace Parsek
         /// <summary>
         /// Live-state adapter for the pure chain-next resolver in
         /// <see cref="GhostPlaybackLogic.ResolveChainNextSlotIndex"/>. Reads
-        /// the current <see cref="RecordingStore.CommittedRecordings"/> and
+        /// the current <see cref="PlaybackRows.All"/> and
         /// <see cref="ParsekScenario.RecordingSupersedes"/> and delegates the
         /// lookup. Behaviour is fully covered by
         /// <c>ResolveChainNextSlotIndexTests</c> against the pure helper.
@@ -2842,7 +2858,7 @@ namespace Parsek
         {
             return GhostPlaybackLogic.ResolveChainNextSlotIndex(
                 slotIndex,
-                RecordingStore.CommittedRecordings,
+                PlaybackRows.All,
                 ParsekScenario.Instance?.RecordingSupersedes);
         }
     }

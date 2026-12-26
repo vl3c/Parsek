@@ -968,6 +968,7 @@ namespace Parsek
                 return ContinuationTakeover.NoTakeover;
             double until = double.PositiveInfinity;
             int untilCarrier = -1;
+            double untilEnd = double.NaN;
             int claims = claimUTs != null ? claimUTs.Count : 0;
             for (int i = 0; i < claims; i++)
             {
@@ -988,9 +989,13 @@ namespace Parsek
                         TakeoverUT = start,
                         CarrierIndex = i,
                     };
-                if (start < until)
+                // Two that start together: the one that flies on. A recording of a single sample
+                // draws nothing, so a watch that waits for it waits in vain.
+                bool together = untilCarrier >= 0 && Math.Abs(start - until) <= tol;
+                if (together ? end > untilEnd : start < until)
                 {
                     until = start;
+                    untilEnd = end;
                     untilCarrier = i;
                 }
             }

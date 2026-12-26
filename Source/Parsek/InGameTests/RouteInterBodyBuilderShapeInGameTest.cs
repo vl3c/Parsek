@@ -239,7 +239,7 @@ namespace Parsek.InGameTests
                 // the task's constraint): this pins the unit deterministically across
                 // ticks (the geometry does not drift with the live clock) while keeping
                 // the unit shape byte-identical to the live build above. The window
-                // arithmetic uses the unit's OWN synodic cadence / phase anchor.
+                // arithmetic reads the unit's OWN clock.
                 GhostPlaybackLogic.LoopUnit firingUnit = unit;
                 RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => firingUnit;
 
@@ -264,37 +264,18 @@ namespace Parsek.InGameTests
                     };
 
                 var env = new EligibleEnv();
-                double phaseAnchor = unit.PhaseAnchorUT;
-                // The dock-phase offset inside the span (loopUT >= RecordedDockUT fires).
-                double dockOffset = DockUT - unit.SpanStartUT;
-
-                // Live UT that lands at window w's dock phase: phaseAnchor + w*cadence +
-                // dockOffset. Cadence == synodic for a normal inter-body mission (span <
-                // synodic), which the unit's own CadenceSeconds carries.
-                double cadence = unit.CadenceSeconds;
-
-                // Within-cycle-phase-identity precondition for the direct dock-phase
-                // arithmetic below: a re-aim unit's within-cycle phase mapping is
-                // NON-identity when it carries loiter cuts or an arrival hold (the span
-                // clock remaps loopUT then), which would move the dock instant off
-                // spanStart + dockOffset. The synthetic single-pass chain (a short
-                // parking orbit, one heliocentric pass, a short arrival leg) engages
-                // neither, so the mapping is identity and phaseAnchor + w*cadence +
-                // dockOffset lands exactly on window w's recorded dock. If a future
-                // builder change makes the fixture compress a loiter or hold at arrival,
-                // skip the firing-gate arithmetic (the shape gate (a)/(b) above is the
-                // primary coverage and already passed) rather than drive wrong UTs.
-                bool hasLoiterCuts = unit.LoiterCuts != null && unit.LoiterCuts.Count > 0;
-                bool hasArrivalHold = unit.ArrivalHoldSeconds > 0.0
-                    && !double.IsInfinity(unit.ArrivalHoldSeconds);
-                if (hasLoiterCuts || hasArrivalHold)
-                    InGameAssert.Skip(
-                        "the resolved re-aim unit carries loiter cuts (" +
-                        (unit.LoiterCuts?.Count ?? 0).ToString(IC) + ") or an arrival hold (" +
-                        unit.ArrivalHoldSeconds.ToString("R", IC) + "s), so the within-cycle phase is " +
-                        "non-identity and the direct dock-phase arithmetic would target the wrong UT; " +
-                        "the ReaimWindows shape + residual-N gate (a)/(b) already passed - re-pin the " +
-                        "synthetic chain to a single non-compressible pass to re-enable the firing-gate drive");
+                // The live UT each window docks at. A window leaves off its even step and flies a
+                // little longer or shorter (WindowPaths), and a wait or a cut moves the dock too, so
+                // the instant is read back from the unit's own clock.
+                double DockLiveUT(long window)
+                {
+                    double from = unit.LaunchUTForCycle(window) + 1.0;
+                    InGameAssert.IsTrue(
+                        GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, from, DockUT, out double live) && live > from,
+                        $"window {window.ToString(IC)} must reach the recorded dock UT on the unit's clock");
+                    return live;
+                }
+                double dock0 = DockLiveUT(0), dock1 = DockLiveUT(1), dock2 = DockLiveUT(2);
 
                 int deliveredCountBaseline = CountActions(RouteEventType.RouteCargoDelivered);
                 int dispatchedCountBaseline = CountActions(RouteEventType.RouteDispatched);
@@ -302,11 +283,11 @@ namespace Parsek.InGameTests
                 // Window 0: the FIRST owed crossing adopts the modulo anchor and DELIVERS
                 // (D3 anchor adoption). Tick just before the dock (nothing), then at the
                 // dock (fire).
-                RouteOrchestrator.Tick(phaseAnchor + 0 * cadence + 0.25 * dockOffset, env);
+                RouteOrchestrator.Tick(unit.LaunchUTForCycle(0) + 0.25 * (dock0 - unit.LaunchUTForCycle(0)), env);
                 InGameAssert.AreEqual(deliveredCountBaseline, CountActions(RouteEventType.RouteCargoDelivered),
                     "pre-dock tick of window 0 must not deliver");
 
-                RouteOrchestrator.Tick(phaseAnchor + 0 * cadence + dockOffset, env);
+                RouteOrchestrator.Tick(dock0, env);
                 int afterW0 = CountActions(RouteEventType.RouteCargoDelivered);
                 InGameAssert.AreEqual(deliveredCountBaseline + 1, afterW0,
                     "window 0 dock phase must FIRE one delivery (D3 anchor adoption on the first owed crossing)");
@@ -327,7 +308,7 @@ namespace Parsek.InGameTests
                 // Window 1: NON-deliverable under anchor 0 / N=2 (odd window). It must be
                 // a pure modulo skip - marker advances, NOTHING else (no ledger row, no
                 // dispatch, no completed/skipped-cycle bump, no escrow) - D4 skip purity.
-                RouteOrchestrator.Tick(phaseAnchor + 1 * cadence + dockOffset, env);
+                RouteOrchestrator.Tick(dock1, env);
 
                 InGameAssert.AreEqual(afterW0, CountActions(RouteEventType.RouteCargoDelivered),
                     "window 1 (non-deliverable at N=2) must NOT deliver (the modulo skip)");
@@ -345,7 +326,7 @@ namespace Parsek.InGameTests
                     "window 1 skip must advance the observed-cycle marker to 1");
 
                 // Window 2: deliverable again (even window under anchor 0 / N=2). Fires.
-                RouteOrchestrator.Tick(phaseAnchor + 2 * cadence + dockOffset, env);
+                RouteOrchestrator.Tick(dock2, env);
                 int afterW2 = CountActions(RouteEventType.RouteCargoDelivered);
                 InGameAssert.AreEqual(afterW0 + 1, afterW2,
                     "window 2 (deliverable at N=2) must FIRE one delivery (the modulo alternation)");

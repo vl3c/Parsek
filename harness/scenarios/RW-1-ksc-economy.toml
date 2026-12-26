@@ -118,7 +118,7 @@ id = "RW-1-ksc-economy"
 #     resource / id before anything else.
 #   - recordings 36: H split on the pad (L8's pad flight measured 1).
 #
-# STATUS: SPEC CHANGED 2026-12-06, RE-FLIGHT OWED (owner ruling 2026-12-06, todo
+# STATUS: SPEC CHANGED 2026-12-06, RE-FLOWN GREEN `2026-12-26_0614` (owner ruling 2026-12-06, todo
 # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED): the two post-rewind Runway upgrade clicks, their
 # dismisses and their refusal tokens are removed (an ordinary committed upgrade no longer
 # holds the Upgrade); the dismiss count is now exactly 1. The accept refusal, the crossing

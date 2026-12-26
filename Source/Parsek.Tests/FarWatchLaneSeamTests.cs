@@ -167,7 +167,7 @@ namespace Parsek.Tests
                 TestCommandFarWatch.TryParseArgs("cleanship", null, null, null, null, null, "5", out TestCommandFarWatch.Args _));
         }
 
-        // FW-40: vkey runs the V key's body on the watched ghost and reads no other key.
+        // vkey runs the V key's body on the watched ghost and reads no other key.
         [Fact]
         public void Parse_VKey_ReadsNoOtherKey()
         {

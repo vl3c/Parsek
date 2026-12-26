@@ -60,7 +60,7 @@ namespace Parsek.Reaim
                         $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
                         $"reason={settled.Decline} ({settled.Detail ?? "<none>"}) - " +
                         (moon.Ground != null ? $"leaves {moon.StartsAt} on its best day, with a jump at the edge"
-                            : $"leaves {moon.StartsAt} on a whole orbit of it this window"));
+                            : $"leaves {moon.StartsAt} on a whole orbit " + (moon.LaunchMoon != null ? "of it " : "") + "this window"));
                     return null;
                 }
             }
@@ -69,7 +69,7 @@ namespace Parsek.Reaim
             // settled launch time has brought to nothing. From the ground of a turning moon the launch days
             // come in steps, so what is left stays, as a bend at the exit.
             // Ships aimed on the way leave the whole turn to the solve.
-            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null ? moon.ExitIsFixed : plan.MoonTurnFixed);
+            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null ? moon.ExitIsFixed(moon.Turns.For(windowIndex)) : plan.MoonTurnFixed);
             LaunchTurnAxis axis = plan.MoonTurnEligible ? plan.MoonTurnAxis : null;
             double withTheMoon = moon?.Turns != null ? moon.Turns.For(windowIndex).TurnDegrees : plan.MoonStandsDegrees;
             if (axis != null || exitFixed)
@@ -78,6 +78,15 @@ namespace Parsek.Reaim
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                 usedCandidateIndex, centreTiltRepinned, oneArcDecline == null, exitFixed, arriveFixedPsiDeg,
                 out DepartureTurnSolution turn, out string detail);
+            if (OrbitArrivalTurn.IsTheLeastSteep(oneArcDecline, turn.Solve.PlaneReason)
+                && TrySolveDepartureTurn(windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
+                    usedCandidateIndex, centreTiltRepinned, true, exitFixed, arriveFixedPsiDeg,
+                    out DepartureTurnSolution steep, out string steepDetail) == null)
+            {
+                turn = steep;
+                detail = steepDetail;
+                decline = null;
+            }
             shell.DepartureDecline = decline;
             if (decline != null)
             {
@@ -93,7 +102,9 @@ namespace Parsek.Reaim
             }
             transferOrbit = turn.Transfer;
             departureTurnDeg = exitFixed ? withTheMoon : axis == null ? turn.DepartPsiDeg
-                : moon?.Turns != null ? withTheMoon : withTheMoon + turn.DepartPsiDeg;
+                : moon?.Turns != null ? withTheMoon
+                // About an axis that points down, what is left to turn about the pole goes the other way.
+                : withTheMoon + (axis.Normal.z < 0.0 ? -turn.DepartPsiDeg : turn.DepartPsiDeg);
             bool arrivalTurned = turn.Solve.ArrivalTurned;
             arriveDecline = arrivalTurned ? null : oneArcDecline;
             arrivalTurnDeg = turn.ArrivePsiDeg;
@@ -119,7 +130,7 @@ namespace Parsek.Reaim
                 (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
             if (plan.MoonTurnEligible)
                 return FormatMoonTurnEngaged(memberId, windowIndex, departureTurnDeg, turn.ResidualDeg,
-                    moon?.LaunchMoon, moon?.OffBestSeconds(windowIndex) ?? 0.0, moon?.Ground?.Planet);
+                    moon?.StartsAt, moon?.OffBestSeconds(windowIndex) ?? 0.0, moon?.Ground?.Planet, moon != null && moon.LeavesAStationAtThePlanet);
             return FormatDepartureTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
                 DepartureTurnAdvanceSeconds(
                     plan, schedule, windowIndex, turn.DepartPsiDeg, launchBody.rotationPeriod));
@@ -157,7 +168,8 @@ namespace Parsek.Reaim
             }
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 exitPos, exitVel, exitFixed, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
-                arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg);
+                arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg,
+                ArrivalAxisInSpace(plan, targetBody), LatestFoldSeconds(plan), plan.MayLeaveTheSun);
         }
 
         // A recorded leg's body-relative state at one instant, in the synthesizer's .xzy frame.
@@ -207,7 +219,8 @@ namespace Parsek.Reaim
             bool prograde, Vector3d exitPos, Vector3d exitVel, bool exitFixed,
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
             bool arrivalMayTurn, TransferFoldPolicy fold,
-            out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null)
+            out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null,
+            Vector3d arrivalAxis = default(Vector3d), double? latestFoldSeconds = null, bool mayLeave = false)
         {
             var ic = CultureInfo.InvariantCulture;
             solution = default(DepartureTurnSolution);
@@ -240,6 +253,7 @@ namespace Parsek.Reaim
                     TurnArrival = turnArrival,
                     EntryPos = entryPos,
                     EntryVel = entryVel,
+                    ArrivalAxis = arrivalAxis,
                     CentreTiltRepinned = centreTiltRepinned && !turnArrival,
                     LaunchPositionAtUT = t => launchOrbit.getRelativePositionAtUT(t).xzy,
                     TargetPositionAtUT = t => targetOrbit.getRelativePositionAtUT(t).xzy,
@@ -247,6 +261,8 @@ namespace Parsek.Reaim
                     ArrivalMayTurn = arrivalMayTurn,
                     ArriveFixedPsiDeg = arriveFixedPsiDeg,
                     Fold = fold,
+                    LatestFoldSeconds = latestFoldSeconds,
+                    MayLeave = mayLeave,
                 };
                 OrbitDepartureTurn.Result r = OrbitDepartureTurn.SolveJoint(inputs);
                 Orbit orbit = null, second = null;
@@ -262,6 +278,7 @@ namespace Parsek.Reaim
                         r.PlaneReason = refusal;
                     }
                 }
+                solution.Solve = r;
                 if (!r.Turned)
                 {
                     detail = r.Detail;
@@ -282,7 +299,6 @@ namespace Parsek.Reaim
                     return OrbitDepartureTurn.ReasonEndpoint;
                 solution.Transfer = orbit;
                 solution.Second = second;
-                solution.Solve = r;
                 solution.DepartPsiDeg = r.DepartPsiDeg;
                 solution.ArrivePsiDeg = r.ArrivalTurned ? r.ArrivePsiDeg : 0.0;
                 solution.ResidualDeg = r.ResidualDeg;
@@ -319,7 +335,8 @@ namespace Parsek.Reaim
             double raw = double.IsNaN(plan.DepartureTurnLaunchOffsetSeconds)
                 ? 0.0
                 : OrbitDepartureTurn.UnturnedLaunchAdvanceSeconds(
-                    plan.DepartureTurnLaunchOffsetSeconds, 0.0, window, schedule.CadenceSeconds, launchDaySeconds);
+                    plan.DepartureTurnLaunchOffsetSeconds + (schedule.Paths?.DepartureOffsetSeconds(window) ?? 0.0),
+                    0.0, window, schedule.CadenceSeconds, launchDaySeconds);
             return plan.DepartureTurnInPlace ? raw
                 : OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(raw, departPsiDeg, launchDaySeconds);
         }

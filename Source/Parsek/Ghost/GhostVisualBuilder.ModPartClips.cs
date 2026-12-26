@@ -26,6 +26,8 @@ namespace Parsek
         private sealed class ModClipSamples
         {
             public float seconds;
+            /// <summary>The clip starts over at its end (a turning ring) instead of standing there.</summary>
+            public bool loops;
             public List<ModClipTrack> transforms = new List<ModClipTrack>();
             public List<ModClipTrack> colors = new List<ModClipTrack>();
         }
@@ -58,6 +60,13 @@ namespace Parsek
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return;
             BindModPartStowedObjects(partNode, modelRoot, modelNode, cloneMap, persistentId, partName, deployable, row);
+            int holder = ModPartModulePoll.ClipHolder(
+                ModPartModulePoll.ModuleNames(prefab), FlightRecorder.StockPosesDeploy(prefab));
+            if (holder >= 0 && row.clips == null)
+            {
+                module = prefab.Modules[holder];
+                ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out row);
+            }
             if (!row.startMarked && row.clips == null) return;
 
             var materials = new HashSet<Material>(
@@ -95,7 +104,7 @@ namespace Parsek
                 info.onlyWhileDeployed = clip.onlyWhileDeployed;
                 info.limit = ModPartModulePoll.ResolveClipLimit(module, clip);
                 info.seconds = ResolveModPartClipSeconds(samples.seconds, clip.speedField, clip.speed, module);
-                info.returnSeconds = clip.returnSpeed > 0f ? samples.seconds / clip.returnSpeed : info.seconds;
+                info.returnSeconds = GhostPlaybackLogic.ModClipReturnSeconds(clip, samples.seconds, info.seconds);
                 info.deployDelay = clip.startsWithDeploy || deployable == null ? 0.0 : deployable.clipLengthSeconds;
                 info.writtenPosition = clip.kind == ModClipKind.Held ? double.NaN : 0.0;
                 clips.Add(info);
@@ -106,10 +115,62 @@ namespace Parsek
                         partName, persistentId, row.moduleName, c, clip.kind, clipName, info.seconds,
                         info.returnSeconds, info.deployDelay, info.transforms.Count, info.colors.Count), 60.0);
             }
+            AddLoopingDeployClip(
+                prefab, module, row, modelRoot, modelNode, cloneMap, materials, deployable, persistentId, partName, clips);
             if (clips.Count == 0) return;
             if (synth == null) synth = new SynthesizedMotionGhostInfos();
             synth.modClips = clips;
         }
+
+        /// <summary>
+        /// A start-marked deploy clip that loops (SXT Continued's rotating ring, an FSanimateGeneric):
+        /// both its ends are one pose, so the deploy moves nothing and the clip runs while deployed.
+        /// The module's ramp up is not shown, and where the module turns the clip back slowly while
+        /// not deployed the ghost finishes the turn and stands.
+        /// </summary>
+        private static void AddLoopingDeployClip(
+            Part prefab, PartModule module, ModPartModuleRow row, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, HashSet<Material> materials, DeployableGhostInfo deployable,
+            uint persistentId, string partName, List<ModClipGhostInfo> clips)
+        {
+            if (!row.startMarked || !row.ownClip || deployable == null || deployable.clips != null
+                || !EveryMoveReturns(deployable.transforms)) return;
+            string clipName = ResolveModPartClipName(row, module);
+            ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), clipName);
+            if (samples == null || !samples.loops) return;
+            ModClipGhostInfo info = BindModClip(samples, modelRoot, modelNode, cloneMap, materials);
+            if (info == null) return;
+            // The deploy would play one turn and stop on it; the loop owns the transforms now.
+            deployable.transforms?.Clear();
+            info.partPersistentId = persistentId;
+            info.slot = NoModClipSlot;
+            info.kind = ModClipKind.DeployLoop;
+            info.seconds = info.returnSeconds = ResolveModPartClipSeconds(samples.seconds, row.speedField, 1f, module);
+            clips.Add(info);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"mod-clip-loop-{partName}",
+                string.Format(CultureInfo.InvariantCulture,
+                    "    Mod clip '{0}' pid={1}: module={2} looping deploy clip='{3}' seconds={4:F2} transforms={5}",
+                    partName, persistentId, row.moduleName, clipName, info.seconds, info.transforms.Count), 60.0);
+        }
+
+        /// <summary>Pure: whether a deploy leaves every transform where it was (true with none).</summary>
+        internal static bool EveryMoveReturns(List<DeployableTransformState> transforms)
+        {
+            for (int i = 0; transforms != null && i < transforms.Count; i++)
+            {
+                DeployableTransformState m = transforms[i];
+                if ((m.deployedPos - m.stowedPos).sqrMagnitude > PoseDeltaPositionSqrThreshold
+                    || GhostPlaybackLogic.QuaternionAngleDeg(m.deployedRot, m.stowedRot) > LoopEndsRotationDeg
+                    || (m.deployedScale - m.stowedScale).sqrMagnitude > PoseDeltaScaleSqrThreshold) return false;
+            }
+            return true;
+        }
+
+        /// <summary>How far apart the two ends of a loop's turn may be authored.</summary>
+        private const float LoopEndsRotationDeg = 0.5f;
+
+        /// <summary>A clip no recorded slot plays: it follows the deploy events.</summary>
+        private const int NoModClipSlot = -1;
 
         /// <summary>
         /// Pure over the snapshot: whether a part with <see cref="ModPartModuleRow.hiddenObjects"/>
@@ -273,6 +334,7 @@ namespace Parsek
             {
                 var animations = new List<Animation>();
                 var states = new List<AnimationState>();
+                bool loops = false;
                 foreach (Animation animation in copy.GetComponentsInChildren<Animation>(true))
                 {
                     AnimationState state = animation[clipName];
@@ -281,6 +343,8 @@ namespace Parsek
                     state.enabled = true;
                     state.speed = 0f;
                     state.weight = 1f;
+                    loops |= state.wrapMode == WrapMode.Loop
+                        || (state.wrapMode == WrapMode.Default && animation.wrapMode == WrapMode.Loop);
                     // A looping clip reads its end as its start.
                     state.wrapMode = WrapMode.ClampForever;
                     animations.Add(animation);
@@ -292,7 +356,7 @@ namespace Parsek
                     return null;
                 }
 
-                var result = new ModClipSamples { seconds = Math.Max(states[0].length, 0.1f) };
+                var result = new ModClipSamples { seconds = Math.Max(states[0].length, 0.1f), loops = loops };
                 int count = ResolveModClipSampleCount(result.seconds);
                 Transform[] transforms = copy.GetComponentsInChildren<Transform>(true);
                 Renderer[] renderers = copy.GetComponentsInChildren<Renderer>(true);

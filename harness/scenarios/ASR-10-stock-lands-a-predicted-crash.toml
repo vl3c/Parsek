@@ -2,7 +2,7 @@ schema = 1
 id = "ASR-10-stock-lands-a-predicted-crash"
 # =====================================================================================
 # ASR-10: A STAGE COMMITTED AS A PREDICTED CRASH, WHICH STOCK THEN BRINGS DOWN IN ONE
-# PIECE, ENDS LANDED. AUTHORED 2026-12-24, NEVER FLOWN.
+# PIECE, ENDS LANDED. AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (`2026-12-25_1547`, PASS, 270 s wall).
 # =====================================================================================
 #
 # WHAT IT PROVES (owner rulings P-STOCK / Q1b; todo ABANDONED-STAGE-LANES-OWED). A chute
@@ -23,8 +23,9 @@ id = "ASR-10-stock-lands-a-predicted-crash"
 #   ~32  DiscardTree (see below), both chute presses.
 #   ~43  the predicted crash. The reconciler acts from 10 s after it, and waits while the
 #        booster is still in the air in physics (`stockStillSimulating`).
-#   200-240  touchdown under six Mk2-R (about 1000 m of full canopy at 5 to 6 m/s).
-#   290  the end of the wait: at 2x that leaves the reconciler 25 s or more of real time
+#   ~375  touchdown under six Mk2-R: about 1000 m of full canopy at 3 m/s (run
+#        2026-12-25_1516 was still 250 m up at UT 290).
+#   430  the end of the wait: at 2x that leaves the reconciler 25 s or more of real time
 #        after the touchdown, and it needs at most 12.5 (a 10 s recheck, a 2.5 s confirm).
 #
 # WHY DiscardTree AFTER CommitTree. The commit resumes a recorder on the pod as a copy of the
@@ -36,13 +37,13 @@ id = "ASR-10-stock-lands-a-predicted-crash"
 #
 # FAST-LANE CHECKLIST. 1 No committed host leaves an unchuted stage in the air near the
 # ground. 2 Explicit-UT waits. 3 No dwell beyond the landing. 6 A press refusal is the step's
-# own reply. 7 count {2,3}, ASR-8's. 8 operator until its first flight (est. 3 to 4 min wall).
+# own reply. 7 count {2,3}, ASR-8's. 8 operator by the calibration discipline.
 # =====================================================================================
 tier = "operator"
 description = "Owner rulings P-STOCK / Q1b: on gs1-low-chute-drop the probe-cored booster is decoupled 1.4 km up and committed in flight with its chutes stowed, so it is committed as a predicted crash. Its chutes are opened after the commit, stock lands it in physics range, and the crash reconciler drops the prediction: the committed ending becomes Landed."
 instanceProfile = "stock-minimal"
 tags = ["ASR", "ASR-10", "Q1b", "predicted-tail", "parachute", "reconciler", "staging",
-        "controlled-child", "commit-in-flight", "kerbin", "sandbox", "pending-flight"]
+        "controlled-child", "commit-in-flight", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-low-chute-drop"
@@ -66,7 +67,7 @@ steps = [
   { cmd = "MissionMark",    args = { label = "asr10-chutes-pressed" },               expect = "OK" },
   # 1x while the canopies open, then ASR-7's 2x physics ladder down to the ground.
   { cmd = "WarpToUT",       args = { ut = "45", maxRate = "1" },                     expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",       args = { ut = "290", maxRate = "2", ladder = "phys" },   expect = "OK", budget = 400 },
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "2", ladder = "phys" },   expect = "OK", budget = 400 },
   { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK" },
   { cmd = "FlushAndQuit",                                                            expect = "OK" },
 ]

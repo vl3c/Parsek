@@ -151,8 +151,8 @@ namespace Parsek
             foreach (PublicTreeNotReady held in state.NotReadyTrees)
                 there.Add(held.TreeId);
             if (latest != null)
-                latest.Trees.ForEach(t => inputs.Memory.Left.Add(t.Id));
-            inputs.Memory.Left.ExceptWith(there);
+                latest.Trees.ForEach(t => inputs.Memory.TakenBack.Add(t.Id));
+            inputs.Memory.TakenBack.ExceptWith(there);
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                 "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9} mods={10} leftovers={11} flags={12}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
@@ -169,12 +169,12 @@ namespace Parsek
         /// </summary>
         private static void TellWhatLeft(SyncInputs inputs, SyncResult result)
         {
-            int left = inputs.Memory.Left.Count;
+            int left = inputs.Memory.TakenBack.Count;
             if (left == 0 || inputs.InFlight)
                 return;
             result.Messages.Add(left == 1 ? "1 shared flight left the game"
                 : left.ToString(CultureInfo.InvariantCulture) + " shared flights left the game");
-            inputs.Memory.Left.Clear();
+            inputs.Memory.TakenBack.Clear();
         }
 
         /// <summary>

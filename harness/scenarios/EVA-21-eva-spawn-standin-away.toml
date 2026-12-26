@@ -10,7 +10,7 @@ id = "EVA-21-eva-spawn-standin-away"
 #   only when a kerbal leaves a ship already being recorded; here the recording starts on Jeb
 #   outside and has none. The second fix read the snapshot (every part is a kerbalEVA).
 # The two UTs of ACT 2 and ACT 3 fit on both flights.
-# RE-PINNED 2026-12-22, RE-FLIGHT OWED (todo REWIND-CREW-XP-LOST-TO-STAND-IN): the Space Center
+# RE-PINNED 2026-12-22, RE-FLOWN GREEN `2026-12-26_0626` (todo REWIND-CREW-XP-LOST-TO-STAND-IN): the Space Center
 # no longer looks at stand-ins at all, the crew who flew the recording take their own seats, so
 # the line the third flight read (`... is Assigned - 'Jebediah Kerman' keeps his own seat in
 # PART[0]`) is gone and `Crew seats for #i ...` is read in its place.

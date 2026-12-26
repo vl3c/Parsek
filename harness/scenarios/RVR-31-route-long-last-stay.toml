@@ -2,7 +2,8 @@ schema = 1
 id = "RVR-31-route-long-last-stay"
 tier = "operator"
 # RVR-31: A SUPPLY ROUTE WHOSE SHIP STAYED DOCKED AT ITS LAST STOP LONGER THAN THE DRIVE TO IT
-# STILL REACHES THAT STOP (todo ROUTE-LONG-LAST-STAY-CUTS-HOP). NEVER FLOWN.
+# STILL REACHES THAT STOP (todo ROUTE-LONG-LAST-STAY-CUTS-HOP).
+# LIVE-PROVEN 2026-12-25 (`2026-12-25_2013`, PASS, 60 s wall).
 #
 # THE BUG. The loop of a route is cut at the undock that ends the last stay. That undock was
 # picked as the one nearest the last dock on either side, so with a last stay longer than the hop
@@ -37,7 +38,7 @@ tier = "operator"
 description = "RVR-31: on rover-relay-c-recorded with its docked stay at rover A made 20 s longer than recorded (81.14 s after a 61.64 s drive), create the two-stop relay route and send it once. The loop ends at the dock at A, and in one run the fuel is picked up at rover B (200 to 45.6) and delivered to rover A (200 to 400)."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-pickup", "route-delivery",
-        "recorded-fixture", "injected-recordings", "pending-flight", "RVR-31"]
+        "recorded-fixture", "injected-recordings", "flown", "RVR-31"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"

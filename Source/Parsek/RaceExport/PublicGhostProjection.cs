@@ -92,6 +92,13 @@ namespace Parsek
                 // model and its extra meshes (GhostAttachedMeshes), the side a gear is mounted on.
                 "selectedObject", "selectedTexture", "isSideA", "selectedIndex", "toggleSoot", "numSegments",
                 "bladeNumber", "bladeLengthSlider", "engineLengthSlider", "invertMotion", "numModel", "transformsVisible",
+                "CurrentSelection", "IsActive", "greeblesActive",
+                // A B9 clip, a wind turbine's head, a fusion engine's glow, indicator lamps.
+                "animationState", "savedRotation", "currentModeIndex", "CurrentCharge", "status", "color", "slot",
+                "blinkEnabled", "onMillis", "offMillis",
+                // KSPWheel (KspWheelSpec): which way a gear faces and how it was set up.
+                "springRating", "invertTrackTexture", "steeringLocked", "steeringLimit", "isFlipped",
+                "strutRotation", "wheelRotation", "strutExtension", "ControlValue",
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
             .With("XSECTION", new PublicKeys("h", "r"))

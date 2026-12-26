@@ -28,6 +28,9 @@ namespace Parsek.Tests
         {
             { "Parsek.GhostAeroFxRenderer::AcquireDepthMap new RenderTexture x1", "the sheath's pooled depth maps, one set per session" },
             { "Parsek.GhostAeroFxRenderer::BuildGlowTexture new Texture2D x1", "the sheath's one glow sprite" },
+            { "Parsek.GhostAeroFxRenderer::CreateFireflyParticles new Material x1", "destroyed by DestroyFireflyGhost, after the ghost's last smoke" },
+            { "Parsek.GhostAeroFxRenderer::DrawFirefly new Material x1", "destroyed by DestroyFireflyGhost" },
+            { "Parsek.GhostAeroFxRenderer::DrawFirefly new RenderTexture x1", "destroyed by DestroyFireflyGhost" },
             { "Parsek.GhostAeroFxRenderer::EnsureGlowAssets new Material x1", "the sheath's one glow material" },
             { "Parsek.GhostAeroFxRenderer::EnsureGlowAssets new Mesh x1", "the sheath's one glow quad" },
             { "Parsek.GhostAeroFxRenderer::ReadBack new Texture2D x1", "a diagnostic read-back, destroyed by the same method" },

@@ -207,6 +207,7 @@ namespace Parsek
             var wheelDamageStates = new Dictionary<ulong, TransientPartState>();
             var modSpinStates = new Dictionary<ulong, TransientPartState>();
             var modClipStates = new Dictionary<ulong, TransientPartState>();
+            var modPoseStates = new Dictionary<ulong, TransientPartState>();
             var evaJetpackStates = new Dictionary<ulong, TransientPartState>();
             var evaRagdollStates = new Dictionary<ulong, TransientPartState>();
 
@@ -384,6 +385,9 @@ namespace Parsek
                             value: ModClipEvents.IsHeldLevel(evt.value) ? evt.value : 1f,
                             seedEventType: PartEventType.ModuleClipPlayed);
                         break;
+                    case PartEventType.ModulePoseSet:
+                        modPoseStates[key] = BuildTransientState(evt, active: evt.value != 0f, value: evt.value);
+                        break;
                     case PartEventType.RoboticMotionStarted:
                     case PartEventType.RoboticPositionSample:
                     case PartEventType.RoboticMotionStopped:
@@ -506,6 +510,8 @@ namespace Parsek
                 modSpinStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
                 modClipStates, seeds, splitUT, ref visualStateOffSeeds);
+            visualStateSeeds += AppendReversibleStateSeeds(
+                modPoseStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
                 evaJetpackStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
@@ -687,6 +693,7 @@ namespace Parsek
                 case PartEventType.ModuleSpinStarted:
                 case PartEventType.ModuleSpinStopped:
                 case PartEventType.ModuleClipPlayed:
+                case PartEventType.ModulePoseSet:
                 // S4: the jetpack POSE and the ragdoll FLAG are both reversible two-state signals,
                 // so both directions seed. The THRUST pair is deliberately absent - it follows the
                 // RCS rule (active-direction only, and even that is momentary), so it is not a
@@ -774,6 +781,8 @@ namespace Parsek
                     return 15;
                 case PartEventType.ModuleClipPlayed:
                     return 16;
+                case PartEventType.ModulePoseSet:
+                    return 17;
                 default:
                     return 0;
             }
@@ -811,6 +820,7 @@ namespace Parsek
                 || IsRoboticVisualStateEvent(evt.eventType)
                 // One part can hold several clips, each event naming its slot in moduleIndex.
                 || evt.eventType == PartEventType.ModuleClipPlayed
+                || evt.eventType == PartEventType.ModulePoseSet
                 || TransientVisualStateFamily(evt.eventType) == 3
                 || GhostPlaybackLogic.IsParachutePartEvent(evt.eventType))
                 return FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);

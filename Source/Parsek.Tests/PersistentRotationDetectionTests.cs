@@ -4,50 +4,11 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The PersistentRotation detection predicate and the spin-vector frame the recorder
-    /// stores. Detection used to require <c>name == "PersistentRotation"</c>, which the only
-    /// KSP 1.12 build (PersistentRotationUpgraded 1.9.2.1) never satisfies: its DLL is
-    /// <c>PersistentRotationUpgraded.dll</c> and KSP overwrites <c>LoadedAssembly.name</c>
-    /// with its KSPAssembly name "Persistent Rotation Upgraded".
+    /// The spin-vector frame the recorder stores while the PersistentRotation mod is loaded (which it
+    /// finds through <see cref="LoadedMods"/>, <c>LoadedModsTests</c>).
     /// </summary>
     public class PersistentRotationDetectionTests
     {
-        [Fact]
-        public void Upgraded112Build_MatchesOnKspAssemblyName()
-        {
-            // What AssemblyLoader reports for the 1.12 build: name from [KSPAssembly],
-            // dllName from the file name.
-            Assert.Equal("Persistent Rotation Upgraded",
-                FlightRecorder.MatchPersistentRotationAssembly(
-                    "Persistent Rotation Upgraded", "PersistentRotationUpgraded"));
-        }
-
-        [Fact]
-        public void Upgraded112Build_MatchesOnDllNameAlone()
-        {
-            Assert.Equal("PersistentRotationUpgraded",
-                FlightRecorder.MatchPersistentRotationAssembly(
-                    "SomethingElse", "PersistentRotationUpgraded"));
-        }
-
-        [Fact]
-        public void OriginalBuild_StillMatches()
-        {
-            Assert.Equal("PersistentRotation",
-                FlightRecorder.MatchPersistentRotationAssembly("PersistentRotation", "PersistentRotation"));
-        }
-
-        [Theory]
-        [InlineData("Parsek", "Parsek")]
-        [InlineData("persistentrotation", "persistentrotationupgraded")]
-        [InlineData("PersistentRotationX", "XPersistentRotation")]
-        [InlineData(null, null)]
-        [InlineData("", "")]
-        public void UnrelatedOrNearMissNames_DoNotMatch(string name, string dllName)
-        {
-            Assert.Null(FlightRecorder.MatchPersistentRotationAssembly(name, dllName));
-        }
-
         [Fact]
         public void SpinVector_ReferenceEqualsVessel_IsUnchanged()
         {

@@ -19,7 +19,7 @@ namespace Parsek
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure, and
     // nothing here reads a supply route: a looped mission asks the same questions.
-    internal sealed class StationOverhead : ITurnedLaunchGrid
+    internal sealed class StationOverhead : ITurnedLaunchGrid, ITurnsIntoOrbit
     {
         /// <summary>The largest share of the station's speed the ship may need to move across to
         /// the station on its way to it: the owner's 2% rule for extra fuel, read as a speed.</summary>
@@ -29,6 +29,7 @@ namespace Parsek
         // stretch alone (seconds): a handful of steps settles it.
         private const int PassSteps = 12;
         private const double PassSettledSeconds = 1e-6;
+        private const double ExactPassSeconds = 1e-3;
 
         // A station farther round its orbit than this from the meeting point is first brought there by its
         // angle: the search along its speed would run to the far side as well. Only the station of a later
@@ -44,6 +45,10 @@ namespace Parsek
 
         // How many turned places the share of usable launches is read at.
         private const int ShareSamples = 360;
+        private const int SteadyHits = 20;
+        private const int MostShareSamples = 10 * ShareSamples;
+        // The passes read for the mean wait: about 50 days for a low station.
+        private const int DelayPasses = 512;
 
         private const double TwoPi = 2.0 * Math.PI;
 
@@ -54,14 +59,21 @@ namespace Parsek
         private readonly double turnRate;
         // The path's real turn after an offset, when its rate is only the mean; null otherwise.
         private readonly Func<double, double> turn;
+        // How far ahead of the recording the station is.
+        private readonly double recordedAheadSeconds;
         private readonly double toleranceSeconds;
         private readonly double lateLimitSeconds;
+        // How much a launch has to move for each second the station is late: both the planet and the station go on.
+        private double passStepsPerSecondLate;
 
         /// <summary>The seconds between two passes over the turned meeting point.</summary>
         public double PeriodSeconds { get; private set; }
 
         /// <summary>The launches stand at UT0 - this + k * <see cref="PeriodSeconds"/>.</summary>
         public double BiasSeconds { get; private set; }
+
+        /// <summary>How fast the station goes round the body's axis (radians per second, signed).</summary>
+        internal double StationRate { get; private set; }
 
         /// <summary>How far from the turned meeting point the station may pass.</summary>
         public double MissLimitMeters { get; private set; }
@@ -70,7 +82,7 @@ namespace Parsek
         public double UsableShare { get; private set; }
 
         private StationOverhead(
-            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double toleranceSeconds,
+            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double biasSeconds, double toleranceSeconds,
             double lateLimitSeconds, Func<double, double> turn)
         {
             this.turn = turn;
@@ -79,6 +91,7 @@ namespace Parsek
             meetingVelocity = velocity;
             meetingUT = meeting.UT;
             this.turnRate = turnRate;
+            recordedAheadSeconds = biasSeconds;
             this.toleranceSeconds = toleranceSeconds;
             this.lateLimitSeconds = lateLimitSeconds;
         }
@@ -120,11 +133,14 @@ namespace Parsek
             if (!Finite(period))
                 return Refuse("the station keeps its place over the ground", out reason);
 
-            var overhead = new StationOverhead(orbit, meeting, velocity, turnRate, toleranceSeconds,
+            var overhead = new StationOverhead(orbit, meeting, velocity, turnRate, biasSeconds, toleranceSeconds,
                 double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds, turnRadians)
             {
                 PeriodSeconds = period,
-                BiasSeconds = biasSeconds * (stationRate / rate),
+                passStepsPerSecondLate = stationRate / rate,
+                // A path that goes with a station out of step with the recording is turned already when nothing is late.
+                BiasSeconds = biasSeconds * (stationRate / rate) - (turnRadians?.Invoke(0.0) ?? 0.0) / rate,
+                StationRate = stationRate,
                 MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
                     live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
                     Length(position), StationOrbitMatch.StationMoveToleranceDeltaV),
@@ -155,13 +171,18 @@ namespace Parsek
         /// <summary>The same with how far the station's way at the pass is off the turned one
         /// (<see cref="SlantLimit"/>).</summary>
         internal bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters, out double slant)
+            => TryReadPass(offsetSeconds, TurnRadians(offsetSeconds), out leftoverSeconds, out missMeters, out slant);
+
+        // The same for a flight turned by `angle`.
+        private bool TryReadPass(
+            double offsetSeconds, double angle, out double leftoverSeconds, out double missMeters, out double slant)
         {
             leftoverSeconds = double.NaN;
             missMeters = double.NaN;
             slant = double.NaN;
             if (!Finite(offsetSeconds))
                 return false;
-            Vector3d target = Turned(meeting, offsetSeconds);
+            Vector3d target = Turned(meeting, angle);
             double at = meetingUT + offsetSeconds;
             double ut = NearestPass(target, at);
             for (int i = 0; i < PassSteps; i++)
@@ -176,7 +197,7 @@ namespace Parsek
                 {
                     leftoverSeconds = at - ut;
                     missMeters = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-                    slant = Length(velocity - Turned(meetingVelocity, offsetSeconds)) / Length(meetingVelocity);
+                    slant = Length(velocity - Turned(meetingVelocity, angle)) / Length(meetingVelocity);
                     return Finite(leftoverSeconds) && Finite(missMeters);
                 }
                 ut += step;
@@ -210,10 +231,117 @@ namespace Parsek
         /// <summary>The leftover of a launch <paramref name="offsetSeconds"/> after the recorded
         /// one, not a number when the station passes too far from the meeting point or crosses it another
         /// way. Whether the leftover itself is small enough is the caller's question. Pure.</summary>
-        public double LeftoverOrNaN(double offsetSeconds)
-            => TryReadPass(offsetSeconds, out double leftover, out double miss, out double slant)
-                && miss <= MissLimitMeters && slant <= SlantLimit
+        public double LeftoverOrNaN(double offsetSeconds) => LeftoverOrNaN(offsetSeconds, TurnRadians(offsetSeconds));
+
+        /// <summary>The same for a flight turned by <paramref name="angleRadians"/> about the body's axis,
+        /// whatever the ground does meanwhile. Pure.</summary>
+        internal double LeftoverOrNaN(double offsetSeconds, double angleRadians)
+            => TryReadPass(offsetSeconds, angleRadians, out double leftover, out double miss, out double slant)
+                && (MeetsAsTurned(offsetSeconds - leftover, angleRadians, miss, slant) || (TurnsIntoOrbit && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out _)))
                 ? leftover : double.NaN;
+
+        private bool IsNear(double missMeters, double slant) => missMeters <= MissLimitMeters && slant <= SlantLimit;
+
+        /// <summary>For a ship that leaves the station again: the recorded instant it does. On the path turned about the pole
+        /// alone the station has to stand near its turned place then too, or the ship cannot be handed back to its own path
+        /// there (<see cref="StationLeaveBlend"/>). Not a number for none, and where nothing is asked of that.</summary>
+        internal double LeavesAtUT { get; set; } = double.NaN;
+
+        // Whether a flight turned by `angle` about the pole alone meets the station then, and is let go beside its own path.
+        private bool MeetsAsTurned(double offsetSeconds, double angle, double missMeters, double slant)
+        {
+            if (!IsNear(missMeters, slant) || double.IsNaN(LeavesAtUT))
+                return IsNear(missMeters, slant);
+            orbit.GetStateAtUT(LeavesAtUT + offsetSeconds, out Vector3d at, out _);
+            orbit.GetStateAtUT(LeavesAtUT - recordedAheadSeconds, out Vector3d was, out _);
+            return Length(at - Turned(was, angle)) <= StationLeaveBlend.MaxGapAtLeaveMeters;
+        }
+
+        /// <summary>True when what is flown round the station's body may be turned into the station's orbit on a launch
+        /// where the turn about the pole alone leads past it (<see cref="TiltAt"/>).</summary>
+        internal bool TurnsIntoOrbit { get; private set; }
+
+        public bool TryAllowTurnIntoOrbit()
+        {
+            // Not by UsableShare, which counts the even steps that are in time: a tilted station is late or early on most.
+            TurnsIntoOrbit = true;
+            bool any = false;
+            for (int i = 0; i < ShareSamples && !any; i++)
+                any = TiltAt(PassOffset(i), TurnRadians(PassOffset(i))).HasValue;
+            TurnsIntoOrbit = any;
+            UsableShare = ReadUsableShare();
+            return any;
+        }
+
+        /// <summary>
+        /// What is left to turn, after the turn by <paramref name="angleRadians"/> about the pole, to bring the recorded
+        /// meeting onto the station as it passes: a tilted orbit does not turn with the path, so the meeting is turned
+        /// about the orbit's own axis instead. Said about the path as it was before that turn. Null where the turn about the
+        /// pole is near enough, and where no turn does it (a stretched orbit). Pure.
+        /// </summary>
+        public TrajectoryMath.AxisTurn? TiltAt(double offsetSeconds, double angleRadians)
+            => TurnsIntoOrbit && TryReadPass(offsetSeconds, angleRadians, out double leftover, out double miss, out double slant)
+                && !MeetsAsTurned(offsetSeconds - leftover, angleRadians, miss, slant) && TryTurnIntoOrbit(offsetSeconds - leftover, angleRadians, out TrajectoryMath.AxisTurn tilt)
+                ? tilt : (TrajectoryMath.AxisTurn?)null;
+
+        // The turn that lays the recorded meeting on the station as it stands then: place on place, orbit in orbit. A
+        // station that is at another height there, or climbs where it sank, is not met by any.
+        private bool TryTurnIntoOrbit(double offsetSeconds, double angle, out TrajectoryMath.AxisTurn tilt)
+        {
+            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
+            tilt = TrajectoryMath.AxisTurn.Onto(meeting, meetingVelocity, position, velocity);
+            double miss = Length(position - tilt.Rotate(meeting)), slant = Length(velocity - tilt.Rotate(meetingVelocity)) / Length(meetingVelocity);
+            tilt = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -angle * 180.0 / Math.PI).After(tilt);
+            return IsNear(miss, slant);
+        }
+
+        /// <summary>True for a station that is met wherever the path crosses its orbit, by a ship whose coast is made to
+        /// last until then: a moon on a stretched orbit runs ahead of its mean turn and falls behind it, and the pass is
+        /// off its even step by more than the station may be late.</summary>
+        internal bool MetWheneverItPasses { get; set; }
+
+        // Further off than this share of a lap it is the pass of another step.
+        private const double MostOffAnEvenStep = 0.25;
+
+        /// <summary>How early or late the station may be.</summary>
+        internal double ToleranceSeconds => toleranceSeconds;
+
+        // Early or late by no more than the station may be.
+        internal bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
+
+        /// <summary>How many seconds a launch moves for each second the station is off: the turned place goes on
+        /// meanwhile, far for a slow station round a moon with a short month.</summary>
+        internal double CatchUp => StationRate / (StationRate - turnRate);
+
+        /// <summary>The launch near step <paramref name="step"/> at which the station stands right on the turned
+        /// place: a slightly stretched orbit passes it some seconds off the even steps. False when it passes too far
+        /// off. Pure.</summary>
+        internal bool TryReadExactPass(long step, out double offsetSeconds)
+        {
+            offsetSeconds = step * PeriodSeconds - BiasSeconds;
+            for (int i = 0; i < PassSteps; i++)
+            {
+                double leftover = LeftoverOrNaN(offsetSeconds);
+                if (!(MetWheneverItPasses ? Math.Abs(leftover) <= MostOffAnEvenStep * PeriodSeconds : IsInTime(leftover)))
+                    return false;
+                if (Math.Abs(leftover) <= PassSettledSeconds)
+                    return true;
+                offsetSeconds -= leftover * CatchUp;
+            }
+            return false;
+        }
+
+        /// <summary>Everything the passes are worked out from, for a cache key.</summary>
+        internal void AddKeyTo(List<double> key)
+        {
+            orbit.GetStateAtUT(meetingUT, out Vector3d p, out Vector3d v);
+            key.AddRange(new[]
+            {
+                p.x, p.y, p.z, v.x, v.y, v.z, orbit.Period, meetingUT, meeting.x, meeting.y, meeting.z, meetingVelocity.x, meetingVelocity.y,
+                meetingVelocity.z, turnRate, recordedAheadSeconds, toleranceSeconds, lateLimitSeconds, BiasSeconds, PeriodSeconds, LeavesAtUT,
+                MissLimitMeters, TurnsIntoOrbit ? 1.0 : 0.0, MetWheneverItPasses ? 1.0 : 0.0,
+            });
+        }
 
         public LoopPathTurn PathTurn => LoopPathTurn.WithGround;
 
@@ -222,9 +350,18 @@ namespace Parsek
         internal double TurnRadians(double offsetSeconds)
             => turn != null ? turn(offsetSeconds) : turnRate * offsetSeconds;
 
-        private Vector3d Turned(in Vector3d recorded, double offsetSeconds)
+        /// <summary>The angle (radians, about the body's axis) that brings the recorded meeting point to the side of
+        /// the body the station is on <paramref name="offsetSeconds"/> later than recorded. Pure.</summary>
+        internal double TurnToStation(double offsetSeconds)
         {
-            double angle = TurnRadians(offsetSeconds) % TwoPi;
+            orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d p, out _);
+            return Math.Atan2(meeting.x * p.y - meeting.y * p.x, meeting.x * p.x + meeting.y * p.y);
+        }
+
+        /// <summary><paramref name="recorded"/> turned about the body's axis. Pure.</summary>
+        internal static Vector3d Turned(in Vector3d recorded, double radians)
+        {
+            double angle = radians % TwoPi;
             double c = Math.Cos(angle), s = Math.Sin(angle);
             return new Vector3d(c * recorded.x - s * recorded.y, s * recorded.x + c * recorded.y, recorded.z);
         }
@@ -233,20 +370,108 @@ namespace Parsek
         // Each place is timed on the nearest pass, whose turn is the place's own up to whole laps.
         private double ReadUsableShare()
         {
-            int good = 0;
-            for (int i = 0; i < ShareSamples; i++)
+            int good = 0, read = 0;
+            // A station that passes in place once in a hundred laps or so is counted for longer: few hits come and go with
+            // where on its orbit it stands, and with them the timing of a flight.
+            for (; read < ShareSamples || (good < SteadyHits && read < MostShareSamples); read++)
             {
-                double leftover = LeftoverOrNaN(PassOffset(i));
-                if (leftover <= toleranceSeconds && -leftover <= lateLimitSeconds)
+                if (IsInTime(LeftoverOrNaN(PassOffset(read))))
                     good++;
             }
-            return good / (double)ShareSamples;
+            return good / (double)read;
         }
 
         private double PassOffset(int i) => i * PeriodSeconds - BiasSeconds;
 
+        /// <summary>The launch offset of pass <paramref name="k"/> at which the station is exactly where the turned flight
+        /// meets it, and whether a launch can be taken on it. The even step is off by what the orbit's stretch does.
+        /// Pure.</summary>
+        internal double ExactPass(long k, out bool usable)
+        {
+            double offset = k * PeriodSeconds - BiasSeconds, late = double.NaN;
+            for (int i = 0; i < PassSteps && TryReadPass(offset, out late, out _) && Math.Abs(late) > ExactPassSeconds; i++)
+                offset -= late * passStepsPerSecondLate;
+            usable = Math.Abs(late) <= ExactPassSeconds && !double.IsNaN(LeftoverOrNaN(offset));
+            return usable ? offset : k * PeriodSeconds - BiasSeconds;
+        }
+
+        // The most passes in a row without a usable one: past a tilted station the ground is in place once a day, and
+        // the station then once in so many days.
+        private const int MostPassesWithout = 1200;
+
+        /// <summary>The offset of the last pass a launch can be taken on, at or before <paramref name="offsetSeconds"/>;
+        /// the last pass of all when <see cref="MostPassesWithout"/> have none. Pure.</summary>
+        internal double LastPassBefore(double offsetSeconds)
+        {
+            long first = (long)Math.Floor((offsetSeconds + BiasSeconds) / PeriodSeconds) + 1;
+            for (long k = first; k >= first - MostPassesWithout; k--)
+            {
+                double at = ExactPass(k, out bool usable);
+                if (usable && at <= offsetSeconds)
+                    return at;
+            }
+            return (first - 1) * PeriodSeconds - BiasSeconds;
+        }
+
+        /// <summary>The longest time between two passes a launch can be taken on; infinite when more than
+        /// <see cref="MostPassesWithout"/> come without one. Pure.</summary>
+        internal double LongestGapSeconds()
+        {
+            double longest = 0.0, last = double.NaN;
+            long lastPass = 0;
+            for (long k = 0; k <= 3 * MostPassesWithout; k++)
+            {
+                double at = ExactPass(k, out bool usable);
+                if (!usable && k - lastPass > MostPassesWithout)
+                    return double.PositiveInfinity;
+                if (!usable)
+                    continue;
+                if (!double.IsNaN(last))
+                    longest = Math.Max(longest, at - last);
+                last = at;
+                lastPass = k;
+                // Every pass is one: nothing changes from here on.
+                if (k == ShareSamples && UsableShare == 1.0)
+                    break;
+            }
+            return longest > 0.0 ? longest : double.PositiveInfinity;
+        }
+
         /// <summary>The mean wait between two usable passes.</summary>
         internal double MeanGapSeconds => UsableShare > 0.0 ? PeriodSeconds / UsableShare : double.PositiveInfinity;
+
+        /// <summary>
+        /// How long a flight waits for its next launch on the average, read off the first passes themselves:
+        /// at some orbits the good passes come far more or less evenly than their share says. Infinite when
+        /// fewer than two are good. Pure.
+        /// </summary>
+        internal double MeanDelaySeconds()
+            => MeanDelay(PassOffset, at => IsInTime(LeftoverOrNaN(at)));
+
+        /// <summary>The same for a flight that does not turn: it leaves on whole turns of the planet, and the
+        /// station, <paramref name="biasSeconds"/> ahead of the recording, is in place on those that are whole
+        /// laps of it within <paramref name="toleranceSeconds"/>. Pure.</summary>
+        internal static double UnturnedMeanDelaySeconds(
+            double rotationSeconds, double stationPeriodSeconds, double toleranceSeconds, double biasSeconds)
+            => MeanDelay(i => i * Math.Abs(rotationSeconds),
+                at => Math.Abs(Math.IEEERemainder(at + biasSeconds, stationPeriodSeconds)) <= toleranceSeconds);
+
+        private static double MeanDelay(Func<int, double> offsetOf, Func<double, bool> isGood)
+        {
+            double first = double.NaN, last = double.NaN, squares = 0.0;
+            for (int i = 0; i < DelayPasses; i++)
+            {
+                double at = offsetOf(i);
+                if (!isGood(at))
+                    continue;
+                if (double.IsNaN(first))
+                    first = at;
+                else
+                    squares += (at - last) * (at - last);
+                last = at;
+            }
+            return last > first ? 0.5 * squares / (last - first) : double.PositiveInfinity;
+        }
 
         /// <summary>
         /// The mean wait of a flight that does not turn: it leaves once a turn of the planet, and

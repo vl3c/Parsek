@@ -44,6 +44,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -102,6 +103,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -133,6 +135,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -199,6 +202,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -257,6 +261,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -288,6 +293,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -354,6 +360,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -412,6 +419,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -443,6 +451,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -509,6 +518,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -567,6 +577,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -598,6 +609,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -664,6 +676,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -722,6 +735,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -753,6 +767,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -819,6 +834,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -877,6 +893,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -908,6 +925,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -974,6 +992,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1032,6 +1051,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -1063,6 +1083,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -1130,6 +1151,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1188,6 +1210,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -1219,6 +1242,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -1288,6 +1312,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1346,6 +1371,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -1378,6 +1404,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -1448,6 +1475,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1506,6 +1534,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -1538,6 +1567,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -1608,6 +1638,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1666,6 +1697,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -1698,6 +1730,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -1768,6 +1801,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1826,6 +1860,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -1858,6 +1893,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -1925,6 +1961,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1983,6 +2020,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -2014,6 +2052,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -2084,6 +2123,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2142,6 +2182,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -2174,6 +2215,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -2241,6 +2283,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2299,6 +2342,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -2330,6 +2374,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -2400,6 +2445,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2458,6 +2504,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -2490,6 +2537,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -2560,6 +2608,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2618,6 +2667,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -2650,6 +2700,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -2719,6 +2770,7 @@
       isBoundarySeam=False
       maxAltitude=1200
       minAltitude=1200
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2777,6 +2829,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -2809,6 +2862,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -2875,6 +2929,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2933,6 +2988,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
@@ -2964,6 +3020,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0

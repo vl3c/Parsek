@@ -52,7 +52,7 @@ tier = "nightly"
 # reconcile and recalc one frame (todo HIRE-RECALC-BEFORE-STOCK-DEBIT): the lane requires the
 # deferral line and forbids every guard clamp and the hire's reconcile warning.
 #
-# STATUS: SPEC CHANGED 2026-12-06, RE-FLIGHT OWED (owner ruling 2026-12-06, todo
+# STATUS: SPEC CHANGED 2026-12-06, RE-FLOWN GREEN `2026-12-26_0524` (owner ruling 2026-12-06, todo
 # FACILITY-UPGRADE-EARLIER-THAN-COMMITTED): the three post-rewind upgrade clicks (expected
 # REJECTED), their dismisses, the two blocked-committed refusal tokens and the dialog count are
 # removed, and `action-blocking` leaves D8; an ordinary committed upgrade no longer holds the

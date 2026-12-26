@@ -64,7 +64,10 @@ namespace Parsek.InGameTests
     /// must net A's reservation, hold with the escrow token and leave the source
     /// alone, so A's second window and delivery stay full. Cell 5 has no competitor:
     /// the source is drained between A's windows, and A's delivery must be capped at
-    /// what A actually picked up.</para>
+    /// what A actually picked up.
+    /// Cell 6 has no source at all: two Space Center routes deliver to ONE vessel, and
+    /// the launch check (design 6.5) keeps the second one's ship at home while the first
+    /// one's is on its way to fill the room.</para>
     ///
     /// <para><b>Determinism, and what is emulated.</b> The route TOPOLOGY and the loop
     /// CLOCK are synthetic (the builder shapes are ported from
@@ -161,6 +164,28 @@ namespace Parsek.InGameTests
         // A's second window (6) can take only this much.
         private const double DrainedStored = 2.0;
 
+        // Cell 6. The first route flies route A's clock: it leaves at 1000, docks at 1500
+        // and leaves again only at 3000. The second leaves at 1200 and 1700, 400 s before
+        // its docks at 1600 and 2100, so its first launch falls on the first ship's way and
+        // its first dock after the first ship's.
+        private const double SecondLaunchUT0 = 1200.0;
+        private const double SecondDockUT0 = 1600.0;
+        private const double SecondCadence = 500.0;
+        // Each tick lands 1 s after the event it is for: launch and dock of the first route,
+        // launch and dock of the second one, and the second one's next launch and dock.
+        private const double FirstLaunchTickUT = 1001.0;
+        private const double SecondLaunchTickUT = 1201.0;
+        private const double FirstDockTickUT = 1501.0;
+        private const double SecondDockTickUT = 1601.0;
+        private const double SecondRelaunchTickUT = 1701.0;
+        private const double SecondRedockTickUT = 2101.0;
+        // The first ship carries more than the station has room for, so what lands is the
+        // room and not the recorded cargo; the second ship's cargo would fit alone.
+        private const double StationRoom = 10.0;
+        private const double FirstCargo = 12.0;
+        private const double SecondCargo = 4.0;
+        private const double StationEmptiedBy = 6.0;
+
         /// <summary>Which competitor route an arrangement stores beside holder A.</summary>
         private enum CompetitorShape
         {
@@ -171,6 +196,9 @@ namespace Parsek.InGameTests
             DockedOrigin,
             /// <summary>Cell 5: no competitor; holder A alone.</summary>
             None,
+            /// <summary>Cell 6: no holder and no source; two Space Center routes that
+            /// deliver to one station, the active vessel.</summary>
+            SharedStation,
         }
 
         private const string IsolatedOnlyBatchSkipReason =
@@ -887,6 +915,154 @@ namespace Parsek.InGameTests
             yield break;
         }
 
+        // ==================================================================
+        // Cell 6: a launch waits while ships on the way will fill the station
+        // ==================================================================
+
+        [InGameTest(Category = "RouteEscrowContention", Scene = GameScenes.FLIGHT,
+            AllowBatchExecution = false,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            BatchSkipReason = IsolatedOnlyBatchSkipReason,
+            Description = "ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL live proof: two STORED Space Center " +
+                "routes deliver LiquidFuel to ONE live station (the active vessel) with room for 10. The first " +
+                "route's ship leaves with 12 aboard; the second route's launch comes while it is on the way and is " +
+                "HELD with on-the-way:LiquidFuel, and no ship is shown for it. The first ship docks and delivers " +
+                "exactly the room, 10. The second route's dock passes: no dispatch or delivery row, its run counts " +
+                "as skipped. The station then uses 6; the second route's next ship leaves, is shown, and delivers " +
+                "its 4. Skips only when there is no loaded active vessel")]
+        public IEnumerator LaunchCheck_StationFilledByShipOnTheWay_SecondRouteWaitsUntilThereIsRoom()
+        {
+            IEnumerator unpackWait = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
+            while (unpackWait.MoveNext())
+                yield return unpackWait.Current;
+
+            Vessel station = FlightGlobals.ActiveVessel;
+            if (!RouteOrchestrator.EndpointStoreIsLiveParts(station))
+                InGameAssert.Skip("PRECONDITION: no loaded active vessel to serve as the station");
+
+            var arrange = new ContentionArrangement(
+                "launch-waits-for-room", null, CompetitorShape.SharedStation, SecondCadence);
+            try
+            {
+                arrange.Arm();
+                int ledgerStart = RouteEventLog.Events != null ? RouteEventLog.Events.Count : 0;
+                SetStationRoom(station, StationRoom);
+                double storedBefore = ProbeDeliveryTargetStored(station);
+                InGameAssert.IsTrue(RouteStore.TryGetRoute(arrange.RouteAId, out Route first),
+                    "The first route is not in the store");
+                InGameAssert.IsTrue(RouteStore.TryGetRoute(arrange.RouteBId, out Route second),
+                    "The second route is not in the store");
+
+                // ---- The first ship leaves: there is room and nothing is on the way. ----
+                arrange.RunTick(FirstLaunchTickUT);
+
+                arrange.AssertLogged(
+                    "LaunchCheck: route " + arrange.ShortA + " loopCycle=0 leaves launchUT=1000 otherShipsUnderWay=0",
+                    "the first route's launch line");
+                InGameAssert.IsFalse(RouteLaunchGate.ShowsNoShip(first, FirstLaunchTickUT),
+                    "The first route's ship must be shown from its launch on");
+
+                // ---- The second launch: the ship on the way will fill the whole room. ----
+                arrange.RunTick(SecondLaunchTickUT);
+
+                arrange.AssertLogged(
+                    "LaunchCheck: route " + arrange.ShortB + " loopCycle=0 HELD kind=DestinationFull "
+                    + "reason=on-the-way:LiquidFuel shortfall=0 launchUT=1200 otherShipsUnderWay=1",
+                    "the second route's held launch line");
+                InGameAssert.AreEqual(
+                    RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull, second.LastHoldKind,
+                    "The second route's launch must be held as destination full");
+                InGameAssert.AreEqual("on-the-way:LiquidFuel", second.LastHoldDetail,
+                    "The hold must name the cargo on the way, not a full station");
+                bool heldShipHidden = RouteLaunchGate.ShowsNoShip(second, SecondLaunchTickUT);
+                InGameAssert.IsTrue(heldShipHidden, "No ship may be shown for the held launch");
+                InGameAssert.IsFalse(RouteLaunchGate.ShowsNoShip(first, SecondLaunchTickUT),
+                    "The first route's ship on the way must still be shown");
+                InGameAssert.ApproxEqual(storedBefore, ProbeDeliveryTargetStored(station), ResourceTolerance,
+                    "No launch may move cargo at the station");
+
+                // ---- The first ship docks and fills the room. ----
+                arrange.RunTick(FirstDockTickUT);
+
+                double storedFull = ProbeDeliveryTargetStored(station);
+                double roomLeft = ProbeStationRoom(station);
+                double deliveredFirst = SumRouteRowAmount(ledgerStart, arrange.RouteAId,
+                    RouteEventType.RouteCargoDelivered, -1);
+                InGameAssert.AreEqual(1, first.CompletedCycles, "The first route must complete its run at its dock");
+                InGameAssert.ApproxEqual(StationRoom, deliveredFirst, ResourceTolerance,
+                    $"The first ship must deliver exactly the room (delivered={deliveredFirst.ToString("R", IC)})");
+                InGameAssert.ApproxEqual(StationRoom, storedFull - storedBefore, ResourceTolerance,
+                    "The station's LiquidFuel must rise by exactly the room it had " +
+                    $"(before={storedBefore.ToString("R", IC)} after={storedFull.ToString("R", IC)})");
+                InGameAssert.ApproxEqual(0.0, roomLeft, ResourceTolerance,
+                    $"The station must be full after the first dock (room={roomLeft.ToString("R", IC)})");
+
+                // ---- The second route's dock passes with no ship to arrive. ----
+                arrange.RunTick(SecondDockTickUT);
+
+                arrange.AssertLogged(
+                    "LoopRoute: route " + arrange.ShortB + " cycle=cycle-0 BLOCKED "
+                    + "kind=DestinationFull reason=on-the-way:LiquidFuel",
+                    "the second route's skipped run at its dock");
+                InGameAssert.AreEqual(1, second.SkippedCycles, "The held run must count as skipped exactly once");
+                InGameAssert.AreEqual(0, second.CompletedCycles, "The held run must not complete");
+                int heldRunRows =
+                    CountRouteRows(ledgerStart, arrange.RouteBId, RouteEventType.RouteDispatched)
+                    + CountRouteRows(ledgerStart, arrange.RouteBId, RouteEventType.RouteCargoDelivered);
+                InGameAssert.AreEqual(0, heldRunRows, "The held run must write no dispatch or delivery row");
+                InGameAssert.ApproxEqual(storedFull, ProbeDeliveryTargetStored(station), ResourceTolerance,
+                    "Nothing may arrive with the held run");
+
+                // ---- The station uses some of its fuel; the next launch leaves. ----
+                SetStationRoom(station, StationEmptiedBy);
+                double storedEmptied = ProbeDeliveryTargetStored(station);
+                arrange.RunTick(SecondRelaunchTickUT);
+
+                arrange.AssertLogged(
+                    "LaunchCheck: route " + arrange.ShortB + " loopCycle=1 leaves launchUT=1700 otherShipsUnderWay=0",
+                    "the second route's next launch line");
+                bool nextShipShown = !RouteLaunchGate.ShowsNoShip(second, SecondRelaunchTickUT);
+                InGameAssert.IsTrue(nextShipShown, "The second route's next ship must be shown");
+                InGameAssert.AreEqual(
+                    RouteDispatchEvaluator.EligibilityFailureKind.None, second.LastHoldKind,
+                    "The hold must be gone once a ship leaves");
+
+                arrange.RunTick(SecondRedockTickUT);
+
+                double deliveredSecond = SumRouteRowAmount(ledgerStart, arrange.RouteBId,
+                    RouteEventType.RouteCargoDelivered, -1);
+                double rise = ProbeDeliveryTargetStored(station) - storedEmptied;
+                InGameAssert.AreEqual(1, second.CompletedCycles, "The second route must complete its next run");
+                InGameAssert.AreEqual(1, second.SkippedCycles, "The second route's skip count must stay at 1");
+                InGameAssert.AreEqual(1, first.CompletedCycles, "The first route must not fly again in this cell");
+                InGameAssert.ApproxEqual(SecondCargo, deliveredSecond, ResourceTolerance,
+                    $"The second ship must deliver its whole cargo (delivered={deliveredSecond.ToString("R", IC)})");
+                InGameAssert.ApproxEqual(deliveredSecond, rise, ResourceTolerance,
+                    "The station's LiquidFuel must rise by the delivered amount " +
+                    $"(delivered={deliveredSecond.ToString("R", IC)} rise={rise.ToString("R", IC)})");
+
+                ParsekLog.Info("TestRunner",
+                    "EscrowContention: cell=launch-waits-for-room heldOnTheWay=1"
+                    + " heldShipShown=" + (heldShipHidden ? "0" : "1")
+                    + " skipped=" + second.SkippedCycles.ToString(IC)
+                    + " nextShipShown=" + (nextShipShown ? "1" : "0")
+                    + " routeA=" + arrange.ShortA + " routeB=" + arrange.ShortB
+                    + " stationPid=" + station.persistentId.ToString(IC)
+                    + " room=" + Amt(StationRoom)
+                    + " firstCargo=" + Amt(FirstCargo)
+                    + " deliveredByA=" + Amt(deliveredFirst)
+                    + " roomAfterFirst=" + Amt(roomLeft)
+                    + " heldRunRows=" + heldRunRows.ToString(IC)
+                    + " emptiedBy=" + Amt(storedFull - storedEmptied)
+                    + " deliveredByB=" + Amt(deliveredSecond));
+            }
+            finally
+            {
+                arrange.Teardown();
+            }
+            yield break;
+        }
+
         /// <summary>
         /// Runs the production <c>onGameSceneSwitchRequested</c> escrow handler on the
         /// live scenario with a FLIGHT -&gt; FLIGHT action, without raising the stock
@@ -937,6 +1113,7 @@ namespace Parsek.InGameTests
             internal bool RouteARemoved;
 
             private readonly Vessel source;
+            private readonly double spanStartB;
             private readonly double cadenceB;
             private readonly string treeAId;
             private readonly string treeBId;
@@ -955,6 +1132,7 @@ namespace Parsek.InGameTests
             {
                 Label = label;
                 this.source = source;
+                spanStartB = shape == CompetitorShape.SharedStation ? SecondLaunchUT0 : SpanStartB;
                 cadenceB = competitorCadence;
                 Shape = shape;
                 SourcePid = source != null ? source.persistentId : 0u;
@@ -965,10 +1143,12 @@ namespace Parsek.InGameTests
                 // no ambiguity. A shorter shared prefix would truncate both to the same
                 // 8 chars and the reserving-route segment of the M6 hold token could
                 // not be pinned to A.
-                RouteAId = "escrowA-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-                // The docked-origin competitor gets its own 8-character prefix so a
-                // pinned token can never confuse it with the pickup-source one.
-                RouteBId = (shape == CompetitorShape.DockedOrigin ? "escrowO-" : "escrowB-")
+                RouteAId = (shape == CompetitorShape.SharedStation ? "launchA-" : "escrowA-") + Guid.NewGuid().ToString("N").Substring(0, 8);
+                // The docked-origin competitor and the two routes of cell 6 get their own
+                // 8-character prefixes so a pinned token can never confuse them with the
+                // holder and the pickup-source competitor.
+                RouteBId = (shape == CompetitorShape.SharedStation ? "launchB-"
+                        : shape == CompetitorShape.DockedOrigin ? "escrowO-" : "escrowB-")
                     + Guid.NewGuid().ToString("N").Substring(0, 8);
                 ShortA = RouteIds.Short(RouteAId);
                 ShortB = RouteIds.Short(RouteBId);
@@ -977,7 +1157,7 @@ namespace Parsek.InGameTests
             }
 
             /// <summary>The vessel route A's delivery stop (and a docked-origin
-            /// competitor's delivery stop) targets.</summary>
+            /// competitor's delivery stop) targets; in cell 6 the shared station.</summary>
             internal Vessel DeliveryTarget { get; private set; }
 
             internal void Arm()
@@ -991,12 +1171,14 @@ namespace Parsek.InGameTests
                 // to hold the manifest. Snapshot first so the teardown restores
                 // whatever the headroom drain and the delivery moved.
                 deliverySnapshot = SnapshotLoadedLiquidFuel(deliveryTarget);
-                if (!DestinationHeadroomFixture.TryEnsureDestinationHeadroom(
+                // Cell 6 sets the station's room itself, to the exact amount.
+                if (Shape != CompetitorShape.SharedStation
+                    && !DestinationHeadroomFixture.TryEnsureDestinationHeadroom(
                         deliveryTarget, LiquidFuelName, ReservedTotalA, out _, out string headroomSkip))
                     InGameAssert.Skip(headroomSkip);
 
                 RecordingTree treeA = BuildBackingTree(treeAId, SpanStartA, SpanEndA);
-                RecordingTree treeB = BuildBackingTree(treeBId, SpanStartB, SpanStartB + cadenceB);
+                RecordingTree treeB = BuildBackingTree(treeBId, spanStartB, spanStartB + cadenceB);
                 RecordingStore.AddCommittedTreeForTesting(treeA);
                 RecordingStore.AddCommittedTreeForTesting(treeB);
                 treesAdded = true;
@@ -1013,14 +1195,22 @@ namespace Parsek.InGameTests
                 preExistingRoutes = SnapshotRoutes();
                 RouteStore.ResetForTesting();
                 storeWiped = true;
-                RouteStore.AddRoute(BuildMultiStopHolderRoute(RouteAId, treeAId, source, deliveryTarget));
+                if (Shape == CompetitorShape.SharedStation)
+                {
+                    AddSpaceCenterRoute(RouteAId, treeAId, deliveryTarget, FirstCargo, 0,
+                        SpanStartA, DockUtA0, CadenceA);
+                    AddSpaceCenterRoute(RouteBId, treeBId, deliveryTarget, SecondCargo, 1,
+                        SecondLaunchUT0, SecondDockUT0, cadenceB);
+                }
+                else
+                    RouteStore.AddRoute(BuildMultiStopHolderRoute(RouteAId, treeAId, source, deliveryTarget));
                 if (Shape == CompetitorShape.PickupSource)
                     RouteStore.AddRoute(BuildSingleStopCompetitorRoute(RouteBId, treeBId, source, cadenceB));
                 else if (Shape == CompetitorShape.DockedOrigin)
                     RouteStore.AddRoute(BuildDockedOriginCompetitorRoute(
                         RouteBId, treeBId, source, deliveryTarget, cadenceB));
                 InGameAssert.IsTrue(RouteStore.TryGetRoute(RouteAId, out _),
-                    "The multi-stop holder route A was not stored");
+                    "Route A was not stored");
                 if (Shape != CompetitorShape.None)
                     InGameAssert.IsTrue(RouteStore.TryGetRoute(RouteBId, out _),
                         "The competitor route B was not stored");
@@ -1031,8 +1221,8 @@ namespace Parsek.InGameTests
                     cadenceSeconds: CadenceA, phaseAnchorUT: SpanStartA);
                 GhostPlaybackLogic.LoopUnit unitB = new GhostPlaybackLogic.LoopUnit(
                     ownerIndex: 1, memberIndices: new[] { 1 },
-                    spanStartUT: SpanStartB, spanEndUT: SpanStartB + cadenceB,
-                    cadenceSeconds: cadenceB, phaseAnchorUT: SpanStartB);
+                    spanStartUT: spanStartB, spanEndUT: spanStartB + cadenceB,
+                    cadenceSeconds: cadenceB, phaseAnchorUT: spanStartB);
 
                 previousResolver = RouteOrchestrator.LoopUnitResolverForTesting;
                 RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) =>
@@ -1207,6 +1397,44 @@ namespace Parsek.InGameTests
         {
             return new LiveOriginCargoProbe(v, RouteOrchestrator.EndpointStoreIsLiveParts(v))
                 .ProbeResourceStored(LiquidFuelName);
+        }
+
+        /// <summary>The station's LiquidFuel room, read as the launch check and the delivery
+        /// read it.</summary>
+        private static double ProbeStationRoom(Vessel station)
+        {
+            return new LiveDeliveryCapacityProbe(station, RouteOrchestrator.EndpointStoreIsLiveParts(station))
+                .ProbeResourceFreeCapacity(LiquidFuelName);
+        }
+
+        /// <summary>
+        /// Leaves the loaded station with exactly <paramref name="room"/> LiquidFuel room in
+        /// the tanks a delivery fills: every one filled up, then the room taken out in part
+        /// order. The arrangement's snapshot (taken before) restores them.
+        /// </summary>
+        private static void SetStationRoom(Vessel station, double room)
+        {
+            double left = room;
+            int tanks = 0;
+            for (int i = 0; i < station.parts.Count; i++)
+            {
+                Part p = station.parts[i];
+                PartResource pr = p != null && p.Resources != null ? p.Resources.Get(LiquidFuelName) : null;
+                if (pr == null) continue;
+                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                double take = Math.Min(left, pr.maxAmount);
+                pr.amount = pr.maxAmount - take;
+                left -= take;
+                tanks++;
+            }
+            double measured = ProbeStationRoom(station);
+            InGameAssert.ApproxEqual(room, measured, ResourceTolerance,
+                $"The station '{station.vesselName}' must have exactly {room.ToString("R", IC)} LF room " +
+                $"(measured={measured.ToString("R", IC)} tanks={tanks.ToString(IC)})");
+            ParsekLog.Verbose("TestRunner",
+                $"EscrowContention: station '{station.vesselName}' set to {room.ToString("R", IC)} LF room " +
+                $"({tanks.ToString(IC)} tanks)");
         }
 
         /// <summary>
@@ -1441,25 +1669,47 @@ namespace Parsek.InGameTests
             {
                 { LiquidFuelName, NeedB },
             };
-            r.Stops = new List<RouteStop>
-            {
-                new RouteStop
-                {
-                    Endpoint = EndpointForVessel(deliveryTarget),
-                    ConnectionKind = RouteConnectionKind.DockingPort,
-                    PickupManifest = new Dictionary<string, double>(StringComparer.Ordinal),
-                    InventoryPickupManifest = new List<InventoryPayloadItem>(),
-                    DeliveryManifest = new Dictionary<string, double>(StringComparer.Ordinal)
-                    {
-                        { LiquidFuelName, NeedB },
-                    },
-                    InventoryDeliveryManifest = new List<InventoryPayloadItem>(),
-                    SegmentIndexBefore = 0,
-                    RecordedDockUT = DockUtB,
-                    LastFiredCycleIndex = -1,
-                },
-            };
+            r.Stops = new List<RouteStop> { DeliveryStop(deliveryTarget, NeedB, DockUtB) };
             return r;
+        }
+
+        /// <summary>
+        /// Stores one of cell 6's routes: single-stop, from the Space Center (nothing to
+        /// pay, so only the station's room can hold it), delivering <paramref name="cargo"/>
+        /// to the station. Its loop starts through the production restart, which is what
+        /// makes the very first launch one that is checked.
+        /// </summary>
+        private static void AddSpaceCenterRoute(string routeId, string treeId, Vessel station, double cargo,
+            int priority, double launchUT, double dockUT, double cadence)
+        {
+            Route r = BuildSingleStopCompetitorRoute(routeId, treeId, station, cadence);
+            r.Name = "Parsek Launch Check In-Game " + priority.ToString(IC);
+            r.DispatchPriority = priority;
+            r.IsKscOrigin = true;
+            r.Origin = default(RouteEndpoint);
+            r.RecordedDockUT = dockUT;
+            r.Stops = new List<RouteStop> { DeliveryStop(station, cargo, dockUT) };
+            RouteStore.AddRoute(r);
+            RouteOrchestrator.RestartLoopObservation(r, launchUT);
+        }
+
+        private static RouteStop DeliveryStop(Vessel target, double amount, double dockUT)
+        {
+            return new RouteStop
+            {
+                Endpoint = EndpointForVessel(target),
+                ConnectionKind = RouteConnectionKind.DockingPort,
+                PickupManifest = new Dictionary<string, double>(StringComparer.Ordinal),
+                InventoryPickupManifest = new List<InventoryPayloadItem>(),
+                DeliveryManifest = new Dictionary<string, double>(StringComparer.Ordinal)
+                {
+                    { LiquidFuelName, amount },
+                },
+                InventoryDeliveryManifest = new List<InventoryPayloadItem>(),
+                SegmentIndexBefore = 0,
+                RecordedDockUT = dockUT,
+                LastFiredCycleIndex = -1,
+            };
         }
 
         private static RouteStop PickupStop(Vessel source, double amount, int segmentIndex, double dockUT)

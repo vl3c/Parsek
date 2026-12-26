@@ -74,12 +74,24 @@ namespace Parsek.Tests.Logistics
                 new Dictionary<int, LoopUnit> { { 0, unit } }, new Dictionary<int, int> { { 0, 0 } });
         }
 
+        // A route's "every N" changes while its flight to another planet leaves whole turns round the Sun out: 4 runs
+        // docked since the last delivery are owed, not the 2 that a flight with its turns would have made.
+        // catches: the dock read at its recorded distance from the launch.
+        [Fact]
+        public void AChangedInterval_OwesTheRunsThatDocked_WithTurnsRoundTheSunLeftOut()
+        {
+            LoopUnit unit = Unit(100.0, 0.0, 400.0, 1000.0, plan: default(Parsek.Reaim.ReaimMissionPlan), cuts: Cut(50.0, 250.0));
+            // The older clock: every 100 s from 1000, each dock 300 - 200 s after its launch, seen at 1550.
+            Assert.Equal(9 - 4, RouteLoopClock.OldestCursorAfterClockChange(0, 100.0, 1000.0, unit, 300.0, 9, 1550.0));
+        }
+
         // ------------------------------------------------------------------
         // Which units
         // ------------------------------------------------------------------
 
         // catches: a re-aimed or scheduled unit's cuts read as static ones (their clocks count
-        // them another way), or the played run of any other unit moving from its recorded span.
+        // them another way), a re-aimed run counted as long as the recorded one, or the played run of any
+        // other unit moving from its recorded span.
         [Fact]
         public void OnlyAFlatUnitsOwnCutsShortenThePlayedRun()
         {
@@ -93,7 +105,7 @@ namespace Parsek.Tests.Logistics
             foreach (LoopUnit unit in new[] { reaimed, scheduled, plain })
             {
                 Assert.False(GhostPlaybackLogic.CarriesStaticCuts(unit));
-                Assert.Equal(End - Start, GhostPlaybackLogic.PlayedSpanSeconds(unit));
+                Assert.Equal(unit.ReaimPlan.HasValue ? Played : End - Start, GhostPlaybackLogic.PlayedSpanSeconds(unit), 9);
             }
             // Cuts that leave nothing are ignored, as the span clock ignores them.
             LoopUnit nothingLeft = Unit(300.0, cuts: Cut(Start, End));

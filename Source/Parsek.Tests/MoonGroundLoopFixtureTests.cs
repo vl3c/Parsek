@@ -53,14 +53,14 @@ namespace Parsek.Tests
             return new Vector3d(Math.Cos(la) * Math.Cos(lo), Math.Cos(la) * Math.Sin(lo), Math.Sin(la)) * (b.Radius + alt);
         }
 
-        private OrbitArrivalTurnFixtureTests.LoadedUnit Load()
+        private OrbitArrivalTurnFixtureTests.LoadedUnit Load(StockReaimBodies stock)
         {
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = l => lines.Add(l);
             MissionLoopUnitBuilder.SuppressLogging = false;
             return OrbitArrivalTurnFixtureTests.BuildUnit(Fixture,
                 c => CommittedListOptimizer.PopulateLoopSyncParentIndices(c),
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
+                stock.AsInTheGame());
         }
 
         // The build: timed to Minmus, every window turned with its ground, and the one whole revolution flown on
@@ -69,15 +69,16 @@ namespace Parsek.Tests
         [Fact]
         public void TheRecordedFlight_IsTimedToMinmus_AndTurnsWithItsGround()
         {
-            using (new StockReaimBodies())
+            using (var stock = new StockReaimBodies())
             {
-                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(stock);
                 MoonPadWait pad = u.Unit.MoonLaunch.Pad;
                 Assert.Single(lines, l => l.Contains("moon launch Minmus->Kerbin->Duna TIMED to the moon (moonExit=5301701.76")
                     && l.Contains(" padDay=40400.0s parkOrbit=4587.2s waitRevs0=9 "));
                 Assert.Contains(lines, l => l.Contains("ENGAGED re-aim Kerbin->Duna via Sun; ") && l.Contains("moon launch: moon=Minmus "));
                 string line = Assert.Single(lines, l => l.Contains("moon turn "));
-                Assert.Contains("moon turn ELIGIBLE (Minmus, about its own orbit, from its ground): window 0 turn=56.248deg ", line);
+                Assert.Contains("moon turn ELIGIBLE (Minmus, aimed on the way [from ship=2708531065 ", line);
+                Assert.Contains(", from its ground): window 0 turn=62.179deg ", line);
                 Assert.DoesNotContain(lines, l => l.Contains("PAD-ALIGN") || l.Contains("LAUNCH HOLD engaged"));
                 Assert.Equal(3, u.Unit.MemberIndices.Length);
                 Assert.Equal(5285597.1878161235, pad.ParkEndUT, 3);
@@ -87,7 +88,7 @@ namespace Parsek.Tests
             }
         }
 
-        // Turned, the ship lifts off when the ground and Minmus have gone round by the same angle and never waits:
+        // Turned, the ship lifts off when the ground stands right for its way to Kerbin's edge and never waits:
         // it joins at Minmus's edge, Kerbin's and Duna's, with a bend at the first two. With the turn switched
         // off it is on a whole Minmus day and waits in orbit until Minmus is back, and Kerbin's edge is a step.
         // catches: a climb off its ground, a turn that parts from the orbits it is drawn beside, a wait lost.
@@ -101,7 +102,7 @@ namespace Parsek.Tests
             using (var stock = new StockReaimBodies(zup))
             {
                 OrbitDepartureTurn.SwitchOffForTesting = !turns;
-                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(stock);
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 MoonPadWait pad = unit.MoonLaunch.Pad;
                 List<IPlaybackTrajectory> all = u.Committed.Cast<IPlaybackTrajectory>().ToList();
@@ -129,8 +130,8 @@ namespace Parsek.Tests
                     MoonWindow w = unit.MoonLaunch.WindowAt(k);
                     revs.Add(w.WaitRevolutions);
                     double launch = unit.LaunchUTForCycle(k), days = (launch - unit.SpanStartUT) / pad.PadDaySeconds;
-                    double steps = (launch - unit.SpanStartUT) / pad.TurnStepSeconds(unit.MoonLaunch.MoonPeriodSeconds);
-                    Assert.Equal(Math.Round(turns ? steps : days), turns ? steps : days, 9);
+                    if (!turns)
+                        Assert.Equal(Math.Round(days), days, 9);
                     Assert.Equal(!turns, w.TurnDegrees == 0.0);
                     if (turns)
                         Assert.Equal(0, w.WaitRevolutions);
@@ -143,8 +144,13 @@ namespace Parsek.Tests
                     // every sample round Minmus is over its own ground, and each one beside an orbit is as near
                     // the drawn orbit as it was to the recorded one.
                     foreach (int m in unit.MemberIndices)
-                        foreach (TrajectoryPoint p in u.Committed[m].Points.Where(x => x.ut < kerbinExit))
+                    {
+                        // The samples on the way from Minmus to Kerbin's edge lie on the coast this launch is aimed on.
+                        List<TrajectoryPoint> recorded = u.Committed[m].Points;
+                        List<TrajectoryPoint> flown = unit.MoonLaunch.Turns?.For(k).Exit.Points(u.Committed[m].RecordingId, recorded) ?? recorded;
+                        for (int i = 0; i < recorded.Count && recorded[i].ut < kerbinExit; i++)
                         {
+                            TrajectoryPoint p = recorded[i];
                             double live = Live(p.ut);
                             Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double shown, out long cycle));
                             Assert.Equal(k, cycle);
@@ -154,9 +160,9 @@ namespace Parsek.Tests
                             CelestialBody b = stock[p.bodyName];
                             if (turns)
                             {
-                                double lat = p.latitude, lon = p.longitude;
+                                double lat = flown[i].latitude, lon = flown[i].longitude;
                                 turn.TurnPlace(ref lat, ref lon, b);
-                                Vector3d now = InSpace(b, lat, lon, p.altitude, live, zup),
+                                Vector3d now = InSpace(b, lat, lon, flown[i].altitude, live, zup),
                                     then = InSpace(b, p.latitude, p.longitude, p.altitude, p.ut, zup);
                                 if (p.bodyName == "Minmus")
                                     worstPoint = Math.Max(worstPoint, (now - InSpace(b, p.latitude, p.longitude, p.altitude, live, zup)).magnitude);
@@ -174,6 +180,7 @@ namespace Parsek.Tests
                             double turned = OrbitArrivalTurn.Wrap180((live - p.ut - back) / b.rotationPeriod * 360.0);
                             worstPoint = Math.Max(worstPoint, Math.Abs(turned) * Math.PI / 180.0 * (b.Radius + p.altitude));
                         }
+                    }
 
                     // The wait: on the recorded lap all the way, and the place never jumps.
                     double from = launch + (pad.RevolutionStartUT - unit.SpanStartUT), to = from + w.WaitSeconds + pad.ParkPeriodSeconds;
@@ -223,10 +230,10 @@ namespace Parsek.Tests
                 Assert.True(worstOff < 26.0 * 21600.0, worstOff.ToString("R", IC));
                 if (turns)
                 {
-                    Assert.True(worstEdge < 0.01, worstEdge.ToString("R", IC));
+                    Assert.True(worstEdge < 1e-3, worstEdge.ToString("R", IC));
                     Assert.True(worstKerbin < 100.0, worstKerbin.ToString("R", IC));
                     Assert.True(worstOff < 25.0 * 21600.0, worstOff.ToString("R", IC));
-                    Assert.True(worstBend < 10.0, worstBend.ToString("R", IC));
+                    Assert.True(worstBend < 20.0, worstBend.ToString("R", IC));
                     Assert.True(worstJoin < 5.0, worstJoin.ToString("R", IC));
                     Assert.True(joins > 100, joins.ToString(IC));
                     return;

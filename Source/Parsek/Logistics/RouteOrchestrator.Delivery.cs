@@ -47,11 +47,9 @@ namespace Parsek.Logistics
             // Cycle id matches the dispatch/debit pair (cycle-{Completed + Skipped}).
             // M4a A3 (Horn A): NEITHER half bumps CompletedCycles any more (the
             // cycle-complete bump moved OUT of the per-window path to the loop
-            // caller, the loop-route run queue / EmitLoopCycle, so a multi-stop cycle's
-            // N windows all recompute the SAME cycleId here). The recompute stays
-            // in sync with the tick-start computation precisely because Completed
-            // and Skipped are stable across the windows of one cycle.
-            string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
+            // caller, the loop-route run queue / EmitLoopCycle); the windows of a
+            // multi-stop run carry the id it began with (Route.FlyingRunId).
+            string cycleId = NextCycleId(route);
 
             // Stop index from the per-crossing hand-off (M4a A3: the loop-route run queue
             // drives PendingStopIndex to the firing window's index per crossing;

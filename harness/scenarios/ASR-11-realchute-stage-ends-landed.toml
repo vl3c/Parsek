@@ -2,7 +2,7 @@ schema = 1
 id = "ASR-11-realchute-stage-ends-landed"
 # =====================================================================================
 # ASR-11: A STAGE LEFT LOADED UNDER OPEN REALCHUTE CANOPIES IS COMMITTED AS A LANDING, NOT A
-# CRASH. AUTHORED 2026-12-24, NEVER FLOWN (todo ABANDONED-STAGE-REALCHUTE-LOADED).
+# CRASH. LIVE-PROVEN 2026-12-25 (`2026-12-25_2015`, PASS, 76 s wall) (todo ABANDONED-STAGE-REALCHUTE-LOADED).
 # =====================================================================================
 #
 # WHAT IT PROVES. ParachuteDescentLiveReader reads a loaded stage's chutes from its
@@ -49,7 +49,7 @@ tier = "operator"
 description = "RealChute read on a loaded stage (todo ABANDONED-STAGE-REALCHUTE-LOADED): on modded-realchute the GS1 booster is dropped 1.4 km up, its six Mk2-R (RealChute canopies there) are opened, and the tree is committed in flight while it hangs under them. The reflection read must find six open canopies and the booster must be committed as a predicted touchdown, not a crash."
 instanceProfile = "modded-realchute"
 tags = ["ASR", "ASR-11", "Q4", "predicted-tail", "parachute", "staging", "controlled-child",
-        "commit-in-flight", "modded-realchute", "kerbin", "sandbox", "pending-flight"]
+        "commit-in-flight", "modded-realchute", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-low-chute-drop"

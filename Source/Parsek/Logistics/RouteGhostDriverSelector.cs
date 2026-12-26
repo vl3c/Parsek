@@ -42,7 +42,10 @@ namespace Parsek.Logistics
         /// status (Paused / EndpointLost / MissingSourceRecording / SourceChanged)
         /// and null routes are skipped, and so is a ghost-driving route whose origin or
         /// destination station is off the orbit its backing flight recorded
-        /// (<see cref="RouteStationOrbitGate"/>, looped station dock step 7). A null-yielding
+        /// (<see cref="RouteStationOrbitGate"/>, looped station dock step 7). A route whose ship did
+        /// not leave (<see cref="RouteLaunchGate.ShowsNoShip"/>) stays in the result with
+        /// <see cref="Mission.WaitsForLaunch"/> set: its unit stays built, the scenes leave it out of
+        /// the set they publish. A null-yielding
         /// <see cref="RouteBackingMission.BuildMission"/> (null route) never reaches
         /// the result. Emits a rate-limited per-frame summary (shared key).
         /// </summary>
@@ -62,6 +65,7 @@ namespace Parsek.Logistics
             int skippedNull = 0;
             int skippedByStation = 0;
             int skippedByError = 0;
+            int waiting = 0;
             for (int i = 0; i < routes.Count; i++)
             {
                 Route r = routes[i];
@@ -80,6 +84,11 @@ namespace Parsek.Logistics
                 try
                 {
                     mission = RouteBackingMission.BuildMission(r, currentUT);
+                    if (mission != null)
+                    {
+                        mission.WaitsForLaunch = RouteLaunchGate.ShowsNoShip(r, currentUT);
+                        RouteLaunchGate.HoldsBack(r, mission, currentUT);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -111,6 +120,12 @@ namespace Parsek.Logistics
                         StationHiddenFormatter, 5.0);
                     continue;
                 }
+                if (mission.WaitsForLaunch)
+                {
+                    waiting++;
+                    ParsekLog.VerboseRateLimitedComposed(Tag, WaitingLogKeys.Get(r.Id),
+                        new WaitingLog { RouteId = r.Id, UT = currentUT }, WaitingFormatter, 5.0);
+                }
                 result.Add(mission);
                 ghostDriving++;
             }
@@ -120,15 +135,33 @@ namespace Parsek.Logistics
             // all-zeros when no routes exist, the common case). A time-based rate limit
             // still re-emits the same line every interval; change-detection collapses a
             // steady state to a single line and re-emits only when a count actually moves.
-            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}|{4}|{5}",
-                ghostDriving, skippedByStatus, skippedNull, routes.Count, skippedByStation, skippedByError);
+            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}|{4}|{5}|{6}",
+                ghostDriving, skippedByStatus, skippedNull, routes.Count, skippedByStation, skippedByError, waiting);
             ParsekLog.VerboseOnChange(Tag, "select-ghost-driving", stateKey,
                 $"SelectGhostDrivingBackingMissions: ghostDriving={ghostDriving.ToString(ic)} " +
                 $"skippedByStatus={skippedByStatus.ToString(ic)} skippedNull={skippedNull.ToString(ic)} " +
                 $"skippedByStation={skippedByStation.ToString(ic)} " +
                 (skippedByError > 0 ? $"skippedByError={skippedByError.ToString(ic)} " : "") +
-                $"totalRoutes={routes.Count.ToString(ic)}");
+                $"totalRoutes={routes.Count.ToString(ic)} waiting={waiting.ToString(ic)}");
             return result;
+        }
+
+        private struct WaitingLog
+        {
+            public string RouteId;
+            public double UT;
+        }
+
+        private static readonly LogKeyCache<string> WaitingLogKeys =
+            new LogKeyCache<string>(Tag, id => "waits-for-launch-" + id);
+
+        private static readonly Func<WaitingLog, string> WaitingFormatter = FormatWaitingLine;
+
+        private static string FormatWaitingLine(WaitingLog state)
+        {
+            return "SelectGhostDrivingBackingMissions: route " + state.RouteId
+                + " ghost hidden: its ship did not leave, ut="
+                + state.UT.ToString("F1", CultureInfo.InvariantCulture);
         }
 
         private struct StationHiddenLog

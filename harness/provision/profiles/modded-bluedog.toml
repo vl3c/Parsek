@@ -4,13 +4,17 @@ baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbr
 instanceDir = "automation/modded-bluedog"   # created by CLONE
 
 # modded-bluedog = modded-restock PLUS Bluedog Design Bureau 1.14.0 (2026-12-22, todo
-# PART-PACK-SUPPORT), PINNED in pins.toml with the plugins its zip bundles. The part ghost parity
+# PART-PACK-SUPPORT) and Firefly 1.0.6 (2026-12-24, todo FIREFLY-ON-GHOSTS), PINNED in pins.toml with the plugins its zip bundles. The part ghost parity
 # lanes PP-34 and PP-35 photograph a chosen part of its 1.4k parts beside their ghosts.
 #
 # WATERFALL IS HERE. The zip bundles it and its engines are configured for it, so a real engine
 # draws Waterfall plumes while a ghost engine keeps the particle plume: an engine plume picture
 # reads `reference` and is never judged (docs/dev/design-part-ghost-parity.md, Appendix E, E.6).
 # The lanes here take no plume case. Unlike modded-compat it has no ReStock Waterfall config.
+#
+# FIREFLY IS HERE because its patches put a flame shape on Bluedog's Apollo pod and heat shield,
+# and because it adds 2 MB where an install of its own would take gigabytes. It draws nothing
+# outside an atmosphere, so PP-34 and PP-35 in orbit read as before. Lanes PP-73 to PP-76.
 #
 # ONE COPY OF EVERY PLUGIN. SystemHeat, DeployableEngines and SimpleAdjustableFairings are the
 # versions the zip bundles, not the ones other profiles pin. B9PartSwitch is the dev install's
@@ -87,6 +91,18 @@ name = "BluedogDesignBureau"
 required = true
 pin = "bluedogdesignbureau"
 reason = "Owner request 2026-12-22: Bluedog Design Bureau 1.14.0 with its bundled plugins; lanes PP-34 / PP-35."
+
+[[optionalMods]]
+name = "FireflyAPI"
+required = true
+pin = "fireflyapi"
+reason = "Firefly's plugin dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "Firefly"
+required = true
+pin = "firefly"
+reason = "Owner request 2026-12-24: Firefly's own flames, sparks and smoke on ghosts; lanes PP-73 to PP-76."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

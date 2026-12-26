@@ -447,9 +447,9 @@ namespace Parsek.Tests
         [Fact]
         public void VerifiedStamp_TheAcceptedFormatIsPartOfTheMatch()
         {
-            SidecarVerifiedStamps.Stamp a = SidecarVerifiedStamps.Capture(
+            SidecarVerifiedStamps.Stamp a = SidecarVerifiedStamps.Describe(
                 "id", 1, 1, RecordingStore.CurrentRecordingSchemaGeneration, 0, false, false, "p", null, null);
-            SidecarVerifiedStamps.Stamp b = SidecarVerifiedStamps.Capture(
+            SidecarVerifiedStamps.Stamp b = SidecarVerifiedStamps.Describe(
                 "id", 1, 2, RecordingStore.CurrentRecordingSchemaGeneration, 0, false, false, "p", null, null);
             Assert.True(a.Matches(a));
             Assert.False(a.Matches(b));

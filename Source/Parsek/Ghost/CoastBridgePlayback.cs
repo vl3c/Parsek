@@ -220,7 +220,7 @@ namespace Parsek
             }
 
             if (bridges != null && bridges.Count > 1)
-                bridges.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                bridges.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
 
             cache.Key = key;
             cache.SectionsRef = sections;

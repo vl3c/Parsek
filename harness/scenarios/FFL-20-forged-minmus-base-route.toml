@@ -1,0 +1,118 @@
+schema = 1
+id = "FFL-20-forged-minmus-base-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE FROM THE PAD TO A BASE ON THE GROUND OF MINMUS DELIVERS ON TWO LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1408` PASS on its first flight (690a1af4b, 214 s),
+# and `2026-12-24_2232` PASS (747bb0dbe2, 198 s) on the build whose loops fly on after a station.
+#
+# RULES (docs/dev/route-and-loop-rules.md): a route leaves when the ground, the moon and the stop stand as recorded. The
+# base turns with Minmus, so it asks for nothing of its own: the route leaves on the launches of FFL-19, the same flight as
+# a loop, and ends at the dock. Until 2026-12-24 the ship missed Minmus by 20.2 of its spheres on the way (todo
+# LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT).
+#
+# THE FLIGHT IS MADE UP. `kerbin-ground-minmus-base` of `ForgedFlights`: pad, climb, straight to Minmus, docked at the
+# base, 10 LiquidFuel left. The preset `forged-kerbin-ground-minmus-base` (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair` and stands the base in the save: pid 2710512000, a tank of 660 of 720 LiquidFuel. The route is made
+# here, by the player's own steps.
+#
+# THE DRIVE: the player stays on the pad, makes and starts the route, and reads the base's tank after both docks. The base
+# is never loaded: it is made up at the height of the flight, not of Minmus's ground, and would fall or be buried.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches 475261.78 and 651175.99,
+# docks 647101.63 and 823015.84.
+#
+# WHAT IT PROVES: 1. a dock at a base makes a route. 2. The route is timed to Kerbin's ground and to Minmus (the launch
+# times above). 3. 10 LiquidFuel arrive in the unloaded base at each dock, once.
+# A RED MEANS: at `create`, the game refuses the base as a stop; at `turns to Minmus` or a FIRED time, the route lost its
+# timing; at the tank, a lost, doubled or part delivery.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: SRF routes end at a base on Kerbin; no route of ours ends at one on a moon.
+#   2 explicit-UT waits only.                  3 dwells: 230 and 250 game s at 10x round each dock.
+#   4 550,000 game s at 10000x (about 60 s wall). 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 240 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a base on the ground of Minmus, run as a supply route: it leaves when Kerbin's ground and Minmus stand as recorded, and leaves 10 LiquidFuel in the unloaded base on two launches running."
+instanceProfile = "stock-minimal"
+tags = ["FFL-20", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "minmus", "docking", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-minmus-base"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "07a560e7eff6639b2f12a9c9ae4e47f1", name = "FFL20 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL20 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl20-active" }, expect = "OK" },
+  # The first run: launch 475261.78, dock 647101.63.
+  { cmd = "WarpToUT", args = { ut = "646900", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "647130", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl20-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  # The second: launch 651175.99, dock 823015.84.
+  { cmd = "WarpToUT", args = { ut = "822800", maxRate = "10000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "823050", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl20-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "minmus", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 8, max = 8 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=07a560e7eff6639b2f12a9c9ae4e47f1 route=[^ \\r\\n]+ name='FFL20 Fuel Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL20 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "MissionLoopUnit: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 turns to Minmus round Kerbin: ",
+  "PhaseLock APPLIED: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1 [^\\r\\n]*zeroDrift=yes firstLaunch=47526[12]\\.[0-9]+ [^\\r\\n]*scheduleWithinTol=yes ",
+  "(?s)MISSIONMARK label=ffl20-active (?:(?!MISSIONMARK label=ffl20-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=64710[12](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl20-active (?:(?!MISSIONMARK label=ffl20-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Minmus Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl20-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL20 Fuel Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl20-docked1 (?:(?!MISSIONMARK label=ffl20-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=82301[56](?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl20-docked1 (?:(?!MISSIONMARK label=ffl20-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Minmus Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl20-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL20 Fuel Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "UnsupportedRendezvous",
+  "PhaseLock SKIPPED: mission='[^']*' tree=07a560e7eff6639b2f12a9c9ae4e47f1",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

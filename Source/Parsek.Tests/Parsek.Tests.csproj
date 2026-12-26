@@ -56,6 +56,11 @@
       <HintPath>$(KSPDir)\GameData\000_ClickThroughBlocker\Plugins\ClickThroughBlocker.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <!-- ToolbarControl, whose types the toolbar code loads when a test compiles it -->
+    <Reference Include="ToolbarControl">
+      <HintPath>$(KSPDir)\GameData\001_ToolbarControl\Plugins\ToolbarControl.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <!-- ParticleSystem, for headless fakes of ghost FX lists (GhostFxFingerprint.BuildEntries) -->
     <Reference Include="UnityEngine.ParticleSystemModule">
       <HintPath>$(KSPDir)\KSP_x64_Data\Managed\UnityEngine.ParticleSystemModule.dll</HintPath>

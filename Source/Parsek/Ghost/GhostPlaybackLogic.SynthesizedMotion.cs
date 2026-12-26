@@ -309,6 +309,7 @@ namespace Parsek
 
             restored += RestoreModSpins(synth);
             restored += RestoreModClips(synth);
+            restored += RestoreModPoses(synth);
 
             if (restored > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", "loop-synth-restore",
@@ -339,6 +340,7 @@ namespace Parsek
             // The same shape: a pure function of the UT.
             DriveModSpins(state, synth, currentUT);
             DriveModClips(state, synth, currentUT);
+            DriveModPoses(state, synth, currentUT);
 
             // The APPLIED world rotation — post-positioning, post-frame-resolution, correct on
             // Absolute and RELATIVE sections alike because it is the transform, not stored data.
@@ -448,6 +450,8 @@ namespace Parsek
             {
                 ConverterLoopGhostInfo loop = synth.converterLoops[i];
                 if (loop == null || !loop.active) continue;
+                // The part is still folding out, and that clip owns the pieces.
+                if (loop.followsDeploy && currentUT < loop.activeSinceUT) continue;
                 if (loop.transforms == null || loop.transforms.Count == 0) continue;
 
                 float phase = ComputeConverterLoopPhase(
@@ -518,7 +522,7 @@ namespace Parsek
         /// <summary>
         /// Starts or stops the deploy-driven loops of one part
         /// (<see cref="ConverterLoopGhostInfo.followsDeploy"/>): called by the DeployableExtended /
-        /// Retracted events with the recorded event UT and by the snapshot baseline's
+        /// Retracted events with the UT the deploy motion ends and by the snapshot baseline's
         /// ModuleAnimationGroup isDeployed. The converter edges never touch these loops, and these
         /// calls never touch a converter-driven one.
         /// </summary>
@@ -1086,7 +1090,8 @@ namespace Parsek
         /// mover.position, mover.up)</c>; <c>CopyRotationConstraint</c> / <c>CopyPositionConstraint</c>
         /// copy the target's rotation / position, local when <c>isLocal</c>, else world.
         /// <c>ModuleAdvancedLookAtConstraint</c> (DeployableEngines.dll, decompiled) is ReStock's
-        /// look-at with the target's own up.
+        /// look-at with the target's own up. KSPWheel <c>ConstraintData.updateLookLocked</c> (KSPWheel.dll,
+        /// decompiled) turns the mover about one axis by the target's bearing in the mover's own frame.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static bool ApplyLookAtConstraintsOnce(List<LookAtConstraintGhostInfo> constraints)
@@ -1126,6 +1131,19 @@ namespace Parsek
                             turned |= Mathf.Abs(Quaternion.Dot(before, mover.rotation)) < LookAtSettledDot;
                         }
                         break;
+                    case GhostTransformConstraintKind.LookLocked:
+                        for (int m = 0; m < c.movers.Count; m++)
+                        {
+                            Transform mover = c.movers[m];
+                            if (mover == null || c.lockedAxis < 0) continue;
+                            float turn = LockedLookDegrees(
+                                mover.InverseTransformPoint(c.target.position), c.lockedAxis) + c.lockedOffsetDegrees;
+                            if (float.IsNaN(turn)) continue;
+                            mover.localRotation *= Quaternion.AngleAxis(turn,
+                                c.lockedAxis == 0 ? Vector3.right : c.lockedAxis == 1 ? Vector3.up : Vector3.forward);
+                            turned |= Mathf.Abs(Mathf.DeltaAngle(turn, 0f)) > LockedLookSettledDegrees;
+                        }
+                        break;
                     case GhostTransformConstraintKind.CopyRotation:
                         for (int m = 0; m < c.movers.Count; m++)
                         {
@@ -1147,6 +1165,17 @@ namespace Parsek
                 }
             }
             return turned;
+        }
+
+        private const float LockedLookSettledDegrees = 0.1f;
+
+        /// <summary>Pure: the target's bearing about one of the mover's own axes, in degrees.</summary>
+        internal static float LockedLookDegrees(Vector3 target, int axis)
+        {
+            double bearing = axis == 0 ? -System.Math.Atan2(target.y, target.z)
+                : axis == 1 ? System.Math.Atan2(target.x, target.z)
+                : -System.Math.Atan2(target.x, target.y);
+            return (float)(bearing * (180.0 / System.Math.PI));
         }
 
         /// <summary>
@@ -1217,9 +1246,9 @@ namespace Parsek
                 // deployed and nothing is animating it.
                 if (!IsDeployablePoseFullyDeployedForTracker(state, s))
                 {
-                    // DISCRIMINATOR 1 of 2. A tracking panel that never aims has exactly two
-                    // possible reasons and they need opposite fixes; this line says which, so the
-                    // next red is one read rather than a re-flight. (The other is at the aim site.)
+                    // DISCRIMINATOR 1 of 3. A tracking panel that never aims has exactly three
+                    // possible reasons and they need different fixes; this line says which, so the
+                    // next red is one read rather than a re-flight. (The others are at the target and the aim.)
                     // IsVerboseEnabled-guarded because the rate limiter cannot stop the CALLER from
                     // building the string: this runs every frame for every stowed panel on every
                     // ghost, and a stowed panel is the common case.
@@ -1256,7 +1285,16 @@ namespace Parsek
 
                 Transform pivot = s.pivotTransform;
                 CelestialBody target = ResolveTrackingBody(state, s.target);
-                if (target == null) continue;
+                if (target == null)
+                {
+                    // DISCRIMINATOR 3 of 3: a tracker of the planet the ship is at, before the ghost knows it.
+                    if (ParsekLog.IsVerboseEnabled)
+                        ParsekLog.VerboseRateLimited("GhostVisual",
+                            $"sun-track-target-{s.partPersistentId}-{s.moduleIndex}",
+                            $"Sun tracking held (no target) pid={s.partPersistentId}: midx={s.moduleIndex} " +
+                            $"target={s.target} body='{state.lastInterpolatedBodyName}'", 30.0);
+                    continue;
+                }
 
                 // BOTH the axis and the reference are read in the PIVOT'S OWN NEUTRAL FRAME, and
                 // that is the whole of the 2026-08-11 H36 fix. ApplySunTrackingAngle POST-multiplies
@@ -1289,7 +1327,7 @@ namespace Parsek
                         toSun, axisWorld, referenceForward,
                         out float aim, out float targetPerp, out float referencePerp))
                 {
-                    // DISCRIMINATOR 2 of 2. The gate is OPEN here, so this is the geometric hold —
+                    // DISCRIMINATOR 2 of 3. The gate is OPEN here, so this is the geometric hold —
                     // and the two projection magnitudes say which of the three degeneracies it is.
                     // Same per-frame string-building guard as the gate line above: a hold persists
                     // for as long as the geometry does, so this would run every frame.

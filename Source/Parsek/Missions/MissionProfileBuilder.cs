@@ -133,7 +133,11 @@ namespace Parsek
             {
                 if (!line.IsDrawn) continue;
                 VesselLineInput input = ToInput(req, line, launchBody);
-                input.ParentLeg = ParentLegOf(line, analyzed);
+                if (TryParentAtSeparation(line, analyzed, out MissionProfileLine parent, out double sep))
+                {
+                    input.ParentLeg = ParentLegOf(line, parent, sep);
+                    input.ParentOrbit = MissionPhaseAnalyzer.ParentOrbitAt(parent.Plan, sep);
+                }
                 line.Plan = MissionPhaseAnalyzer.Analyze(input);
                 if (!string.IsNullOrEmpty(line.LineId)) analyzed[line.LineId] = line;
             }
@@ -171,12 +175,20 @@ namespace Parsek
             return null;
         }
 
-        private static ProfilePhase ParentLegOf(MissionProfileLine line, Dictionary<string, MissionProfileLine> analyzed)
+        private static bool TryParentAtSeparation(MissionProfileLine line, Dictionary<string, MissionProfileLine> analyzed,
+            out MissionProfileLine parent, out double sep)
         {
-            if (string.IsNullOrEmpty(line.ParentLineId) || line.IsPerson) return null;
-            if (!analyzed.TryGetValue(line.ParentLineId, out MissionProfileLine parent) || parent.Plan == null) return null;
-            double sep = !double.IsNaN(line.StartUT) ? line.StartUT
+            parent = null;
+            sep = double.NaN;
+            if (string.IsNullOrEmpty(line.ParentLineId) || line.IsPerson) return false;
+            if (!analyzed.TryGetValue(line.ParentLineId, out parent) || parent.Plan == null) return false;
+            sep = !double.IsNaN(line.StartUT) ? line.StartUT
                 : line.Pieces.Count > 0 && line.Pieces[0] != null ? line.Pieces[0].StartUT : double.NaN;
+            return true;
+        }
+
+        private static ProfilePhase ParentLegOf(MissionProfileLine line, MissionProfileLine parent, double sep)
+        {
             ProfilePhase leg = MissionPhaseAnalyzer.ParentLegAt(parent.Plan, sep);
             if (leg != null)
                 ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
@@ -260,13 +272,14 @@ namespace Parsek
                 "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} " +
                 "maneuvers={18} maneuverBurns={19} measured={20}/{21} measureRefused={22} ms={23:F2} flags={24} " +
                 "mergedPiecesLeft={25} quietParts={26} lonePhasesDropped={27} evaFolded={28} measureBurnPoints={29} " +
-                "measureCutCoasts={30}",
+                "measureCutCoasts={30} breakups={31} breakupLinesFolded={32}",
                 p.MissionId ?? "<none>", p.TreeId ?? "<none>", p.LineCount, p.Phases, p.Events, p.Burns,
                 p.DvEstimated, p.Burns, p.DvRecorded, p.Inferred, p.OrbitUnknown, p.Unclassified,
                 p.Reflown, p.ClippedByInclude, p.Gaps, tally.Partners, tally.Collapsed, p.Rows.Count,
                 p.Maneuvers, p.ManeuverBurns, p.Measured, p.MeasureAttempts, FormatRefusals(p.MeasureRefusals),
                 watch.Elapsed.TotalMilliseconds, p.Flags, tally.MergedPiecesLeft, p.QuietPlacedParts,
-                p.LoneEvaPhasesDropped, p.EvasFolded, p.MeasureBurnPoints, p.MeasureCutCoasts));
+                p.LoneEvaPhasesDropped, p.EvasFolded, p.MeasureBurnPoints, p.MeasureCutCoasts,
+                p.Breakups, p.BreakupLinesFolded));
         }
 
         // "frame-speed:2,span-too-short:5" in reason order, "none" when nothing was refused.

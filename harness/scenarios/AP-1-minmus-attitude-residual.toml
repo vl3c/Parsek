@@ -16,7 +16,7 @@ id = "AP-1-minmus-attitude-residual"
 # `ghostRenderTracing` off. `ghostlife.py` v3 reads it into the `attitude` facet.
 #
 # THE HOST. The committed Minmus loop subject V7M flies (fixture `minmus-orbit-recorded`,
-# tree aa4357...), cycle 1 only. The two `WarpToUT` spans are what make the tracer write
+# tree aa4357...), launch 0 only. The two `WarpToUT` spans are what make the tracer write
 # lines continuously (V7M's TimeJump-only shape wrote 63 initial-window lines in all;
 # wave 5's V7W measured ~1,150 lines per warped span on the same subject): the first
 # crosses the Kerbin->Minmus SOI seam, where V7W's rendered attitude swept ~141 deg in
@@ -52,7 +52,9 @@ craft              = []
 
 [driver]
 kind = "seam"
-# V7M's prelude and cycle-1 epochs verbatim; `verboseLogging=true` carries the VERBOSE
+# V7M's prelude and its waits, counted from the loop's own launch (`slp.relaunchUt`) since
+# 2026-12-25: PR 3646 launches this loop when Minmus lines up, at 285895.0 instead of 1077505.7,
+# and the fixed times met no ghost (`2026-12-25_1747`, INVALID). Green on them: `2026-12-25_1800`. `verboseLogging=true` carries the VERBOSE
 # AfterUpdate lines (the gate's non-important emits), `ghostRenderTracing=true` the
 # tracer itself.
 steps = [
@@ -63,14 +65,14 @@ steps = [
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345035" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345155" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "1345235", maxRate = "10" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267529}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267649}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+267729}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267849}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276900}" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "1355006", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+277500}", maxRate = "50" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 

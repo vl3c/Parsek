@@ -124,6 +124,29 @@ namespace Parsek.Tests
             Assert.Null(GhostEngineFxCurves.ForNode(nodeType, null));
         }
 
+        [Theory]
+        [InlineData("MODEL_MULTI_PARTICLE")]
+        [InlineData("MODEL_PARTICLE")]
+        [InlineData("PREFAB_PARTICLE")]
+        public void Curves_CarryTheNodesScale(string nodeType)
+        {
+            var node = new ConfigNode(nodeType);
+            Assert.Equal(1f, GhostEngineFxCurves.ForNode(nodeType, node).localScale.y);
+            node.AddValue("localScale", "0.2,0.3, 0.4");
+            var scale = GhostEngineFxCurves.ForNode(nodeType, node).localScale;
+            Assert.Equal(0.2f, scale.x);
+            Assert.Equal(0.3f, scale.y);
+            Assert.Equal(0.4f, scale.z);
+        }
+
+        [Fact]
+        public void Wiring_TheNodesScaleReachesModelsAndPrefabs()
+        {
+            string builder = GhostSource("EngineFxBuilder.cs");
+            Assert.Contains("single || srcFxTransform == firstMount, fxCurves.localScale);", builder);
+            Assert.Contains("fxInstance.transform.localScale = Vector3.Scale(fxInstance.transform.localScale, fxCurves.localScale);", builder);
+        }
+
         // ---- the scan carries the curves ----------------------------------------------
 
         [Fact]
@@ -354,20 +377,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void HasLitThrustDrivenFx_NeedsPowerAndAThrustRule()
+        public void HasLitAirDrivenFx_NeedsPowerAndAThrustRule()
         {
             var info = new EngineGhostInfo { partPersistentId = 1, usesThrustFraction = true };
             var state = new GhostPlaybackState
             {
                 engineInfos = new Dictionary<ulong, EngineGhostInfo> { { 256UL, info } }
             };
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(null));
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(new GhostPlaybackState()));
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(state));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(null));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(new GhostPlaybackState()));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(state));
             info.currentPower = 0.5f;
-            Assert.True(GhostPlaybackLogic.HasLitThrustDrivenFx(state));
+            Assert.True(GhostPlaybackLogic.HasLitAirDrivenFx(state));
             info.usesThrustFraction = false;
-            Assert.False(GhostPlaybackLogic.HasLitThrustDrivenFx(state));
+            Assert.False(GhostPlaybackLogic.HasLitAirDrivenFx(state));
         }
 
         [Fact]
@@ -483,7 +506,7 @@ namespace Parsek.Tests
         public void Wiring_RulesReplaceTheBoostAndTheRatio()
         {
             string builder = GhostSource("EngineFxBuilder.cs");
-            Assert.Contains("if (!TryAddModelFxRule(fxInstance, info, engine, groupName, fxCurves))\n" +
+            Assert.Contains(": !TryAddModelFxRule(fxInstance, info, engine, groupName, fxCurves))\n" +
                 "                                    GhostVisualBuilder.ApplyGhostEngineFxSizeBoost(", builder);
             Assert.Contains("if (!isStockAsset || !TryAddPrefabFxRule(fxInstance, info, engine, groupName, fxCurves))\n" +
                 "                            GhostVisualBuilder.ApplyGhostEngineFxSizeBoost(", builder);

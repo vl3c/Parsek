@@ -54,7 +54,7 @@ namespace Parsek
             if (body == null)
                 return false;
             GhostPlaybackLogic.TryResolveTailPlanetTurn(
-                body, turnBack.CirclingOrbitTurn(body.bodyName), out GhostPlaybackLogic.TailPlanetTurn turn);
+                body, turnBack.CirclingOrbitTurn(circling), out GhostPlaybackLogic.TailPlanetTurn turn);
             return GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out carry);
         }
 
@@ -68,7 +68,7 @@ namespace Parsek
             if (traj == null || units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
                 return null;
             double nowUT = Planetarium.GetUniversalTime();
-            shadowSections = GhostPlaybackLogic.HasCircledAwayFromStation(index, traj, nowUT, playbackUT, units);
+            shadowSections = GhostPlaybackLogic.DrawsFromOwnSamples(index, traj, nowUT, playbackUT, units);
             // Asked whatever that answer is, as the draw asks it (GhostPlaybackEngine.SetCirclingScope): a ship
             // that circles inside its approach to a station has not circled away from one.
             return GhostPlaybackLogic.TryGetCirclingOrbit(

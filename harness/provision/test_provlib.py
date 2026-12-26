@@ -10,6 +10,7 @@ no network, no filesystem writes.
 
 import inspect
 import os
+import re
 import tomllib
 import unittest
 
@@ -263,7 +264,7 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
 
 
 class ModdedPartsProfileTests(unittest.TestCase):
-    """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, SCN-1, TRJ-1) is modded-restock
+    """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, SCN-1, TRJ-1, KER-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -272,7 +273,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
              "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
              "infernalroboticsnext", "irconnectionsystem", "dockingfunctions",
-             "hullcamvds", "trajectories"]
+             "hullcamvds", "trajectories", "cameratools", "kerbalengineer"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -308,8 +309,9 @@ class ModdedPartsProfileTests(unittest.TestCase):
 
 class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
-    PP-35), modded-procedural (todo PROCEDURAL-PART-SUPPORT, PP-49 and PP-50) and
-    modded-stations (todo STATION-PACKS, PP-62 to PP-65) are each modded-restock plus EXACTLY
+    PP-35), modded-procedural (todo PROCEDURAL-PART-SUPPORT, PP-49 and PP-50),
+    modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -321,11 +323,13 @@ class PartPackProfileTests(unittest.TestCase):
                            "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
                            "kspcommunitypartmodules"],
-        "modded-bluedog": ["bluedogdesignbureau"],
+        "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
                               "routils", "serializationfix"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
+        "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
+                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -335,10 +339,13 @@ class PartPackProfileTests(unittest.TestCase):
                            "Firespitter", "KerbalReusabilityExpansion", "KSPCommunityPartModules"},
         "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
                            "DeployableEngines", "SystemHeat", "Waterfall",
-                           "CommunityResourcePack"},
+                           "CommunityResourcePack", "Firefly", "FireflyAPI"},
         "modded-procedural": {"ROUtils", "000_SerializationFix"},
         "modded-stations": {"htRobotics", "HabTechProps", "Benjee10_sharedAssets",
                             "CommunityResourcePack"},
+        "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",
+                       "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
+                       "000_TexturesUnlimited"},
     }
 
     def _load(self, name):
@@ -417,6 +424,43 @@ class ModdedB9AeroProfileTests(unittest.TestCase):
             self.assertEqual(mr.get(key), b9.get(key), key)
 
 
+class ModdedMinorPlanetsProfileTests(unittest.TestCase):
+    """modded-minor-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lanes OPM-10 to OPM-13) is
+    modded-planets plus EXACTLY Minor Planets Expansion and the right names of three of its rock
+    textures, appended last, so a red lane there can only be about its bodies."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_the_minor_planets_pin(self):
+        pl = self._load("modded-planets.toml")
+        mp = self._load("modded-minor-planets.toml")
+        n = len(pl["optionalMods"])
+        self.assertEqual(pl["optionalMods"], mp["optionalMods"][:n])
+        self.assertEqual([("MinorPlanetsExpansion", "minorplanetsexpansion", None, True),
+                          ("ParsekTestMinorPlanetsTextures", None, "gamedata/ParsekTestMinorPlanetsTextures", True)],
+                         [(o["name"], o.get("pin"), o.get("repoFolder"), o["required"]) for o in mp["optionalMods"][n:]])
+
+    def test_the_rock_textures_have_the_names_of_the_game(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "gamedata", "ParsekTestMinorPlanetsTextures",
+                               "BoulderTextures.cfg"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(["Flake", "Havous", "Kal"], re.findall(r"@Body\[(\w+)\]", text))
+        names = re.findall(r"BUILTIN/(.*)", text)
+        self.assertEqual(12, len(names))
+        self.assertTrue(all(n.endswith("Boulder [Diffuse]") for n in names), names)
+        self.assertEqual(text.count("{"), text.count("}"))
+
+    def test_it_matches_modded_planets_everywhere_else(self):
+        pl = self._load("modded-planets.toml")
+        mp = self._load("modded-minor-planets.toml")
+        self.assertEqual("modded-minor-planets", mp["name"])
+        self.assertEqual("automation/modded-minor-planets", mp["instanceDir"])
+        for key in (set(pl) | set(mp)) - {"name", "instanceDir", "optionalMods"}:
+            self.assertEqual(pl.get(key), mp.get(key), key)
+
+
 class ModdedPlanetsProfileTests(unittest.TestCase):
     """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
     EXACTLY the pinned planet pack and calendar mod, appended after modded-compat's own optional mods, so a
@@ -448,6 +492,42 @@ class ModdedPlanetsProfileTests(unittest.TestCase):
                 continue
             self.assertEqual(mc.get(key), pl.get(key),
                              "modded-planets differs from modded-compat at %r" % key)
+
+
+class ModdedNerteaProfileTests(unittest.TestCase):
+    """modded-nertea (todo NERTEA-PARTS-2, lanes PP-53 to PP-56) is modded-compat plus EXACTLY
+    Nertea's engine and tank packs and what they need, each folder owned by one pin."""
+
+    ADDED = [("KerbalAtomics", "kerbalatomics"), ("CryoEngines", "cryoengines"),
+             ("CryoTanks", "cryotanks"), ("FarFutureTechnologies", "farfuturetechnologies"),
+             ("SpaceDust", "spacedust"), ("SystemHeat", "systemheat")]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_nertea_is_modded_compat_plus_exactly_these_pins(self):
+        mc, ne = self._load("modded-compat.toml"), self._load("modded-nertea.toml")
+        n = len(mc["optionalMods"])
+        self.assertEqual(mc["optionalMods"], ne["optionalMods"][:n])
+        self.assertEqual(self.ADDED, [(o["name"], o["pin"]) for o in ne["optionalMods"][n:]])
+        self.assertTrue(all(o["required"] for o in ne["optionalMods"][n:]))
+        self.assertEqual("automation/modded-nertea", ne["instanceDir"])
+        for key in set(mc) | set(ne):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(mc.get(key), ne.get(key), key)
+
+    def test_every_folder_has_one_owner_and_what_the_packs_need_is_there(self):
+        ne = self._load("modded-nertea.toml")
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        folders = list(ne["devSourcedMods"])
+        for opt in ne["optionalMods"]:
+            folders += pins[opt["pin"]]["gamedataFolders"]
+        self.assertEqual(len(folders), len(set(folders)))
+        self.assertLessEqual({"CommunityResourcePack", "DeployableEngines", "DynamicBatteryStorage",
+                              "SystemHeat", "SpaceDust", "CryoTanks", "B9PartSwitch", "Waterfall"},
+                             set(folders))
 
 
 class ModdedSitesProfileTests(unittest.TestCase):

@@ -275,7 +275,8 @@ namespace Parsek.Tests
                 StringComparison.Ordinal);
             Assert.True(seam >= 0 && gate > seam,
                 "the seam carry walks every leg, the head leg included, before the forward gate");
-            Assert.Contains("double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);", run);
+            // A way down that a wait brings back over its place takes no turn (the piece clock's Spin).
+            Assert.Contains("? 0.0 : legClock.Spin(ForwardLegSeamSpinSeconds(legSeamUT, headUT));", run);
             Assert.Contains("seamSpinSeconds = legSeamSpin,", run);
             // Per frame per turned leg, so the key and message are interpolated handlers built
             // only when the line emits, never an eager concat / string.Format.

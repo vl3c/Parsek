@@ -862,6 +862,9 @@ namespace Parsek.TestCommands
             foreach (PartModule m in wc.Real.rootPart.Modules)
                 if (m is FXModuleAnimateThrottle clip)
                     sb.Append(" real[").Append(clip.animationName).Append("]=").Append(clip.animState.ToString("0.000", Ic));
+                else if (GhostB9ClipDrive.IsModule(m.moduleName)
+                    && ModPartMember.TryReadFloat(m, GhostB9ClipDrive.StateField, out float b9State))
+                    sb.Append(" real[").Append(ModPartMember.ReadText(m, "animationName")).Append("]=").Append(b9State.ToString("0.000", Ic));
             AppendGlows(sb, "event", wc.Ghost?.State, ut);
             AppendGlows(sb, "start", wc.State?.StartGhost?.State, ut);
             ParsekLog.Info(Tag, $"case {wc.CaseId}: glow burnS={(Time.realtimeSinceStartup - wc.State.PressRealtime).ToString("0.0", Ic)} " +

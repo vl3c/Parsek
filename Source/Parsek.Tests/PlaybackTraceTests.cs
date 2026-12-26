@@ -216,6 +216,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void MaybeEmitFrame_StandingAtTheEvent_IsLoggedOnce()
+        {
+            var traj = MakeTrajWithStructuralEvent("rec-held", 10.0);
+            var logLines = new List<string>();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                for (int frame = 0; frame < 1000; frame++)
+                    PlaybackTrace.MaybeEmitFrame(traj, ghostIdx: 0, currentUT: 10.0, renderedPos: new Vector3(frame, 0, 0));
+                Assert.Single(logLines, l => l.Contains("[PlaybackTrace]"));
+                PlaybackTrace.MaybeEmitFrame(traj, ghostIdx: 0, currentUT: 10.02, renderedPos: Vector3.zero);
+                Assert.Equal(2, logLines.FindAll(l => l.Contains("[PlaybackTrace]")).Count);
+            }
+            finally { ParsekLog.ResetTestOverrides(); ParsekLog.SuppressLogging = true; }
+        }
+
+        [Fact]
         public void MaybeEmitFrame_InsideWindow_EmitsLogLine()
         {
             var traj = MakeTrajWithStructuralEvent("rec-in", 10.0);

@@ -344,6 +344,35 @@ namespace Parsek.Tests
             Assert.Contains("Ike", r.Reason);
         }
 
+        // The hold waits for the moon; the station there is left to the turn of the path (MoonStationLock).
+        [Fact]
+        public void StationRoundTheOneConstrainedMoon_IsNamed_AndTheMoonStaysSupported()
+        {
+            var bodies = Bodies(("Duna", "Sun"), ("Ike", "Duna"), ("Tal", "Duna"));
+            DestinationConstraintExtractor.DestinationConstraintSet Of(params PhaseConstraint[] all)
+                => DestinationConstraintExtractor.ExtractDestinationConstraints(all.ToList(), "Duna", bodies);
+            PhaseConstraint ike = Orbital("Ike", period: 65518.0);
+
+            var r = Of(Orbital("Duna"), ike, Station("Ike"));
+            Assert.True(r.Supported);
+            Assert.False(r.HasStation);
+            Assert.Equal("Ike", r.MoonStation.Value.BodyName);
+            Assert.Equal("Ike", Assert.Single(r.Constraints).BodyName);
+
+            // Anything else that has to be in place beside it: closed as before.
+            foreach (var other in new[]
+            {
+                Of(Orbital("Duna"), ike, Station("Ike"), Station("Duna")),
+                Of(Rotation("Duna"), Orbital("Duna"), ike, Station("Ike")),
+                Of(Orbital("Duna"), ike, Orbital("Tal", period: 9000.0), Station("Ike")),
+                Of(Orbital("Duna"), ike, Station("Tal")),
+            })
+            {
+                Assert.False(other.Supported);
+                Assert.Null(other.MoonStation);
+            }
+        }
+
         [Fact]
         public void StationPlusLanding_JointCandidate_StaysSupported()
         {

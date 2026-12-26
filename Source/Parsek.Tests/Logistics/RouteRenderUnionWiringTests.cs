@@ -138,5 +138,19 @@ namespace Parsek.Tests.Logistics
                 new Regex(@"\bBuild\(\s*MissionStore\.Missions", RegexOptions.Singleline),
                 body);
         }
+
+        // The published set and the render manifest read which ship did not leave off the SAME list:
+        // a seam that passes none would draw that ship in its scene only.
+        [Theory]
+        [InlineData("Controllers/ParsekFlight.cs")]
+        [InlineData("Controllers/ParsekKSC.cs")]
+        [InlineData("Controllers/ParsekTrackingStation.cs")]
+        public void Seam_PassesUnionedListToTheLiveViewAndTheManifest(string fileName)
+        {
+            string body = ExtractDriveMissionLoopUnitsBody(ResolveSourceFile(fileName));
+
+            Assert.Matches(new Regex(@"ResolveLiveUnits\([^;]*\bunioned\);", RegexOptions.Singleline), body);
+            Assert.Matches(new Regex(@"NotePlan\([^;]*\bunioned,", RegexOptions.Singleline), body);
+        }
     }
 }

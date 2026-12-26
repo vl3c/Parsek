@@ -185,13 +185,14 @@ namespace Parsek.Tests
             Assert.Equal(4, b);
             Assert.True(window.TryFindLandingTurnSection(1768.0, out int c));
             Assert.Equal(6, c);
-            // Never a checkpoint (the turned conics carry it), the pre-arrival stretch, or a UT no
-            // section covers (the gap before the short checkpoint).
+            // The short hole before a checkpoint belongs to the section before it (SectionEndFramesTests).
+            Assert.True(window.TryFindLandingTurnSection(1345.5, out int hole));
+            Assert.Equal(2, hole);
+            // Never a checkpoint (the turned conics carry it) or the pre-arrival stretch.
             Assert.False(window.TryFindLandingTurnSection(1100.0, out _));
             Assert.False(window.TryFindLandingTurnSection(1346.0, out _));
             Assert.False(window.TryFindLandingTurnSection(1700.0, out _));
             Assert.False(window.TryFindLandingTurnSection(25.0, out _));
-            Assert.False(window.TryFindLandingTurnSection(1345.5, out _));
             // The engine-facing surfaces stay empty (the turn-back unwrap and the chain read that).
             IPlaybackTrajectory traj = window;
             Assert.Empty(traj.Points);
@@ -230,21 +231,21 @@ namespace Parsek.Tests
         public void LandingTurnSectionsBodies_OnlyAnEngagedArrivalTurnOnTheRecordedClock()
         {
             var landing = new ReaimMissionPlan { TargetBody = "Eve", LandingTurnEligible = true };
-            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 30.0, 0.0).Planet);
-            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, -85.0, 0.0).Planet);
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, 30.0, 0.0).Planet);
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, -85.0, 0.0).Planet);
             // A declined window (psi 0), a re-timed capture, no turn at all.
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0.0, 0.0).Planet);
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, double.NaN, 0.0).Planet);
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 30.0, -100.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, 0.0, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, double.NaN, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(landing, 0, 30.0, -100.0).Planet);
             var orbit = landing;
             orbit.OrbitArrivalTurnEligible = true;
             orbit.LandingTurnEligible = false;
             // An arrival that stays in orbit is drawn on its recorded sections too.
-            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 30.0, 0.0).Planet);
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 0.0, 0.0).Planet);
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 0, 30.0, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(orbit, 0, 0.0, 0.0).Planet);
             var none = landing;
             none.LandingTurnEligible = false;
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(none, 30.0, 0.0).Planet);
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBodies(none, 0, 30.0, 0.0).Planet);
         }
 
         /// <summary>

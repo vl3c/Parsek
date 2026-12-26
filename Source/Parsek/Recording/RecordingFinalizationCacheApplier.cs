@@ -215,19 +215,7 @@ namespace Parsek
         internal static bool TryGetPredictedSectionStartUT(Recording recording, out double startUT)
         {
             startUT = double.NaN;
-            if (recording?.TrackSections == null)
-                return false;
-            bool found = false;
-            for (int i = 0; i < recording.TrackSections.Count; i++)
-            {
-                TrackSection section = recording.TrackSections[i];
-                if (!IsPredictedSection(section) || !IsFinite(section.startUT))
-                    continue;
-                if (!found || section.startUT < startUT)
-                    startUT = section.startUT;
-                found = true;
-            }
-            return found;
+            return recording != null && recording.TryGetPredictedSectionStartUT(out startUT);
         }
 
         /// <summary>

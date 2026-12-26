@@ -98,7 +98,10 @@ namespace Parsek.Tests
             string seam = Body(probe, "SeamEndpointSample ComputeSeamEndpointGeometry(");
             Assert.Contains("TrajectoryMath.FindOrbitSegment(DrawnLegs(rec), lookupUT)", faithful);
             Assert.Contains("List<OrbitSegment> legs = DrawnLegs(rec);", seam);
-            Assert.Contains("OrbitChangesBefore(legs, coveringIndex, nextIndex)", seam);
+            // The leg is looked up where the loop clock stands while the ship flies on to a later arrival.
+            Assert.Contains("double lookupUT = ResolveSeamLookupUT(loopUnit, currentUT, loopShift);", seam);
+            Assert.Contains("string notRead = ResolveSeamInstants(", seam);
+            Assert.Contains("OrbitChangesBefore(legs, coveringIndex, nextIndex)", Body(probe, "string ResolveSeamInstants("));
             // Every ghost waits for its orbit, a replayed recording's included.
             Assert.Contains("SeamEndpointSample sample = renderedOrbit != null", probe);
         }

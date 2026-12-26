@@ -267,6 +267,12 @@ namespace Parsek
                 IList<LaunchSiteCircle> circles = LaunchSiteExclusionZones.WithOwnRunwayStart(
                     altCircles, rec, HomeWorld.IsHomeBodyName(startBody), startBody,
                     bodyRadius(startBody) ?? double.NaN);
+                // What the walk asks of a body, asked once per run of points on it: resolving a
+                // body by name reads every body's name from Unity.
+                string readBody = null;
+                bool onHomeWorld = false;
+                bool hasSite = false;
+                double? radius = null;
                 for (int p = 0; p < rec.Points.Count; p++)
                 {
                     TrajectoryPoint pt = rec.Points[p];
@@ -276,11 +282,14 @@ namespace Parsek
                         maxAlt = pt.altitude;
                     if (maxAlt - minAlt > GroundBandMeters)
                         return false;
-                    bool onHomeWorld = HomeWorld.IsHomeBodyName(pt.bodyName);
-                    if (!LaunchSiteExclusionZones.HasSiteOnBody(circles, pt.bodyName, onHomeWorld))
-                        return false;
-                    double? radius = bodyRadius(pt.bodyName);
-                    if (!radius.HasValue)
+                    if (p == 0 || !string.Equals(pt.bodyName, readBody, StringComparison.Ordinal))
+                    {
+                        readBody = pt.bodyName;
+                        onHomeWorld = HomeWorld.IsHomeBodyName(readBody);
+                        hasSite = LaunchSiteExclusionZones.HasSiteOnBody(circles, readBody, onHomeWorld);
+                        radius = hasSite ? bodyRadius(readBody) : null;
+                    }
+                    if (!hasSite || !radius.HasValue)
                         return false;
                     LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody(
                         pt.bodyName, onHomeWorld, pt.latitude, pt.longitude, radius.Value,

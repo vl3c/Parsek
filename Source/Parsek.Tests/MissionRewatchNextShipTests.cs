@@ -1032,6 +1032,37 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Lost watch found again from=rec-capsule to=rec-capsule-2"));
         }
 
+        // catches (todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE): the rewatch ended when the watched ghost
+        // was gone for a moment in the middle of its own recording.
+        [Fact]
+        public void LostWatch_TheWatchedRecordingStillFlies_TheCameraGoesBack_NoEnd()
+        {
+            CapsuleFliesOnInASecondPiece();
+            ut = 62000.0;
+            transferTakes = false;
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.True(RewatchSession.LostWatchActive);
+            Run(() => transfers.Count >= 2);
+            Assert.True(RewatchSession.LostWatchActive);
+            transferTakes = true;
+            Run(() => !RewatchSession.LostWatchActive);
+            Assert.Equal("rec-capsule", watched);
+            Assert.All(transfers, id => Assert.Equal("rec-capsule", id));
+            Assert.Equal(RewatchState.Watching, RewatchSession.State);
+            Assert.Equal(RewatchNextShipPhase.None, RewatchSession.NextShipPhase);
+            Assert.Empty(screenMessages);
+            Assert.Contains(logLines, l => l.Contains("Lost watch found again from=rec-capsule to=rec-capsule "));
+
+            // The same loss later in the visit is held again, and the end runs when it stays lost.
+            transferTakes = false;
+            RewatchHooks.CallLeave(RewatchLeaveReason.MissionEnded);
+            Assert.True(RewatchSession.LostWatchActive);
+            Run(() => !RewatchSession.LostWatchActive);
+            Assert.Contains(logLines, l => l.Contains("Lost watch not found again from=rec-capsule flying=rec-capsule "));
+            Assert.Equal(RewatchNextShipPhase.Counting, RewatchSession.NextShipPhase);
+        }
+
         // catches: a hand-over that never takes holding the rewatch forever.
         [Fact]
         public void LostWatch_NeverFoundAgain_TheEndRunsAfterTheRetries()
@@ -1046,7 +1077,7 @@ namespace Parsek.Tests
             Assert.Equal(RewatchNextShipPhase.Counting, RewatchSession.NextShipPhase);
         }
 
-        // catches: the end held although the ship's last recording is the watched one or is over.
+        // catches: the end held although the ship's last recording is over.
         [Fact]
         public void LostWatch_NoOtherRecordingFlies_TheEndRunsAtOnce()
         {

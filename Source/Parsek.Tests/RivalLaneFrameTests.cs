@@ -156,6 +156,7 @@ namespace Parsek.Tests
                 "isMidChain", "needsSpawn", "isActiveChainMember", "isChainLooping", "vesselPersistentId",
                 "sessionSuppressedRenderCarveOutEligible", "sessionSuppressed", "anchorReFlyUnstable",
                 "isChainSeamSuccessor", "isSeatDismountSuccessor",
+                "seamSuccessors", "seamUntilUT", "seamWaitsForBuild",
             };
             Assert.Equal(decided.OrderBy(n => n, StringComparer.Ordinal),
                 typeof(TrajectoryPlaybackFlags).GetFields().Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal));

@@ -124,7 +124,7 @@ namespace Parsek.Tests
                 MakeSourceSection(TrackSectionSource.Background, 400.0),
             };
 
-            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNode("TEST"), tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(new ConfigNode("TEST")), tracks);
 
             var summaries = logLines
                 .Where(l => l.Contains("[RecordingStore]") && l.Contains("SerializeTrackSections:"))
@@ -152,7 +152,7 @@ namespace Parsek.Tests
                 MakeSourceSection(TrackSectionSource.Active, 200.0),
             };
 
-            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNode("TEST"), tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(new ConfigNode("TEST")), tracks);
 
             Assert.Empty(logLines.Where(l => l.Contains("SerializeTrackSections:")));
         }
@@ -199,7 +199,7 @@ namespace Parsek.Tests
 
             var parent = new ConfigNode("TEST");
             var tracks = new List<TrackSection> { original };
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), tracks);
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);
@@ -244,7 +244,7 @@ namespace Parsek.Tests
 
             var parent = new ConfigNode("TEST");
             var tracks = new List<TrackSection> { original };
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), tracks);
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);
@@ -288,8 +288,7 @@ namespace Parsek.Tests
             };
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(
-                parent,
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent),
                 new List<TrackSection> { original });
 
             ConfigNode tsNode = parent.GetNode("TRACK_SECTION");
@@ -358,7 +357,7 @@ namespace Parsek.Tests
             };
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, sections);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), sections);
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);
@@ -463,7 +462,7 @@ namespace Parsek.Tests
 
             var parent = new ConfigNode("TEST");
             var tracks = new List<TrackSection> { original };
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), tracks);
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);
@@ -503,7 +502,7 @@ namespace Parsek.Tests
 
             var parent = new ConfigNode("TEST");
             var tracks = new List<TrackSection> { original };
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), tracks);
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);
@@ -529,7 +528,7 @@ namespace Parsek.Tests
             };
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { original });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { original });
 
             // Verify the src key was not written
             var tsNode = parent.GetNodes("TRACK_SECTION")[0];
@@ -562,7 +561,7 @@ namespace Parsek.Tests
             };
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { original });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { original });
 
             var tsNode = parent.GetNodes("TRACK_SECTION")[0];
             Assert.Null(tsNode.GetValue("anchorPid"));
@@ -670,7 +669,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(node, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(node), tracks);
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(node, loaded);
@@ -697,7 +696,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(node, new List<TrackSection> { track });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(node), new List<TrackSection> { track });
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(node, loaded);
@@ -746,7 +745,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(node, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(node), tracks);
 
             var tsNode = node.GetNodes("TRACK_SECTION")[0];
             Assert.Null(tsNode.GetValue("minAlt"));
@@ -778,7 +777,7 @@ namespace Parsek.Tests
 
             var parent = new ConfigNode("TEST");
             var tracks = new List<TrackSection> { original };
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), tracks);
 
             // Sparse: the seam key is written exactly when the flag is set.
             var tsNode = parent.GetNodes("TRACK_SECTION")[0];
@@ -834,7 +833,7 @@ namespace Parsek.Tests
             };
 
             var node = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(node, tracks);
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(node), tracks);
 
             var tsNode = node.GetNodes("TRACK_SECTION")[0];
             Assert.Null(tsNode.GetValue("seam"));

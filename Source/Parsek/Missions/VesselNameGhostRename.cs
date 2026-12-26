@@ -327,7 +327,7 @@ namespace Parsek
         {
             Func<uint, Recording> provider = GhostRecordingProviderForTesting;
             if (provider != null) return provider(ghostPid);
-            string recId = GhostMapPresence.FindRecordingIdByVesselPid(ghostPid);
+            string recId = ShipRowId.Recorded(GhostMapPresence.FindRecordingIdByVesselPid(ghostPid));
             IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
             if (!string.IsNullOrEmpty(recId))
                 for (int i = 0; i < committed.Count; i++)

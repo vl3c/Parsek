@@ -313,10 +313,14 @@ _MODULE = _allowed(
     "correction_1 currentFactor selectedObject selectedTexture isSideA selectedIndex toggleSoot "
     "numSegments bladeNumber bladeLengthSlider engineLengthSlider invertMotion numModel "
     "transformsVisible seed "
-    "currentState prefabBaseURL "
+    "currentState prefabBaseURL CurrentSelection IsActive greeblesActive animationState "
+    "savedRotation currentModeIndex CurrentCharge status color slot blinkEnabled onMillis "
+    "offMillis springRating invertTrackTexture steeringLocked steeringLimit isFlipped "
+    "strutRotation wheelRotation strutExtension ControlValue "
     "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
-    "flameout experimentNumber experimentsNumber parsekPanelKept",
+    "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
+    "Enabled",
     XSECTION=_allowed("h r"),
     PARACHUTE=_allowed(
         "parachuteName baseParachuteName capName preDeploymentAnimation deploymentAnimation "

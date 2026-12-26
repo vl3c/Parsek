@@ -73,9 +73,10 @@ id = "MRW-8-rewatch-next-ship"
 #     at 1x, the jump 1 s before the pod's end, the rekey, the pod's end spawn behind the
 #     camera, and ~20 s of the booster under watch (the spawned pod loads).
 #   The probe at about UT 146: the pod is real and loaded, the visit is Watching.
-#   Leg 3a (`${rw.startUT+175}`, warp allowed): the booster under canopy under warp to ~UT
-#     201, about 28 game s before its approach's settle (11 s for a booster end as early as
-#     the 220.0 the pins allow).
+#   Leg 3a (`${rw.startUT+165}`, warp allowed): the booster under canopy under warp to ~UT
+#     193. The seam holds 10x until 5 game s before its target and the approach steps a 10x
+#     warp down from ~18.6 game s before the countdown (~UT 197 for a booster end at 221), so
+#     the target stays below that instant. +175 reached into it (`2026-12-24_1302`).
 #   Leg 3b (`${rw.startUT+240}`, maxRate 1): through the booster's end at 1x (a seam WarpToUT
 #     above 1x there would fight the approach's step-down and the countdown's warp drop:
 #     MRW-9's first flight), the end countdown, the leave, the restore and the cold return; it
@@ -212,9 +213,9 @@ steps = [
   # The stock notice hiding: a science source's screen message and a mailbox message.
   { cmd = "Rewatch",           args = { op = "probe", check = "science-notice" }, label = "sn", expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "status" },                  label = "st",    expect = "OK" },
-  # Leg 3a: the booster's canopy descent under warp to ~28 game s before its approach settle
-  # (UT 229.6 on the first flight): never inside the approach's step-down.
-  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+175}" },                        expect = "OK", budget = 120 },
+  # Leg 3a: the booster's canopy descent under warp, to a target before the instant the
+  # approach would step a 10x warp down (~UT 197): never inside the approach's step-down.
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+165}" },                        expect = "OK", budget = 120 },
   # Leg 3b: 1x through the booster's end, the end countdown, the leave, the restore and the
   # cold return; it completes in the Space Center (its restored clock is ~UT 200, the
   # reference's, and the target ~266 stays past the flight's leave).

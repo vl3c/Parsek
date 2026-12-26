@@ -28,12 +28,12 @@ tier = "operator"
 # (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is
 # the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0. (8)
-# Tier: operator. (9) flight_efficiency.py check owed after the first green flight.
+# Tier: operator. (9) the pictures are the time: 222 cases in 1721 s.
 #
-# AUTHORED 2026-12-24, never flown.
-description = "AUTHORED 2026-12-24, NEVER FLOWN (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: engine plumes and smoke, RCS puffs, throttle and heat glow and lamp light beside their Parsek ghosts on a held test stand in LKO over four resumable source-filtered PartParitySweep fx=all steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (2026-12-25_0450, 1721 s, 222 cases in four steps).
+description = "LIVE-PROVEN 2026-12-25 (todo B9-SXT-VEN-PARTS): part ghost parity of B9 Aerospace (main, HX, Legacy), SXT Continued and Ven's Stock Revamp on modded-b9aero: engine plumes and smoke, RCS puffs, throttle and heat glow and lamp light beside their Parsek ghosts on a held test stand in LKO over four resumable source-filtered PartParitySweep fx=all steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-b9aero"
-tags = ["part-parity", "ghost-visual", "modded-b9aero", "pending-flight", "PP-60"]
+tags = ["part-parity", "ghost-visual", "modded-b9aero", "flown", "PP-60"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

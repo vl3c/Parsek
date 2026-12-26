@@ -210,17 +210,20 @@ namespace Parsek.TestCommands
         /// <summary>
         /// The event route's prime UTs (D.5): <c>tE</c> = the last event's UT (the stowed seed
         /// UT when no event was recorded) + the clamped clip + 1 s, so the animated deploy path
-        /// completes; then, for a sun tracker, 10 more primes 1 s apart.
+        /// completes; then, for a sun tracker, 10 more primes 1 s apart. Never before
+        /// <paramref name="notBefore"/>, the real part's own time, for motion that runs on past
+        /// the clip (a propeller's run-up).
         /// </summary>
         internal static List<double> EventRoutePrimeUTs(double seedUT, IList<double> eventUTs,
-            double clampedClipSeconds, bool sunTracker)
+            double clampedClipSeconds, bool sunTracker, double notBefore = double.NaN)
         {
             double last = seedUT;
             if (eventUTs != null)
                 foreach (double u in eventUTs)
                     if (!double.IsNaN(u) && u > last) last = u;
             double clip = double.IsNaN(clampedClipSeconds) || clampedClipSeconds < 0.0 ? 0.0 : clampedClipSeconds;
-            return Stepped(last + clip + EventPrimePadSeconds, sunTracker);
+            double prime = last + clip + EventPrimePadSeconds;
+            return Stepped(notBefore > prime ? notBefore : prime, sunTracker);
         }
 
         /// <summary>The start route's prime UTs (D.5): <c>t1</c> (the first frame a player

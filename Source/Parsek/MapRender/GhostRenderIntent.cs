@@ -21,10 +21,13 @@ namespace Parsek.MapRender
         /// <summary>What to draw (conic for StockConic; Traced otherwise — the treatment reads recorded points by UT window).</summary>
         internal SegmentPayload Payload { get; }
         internal string Label { get; }
+        /// <summary>Where the segment this was decided in ends (assembled-chain UT); NaN when unknown or hidden.</summary>
+        internal double SegmentEndUT { get; }
 
         internal GhostRenderIntent(
             bool visible, Treatment treatment, double driveUT,
-            string frameBodyName, SegmentPayload payload, string label)
+            string frameBodyName, SegmentPayload payload, string label,
+            double segmentEndUT = double.NaN)
         {
             Visible = visible;
             Treatment = treatment;
@@ -32,6 +35,7 @@ namespace Parsek.MapRender
             FrameBodyName = frameBodyName;
             Payload = payload;
             Label = label;
+            SegmentEndUT = segmentEndUT;
         }
 
         /// <summary>Nothing drawn this frame (outside window / not yet launched / retired).</summary>

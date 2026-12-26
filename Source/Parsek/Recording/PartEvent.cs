@@ -172,7 +172,14 @@ namespace Parsek
         /// and holds, or <see cref="ModClipEvents.PlayedOnce"/> for one run through. One event per
         /// change, never sampled poses. Not a deploy event: the part's deploy state is another thing.
         /// </summary>
-        ModuleClipPlayed = 51
+        ModuleClipPlayed = 51,
+        /// <summary>
+        /// A transform a mod part module moves by code was sent to another target (Firespitter's wing
+        /// flaps and slats, air brake and tilting engines). <c>moduleIndex</c> is the pose's place among
+        /// all poses of the part (<see cref="ModPartPoses.FirstOrdinal"/>), <c>value</c> the target: signed
+        /// degrees, or 0 / 1 for one with two ends. One event per change, never sampled angles.
+        /// </summary>
+        ModulePoseSet = 52
     }
 
     /// <summary>

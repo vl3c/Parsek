@@ -53,13 +53,6 @@ tier = "operator"
 # part's stowed and deployed cases side by side. Every ghost-visual defect a case shows is
 # filed in docs/dev/todo-and-known-bugs.md with its case id.
 #
-# SETTLE PROBE ON (2026-12-24, todo PARTPARITY-SETTLE-LOOPING-ANIMATION), for one flight: each
-# case still waiting on a moving animation 0.7 s in is also photographed there and again when
-# its wait ends, and compared in the log (design-part-ghost-parity.md 4.1). It changes no
-# sidecar and no verdict. Read each `settle probe step label=pp3:` line, then take
-# `settleProbe` out of the run steps. RE-FLIGHT OWED: also the first flight of the rule that
-# ends the wait on an animation held at speed 0.
-#
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: considered, not applied - PP-1
 # flies the same host, but its two 540 s steps are already near full and a state run plans
 # no stowed case (D.2), so the two cannot share a step. (2) No idle waits: the one game-time
@@ -99,8 +92,8 @@ steps = [
   # Clear the label directory so no earlier run's files mix in.
   { cmd = "PartParitySweep", args = { label = "pp3", op = "reset" }, expect = "OK", budget = 120 },
   # Two time-boxed state steps over every orbit state case; the second resumes.
-  { cmd = "PartParitySweep", args = { label = "pp3", op = "run", states = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp3", op = "run", states = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp3", op = "run", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp3", op = "run", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

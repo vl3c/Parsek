@@ -27,12 +27,23 @@ namespace Parsek.Tests
         /// <summary>Root part to vessel, for a station that has another pid since it was recorded: the game finds it by its root part first.</summary>
         internal readonly Dictionary<uint, uint> ByRootPart = new Dictionary<uint, uint>();
 
+        /// <summary>The same tanks as vessels of the game, for a lane whose launches count the cargo already on its way: that check
+        /// reads the vessel itself. Null leaves every vessel unread.</summary>
+        internal Logistics.RouteFillUntilFullTests.World Vessels;
+
         internal uint Pid(RouteEndpoint e) => ByRootPart.TryGetValue(e.RootPartUId, out uint now) ? now : e.VesselPersistentId;
 
         internal void Stage(uint pid, double amount, double max)
         {
             Amount[pid] = amount;
             capacity[pid] = max;
+            Vessels?.Place(pid, amount, max);
+        }
+
+        internal void Hold(uint pid, double amount)
+        {
+            Amount[pid] = amount;
+            if (Vessels != null) Vessels[pid] = amount;
         }
 
         internal void Install()
@@ -43,9 +54,19 @@ namespace Parsek.Tests
                     ActualDebited = Take(Pid(route.Origin), due.Resources),
                     OriginVesselPid = Pid(route.Origin),
                 };
+            // At the stop the run is at; only a run with one stop ends there (RouteOrchestrator.EmitMultiStopWindow).
             RouteOrchestrator.DeliveryApplierForTesting = (route, ut, e) => Deliver(
-                Pid(route.Stops[0].Endpoint), route, ut,
-                "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC), 0, true);
+                Pid(route.Stops[Math.Max(0, route.PendingStopIndex)].Endpoint), route, ut,
+                "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC),
+                Math.Max(0, route.PendingStopIndex), route.Stops.Count == 1);
+        }
+
+        /// <summary>A route with several stops: the tick asks for each stop's delivery by its number and counts the run itself.</summary>
+        internal void InstallEveryStop()
+        {
+            RouteOrchestrator.DeliveryApplierForTesting = null;
+            RouteOrchestrator.DeliveryRowEmitterForTesting = (route, ut, e, cycleId, stop, completes) =>
+                Deliver(Pid(route.Stops[stop].Endpoint), route, ut, cycleId, stop, false);
         }
 
         // The relay's own endpoints name the pids the rovers had when the recording was made,
@@ -81,7 +102,7 @@ namespace Parsek.Tests
             if (resource == Resource)
             {
                 double held = Amount[pid];
-                Amount[pid] = held + amount;
+                Hold(pid, held + amount);
                 Moved?.Invoke(pid, resource, amount, held);
                 return;
             }
@@ -133,7 +154,7 @@ namespace Parsek.Tests
         {
             vessel = null;
             reason = "";
-            return true;
+            return Vessels == null || Vessels.TryResolveEndpointVessel(new RouteEndpoint { VesselPersistentId = Pid(endpoint) }, out vessel, out reason);
         }
         // The space center has everything.
         public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall) =>

@@ -11,28 +11,130 @@ namespace Parsek
         /// that every other drawn ship lets a launch leave out or add. Pure apart from the log.
         /// </summary>
         private static List<ReaimLoiterCompressor.LoiterRun> LapsEveryShipLetsChange(
-            in LaunchPlanRequest request, int ownIndex, IReadOnlyList<OrbitSegment> orbits)
+            in LaunchPlanRequest request, int ownIndex, IReadOnlyList<OrbitSegment> orbits,
+            long mostExtraLaps = MissionPeriodicity.MaxExtraLoiterRevs)
         {
             List<ReaimLoiterCompressor.LoiterRun> runs =
                 ReaimLoiterCompressor.DetectRuns(orbits, request.Bodies.GravParameter);
-            if (runs.Count == 0 || request.Settings.FollowsEarlierRules || request.MemberWindowByIndex == null)
+            LapsBesideOtherShips beside = runs.Count == 0 ? null : ShipsBeside(request, ownIndex);
+            if (beside == null)
                 return runs;
+            var notes = SuppressLogging ? null : new List<string>();
+            List<ReaimLoiterCompressor.LoiterRun> free = beside.FreeParts(runs, orbits, notes, mostExtraLaps);
+            if (notes != null && notes.Count > 0)
+                ParsekLog.VerboseRateLimited("Mission", "laps-beside-ships|" + request.Mission.Id,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' {string.Join(", ", notes)}", 60.0);
+            return free;
+        }
+
+        /// <summary>
+        /// The one question every place that changes a launch's clock asks: what the other drawn ships do while
+        /// the ship of row <paramref name="ownIndex"/> flies extra laps, fewer laps or waits. Null when there is
+        /// no other, or for a run that keeps the rules it left with. The stations the trip stops at are not
+        /// asked: the launch is timed to them, and where one stands is the timing's own business. Read from
+        /// the recording alone. Pure apart from the log.
+        /// </summary>
+        private static LapsBesideOtherShips ShipsBeside(in LaunchPlanRequest request, int ownIndex)
+        {
             IReadOnlyList<Recording> committed = request.Committed;
+            if (request.Settings.FollowsEarlierRules || request.MemberWindowByIndex == null
+                || ownIndex < 0 || ownIndex >= (committed?.Count ?? 0) || committed[ownIndex] == null)
+                return null;
             Recording ship = committed[ownIndex];
             var own = new HashSet<int>();
             foreach (int row in request.MemberIndices)
                 if (row >= 0 && row < committed.Count && committed[row] != null
                     && (row == ownIndex || VesselLaunchIdentity.RecordingsShareLaunch(ship, committed[row])
-                        || MissionStayCuts.KeyOf(ship) == MissionStayCuts.KeyOf(committed[row])))
+                        || MissionStayCuts.KeyOf(ship) == MissionStayCuts.KeyOf(committed[row])
+                        || IsTimedStation(request.Trip, committed[row])))
                     own.Add(row);
-            var notes = SuppressLogging ? null : new List<string>();
-            List<ReaimLoiterCompressor.LoiterRun> free = LapsBesideOtherShips.Read(
-                    committed, request.MemberWindowByIndex, own, request.Tree?.BranchPoints, request.Bodies.GravParameter)
-                .FreeParts(runs, orbits, notes);
-            if (notes != null && notes.Count > 0)
-                ParsekLog.VerboseRateLimited("Mission", "laps-beside-ships|" + request.Mission.Id,
-                    $"MissionLoopUnit: mission='{request.Mission.Name}' {string.Join(", ", notes)}", 60.0);
-            return free;
+            AddOwnLegs(request, own);
+            LapsBesideOtherShips beside = LapsBesideOtherShips.Read(
+                committed, request.MemberWindowByIndex, own, request.Tree?.BranchPoints, request.Bodies.GravParameter);
+            if (beside.Ships.Count == 0)
+                return null;
+            if (!SuppressLogging)
+                ParsekLog.VerboseRateLimited("Mission", "ships-beside|" + request.Mission.Id,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' laps of {ship.RecordingId} asked beside {beside}", 60.0);
+            return beside;
+        }
+
+        // The ship under every identity a dock or an undock of its trip gave it: before the start station, as half of a
+        // docked pair, and after. Whoever docks or undocks there is the ship or a station.
+        private static void AddOwnLegs(in LaunchPlanRequest request, HashSet<int> own)
+        {
+            if (request.Trip == null || request.Tree?.BranchPoints == null)
+                return;
+            var ids = new HashSet<string>();
+            foreach (BranchPoint bp in request.Tree.BranchPoints)
+                if (bp != null && (bp.Type == BranchPointType.Dock || bp.Type == BranchPointType.Undock) && IsOfTheTrip(request.Trip, bp.UT))
+                {
+                    ids.UnionWith(bp.ParentRecordingIds ?? new List<string>());
+                    ids.UnionWith(bp.ChildRecordingIds ?? new List<string>());
+                }
+            // A docked pair left alone and come back to goes on in another row.
+            for (int before = -1; before != ids.Count;)
+            {
+                before = ids.Count;
+                foreach (BranchPoint bp in request.Tree.BranchPoints)
+                    if (bp?.Type == BranchPointType.VesselSwitchContinuation && bp.ParentRecordingIds != null && bp.ChildRecordingIds != null
+                        && ids.Overlaps(bp.ParentRecordingIds))
+                        ids.UnionWith(bp.ChildRecordingIds);
+            }
+            IReadOnlyList<Recording> committed = request.Committed;
+            var vessels = new HashSet<string>();
+            foreach (Recording rec in committed)
+                if (rec != null && ids.Contains(rec.RecordingId))
+                    vessels.Add(MissionStayCuts.KeyOf(rec));
+            foreach (int row in request.MemberIndices)
+                if (row >= 0 && row < committed.Count && committed[row] != null && vessels.Contains(MissionStayCuts.KeyOf(committed[row])))
+                    own.Add(row);
+        }
+
+        private static bool IsOfTheTrip(MissionTrip trip, double ut)
+        {
+            bool Is(double at) => System.Math.Abs(at - ut) <= StationOriginLock.UndockMatchSeconds;
+            if (Is(trip.StartDockUT) || Is(trip.StartUndockUT))
+                return true;
+            foreach (MissionTripStop stop in trip.Stops)
+                if (Is(stop.DockUT) || Is(stop.UndockUT))
+                    return true;
+            return false;
+        }
+
+        private static bool IsTimedStation(MissionTrip trip, Recording rec)
+        {
+            if (trip == null)
+                return false;
+            if (trip.StartStation != null && trip.StartStation.Is(rec.VesselPersistentId, rec.RecordedVesselGuid))
+                return true;
+            foreach (MissionTripStop stop in trip.Stops)
+                if (stop.Station != null && stop.Station.Is(rec.VesselPersistentId, rec.RecordedVesselGuid))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The part of a docked wait whose laps a launch may change beside the other ships, the longest one;
+        /// unset when none of it is. With no whole lap left in it the clock waits in its middle. Pure.
+        /// </summary>
+        internal static StationLadderStay StayBeside(StationLadderStay stay, LapsBesideOtherShips beside)
+        {
+            if (beside == null || !stay.IsSet)
+                return stay;
+            (double StartUT, double EndUT) longest = default;
+            foreach ((double StartUT, double EndUT) part in beside.WhereToWait(stay.StartUT, stay.EndUT, stay.LapSeconds, StationLadder.MaxExtraDockedLaps))
+                if (part.EndUT - part.StartUT > longest.EndUT - longest.StartUT)
+                    longest = part;
+            if (longest.StartUT == stay.StartUT && longest.EndUT == stay.EndUT)
+                return stay;
+            if (!(longest.EndUT > longest.StartUT))
+                return default;
+            bool couldWait = stay.RecordedLaps > 0 || stay.HoldsClock;
+            stay.StartUT = longest.StartUT;
+            stay.EndUT = longest.EndUT;
+            stay.HoldUT = couldWait && stay.RecordedLaps == 0 ? 0.5 * (stay.StartUT + stay.EndUT) : 0.0;
+            return stay;
         }
 
         /// <summary>

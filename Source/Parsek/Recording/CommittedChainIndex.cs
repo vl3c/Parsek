@@ -29,6 +29,11 @@ namespace Parsek
     /// of its recordings are unchanged since <see cref="Build"/>; the
     /// owner builds it once per synchronous pass that changes none of them. A rebuild reuses
     /// every buffer, so a steady list allocates nothing.</para>
+    ///
+    /// <para>The facts are kept from one pass to the next, together with everything
+    /// <see cref="Build"/> read of each row (<see cref="RowFacts"/>): a later build compares the
+    /// rows to that and refills only when one of them reads otherwise. A field <see cref="Build"/>
+    /// starts to read must be added there.</para>
     /// </summary>
     internal sealed class CommittedChainIndex
     {
@@ -93,6 +98,63 @@ namespace Parsek
         private IReadOnlyList<Recording> builtFrom;
         private int builtCount = -1;
 
+        /// <summary>Everything <see cref="Build"/> reads of one row.</summary>
+        private struct RowFacts
+        {
+            internal string ChainId;
+            internal string ParentBranchPointId;
+            internal string SwitchSegmentSessionId;
+            internal double EndUT;
+            internal int Branch;
+            internal int ChainIndex;
+            internal uint VesselPersistentId;
+            internal bool Looping;
+
+            internal static RowFacts Of(Recording rec)
+            {
+                RowFacts row = default(RowFacts);
+                if (rec == null)
+                    return row;
+                if (!string.IsNullOrEmpty(rec.ParentBranchPointId))
+                {
+                    row.ParentBranchPointId = rec.ParentBranchPointId;
+                    row.VesselPersistentId = rec.VesselPersistentId;
+                    row.SwitchSegmentSessionId = rec.SwitchSegmentSessionId;
+                }
+                if (string.IsNullOrEmpty(rec.ChainId))
+                    return row;
+                row.ChainId = rec.ChainId;
+                row.Branch = rec.ChainBranch;
+                row.ChainIndex = rec.ChainIndex;
+                if (row.Branch == 0)
+                {
+                    row.Looping = rec.LoopPlayback;
+                    row.EndUT = rec.EndUT;
+                }
+                return row;
+            }
+
+            internal bool SameAs(in RowFacts other)
+            {
+                return ReferenceEquals(ChainId, other.ChainId)
+                    && ReferenceEquals(ParentBranchPointId, other.ParentBranchPointId)
+                    && ReferenceEquals(SwitchSegmentSessionId, other.SwitchSegmentSessionId)
+                    && Branch == other.Branch
+                    && ChainIndex == other.ChainIndex
+                    && VesselPersistentId == other.VesselPersistentId
+                    && Looping == other.Looping
+                    && EndUT.Equals(other.EndUT);
+            }
+        }
+
+        // What the kept facts were built from, by list position; rowCount is -1 while there are none.
+        private RowFacts[] rowFacts = new RowFacts[0];
+        private int rowCount = -1;
+        // The last slot lookup: a pass asks several queries of one recording in a row.
+        private string lastChainId;
+        private int lastBranch;
+        private int lastSlot;
+
         /// <summary>The list the index was last built from (null after <see cref="Clear"/>).</summary>
         internal IReadOnlyList<Recording> BuiltFrom => builtFrom;
 
@@ -105,6 +167,8 @@ namespace Parsek
         /// <summary>Drops every fact and every recording reference; buffers stay allocated.</summary>
         internal void Clear()
         {
+            rowCount = -1;
+            lastChainId = null;
             slotByKey.Clear();
             foreach (List<uint> pids in childPidsByParentBranchPoint.Values)
             {
@@ -119,14 +183,34 @@ namespace Parsek
             builtCount = -1;
         }
 
-        /// <summary>Builds the index from <paramref name="rows"/> in one walk (null reads as empty).</summary>
+        /// <summary>
+        /// Drops the list and keeps the facts, which name no recording: a <see cref="Build"/> from
+        /// rows that still say the same takes them over.
+        /// </summary>
+        internal void Release()
+        {
+            builtFrom = null;
+            builtCount = -1;
+        }
+
+        /// <summary>Builds the index from <paramref name="rows"/> in one walk (null reads as empty).
+        /// Facts kept from an earlier build stand when every row reads as it did then.</summary>
         internal void Build(IReadOnlyList<Recording> rows)
         {
-            Clear();
             int count = rows == null ? 0 : rows.Count;
+            if (HoldsFactsOf(rows, count))
+            {
+                builtFrom = rows;
+                builtCount = count;
+                return;
+            }
+            Clear();
+            if (rowFacts.Length < count)
+                rowFacts = new RowFacts[count];
             for (int i = 0; i < count; i++)
             {
                 Recording rec = rows[i];
+                rowFacts[i] = RowFacts.Of(rec);
                 if (rec != null && !string.IsNullOrEmpty(rec.ParentBranchPointId))
                 {
                     if (!childPidsByParentBranchPoint.TryGetValue(rec.ParentBranchPointId, out List<uint> pids))
@@ -189,13 +273,35 @@ namespace Parsek
                 pieces[kept++] = piece;
             }
             pieceCount = kept;
+            rowCount = count;
             builtFrom = rows;
             builtCount = count;
         }
 
+        private bool HoldsFactsOf(IReadOnlyList<Recording> rows, int count)
+        {
+            if (rowCount != count)
+                return false;
+            for (int i = 0; i < count; i++)
+                if (!RowFacts.Of(rows[i]).SameAs(in rowFacts[i]))
+                    return false;
+            return true;
+        }
+
         private bool TryGetSlot(string chainId, int branch, out int slot)
         {
-            return slotByKey.TryGetValue(new ChainKey { ChainId = chainId, Branch = branch }, out slot);
+            if (chainId != null && ReferenceEquals(chainId, lastChainId) && branch == lastBranch)
+            {
+                slot = lastSlot;
+                return slot >= 0;
+            }
+            bool found = slotByKey.TryGetValue(new ChainKey { ChainId = chainId, Branch = branch }, out slot);
+            if (!found)
+                slot = -1;
+            lastChainId = chainId;
+            lastBranch = branch;
+            lastSlot = slot;
+            return found;
         }
 
         /// <summary><c>RecordingChainQueries.IsChainLoopingWalk</c> from the index.</summary>
@@ -345,8 +451,8 @@ namespace Parsek
     /// trajectory; outside a scope every query walks, as before. A query whose list is not the one
     /// the index was built from, or whose count or the store's state version (<c>RecordingStore.StateVersion</c>, passed in by the callers)
     /// moved since, walks too (counted as a fallback). Scopes nest; the outermost
-    /// <see cref="End"/> logs the counts (Verbose, rate-limited) and drops the index, so no
-    /// recording reference outlives the pass.
+    /// <see cref="End"/> logs the counts (Verbose, rate-limited) and releases the list, so no
+    /// recording reference outlives the pass (the facts, which name none, are kept).
     /// </summary>
     internal static class CommittedChainIndexScope
     {
@@ -387,7 +493,7 @@ namespace Parsek
             depth++;
         }
 
-        /// <summary>Closes a scope; the outermost close logs the counts and drops the index.</summary>
+        /// <summary>Closes a scope; the outermost close logs the counts and releases the list.</summary>
         internal static void End()
         {
             if (!IsOpen)
@@ -398,7 +504,7 @@ namespace Parsek
             if (ParsekLog.IsVerboseEnabled && (Lookups > 0 || Fallbacks > 0))
                 ParsekLog.VerboseRateLimitedComposed("RecordingStore", SummaryKey,
                     (index.BuiltCount, index.ChainBranchCount, Lookups, Fallbacks), SummaryFormatter, 30.0);
-            index.Clear();
+            index.Release();
         }
 
         /// <summary>

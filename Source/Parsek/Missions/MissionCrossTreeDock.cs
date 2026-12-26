@@ -49,6 +49,38 @@ namespace Parsek
         public string MergedChildRecordingId; // the combined-stack recording (bp child[0])
     }
 
+    /// <summary>
+    /// The partner's tree as a partner journey reads it: the flight that counts after its merged
+    /// Re-Flies (<see cref="MissionCountingFlight"/>), its vessel lines, and its intervals with the
+    /// raw keys a mission stores. Without a merged Re-Fly all three are the raw tree's own.
+    /// </summary>
+    internal sealed class PartnerTreeView
+    {
+        internal readonly MissionCountingFlight Flight;
+        internal readonly MissionThroughLineView Lines;
+        internal readonly List<MissionCompositionNode> Roots;
+        /// <summary>The intervals of the whole tree, replaced attempts included.</summary>
+        internal readonly List<MissionCompositionNode> RawRoots;
+
+        internal PartnerTreeView(RecordingTree tree, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            Flight = MissionCountingFlight.Of(tree, MissionStructureBuilder.Build(tree), supersedes);
+            Lines = MissionThroughLineBuilder.Build(Flight.Structure);
+            RawRoots = MissionCompositionBuilder.Build(Flight.RawStructure ?? Flight.Structure);
+            Roots = Flight.RowRoots(RawRoots);
+        }
+
+        /// <summary>From parts the caller already has (the Missions tab's caches).</summary>
+        internal PartnerTreeView(
+            MissionCountingFlight flight, MissionThroughLineView lines, List<MissionCompositionNode> rawRoots)
+        {
+            Flight = flight;
+            Lines = lines;
+            RawRoots = rawRoots;
+            Roots = flight.RowRoots(rawRoots);
+        }
+    }
+
     internal static class MissionCrossTreeDock
     {
         // Comp-node UTs derive from the same leg UT doubles the journey windows derive from,
@@ -264,6 +296,19 @@ namespace Parsek
         /// </summary>
         internal static List<string> ComputePartnerJourneyLegIds(
             RecordingTree foreignTree, ForeignDockLink link)
+            => WalkPartnerJourney(foreignTree, null, link);
+
+        /// <summary>
+        /// The partner journey over the flight that counts of the foreign tree: where a merged
+        /// Re-Fly replaced a stretch, the walk goes on in the new attempt. Empty when the merged
+        /// stack itself was replaced. Pure.
+        /// </summary>
+        internal static List<string> ComputePartnerJourneyLegIds(
+            MissionCountingFlight foreignFlight, ForeignDockLink link)
+            => WalkPartnerJourney(foreignFlight?.Tree, foreignFlight, link);
+
+        private static List<string> WalkPartnerJourney(
+            RecordingTree foreignTree, MissionCountingFlight flight, ForeignDockLink link)
         {
             var journey = new List<string>();
             if (foreignTree?.Recordings == null || link == null
@@ -282,7 +327,8 @@ namespace Parsek
                     && current.VesselPersistentId == link.PartnerPid)
                     departureFound = true;
 
-                Recording next = FindChainSuccessor(foreignTree, current)
+                Recording next = FindReflightSuccessor(foreignTree, flight, current)
+                                 ?? FindChainSuccessor(foreignTree, current)
                                  ?? FindBranchSuccessor(foreignTree, current, link);
                 current = next;
             }
@@ -468,7 +514,8 @@ namespace Parsek
             Dictionary<string, int> indexById,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             out int resolvedLinks,
-            out int staleLinks)
+            out int staleLinks,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             resolvedLinks = 0;
             staleLinks = 0;
@@ -486,12 +533,11 @@ namespace Parsek
             var includedIds = new List<string>(mission.IncludedForeignDockLinkIds);
             includedIds.Sort(StringComparer.Ordinal);
 
-            // Foreign structure / view / composition built at most once per foreign tree.
-            var structureCache = new Dictionary<string, MissionStructure>(StringComparer.Ordinal);
-            var viewCache = new Dictionary<string, MissionThroughLineView>(StringComparer.Ordinal);
-            var compCache = new Dictionary<string, List<MissionCompositionNode>>(StringComparer.Ordinal);
+            // Built at most once per foreign tree.
+            var partnerCache = new Dictionary<string, PartnerTreeView>(StringComparer.Ordinal);
 
             int added = 0;
+            int reflownTrees = 0;
             int duplicateIndices = 0;
             int skippedNotCommitted = 0;
             for (int li = 0; li < includedIds.Count; li++)
@@ -509,23 +555,22 @@ namespace Parsek
                 }
                 resolvedLinks++;
 
-                if (!structureCache.TryGetValue(foreignTree.Id, out MissionStructure structure))
+                if (!partnerCache.TryGetValue(foreignTree.Id, out PartnerTreeView partner))
                 {
-                    structure = MissionStructureBuilder.Build(foreignTree);
-                    structureCache[foreignTree.Id] = structure;
-                    viewCache[foreignTree.Id] = MissionThroughLineBuilder.Build(structure);
-                    compCache[foreignTree.Id] = MissionCompositionBuilder.Build(structure);
+                    partner = new PartnerTreeView(foreignTree, supersedes);
+                    partnerCache[foreignTree.Id] = partner;
+                    if (partner.Flight.AnyReplaced)
+                        reflownTrees++;
                 }
-                MissionThroughLineView view = viewCache[foreignTree.Id];
-                List<MissionCompositionNode> compRoots = compCache[foreignTree.Id];
+                MissionThroughLineView view = partner.Lines;
 
-                List<string> journeyLegs = ComputePartnerJourneyLegIds(foreignTree, link);
+                List<string> journeyLegs = ComputePartnerJourneyLegIds(partner.Flight, link);
                 if (journeyLegs.Count == 0)
                     continue;
                 var journeySet = new HashSet<string>(journeyLegs, StringComparer.Ordinal);
-                var journeyWindows = ComputeJourneyWindowsByOwner(structure, view, journeySet);
+                var journeyWindows = ComputeJourneyWindowsByOwner(partner.Flight.Structure, view, journeySet);
                 var renderWindows = ComputeIncludedJourneyRenderWindows(
-                    compRoots, journeyWindows, mission.ExcludedIntervalKeys);
+                    partner.Roots, journeyWindows, mission.ExcludedIntervalKeys);
 
                 foreach (var rw in renderWindows)
                 {
@@ -569,7 +614,7 @@ namespace Parsek
                 ParsekLog.Verbose("Mission",
                     $"CrossTreeDock: mission='{mission.Name}' tree={mission.TreeId} " +
                     $"links included={includedIds.Count} resolved={resolvedLinks} stale={staleLinks} " +
-                    $"foreignMembers={added} duplicates={duplicateIndices} " +
+                    $"foreignMembers={added} reflownTrees={reflownTrees} duplicates={duplicateIndices} " +
                     $"skippedNotCommitted={skippedNotCommitted}");
             return added;
         }
@@ -713,6 +758,20 @@ namespace Parsek
             if (!string.IsNullOrEmpty(stampedTargetGuid))
                 return stampedTargetGuid;
             return ResolveLaunchGuidForPid(claimingTree, targetPid);
+        }
+
+        // The new attempt behind the piece a merged Re-Fly kept. Asked first: the kept piece's own
+        // chain and branch point belong to the attempt it replaced.
+        private static Recording FindReflightSuccessor(
+            RecordingTree tree, MissionCountingFlight flight, Recording rec)
+        {
+            if (flight == null)
+                return null;
+            foreach (MissionReflight r in flight.Reflights)
+                if (string.Equals(r.KeptBeforeId, rec.RecordingId, StringComparison.Ordinal)
+                    && tree.Recordings.TryGetValue(r.ForkHeadId, out Recording fork))
+                    return fork;
+            return null;
         }
 
         // Env-split chain successor: same ChainId, next ChainIndex, same ChainBranch (the

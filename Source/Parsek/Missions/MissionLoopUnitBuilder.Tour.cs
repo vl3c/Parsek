@@ -13,64 +13,181 @@ namespace Parsek
         // again: they share the launches found for the same flight, by all that decides them.
         private static readonly Dictionary<ulong, TourLaunches> tourLaunches = new Dictionary<ulong, TourLaunches>();
         private const int MaxToursKept = 64;
+        // The same by the flight without its stations: what a loop or a route has flown so far.
+        private static readonly Dictionary<ulong, KeyValuePair<ulong, TourLaunches>> toursFlown = new Dictionary<ulong, KeyValuePair<ulong, TourLaunches>>();
 
         /// <summary>
         /// Times and draws the launches of a tour: every part near a planet turned as a whole, the arcs round the Sun aimed
-        /// anew. Not for a flight from one planet to another and no further, and not for one that docks with a station: nothing
-        /// here brings the ship to the live one.
+        /// anew. Not for a flight from one planet to another and no further, unless a weak pass is left out of it, it flew an open path between
+        /// them, meets a station round the Sun, or passes a moon on its way out and all fits at its end; and not for one that meets a station it cannot be timed to
+        /// (<see cref="ReadTourStations"/>).
         /// </summary>
-        internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch)
+        internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, false);
+
+        /// <summary>The same for a flight straight to one planet that no method for such flights could read: one with a burn of
+        /// its own soon after the edge, or cut into recordings of several ships.</summary>
+        internal static string TimeDirectByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, true);
+
+        private static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch, bool direct)
         {
             if (request.Settings.FollowsEarlierRules)
                 return DeclineEarlierRun;
             if (request.ForceFaithful)
                 return LaunchRefusals.ForcedFaithful;
-            if (request.HasDestinationStation || request.OriginRead || request.StationLock.HaveCandidate || request.LeavesDockedTimeOut)
+            string untimed = ReadTourStations(request, out List<TourTie> stations, out List<StationLockResult> docks);
+            if (untimed != null)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.VerboseRateLimited("Mission", "tour-station|" + request.Mission.Id + untimed,
+                        $"MissionLoopUnit: mission='{request.Mission.Name}' its station is not timed past other planets: {untimed}", 60.0);
                 return LaunchRefusals.MeetsAStation;
+            }
             MissionTour tour = MissionTour.Read(MissionThroughLineBuilder.Build(request.Structure), request.Committed,
-                request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason);
+                request.MemberWindowByIndex, request.Bodies as ITourBodies, request.SpanStartUT, request.SpanEndUT, out string reason, stations,
+                request.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null);
             if (tour == null)
                 return reason;
-            if (tour.Plan.IsDirect)
+            if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)
+                // A supply route is one ship's; its other readers know no more than that one.
+                return MissionTour.ReasonTwoShips;
+            if (!direct && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot
+                && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
+            TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
+                tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor);
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
-                LaunchesOf(tour, request.Mission, request.ReferenceUT), request.ReferenceUT, request.Mission.Name);
+                launches.Ships > 1 ? new TourShipLaunches(tour, launches, request.Mission.FurtherShipOf.Ship) : (ISearchedLaunches)launches,
+                request.ReferenceUT, request.Mission.Name);
+            launch.RelaunchSchedule.StationsMet = StationsMetBy(request, docks);
             // Nothing is flown before the first launch is found; the schedule says when that is.
             launch.PhaseAnchorUT = request.ReferenceUT;
+            launch.TourDocks = stations.Count > 0 ? docks : null;
+            launch.TourDocksBesideFromUT = docks.ConvertAll(dock => tour.Plan.BesideFromUT(dock.Candidate.StationPid, dock.Candidate.UT));
             launch.OverlapCadenceSeconds = launch.CadenceSeconds;
-            launch.MemberWindows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
-            foreach (int index in request.MemberIndices)
-                launch.MemberWindows[index] = tour.TryGetWindow(index, out double from, out double until)
-                    ? new GhostPlaybackLogic.LoopUnit.MemberWindow(from, until)
-                    // Nothing of it is drawn: over before the run starts.
-                    : new GhostPlaybackLogic.LoopUnit.MemberWindow(request.SpanStartUT - 1.0, request.SpanStartUT - 1.0);
+            launch.MemberWindows = DrawnOf(tour, request.MemberIndices, request.SpanStartUT);
+            launch.SpanEndUT = tour.Plan.EndUT;
+            for (int i = 0; i < tour.Parted.Count; i++)
+            {
+                MissionTour ship = tour.Parted[i];
+                launch.Parted = launch.Parted ?? new List<LaunchPlan.PartedShip>();
+                var members = new List<int>(ship.Members);
+                launch.Parted.Add(new LaunchPlan.PartedShip
+                {
+                    MemberIndices = members.ToArray(), MemberWindows = DrawnOf(ship, members, ship.Plan.StartUT),
+                    SpanStartUT = ship.Plan.StartUT, SpanEndUT = ship.Plan.EndUT,
+                    RelaunchSchedule = new MissionRelaunchSchedule(launches.OfParted(i), request.ReferenceUT,
+                        request.Mission.Name + " ship=" + (i + 2).ToString(CultureInfo.InvariantCulture), logsWhatOthersFound: true),
+                });
+            }
             if (!SuppressLogging)
                 LogTour(request, tour);
             return null;
         }
 
-        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT)
+        private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnOf(MissionTour tour, IReadOnlyList<int> members, double spanStartUT)
         {
-            double spacing = mission.LoopTimeUnit == LoopTimeUnit.Auto ? 0.0 : mission.LoopIntervalSeconds;
-            ulong digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.Digest, referenceUT), spacing);
-            if (tourLaunches.TryGetValue(digest, out TourLaunches known))
-                return known;
-            if (tourLaunches.Count >= MaxToursKept)
-                tourLaunches.Clear();
-            return tourLaunches[digest] = new TourLaunches(tour, referenceUT, spacing);
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            foreach (int index in members)
+                windows[index] = tour.TryGetWindow(index, out double from, out double until)
+                    ? new GhostPlaybackLogic.LoopUnit.MemberWindow(from, until)
+                    // Nothing of it is drawn: over before the run starts.
+                    : new GhostPlaybackLogic.LoopUnit.MemberWindow(spanStartUT - 1.0, spanStartUT - 1.0);
+            return windows;
         }
 
-        internal static void ForgetToursForTesting() => tourLaunches.Clear();
+        // The units of the ships that part from the flight of `first`, which is left without their recordings. The run a loop
+        // finishes on its earlier timing is flown by all of them on that one clock.
+        private static void AddPartedUnits(LaunchPlan launch, int firstOwner, in UnitTiming timing,
+            Dictionary<int, HashSet<uint>> hiddenPartPids, out GhostPlaybackLogic.LoopUnit[] units)
+        {
+            units = null;
+            if (launch.Parted == null)
+                return;
+            var made = new List<GhostPlaybackLogic.LoopUnit>();
+            foreach (LaunchPlan.PartedShip ship in launch.Parted)
+            {
+                int owner = ship.MemberIndices[0];
+                double renderEndUT = ship.SpanEndUT;
+                foreach (int index in ship.MemberIndices)
+                {
+                    if (ship.MemberWindows[index].StartUT < ship.MemberWindows[owner].StartUT && ship.MemberWindows[index].EndUT > ship.SpanStartUT)
+                        owner = index;
+                    renderEndUT = Math.Max(renderEndUT, ship.MemberWindows[index].EndUT);
+                }
+                made.Add(new GhostPlaybackLogic.LoopUnit(
+                    owner, ship.MemberIndices, ship.SpanStartUT, ship.SpanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
+                    launch.OverlapCadenceSeconds, ship.MemberWindows, ship.RelaunchSchedule, null, null,
+                    renderSpanEndUT: renderEndUT, memberHiddenPartPids: hiddenPartPids,
+                    earlierRun: timing.EarlierRun?.WithRowsOf(owner, ship.MemberIndices, firstOwner)).WithRowsOf(owner, ship.MemberIndices, firstOwner));
+            }
+            units = made.ToArray();
+        }
+
+        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT, double nowUT, bool oneShip)
+        {
+            double spacing = mission.LoopTimeUnit == LoopTimeUnit.Auto ? 0.0 : mission.LoopIntervalSeconds;
+            ulong Of(ulong flight) => ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(flight, referenceUT), spacing), oneShip ? 1 : 0);
+            ulong digest = Of(tour.Digest);
+            // Launches searched from the start are the same for every loop and route of this flight.
+            TourLaunches Fresh() => tourLaunches.TryGetValue(digest, out TourLaunches known) ? known : Keep(tourLaunches, digest, new TourLaunches(tour, referenceUT, spacing, oneShip));
+            if (tour.StationsDigest == 0UL)
+                return Fresh();
+            // A station that was pushed moves the launches to come, and none that has left.
+            ulong flown = ReaimWindowDigest.Mix(Of(tour.DigestWithoutStations), mission.Id);
+            if (!toursFlown.TryGetValue(flown, out KeyValuePair<ulong, TourLaunches> last))
+                last = new KeyValuePair<ulong, TourLaunches>(digest, Fresh());
+            else if (last.Key == digest)
+                return last.Value;
+            else
+                last = new KeyValuePair<ulong, TourLaunches>(digest, new TourLaunches(tour, referenceUT, spacing, oneShip, last.Value, nowUT));
+            return Keep(toursFlown, flown, last).Value;
+        }
+
+        private static T Keep<T>(Dictionary<ulong, T> all, ulong key, T one)
+        {
+            if (all.Count >= MaxToursKept && !all.ContainsKey(key))
+                all.Clear();
+            return all[key] = one;
+        }
+
+        internal static void ForgetToursForTesting()
+        {
+            tourLaunches.Clear();
+            toursFlown.Clear();
+            tourStations.Clear();
+        }
 
         private static void LogTour(in LaunchPlanRequest request, MissionTour tour)
         {
-            var way = new List<string>();
-            foreach (TourPiece piece in tour.Plan.Pieces)
-                way.Add(piece.Planet + (piece.Ties.Count > 0 ? "*" + piece.Ties.Count.ToString(CultureInfo.InvariantCulture) : ""));
+            if (tour.Parted.Count > 0)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                for (int i = 0; i < tour.Parted.Count; i++)
+                    ParsekLog.InfoRateLimited("Mission", "tour|" + request.Mission.Id + "|" + i.ToString(ic),
+                        $"MissionLoopUnit: mission='{request.Mission.Name}' tree={request.Tree.Id} ship={(i + 2).ToString(ic)} tour={WayOf(tour.Parted[i])} " +
+                        $"parts={tour.Parted[i].PartsUT.ToString("F1", ic)} recordings={tour.Parted[i].Members.Count.ToString(ic)}", 60.0);
+            }
             ParsekLog.InfoRateLimited("Mission", "tour|" + request.Mission.Id,
-                $"MissionLoopUnit: mission='{request.Mission.Name}' tree={request.Tree.Id} tour={string.Join("-", way)} " +
-                $"recordings={tour.Line.Count.ToString(CultureInfo.InvariantCulture)} of {request.MemberIndices.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"MissionLoopUnit: mission='{request.Mission.Name}' tree={request.Tree.Id} tour={WayOf(tour)} " +
+                (tour.Plan.LeftOut.Count > 0 ? $"leftOut={string.Join("-", tour.Plan.LeftOut)} " : "") +
+                $"recordings={tour.Line.Count.ToString(CultureInfo.InvariantCulture)} of {tour.Members.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"notBefore={request.ReferenceUT.ToString("F0", CultureInfo.InvariantCulture)}", 60.0);
+        }
+
+        private static string WayOf(MissionTour tour)
+        {
+            var way = new List<string>();
+            for (int i = 0; i < tour.Plan.Pieces.Count; i++)
+            {
+                TourPiece piece = tour.Plan.Pieces[i];
+                TourStay stay = i > 0 ? tour.Plan.Arcs[i - 1].Stay : null;
+                string ties = piece.Ties.Count > 0 ? "*" + piece.Ties.Count.ToString(CultureInfo.InvariantCulture) : "";
+                if (stay == null)
+                    way.Add(piece.Planet + ties);
+                else
+                    way[way.Count - 1] += (stay.IsBesideAStation ? "+docked" : stay.OnTheGround ? "+stands" : "+laps") + ties;
+            }
+            return string.Join("-", way);
         }
     }
 }

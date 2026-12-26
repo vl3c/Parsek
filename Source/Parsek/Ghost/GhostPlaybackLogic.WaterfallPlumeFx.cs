@@ -45,9 +45,10 @@ namespace Parsek
                     }
                 }
             }
+            BindPulseEngines(state);
             ParsekLog.Verbose("GhostWaterfallPlume",
                 $"Waterfall plumes bound: ghost \"{state.vesselName}\" sets={state.waterfallPlumes.sets.Count} " +
-                $"controllers={bound} unbound={unbound}");
+                $"controllers={bound} unbound={unbound} pulseEngines={state.waterfallPlumes.pulses.Count}");
         }
 
         /// <summary>
@@ -71,6 +72,7 @@ namespace Parsek
                 plumes.hidden = false;
                 for (int s = 0; s < plumes.sets.Count; s++) plumes.sets[s].snap = true;
             }
+            for (int p = 0; p < plumes.pulses.Count; p++) UpdatePulseEngine(plumes.pulses[p], frame.deltaTime);
             int written = 0, lit = 0;
             for (int s = 0; s < plumes.sets.Count; s++)
             {
@@ -90,6 +92,7 @@ namespace Parsek
             GhostWaterfallPlumes plumes = state?.waterfallPlumes;
             if (plumes == null || plumes.hidden) return;
             plumes.hidden = true;
+            for (int p = 0; p < plumes.pulses.Count; p++) RestartPulseEngine(plumes.pulses[p]);
             for (int s = 0; s < plumes.sets.Count; s++)
             {
                 WaterfallPlumeSet set = plumes.sets[s];
@@ -105,6 +108,8 @@ namespace Parsek
         {
             if (state?.waterfallPlumes?.sets == null) return;
             for (int s = 0; s < state.waterfallPlumes.sets.Count; s++) state.waterfallPlumes.sets[s].snap = true;
+            for (int p = 0; p < state.waterfallPlumes.pulses.Count; p++)
+                RestartPulseEngine(state.waterfallPlumes.pulses[p]);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

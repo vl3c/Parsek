@@ -18,6 +18,19 @@ namespace Parsek.Tests
     public class VariantFxFilterTests
     {
         [Fact]
+        public void GameObjectRules_KeepTheCaseOfTheirNames()
+        {
+            // Ven's aerospike: the rule switches off the stock model's "Fairing", not its own "fairing".
+            var node = new ConfigNode("GAMEOBJECTS");
+            node.AddValue("Fairing", "false");
+            Dictionary<string, bool> rules = GhostVisualBuilder.ParseVariantGameObjectRules(node);
+            Assert.True(GhostVisualBuilder.IsAncestorChainEnabledByVariantRule(
+                new List<string> { "fairing", "model" }, rules, out _, out _));
+            Assert.False(GhostVisualBuilder.IsAncestorChainEnabledByVariantRule(
+                new List<string> { "Fairing", "model" }, rules, out _, out _));
+        }
+
+        [Fact]
         public void AncestorUnderEnabledVariant_ReturnsTrue()
         {
             // thrustTransform is under EngineFixed, which is enabled

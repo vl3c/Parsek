@@ -34,15 +34,13 @@ namespace Parsek
                 "would produce an 'Unknown' 0s row with no playback value";
         }
 
-        // Why 50m: controlled child recordings should start on the live root-part
-        // position at the split, while debris still uses the pre-captured seed.
-        // KSP.log:16288 in logs/2026-05-02_1132_pr708-refly-long-init-behind
-        // showed a controlled child seed 1118.66m behind the live root because the
-        // along-track propagated residual looked acceptable. Keep both checks:
-        // direct distance catches stale init points, propagated residual catches
-        // seeds that are close in time but off the live root path.
+        // The captured seed is the child at the split; the live root is read when the coalescer
+        // window closes, 0.5 s later. The distance between them is mostly that half second of
+        // flight (1118 m at 2.2 km/s), so only what is left after carrying the seed on by its own
+        // velocity says whether the seed belongs to this child. 50 m leaves room for thrust, air
+        // and gravity over the window.
         internal const double ControlledChildLiveSeedResidualToleranceMeters = 50.0;
-        internal const double MaxBreakupSeedPropagationDeltaSeconds = 1.0;
+        internal const double MaxBreakupSeedPropagationDeltaSeconds = DebrisRelativePlaybackPolicy.SplitSampleMaxGapSeconds;
         // Production anchor lookup has a wider 1.0s search window, but authoring
         // child seed flags must stay at physics-clock equality so later coalescer
         // samples are not marked as structural-event snapshots.
@@ -95,12 +93,11 @@ namespace Parsek
                 return false;
 
             double threshold = Math.Max(0.0, toleranceMeters);
-            bool directSeedMissesLiveRoot =
-                IsFinite(seedLiveRootDistanceMeters) && seedLiveRootDistanceMeters > threshold;
-            bool propagatedSeedMissesLiveRoot =
-                IsFinite(propagatedSeedLiveRootResidualMeters) && propagatedSeedLiveRootResidualMeters > threshold;
-
-            return directSeedMissesLiveRoot || propagatedSeedMissesLiveRoot;
+            // A live sample starts the recording half a second after the split, with nothing
+            // before it: it replaces the seed only when the seed is proven wrong.
+            if (IsFinite(propagatedSeedLiveRootResidualMeters))
+                return propagatedSeedLiveRootResidualMeters > threshold;
+            return IsFinite(seedLiveRootDistanceMeters) && seedLiveRootDistanceMeters > threshold;
         }
 
         internal static double ComputeBreakupSeedPropagatedResidualMeters(
@@ -118,6 +115,31 @@ namespace Parsek
             Vector3d velocity = new Vector3d(seedVelocity.x, seedVelocity.y, seedVelocity.z);
             Vector3d propagatedSeedWorld = seedWorld + velocity * dt;
             return (propagatedSeedWorld - liveRootWorld).magnitude;
+        }
+
+        /// <summary>
+        /// The residual of a seed whose world position was read from its body-fixed latitude and
+        /// longitude at <paramref name="liveUT"/>. A sample's velocity is relative to the turning
+        /// ground while the scene turns with the body, and inertial otherwise; an inertial one
+        /// must first lose the ground's own velocity there (<paramref name="groundVelocity"/>,
+        /// stock <c>getRFrmVel</c>), which round the Sun is hundreds of km/s. The sample does not
+        /// say which it is, so the smaller residual of the two counts.
+        /// </summary>
+        internal static double ComputeBodyFixedBreakupSeedResidualMeters(
+            Vector3d seedWorld,
+            Vector3 seedVelocity,
+            Vector3d groundVelocity,
+            double seedUT,
+            Vector3d liveRootWorld,
+            double liveUT)
+        {
+            double asGroundRelative = ComputeBreakupSeedPropagatedResidualMeters(
+                seedWorld, seedVelocity, seedUT, liveRootWorld, liveUT);
+            if (!IsFinite(asGroundRelative) || !IsFinite(groundVelocity.sqrMagnitude))
+                return asGroundRelative;
+            double asInertial = ComputeBreakupSeedPropagatedResidualMeters(
+                seedWorld - groundVelocity * (liveUT - seedUT), seedVelocity, seedUT, liveRootWorld, liveUT);
+            return Math.Min(asGroundRelative, asInertial);
         }
     }
 }

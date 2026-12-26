@@ -19,6 +19,7 @@ namespace Parsek.Patches
     internal static class DMagicScienceCorrectionPatch
     {
         internal const string Tag = "DMagicScience";
+        internal const string AssemblyName = "DMagic";
         internal const string WatcherTypeName = "DMagic.Scenario.DMRecoveryWatcher";
         internal const string HandlerMethod = "RecoveryWatcher";
 
@@ -27,7 +28,8 @@ namespace Parsek.Patches
             if (AccessTools.TypeByName(WatcherTypeName) != null)
                 return true;
             ParsekLog.VerboseRateLimited(Tag, "absent",
-                "DMagic Orbital Science not loaded - its science correction hook is skipped", 60.0);
+                LoadedMods.DescribeMissingType("DMagic Orbital Science", WatcherTypeName, AssemblyName)
+                + " - its science correction hook is skipped", 60.0);
             return false;
         }
 

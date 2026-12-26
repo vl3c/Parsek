@@ -62,7 +62,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "burn-full", "burn-low", "main-full", "main-low", "rcs-fire", "heat-medium", "heat-hot", "lit" },
                 PartParityFxRules.States);
             Assert.Equal("plume", PartParityFxRules.FamilyForArg("plume-main"));
-            Assert.Equal(new[] { "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked", "fx-no-light" },
+            Assert.Equal(new[] { "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked", "fx-no-light", "fx-needs-water" },
                 PartParityFxRules.ExclusionReasons);
             Assert.Equal(new[] { "fx-side-a", "fx-side-b", "fx-bottom", "fx-far" }, PartParityFxRules.Views);
             Assert.Equal("light", PartParityFxRules.FamilyForArg("plate"));
@@ -124,6 +124,41 @@ namespace Parsek.Tests
             Assert.All(r.Exclusions, e => Assert.False(PartParityFxRules.ExclusionApplies(e, true)));
             string id = TestCommandPartParitySweep.CaseId(r.Cases[5]);
             Assert.StartsWith("turbojet--default--burn-low-m2--air--", id);
+        }
+
+        [Fact]
+        public void AnEngineOnCommunityResourcePacksAir_PlansInTheAirToo()
+        {
+            var r = Enumerate(Part("KA.Jet.Stack.01", Mod(0, "ModuleEngines", "ModuleEngines,PartModule",
+                "useEngineResponseTime=True", "PROPELLANT.name=Karbonite", "PROPELLANT.name=IntakeAtm")));
+            Assert.Equal(new[] { "burn-full/air", "burn-low/air", "main-full/air", "main-low/air" }, Words(r));
+            Assert.All(r.Cases, k => Assert.True(k.FxOption.AirBreathing && !k.FxOption.NeedsWater));
+            Assert.Equal("fx-needs-air", Assert.Single(r.Exclusions).Reason);
+        }
+
+        [Fact]
+        public void AnEngineAndRcsOnSeaWater_PlanInTheAirRun_HeldInTheSea()
+        {
+            var r = Enumerate(Part("MiniSub",
+                Mod(0, "ModuleEnginesFX", "ModuleEnginesFX,ModuleEngines,PartModule", "engineID=Cruise",
+                    "useEngineResponseTime=True", "PROPELLANT.name=ElectricCharge", "PROPELLANT.name=IntakeLqd"),
+                Mod(1, "ModuleRCS", "ModuleRCS,PartModule", "PROPELLANT.name=ElectricCharge", "PROPELLANT.name=IntakeLqd")));
+            Assert.Equal(new[] { "burn-full/air", "burn-low/air", "main-full/air", "main-low/air", "rcs-fire/air" }, Words(r));
+            Assert.All(r.Cases, k => Assert.True(k.FxOption.NeedsWater && !k.FxOption.AirBreathing));
+            Assert.Equal(new[] { "fx-needs-water", "fx-needs-water" }, r.Exclusions.Select(e => e.Reason));
+            Assert.All(r.Exclusions, e => Assert.True(PartParityFxRules.ExclusionApplies(e, false)));
+            Assert.All(r.Exclusions, e => Assert.False(PartParityFxRules.ExclusionApplies(e, true)));
+            Assert.True(PartParityFxRules.KeySelected(r.Cases[4], new[] { "rcs" }, airRun: true));
+            Assert.False(PartParityFxRules.KeySelected(r.Cases[4], new[] { "rcs" }, airRun: false));
+        }
+
+        [Fact]
+        public void AnRcsOnAnythingElse_StaysInOrbit()
+        {
+            var r = Enumerate(Part("RCSBlock", Mod(0, "ModuleRCSFX", "ModuleRCSFX,ModuleRCS,PartModule", "PROPELLANT.name=MonoPropellant")));
+            Assert.Equal(new[] { "rcs-fire/alone" }, Words(r));
+            Assert.False(r.Cases[0].FxOption.NeedsWater);
+            Assert.Empty(r.Exclusions);
         }
 
         [Fact]
@@ -192,6 +227,34 @@ namespace Parsek.Tests
             Assert.Equal(new[] { false }, Glow(Part("x", Engine(0)), 1));
             Assert.Equal(new[] { false }, Glow(Part("x", Engine(0), Clip(1)), 1));
             Assert.False(PartParityFxRules.GlowReadsMainThrottle(null, 0));
+        }
+
+        private static PartParityStatePart Fan(params string[] spinner)
+            => Part("FTT.DuctedFan.Jumbo", Mod(0, "ModuleEngines", "ModuleEngines,PartModule",
+                    "engineAccelerationSpeed=1.0", "PROPELLANT.name=IntakeAir"),
+                Mod(1, "FSplanePropellerSpinner", "FSplanePropellerSpinner,PartModule", spinner));
+
+        [Fact]
+        public void APropellersDisc_IsWaitedFor_BeforeTheGhostsAreBuilt()
+        {
+            // PP-77 2026-12-25: the ducted fan's ring stood on one side and its blades on the other.
+            PartParityFxOption fan = Enumerate(Fan("useRotorDiscSwap=1", "rotorDiscFadeInStart=0.95", "spinUpTime=3.5"))
+                .Cases.Single(k => k.State == "burn-low").FxOption;
+            Assert.Equal(10.485, fan.DiscSwapSeconds, 3);
+            Assert.Equal(12.485, PartParityFxRules.MinBurnSeconds(fan), 3);
+            // Firespitter's own defaults: from 0.5, 10 s.
+            Assert.Equal(10.0 * Math.Log(2.0), PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=1"), 1.0), 6);
+            // No swap, or nothing that turns it.
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=0", "spinUpTime=3.5"), 1.0));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("rotorDiscFadeInStart=0.95"), 1.0));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=1", "rotorDiscFadeInStart=1.0"), 1.0));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(Fan("useRotorDiscSwap=1"), double.NaN));
+            Assert.Equal(0.0, PartParityFxRules.DiscSwapSecondsFor(null, 1.0));
+            // One too slow to wait for is photographed on its blades.
+            Assert.Equal(0.0, PartParityFxRules.MinBurnSeconds(new PartParityFxOption { DiscSwapSeconds = 69.0 }));
+            // The longer of the two waits.
+            Assert.Equal(60.0, PartParityFxRules.MinBurnSeconds(new PartParityFxOption
+                { MainThrottle = true, MainThrottleGlow = true, DiscSwapSeconds = 10.0 }));
         }
 
         private static string[] Selected(PartParityStatePart p, string[] fx, bool air = true)
@@ -545,6 +608,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ANozzleUnderStocksDeadband_DoesNotFire()
+        {
+            // Nozzle 15 of the Otter mini-sub's pod on its chosen direction: 0.0146 of the input,
+            // which stock leaves off (ModuleRCS.CalculateThrust: totalForce > EPSILON, 0.05).
+            var thrusters = new List<PartParityRcsThruster>
+                { T(0.9397, 0, 0.3420), T(-0.3214, -0.3420, 0.8830), T(0.05, 0, 0.99875), T(0.08, 0, 0.9968) };
+            double e = 1.0 / Math.Sqrt(2);
+            PartParityRcsChoice c = PartParityFxRules.ScoreRcsDirection(thrusters, new[] { e, -e, 0.0 });
+            Assert.Equal(new[] { 0, 3 }, c.Fired);
+            Assert.Equal(0.0, c.Forces[1]);
+            Assert.Equal(0.0, c.Forces[2]);
+        }
+
+        [Fact]
         public void TheRcsPressCheck_AndThePowerRatio()
         {
             Assert.True(PartParityFxRules.RcsFiredMatches(new[] { 2, 0 }, new[] { 0.7, 0.0, 0.7, 0.005 }, out string d));
@@ -853,6 +930,13 @@ namespace Parsek.Tests
             facts["zzPointLamp"] = F(false, "Point");
             c = PartParityFxRules.ChooseControlSubject("ctl-plate-light-off-point", false, facts.Keys, Install(facts));
             Assert.Equal("aaPointLamp", c.Subject);
+            // Ven's Stock Revamp darkens the stock lamps (range 0); B9's lamp stands in.
+            Assert.False(PartParityFxRules.CanLightThePlate(0f));
+            Assert.True(PartParityFxRules.CanLightThePlate(3f));
+            var ven = new Dictionary<string, PartParityFxSubjectFacts>
+                { ["spotLight1"] = F(false), ["B9.Utility.Light.A1.White"] = F(false, "Spot") };
+            Assert.Equal("B9.Utility.Light.A1.White",
+                PartParityFxRules.ChooseControlSubject("ctl-plate-light-off", false, ven.Keys, Install(ven)).Subject);
             // A spot lamp with no Light of the type is refused by name.
             facts["spotLight2"] = F(false, "Point");
             facts["navLight1"] = F(false);

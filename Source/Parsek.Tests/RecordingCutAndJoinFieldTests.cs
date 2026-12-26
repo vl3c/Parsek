@@ -242,7 +242,11 @@ namespace Parsek.Tests
                 "cachedPreReFlyAnchorRecording")
             .Add("state of this session, never saved",
                 CutFate.FirstHalf, JoinFate.Earlier,
-                "RestoredFromCommittedTreeThisFrame", "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint")
+                "RestoredFromCommittedTreeThisFrame", "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint",
+                "ShipRowOf", "Tail")
+            .Add("names the path a read view holds; 0 on every stored recording",
+                CutFate.FirstHalf, JoinFate.Earlier,
+                "ViewPathKey")
             .Add("a cache that checks what it was built from",
                 CutFate.FirstHalf, JoinFate.Earlier,
                 "CoastBridgeCache", "SegmentBodyDisplayLabelCacheValid", "SegmentBodyDisplayLabelCache",
@@ -251,7 +255,7 @@ namespace Parsek.Tests
                 "SegmentBodyDisplayLabelCacheLastPointBodyName", "BodyTransitionSequenceCache",
                 "BodyTransitionSequenceCachePointCount", "BodyTransitionSequenceCacheTrackSectionCount",
                 "BodyTransitionSequenceCacheSegmentBodyName", "BodyTransitionSequenceCacheStartBodyName",
-                "BodyTransitionSequenceCacheLastPointBodyName")
+                "BodyTransitionSequenceCacheLastPointBodyName", "boundsMemo")
             .ReFlyDiffers("the cut-off half is replaced, never waiting for a flight itself",
                 CutFate.FirstHalf,
                 "SupersedeTargetId", "SwitchSegmentSessionId", "FolderMergeHold", "SettingsHold")
@@ -379,7 +383,7 @@ namespace Parsek.Tests
             rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionPassRules;
             rec.SettingsHold = (int)SettingsHoldKind.Merge;
             rec.VesselDestroyed = true;
-            // Not what the path gives, which would read as a kept value.
+            // Never what a row's own path answers, so a phase worked out again is told from one handed on.
             rec.EndpointPhase = RecordingEndpointPhase.SurfacePosition;
             return rec;
         }
@@ -445,7 +449,8 @@ namespace Parsek.Tests
             "BodyTransitionSequenceCacheTrackSectionCount", "BodyTransitionSequenceCacheSegmentBodyName",
             "BodyTransitionSequenceCacheStartBodyName", "BodyTransitionSequenceCacheLastPointBodyName",
             "RestoredFromCommittedTreeThisFrame", "cachedPreReFlyAnchorRecordingSessionId",
-            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint",
+            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint", "ShipRowOf", "Tail", "ViewPathKey",
+            "boundsMemo",
         };
 
         private static object Value(Recording rec, string name) => Fields[name].GetValue(rec);

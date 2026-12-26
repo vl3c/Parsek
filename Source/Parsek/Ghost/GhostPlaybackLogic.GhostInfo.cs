@@ -181,6 +181,7 @@ namespace Parsek
             int servoApplied = 0;
             int servoSkipped = 0;
             int loopsApplied = 0;
+            int startPoses = 0;
 
             foreach (var kvp in baselines)
             {
@@ -215,6 +216,9 @@ namespace Parsek
                         deployableApplied++;
                 }
 
+                if (state.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo deployable))
+                    startPoses += ShowDeployStartPoses(deployable);
+
                 // A ModuleAnimationGroup deployed in the snapshot runs its deploy-driven loop from
                 // spawn (phase origin UT 0, so every spawn and loop cycle lands on the same pose);
                 // a start-UT seed for the same state is then the duplicate the loop ignores. A
@@ -233,6 +237,7 @@ namespace Parsek
                 }
 
                 loopsApplied += ApplyModClipBaseline(state, pid, baseline);
+                loopsApplied += ApplyModPoseBaseline(state, pid, baseline);
 
                 // S6, applied AFTER any pose so the hide is not undone by ApplyDeployableState's
                 // own un-hide. The two are mutually exclusive on a well-formed snapshot (the
@@ -287,7 +292,7 @@ namespace Parsek
                 $"brokenWheels={wheelsBroken} " +
                 $"parachutes={parachuteApplied} " +
                 $"lights={lightApplied} servos={servoApplied} servosSkipped={servoSkipped} " +
-                $"deployLoops={loopsApplied} " +
+                $"deployLoops={loopsApplied} startPoses={startPoses} " +
                 $"(vessel='{state.vesselName ?? "unknown"}')";
             if (rateLimitLog)
                 ParsekLog.VerboseRateLimited("GhostVisual", "snapshot-baseline-loop", summary, 1.0);

@@ -70,7 +70,9 @@ namespace Parsek.MapRender
                 case Coverage.InSegment:
                     return GhostSample.InSegment(seg, index, sampleUT);
                 case Coverage.InInteriorGap:
-                    return GhostSample.Gap(sampleUT);
+                    return GhostSample.Gap(sampleUT, chain.GapStartUT(sampleUT),
+                        GhostRenderChain.LeftOutCoastAt(chain.LeftOutCoasts, sampleUT),
+                        chain.SegmentBeforeGap(sampleUT));
                 default:
                     return GhostSample.Outside();
             }
@@ -146,12 +148,33 @@ namespace Parsek.MapRender
                     // (HoldPhase) yields nothing → fall to the gap (hold) contract.
                     if (TryProjectInSegment(phase, sampleUT, index, out GhostSample inSegment))
                         return inSegment;
-                    return GhostSample.Gap(sampleUT);
+                    return GhostSample.Gap(sampleUT, phase.StartUt);
                 case Coverage.InInteriorGap:
-                    return GhostSample.Gap(sampleUT);
+                    return TrySampleTracedLeadIn(chain, sampleUT, out GhostSample leadIn)
+                        ? leadIn
+                        : GhostSample.Gap(sampleUT, chain.GapStartUt(sampleUT),
+                            GhostRenderChain.LeftOutCoastAt(chain.LeftOutCoasts, sampleUT),
+                            chain.SegmentBeforeGap(sampleUT));
                 default:
                     return GhostSample.Outside();
             }
+        }
+
+        // A recording starts at its branch point (a dock, an undock) and its first sample follows a
+        // physics tick or more later. In that gap the ghost has no prior intent to hold, so a hidden
+        // decision would leave it to the stock line of its end orbit for those frames. A traced first
+        // phase at most one sample interval ahead owns them already. A conic first phase does not: its
+        // orbit has no bounds at this instant, and the line would go off instead.
+        private static bool TrySampleTracedLeadIn(PhaseChain chain, double sampleUT, out GhostSample sample)
+        {
+            sample = default(GhostSample);
+            if (chain.PhaseCount == 0)
+                return false;
+            TrajectoryPhase first = chain.Phases[0];
+            double ahead = first.StartUt - sampleUT;
+            return ahead > 0.0 && ahead <= ProximityRateSelector.MidInterval
+                && TryProjectInSegment(first, sampleUT, 0, out sample)
+                && sample.Treatment == Treatment.TracedPath;
         }
 
         // Project the located phase's first emitted RenderSegment into an InSegment GhostSample. Returns

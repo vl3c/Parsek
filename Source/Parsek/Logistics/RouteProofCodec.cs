@@ -107,8 +107,9 @@ namespace Parsek
                 }
             }
 
-            if (wroteTargetPid || wroteTransferKind || wroteOriginProof || wroteRunManifest
+            if ((wroteTargetPid || wroteTransferKind || wroteOriginProof || wroteRunManifest
                 || writtenWindows > 0 || writtenHarvestWindows > 0)
+                && !TreeSaveDetailLog.Counted(TreeSaveDetail.RouteProof))
                 ParsekLog.Verbose("RecordingStore",
                     $"SerializeRouteProofMetadata: recording={rec.RecordingId} " +
                     $"targetPid={(wroteTargetPid ? rec.TransferTargetVesselPid.ToString(ic) : "none")} " +

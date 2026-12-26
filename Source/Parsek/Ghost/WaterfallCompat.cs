@@ -12,6 +12,7 @@ namespace Parsek
     internal static class WaterfallCompat
     {
         internal const string WaterfallModuleName = "ModuleWaterfallFX";
+        internal const string AssemblyName = "Waterfall";
 
         private static bool loggedGateFirstHit;
         private static bool? waterfallAssemblyLoaded;
@@ -55,27 +56,10 @@ namespace Parsek
             if (waterfallAssemblyLoaded.HasValue)
                 return waterfallAssemblyLoaded.Value;
 
-            bool found = false;
-            int scanned = 0;
-            if (AssemblyLoader.loadedAssemblies != null)
-            {
-                for (int i = 0; i < AssemblyLoader.loadedAssemblies.Count; i++)
-                {
-                    var loaded = AssemblyLoader.loadedAssemblies[i];
-                    if (loaded == null)
-                        continue;
-                    scanned++;
-                    if (string.Equals(loaded.name, "Waterfall", System.StringComparison.OrdinalIgnoreCase))
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-            }
-
+            bool found = LoadedMods.IsLoaded(AssemblyName);
             waterfallAssemblyLoaded = found;
             ParsekLog.Info("WaterfallCompat",
-                $"Waterfall assembly {(found ? "detected" : "not detected")} (assembliesScanned={scanned})");
+                $"Waterfall assembly {(found ? "detected" : "not detected")}");
             return found;
         }
 

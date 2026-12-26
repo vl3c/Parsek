@@ -84,9 +84,36 @@ namespace Parsek
             /// <summary>A member's trimmed render window [StartUT, EndUT] (interval-level start/end trim).</summary>
             internal readonly struct MemberWindow
             {
-                internal MemberWindow(double startUT, double endUT) { StartUT = startUT; EndUT = endUT; }
+                internal MemberWindow(double startUT, double endUT) : this(startUT, endUT, double.NaN, null) { }
+
+                internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId,
+                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN)
+                {
+                    StartUT = startUT;
+                    EndUT = endUT;
+                    RecordedEndUT = recordedEndUT;
+                    NextRecordingId = nextRecordingId;
+                    SeamFromUT = seamFromUT;
+                    SeamUntilUT = seamUntilUT;
+                }
+
+                internal MemberWindow Held(double seamFromUT, double seamUntilUT)
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT);
+
                 internal double StartUT { get; }
                 internal double EndUT { get; }
+
+                /// <summary>Where the member's own recording ends when it is drawn past that, up to <see cref="EndUT"/>
+                /// (<see cref="LoopTails"/>); NaN for every other one.</summary>
+                internal double RecordedEndUT { get; }
+
+                /// <summary>The recording that takes over at the end of the tail, null when the flight ends there.</summary>
+                internal string NextRecordingId { get; }
+
+                /// <summary>The member's last sample and the first one of the recordings that take its ship over a moment
+                /// later (<see cref="SeamCarry"/>); NaN for a member that does not end at a seam.</summary>
+                internal double SeamFromUT { get; }
+                internal double SeamUntilUT { get; }
             }
 
             // committed index -> trimmed render window. Null / absent = no trim (the member renders
@@ -199,8 +226,12 @@ namespace Parsek
                 Func<long, LaunchSideTurn> launchOrbitTurnOf = null,
                 int[] launchSideMemberIndices = null,
                 ArrivalCutShift arrivalCutShift = null,
-                EarlierLoopRun earlierRun = null)
+                EarlierLoopRun earlierRun = null,
+                string windowPathMemberId = null,
+                bool leavesOutBases = false,
+                LoopUnit[] parted = null)
             {
+                this.parted = parted;
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
                 SpanStartUT = spanStartUT;
@@ -255,10 +286,18 @@ namespace Parsek
                 moonWaitClocks = MoonLaunch != null && MoonLaunch.Pad != null
                     ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT, moonTurnClocks, arrivalCutShift)
                     : null;
+                climbClocks = MoonLaunch?.Climb != null && moonTurnClocks != null && reaimPlan.HasValue
+                    ? new ClimbClocks(MoonLaunch, launchSideTurnOf, loiterCuts, reaimPlan.Value.RecordedSoiExitUT, arrivalCutShift) : null;
                 arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
                 EarlierRun = earlierRun;
+                this.windowPathMemberId = windowPathMemberId;
+                PathClock = relaunchSchedule == null && (MoonLaunch == null || MoonLaunch.Ground != null) && reaimPlan.HasValue
+                    && reaimSchedule.HasValue && reaimSchedule.Value.Paths != null
+                    ? new WindowPathLaunches(reaimSchedule.Value.Paths, MoonLaunch) : null;
+                LeavesOutBases = leavesOutBases;
                 Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule, spanStartUT, spanEndUT)
+                    : PathClock != null ? PathClock
                     : MoonLaunch != null ? new MoonLaunches(MoonLaunch, phaseAnchorUT, cadenceSeconds)
                     : (LaunchTimings)new EvenLaunches();
                 (Launches as SteppedLaunches)?.Bind(this);
@@ -270,6 +309,83 @@ namespace Parsek
                 StationApproach = stationApproach;
                 StationsAsRecorded = stationsAsRecorded;
             }
+
+            private LoopUnit(in LoopUnit from, int rowsMovedBy)
+            {
+                this = from;
+                this.rowsMovedBy += rowsMovedBy;
+                OwnerIndex += rowsMovedBy;
+                flightOwnerIndex += rowsMovedBy;
+                MemberIndices = Moved(from.MemberIndices, rowsMovedBy);
+                memberWindows = Moved(from.memberWindows, rowsMovedBy);
+                memberHiddenPartPids = Moved(from.memberHiddenPartPids, rowsMovedBy);
+                DescentMemberIndices = Moved(from.DescentMemberIndices, rowsMovedBy);
+                LaunchSideMemberIndices = Moved(from.LaunchSideMemberIndices, rowsMovedBy);
+                TransferMemberIndex = from.TransferMemberIndex < 0 ? from.TransferMemberIndex : from.TransferMemberIndex + rowsMovedBy;
+                StationApproach = LoopStationApproachPlan.WithRowsMoved(from.StationApproach, rowsMovedBy);
+                EarlierRun = from.EarlierRun?.WithRowsMoved(rowsMovedBy);
+            }
+
+            private LoopUnit(in LoopUnit from, int ownerIndex, int[] memberIndices, int flightOwnerIndex)
+            {
+                this = from;
+                OwnerIndex = ownerIndex;
+                MemberIndices = memberIndices;
+                this.flightOwnerIndex = flightOwnerIndex;
+            }
+
+            /// <summary>This unit's clock for some of its members: a run is finished by all the ships of a flight on the clock
+            /// it was started with, and from the next launch on each has a unit of its own (<see cref="Parted"/>). Pure.</summary>
+            /// <param name="flightOwnerIndex"><see cref="FlightOwnerIndex"/></param>
+            internal LoopUnit WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)
+                => new LoopUnit(this, ownerIndex, memberIndices, flightOwnerIndex);
+
+            private readonly int? flightOwnerIndex;
+
+            /// <summary>The owner of the unit whose ship the flight is timed for: the same for all units of one flight whose ships
+            /// part (<see cref="Parted"/>), and <see cref="OwnerIndex"/> on every other unit.</summary>
+            internal int FlightOwnerIndex => flightOwnerIndex ?? OwnerIndex;
+
+            private readonly LoopUnit[] parted;
+
+            /// <summary>The units of the ships that part from this one's and go their own way round the Sun, each launching
+            /// where it parts (<see cref="LaunchPlan.Parted"/>): units of the set like any other. Empty on every other unit.
+            /// Runtime-only, never persisted.</summary>
+            internal IReadOnlyList<LoopUnit> Parted => parted ?? System.Array.Empty<LoopUnit>();
+
+            private static int[] Moved(int[] rows, int by) => rows == null ? null : System.Array.ConvertAll(rows, i => i + by);
+
+            private static IReadOnlyDictionary<int, T> Moved<T>(IReadOnlyDictionary<int, T> byRow, int by)
+            {
+                if (byRow == null)
+                    return null;
+                var moved = new Dictionary<int, T>(byRow.Count);
+                foreach (KeyValuePair<int, T> row in byRow)
+                    moved[row.Key + by] = row.Value;
+                return moved;
+            }
+
+            /// <summary>This unit on rows that all stand <paramref name="by"/> places later: what a further ship of a flight
+            /// (<see cref="ShipUnits"/>) flew before the committed list, which its rows follow, grew. The clock is the
+            /// same object. Never for a unit with seam lines or one that draws each launch: they hold rows of their
+            /// own, and no further ship has them. Pure.</summary>
+            internal LoopUnit WithRowsMoved(int by) => by == 0 ? this : new LoopUnit(this, by);
+
+            // How far the rows moved since the unit was built: its clocks and its plan's pieces are shared with the
+            // unit it was, and name the rows by their old places.
+            private readonly int rowsMovedBy;
+
+            /// <summary>The place now of a row that <see cref="ReaimPlan"/> names.</summary>
+            internal int RowOfPlan(int index) => index < 0 ? index : index + rowsMovedBy;
+
+            /// <summary><see cref="LaunchCutForCycle"/> and <see cref="LaunchCutAt"/> for the recording in row
+            /// <paramref name="index"/>, -1 for the ship.</summary>
+            internal LaunchCutClock LaunchCutForCycle(long cycle, int index) => ForRow(LaunchCutForCycle(cycle), index);
+            internal LaunchCutClock LaunchCutAt(double liveUT, int index) => ForRow(LaunchCutAt(liveUT), index);
+            internal LaunchCutClock LaunchCutOf(int index) => ForRow(LaunchCut, index);
+
+            private LaunchCutClock ForRow(LaunchCutClock clock, int index)
+                => clock?.ForIndex(index < 0 ? index : index - rowsMovedBy);
 
             /// <summary>This unit, on the same clock, with other station approaches. Pure.</summary>
             internal LoopUnit WithStationApproach(LoopStationApproachPlan stationApproach)
@@ -286,9 +402,55 @@ namespace Parsek
             /// Runtime-only, never persisted.</summary>
             internal LaunchTimings Launches { get; }
 
+            // The whole flight's unit (OfFlight): this ship's own, counted in the flight's launches.
+            private LoopUnit(in LoopUnit own, FlightShips ships)
+            {
+                this = own;
+                Ships = ships;
+                CadenceSeconds = own.CadenceSeconds / ships.Count;
+                Launches = new ShipLaunches(ships, CadenceSeconds);
+            }
+
+            /// <summary>The ships of the flight when this unit counts the launches of all of them
+            /// (<see cref="OfFlight"/>), as a supply route's clock does; null on every unit that is drawn.
+            /// What depends on the launch (its hold, its descent, its moon's time) is then asked of the
+            /// ship that flies it.</summary>
+            internal FlightShips Ships { get; }
+
+            /// <summary>This recorded flight's unit restated for all its <paramref name="ships"/>: the same
+            /// span, with <see cref="Launches"/> and <see cref="CadenceSeconds"/> those of the whole
+            /// flight.</summary>
+            internal LoopUnit OfFlight(FlightShips ships) => new LoopUnit(this, ships);
+
+            /// <summary>The launches again when every window flies a path of its own (<see cref="Reaim.WindowPaths"/>),
+            /// for the clock that goes with them; null on every other unit. Runtime-only, never persisted.</summary>
+            internal WindowPathLaunches PathClock { get; }
+
+            /// <summary>The recorded instant a ship that is at the target later or earlier than the loop time gets
+            /// there at, and the recording that flies to it.</summary>
+            internal double AimedArrivalUT => PathClock != null ? ReaimPlan.Value.RecordedArrivalUT : ArrivalHoldAtUT;
+            internal string AimedArrivalMemberId => PathClock != null ? windowPathMemberId : ArrivalTurnSource?.HeldShipId;
+            private readonly string windowPathMemberId;
+
+            /// <summary>The recorded instant the ship leaves the orbit round the target at that it waits in, on a
+            /// unit whose ship is at the target off the loop time too (<see cref="PathClock"/>): the clock stands
+            /// at two instants there. NaN on every other unit; one that has the wait alone names it as
+            /// <see cref="AimedArrivalUT"/>.</summary>
+            internal double OrbitWaitUT
+                => PathClock != null && ArrivalTurnSource != null && ArrivalHoldAtUT > AimedArrivalUT + 1.0
+                    ? ArrivalHoldAtUT : double.NaN;
+
+            /// <summary>The recording that flies on while the clock stands at <paramref name="loopUT"/>.</summary>
+            internal string ShipThatFliesOnAt(double loopUT)
+                => !double.IsNaN(OrbitWaitUT) && loopUT > AimedArrivalUT ? ArrivalTurnSource.HeldShipId : AimedArrivalMemberId;
+
             /// <summary>The run this loop or route was flying when its timing rules changed, finished on the
             /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun EarlierRun { get; }
+
+            /// <summary>The flight met a vessel standing on the ground, which 1.0.5 refused to time.
+            /// Runtime-only, never persisted.</summary>
+            internal bool LeavesOutBases { get; }
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, else this one. Pure.</summary>
@@ -297,21 +459,29 @@ namespace Parsek
 
             private readonly MoonWaitClocks moonWaitClocks;
             private readonly MoonTurnClocks moonTurnClocks;
+            private readonly ClimbClocks climbClocks;
             private readonly ArrivalTurnClocks arrivalTurnClocks;
 
             /// <summary>True when each launch waits its own time at the moon it starts from, or turns its
             /// launch or its arrival orbits by its own angle, so the shift is a question about one
             /// cycle.</summary>
             internal bool LaunchCutVariesByCycle
-                => moonWaitClocks != null || moonTurnClocks != null || arrivalTurnClocks != null || DrawsEachLaunch;
+                => climbClocks != null || moonWaitClocks != null || moonTurnClocks != null || arrivalTurnClocks != null || DrawsEachLaunch;
 
             /// <summary>True on a tour, where each launch draws every recording its own way
             /// (<see cref="PathOf"/>).</summary>
             internal bool DrawsEachLaunch => RelaunchSchedule != null && RelaunchSchedule.DrawsEachLaunch;
 
+            /// <summary>True when the launches meet the real station this recording is of (<see cref="MissionRelaunchSchedule.StationsMet"/>).</summary>
+            internal bool MeetsTheStationOf(string recordingId) => RelaunchSchedule?.StationsMet?.Contains(recordingId) == true;
+
             /// <summary>True when a launch flies orbits of its own between planets: aimed for its window, or for its
             /// launch of a tour.</summary>
             internal bool FliesAimedOrbits => IsReaim || DrawsEachLaunch;
+
+            /// <summary>True when the way differs from launch to launch, in length too: a window's own path, or
+            /// a tour's. The clock may then stand for a time that the plan does not give as a number.</summary>
+            internal bool FliesOwnPaths => PathClock != null || DrawsEachLaunch;
 
             /// <summary>The body those orbits go round, null on a unit with none.</summary>
             internal string AimedRootBody => DrawsEachLaunch ? RelaunchSchedule.AimedRootBody
@@ -338,7 +508,8 @@ namespace Parsek
                     ? arrivalTurnClocks.ForCycle(cycle, LaunchSideClock(cycle)) : LaunchSideClock(cycle);
 
             private LaunchCutClock LaunchSideClock(long cycle)
-                => moonWaitClocks != null ? moonWaitClocks.ForCycle(cycle)
+                => climbClocks != null ? climbClocks.ForCycle(cycle)
+                    : moonWaitClocks != null ? moonWaitClocks.ForCycle(cycle)
                     : moonTurnClocks != null ? moonTurnClocks.ForCycle(cycle) : LaunchCut;
 
             /// <summary><see cref="LaunchCutForCycle"/> of the cycle flying at
@@ -396,18 +567,22 @@ namespace Parsek
 
             /// <summary>The anchor cycle <paramref name="cycle"/>'s recorded timeline counts from once
             /// the ship has left its launch body: <c>anchor + cycle * cadence + (recorded - span start)</c>
-            /// is the live UT of a recorded instant there. On a moon launch that waits in its parking
+            /// is the live UT of a recorded instant there, up to the target on a unit with paths of its own
+            /// (<see cref="PathClock"/>). On a moon launch that waits in its parking
             /// orbit the wait is in it, so the launch itself is <see cref="LaunchUTForCycle"/>. It is
-            /// <see cref="PhaseAnchorUT"/> itself on every unit but a moon launch. Pure.</summary>
+            /// <see cref="PhaseAnchorUT"/> itself on every other unit. Pure.</summary>
             internal double PhaseAnchorForCycle(long cycle)
             {
-                return MoonLaunch == null ? PhaseAnchorUT : PhaseAnchorUT + WindowAnchorOffsetSeconds(cycle);
+                return MoonLaunch == null && PathClock == null
+                    ? PhaseAnchorUT : PhaseAnchorUT + WindowAnchorOffsetSeconds(cycle);
             }
 
-            /// <summary>What a moon launch's window adds to <see cref="PhaseAnchorUT"/> in
+            /// <summary>What a moon launch's window, or a window's own path, adds to <see cref="PhaseAnchorUT"/> in
             /// <see cref="PhaseAnchorForCycle"/>; 0 on every other unit. Pure.</summary>
             internal double WindowAnchorOffsetSeconds(long cycle)
             {
+                if (PathClock != null)
+                    return PathClock.OffsetSeconds(cycle);
                 if (MoonLaunch == null)
                     return 0.0;
                 Parsek.Reaim.MoonWindow w = MoonLaunch.WindowAt(cycle);
@@ -417,6 +592,8 @@ namespace Parsek
             /// <summary>The live UT cycle <paramref name="cycle"/> launches (its recorded span start). Pure.</summary>
             internal double LaunchUTForCycle(long cycle)
             {
+                if (PathClock != null)
+                    return PathClock.LaunchUT(cycle);
                 return PhaseAnchorUT
                     + (cycle * CadenceSeconds + (MoonLaunch != null ? MoonLaunch.LaunchOffsetSeconds(cycle) : 0.0));
             }
@@ -493,6 +670,31 @@ namespace Parsek
             internal double MemberEndUT(int committedIndex, double fallback)
                 => memberWindows != null && memberWindows.TryGetValue(committedIndex, out MemberWindow w)
                     ? w.EndUT : fallback;
+
+            /// <summary>
+            /// Is this member's ship between the last sample of its recording and the next recording of its flight at
+            /// <paramref name="loopUT"/>? The map, the Tracking Station and the Space Center draw it at that sample
+            /// (<paramref name="heldUT"/>) until the next recording starts.
+            /// </summary>
+            internal bool IsHeldAtSeam(int committedIndex, double loopUT, out double heldUT)
+            {
+                MemberWindow w = default(MemberWindow);
+                bool held = memberWindows != null && memberWindows.TryGetValue(committedIndex, out w)
+                    && loopUT > w.SeamFromUT && loopUT < w.SeamUntilUT;
+                heldUT = held ? w.SeamFromUT : double.NaN;
+                return held;
+            }
+
+            /// <summary>True when a member is drawn past the end of its recording (<see cref="LoopTails"/>):
+            /// until <paramref name="untilUT"/>, where <paramref name="nextRecordingId"/> takes over.</summary>
+            internal bool TryGetDrawnTail(int committedIndex, out double untilUT, out string nextRecordingId)
+            {
+                MemberWindow w = default(MemberWindow);
+                bool has = memberWindows != null && memberWindows.TryGetValue(committedIndex, out w) && w.EndUT > w.RecordedEndUT;
+                untilUT = has ? w.EndUT : double.NaN;
+                nextRecordingId = has ? w.NextRecordingId : null;
+                return has;
+            }
 
             /// <summary>Earliest member's committed-recording index (owns the span clock).</summary>
             internal int OwnerIndex { get; }
@@ -940,25 +1142,89 @@ namespace Parsek
             private readonly Dictionary<int, int> ownerByIndex;
             private readonly IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource;
             private readonly bool drawsFallCopies;
+            // Mission id -> the owner of the unit it was built into; null when the maker named none.
+            // Every derived set carries it, so a mission is found in any view of the build.
+            private readonly Dictionary<string, int> ownerByMissionId;
 
             internal LoopUnitSet(
                 Dictionary<int, LoopUnit> unitsByOwner,
-                Dictionary<int, int> ownerByIndex)
-                : this(unitsByOwner, ownerByIndex, null, false)
+                Dictionary<int, int> ownerByIndex,
+                Dictionary<string, int> ownerByMissionId = null,
+                ShipUnits ships = null)
+                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false, ships, null)
             {
             }
 
             private LoopUnitSet(
                 Dictionary<int, LoopUnit> unitsByOwner,
                 Dictionary<int, int> ownerByIndex,
+                Dictionary<string, int> ownerByMissionId,
                 IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource,
-                bool drawsFallCopies)
+                bool drawsFallCopies,
+                ShipUnits ships,
+                BesideStationPaths besideStations)
             {
+                Ships = ships;
                 this.unitsByOwner = unitsByOwner ?? new Dictionary<int, LoopUnit>();
                 this.ownerByIndex = ownerByIndex ?? new Dictionary<int, int>();
+                this.ownerByMissionId = ownerByMissionId;
                 this.standaloneLoopSource = standaloneLoopSource;
                 this.drawsFallCopies = drawsFallCopies;
+                BesideStations = besideStations;
             }
+
+            /// <summary>The flights of this set with several ships under way at once, and the rows of the
+            /// further ones; null when every flight has one. The further ships' units are units of this
+            /// set like any other.</summary>
+            internal ShipUnits Ships { get; }
+
+            /// <summary>Where the map draws this set's ships beside a real station; null for a set made without
+            /// a view of the live vessels.</summary>
+            internal BesideStationPaths BesideStations { get; }
+
+            /// <summary>True when <paramref name="index"/> is drawn now by the unit of another ship of the flight of
+            /// <paramref name="unit"/>: one that parted from its ship, or the one that ship parted from. Pure.</summary>
+            internal bool IsLiveWithAnotherShip(
+                in LoopUnit unit, int index, IReadOnlyList<IPlaybackTrajectory> trajectories, double currentUT)
+                => TryGetUnitOfAnotherShip(unit, index, out LoopUnit ship) && index < trajectories.Count && trajectories[index] != null
+                    && DecideUnitMemberRenderAt(ship, currentUT, ship.MemberStartUT(index, trajectories[index].StartUT),
+                        ship.MemberEndUT(index, trajectories[index].EndUT), out _, out _, out _) == UnitMemberRenderDecision.Render;
+
+            /// <summary>The row of the vessel of <paramref name="index"/> that <see cref="IsLiveWithAnotherShip"/> now, or null.</summary>
+            internal int? FindLiveWithAnotherShip(
+                in LoopUnit unit, int index, IReadOnlyList<IPlaybackTrajectory> trajectories, double currentUT)
+            {
+                foreach (LoopUnit ship in unitsByOwner.Values)
+                    if (ship.OwnerIndex != unit.OwnerIndex && ship.FlightOwnerIndex == unit.FlightOwnerIndex)
+                        foreach (int row in ship.MemberIndices)
+                            if (row >= 0 && row < trajectories.Count && trajectories[row] != null
+                                && IsSameWatchedVessel(trajectories[index].RecordedVesselGuid, trajectories[index].VesselName,
+                                    trajectories[row].RecordedVesselGuid, trajectories[row].VesselName)
+                                && IsLiveWithAnotherShip(unit, row, trajectories, currentUT))
+                                return row;
+                return null;
+            }
+
+            /// <summary>True when the vessel of <paramref name="index"/> is recorded past <paramref name="endUT"/> with another ship
+            /// of the flight of <paramref name="unit"/>. Pure.</summary>
+            internal bool GoesOnWithAnotherShip(
+                in LoopUnit unit, int index, IReadOnlyList<IPlaybackTrajectory> trajectories, double endUT)
+            {
+                foreach (LoopUnit ship in unitsByOwner.Values)
+                    if (ship.OwnerIndex != unit.OwnerIndex && ship.FlightOwnerIndex == unit.FlightOwnerIndex
+                        && HasLaterSameVesselRow(ship, trajectories, index, endUT))
+                        return true;
+                return false;
+            }
+
+            /// <summary>The unit that owns <paramref name="index"/> when that is another ship's of the flight of
+            /// <paramref name="unit"/>.</summary>
+            internal bool TryGetUnitOfAnotherShip(in LoopUnit unit, int index, out LoopUnit ship)
+                => TryGetUnitForMember(index, out ship) && ship.OwnerIndex != unit.OwnerIndex && ship.FlightOwnerIndex == unit.FlightOwnerIndex;
+
+            /// <summary>This set with <see cref="BesideStations"/>.</summary>
+            internal LoopUnitSet WithBesideStations(BesideStationPaths paths)
+                => new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, paths);
 
             /// <summary>
             /// True in the flight scene's and the Tracking Station's sets: a member whose fall outlasts
@@ -976,7 +1242,7 @@ namespace Parsek
             {
                 return drawsFallCopies || unitsByOwner.Count == 0
                     ? this
-                    : new LoopUnitSet(unitsByOwner, ownerByIndex, standaloneLoopSource, true);
+                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true, Ships, BesideStations);
             }
 
             /// <summary>
@@ -1006,7 +1272,7 @@ namespace Parsek
                 if (standaloneView != null && ReferenceEquals(committed, standaloneViewSource))
                     return standaloneView;
                 standaloneViewSource = committed;
-                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, committed, drawsFallCopies);
+                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies, Ships, BesideStations);
                 return standaloneView;
             }
 
@@ -1033,6 +1299,39 @@ namespace Parsek
                             if (i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId)
                                 return unit.StationsAsRecorded;
                 return null;
+            }
+
+            /// <summary>Whether the loop or route that draws recording <paramref name="recordingId"/> of
+            /// <paramref name="committed"/> has its ship at the live vessel <paramref name="stationPid"/> /
+            /// <paramref name="stationGuid"/> on the launch active at <paramref name="currentUT"/>, however far that one is from
+            /// its recorded place: it brings the ship there (the approach, the docked time and the way out all belong beside
+            /// it then), or it starts with the stretch beside it that began at <paramref name="stretchStartUT"/>, so that
+            /// nothing of the flight is drawn elsewhere before. Null for a recording no loop or route draws. Pure apart
+            /// from the installed link rule.</summary>
+            internal bool? VisitsLiveStation(
+                string recordingId, uint stationPid, string stationGuid, double stretchStartUT, double currentUT,
+                IReadOnlyList<IPlaybackTrajectory> committed)
+            {
+                if (string.IsNullOrEmpty(recordingId) || committed == null)
+                    return null;
+                bool? visits = null;
+                foreach (LoopUnit owned in unitsByOwner.Values)
+                {
+                    LoopUnit unit = owned.At(currentUT);
+                    if (!Array.Exists(unit.MemberIndices, i => i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId))
+                        continue;
+                    visits = false;
+                    if (unit.SpanStartUT >= stretchStartUT - LoopStationAnchor.RunGapToleranceSeconds)
+                        return true;
+                    if (UnitMemberOverlaps(unit))
+                        continue;
+                    for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                        if (!plan.AsRecorded
+                            && MissionPeriodicity.IsSameAnchorIdentity(plan.StationPid, plan.StationGuid, stationPid, stationGuid)
+                            && LaunchMeetsStation(unit, plan, currentUT))
+                            return true;
+                }
+                return visits;
             }
 
             /// <summary>True if the given committed index is a member of any unit.</summary>
@@ -1093,7 +1392,7 @@ namespace Parsek
                     timed.Add(kv.Key, kv.Value.At(currentUT));
                 }
                 timedViewOwners = owners;
-                timedView = new LoopUnitSet(timed, ownerByIndex, standaloneLoopSource, drawsFallCopies);
+                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations);
                 return timedView;
             }
 
@@ -1164,16 +1463,75 @@ namespace Parsek
                     else
                         liveUnits.Add(kv.Key, kv.Value);
                 }
-                var liveOwnerByIndex = new Dictionary<int, int>(ownerByIndex.Count);
-                foreach (var kv in ownerByIndex)
-                {
-                    if (liveUnits.ContainsKey(kv.Value))
-                        liveOwnerByIndex.Add(kv.Key, kv.Value);
-                }
 
                 liveViewPendingOwners = pendingOwners;
-                liveView = new LoopUnitSet(liveUnits, liveOwnerByIndex, standaloneLoopSource, drawsFallCopies);
+                liveView = WithUnits(liveUnits);
                 return liveView;
+            }
+
+            // This set holding only the given units of it, and only the members those own.
+            private LoopUnitSet WithUnits(Dictionary<int, LoopUnit> kept)
+            {
+                var keptOwnerByIndex = new Dictionary<int, int>(ownerByIndex.Count);
+                foreach (var kv in ownerByIndex)
+                {
+                    if (kept.ContainsKey(kv.Value))
+                        keptOwnerByIndex.Add(kv.Key, kv.Value);
+                }
+                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies, Ships, BesideStations);
+            }
+
+            /// <summary>
+            /// <see cref="LiveAt(double)"/> without the units of <paramref name="waitingOwners"/>
+            /// (<see cref="LeavingOut"/>): their ship did not leave, so no copy of them flies. Null or
+            /// empty = every started unit. Pure: no logging.
+            /// </summary>
+            internal LoopUnitSet LiveAt(double currentUT, IReadOnlyList<int> waitingOwners)
+                => LeavingOut(waitingOwners).LiveAt(currentUT);
+
+            // LeavingOut memo: the owners asked for at the last call that left a unit out, and the set
+            // without them.
+            private List<int> leftOutOwners;
+            private LoopUnitSet leftOutView;
+
+            /// <summary>
+            /// This set minus the units <paramref name="owners"/> own. This same instance when it holds
+            /// none of them (the steady state, no allocation), else a memoized set, rebuilt as soon as the
+            /// owners asked for differ. A member two units claim stays with its owner in
+            /// <see cref="OwnerByIndex"/>, so leaving one unit out never takes the other's ghost. Pure.
+            /// </summary>
+            internal LoopUnitSet LeavingOut(IReadOnlyList<int> owners)
+            {
+                if (owners == null || owners.Count == 0 || unitsByOwner.Count == 0)
+                    return this;
+                if (leftOutOwners != null && SameOwners(leftOutOwners, owners))
+                    return leftOutView;
+
+                var kept = new Dictionary<int, LoopUnit>(unitsByOwner);
+                for (int i = 0; i < owners.Count; i++)
+                    kept.Remove(owners[i]);
+                leftOutOwners = new List<int>(owners);
+                leftOutView = kept.Count == unitsByOwner.Count ? this : WithUnits(kept);
+                return leftOutView;
+            }
+
+            private static bool SameOwners(List<int> a, IReadOnlyList<int> b)
+            {
+                if (a.Count != b.Count)
+                    return false;
+                for (int i = 0; i < a.Count; i++)
+                    if (a[i] != b[i])
+                        return false;
+                return true;
+            }
+
+            /// <summary>The owner index of the unit the mission <paramref name="missionId"/> was built
+            /// into. False for a mission without a unit here, and in a set made without missions.</summary>
+            internal bool TryGetOwnerOfMission(string missionId, out int ownerIndex)
+            {
+                ownerIndex = -1;
+                return ownerByMissionId != null && !string.IsNullOrEmpty(missionId)
+                    && ownerByMissionId.TryGetValue(missionId, out ownerIndex);
             }
 
             /// <summary>
@@ -1206,7 +1564,7 @@ namespace Parsek
             if (!(unit.SpanEndUT > unit.SpanStartUT)
                 || double.IsNaN(unit.PhaseAnchorUT)
                 || double.IsNaN(currentUT)
-                || currentUT >= unit.PhaseAnchorUT)
+                || (currentUT >= unit.PhaseAnchorUT && unit.PathClock == null))
                 return false;
             return currentUT < ComputeFirstLoopInstanceStartUT(unit);
         }
@@ -1220,6 +1578,8 @@ namespace Parsek
         /// </summary>
         internal static double ComputeFirstLoopInstanceStartUT(in LoopUnit unit)
         {
+            if (unit.PathClock != null)
+                return unit.PathClock.LaunchUT(0);
             if (!unit.LaunchHoldEngaged || unit.Launches.IsListed)
                 return unit.PhaseAnchorUT;
             double advance = ComputeFirstInstanceLaunchAdvanceSeconds(
@@ -1243,6 +1603,9 @@ namespace Parsek
         /// </summary>
         internal static double ComputeLoopInstanceLaunchAdvanceSeconds(in LoopUnit unit, long instance, double cadence)
         {
+            if (unit.PathClock != null)
+                return unit.PhaseAnchorUT + Math.Max(0L, instance) * unit.CadenceSeconds
+                    - unit.PathClock.LaunchUT(Math.Max(0L, instance));
             if (!unit.LaunchHoldEngaged || unit.Launches.IsListed)
                 return 0.0;
             return instance <= 0
@@ -1811,13 +2174,20 @@ namespace Parsek
         /// <summary>
         /// The phase of window <paramref name="window"/> of a moon launch with its wait in the moon's
         /// parking orbit taken out: the recorded revolution before the orbit's end comes round again until
-        /// the moon is in place, then the flight runs on. Identity without a
-        /// <see cref="Parsek.Reaim.MoonLaunchTiming.Pad"/>. Pure.
+        /// the moon is in place, then the flight runs on. A flight that waits docked at the station it went up to
+        /// first (<see cref="Parsek.Reaim.MoonLaunchTiming.Climb"/>) stands at one recorded instant instead. Identity
+        /// without either. Pure.
         /// </summary>
         internal static double ApplyMoonWaitToPhase(
             Parsek.Reaim.MoonLaunchTiming moonLaunch, long window, double phaseFromLaunch,
             IReadOnlyList<LoopCut> loiterCuts, double spanStartUT)
         {
+            if (moonLaunch?.Climb != null)
+            {
+                double holdPhase = CompressSpanUT(moonLaunch.Climb.HoldUT, loiterCuts) - spanStartUT;
+                return phaseFromLaunch <= holdPhase ? phaseFromLaunch
+                    : Math.Max(holdPhase, phaseFromLaunch - moonLaunch.WindowAt(window).WaitSeconds);
+            }
             if (moonLaunch?.Pad == null)
                 return phaseFromLaunch;
             return ApplyLoiterExtensionToPhase(
@@ -1859,7 +2229,10 @@ namespace Parsek
         {
             if (schedule.Landing != null && schedule.Landing.Stands(memberIndex))
                 return 0.0;
-            return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
+            double late = ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT);
+            if (schedule.TryGetPathShiftSeconds(memberIndex, loopUT, launchCycle, late, out double shift))
+                return shift;
+            return late
                 + schedule.StayCutSecondsBefore(loopUT)
                 - schedule.GroundRestoredSeconds(memberIndex, loopUT, launchCycle);
         }
@@ -1881,8 +2254,8 @@ namespace Parsek
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
             if (unit.TakesLaunchCut)
-                return unit.LaunchCutAt(currentUT)?.ForIndex(riderIndex >= 0 ? riderIndex : committedIndex)
-                    .ShiftAt(loopUT) ?? 0.0;
+                return unit.LaunchCutAt(currentUT, riderIndex >= 0 ? riderIndex : committedIndex)
+                    ?.ShiftAt(loopUT) ?? 0.0;
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
             return unit.Launches.PlanetTurnSeconds(
@@ -2036,7 +2409,7 @@ namespace Parsek
                 double moonLaunchUT = phaseAnchorUT
                     + (moonWindow * cadenceSeconds + moonLaunch.LaunchOffsetSeconds(moonWindow));
                 double moonUT = Math.Max(currentUT, moonLaunchUT);
-                if (moonLaunch.Pad != null)
+                if (moonLaunch.WaitsOnTheWay)
                     moonUT = moonLaunchUT + ApplyMoonWaitToPhase(
                         moonLaunch, moonWindow, moonUT - moonLaunchUT, loiterCuts, spanStartUT);
                 // This window's own wait at the target, constant for the one cycle the plain clock runs.
@@ -3212,6 +3585,9 @@ namespace Parsek
         ///   renderHidden=false; ANY other decision (SpanClockUnresolved / HiddenInterCycleTail /
         ///   HiddenOutsideWindow) returns liveUT with renderHidden=true so the caller skips creation
         ///   / tears down the ghost / skips the marker for this frame.
+        /// - i is the row of a further ship (<see cref="PlaybackRows"/>) no unit drives now: its ship
+        ///   has not left yet, and unlike a recording it has no first run to show at the live UT ->
+        ///   renderHidden=true.
         ///
         /// A station approach's carrier is returned on its approach clock
         /// (<see cref="ResolveStationApproachMapUT"/>), not the plain loopUT.
@@ -3227,9 +3603,16 @@ namespace Parsek
             LoopUnitSet units, out bool renderHidden)
         {
             renderHidden = false;
+            LoopUnit unit = default(LoopUnit);
+            bool member = units != null && units.TryGetUnitForMember(i, out unit);
+            if (!member && PlaybackRows.IsShipRow(i))
+            {
+                renderHidden = true;
+                return liveUT;
+            }
             if (units == null)
                 return liveUT;
-            if (!units.TryGetUnitForMember(i, out LoopUnit unit))
+            if (!member)
             {
                 // A Recordings-tab loop is not a unit member: replay it on its own loop clock, the one
                 // the flight engine and KSC play its mesh on, so the map icon, orbit line, marker and
@@ -3241,7 +3624,7 @@ namespace Parsek
                         out double standaloneUT, out renderHidden, units.OwnerByIndex))
                     return standaloneUT;
                 renderHidden = false;
-                return liveUT;
+                return SeamCarryTable.TryHold(i, memberEndUT, liveUT, out double heldUT) ? heldUT : liveUT;
             }
 
             // Interval-level start/end trim: clamp to this member's trimmed render window (falls
@@ -3257,9 +3640,9 @@ namespace Parsek
             // relaunch (one copy on this seam). Inert on a unit with no fall.
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
+            HoldAtSeam(unit, i, ref decision, ref loopUT);
 
-            // Station approach (looped station dock: the ghost docks and disappears until it
-            // undocks): the docked pair, and a timing-only carrier docked early, are
+            // Station approach: the docked pair, and a timing-only carrier docked early, are
             // hidden while the live station exists, the flight engine's own rule
             // (IsUnitMemberHiddenByStationApproach), so no map, Tracking Station or Space Center
             // surface draws them beside the live station. Inert on a unit with no plan.
@@ -4163,6 +4546,29 @@ namespace Parsek
             return carrier;
         }
 
+        /// <summary>
+        /// The same choice within one ship: true when row <paramref name="index"/> is the highest member of
+        /// its own unit that renders its descent slice now. Several ships of one flight can be on their way
+        /// down at once and each needs its own icon, which the one index of
+        /// <see cref="ResolveFlightDescentIconCarrier"/> cannot name. Pure.
+        /// </summary>
+        internal static bool IsDescentIconCarrierOfItsShip(
+            IReadOnlyList<Recording> rows, int index, double liveUT, LoopUnitSet units)
+        {
+            if (rows == null || units == null || index < 0 || index >= rows.Count || rows[index] == null
+                || !units.TryGetUnitForMember(index, out LoopUnit unit)
+                || !IsActiveDescentCarrierMember(units, index, liveUT, rows[index].StartUT, rows[index].EndUT))
+                return false;
+            foreach (int member in unit.MemberIndices)
+            {
+                if (member > index && member < rows.Count && rows[member] != null
+                    && IsActiveDescentCarrierMember(
+                        units, member, liveUT, rows[member].StartUT, rows[member].EndUT))
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>The render outcome for the BOUNDARY-OVERLAP secondary of one member on a given frame.</summary>
         internal enum BoundaryOverlapSecondaryDecision
         {
@@ -4172,50 +4578,6 @@ namespace Parsek
             Render,
             /// <summary>The boundary-overlap secondary is live but OUTSIDE this member's window — hide the secondary for this member.</summary>
             HiddenOutsideWindow,
-        }
-
-        /// <summary>
-        /// Pure per-member decision for the BOUNDARY-OVERLAP SECONDARY ghost
-        /// (docs/dev/plan-launch-boundary-overlap.md 2.4). Resolves the owning unit's dual-clock frame via
-        /// <see cref="ComputeSpanLoopFrame"/> and, when a boundary-overlap secondary is live this frame
-        /// (<see cref="SpanLoopFrame.HasSecondary"/>), runs <see cref="IsLoopUTInMemberWindow"/> on the secondary
-        /// loopUT against this member's window. This is the testable seam for the engine / map / polyline secondary
-        /// dispatch, and it gives per-member independence for free: in a multi-member mission the ascent member
-        /// resolves the secondary in-window while the arrival member resolves the primary in-window. Returns
-        /// <c>NoSecondary</c> for a non-member index or a frame with no secondary (the common case). Pure: no logging
-        /// (the secondary diagnostics live in the clock).
-        /// </summary>
-        internal static BoundaryOverlapSecondaryDecision DecideBoundaryOverlapSecondaryRender(
-            double currentUT,
-            double phaseAnchorUT,
-            double spanStartUT,
-            double spanEndUT,
-            double cadenceSeconds,
-            double memberStartUT,
-            double memberEndUT,
-            out double secondaryLoopUT,
-            out long secondaryCycleIndex,
-            MissionRelaunchSchedule schedule = null,
-            IReadOnlyList<LoopCut> loiterCuts = null,
-            double arrivalHoldSeconds = 0.0,
-            double arrivalHoldAtUT = double.NaN,
-            double arrivalHoldAlignPeriod = double.NaN,
-            double launchBodyRotationPeriod = double.NaN,
-            bool launchHoldEngaged = false,
-            double soiExitAtUT = double.NaN,
-            double arrivalJointSecondaryPeriod = double.NaN,
-            double arrivalJointSecondaryTolerance = double.NaN,
-            int arrivalJointMaxWholeHoldPeriods = 0,
-            ArrivalTurnSource arrivalTurnSource = null)
-        {
-            SpanLoopFrame frame = ComputeSpanLoopFrame(
-                currentUT, phaseAnchorUT, spanStartUT, spanEndUT, cadenceSeconds,
-                schedule, loiterCuts, arrivalHoldSeconds, arrivalHoldAtUT, arrivalHoldAlignPeriod,
-                launchBodyRotationPeriod, launchHoldEngaged, soiExitAtUT,
-                arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
-            return DecideMemberSecondaryRender(
-                frame, spanStartUT, memberStartUT, memberEndUT, out secondaryLoopUT, out secondaryCycleIndex);
         }
 
         /// <summary>

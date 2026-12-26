@@ -1,6 +1,6 @@
 schema = 1
 id = "V19T-laythe-jool-ts-arrival"
-# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLOWN GREEN `2026-12-26_0246`
 # (`docs/dev/plans/plan-route-catch-up-hop.md` section 10): a loop that touches nothing of
 # Jool's ground or air can launch at any time, on steps of 147.17 s, with the whole flight
 # drawn turned about Jool's axis onto Laythe. PREDICTED: R1 = 28829094.424 (was

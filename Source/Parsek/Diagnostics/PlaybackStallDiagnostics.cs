@@ -108,7 +108,6 @@ namespace Parsek
 
         internal void BeginPass(int count) => BeginPassAt(Stopwatch.GetTimestamp(), count);
         internal void MarkLoopStart() => MarkLoopStartAt(Stopwatch.GetTimestamp(), GC.CollectionCount(0));
-        internal void BeginIteration() => BeginIterationAt(Stopwatch.GetTimestamp());
         internal void MarkPre() => MarkPreAt(Stopwatch.GetTimestamp());
         internal void MarkEndSpawn() => MarkEndSpawnAt(Stopwatch.GetTimestamp());
         internal void MarkSpawn() => MarkSpawnAt(Stopwatch.GetTimestamp());
@@ -148,10 +147,9 @@ namespace Parsek
         internal void MarkLoopStartAt(long now, int gcCount)
         {
             loopStart = now;
+            iterStart = now;
             iterGcBaseline = gcCount;
         }
-
-        internal void BeginIterationAt(long now) => iterStart = now;
 
         internal void MarkPreAt(long now)
         {
@@ -164,21 +162,23 @@ namespace Parsek
         internal void MarkCommNetAt(long now) => markCommNet = now;
 
         /// <summary>
-        /// Ends one iteration. <paramref name="gcCount"/> is the collection count now; the
-        /// collections since the previous iteration ended (or the loop started) belong to this
+        /// Ends one iteration and starts the next at the same time stamp.
+        /// <paramref name="gcCount"/> is the collection count now; the collections since the previous iteration ended (or the loop started) belong to this
         /// iteration, since nothing runs between two iterations but the loop's own increment.
         /// </summary>
         internal void EndIterationAt(long now, int index, string recordingId, int gcCount)
         {
             int gcDelta = gcCount - iterGcBaseline;
             iterGcBaseline = gcCount;
-            long elapsed = now - iterStart;
+            long start = iterStart;
+            iterStart = now;
+            long elapsed = now - start;
             if (elapsed <= slowestTicks)
                 return;
             slowestTicks = elapsed;
             slowestIndex = index;
             slowestRecordingId = recordingId;
-            slowestPreTicks = markPre - iterStart;
+            slowestPreTicks = markPre - start;
             slowestSpawnTicks = markSpawn - markPre;
             slowestEndSpawnTicks = markEndSpawn - markPre;
             slowestChainTicks = markSpawn - markEndSpawn;

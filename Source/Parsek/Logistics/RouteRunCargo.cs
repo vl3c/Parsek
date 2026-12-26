@@ -729,6 +729,10 @@ namespace Parsek.Logistics
             }
         }
 
+        /// <summary>What <paramref name="stop"/> receives.</summary>
+        internal RouteCargoAmounts DeliveredAt(int stop) =>
+            Cargo.Amounts((line, l) => Delivered[l][stop]);
+
         /// <summary>What the source at <paramref name="stop"/> gives.</summary>
         internal RouteCargoAmounts PickupAt(int stop) =>
             Cargo.Amounts((line, l) => PickedUp[l][stop]);

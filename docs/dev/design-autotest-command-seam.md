@@ -422,6 +422,20 @@ the updates below record how each verb arrived.
 > per-mode camera state, so a later automatic camera-mode change can restore that mode's
 > remembered distance.
 
+> Update (ships at every window, 2026-12-24): `EnterWatchMode` also takes `rec=<recording id>`,
+> as `FarWatch op=start` / `op=markermenu` / `op=iconmenu` do, and on all of them `rec=` and
+> `index=` name a PLAYBACK ROW (`PlaybackRows.All`): the committed list, then the rows of the
+> further ships of a looped flight that has several under way at once. A further ship's row has
+> the id `<recording id>#ship<n>` (n from 1; the recorded flight's own row has the plain id), so
+> `rec=<recording id>#ship1` names the second ship. No row with that id is `REJECTED rec-unknown`
+> (subkind `driver-arg`): the ship count follows the mission's loop settings, and a row exists
+> from the moment the loop units are built, also before its ship has left (then the watch
+> itself refuses, with no live ghost). `EnterWatchMode` with both `index=` and `rec=` is
+> `REJECTED index-arg-invalid`. `tree=` still picks the lowest watchable row of the tree, so the
+> recorded flight's before a further ship's. `FarWatch op=start via=recordings|timeline` refuses
+> a further ship with `index-invalid`: those tables list recordings, and a ship has no row
+> there. `ListHandles` lists recordings only, never ships.
+
 > Update (watch lanes, 2026-11-22): `tree=` on `MissionConfig`, `StartLoopPlayback` and
 > `EnterWatchMode` also takes a TREE HANDLE (`TestCommandTreeHandle`): `first` / `latest`
 > (the first / last committed tree in `RecordingStore.CommittedTrees` order, the save's
@@ -3832,7 +3846,8 @@ SETTLED read-back rather than echoing the request. `scrollX` (Missions window, 2
 is the window's HORIZONTAL offset, which exists only while a narrow screen caps the window
 below its natural width (`WideWindowScroll`): on a screen the window fits, a write is
 dropped and the read-back is 0; at 1280 px `want=100000` settles at `after=95`, the
-overflow of the 1355 px content. Every other key is a plain bool or the window's own stored
+overflow of the 1355 px content. `scrollY` on the Missions window (2026-12-26) is the
+Missions tab's list offset. Every other key is a plain bool or the window's own stored
 preset name, and for those a disagreement is `state-not-applied`.
 
 `key=preset` RUNS THE BUTTON'S OWN CLICK BODY, and the arithmetic behind it moved rather

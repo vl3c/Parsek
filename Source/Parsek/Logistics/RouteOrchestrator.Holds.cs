@@ -117,6 +117,64 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Uses up the run of <paramref name="cycle"/> without flying it: no dispatch, debit or delivery. It
+        /// counts as skipped, every cursor behind it moves to it so that none of its windows fires on its own,
+        /// the hold and its Route History row are written (before a pause marker of the same UT), and an armed
+        /// "Send once" or pause after this run is consumed, which ends the route's windows. With
+        /// <paramref name="laterShipLeft"/> (the next ship left before this run's dock) the route goes on
+        /// without a hold.
+        /// </summary>
+        private static void BlockRun(Route route, long cycle,
+            in RouteDispatchEvaluator.EligibilityResult hold, double runUT, double currentUT,
+            bool laterShipLeft = false)
+        {
+            string cycleId = NewCycleId(route);
+            bool multi = route.Stops != null && route.Stops.Count > 1;
+            route.SkippedCycles += 1;
+            if (multi)
+                SnapCycleCursors(route, cycle);
+            else
+                route.LastObservedLoopCycleIndex = cycle;
+            if (!IsLaunchCheckHold(hold.Kind) || !NewestLaunchStaysHome(route))
+                route.RecordHold(hold.Kind, hold.Reason, hold.Shortfall, currentUT);
+            bool heldRowWritten = TryEmitRouteHeldRow(
+                route, hold.Kind, hold.Reason, hold.Shortfall, currentUT, cycleId);
+            ParsekLog.Info(Tag,
+                $"LoopRoute{(multi ? "(multi)" : "")}: route {ShortIdForLog(route)} cycle={cycleId} " +
+                (multi ? $"cMin={cycle.ToString(IC)} " : "") +
+                $"BLOCKED kind={hold.Kind} reason={hold.Reason ?? "<none>"} " +
+                $"shortfall={hold.Shortfall.ToString("R", IC)} - no run, " +
+                $"holdRow={(heldRowWritten ? "1" : "0")}, " +
+                $"snapped {(multi ? "stops+" : "")}lastObserved={cycle.ToString(IC)} " +
+                $"skippedCycles={route.SkippedCycles.ToString(IC)} runUT={runUT.ToString("R", IC)}");
+            TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
+            if (laterShipLeft && RouteStatusPolicy.GhostDriving(route.Status) && IsLaunchCheckHold(hold.Kind))
+                route.ClearHold("later-ship-left");
+        }
+
+        // The two reasons a ship stays home for (JudgeLaunch).
+        private static bool IsLaunchCheckHold(RouteDispatchEvaluator.EligibilityFailureKind kind) =>
+            kind == RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull
+                || kind == RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo;
+
+        // Whether the newest ship did not leave, its own dock still ahead: what holds it is what the route shows,
+        // until the next launch, and not what an older ship finds at its dock.
+        private static bool NewestLaunchStaysHome(Route route)
+        {
+            if (route.HeldLaunches == null || route.HeldLaunches.Count == 0)
+                return false;
+            HeldLaunch newest = route.HeldLaunches[route.HeldLaunches.Count - 1];
+            return !newest.Passed && !newest.NotSent && !newest.Counted;
+        }
+
+        // A ship docks, so nothing holds the route but what keeps a newer ship home.
+        private static void ClearHoldAtDock(Route route)
+        {
+            if (!IsLaunchCheckHold(route.LastHoldKind) || !NewestLaunchStaysHome(route))
+                route.ClearHold("crossing-eligible");
+        }
+
+        /// <summary>
         /// Writes a <see cref="RouteEventType.RouteHeld"/> route event for a held run when
         /// its reason is new to the route's open hold episode (design doc section 6.7).
         /// Called right after <see cref="Route.RecordHold"/> at the three hold sites (the

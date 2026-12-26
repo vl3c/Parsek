@@ -62,6 +62,12 @@ namespace Parsek
             "destination has no room for {0}"
             + " - delivers when it has room";
 
+        /// <summary>DestinationFull at a launch: the station has room for the cargo now, and ships that
+        /// left earlier will fill it.</summary>
+        internal const string DestinationFilledByShipsOnTheWay =
+            "ships on the way will fill the destination's room for {0}"
+            + " - delivers when there is more";
+
         /// <summary>EndpointLost on an "origin-*" token, an origin on the ground: every run looks
         /// again within the radius ({0}, metres).</summary>
         internal const string OriginLostOnGround =
@@ -299,6 +305,9 @@ namespace Parsek
         /// <summary>Compact DestinationFull naming the resource.</summary>
         internal const string CompactNoRoomForResource = "no room for {0}";
 
+        /// <summary>Compact form of <see cref="DestinationFilledByShipsOnTheWay"/>.</summary>
+        internal const string CompactShipsOnTheWay = "{0} on the way";
+
         /// <summary>
         /// Compact "the origin vessel is gone". TWO arms render it: EndpointLost
         /// on an "origin-*" token, and OriginLacksCargo on "origin-unresolved:*"
@@ -482,6 +491,7 @@ namespace Parsek
                 Hold("DestinationNoInventorySlotForNamedPart", DestinationNoInventorySlotForNamedPart),
                 Hold("DestinationNoRoomForDelivery", DestinationNoRoomForDelivery),
                 Hold("DestinationNoRoomForResource", DestinationNoRoomForResource),
+                Hold("DestinationFilledByShipsOnTheWay", DestinationFilledByShipsOnTheWay),
                 Hold("OriginLostOnGround", OriginLostOnGround),
                 Hold("OriginLostInOrbit", OriginLostInOrbit),
                 Hold("DestinationLostOnGround", DestinationLostOnGround),
@@ -532,6 +542,7 @@ namespace Parsek
                 Hold("CompactNoSlotForNamedPart", CompactNoSlotForNamedPart),
                 Hold("CompactDestinationFull", CompactDestinationFull),
                 Hold("CompactNoRoomForResource", CompactNoRoomForResource),
+                Hold("CompactShipsOnTheWay", CompactShipsOnTheWay),
                 Hold("CompactOriginVesselLost", CompactOriginVesselLost),
                 Hold("CompactDestinationVesselLost", CompactDestinationVesselLost),
                 Hold("CompactDestinationHeldUntil", CompactDestinationHeldUntil),

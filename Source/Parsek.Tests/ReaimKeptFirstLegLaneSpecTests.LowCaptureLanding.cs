@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Reaim;
 using Parsek.Tests.Generators;
+using Parsek.Tests.LoopRules;
 using Xunit;
 
 namespace Parsek.Tests
@@ -47,7 +48,7 @@ namespace Parsek.Tests
             return rows.OrderBy(r => r.StartUT).ToList();
         }
 
-        internal static GhostPlaybackLogic.LoopUnit LandingUnit(RecordingTree tree, List<Recording> rows, double switchOnUT)
+        internal static GhostPlaybackLogic.LoopUnit LandingUnit(RecordingTree tree, List<Recording> rows, double switchOnUT, IBodyInfo bodies)
         {
             CommittedListOptimizer.PopulateLoopSyncParentIndices(rows);
             var mission = new Mission("m-low", tree.Id, LowCaptureLandingFixture.VesselName)
@@ -56,7 +57,7 @@ namespace Parsek.Tests
                 LoopAnchorUT = switchOnUT, LoopTrueWindowsFromUT = switchOnUT,
             };
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, new List<RecordingTree> { tree }, rows, 30.0,
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true), TransitedBodyRotationMode.Loose, false,
+                bodies, TransitedBodyRotationMode.Loose, false,
                 out GhostPlaybackLogic.LoopUnit unit));
             Assert.True(unit.IsReaim);
             return unit;
@@ -172,19 +173,20 @@ namespace Parsek.Tests
         public void LCO2_StopsAtTheEdges_TheBurns_AndTheDescent_AndItsPatternsReadTheCodesOwnLines()
         {
             MoonLaunchFixture.Chain chain = LowCaptureLandingFixture.BuildChain();
-            using (var stock = new StockReaimBodies())
+            using (LoopWorld stock = LoopWorld.StockAsTheGameReadsIt())
             {
                 List<Recording> rows = LoadLandingPreset(out RecordingTree tree);
                 double jumpPast = LandingJumpPastUT(chain);
                 lines.Clear();
-                GhostPlaybackLogic.LoopUnit unit = LandingUnit(tree, rows, jumpPast + 30.0);
-                Assert.True(unit.PhaseAnchorUT > jumpPast + 1000.0);
+                GhostPlaybackLogic.LoopUnit unit = LandingUnit(tree, rows, jumpPast + 30.0, stock.Bodies);
+                DepartureTurnLaneSyncTests.ForgetTheWindowsOfADroppedBuild(lines);
+                Assert.True(unit.LaunchUTForCycle(0) > jumpPast + 1000.0);
                 Assert.Equal(new[] { 0, 1, 2, 3 }, unit.MemberIndices.OrderBy(i => i));
                 List<LaneStop> stops = LandingStops(unit, chain);
                 output.WriteLine("jumpPast " + jumpPast.ToString("F0", IC) + " anchor " + unit.PhaseAnchorUT.ToString("R", IC) + " cadence " + unit.CadenceSeconds.ToString("R", IC));
                 foreach (LaneStop s in stops)
                     output.WriteLine(s.Jump.ToString("F0", IC) + " -> " + string.Join(" ", s.Until.Select((u, i) => u.ToString("F0", IC) + "@" + s.Rates[i].ToString("F0", IC))) + " w" + s.Cycle + " " + (s.Body ?? "beside the ship"));
-                Fly(unit, rows[0], stock, stops.Where(s => s.Body != null).SelectMany(s => new[] { (s.Jump, s.Body, s.Cycle), (s.Until[0], s.Body, s.Cycle) }));
+                Fly(unit, rows[0], n => stock[n], stops.Where(s => s.Body != null).SelectMany(s => new[] { (s.Jump, s.Body, s.Cycle), (s.Until[0], s.Body, s.Cycle) }));
                 foreach (string l in lines.Where(l => l.Contains("seam-") || l.Contains("[Reaim]") || l.Contains("[ReaimPlayback]"))) output.WriteLine(l);
 
                 string spec = DepartureTurnLaneSyncTests.ReadSpec(LandingLane);
@@ -206,7 +208,6 @@ namespace Parsek.Tests
                     LandingAim.FormatLine(id, 1, LandingWay.JumpsAtEdge, 84.753, 0.0, 1.0, 2.0, "not-inbound"),
                     "departure turn declined: member=x",
                     // The code before the fix, and what it still says where the landing cannot be served.
-                    "MissionLoopUnit: mission='x' ARRIVAL HOLD dest=Dres kind=rotation keepRevs=1/6 cutLen=160316s Talign=34800s",
                     "MissionLoopUnit: mission='x' destination loiter re-timed for the first part over the ground of Dres before its cut at=20895583 reason=no-room: today's look",
                     "MissionLoopUnit: mission='x' target parking orbit cut by 160316.0s: recorded samples before it drawn as before (clock-set-before-cut)",
                     FarWatchTransitions.FormatFollowTargetJumpLine("SameBody", 2833000.0, 2833000.0, 2833000.0, "Dres", 1, 1, 2),

@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // A looped or route ship is drawn all through its flight (owner ruling 2026-12-26): where nobody recorded it, and
+    // after its last recording, its ghost goes on past the recording's end (LoopTails).
+    internal static partial class MissionLoopUnitBuilder
+    {
+        /// <summary>Shorter than one drawn frame: the next recording takes over in time.</summary>
+        internal const double MinDrawnTailSeconds = 0.02;
+
+        /// <summary>
+        /// <paramref name="windows"/> with the time each ship is drawn past the end of a recording: up to the start of its
+        /// next one, and after its last one to <paramref name="spanEndUT"/> when it flew on. Called after every launch is
+        /// timed, because a tail is drawn and never timed. No tail for a recording the mission's selection cuts short, before
+        /// one it leaves out, for a dropped stage, for a ship that was destroyed, recovered, docked or boarded, and for one of
+        /// <paramref name="realStations"/>: that station stands in the world itself. A ship that goes on in a unit of its own
+        /// (<paramref name="parted"/>) is drawn here until its first recording there. A recording that a launch draws less of
+        /// than the mission's <paramref name="selected"/> windows hold is of a ship the flight left: it goes on as long as that
+        /// ship was recorded. The given windows themselves when there is no tail. Pure.
+        /// </summary>
+        internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> WithDrawnTails(
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, MissionStructure structure,
+            IReadOnlyList<Recording> committed, Dictionary<string, int> indexById, double spanEndUT,
+            List<(uint Pid, string Guid)> realStations = null, List<LaunchPlan.PartedShip> parted = null,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> selected = null)
+        {
+            if (windows == null || structure == null || committed == null || indexById == null)
+                return windows;
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn = null;
+            foreach (MissionThroughLine line in MissionThroughLineBuilder.Build(structure).ByHeadId.Values)
+            {
+                List<int> pieces = PiecesInOrder(line, committed, indexById);
+                for (int p = 0; p < pieces.Count; p++)
+                {
+                    Recording rec = committed[pieces[p]];
+                    if (rec.IsDebris || !(FliesOn(rec) || rec.TerminalStateValue == null) || IsOneOf(realStations, rec)
+                        || !windows.TryGetValue(pieces[p], out GhostPlaybackLogic.LoopUnit.MemberWindow window)
+                        || !(window.EndUT > window.StartUT))
+                        continue;
+                    int nextAt = p + 1 < pieces.Count ? pieces[p + 1] : -1;
+                    Recording next = nextAt < 0 ? null : committed[nextAt];
+                    double endUT = window.EndUT, untilUT = next == null ? (FliesOn(rec) ? spanEndUT : double.NaN) : double.NaN;
+                    LaunchPlan.PartedShip apart = next == null ? null
+                        : parted?.Find(s => s.MemberWindows.ContainsKey(nextAt) && !s.MemberWindows.ContainsKey(pieces[p]));
+                    if (apart != null)
+                    {
+                        endUT = Math.Max(endUT, rec.EndUT);
+                        untilUT = apart.MemberWindows[nextAt].StartUT;
+                    }
+                    else if (window.EndUT < rec.EndUT - LoopTiming.BoundaryEpsilon)
+                    {
+                        if (selected == null || !selected.TryGetValue(pieces[p], out GhostPlaybackLogic.LoopUnit.MemberWindow whole)
+                            || whole.EndUT < rec.EndUT - LoopTiming.BoundaryEpsilon)
+                            continue;
+                        Recording last = committed[pieces[pieces.Count - 1]];
+                        untilUT = FliesOn(last) ? spanEndUT : Math.Min(spanEndUT, last.EndUT);
+                    }
+                    else if (next != null && windows.TryGetValue(nextAt, out GhostPlaybackLogic.LoopUnit.MemberWindow after) && after.EndUT > window.EndUT)
+                        untilUT = after.StartUT;
+                    if (!(untilUT - endUT > MinDrawnTailSeconds))
+                        continue;
+                    drawn = drawn ?? new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>(windows);
+                    drawn[pieces[p]] = new GhostPlaybackLogic.LoopUnit.MemberWindow(
+                        window.StartUT, untilUT, endUT, next?.RecordingId);
+                }
+            }
+            return drawn ?? windows;
+        }
+
+        /// <summary>
+        /// <paramref name="windows"/> with the moment between two recordings of one ship, at a dock, undock, EVA or boarding or
+        /// between two pieces of a chain, on each member that ends there (<see cref="SeamCarry.BuildLinks"/>). A member the
+        /// mission cuts short is not at its seam, and a recording the mission leaves out takes nothing over. The given
+        /// windows themselves when there is no seam. Pure.
+        /// </summary>
+        internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> WithSeams(
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            if (windows == null || committed == null)
+                return windows;
+            var rows = new List<int>();
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> of in windows)
+                if (of.Key >= 0 && of.Key < committed.Count && committed[of.Key] != null && of.Value.EndUT > of.Value.StartUT)
+                    rows.Add(of.Key);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> held = null;
+            foreach (SeamCarryLink link in SeamCarry.BuildLinks(rows.ConvertAll(row => committed[row])))
+            {
+                int from = rows[link.From];
+                GhostPlaybackLogic.LoopUnit.MemberWindow window = windows[from];
+                // A window that is cut short ends before the seam, one with a tail is drawn through it.
+                if (link.Successors == null || Math.Abs(window.EndUT - committed[from].EndUT) > LoopTiming.BoundaryEpsilon
+                    || !(link.FirstUT > link.FromUT)
+                    || !Array.Exists(link.Successors, s => windows[rows[s]].StartUT <= link.UntilUT + LoopTiming.BoundaryEpsilon))
+                    continue;
+                held = held ?? new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>(windows);
+                held[from] = window.Held(link.FromUT, link.FirstUT);
+            }
+            return held ?? windows;
+        }
+
+        /// <summary>The stations the flight starts from and docks with that are no ship of the mission: a recording of one is
+        /// a few seconds beside it, and the station itself is in the world.</summary>
+        internal static List<(uint Pid, string Guid)> StationsOfOtherMissions(
+            MissionTrip trip, RecordingTree tree, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed)
+        {
+            var stations = new List<(uint Pid, string Guid)>();
+            if (trip != null && trip.StartStationPid != 0)
+                stations.Add((trip.StartStationPid, trip.StartStationGuid));
+            foreach (StationMeetingCandidate dock in StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed))
+                stations.Add((dock.StationPid, dock.StationGuid));
+            return stations;
+        }
+
+        private static bool IsOneOf(List<(uint Pid, string Guid)> stations, Recording rec)
+            => stations != null && stations.Exists(s => MissionPeriodicity.IsSameAnchorIdentity(
+                s.Pid, s.Guid, rec.VesselPersistentId, rec.RecordedVesselGuid));
+
+        private static List<int> PiecesInOrder(
+            MissionThroughLine line, IReadOnlyList<Recording> committed, Dictionary<string, int> indexById)
+        {
+            var pieces = new List<int>();
+            foreach (string id in line.MemberLegIds)
+                if (id != null && indexById.TryGetValue(id, out int at) && committed[at] != null)
+                    pieces.Add(at);
+            pieces.Sort((a, b) =>
+            {
+                int byStart = committed[a].StartUT.CompareTo(committed[b].StartUT);
+                return byStart != 0 ? byStart : a.CompareTo(b);
+            });
+            return pieces;
+        }
+
+        private static bool FliesOn(Recording rec)
+            => rec.TerminalStateValue == TerminalState.Orbiting || rec.TerminalStateValue == TerminalState.SubOrbital
+                || rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed;
+    }
+}

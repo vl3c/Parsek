@@ -4,8 +4,10 @@ Step 6 of `plan-one-launch-planner.md`. The rules are `../route-and-loop-rules.m
 "Rare alignments"; coverage cases 2 and 4 are read here too. Loops and routes alike.
 
 **Who gets it.** A flight with more than one arc round the Sun (a slingshot, or the way back in the same recording) or that
-ends round the Sun. Later: an arc of more than one turn, an open arc, a start round the Sun. A flight from one planet to
-another and no further is aimed as before and keeps its path bit for bit.
+starts or ends round the Sun and passes more than one planet or ends round it too. Also a flight from one planet to one other that flew
+an open path between them (`TourPlan.FliesAnOpenArc`): the other methods draw closed orbits only. Later: an arc of more than one turn.
+And every flight that leaves or docks with a station round the Sun.
+A flight from one planet, or from an orbit round the Sun, to one planet and no further is otherwise aimed as before and keeps its path bit for bit.
 "Sun" below is the common parent of the bodies, so a system deeper down works the same way.
 
 ## 1. What is read from the recording: pieces and arcs
@@ -26,7 +28,7 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   orbits stands almost upright when they are half a lap apart. The bend counts as a corner and as speed
   that does not fit, like an edge. It is up to about 6 degrees on the way to Moho, else 0 to 4.
 - **What ties a piece to a time**: the ground it takes off from or lands on (the planet's, or a moon's
-  own), the moons it goes to or passes, later the stations it docks with. Turned by `psi`, each has to stand
+  own), the moons it goes to or passes, the stations it leaves or docks with ("Docks" below). Turned by `psi`, each has to stand
   `psi` further round than it did. For ground that is `t = tRecorded + psi / 360 * day`, whole days
   free, the day negative on a body that spins backwards. A moon is read at its real place at `t`, because
   some moon orbits are stretched or tilted. The ground is exact or the launch is not offered; what a moon
@@ -35,27 +37,165 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
 - **Laps**: a stay in an orbit may lose whole laps of it, down to one ("one lap for every wait"), so a piece
   has a list of cuts and its length is its recorded one less those. Not cut: a stay between two ties,
   which would no longer both be met.
-- **Free ends**: after the last piece an arc that leads nowhere is flown on from the turned exit and
-  needs nothing in place. A start round the Sun is a piece without a planet: its orbit moves on as
-  it is, and the burn that leaves it takes the place of the speed against the planet.
+- **Stays that give time** (`TourStay`; "Rare alignments" line 6): a piece the ship comes to and leaves again is cut in two at its
+  longest stay, and the search chooses how long the stay is. What joins the two halves is an arc with nothing to aim.
+  On the ground each half turns by an angle of its own, because the ground went on turning: the stay may be any time from 10
+  seconds up. In an orbit, which stands in space, both halves turn as one and the stay changes by whole laps, one at least; where the
+  halves have a moon to meet, the laps are counted out until it is there.
+- **A round orbit is left at any point of a lap** (owner 2026-12-24 10:57; `TourStay.Round`, stretched by at most
+  `RoundEccentricity` 0.02, tilted as it likes). Such an orbit looks the same after a turn about its own axis, so the half before the
+  stay and the half after it are turned apart by that much, and the ship flies the part of a lap between them
+  (`TourAimer.TurnApart`, `TourAim.FurtherRoundDeg`). The half that has ground or a moon to meet turns about the planet's axis as
+  before, the other about the orbit's axis; with nothing to meet on either side the whole orbit is tipped so that both ways lie in it
+  as recorded. What the tilt leaves is a corner at an edge, inside the 10 degrees. Where both halves have something to meet the laps
+  stay whole. The part of a lap is a wait that circles (`LoopInsert.Circling`) at the start of the stay, on the circle through the place
+  the ship has there, so there is no jump in or out; it is drawn with the turn of the half before (`LoopCircling.InSpace`).
+  Left as recorded: a stay during which another ship of the mission is flown, or a part does something (only the longest quiet stretch
+  of it is changed), laps with ground to be met on both sides of them, laps round a moon (it would carry the ship to another
+  place to leave it from), and a stay before a way out that leads to no planet.
+- **Weak passes** ("Rare alignments" line 5): a pass that turned the path by less than 5 degrees is left out, with a moon it went past
+  there, and the arcs before and after it are one arc (`TourPlan.LeaveOutWeakPasses`, `leftOut=` in the log line). Not left out:
+  one where the ship went round the planet or a moon, one with a burn that changed its speed by more than such a turn would have, and
+  one where another ship of the mission stayed. With one other planet left the flight is a trip of two planets, which takes the best
+  launch of every window.
+- **Free ends** (`TourPlan.FreeStart`, `FreeEnd`): after the last piece an arc that leads nowhere is flown on from the turned
+  exit and needs nothing in place. A flight that starts round the Sun is the mirror of it: the first planet is met when the way
+  on from there suits, and the orbits before it are worked out backwards from the turned entry, each burn as strong as flown and
+  as long before. The first orbit round the Sun is so turned, and a little larger or smaller than flown when that planet's own orbit
+  is stretched; nothing else hangs on it. A stay at that first planet is as recorded.
 
 The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
-stays in its piece, though its recording goes on. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
-at once (coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
-loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+stays in its piece, though its recording goes on. A ship that goes its own way round the Sun from a split on is a flight of its own ("Ships that split up" below).
+Refused, with one log line, and played as today: a dock that "Docks" below leaves out, a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+
+### Docks
+
+A station the flight leaves, or docks with round a planet, is a tie like the ground: exact, or the launch is not offered.
+`MissionLoopUnitBuilder.TourStations.cs` reads it with the readers the flights between two planets have
+(`StationsAsFlown.DocksOf`, `TryReadStartStation`, `StationLap`), so which station counts is the same rule everywhere: a loop meets
+the real one while it is on its orbit and else goes on with a ghost of it, a route holds.
+
+- **The turn is about the station's own axis when the pole will not do.** Turned about the planet's pole, the way in follows a level
+  station; one on a tilted orbit it would miss. The whole piece is then turned about the normal of the station's orbit
+  (`TourPiece.Axis`): the station stands `psi` further round its own orbit at `t = tRecorded + psi / 360 * lap`, laps free. What this
+  tips the way in and out by is a corner at the edges, counted like any other.
+- **Every dock and every undock is a tie of its own**, so nothing between two of them is played shorter: the laps a ship flies between
+  two docks with one station stay as recorded. Laps the ship flies docked are the station's own and bring it back to where the
+  ship leaves it, so a wait at a station for the way home is a stay like any other (`TourPlan.StayIn`, `BetweenDocks`,
+  `DockedWith`). A base on the ground needs no tie of its own: the ground of the landing holds it.
+- **A route that goes on to a second station** holds while either is off its orbit and is timed anew when either is pushed
+  (`HoldByEveryDock`, `StationLockMemo.RememberDocks`): the route's own readings are of its destination alone.
+- **The last stretch** before each dock and the first after an undock are drawn against the live station
+  (`ApproachesOfTheTour`, `GuideOntoTheStation`), as in every other loop.
+- **A station that is pushed** changes the launches after the run under way, never that run: launches that have left are kept by
+  flight, whatever the stations do since (`toursFlown`, `TourLaunches`), and the search goes on after them. After a load the
+  launches are searched again from the start of the loop, so a run under way at the save is drawn as if the station had
+  always been where it is now.
+- **A station a visit nudged** is read anew when its old reading would put it elsewhere at the last launch the search may offer
+  (`Steady`): launches are years apart, and a lap changed by a millionth adds up to a third of a turn in 30 years.
+- **Left out**, each with one log line, and played as before: docked time taken out by a route's Trim; a station together with a
+  landing or another station in one piece, or one on a tilted orbit round the planet together with a moon
+  (`a-station-and-more-in-one-piece`).
+
+### Stations, bases and landings at a moon on the way
+
+There and back in one recording, or on to a third planet (todo `LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS`).
+
+- **Who says the time.** The station or the ground at the moon is the piece's exact tie, as at the planet. The moon itself is then
+  up to half a lap from where the turned piece leads, so the coasts to it and from it are aimed (`TourPlan.MoonToAimAt`,
+  `TourMoonAim`, `MoonArrivalAim.MetAt`): one burn between the planet's edge and the moon's, within the limits of
+  section 16 of the rules. Each piece has its own (`TourPlan.MoonAims`).
+- **The way out has to end where it was recorded**, for the arc round the Sun begins there: `MoonBends.Ways.GoesOn`. Only a flight
+  that ends on that coast goes where the moon sends it.
+- **A tilted station** comes back into place about the normal of its own orbit and the moon about the pole. So what is flown in the
+  moon's space, by any ship and at any time of the piece, turns about the one and the rest about the other, by one angle
+  (`TourPiece.MoonAxis`, `TourLaunch.TurnedPart.TurnOn`, `MoonArrivalAim.TiltAt`), and the aimed coasts join the two. A ship that
+  goes its own way round the Sun from that moon's space is not built (`a-station-and-more-in-one-piece`).
+- **A ship that burns all the way down** from the moon's edge has no orbit there that names the moon: its landing does
+  (`ReadTiesAndCuts`).
+- **A launch whose coasts cannot be aimed** within the limits is passed over (`TourAimer.ReachesItsMoons`).
+- **Left out**: more than one thing to meet at the planet and its moons in one piece; a piece that waits in a low orbit at the launch
+  planet first; laps left out on an aimed coast (the piece is then turned only).
+
+### Stations round the Sun
+
+Coverage case 2: such a station is timed like a planet (`TourStationVisit`, `TourStation.RoundTheRoot`).
+
+- **It is a piece of its own.** The station stands for a planet with no pull of its own (`TourStation.Body`): the grid, the search
+  and the arcs aim at it as at any other, and on its orbit of today. Nothing there hangs on a pole, so the piece is never turned
+  or held to a time, and an edge asks only how fast the ship came and went, not from where.
+- **Where the piece begins and ends.** On the orbits to and from it the ship is more than 100 m/s faster or slower than the station
+  (`PassingSpeed`). The slower ones next to a dock, hours or days of closing in, belong to the piece.
+- **What is drawn in it.** Docked, the ship is on the station's orbit. Else it is at every time as far from the station, along the
+  station's orbit (`OrbitAxes`), as it was: `AddOrbits` puts as few orbits through its recorded coasts and samples as follow them
+  to 5 m or half a percent. The last stretch before a dock is then guided onto the live station as near a planet, from the start
+  of the piece on. Another ship of the mission is drawn the same way where it was recorded, and nowhere else.
+- **Where the station was** is read anew at every dock and undock, from the ship that was at it (`TourStation.SeenAt`,
+  `RecordedStateAt`). An undock pushes a station by about 1 m/s, which is 70,000 km of its way after 295 days docked, so what is
+  read at the dock says nothing of the undock.
+- **What stays at the station is no second ship round the Sun**: the recorder goes on with the station after the undock, so an orbit
+  on which a ship goes along with it is none of the flight's ways (`TourStationVisit.IsBeside`). A way there that was itself never
+  100 m/s faster than the station, as to one that drifts off from Kerbin, counts as one when no other is left.
+- **A ship that takes the "station" along** (a craft towed home: a dock, no undock, and off) is on the station's orbit up to where its
+  samples begin, and goes as the pair went from there on. One undocked at a planet or on another orbit leaves the flight as recorded.
+- **A loaded station trembles.** The orbit read last is kept while the new one has it within 1 km, on rails also 30 years on
+  (`Steady`), so the search does not start over while the player is beside it.
+- **The time docked** is a stay for any time, like one on the ground (`TourStay.BesideAStation`): the way on begins when it suits.
+- **A station that is pushed or gone** is read as near a planet: the run under way ends as it began, the next one meets the
+  station where it then is; a loop goes on with a ghost of one that is off its orbit, a route holds.
+- **Who gets it.** Every flight with such a dock or start, also one between a planet and the station and no further. The moon and
+  two-station methods, which time by laps, leave it to this one (`station-round-the-sun`). Two stations that go round side by side,
+  never 100 m/s apart from the ship between them, are one place to a tour: they keep the two-station method, which waits until
+  both stand as they did.
+- **Left out**: a flight that starts in an orbit round the Sun and goes to such a station and no planet (`starts-round-the-sun`), two
+  such stations in one visit (`a-station-and-more-in-one-piece`), docked time taken out by a route's Trim. A station that passes
+  just outside Kerbin's sphere (about 13.25 million km up) gets no launch.
+
+### Ships that split up
+
+Coverage case 3, line 9; rules file section 14, point 9. Loops only: a route flies one ship at a time (`OneShipAtATime`) and refuses.
+
+- **One plan for each ship** (`MissionTour.Ships`, `TourShip`). The first ship's plan begins with the mission. Every other one's begins where it
+  leaves the ship it came with (`PartsUT`, `PartsFrom`), which may itself have left another. What it flew before its own record begins is
+  read from the other one's orbits (`TourParting.AlongWith`), so a burn made in that time is seen as a burn.
+- **Where it begins in a launch is given** (`TourParting.From`). Round the Sun its first piece is a point on the other ship's way in that launch, a
+  piece without gravity like a station round the Sun (`TourPlan.StartsAtThePoint`); near a planet it is the rest of the other ship's piece, turned as that
+  one. From there its search has only the lengths of its arcs and the turns of its pieces to choose.
+- **A burn soon after the split** belongs to the point (`TakeTheBurn`), as a burn soon after the edge of a planet belongs to that planet's piece (next).
+- **One launch for all** (`TourLaunches`): the first ship's launches are gone through in order and the first is taken in which every ship fits. After
+  24 of them, or the years of the search, the cheapest is taken.
+- **At a split nothing moves** (`TourPartings`): no lap is cut across it, no stay is made longer or shorter there, a pass where a ship was let go is not
+  left out, and what a ship meets near the planet before it leaves it (ground, moons) is a tie of the piece both fly.
+- **A clock for each ship.** Each has a `LoopUnit` with its own span and cuts (`LoopUnit.Parted`); the launch number is the same in all.
+  `FlightOwnerIndex` says they are one flight: the camera goes on with the carrier when that is in the other unit, and a row that ended is not the end of its ship
+  while the ship is drawn there.
+- **Left out**: `ships-part-and-dock-again`, `parts-where-the-first-ship-does-not-go`.
+
+**A burn long after the edge** (`TourBurns`, `TourLeadOut`): a ship that leaves Kerbin slowly and burns for Jool within 10 degrees of its lap round the Sun
+flies up to that burn with Kerbin's piece, turned with it, and the arc begins after the burn. A burn counts from 250 m/s.
+
+**The last moon** (`TourMoonAim`): a last piece that only a moon on a tilted or stretched orbit ties to a time meets it with aimed coasts, by the rules of a flight to such a
+moon (`MoonArrivalAim`, `MoonBends`). The coast after it is aimed back at the recorded path only where something hangs on it. A ship that coasts to the end of its
+record in less than a lap goes free (`MoonBend.GoesFree`): that burn cost up to 690 m/s after Pol and left one launch in three.
+No coast leads into the planet's ground or air, unless the ship itself flew that low (`MoonBend.GroundRadius`).
 
 ## 2. The search, once per launch
 
 Unknown: the exit time of the first piece and the length of each arc. All other times follow
 from the length of each piece.
 
-1. **Grid.** Exit times over the next 20 years (30 when the trip goes to a planet as slow as Eeloo, by the length of its
+1. **Grid.** Exit times over the next 20 years (30 when two planets of the trip that follow each other line up less often than every 20 years, by the length of their
    lap and not by its name), and arc lengths around the
    recorded one. For each pair two Lambert solves between the planets on their real orbits: a flat arc, and one
-   with both orbits laid into one plane plus what the bend between the planes costs. Arcs are
-   taken in flight order: only a start whose first arc fits its two ends within a bound is
-   carried on to the next arc, which keeps the number of solves near that of the first arc. The
-   bound is raised only when no launch comes out.
+   with both orbits laid into one plane plus what the bend between the planes costs. The way on is worked out from
+   the end of the flight (`TourGrid`): for every time at a planet, what is left over from there on when the piece is turned by each of
+   72 angles. So a launch costs one look at its first arcs, however many planets and stays follow; walking every way forward took
+   45 s for Kerbin, orbits of Eve and Duna and home, this takes 2. The 12 starts that look cheapest are then asked without the
+   grid's rounding, and the best three that differ are made exact until one fits: Dres and back would else miss a launch 16 years earlier. A way worse than a bound is dropped, and the bound is raised only when no launch comes out.
+   **Flight times** (rule G7): when the ship stays at every planet between its first and its last (`TourPlan.StaysAtEach`), each arc
+   has windows of its own, so window by window arcs within 20% of their flown time are looked at first, then within 30% and 45%, and
+   others only when no window of those years has a launch that fits. With a stretched orbit at the planet the way in and the way out are fixed
+   to each other: to an orbit of Duna and back two of five windows take 44% longer, a landing there and back none. A flight that passes a planet without staying takes the first launch that fits, whatever its arcs take.
 2. **What a launch costs**: at each edge the size of the difference between the solved speed and the
    recorded one turned by `psi`, as vectors, summed (what the simulator counts). `psi` of a piece is the angle that shares its misfit
    between the way in and the way out. The corner is the largest angle between those speeds.
@@ -66,11 +206,25 @@ from the length of each piece.
    fit there is refined once more with the edges counted, and then with the other kinds of arc. Where
    the corner coming in is above 90 degrees that point is behind the planet: the arc then ends where it meets
    the sphere and the icon jumps along the edge, as ruled.
+   **A moon of the first planet passed on the way out** (owner 2026-12-24 11:13): the moon says when the ship leaves its last round,
+   level orbit there, and the ground says when it launches. Both are exact, because the ship goes on round that orbit for the part of
+   a lap between them (`TourPlan.LowOrbit`, a `LowOrbitWait` as for stations round a moon, `TourAimer.TryWaitInLowOrbit`): up to
+   it the flight is turned with the ground, from it on with the way out. A plain flight to one planet that passes such a moon is a tour too
+   and has one launch for every window, the best one; not when it ends at a moon whose ground and place have to
+   fit apart (`TourPlan.OneTimeSuitsTheArrival`). One moon that is all its piece has to meet is met exactly like a ground
+   (`TourSearch.IsItsOnlyTie`); its orbit may be stretched, for the turn only asks where it stands seen from the planet.
+   A tilted low orbit has no smooth circle for a wait of about half a lap: the ship then goes round a few laps more, as
+   the ground turns on with each (`LowOrbitWait.TryWaitOutTurn`), so no launch is lost for it.
+   Out of a stretched or tilted orbit the ship can only leave at the recorded place, so it goes round in whole laps
+   (`TourPlan.LapsBeforeTheMoon`). What the ground then still lacks is closed by turning the way out by up to 4 degrees
+   off its best direction: with the Mun in place that moves the launch by about 390 s a degree, and the ground under it by
+   5.4 degrees (`TourSearch.OntoTheSite`). It counts in the corner a launch may have.
    A flight with no arc to aim (past the Mun and out round the Sun) goes from one day at which its ground is right to the
    next until its moons fit too.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
    when there is none in the 20 years, the cheapest of them. A flight that passes no other planet or moon
-   on the way takes the cheapest launch of every window, whatever its corner. The next search starts
+   on the way takes the cheapest launch of every window, whatever its corner. A search from just before a window may see the next one
+   too: that one is taken only when nothing of the first fits, or when the best of the first was over when the search began. The next search starts
    when the copy before has ended (copies that overlap are step 7), or later when the player or the route
    set a longer interval.
 
@@ -92,6 +246,9 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   two waits for that, one on each side. So the clock always shows a recorded time, and each piece runs at its recorded pace. The coast
   lead has to learn two things: a hold of a tour is no whole lap, and it is asked against the tour's own
   orbits in every scene, open ones too.
+- A stay on the ground made longer is a wait that holds too: the clock stands at its middle, and what stands on the ground goes round
+  with it (`LaunchSideTurn.OnTheGround`). Showing a stretch of it again would run the recording backwards. A longer stay in
+  an orbit shows a lap again, and a shorter one is a cut.
 - Per launch the drawn orbits: the pieces turned by their `psi`, the solved arcs split at the cut or the wait
   and shifted in time so that the ship is at one place on both sides of it. The first half ends just after
   the instant the clock stands at, because the lookup is half open and would else read the second half.
@@ -101,6 +258,10 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
   pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
   along: lander, stage and ship keep their places to each other.
+- What was recorded relative to another ship of the flight, such as the last minutes of a lander that comes back to its waiting
+  mother ship, is drawn from the ship's own ground-fixed samples (`GhostPlaybackLogic.IsBesideAShipOfItsTour`), which take the
+  turn. The other ship's recorded pose does not when that ship was recorded as an orbit: the lander was drawn up to hundreds
+  of km away. A station the launch is timed to is the real one and stands where it is (`MissionRelaunchSchedule.StationsMet`).
 - A predicted path that ends on the ground takes its part's turn like every other orbit, and not the turn with the ground
   that a loop elsewhere gives it (`LoopTurnBack.ConicsTurned`).
 - The two halves of an arc round a cut or a wait are one orbit at two times. The map must not join them
@@ -132,7 +293,7 @@ code for a single transfer window runs. Readers ask one of three questions:
 | Are the body-fixed samples shifted by the launch's own turns? | `TakesLaunchCut`, `LaunchCutForCycle` |
 
 - **Who takes it**: the row `tour` of `MissionLoopUnitBuilder.LaunchMethods`, before the whole periods, which would time such a
-  flight by its first part alone. It refuses a flight between two planets and no further (`direct`), one that meets a station, a
+  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open or a station goes round the Sun, one with a dock it cannot time ("Docks"), a
   run that finishes on earlier rules and a "faithful" loop; those go on to the rows after it, as before.
 - **The launches found are shared** by every scene and window of the session, by flight, start and interval
   (`tourLaunches`). They are not saved: after a load they are searched again from the start of the loop, one after the other.
@@ -151,9 +312,19 @@ near every planet; merged, PR 3638). 3b. The row in the table of launch methods,
 loops of made-up flights held to the rules (`TourReplayTests`: every edge met, the ground exact, map and flight scene within
 5 m of each other; `TourShipsTests`: the ships and stages beside it, and the icon as the map's Director drives it). 4. Lanes
 `FFL-9` to `FFL-12`: four of the made-up flights in the game, every edge read by the crossing census.
-After that: laps in an orbit and days on the ground as a choice of each launch, so that a moon on the way is met and there and
-back fits at every window; docks and routes, a start round the Sun, the Outer Planets bodies in a
-test (nothing in the code names a body).
+5. Stays that give time: to Duna and back, by orbit or landing, to Vall and home, to an orbit of Eve, the ground of Duna and home
+(`TourReplayTests.ThereAndBack_LeavesAtTheFirstWindowAfterItIsHome`, `ForgedMatrixTests`).
+6. Weak passes left out (`MissionTourTests`, `TourReplayTests` with `kerbin-past-duna-jool`), lane `FFL-33`.
+7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfItsLowOrbit`,
+   `TourReplayTests.PastTheMun_EveryWindowHasALaunchThatMeetsIt`).
+
+8. Docks, for loops and routes (`TourDockTests`, `ForgedMatrixTests`), lanes `FFL-91` to `FFL-93`.
+
+9. One moon passed before a dock round its planet, on a flight between two planets (`PastAMoonToAStationTests`,
+   `ForgedMatrixTests`), lane `FFL-94`. No tour: the arrival at that moon (`docs/parsek-missions-design.md` 7.5, "Past a moon
+   to a station round its planet").
+
+After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); the docks left out in "Docks".
 
 ## 5. Measured
 
@@ -170,11 +341,14 @@ the test on real conics (`TourForge`); flown at their recorded times they fit to
 | Kerbin, Duna, Jool | seldom: two in 50 years, else the best of 20 | 0.1 to 3 s |
 | Kerbin, Eve, Eeloo | every 14 to 35 years | 1 to 4 s |
 | Kerbin, Eve, Kerbin, Jool | every 11 to 24 years | 3 to 11 s |
+| Kerbin, the ground or an orbit of Duna, Kerbin | every 4.2 to 4.4 years: the first window after it is home (as long there as recorded: up to 12.7 years apart) | 0.1 to 1 s |
 | Kerbin, Duna, Kerbin, the ship flying past Duna | every 2 to 9 years | 0.1 to 0.9 s |
 | Kerbin, Jool, a planet like Sarnus | every 11 to 30 years | 0.3 to 3 s |
 
 The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them; the very first
-step of a search with four planets takes 60 to 100 ms, once per launch.
+step of a search with four planets takes 60 to 100 ms, once per launch. The times of this section were measured before
+2026-12-25; since then the arcs are solved by `UvLambert.SolveFast` (the same conics as `Solve` to a part in 1e8, in the
+range of one turn from the first step), and the tests that mostly search take a third of their time (17 s to 5 s).
 
 Asked again shortly before the recorded time (3 and 40 days), 2 of 2,094 searches past other planets passed the recorded
 launch by for a later one that fits as well. On the loop's own clock none of 2,472 launches to Dres, Jool and Eeloo jumps

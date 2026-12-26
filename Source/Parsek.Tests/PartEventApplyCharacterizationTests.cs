@@ -428,7 +428,7 @@ namespace Parsek.Tests
             new HashSet<PartEventType>
             {
                 PartEventType.RCSNozzles, PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped,
-                PartEventType.ModuleClipPlayed,
+                PartEventType.ModuleClipPlayed, PartEventType.ModulePoseSet,
             };
 
         /// <summary>
@@ -461,8 +461,8 @@ namespace Parsek.Tests
             AssertTranscript(expected.ToArray());
         }
 
-        /// <summary>The mod spin pair (49, 50) and the mod clip (51), on a ghost with nothing to
-        /// move, report no-family-state on their own surfaces.</summary>
+        /// <summary>The mod spin pair (49, 50), the mod clip (51) and the mod pose (52), on a ghost with
+        /// nothing to move, report no-family-state on their own surfaces.</summary>
         [UnityEntryFact]
         public void ModuleMotion_OneEventOnAnEmptyLiveGhost_TalliesItsOwnArm()
         {
@@ -470,9 +470,11 @@ namespace Parsek.Tests
             foreach (PartEventType type in new[]
             {
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
+                PartEventType.ModulePoseSet,
             })
             {
-                string surface = type == PartEventType.ModuleClipPlayed ? "module-clip" : "module-spin";
+                string surface = type == PartEventType.ModulePoseSet ? "module-pose"
+                    : type == PartEventType.ModuleClipPlayed ? "module-clip" : "module-spin";
                 var state = new GhostPlaybackState
                 {
                     ghost = FakeLiveGhost(),

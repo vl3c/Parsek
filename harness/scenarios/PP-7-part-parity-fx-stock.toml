@@ -55,13 +55,6 @@ tier = "operator"
 # part's FX rows and strips under its state cases. Every ghost-visual defect a case shows is
 # filed in docs/dev/todo-and-known-bugs.md with its case id.
 #
-# SETTLE PROBE ON (2026-12-24, todo PARTPARITY-SETTLE-LOOPING-ANIMATION), for one flight: each
-# case still waiting on a moving animation 0.7 s in is also photographed there and again when
-# its wait ends, and compared in the log (design-part-ghost-parity.md 4.1). It changes no
-# sidecar and no verdict. Read each `settle probe step label=pp7:` line, then take
-# `settleProbe` out of the run steps. RE-FLIGHT OWED: also the first flight of the rule that
-# ends the wait on an animation held at speed 0.
-#
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: considered, not applied - the
 # cheat, the holds and the burning waves are a new risk to a host the state sweep shares, and
 # PP-3 would pass 2000 s of wall with them (E.8). (2) No idle waits: the one game-time wait is
@@ -103,10 +96,10 @@ steps = [
   # Clear the label directory so no earlier run's files mix in.
   { cmd = "PartParitySweep", args = { label = "pp7", op = "reset" }, expect = "OK", budget = 120 },
   # Four time-boxed FX steps over every orbit FX case; each resumes.
-  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480", settleProbe = "true" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp7", op = "run", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

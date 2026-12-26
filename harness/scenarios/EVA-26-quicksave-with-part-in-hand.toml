@@ -33,7 +33,7 @@
 # and an 8 s dwell; (4)(5) no burns or coasts; (6) every verb refuses at once; (7) count exact;
 # (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN. Needs a DLL with `then=hold`.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_2008`, PASS, 60 s wall). Needs a DLL with `then=hold`.
 # =============================================================================
 schema = 1
 id = "EVA-26-quicksave-with-part-in-hand"
@@ -41,7 +41,7 @@ tier = "operator"
 description = "EVA-26 (todo PROJECT-REVIEW-2026-12-22, FLT-2): Jebediah holds a seismometer he is about to place when the quicksave is written, and the quicksave is loaded with the recorder running. The recording's open hold must end at the quicksave's time, and the part must be back in his inventory, where he then places it for real."
 instanceProfile = "stock-minimal"
 tags = ["EVA-26", "eva", "inventory", "held-part", "quickload", "live-recorder", "ground-science",
-        "breaking-ground", "sandbox", "pending-flight"]
+        "breaking-ground", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

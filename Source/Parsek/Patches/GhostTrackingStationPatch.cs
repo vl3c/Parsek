@@ -637,6 +637,7 @@ namespace Parsek.Patches
             try
             {
                 if (ParsekGameModeGate.CheckInert("GhostTrackingStationInitPatch.Prefix")) return; // S9 game-mode gate
+                PlaybackRows.Clear(); // the last scene's; the creation below publishes this one's
                 int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
                 if (created > 0)
                     ParsekLog.Info("GhostMap",

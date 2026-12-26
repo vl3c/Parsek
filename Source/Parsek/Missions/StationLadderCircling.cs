@@ -36,7 +36,7 @@ namespace Parsek
         /// <summary>The wait it puts on the launch's clock.</summary>
         internal LoopInsert ToInsert() => new LoopInsert
         {
-            AtUT = AtUT, Seconds = Seconds, LapSeconds = LapSeconds, Holds = true, Circling = true, Orbit = Orbit,
+            AtUT = AtUT, Seconds = Seconds, LapSeconds = LapSeconds, Holds = true, Circling = Orbit.bodyName != null, Orbit = Orbit,
         };
 
         /// <summary>True for numbers a launch can have.</summary>
