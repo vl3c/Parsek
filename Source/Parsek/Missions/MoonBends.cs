@@ -49,6 +49,9 @@ namespace Parsek
             /// <summary>The flight's part at the moon turns with the moon's ground there: before its way home, and
             /// after its way out.</summary>
             public bool HomeFromGround, OutToGround;
+            /// <summary>The flight goes on from the end of what is read, so a coast that ends there has to end where it was
+            /// recorded.</summary>
+            public bool GoesOn;
             /// <summary><see cref="MoonBend.GroundRadius"/>, null when it is not known.</summary>
             public double? GroundRadius;
         }
@@ -433,7 +436,7 @@ namespace Parsek
             }
 
             double nearest = NearestOnTheRecordedPath(crossing, halfWayUT, ship, arrives, orbits, flown, beside, aimed);
-            if (!arrives && double.IsPositiveInfinity(nearest) && double.IsNaN(onlyAtUT) && !ways.HomeTurnsAlone && !ways.HomeStretches
+            if (!arrives && double.IsPositiveInfinity(nearest) && double.IsNaN(onlyAtUT) && !ways.HomeTurnsAlone && !ways.HomeStretches && !ways.GoesOn
                 && EndsOnTheCoastFrom(crossing, ship, planetSide, pieces, gravParameter, out double endUT))
             {
                 ship[planetSide].Orbit.GetStateAtUT(endUT, out Vector3d endPosition, out Vector3d endVelocity);

@@ -81,8 +81,7 @@ namespace Parsek.Reaim
                 return one;
             if (!TryFold(i, one, out ShellResult folded, out string refusal))
             {
-                one.PlaneReason = refusal;
-                return one;
+                return KeptAsOneArc(one, refusal);
             }
             if (one.Turned && !(LargestCorner(folded) < LargestCorner(one)))
             {
@@ -127,6 +126,21 @@ namespace Parsek.Reaim
             if (policy == TransferFoldPolicy.WhereArrivalWouldJump)
                 return PlaneArrivalTurns;
             return LargestCorner(one) <= KeepOneArcDeg ? PlaneCornersSmall : null;
+        }
+
+        /// <summary>The one-arc answer of a window whose fold is refused. Where the best fold bends by next to nothing,
+        /// the plane of the one arc is the least steep there is: laid flat it would miss where the ship comes in, so
+        /// the arc is turned after all. The tilt is the last thing one arc is asked (<see cref="SolveOneArc"/>), so
+        /// everything else fits. Pure.</summary>
+        internal static ShellResult KeptAsOneArc(ShellResult one, string refusal)
+        {
+            one.PlaneReason = refusal;
+            if (refusal == ReaimSegmentAssembler.FoldTooSmall && one.Reason == ReasonTiltRepin)
+            {
+                one.Turned = true;
+                one.Reason = one.Detail = null;
+            }
+            return one;
         }
 
         // NaN (no recorded state to compare with) is left out of the largest corner.

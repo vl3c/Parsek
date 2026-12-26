@@ -3,25 +3,33 @@ using System;
 namespace Parsek.Reaim
 {
     /// <summary>
-    /// The moon a flight past other planets ends at, where that moon goes round on so stretched or tilted an orbit that the
-    /// last piece, turned as a whole, does not lead to it at every place of its lap (<see cref="TourBody.StandsAlikeAllRound"/>).
-    /// The piece is then flown when the moon stands over the turned way, and the coast up to it is aimed at where it is
-    /// (<see cref="IMoonAim"/>).
+    /// The moon that a piece of a flight past other planets comes to or leaves, where the piece, turned as a whole, does not
+    /// lead to it: the coasts to and from it are aimed at where it is (<see cref="IMoonAim"/>). Where the moon alone says when
+    /// the piece is flown, that is when it stands over the turned way. Where its ground or a station round it says so, the moon
+    /// may then be a little on or behind (<see cref="AtItsOwnTime"/>).
     /// </summary>
     internal sealed class TourMoonAim
     {
         internal string Moon { get; }
-        /// <summary>The coasts on a piece turned by some angle; the same in every launch.</summary>
-        internal IMoonWindowAim Coasts { get; }
+        // The coasts on a piece turned by some angle, by how much later than recorded each recorded time is flown; null for
+        // that: when the moon stands over the turned way, which is the same in every launch.
+        private readonly Func<Func<double, double>, IMoonWindowAim> coasts;
+        private readonly IMoonWindowAim overTheWay;
+        internal bool AtItsOwnTime => overTheWay == null;
         private readonly Func<double, double> clockDegrees;
 
         /// <param name="clockDegrees">How far the moon goes on in its lap until it stands over a way turned by so much.</param>
-        internal TourMoonAim(string moon, IMoonWindowAim coasts, Func<double, double> clockDegrees)
+        internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, IMoonWindowAim> coasts, Func<double, double> clockDegrees)
         {
             Moon = moon;
-            Coasts = coasts;
+            this.coasts = coasts;
+            overTheWay = atItsOwnTime ? null : coasts(null);
             this.clockDegrees = clockDegrees;
         }
+
+        /// <summary>The coasts of a launch that flies <paramref name="piece"/> with its anchor at <paramref name="anchorUT"/>.</summary>
+        internal IMoonWindowAim CoastsOf(TourPiece piece, double anchorUT)
+            => overTheWay ?? coasts(ut => anchorUT + piece.PlayedSinceAnchor(ut) - ut);
 
         /// <summary>How far the moon has still to go, in degrees of its lap, <paramref name="laterSeconds"/> later than
         /// recorded. Pure.</summary>

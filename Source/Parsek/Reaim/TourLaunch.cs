@@ -161,7 +161,23 @@ namespace Parsek.Reaim
                         Turn = TrajectoryMath.AxisTurn.About(TourAimer.Pole, aim.TurnDeg[i] - aim.LowOrbitDeg) });
                     from = plan.LowOrbit.LeaveUT;
                 }
-                parts.Add(new TurnedPart { FromUT = from, UntilUT = plan.Pieces[i].EdgeUT, Planet = plan.Pieces[i].Planet, Turn = aim.Turn[i] });
+                double until = plan.Pieces[i].EdgeUT;
+                void Add(double start, double end, TrajectoryMath.AxisTurn turn)
+                {
+                    start = Math.Max(start, from);
+                    end = Math.Min(end, until);
+                    if (end > start)
+                        parts.Add(new TurnedPart { FromUT = start, UntilUT = end, Planet = plan.Pieces[i].Planet, Turn = turn });
+                }
+                TourPiece at = plan.Pieces[i];
+                if (at.MoonAxis.HasValue)
+                {
+                    Add(from, at.AtMoonFromUT, aim.Turn[i]);
+                    Add(at.AtMoonFromUT, at.AtMoonUntilUT, TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, aim.TurnDeg[i]));
+                    Add(at.AtMoonUntilUT, until, aim.Turn[i]);
+                }
+                else
+                    parts.Add(new TurnedPart { FromUT = from, UntilUT = until, Planet = at.Planet, Turn = aim.Turn[i] });
             }
             return parts;
         }

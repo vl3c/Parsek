@@ -661,14 +661,20 @@ namespace Parsek.Reaim
         /// <summary>How far a moon is behind where the turned piece passes it, degrees round the pole.</summary>
         internal double MoonLagDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
             => IsAimedAt(piece, tie)
-                ? Plan.LastMoon.LagDeg(turnDeg, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT) - tie.RecordedUT, Bodies.Find(tie.Body).LapSeconds)
+                ? Plan.MoonAims[piece].LagDeg(turnDeg, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT) - tie.RecordedUT, Bodies.Find(tie.Body).LapSeconds)
                 : Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
                 - BearingDeg(MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT))));
 
-        private bool IsAimedAt(int piece, in TourTie tie) => Plan.LastMoon != null && piece == Plan.Pieces.Count - 1 && !tie.IsExact;
+        private bool IsAimedAt(int piece, in TourTie tie) => Plan.MoonAims[piece] != null && !tie.IsExact;
 
-        /// <summary>True when no moon is out of reach of the burn a ship may make on its last coast.</summary>
-        internal bool ReachesItsMoon(TourAim aim) => Plan.LastMoon == null || Plan.LastMoon.Coasts.Meets(aim.TurnDeg[aim.TurnDeg.Length - 1]);
+        /// <summary>True when no moon is out of reach of the burn a ship may make on its coasts to and from it.</summary>
+        internal bool ReachesItsMoons(TourAim aim)
+        {
+            for (int i = 0; i < Plan.Pieces.Count; i++)
+                if (Plan.MoonAims[i] != null && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
+                    return false;
+            return true;
+        }
 
         // A moon's place against the piece's planet, through every level between them.
         private Vector3d MoonPlace(int piece, string moon, double ut)

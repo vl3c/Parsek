@@ -235,6 +235,12 @@ namespace Parsek.Reaim
         /// meets.</summary>
         internal Vector3d? Axis;
 
+        /// <summary>The same where the station goes round a moon: the axis that what is flown at the moon, between
+        /// <see cref="AtMoonFromUT"/> and <see cref="AtMoonUntilUT"/>, is turned about. The rest turns about the pole, and the coasts
+        /// between the two are aimed (<see cref="TourMoonAim"/>).</summary>
+        internal Vector3d? MoonAxis;
+        internal double AtMoonFromUT, AtMoonUntilUT;
+
         internal TrajectoryMath.AxisTurn TurnBy(double deg) => TrajectoryMath.AxisTurn.About(Axis ?? TourAimer.Pole, deg);
 
         /// <summary>A speed of it, turned.</summary>
@@ -371,19 +377,34 @@ namespace Parsek.Reaim
         /// <summary>The ground the wait is for, null without one.</summary>
         internal TourTie? LaunchGround { get; private set; }
 
-        /// <summary>Set where the coast to the moon of the last piece is aimed at it in every launch.</summary>
-        internal TourMoonAim LastMoon;
+        /// <summary>For each piece the moon its coasts are aimed at in every launch; null for a piece that is only turned.</summary>
+        internal IReadOnlyList<TourMoonAim> MoonAims => moonAims;
+        private TourMoonAim[] moonAims;
+        internal void AimAt(int piece, TourMoonAim aim) => moonAims[piece] = aim;
 
-        /// <summary>The one moon that alone says when the last piece is flown and that a turn of the piece does not lead to, or
-        /// null: the one <see cref="LastMoon"/> is for.</summary>
-        internal string MoonToAimAt(ITourBodies bodies)
+        /// <summary>
+        /// The one moon that <paramref name="piece"/> comes to or leaves and that a turn of the piece does not lead to, or null.
+        /// Without ground or a station there (<paramref name="atItsOwnTime"/> false) it is that of the last piece alone, which it
+        /// says the time of. A station, or ground that does not keep its side to the planet, stands in place while the moon is up
+        /// to half a turn of theirs on or behind.
+        /// </summary>
+        internal string MoonToAimAt(int piece, ITourBodies bodies, out bool atItsOwnTime)
         {
-            TourPiece last = Pieces[Pieces.Count - 1];
-            if (last.Ties.Count == 0 || last.Station != null || !last.HasEntry || last.HasExit || Pieces.Count < 2 || IsInOrbit(Pieces.Count - 2))
+            atItsOwnTime = false;
+            TourPiece at = Pieces[piece];
+            bool passes = false;
+            foreach (TourTie tie in at.Ties)
+            {
+                if (tie.Body != at.Ties[0].Body)
+                    return null;
+                atItsOwnTime |= tie.IsExact;
+                passes |= !tie.IsExact;
+            }
+            TourBody moon = passes && at.Station == null ? bodies.Find(at.Ties[0].Body) : null;
+            if (moon == null || moon.Parent != at.Planet || piece == 0 && LowOrbit != null)
                 return null;
-            TourBody moon = bodies.Find(last.Ties[0].Body);
-            return moon != null && moon.Parent == last.Planet && !moon.StandsAlikeAllRound
-                && last.Ties.TrueForAll(tie => !tie.IsExact && tie.Body == moon.Name) ? moon.Name : null;
+            return atItsOwnTime || piece == Pieces.Count - 1 && piece > 0 && at.HasEntry && !at.HasExit && !IsInOrbit(piece - 1)
+                && !moon.StandsAlikeAllRound ? moon.Name : null;
         }
 
         /// <summary>True when the flight passes a moon of the planet it starts from: only its days suit then.</summary>
@@ -614,6 +635,7 @@ namespace Parsek.Reaim
                     return Refuse(ReasonStationFarOut, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
+            plan.moonAims = new TourMoonAim[pieces.Count];
             plan.IsDirect = arcs.FindAll(arc => arc.Stay == null).Count == 1 && plan.FreeStart.Count == 0 && plan.FreeEnd.Count == 0;
             // The moon of the first planet is back in place within days of any launch.
             plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments.FindAll(s => s.startUT > pieces[0].ExitUT), segments[0].bodyName, bodies);
@@ -828,7 +850,7 @@ namespace Parsek.Reaim
         // The stay at a planet the ship comes to and leaves again that a launch may make shorter or longer: the longest it
         // stood on the ground, else the longest it went round one orbit. Null for a pass, and where the way out hangs on
         // the way in: another ship is flown meanwhile, or there is ground or a station to be met on both sides of the laps. Laps
-        // docked with the station bring it back to where the ship leaves it, so they may be such a stay. Laps round a
+        // docked with the station bring it back to where the ship leaves it, so they may be such a stay. Other laps round a
         // moon stay as recorded: the moon would carry the ship off to another place to leave it from.
         private static TourStay StayIn(TourPiece piece, List<OrbitSegment> run,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<TourTie> stations,
@@ -848,11 +870,13 @@ namespace Parsek.Reaim
                 return stay;
             foreach (ReaimLoiterCompressor.LoiterRun laps in ReaimLoiterCompressor.DetectRuns(run, n => bodies.Find(n)?.Mu ?? double.NaN))
             {
-                if (laps.BodyName != piece.Planet || !(laps.StartUT > piece.EntryUT))
+                if (!(laps.StartUT > piece.EntryUT))
                     continue;
                 foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations, partings))
                 {
                     TourStation with = DockedWith(stations, part.Key, part.Value);
+                    if (with == null && laps.BodyName != piece.Planet)
+                        continue;
                     double lap = with?.LapSeconds ?? laps.PeriodSeconds;
                     long whole = part.Key == laps.StartUT && part.Value == laps.EndUT ? laps.WholeRevs : (long)Math.Floor((part.Value - part.Key) / lap);
                     double end = part.Key + whole * lap;
@@ -955,13 +979,15 @@ namespace Parsek.Reaim
             {
                 stay.Round = null;
                 // One station read at two docks has two axes that differ in the last digits.
-                if (!TourStation.IsSameAxis(before.Axis, after.Axis))
+                if (!TourStation.IsSameAxis(before.Axis, after.Axis) || !TourStation.IsSameAxis(before.MoonAxis, after.MoonAxis))
                     return false;
             }
             before.AtARoundOrbit = after.AtARoundOrbit = stay.Round.HasValue;
             if (stay.Round.HasValue)
                 return true;
             before.Axis = after.Axis = before.Axis ?? after.Axis;
+            if (before.MoonAxis.HasValue && after.MoonAxis.HasValue)
+                before.MoonAxis = after.MoonAxis;
             before.ExitVel = after.ExitVel;
             after.EntryVel = before.EntryVel;
             return true;
@@ -1118,10 +1144,14 @@ namespace Parsek.Reaim
                 if (!(stations[i].RecordedUT >= from && stations[i].RecordedUT <= until))
                     continue;
                 // Two things that each want their own time: a wait in between is not built.
-                if (ground != null || station != 0 && station != stations[i].Station.Pid || stations[i].Body != piece.Planet)
+                if (ground != null || station != 0 && station != stations[i].Station.Pid
+                    || stations[i].Body != piece.Planet && bodies.Find(stations[i].Body)?.Parent != piece.Planet)
                     return ReasonStationAndMore;
                 station = stations[i].Station.Pid;
-                piece.Axis = stations[i].Station.Axis;
+                if (stations[i].Body == piece.Planet)
+                    piece.Axis = stations[i].Station.Axis;
+                else if (stations[i].Station.Axis.HasValue && !TurnsAtTheMoon(piece, run, stations[i]))
+                    return ReasonStationAndMore;
                 piece.Ties.Add(stations[i]);
             }
             for (int i = 0; i < run.Count; i++)
@@ -1130,6 +1160,10 @@ namespace Parsek.Reaim
             for (int i = 0; moonsMetByOthers != null && i < moonsMetByOthers.Count; i++)
                 if (moonsMetByOthers[i].Value >= from && moonsMetByOthers[i].Value <= until)
                     piece.Ties.Add(new TourTie { Body = moonsMetByOthers[i].Key, RecordedUT = moonsMetByOthers[i].Value });
+            // A ship that burns all the way from the moon's edge to its ground has no orbit there.
+            string at = piece.Ties.Find(tie => tie.IsExact && tie.Body != piece.Planet).Body;
+            if (at != null && !piece.Ties.Exists(tie => !tie.IsExact && tie.Body == at))
+                piece.Ties.Add(new TourTie { Body = at, RecordedUT = piece.Ties.Find(tie => tie.IsExact && tie.Body == at).RecordedUT });
             // A moon comes back in place round the pole, which does not bring a tilted station back.
             if (piece.Axis.HasValue && piece.Ties.Exists(tie => !tie.IsExact))
                 return ReasonStationAndMore;
@@ -1140,6 +1174,28 @@ namespace Parsek.Reaim
                     if (cut.StartUT >= lapsFromUT && MayCut(piece, run, cut))
                         piece.Cuts.Add(cut);
             return null;
+        }
+
+        // Notes when the ship is in the space of the moon its tilted station goes round. False when that is not known.
+        private static bool TurnsAtTheMoon(TourPiece piece, List<OrbitSegment> run, in TourTie dock)
+        {
+            string moon = dock.Body;
+            double atUT = dock.RecordedUT;
+            bool IsThere(int i) => i >= 0 && i < run.Count && run[i].bodyName == moon;
+            int first = run.FindLastIndex(s => s.startUT <= atUT);
+            if (!IsThere(first))
+                first++;
+            if (!IsThere(first))
+                return false;
+            int last = first;
+            while (IsThere(first - 1))
+                first--;
+            while (IsThere(last + 1))
+                last++;
+            piece.MoonAxis = dock.Station.Axis;
+            piece.AtMoonFromUT = first == 0 ? double.NegativeInfinity : run[first].startUT;
+            piece.AtMoonUntilUT = last == run.Count - 1 ? double.PositiveInfinity : run[last].endUT;
+            return true;
         }
 
         // The orbits up to each time a ship leaves this one for good, and after the last: laps are left out on either side of it.
