@@ -113,7 +113,8 @@ namespace Parsek
         /// <see cref="ReaimWindowPlanner.ReserveLandingHoldRoom"/>). Applies only when the
         /// destination takes the single-period rotation hold
         /// (<see cref="ArrivalHoldPlanner.TakesLandingRotationHold"/>) or waits for one moon to stand as
-        /// recorded; orbit-only, station, joint, several-moon and Drop arrivals keep today's cadence untouched. When the reserve
+        /// recorded, or the flight waits docked for the ground (<see cref="LaunchPlanRequest.GroundPastTheStation"/>);
+        /// other orbit-only, station, joint, several-moon and Drop arrivals keep today's cadence untouched. When the reserve
         /// raises the cadence it writes the reserved cadence into the schedule, re-runs pad alignment
         /// (which declines, the cadence no longer being the synodic period, so the launch hold
         /// engages after it) and hands back today's unreserved cadence and phase anchor; otherwise
@@ -132,12 +133,15 @@ namespace Parsek
                     request.Extraction.Constraints, plan.TargetBody, bodyInfo);
             bool forOneMoon = destSet.ConstrainedMoonCount == 1
                 && ArrivalHoldPlanner.UsesMoonConfigurationHold(destSet, request.RotationMode);
-            if (!forOneMoon && !ArrivalHoldPlanner.TakesLandingRotationHold(destSet, request.RotationMode))
+            if (!forOneMoon && !request.GroundPastTheStation && !ArrivalHoldPlanner.TakesLandingRotationHold(destSet, request.RotationMode))
                 return;
             double baseCadence = pad.Applied ? pad.CadenceSeconds : launch.CadenceSeconds;
             double baseAnchor = pad.Applied ? pad.PhaseAnchorUT : launch.PhaseAnchorUT;
             double compressedWhole = SpanWithDestinationLoiterWhole(span, launchSideCuts, launch.LoiterCuts);
             double targetDay = LongestArrivalWait(request, plan, destSet, launchSideCuts, launch, baseCadence, compressedWhole);
+            // Docked at the station until its ground has come round, on a turn less than a lap of the station away.
+            if (request.GroundPastTheStation)
+                targetDay = Math.Abs(bodyInfo.RotationPeriod(plan.TargetBody)) + request.TargetStation.Match.PeriodSeconds * 2.0;
             if (!(targetDay > 0.0))
                 return;
 
