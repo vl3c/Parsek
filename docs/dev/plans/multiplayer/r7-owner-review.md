@@ -187,6 +187,86 @@ Owner: "ghosts and map icons + trajectories should be rendered for these also".
 - **Proof:** unit tests over built folders; the isolation lane (nothing of the local save changes); two new lanes, a loop to the Mun and a route to a station.
 - **Size:** XL (three pull requests). **Depends on:** the final merge of 1.0.6, whose loop code it uses. **PC:** flight.
 
+## 5. Two copies in place of a second person
+
+The owner has nobody to play with yet (2026-12-26). Until he has, two copies of KSP on one PC play the second
+person's part, as far as that goes: three new pairs of lanes, flown by the parallel runner as RACE-13 is.
+
+### What a second person would show
+
+"Lane": a lane that has flown proves it. "New pair": one of the three below. "People": only two PCs or two people can.
+
+| What | Mark | By |
+|---|---|---|
+| One creates on the pages, the other joins on the pages while that game runs | new pair | RACE-30. RACE-19 has the pages with one player in turn, RACE-13 two games without the pages |
+| The other's flight is there at its own game date, and climbs while this player stands on the pad | new pair | RACE-30, both ways. RACE-3, RCB-1 and RACE-12 have it from a folder that lay ready |
+| At the same pace the other's flight has always just been missed | new pair, in part | RACE-30 has the way out: whoever is behind in game time sees it. That it is missed otherwise is a rule, seen in the code |
+| A normal game, not a test game | new pair, in part | RACE-30 makes and joins one. No harness flight scores there: the owner's one flight |
+| Both take the same first at once, one retakes it, the other is told without pressing anything | new pair | RACE-31. RACE-7 and RACE-25 have each half against a folder that lay ready |
+| Two folders that a program keeps alike: files late, out of order, half written | new pair | RACE-32 in chosen states and by itself, RACE-31 during a whole flight |
+| Turn after turn over an evening, one leaves and comes back | new pair | RACE-32, four turns. An evening of hours: people |
+| Two games write into one folder in the same second | lane | RACE-13 |
+| Holder change, retake, no retakes, a Re-Fly seen by the other | lane | RACE-7, RACE-25, RACE-26, RACE-27 |
+| Folder gone, own files deleted or changed by others | lane | RACE-8 (offline by a switch; a folder really renamed is not flown) |
+| Conflict copies, broken and newer files of the other | lane | RACE-2, from a fixture; the names real programs give: people |
+| KSP killed while it shares or takes in | simulator only | T-02's cut writes. A pair could do it, once the harness can kill one half on purpose |
+| Three or four players, weeks of flights, hundreds of files | no lane | a made-up folder is the way, not a pair |
+| OneDrive, Dropbox, Google Drive, Syncthing: waiting times, online-only files, files held open | people | step S8 |
+| A folder shared for viewing only, a paused or full sync program | people | S8; the game cannot tell |
+| Two clocks, two operating systems, a network drive whose PC sleeps | people | the owner list of `test-and-harness.md` section 1 |
+| Whether the first lines explain how to connect, a pasted path, the start in the dark | people | R7-01 and R7-02 change the words; the pictures of RACE-30 show them |
+| Whether it is fun when the other's flight comes in | people | the evening itself |
+
+### The three pairs
+
+All six halves are `operator`, on `stock-tree`, never flown.
+
+| Pair | What happens | Folder |
+|---|---|---|
+| RACE-30 a/b, the first evening | Ana makes a normal game on the pages, Bob joins on the pages. She flies at 600 s with an engine that burns; he stands on his pad and sees her climb. He flies at 1200 s and she sees him | one, as RACE-13 |
+| RACE-31 a/b, the same first retaken | Ana reaches space and orbit on day 3, Bob has played on to the same day; he rewinds to day 2, reaches both and holds them. Ana waits at her Space Center and the look of the minute tells her | one each, the client runs during both flights |
+| RACE-32 a/b, two synced folders | Ana's flight reaches Bob as a standing without files, then half written, then whole, and the game is asked each time. Then four turns with the client running by itself; Bob goes to the main menu and comes back | one each |
+
+The client between the two folders is `harness/lib/foldersync.py`, new, with the harness step `folderSync` and
+`[fixture.race] sharedFolder = "pair-synced"` (`harness/README.md`, "A folder each, and a sync client between them").
+Nothing in the game changed for it.
+
+### How to fly them
+
+On the PC, with no lease live and the machine lock free: a pair needs the whole machine. From `harness/`, in a
+worktree whose `Source/Parsek` is built in Debug and whose `Source/Parsek.Tests` was built before the DLL is deployed (a later
+build of it makes another DLL, and the runner refuses copies that differ):
+
+```
+python missions/bootstrap_venv.py                       # once a worktree; RACE-31 flies by kRPC
+python provision/provision.py --profile stock-minimal
+python provision/provision.py --profile stock-tree
+python provision/provision.py --profile stock-tree --copy 2
+python tools/parallel_runner.py run --name race-32 --ids RACE-32a-two-synced-folders --slots 2
+python tools/parallel_runner.py run --name race-30 --ids RACE-30a-first-evening --slots 2
+python tools/parallel_runner.py run --name race-31 --ids RACE-31a-same-first-retaken --slots 2
+```
+
+Naming one half brings the other. Expected, not measured: 7 to 9 minutes, 5 to 7, and 28 to 34 (two orbits with return,
+one after the other), about 50 minutes in all. RACE-32 goes first: it is short and proves the client. Do not touch the two windows.
+
+### What to read afterwards
+
+- A red half: the readings are written in the head of the `a` file of each pair.
+- `INVALID(partner-lost)` in one half: the other half stopped first; read that one.
+- The pictures `race30-live` and `race30-space-race` of both halves show what each player saw.
+- `python tools/flight_efficiency.py` once each has flown.
+- `[expectations.race.structure]` reports only; RACE-31 and RACE-32 can arm it after two readings that fit, and RACE-13 with them.
+
+### As built (2026-12-26)
+
+- The patterns of all six halves are held against sample lines by `harness/lib/test_race_pair_lanes.py`; for each one at
+  least one defect turns it red. RACE-32's sample is what the game's own exchange, import and board wrote when its steps were played
+  over two folders with the real client between them, without KSP. In the state without files Bob keeps the older
+  standing (`still arriving`), half written he has 0 of 3 files and Ana is not marked, whole he has 3 of 3.
+- Not built: a pair that kills one half while it shares (the harness has no step that kills KSP), RACE-8 with a folder
+  really renamed, the two-month folder.
+
 ## 9. Ruled, nothing to build
 
 - The Watch camera on friends' ships, and friends in the Space Center view: a known limitation for now.

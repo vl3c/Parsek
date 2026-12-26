@@ -852,6 +852,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # in a normal race, each named on the final board and in the window.
 # `paired-copies` (multiplayer T-34, claimed by RACE-13a and RACE-13b): two games that run at the same time
 # share into one folder and read each other's files there.
+# `synced-folders` (claimed by RACE-31a/b and RACE-32a/b): the same with a folder for each game and a small
+# sync client between the two: files come late, out of order and half written.
 # `retake`, `no-retakes` and `refly` (multiplayer T-56, claimed by RACE-25, RACE-26 and RACE-27): an earlier
 # first after a rewind, the same against the house rule, and a Re-Fly as a rival sees it.
 # `gameplay-mods` (multiplayer R1-28, claimed by RACE-29-gameplay-mods): a game whose creator ticked mods is
@@ -863,4 +865,4 @@ values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "pla
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
           "rival-ghosts", "isolation", "campaign", "integration", "holder-change", "export",
           "scoring-marks", "retake", "no-retakes", "refly", "paired-copies",
-          "gameplay-mods", "load-rule"]
+          "gameplay-mods", "load-rule", "synced-folders"]

@@ -1,0 +1,198 @@
+schema = 1
+id = "RACE-32b-two-synced-folders"
+tier = "operator"
+# =====================================================================================
+# FOUR TURNS OVER TWO FOLDERS THAT A SYNC PROGRAM KEEPS ALIKE: BOB'S HALF. NEVER FLOWN.
+# RACE-32a's header says what the pair proves, how it is started and how to read a red one. Bob takes Ana's
+# first flight in by hand, in three states, and goes to the main menu and back during her second.
+# =====================================================================================
+description = "Four turns over two folders that a small sync client keeps alike, Bob's half (group RACE-32): Ana's first flight reaches him as a standing without files, then half written, then whole; he takes it only then, plays his turns, leaves for the main menu and finds her next one when he is back."
+instanceProfile = "stock-tree"
+tags = ["race", "pair", "RACE-32", "career", "new-game", "editor", "teleport", "milestone", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "pair-synced"
+
+[pair]
+group = "RACE-32"
+role = "B"
+
+[driver]
+kind = "seam"
+# Budgets: one boot and one or two loads of 300, two flights of 1000 each, and the waits at the barriers, which are
+# the other half's flights.
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { harness = "barrier", args = { name = "created", timeout = 600 } },
+  { harness = "folderSync", args = { op = "pull", how = "whole" } },
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race32-in" }, expect = "OK" },
+  { harness = "barrier", args = { name = "joined", timeout = 600 } },
+  { harness = "barrier", args = { name = "in", timeout = 300 } },
+  { harness = "barrier", args = { name = "a1", timeout = 600 } },
+
+  # ---- the standing of Ana's flight is here and its files are not ----
+  { harness = "folderSync", args = { op = "pull", how = "names" } },
+  { cmd = "RaceCommand", args = { action = "sync", now = "true" }, expect = "OK", budget = 60 },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race32-names" }, expect = "OK" },
+
+  # ---- they are here under their own names with half their bytes ----
+  { harness = "folderSync", args = { op = "pull", how = "half" } },
+  { cmd = "RaceCommand", args = { action = "sync", now = "true" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race32-half" }, expect = "OK" },
+
+  # ---- and whole ----
+  { harness = "folderSync", args = { op = "pull", how = "whole" } },
+  { cmd = "RaceCommand", args = { action = "sync", now = "true" }, expect = "OK", budget = 60 },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race32-whole" }, expect = "OK" },
+  { harness = "folderSync", args = { op = "start" } },
+
+  # ---- turn 2: his flight ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "race32-b1-pad" }, label = "padb1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${padb1.ut+3}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race32-b1-orbit" }, label = "orbitb1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${orbitb1.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race32-b1-out" }, expect = "OK" },
+  { harness = "barrier", args = { name = "b1", timeout = 600 } },
+  { harness = "barrier", args = { name = "b1-here", timeout = 300 } },
+
+  # ---- turn 3 is hers; he leaves the game and comes back to it ----
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+  { harness = "barrier", args = { name = "a2", timeout = 600 } },
+  { harness = "folderSync", args = { op = "wait", timeout = 90 } },
+  { cmd = "LoadGame", args = { save = "fresh-career-b", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race32-a2-here" }, expect = "OK" },
+
+  # ---- turn 4: his second flight ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "race32-b2-pad" }, label = "padb2", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${padb2.ut+3}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race32-b2-orbit" }, label = "orbitb2", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${orbitb2.ut+10}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race32-b2-out" }, expect = "OK" },
+  { harness = "barrier", args = { name = "b2", timeout = 600 } },
+  { harness = "barrier", args = { name = "level", timeout = 300 } },
+  { harness = "folderSync", args = { op = "wait", timeout = 90 } },
+  { cmd = "RaceCommand", args = { action = "sync", now = "true" }, expect = "OK", budget = 60 },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race32-end" }, expect = "OK" },
+  { harness = "barrier", args = { name = "end", timeout = 300 } },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "paired-copies", "synced-folders"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21). Each half reads its own folder.
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+standings = { min = 3 }
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+[[expectations.race.structure.player]]
+slot = 1
+standings = { min = 3 }
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+
+[expectations.logContracts]
+required = [
+  # ---- he joins from his own folder ----
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 [\\s\\S]*?rival's standing applied: player=p_[0-9a-f]{32} seq=1 flights=0 [\\s\\S]*?MISSIONMARK label=race32-in ut=",
+
+  # ---- a standing before its files waits, and the one before it stays in effect ----
+  "MISSIONMARK label=race32-in ut=[\\s\\S]*?rival's standing is still arriving: [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=p_[0-9a-f]{32},1,0,0/0\\s[\\s\\S]*?MISSIONMARK label=race32-names ut=",
+
+  # ---- half a file is not taken, and nobody is blamed for it ----
+  "MISSIONMARK label=race32-names ut=[\\s\\S]*?\\[RaceSync\\] rival's file is wrong: player=p_[0-9a-f]{32} file=\\S+ reason=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=p_[0-9a-f]{32},\\d+,1,(\\d+)/(?!\\1\\s)\\d+\\s[\\s\\S]*?MISSIONMARK label=race32-half ut=",
+
+  # ---- whole, it is taken at the next look ----
+  "MISSIONMARK label=race32-half ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=p_[0-9a-f]{32},\\d+,1,([1-9]\\d*)/\\1\\s(?:(?!racecommand sync: )[\\s\\S])*?listhandles kind=board [^\\n]* players=2 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race32-whole ut=",
+
+  # ---- turn by turn, with the main menu in between ----
+  "MISSIONMARK label=race32-b1-orbit ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=1 [\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race32-b1-out ut=",
+  "MISSIONMARK label=race32-b1-out ut=[\\s\\S]*?exittomainmenu driving [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=1 rivals=1 rival1=p_[0-9a-f]{32},\\d+,2,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race32-a2-here ut=",
+  "MISSIONMARK label=race32-b2-orbit ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=2 [\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race32-b2-out ut=",
+
+  # ---- the first orbit has both dates, each with the mark of its teleport ----
+  "listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32})@[0-9.]+:tool:CheatTeleport (?!\\1)p_[0-9a-f]{32}@[0-9.]+:tool:CheatTeleport'\\s(?:(?!MISSIONMARK)[\\s\\S])*?MISSIONMARK label=race32-end ut=",
+  "MISSIONMARK label=race32-b2-out ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=2 rivals=1 rival1=p_[0-9a-f]{32},\\d+,2,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=race32-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Nobody loads an older save, so no flight leaves.
+  "left the game\\s",
+  # A file that comes late or half is waited for: no player is marked, nothing is put back, nothing withdrawn.
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing (?:withdrawn|refused): ",
+  "\\[RaceSync\\] receipt disagrees: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+  "\\[RaceSync\\] (?:put back into the shared folder|own standings renumbered|sharing stopped, two computers )",
+]
+
+[runtime]
+budgetSeconds = 7200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

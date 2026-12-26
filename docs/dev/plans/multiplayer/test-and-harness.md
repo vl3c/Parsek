@@ -2396,6 +2396,9 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
 | RACE-13a-paired-copies, RACE-13b-paired-copies | T-34 | operator (two slots) | no (launch) | 104 s | Two live writers on one folder |
+| RACE-30a/b-first-evening | r7 section 5 | operator (two slots) | no (launch) | 5 to 7 min, not flown | Create and Join on the pages in two games at once; each sees the other's flight climb at its date |
+| RACE-31a/b-same-first-retaken | r7 section 5 | operator (two slots) | no (kRPC) | 28 to 34 min, not flown | Both take the same firsts, one rewinds and retakes them, the other is told; a synced folder each |
+| RACE-32a/b-two-synced-folders | r7 section 5 | operator (two slots) | no (launch) | 7 to 9 min, not flown | A flight that arrives without files, half written and whole; four turns over two synced folders |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 36) |

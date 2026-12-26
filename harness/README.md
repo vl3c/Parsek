@@ -2727,6 +2727,46 @@ cd harness && python tools/parallel_runner.py run --name pair-1 --ids PAIR-1a-sh
   `lib/parallel.py` (`complete_pairs`, `_pair_decision`, `pair_guard`) and
   `lib/hlib.py` "Paired lanes"; tests: `lib/test_pairs.py`.
 
+**A folder each, and a sync client between them.** Two players at home do not look into one
+folder: each has its own, and OneDrive or Syncthing carries files from one to the other. A pair
+flies that way with
+
+```
+[fixture.race]
+sharedFolder = "pair-synced"                 # the same in both halves
+start = "fixtures/race/campaign-start"       # optional: what both folders hold at first
+```
+
+- Each half stages its OWN folder `<umbrella>/automation/rs/<run>/<group>/<role>/`, empty or a copy
+  of `start`; `${raceShared}`, the `raceFolder` step and the `results/<runId>_race/` snapshot of a
+  half all use that one. The runner does what it does for `"pair"`.
+- Each half has one sync client (`lib/foldersync.py`), which reads the partner's folder and writes
+  into the half's own. It never touches a file that the half's own game wrote. A half says what the
+  client does with the harness step `folderSync`:
+
+```
+{ harness = "folderSync", args = { op = "pull", how = "names" } }   # one pass, then it stands still
+{ harness = "folderSync", args = { op = "start" } }                 # from here on by itself, also in a mission
+{ harness = "folderSync", args = { op = "wait", timeout = 90 } }    # until nothing is still to come
+```
+
+- `pull` leaves the folder in one of three states a real program passes through: `how = "names"`
+  brings the standings and not the files they name, `"half"` those files with half their bytes under
+  their own names, `"whole"` everything. A pull that writes nothing fails the step (a state no file
+  is in proves nothing), so put a barrier before it that the partner reaches after he has shared.
+- `start` runs it in the background to the end of the drive, one look each half second: a standing
+  arrives after 0.5 to 1.5 s, another file after 2 to 9 s, and two in five stand half written for 4 s
+  first. The order comes from a seed of the group and the role, so it is the same at each flight
+  as far as the games write at the same moments.
+- `wait` needs a `start` before it, and a barrier that says the partner is done writing.
+- A refused step is `INVALID(harness-step)`; the harness log says `sync client stopped: files= halves=
+  deleted= fault=` at the end of the drive. Tests: `lib/test_foldersync.py`, `lib/test_pairs.py`.
+- It is not OneDrive. What only a real program does (online-only files, conflict copies, a file held
+  open for minutes) stays with step S8 of the multiplayer plan and with RACE-2's fixture.
+
+**What a red pair is read against.** The patterns of RACE-30 to RACE-32 are matched against sample
+lines by `lib/test_race_pair_lanes.py`: change a pattern and its sample together.
+
 ### Campaign chains (`tools/campaign_runner.py`)
 
 Flies a declared LADDER of committed lanes in order, each lane staging the
@@ -3880,7 +3920,7 @@ may name:
 
 ```toml
 [fixture.race]
-sharedFolder = "empty"                  # or "fixtures/race/<name>", "handover" or "pair"
+sharedFolder = "empty"                  # or "fixtures/race/<name>", "handover", "pair" or "pair-synced"
 ```
 
 `"pair"` is for a paired lane only (see "Paired lanes" under "Parallel runs"):
@@ -4061,6 +4101,8 @@ itself and never writes to the command channel (multiplayer T-06):
   `raceoverlay.with_other_timestamp`.
   `op = "craft"` copies the run save's own craft into a save that `RaceSetup` made, which
   comes with none, before a `GoToEditor craft=` there (RACE-29).
+- The fourth kind is `folderSync`, the sync client of a pair whose halves have a folder each
+  (`sharedFolder = "pair-synced"`): "A folder each, and a sync client between them" under "Paired lanes".
 
 ### Operator-local fixture saves (`fixtures/local-saves/`)
 
