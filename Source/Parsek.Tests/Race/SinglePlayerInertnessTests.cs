@@ -166,6 +166,13 @@ namespace Parsek.Tests.Race
                     Invoke = v => { if (!RaceGate.HasRaceMark) RunPatch(typeof(RaceLaunchSiteListPatch), "Postfix"); },
                 }
             },
+            { "RaceCheatButtonPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatButtonPatch.Prefix(null))) } },
+            { "RaceCheatSwitchPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatSwitchPatch.Prefix(null, true))) } },
+            { "RaceCheatAgencyPatch.Prefix", new Entry { Invoke = v => KeepsAPlayersCheats(v) } },
+            { "RaceCheatThrowerPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatThrowerPatch.Prefix(null, true))) } },
+            { "RaceCheatHeatPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatHeatPatch.Prefix(null, false))) } },
+            { "RaceCheatPhysicsPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatPhysicsPatch.Prefix(null, null))) } },
+            { "RaceCheatGravityPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatGravityPatch.Prefix(null, true))) } },
             { "RaceQuickloadGuardPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.Equal(true, RunPatch(typeof(RaceQuickloadGuardPatch), "Prefix", new ConfigNode()))) } },
             { "RaceSpaceCenterLoadGuardPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.Equal(true, RunPatch(typeof(RaceSpaceCenterLoadGuardPatch), "Prefix", new ConfigNode()))) } },
             {
@@ -308,6 +315,26 @@ namespace Parsek.Tests.Race
             { "UncountedPartsWarning.HandleVesselModified", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
             { "UncountedPartsWarning.HandlePartAttached", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
         };
+
+        // Every switch a player turned on in his own game stays on, through a scene and with the debug menu open.
+        private static void KeepsAPlayersCheats(Visit visit)
+        {
+            WithoutAMark(visit, () =>
+            {
+                List<System.Reflection.FieldInfo> switches = CheatOptionsWatch.Switches.Select(name => typeof(CheatOptions).GetField(name)).ToList();
+                try
+                {
+                    switches.ForEach(f => f.SetValue(null, true));
+                    RaceCheatAgencyPatch.Prefix();
+                    Assert.Empty(ParsekRaceCheatHold.Sweep("test"));
+                    Assert.All(switches, f => Assert.Equal(true, f.GetValue(null)));
+                }
+                finally
+                {
+                    switches.ForEach(f => f.SetValue(null, false));
+                }
+            });
+        }
 
         // The held option goes by the mark, so a race save keeps it off while Parsek is off.
         private static void HoldsTheOptionByTheMark()

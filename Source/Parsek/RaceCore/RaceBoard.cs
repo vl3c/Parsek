@@ -35,6 +35,8 @@ namespace Parsek
         UncountedParts = 512,
         /// <summary>It is not before a mark on the whole save, <see cref="BoardEntry.SaveMark"/>. Scores nothing.</summary>
         AfterSaveMark = 1024,
+        /// <summary>Nothing shared says that it was reached in orbit, where alone the row counts. Scores nothing.</summary>
+        NotInOrbit = 2048,
     }
 
     /// <summary>One date of one player.</summary>
@@ -42,7 +44,7 @@ namespace Parsek
     {
         /// <summary>A date with any of these is shown and scores nothing.</summary>
         private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified | ClaimStatus.ToolMarked
-            | ClaimStatus.SeenFirst | ClaimStatus.UncountedParts | ClaimStatus.AfterSaveMark;
+            | ClaimStatus.SeenFirst | ClaimStatus.UncountedParts | ClaimStatus.AfterSaveMark | ClaimStatus.NotInOrbit;
 
         internal readonly StandingMilestone Reached;
         internal ClaimStatus Marks;
@@ -196,7 +198,11 @@ namespace Parsek
                 if (reached != null && fromDebugMenu.Count > 0)
                     DebugDrops[player] += reached[row].RemoveAll(claim => fromDebugMenu.Contains(SecondOf(claim.MilestoneId, claim.UT)));
                 if (reached != null)
-                    cell.Entries.AddRange(reached[row].ConvertAll(claim => new BoardEntry(claim)));
+                {
+                    bool onlyInOrbit = Rows[row].LadderRow.OnlyInOrbit;
+                    cell.Entries.AddRange(reached[row].ConvertAll(claim => new BoardEntry(claim)
+                        { Marks = onlyInOrbit && !claim.InOrbit ? ClaimStatus.NotInOrbit : ClaimStatus.None }));
+                }
                 all.AddRange(cell.Entries);
             }
             return all;
@@ -208,7 +214,7 @@ namespace Parsek
         {
             if (entries.Count == 0)
                 return;
-            FlightCover cover = player.CheckedHere ? new FlightCover(player.Applied.Recordings) : null;
+            FlightCover cover = player.CheckedHere ? new FlightCover(player.Applied.Recordings, player.Applied.Leftovers) : null;
             // Of a newer Parsek's too: a use it wrote down counts as it is stated, like its dates.
             var tools = new FlightTools(player.Applied.Recordings);
             Dictionary<string, FlightParts> parts = PartsOfFlights(player.Applied.Recordings);

@@ -110,6 +110,16 @@ namespace Parsek.Tests.Race
             return this;
         }
 
+        /// <summary>The player's date added last is a docking in orbit.</summary>
+        internal BoardFixture InOrbit(string player)
+        {
+            List<StandingMilestone> dates = Of(player).Milestones;
+            StandingMilestone date = dates[dates.Count - 1];
+            date.InOrbit = true;
+            dates[dates.Count - 1] = date;
+            return this;
+        }
+
         internal BoardFixture Claims(string player, string milestone, double ut, string recording)
         {
             Of(player).Milestones.Add(new StandingMilestone { MilestoneId = milestone, UT = ut, RecordingId = recording, Since = 1 });

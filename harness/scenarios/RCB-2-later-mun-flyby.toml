@@ -3,8 +3,8 @@
 # What the flight and its patterns mean is written in the CS spec.
 #
 # LIVE-PROVEN 2026-12-24. Bob starts from the folder RCA-2-mun-flyby left and launches at UT 131000.
-# Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana.
-# Holds after the flight: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana.
+# Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob, Kerbin/ReturnFromOrbit Bob, Mun/Flyby Ana.
+# Holds after the flight: ReachedSpace Bob, Kerbin/Orbit Bob, Kerbin/ReturnFromOrbit Bob, Mun/Flyby Ana.
 # Flies only through tools/campaign_runner.py --ladder race-mun, which has that folder.
 
 schema = 1
@@ -166,15 +166,17 @@ required = [
   "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_22222222222222222222222222222222 slot=2 ",
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 ",
   "racecommand sync: lastSync=\\S+ [^\\n]*=p_11111111111111111111111111111111,[1-9]\\d*,[1-9]\\d*,([1-9]\\d*)/\\1\\s[\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
-  "listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=2 held=3\\s[\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
+  "listhandles kind=board count=4 truncated=false ladder=standard-1 testGame=true players=2 held=4\\s[\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
   "listhandles board row index=\\d+ id=ReachedSpace holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
   "listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
+  "listhandles board row index=\\d+ id=Kerbin/ReturnFromOrbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
   "listhandles board row index=\\d+ id=Mun/Flyby holders=p_11111111111111111111111111111111 names='Ana' [\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
   "\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_11111111111111111111111111111111 ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=rcb2-synced ut=",
   "MISSIONMARK label=rcb2-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?MISSIONMARK label=rcb2-shared ut=",
-  "MISSIONMARK label=rcb2-synced ut=[\\s\\S]*?listhandles kind=board count=3 truncated=false ladder=standard-1 testGame=true players=2 held=3\\s[\\s\\S]*?MISSIONMARK label=rcb2-shared ut=",
+  "MISSIONMARK label=rcb2-synced ut=[\\s\\S]*?listhandles kind=board count=4 truncated=false ladder=standard-1 testGame=true players=2 held=4\\s[\\s\\S]*?MISSIONMARK label=rcb2-shared ut=",
   "MISSIONMARK label=rcb2-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb2-shared ut=",
   "MISSIONMARK label=rcb2-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb2-shared ut=",
+  "MISSIONMARK label=rcb2-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/ReturnFromOrbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb2-shared ut=",
   "MISSIONMARK label=rcb2-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_11111111111111111111111111111111 names='Ana' [\\s\\S]*?MISSIONMARK label=rcb2-shared ut=",
   "kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true manifestKind=facility-upgrade observedAfter=level=1",
   "Game state: FacilityUpgraded 'SpaceCenter/TrackingStation' 0\\.00 .{1,3} 0\\.50 \\(event-driven\\) cost=150000 costSource=observed-debit",

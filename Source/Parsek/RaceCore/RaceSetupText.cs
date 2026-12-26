@@ -29,6 +29,11 @@ namespace Parsek
         internal const string OthersUnscored = "Others can play too, but do not score";
         internal const string OthersRefused = "Only players with exactly these mods can play";
         internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts, physics or planets.";
+        /// <summary>The creator's switch for practice by teleport, what it means, and what a joiner reads of it (owner, 2026-12-26).</summary>
+        internal const string TeleportSwitch = "Allow teleport test mode";
+        internal const string TeleportMeans = "To practise with KSP's Set Orbit and Set Position, in a copy that does not count. KSP's other cheats are always off.";
+        internal const string TeleportAllowed = "Teleport test mode is allowed.";
+        internal const string TeleportOff = "Teleport test mode is off.";
         private const string OtherKsp = "This KSP is not the one this game was made for:";
         private const string NotCompared = "Parsek could not compare this KSP with the one this game was made for:";
         internal const string NoEnd = "The game never ends.";

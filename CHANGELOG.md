@@ -18,12 +18,16 @@ Not released yet.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
   controls in the difficulty window are grey. (MP-PROGRESSION-HELD)
+- **KSP's cheats are off in a multiplayer game.** Whoever creates it chooses whether teleport test
+  mode is allowed. (MP-CHEATS-OFF)
 - **A multiplayer game says when your KSP keeps you from scoring,** and names what differs, before
   you create, join or load it. (MP-RACE-CONTENT-CHECK)
 - **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
 - **In a multiplayer game, the new Space Race window shows who holds each first,** when every
-  player got there, and the points. (MP-SPACE-RACE-WINDOW)
+  player got there, and the points, one per 1,000 funds stock pays. (MP-SPACE-RACE-WINDOW)
+- **In a multiplayer game a first fly-by counts for the ship that made it,** also while you are at
+  the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
 - **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
   one from them, also after you were away. (MP-RACE-MESSAGES)
 - **When a multiplayer game's end date has passed, the Space Race window and a message name the

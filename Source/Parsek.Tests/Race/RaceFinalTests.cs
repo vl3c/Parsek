@@ -84,7 +84,7 @@ namespace Parsek.Tests.Race
             Share(Ana, 7, -24, On(Landing, 31, 7));
             Share(Bogdan, 8, -48);
             Share(Bogdan, 10, 24, On(Landing, 20, 10));
-            Assert.Equal(Landing + ": ana @" + Day(31) + " 3.00", Held(Final().Board));
+            Assert.Equal(Landing + ": ana @" + Day(31) + " 31.00", Held(Final().Board));
             Assert.Equal(Ana, Winners());
             Assert.Equal(ClaimStatus.AfterTheEnd, Cell(Present(), Landing, Bogdan).Entries.Single().Marks);
             Assert.Equal(1, Present().CountOf(ClaimStatus.AfterTheEnd));

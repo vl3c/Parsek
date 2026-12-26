@@ -17,7 +17,7 @@ namespace Parsek.Tests.Race
         private const string Retake = "RACE-25-retake-by-rewind", NoRetakes = "RACE-26-no-retakes-rewind", ReFly = "RACE-27-refly-seen-by-rival";
         private const string Ana = "p_11111111111111111111111111111111", Bob = "p_22222222222222222222222222222222";
         private const string CoraSave = "cs-career-mun4-cora", Rp = "rp_0123456789abcdef0123456789abcdef";
-        private const double SpaceUT = 22141.06, OrbitUT = 22219.65, MoneyUT = 44400.25;
+        private const double SpaceUT = 22141.06, OrbitUT = 22219.65, BackUT = 23113.7, MoneyUT = 44400.25;
 
         private static readonly Dictionary<string, string> played = new Dictionary<string, string>();
 
@@ -68,11 +68,12 @@ namespace Parsek.Tests.Race
             Typed("TestCommands", TestCommandMissionMark.FormatMarkMessage(mark + "rewound", 21946.2));
 
             Scene(true);
-            foreach (string id in new[] { "ReachedSpace", "Kerbin/Orbit" })
+            foreach (string id in new[] { "ReachedSpace", "Kerbin/Orbit", "Kerbin/ReturnFromOrbit" })
                 Typed("GameStateRecorder", "Game state: MilestoneAchieved '" + id + "' (awaiting reward enrichment)");
-            CommitHop(21970, seconds: 300);
+            CommitHop(21970, seconds: 1200);
             Reaches("ReachedSpace", SpaceUT);
             Reaches("Kerbin/Orbit", OrbitUT);
+            Reaches("Kerbin/ReturnFromOrbit", BackUT);
             Scene(false);
             Read(mark + "shared", money ? 24000 : -1);
             if (money)
@@ -125,8 +126,8 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData(Retake, 14)]
-        [InlineData(NoRetakes, 8)]
+        [InlineData(Retake, 15)]
+        [InlineData(NoRetakes, 9)]
         [InlineData(ReFly, 9)]
         public void EveryPattern_ReadsWhatTheGameWrites(string lane, int required)
         {
@@ -147,7 +148,7 @@ namespace Parsek.Tests.Race
         [InlineData(NoRetakes, "his date goes without a word", "p_2{32}@22219\\.65:seen-first:p_1{32}@43760", "")]
         [InlineData(NoRetakes, "the mark names another flight", "seen-first:(p_1{32})@43760", "seen-first:$1@43761")]
         [InlineData(NoRetakes, "one date is passed over", "seenFirst=2", "seenFirst=1")]
-        [InlineData(NoRetakes, "he has a point", "(seenFirst=2[\\s\\S]*name='Bob' .*)held=0", "$1held=1")]
+        [InlineData(NoRetakes, "he has a point too many", "(seenFirst=2[\\s\\S]*name='Bob' .*)held=1", "$1held=2")]
         [InlineData(ReFly, "the flight waits for the merge", "(race27-before[\\s\\S]*?exported seq=\\d+ )flights=\\d+( [\\s\\S]*?racecommand sync: .*ownFlights=)35", "$1flights=34${2}34")]
         [InlineData(ReFly, "nothing says that the Re-Fly holds the share back", "reason=re-fly", "reason=recording")]
         [InlineData(ReFly, "the merged flight is not shared", "(race27-flown[\\s\\S]*?)exported seq=", "$1nothing new: seq=")]
@@ -185,6 +186,7 @@ namespace Parsek.Tests.Race
                 new[] { "TestCommands", "invokerewindtolaunch refused: x", "race25-rewound" },
                 new[] { "RaceBoard", string.Format(holder, "Kerbin/Orbit"), "race25-crossed" },
                 new[] { "RaceBoard", string.Format(holder, "ReachedSpace"), "race25-crossed" },
+                new[] { "RaceBoard", string.Format(holder, "Kerbin/ReturnFromOrbit"), "race25-crossed" },
             }).ToArray());
         }
 

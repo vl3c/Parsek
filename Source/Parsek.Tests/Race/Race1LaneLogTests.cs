@@ -103,7 +103,7 @@ namespace Parsek.Tests.Race
             return install;
         }
 
-        internal Player Create()
+        internal Player Create(bool allowTeleport = true)
         {
             RaceCreatePlan plan;
             string reason;
@@ -111,7 +111,7 @@ namespace Parsek.Tests.Race
             {
                 RaceName = "Mun or Bust", DisplayName = "Ana", SharedFolderPath = SharedPath, SaveName = "fresh-career-a",
                 // The seam's answer to a parts= the lane leaves out, and what it always asks for.
-                PartSets = new string[0], TestGame = true,
+                PartSets = new string[0], TestGame = true, AllowTeleportTest = allowTeleport,
             }, Install(), out plan, out reason), reason);
             var player = new Player { Plan = plan };
             Setup(player);

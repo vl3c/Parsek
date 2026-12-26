@@ -2836,6 +2836,14 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-CHEATS-OFF: KSP's cheats are off in a multiplayer game, and its creator chooses whether teleport test mode is allowed [BUILT 2026-12-26, branch `mp/r7-03-no-cheats`; multiplayer R7-03, design 7.2, 7.12; not seen in game]
+
+Owner: "we need to block these in multiplayer games, they're game breaking" and "this should be a toggle when creating the
+multiplayer game". Every scene of the save switches off what is on (`ParsekRaceCheatHold.Sweep`), and the debug menu's controls
+are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plans/multiplayer/r7-owner-review.md`, R7-03.
+- Open: a physics value changed in the debug menu before the load is not put back; the content check compares it.
+- Open: another mod that writes a cheat switch during a flight is not stopped until the next scene; the flight carries the mark.
+
 ## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
 
 A date flown with a part that does not count, or after a mark on the whole save, gets 0 points and a mark (`p`, `m`), and its
@@ -4261,8 +4269,9 @@ Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `S
 
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 
-What: `RaceCore/LadderStandard1.cs`, 89 rows and 488 whole points, each row the stock milestone ids that
-reach it. The install check refuses a race with another ladder (`ladder-unknown`).
+What: `RaceCore/LadderStandard1.cs`, each row the stock milestone ids that reach it: 93 rows and 4560 whole points,
+one per 1,000 funds stock pays (R7-04, 2026-12-26; 89 rows and 488 points before; the counts below are of then).
+`Kerbin/Docking` counts in orbit only. The install check refuses a race with another ladder (`ladder-unknown`).
 
 Every row can be judged from the ledger. Read in the decompiled stock code and in
 `GameStateRecorder.OnProgressComplete`, and every step has been booked in a flown lane or fixture

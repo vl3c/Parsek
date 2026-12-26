@@ -79,6 +79,18 @@ Damage. Read as every stock cheat switch and every debug button that hands out p
   `SinglePlayerInertnessTests`.
 - **Registers:** `GrepAuditTests.RaceGateReaders`, `SinglePlayerInertnessTests.Entries`.
 - **Size:** M. **Depends on:** nothing open. **PC:** in-game, lanes (the Create and Join pages).
+- **As built (2026-12-26):** `Controllers/ParsekRaceCheatHold.cs` (when the cheats are off, the sweep of every scene, the two
+  messages) and `Patches/RaceCheatBlockPatches.cs` (every control of the debug menu by page and handler, read in stock's
+  decompiled code). `HasRaceMark`, because a save whose Parsek is off after a failed load is played on and shared later.
+  `CheatOptions` has four free fields: `AllowPartClipping`, `NonStrictAttachmentOrientation`, `BiomesVisible`,
+  `PauseOnVesselUnpack`. Beyond the text above, also refused: the contract tools, create a kerbal, the kerbal material page,
+  the comet tools, the object thrower, the heat switch and the Physics pages, all in design 7.12's list. The Difficulty page
+  stays free, but for its agency mindset switch, a `CheatOptions` field. Two kinds of game keep the cheats: a test game, by
+  the manifest, and the teleport practice, which is a copy. The seam's own calls do not go through the debug menu, so
+  they need no exception. The key is `allowTeleportTest` in `race.cfg` and in the race mark, written only as False; the seam's
+  create step takes `teleport=on|off`. The creator's choice holds in a test game too. What was switched off stays off after the
+  player leaves the game. Tests: `RaceCheatBlockTests`, `RaceFacts` cell `CheatsStayOffInARaceOnly`, lanes RACE-10, RACE-19,
+  RACE-20 (none flown yet).
 
 ### R7-04 The points follow stock's own payments
 
@@ -96,6 +108,14 @@ Owner: "lets stay close to stock proportions"; then "Exactly stock's proportions
 - **Proof:** a test works the numbers out again from the formula and the bodies' values and compares; R4-13's in-game cell
   compares the four new ids with stock; `harness/lib/raceboard.py` (the board oracle) takes the same table; the pinned totals in the lanes.
 - **Size:** S-M. **Depends on:** nothing open. **PC:** in-game, lanes with pinned points (RCA, RCB, RACE-14).
+- **As built** (2026-12-26, branch `mp/r7-04-stock-points`): every number of the design's table is what the decompiled
+  formula gives; 93 rows, 4560 points. The new ids are `Kerbin/ReturnFromOrbit`, `Kerbin/Spacewalk`, `Kerbin/Rendezvous` and
+  `Kerbin/Docking`. A standing said nothing about where a docking was, so it has one new key, `inOrbit`
+  on the milestone. The proof is the recorded start situation of the docked ship's own piece, `Orbiting`; an
+  escape path does not count. The rival's game takes the key as written, like every date. A docking elsewhere is
+  marked `o` until R7-09 puts words there. `LadderMembersExistInStock` compares every row's points with what the running
+  game pays, and skips where a mod changed the payments. `Kerbin/ReturnFromOrbit` came into the boards of the lanes
+  that fly to orbit and back, and RACE-14 has one winner now, not two.
 
 ### R7-05 A fly-by reached outside a flight counts
 
@@ -112,6 +132,24 @@ Owner: "Count the fly-by and warn" on the card. The warning about cheats is R7-0
 - **Proof:** unit tests over the real career fixture (`Kerbin/Escape` and `Sun/Flyby` have no flight there), one with a second ship being
   flown; a lane: coast to the Mun, warp from the Tracking Station, sync, read the board.
 - **Size:** M. **Depends on:** nothing open. **PC:** flight (one new lane).
+- **As built (2026-12-26):** the rule is in design 7.8. The ledger row is not touched: `FlybyCapture`, called by the patch that
+  sees stock name the ship (`MilestoneKindCapturePatch`), keeps the ship and the second of the crossing in
+  `RACE_FACTS` (`FLYBY`), in a multiplayer save only. `RaceExportSource.Flybys.cs` books the date when it shares, and a row
+  gets a `COAST` child (additive, no new `raceFormat`; an older build reads the row as unverified). `FlightCover` accepts
+  it with the ship's `LEFTOVERS` row and `CoastToBody.LeadsTo`, two orbits asked at two dates (`Trajectory/SphereEntry.cs`).
+  - The second is right: on the real flights of `cs-career-mun1` and `cs-career-mun4` the orbit before the
+    border gives stock's own second (`FlybyOutsideFlightTests`).
+  - `Kerbin/Escape` is no fly-by and `Sun/Flyby` no row of the ladder, so the rows of that fixture stay as they
+    were. No committed career has a ladder fly-by without a flight; the case is built by hand in the tests.
+  - A save from before this build has no such facts, and its fly-bys stay as they were.
+  - Not covered: a second body met on one coast (Kerbin to the Sun to Duna with no flight in between).
+  - Lane `RACE-33-flyby-outside-flight` with the mission `b5_mun_coast`, not flown yet. The board oracle dates a fly-by by
+    the crossing too, and one with nobody flying by the date the game shares, so that a near tie is judged by the same
+    two dates; the oracle does not check that date.
+  - After the review (2026-12-26): a Re-Fly does not show the date of the flight it replaced by being flown then
+    (`OwnerOf`; the replaced flight stays in the store, so a noted id that is gone was joined by the optimizer into the
+    piece before it, which no Re-Fly made). A piece with no recording is known by stock's launch number (`FLYBY`, `mission`).
+    A coasting ship's fly-by has one row while its mission is flown on (`MilestoneTable.Build`).
 
 ### R7-06 The Space Race window: Ranking and Timeline tabs
 

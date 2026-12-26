@@ -64,6 +64,13 @@ namespace Parsek
         internal const string KeyUT = "ut";
         internal const string KeyRecordingId = "recordingId";
         internal const string KeySince = "since";
+        /// <summary>Written for a docking in orbit alone.</summary>
+        internal const string KeyInOrbit = "inOrbit";
+        internal const string NodeCoast = "COAST";
+        internal const string NodeReached = "REACHED";
+        internal const string KeyGravParameter = "gravParameter";
+        internal const string KeySphereRadius = "sphereRadius";
+        private const string KeySma = "sma", KeyEcc = "ecc", KeyInc = "inc", KeyLan = "lan", KeyArgPe = "argPe", KeyMna = "mna", KeyEpoch = "epoch";
 
         /// <summary>The file does not prove itself: it is half there, or somebody changed it.</summary>
         internal const string ReasonArriving = "still-arriving";
@@ -245,11 +252,40 @@ namespace Parsek
 
         internal static bool TryReadMilestone(ConfigNode row, out StandingMilestone milestone, out string reason)
         {
-            milestone = new StandingMilestone { RecordingId = "" };
+            milestone = new StandingMilestone { RecordingId = "", InOrbit = row.GetValue(KeyInOrbit) == bool.TrueString };
             return RaceLinkCodec.TryReadString(row, KeyId, out milestone.MilestoneId, out reason)
                 && TryReadNumber(row, KeyUT, out milestone.UT, out reason)
                 && RaceLinkCodec.TryReadInt(row, KeySince, out milestone.Since, out reason)
-                && (Optional(row, KeyRecordingId) == null || TryReadId(row, KeyRecordingId, out milestone.RecordingId, out reason));
+                && (Optional(row, KeyRecordingId) == null || TryReadId(row, KeyRecordingId, out milestone.RecordingId, out reason))
+                && (row.GetNode(NodeCoast) == null || TryReadCoast(row.GetNode(NodeCoast), out milestone.Coast, out reason));
+        }
+
+        private static bool TryReadCoast(ConfigNode row, out CoastToBody coast, out string reason)
+        {
+            coast = null;
+            double gravParameter, sphereRadius;
+            OrbitSegment ship, body;
+            ConfigNode reached = row.GetNode(NodeReached);
+            if (reached == null)
+                return Refuse(RaceLinkCodec.MissingPrefix + NodeReached, out reason);
+            if (!TryReadNumber(row, KeyGravParameter, out gravParameter, out reason) || !TryReadOrbit(row, out ship, out reason)
+                || !TryReadNumber(reached, KeySphereRadius, out sphereRadius, out reason) || !TryReadOrbit(reached, out body, out reason))
+                return false;
+            coast = new CoastToBody(ship, body, gravParameter, sphereRadius);
+            return true;
+        }
+
+        private static bool TryReadOrbit(ConfigNode row, out OrbitSegment orbit, out string reason)
+        {
+            orbit = new OrbitSegment();
+            return RaceLinkCodec.TryReadString(row, KeyBody, out orbit.bodyName, out reason)
+                && TryReadNumber(row, KeySma, out orbit.semiMajorAxis, out reason)
+                && TryReadNumber(row, KeyEcc, out orbit.eccentricity, out reason)
+                && TryReadNumber(row, KeyInc, out orbit.inclination, out reason)
+                && TryReadNumber(row, KeyLan, out orbit.longitudeOfAscendingNode, out reason)
+                && TryReadNumber(row, KeyArgPe, out orbit.argumentOfPeriapsis, out reason)
+                && TryReadNumber(row, KeyMna, out orbit.meanAnomalyAtEpoch, out reason)
+                && TryReadNumber(row, KeyEpoch, out orbit.epoch, out reason);
         }
 
         private static bool TryReadNames(ConfigNode node, string rowName, Dictionary<string, string> names, out string reason)

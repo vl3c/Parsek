@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
+using Parsek.TestCommands;
 using Xunit;
 using static Parsek.Tests.Race.BoardFixture;
 
@@ -14,26 +15,26 @@ namespace Parsek.Tests.Race
         // --- who holds a first ---
 
         [Theory]
-        [InlineData(43300, 63000, "Kerbin/Orbit: Ana @43300 1.00")] // T1: one game day, another second
-        [InlineData(43300.2, 43300.7, "Kerbin/Orbit: Ana+Bogdan @43300.2 0.50")] // T1b
-        [InlineData(43300.7, 43300.2, "Kerbin/Orbit: Ana+Bogdan @43300.2 0.50")]
-        [InlineData(43300.9, 43301.0, "Kerbin/Orbit: Ana @43300.9 1.00")] // T1d
-        [InlineData(80000, 50000, "Kerbin/Orbit: Bogdan @50000 1.00")] // T1c, the other way round
+        [InlineData(43300, 63000, "Kerbin/Orbit: Ana @43300 24.00")] // T1: one game day, another second
+        [InlineData(43300.2, 43300.7, "Kerbin/Orbit: Ana+Bogdan @43300.2 12.00")] // T1b
+        [InlineData(43300.7, 43300.2, "Kerbin/Orbit: Ana+Bogdan @43300.2 12.00")]
+        [InlineData(43300.9, 43301.0, "Kerbin/Orbit: Ana @43300.9 24.00")] // T1d
+        [InlineData(80000, 50000, "Kerbin/Orbit: Bogdan @50000 24.00")] // T1c, the other way round
         public void TheEarlierSecondHoldsIt(double ana, double bogdan, string held)
         {
             Assert.Equal(held, Held(new BoardFixture().Reached(Ana, "Kerbin/Orbit", ana).Reached(Bogdan, "Kerbin/Orbit", bogdan).Board()));
         }
 
-        /// <summary>T6: a third of a point each, and three of them are exactly one.</summary>
+        /// <summary>T6: a third of the row each, and three of them are exactly the whole.</summary>
         [Fact]
         public void ThreeInOneSecond_ShareExactly()
         {
             RaceBoard board = new BoardFixture().Reached(Ana, "ReachedSpace", 500).Reached(Bogdan, "ReachedSpace", 500.1)
                 .Reached(Carol, "ReachedSpace", 500.9).Reached(Dan, "ReachedSpace", 501).Board();
-            Assert.Equal("ReachedSpace: Ana+Bogdan+Carol @500 0.33", Held(board));
-            Assert.Equal(new[] { "0.33", "0.33", "0.33", "0.00" }, board.Scores.Select(s => s.ToDisplay()));
+            Assert.Equal("ReachedSpace: Ana+Bogdan+Carol @500 5.33", Held(board));
+            Assert.Equal(new[] { "5.33", "5.33", "5.33", "0.00" }, board.Scores.Select(s => s.ToDisplay()));
             Assert.Equal(0, board.Scores[0].CompareTo(board.Scores[2]));
-            Assert.Equal(0, RacePoints.FromWhole(1).CompareTo(board.Scores[0] + board.Scores[1] + board.Scores[2]));
+            Assert.Equal(0, RacePoints.FromWhole(16).CompareTo(board.Scores[0] + board.Scores[1] + board.Scores[2]));
             Assert.Equal(new[] { 1, 1, 1, 0 }, board.HeldCounts);
         }
 
@@ -44,8 +45,8 @@ namespace Parsek.Tests.Race
                 .Reached(Ana, "Mun/Orbit", Day(20)).Reached(Bogdan, "Mun/Orbit", Day(21))
                 .Reached(Ana, "Mun/Landing", Day(31)).Reached(Bogdan, "Mun/Splashdown", Day(30))
                 .Reached(Ana, "Minmus/Flyby", Day(9)).Board();
-            Assert.Equal("Mun/Orbit: Ana @414000 2.00; Mun/Landing: Bogdan @630000 3.00; Minmus/Flyby: Ana @176400 1.00", Held(board));
-            Assert.Equal(new[] { "3.00", "3.00" }, board.Scores.Select(s => s.ToDisplay()));
+            Assert.Equal("Mun/Orbit: Ana @414000 25.00; Mun/Landing: Bogdan @630000 31.00; Minmus/Flyby: Ana @176400 29.00", Held(board));
+            Assert.Equal(new[] { "54.00", "31.00" }, board.Scores.Select(s => s.ToDisplay()));
             Assert.Equal(new[] { 2, 1 }, board.HeldCounts);
         }
 
@@ -55,7 +56,7 @@ namespace Parsek.Tests.Race
         {
             RaceBoard board = new BoardFixture().Reached(Ana, "Mun/Landing", Day(55)).Reached(Ana, "Mun/Splashdown", Day(31))
                 .Reached(Carol, "Mun/Landing", Day(40)).Board();
-            Assert.Equal("Mun/Landing: Ana @" + Text(Day(31)) + " 3.00", Held(board));
+            Assert.Equal("Mun/Landing: Ana @" + Text(Day(31)) + " 31.00", Held(board));
             BoardCell cell = Cell(board, "Mun/Landing", Ana);
             Assert.Equal(new[] { Day(31), Day(55) }, cell.Entries.Select(e => e.Reached.UT));
             Assert.Same(cell.Entries[0], cell.Counting);
@@ -64,8 +65,8 @@ namespace Parsek.Tests.Race
         [Fact]
         public void AMilestoneOutsideTheLadder_IsNoRow_AndOneNobodyReachedHasNoHolder()
         {
-            RaceBoard board = new BoardFixture().Reached(Ana, "Kerbin/Rendezvous", 900).Reached(Bogdan, "Jool/Landing", 900).Board();
-            Assert.Equal(89, board.Rows.Length);
+            RaceBoard board = new BoardFixture().Reached(Ana, "Mun/Rendezvous", 900).Reached(Bogdan, "Jool/Landing", 900).Board();
+            Assert.Equal(93, board.Rows.Length);
             Assert.Equal("", Held(board));
             Assert.All(board.Rows, r => Assert.All(r.Cells, c => Assert.Empty(c.Entries)));
             Assert.Equal("0.00", board.Rows[0].Share.ToDisplay());
@@ -95,7 +96,7 @@ namespace Parsek.Tests.Race
             BoardEntry entry = Cell(board, "Minmus/Flyby", Carol).Entries.Single();
             Assert.Equal(why, entry.Unproved);
             Assert.Equal(why == null ? ClaimStatus.None : ClaimStatus.Unverified, entry.Marks);
-            Assert.Equal("Minmus/Flyby: " + (why == null ? "Carol @500" : "Ana @700") + " 1.00", Held(board));
+            Assert.Equal("Minmus/Flyby: " + (why == null ? "Carol @500" : "Ana @700") + " 29.00", Held(board));
         }
 
         /// <summary>T4b, and a long flight that began before a short one: the order of the starts is not the order of the ends.</summary>
@@ -112,7 +113,7 @@ namespace Parsek.Tests.Race
             var cover = new FlightCover(new[]
             {
                 Flight("late", 500, 600), Flight("short", 150, 160), Flight("long", 100, 400),
-            });
+            }, new StandingLeftover[0]);
             Assert.Equal(shown ? null : FlightCover.NotCovered,
                 cover.WhyNotProved(new StandingMilestone { UT = ut, RecordingId = "short" }));
         }
@@ -126,7 +127,7 @@ namespace Parsek.Tests.Race
         {
             RaceBoard board = new BoardFixture().Flew(Bogdan, "b", "t", double.MinValue, double.MaxValue)
                 .Claims(Bogdan, "Mun/Flyby", ut, "b").Reached(Ana, "Mun/Flyby", 700).Board();
-            Assert.Equal("Mun/Flyby: Ana @700 1.00", Held(board));
+            Assert.Equal("Mun/Flyby: Ana @700 26.00", Held(board));
             Assert.Equal(ClaimStatus.BadDate, Cell(board, "Mun/Flyby", Bogdan).Entries.Single().Marks & ClaimStatus.BadDate);
         }
 
@@ -150,11 +151,31 @@ namespace Parsek.Tests.Race
                 .Reached(Ana, "Mun/Flyby", 200).Reached(Ana, "Eeloo/Flyby", 300).Claims(Bogdan, "Eeloo/Orbit", 400, "x");
             race.Of(Bogdan).FormatClass = RaceFormatClass.Newer;
             RaceBoard board = race.Board();
-            Assert.Equal("ReachedSpace: Ana @100 1.00; Mun/Flyby: Ana @200 1.00; Eeloo/Flyby: Ana @300 4.00; Eeloo/Orbit: Bogdan @400 8.00", Held(board));
+            Assert.Equal("ReachedSpace: Ana @100 16.00; Mun/Flyby: Ana @200 26.00; Eeloo/Flyby: Ana @300 74.00; Eeloo/Orbit: Bogdan @400 71.00", Held(board));
             Assert.Equal(new[] { ClaimStatus.None, ClaimStatus.None, ClaimStatus.CannotWatchHere, ClaimStatus.CannotWatchHere | ClaimStatus.NotCheckedHere },
                 board.Rows.SelectMany(r => r.Cells).SelectMany(c => c.Entries).Select(e => e.Marks));
             race.Bodies = null;
             Assert.Equal(ClaimStatus.None, Cell(race.Board(), "Eeloo/Flyby", Ana).Counting.Marks);
+        }
+
+        /// <summary>R7-04: stock's node takes a docking on the ground too, and here nothing says it was in orbit.</summary>
+        [Fact]
+        public void ADocking_CountsInOrbitOnly()
+        {
+            BoardFixture race = new BoardFixture().Reached(Bogdan, "Kerbin/Docking", 500).Reached(Ana, "Kerbin/Docking", 700).InOrbit(Ana);
+            RaceBoard board = race.Board();
+            Assert.Equal("Kerbin/Docking: Ana @700 5.00", Held(board));
+            Assert.Equal(ClaimStatus.NotInOrbit, Cell(board, "Kerbin/Docking", Bogdan).Entries.Single().Marks);
+            Assert.Null(Cell(board, "Kerbin/Docking", Bogdan).Counting);
+            Assert.Equal(ClaimStatus.None, Cell(board, "Kerbin/Docking", Ana).Entries.Single().Marks);
+            Assert.EndsWith(" marks='bogdan@500:not-in-orbit'", TestCommandBoardReadback.LogLines(
+                TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).Last());
+        }
+
+        [Fact]
+        public void NoOtherRowAsksForAnOrbit()
+        {
+            Assert.Equal("Kerbin/Docking", string.Join(" ", LadderStandard1.Rows.Where(r => r.OnlyInOrbit).Select(r => r.Id)));
         }
 
         // --- one board for everybody ---

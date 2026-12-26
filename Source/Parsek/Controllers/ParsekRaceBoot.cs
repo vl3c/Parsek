@@ -31,6 +31,9 @@ namespace Parsek
     /// <para>And the two holds on the difficulty window: the launch rules' (<see cref="ParsekRaceLaunchHold"/>,
     /// plan R2-08) and the progression settings' (<see cref="ParsekRaceDifficultyHold"/>, plan R1-21).</para>
     ///
+    /// <para>And it switches KSP's cheats off in each scene of the save (<see cref="ParsekRaceCheatHold"/>, plan
+    /// R7-03).</para>
+    ///
     /// <para>It starts the exchange of each scene's session and gives it a part of each frame
     /// (<see cref="RaceSyncDriver"/>; <see cref="ParsekRaceScenario"/> ends it with the scene),
     /// and keeps what the exchange remembers of the save across its scenes.</para>
@@ -221,6 +224,8 @@ namespace Parsek
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
                 RaceSites.CheckLoadedGame(WantedSites(), scene.ToString());
                 session = ReconcileSession(false);
+                // The session tells a test game, which keeps its cheats.
+                ParsekRaceCheatHold.Sweep(scene.ToString());
             }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
@@ -253,7 +258,7 @@ namespace Parsek
                 syncMemory = new SyncMemory();
                 RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree,
-                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets);
+                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets) { ReachedBody = ReachedBodyOf };
                 payloadNodes = content != null ? new PayloadPathNodes(content, session.Link.PartSets) : null;
                 syncKey = key;
             }
@@ -326,6 +331,28 @@ namespace Parsek
         internal static double GravParameterOf(string body)
         {
             return CoastBridgePlayback.LiveBodies(body)?.Rotation.GravParameter ?? 0.0;
+        }
+
+        /// <summary>A body of the loaded game and the way it goes; null for a name it does not have, and for the Sun.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static ReachedBody? ReachedBodyOf(string name)
+        {
+            CelestialBody body = FlightGlobals.fetch != null ? FlightGlobals.Bodies.Find(b => b.name == name) : null;
+            Orbit orbit = body != null && body.orbitDriver != null ? body.orbitDriver.orbit : null;
+            if (orbit == null || orbit.referenceBody == null)
+                return null;
+            return new ReachedBody
+            {
+                Around = orbit.referenceBody.name,
+                GravParameterAround = orbit.referenceBody.gravParameter,
+                SphereRadius = body.sphereOfInfluence,
+                Orbit = new OrbitSegment
+                {
+                    bodyName = body.name, semiMajorAxis = orbit.semiMajorAxis, eccentricity = orbit.eccentricity, inclination = orbit.inclination,
+                    longitudeOfAscendingNode = orbit.LAN, argumentOfPeriapsis = orbit.argumentOfPeriapsis,
+                    meanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch, epoch = orbit.epoch,
+                },
+            };
         }
 
         /// <summary>
@@ -465,6 +492,8 @@ namespace Parsek
                 FactCapture.NoteSaveMark(mark.MarkKind, mark.Detail, mark.UT);
             foreach (StandingDebugCompletion completion in session.DebugCompletionsInSave)
                 FactCapture.NoteDebugCompletion(completion.MilestoneId, completion.UT);
+            foreach (FlybyFact flyby in session.FlybysInSave)
+                FactCapture.NoteFlyby(flyby);
         }
 
         /// <summary>

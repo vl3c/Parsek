@@ -12,7 +12,7 @@ namespace Parsek.Tests.Race
 
         private static string Held(RaceBoard board)
         {
-            return BoardFixture.Held(board).Replace(" 2.00", "");
+            return BoardFixture.Held(board).Replace(" 25.00", "");
         }
 
         /// <summary>T3: the marked date holds nothing and leaves the first to the next player.</summary>

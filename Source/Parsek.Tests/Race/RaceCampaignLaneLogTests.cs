@@ -44,8 +44,8 @@ namespace Parsek.Tests.Race
 
         private static readonly Turn[] Turns =
         {
-            new Turn { Lane = FirstOrbit, Player = Ana, Day = 3, Rows = { { "ReachedSpace", 170.25 }, { "Kerbin/Orbit", 210.5 } } },
-            new Turn { Lane = EarlierOrbit, Player = Bob, Day = 2, Rows = { { "ReachedSpace", 170.25 }, { "Kerbin/Orbit", 210.5 } } },
+            new Turn { Lane = FirstOrbit, Player = Ana, Day = 3, Rows = { { "ReachedSpace", 170.25 }, { "Kerbin/Orbit", 210.5 }, { "Kerbin/ReturnFromOrbit", 1150.5 } } },
+            new Turn { Lane = EarlierOrbit, Player = Bob, Day = 2, Rows = { { "ReachedSpace", 170.25 }, { "Kerbin/Orbit", 210.5 }, { "Kerbin/ReturnFromOrbit", 1150.5 } } },
             new Turn { Lane = MunFlyby, Player = Ana, Day = 5, Rows = { { "Mun/Flyby", 25000.5 } } },
             new Turn { Lane = LaterFlyby, Player = Bob, Day = 7, Rows = { { "Mun/Flyby", 25000.5 } } },
             new Turn { Lane = MunOrbit, Player = Ana, Day = 9, Rows = { { "Mun/Orbit", 25500.5 }, { "Mun/ReturnFromOrbit", 59000.5 } } },
@@ -156,16 +156,16 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData(FirstOrbit, 9)]
-        [InlineData(EarlierOrbit, 13)]
-        [InlineData(MunFlyby, 14)]
-        [InlineData(LaterFlyby, 13)]
-        [InlineData(MunOrbit, 16)]
-        [InlineData(LaterOrbit, 18)]
-        [InlineData(MunScience, 16)]
-        [InlineData(LaterScience, 16)]
-        [InlineData(MunLanding, 22)]
-        [InlineData(LastLook, 15)]
+        [InlineData(FirstOrbit, 11)]
+        [InlineData(EarlierOrbit, 16)]
+        [InlineData(MunFlyby, 17)]
+        [InlineData(LaterFlyby, 15)]
+        [InlineData(MunOrbit, 18)]
+        [InlineData(LaterOrbit, 20)]
+        [InlineData(MunScience, 18)]
+        [InlineData(LaterScience, 18)]
+        [InlineData(MunLanding, 24)]
+        [InlineData(LastLook, 16)]
         public void EveryRacePattern_ReadsWhatTheGameWrites(string lane, int required)
         {
             Assert.Empty(Reds(lane, Play(lane)));
@@ -173,7 +173,7 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData(EarlierOrbit, "Ana's flight is not on the board", "(kind=board )count=2 ([\\s\\S]*rcb1-synced)", "$1count=1 $2")]
+        [InlineData(EarlierOrbit, "Ana's flight is not on the board", "(kind=board )count=3 ([\\s\\S]*rcb1-synced)", "$1count=1 $2")]
         [InlineData(EarlierOrbit, "a file of hers is not here", ",2,1,3/3", ",2,1,2/3")]
         [InlineData(EarlierOrbit, "Bob is not told", ".*Holder changed: milestone=Kerbin/Orbit.*\n", "")]
         [InlineData(EarlierOrbit, "Bob is told twice", "(.*Holder changed: milestone=Kerbin/Orbit.*\n)", "$1$1")]
@@ -192,7 +192,7 @@ namespace Parsek.Tests.Race
         [InlineData(MunFlyby, "her flyby is on no board", "Mun/Flyby holders=" + Ana + " names='Ana'", "Mun/Flyby holders=none names=''")]
         [InlineData(LaterFlyby, "Bob is not told of her flyby", ".*Holder changed: milestone=Mun/Flyby.*\n", "")]
         [InlineData(LaterFlyby, "his later flyby takes the row", "Mun/Flyby holders=" + Ana + " names='Ana'", "Mun/Flyby holders=" + Bob + " names='Bob'")]
-        [InlineData(MunScience, "a later flight loses a row", "held=5", "held=4")]
+        [InlineData(MunScience, "a later flight loses a row", "held=6", "held=5")]
         [InlineData(MunLanding, "she is told of her landing twice", "(.*Holder changed: milestone=Mun/Landing.*\n)", "$1$1")]
         [InlineData(LastLook, "a row is missing at the end", "Mun/ReturnFromSurface holders=" + Ana, "Mun/ReturnFromSurface holders=none")]
         [InlineData(LastLook, "Bob is not told of the landing", ".*Holder changed: milestone=Mun/Landing.*\n", "")]

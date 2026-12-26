@@ -1,0 +1,208 @@
+schema = 1
+id = "RACE-33-flyby-outside-flight"
+tier = "operator"
+# =====================================================================================
+# A SHIP PASSES THE MUN WHILE THE PLAYER IS IN THE TRACKING STATION, AND THE FIRST IS HERS
+# (multiplayer R7-05; docs/dev/plans/multiplayer/r7-owner-review.md; design
+# docs/dev/design-competitive-multiplayer.md 7.8). AUTHORED 2026-12-26, NEVER FLOWN.
+#
+# WHAT IT PROVES. Stock tells of a first fly-by for every ship in the game, also with nobody at the controls, and
+# Parsek's ledger then has no flight for it. Ana flies CS-5's ship to where it coasts into the Mun's sphere of
+# influence by itself, leaves it, and warps past the encounter in the Tracking Station. Her game has to know
+# which ship it was (`Fly-by noted`), date it by the orbit its flight ended on and not by the end of the time step
+# (`how=on-its-orbit`), and give her the point; and it is the same date after the save was loaded.
+#
+# WHY IT IS FLOWN. The date is worked out from the orbit the recorder kept of a ship that was still in physics,
+# after a real burn. How well that orbit gives the second stock saw is what no test without the game can say. A
+# teleport would not do: its mark keeps every date of the flight from scoring.
+#
+# WHAT IT DOES NOT PROVE. The same with another ship being flown at the time (the ledger then names that ship's
+# flight), a dropped stage that crosses first, and the board of a second player: FlybyOutsideFlightTests, which
+# reads the board from the bytes of the shared file alone. No `[expectations.race.board]`: the save comes with
+# flights whose awards no log of this lane has.
+#
+# PRE-REGISTERED READINGS:
+#   - `how=its-orbit-does-not-lead-there`: the recorded orbit misses the date by more than 60 s and a thousandth
+#     of the way. Compare `crossed=` with the orbit of the last flight in the save (`tOrb*`); the tolerance is
+#     CoastToBody.NearSeconds. Our defect, unless something else moved the ship.
+#   - `how=no-flight-of-the-ship`: the flight was not committed at the exit, or its launch id differs.
+#   - no `Fly-by noted`: the capture is not armed in this save, or the ship was not there by 22000 (then there is no
+#     `AddEvent: MilestoneAchieved key='Mun/Flyby'` either: move the wait).
+#   - `coastLeadsToTarget` unmet: the correction left no encounter; the mission's, not Parsek's.
+#
+# TIME. CS-5's ascent, transfer burn and correction, one warp of 14000 s and one more load: 7 to 9 minutes.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RCA-2 flies the same ship and stays in the flight, so it
+# cannot show this; (2) one explicit-UT wait; (3)-(5) CS-5's params with one correction, no dwell; (6) retry once, as
+# CS-5; (7) recordings are the save's own and the flight's; (8) operator, as every race lane; (9)
+# flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "A first fly-by outside every flight (multiplayer R7-05): Ana flies to a coast that leads to the Mun, leaves the ship and warps past the encounter in the Tracking Station; the shared date is that of the ship's own orbit, the board gives her the point, and a load changes nothing."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-33", "career", "editor", "mechjeb", "mun", "cross-soi", "auto-commit", "tracking-station", "board", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-ts1"
+injectedRecordings = "none"
+craft = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/campaign-start"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 0
+
+[driver]
+kind = "autopilot"
+mission = "b5_mun_coast"
+# Budgets: 3960 in the steps below; runtime 4260 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "true" },        expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race33-ready" },                             expect = "OK" },
+
+  # ---- to the coast, which leads into the Mun's sphere of influence; there she leaves the ship ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "CS Mun Flyby" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { phase = "mission",                                                                       expect = "MISSION-OK", budget = 1800 },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race33-left" },                              expect = "OK" },
+
+  # ---- past the Mun with nobody flying (CS-5's ship crossed the border at 16674) ----
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race33-in-ts" },                             expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "22000" },                                       expect = "OK", budget = 300 },
+  { cmd = "MissionMark",      args = { label = "race33-passed" },                            expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-shared" },                            expect = "OK" },
+
+  # ---- the save keeps which ship it was ----
+  { cmd = "SaveGame",                                                                        expect = "OK", budget = 120 },
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-loaded" },                            expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+# CS-5's, with one course correction: the ship is left right after it.
+[driver.missionParams]
+targetApoapsisMeters = 80000
+targetPeriapsisMeters = 80000
+apoErrorMeters = 5000
+periErrorMeters = 5000
+ascentTimeoutSeconds = 480
+circularizeTimeoutSeconds = 300
+targetBodyName = "Mun"
+homeBodyName = "Kerbin"
+transferMinApoapsisMeters = 10000000
+courseCorrectPeriapsisMeters = 1500000
+maxCorrectionDvMps = 300
+correctionTriggerAltsMeters = [0]
+planTimeoutSeconds = 300
+planRetrySeconds = 10
+transferBurnTimeoutSeconds = 4000
+coastTimeoutSeconds = 400000
+flybyTimeoutSeconds = 300000
+coastWarpFactor = 6
+flybyWarpFactor = 5
+flybyMaxWarpFactor = 6
+nodeArrivalMarginSeconds = 15
+planWarpFactor = 2
+soiLeadSeconds = 30
+flipPhysicsWarpFactor = 1
+targetPeriapsisFloorMeters = 10000
+mjEngageConfirmFrames = 20
+autostageLimit = 2
+ascentType = 0
+returnPeriapsisMeters = 30000
+returnPeriapsisMinMeters = 20000
+returnPeriapsisMaxMeters = 40000
+returnHeadingDeg = 90
+returnTrimThrottle = 0.25
+returnTrimFineThrottle = 0.03
+returnTrimFineBandMeters = 300000
+returnTrimSettleSeconds = 10
+returnMaxAttitudeErrorDeg = 5
+returnTrimTimeoutSeconds = 900
+returnStageCount = 1
+returnStageSettleSeconds = 2
+returnWarpAboveAltMeters = 70000
+returnWarpHopSeconds = 120
+returnChuteDeployAltMeters = 12000
+returnReentryTimeoutSeconds = 3600
+returnDescentTimeoutSeconds = 900
+returnLandedSituations = ["LANDED", "SPLASHED"]
+returnFallLeadSeconds = 600
+returnFallMinAltMeters = 200000
+returnFallTimeoutSeconds = 200000
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight", "scene-ts"]
+D19 = ["ship-left-alone"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 9, max = 18 }
+
+# Both report only until the first green flight.
+[expectations.race]
+gating = false
+
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+
+[expectations.logContracts]
+required = [
+  # ---- her save plays in the game, from the folder without a flight in it ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 ",
+  "MISSIONMARK label=race33-ready ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=CS Mun Flyby pid=[0-9]+ site=LaunchPad situation=PRELAUNCH[\\s\\S]*?MISSIONMARK label=race33-left ut=",
+  # ---- she left the ship on its way: the flight is over and shared before it is there ----
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='CS Mun Flyby' recordings=[1-9][\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race33-left ut=",
+  # ---- stock tells of the passage in the Tracking Station, at the end of a long time step; the ledger names no flight ----
+  "MISSIONMARK label=race33-in-ts ut=(?:(?!MISSIONMARK )[\\s\\S])*?\\[FactCapture\\] Fly-by noted: id=Mun/Flyby ut=(\\d+)\\.\\d+ crossed=(?!\\1\\.)\\d+\\.\\d+ recordedNow=False flight=[0-9a-f]{32} pid=\\d+ vessel='CS Mun Flyby'\\s(?:(?!MISSIONMARK )[\\s\\S])*?AddEvent: MilestoneAchieved key='Mun/Flyby' tag='' ut=\\1\\.\\d (?:(?!MISSIONMARK )[\\s\\S])*?MISSIONMARK label=race33-passed ut=",
+  # ---- the share books it to the ship's last flight, with the date of its orbit, and the board gives her the point ----
+  "\\[RaceExport\\] Fly-by of a ship nobody was flying: id=Mun/Flyby reported=\\S+ date=(\\d+)\\.\\d+ flight=[0-9a-f]{32} how=on-its-orbit\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1(?:\\.\\d+)? points=26\\.00 marks='(?:p_1{32}@[0-9.]+:test-tools)?'\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
+  "MISSIONMARK label=race33-passed ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_1{32} ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
+  # ---- after a load it is the same date ----
+  "listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=(\\S+) points=26\\.00 [\\s\\S]*?MISSIONMARK label=race33-shared ut=[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1 points=26\\.00 [\\s\\S]*?MISSIONMARK label=race33-loaded ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "id=Mun/Flyby [^\\n]*:(?:unverified|tool|bad-date|seen-first)",
+  "Fly-by of a ship nobody was flying: [^\\n]*how=(?!on-its-orbit\\s)",
+  "\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby ",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+  "\\[RaceSync\\] Message posted: [^\\n]*left the game",
+]
+
+[runtime]
+budgetSeconds = 4260
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

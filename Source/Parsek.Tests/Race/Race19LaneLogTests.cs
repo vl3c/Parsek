@@ -227,6 +227,7 @@ namespace Parsek.Tests.Race
                     break;
                 case "CreateRules":
                     parts.AddRange(new[] { Part(UiSetupPartKind.Choice, "No retakes", on: game.Create.NoRetakes),
+                        Part(UiSetupPartKind.Choice, RaceSetupText.TeleportSwitch, on: game.Create.AllowTeleportTest),
                         text(RaceSetupText.DaysOf(GameCalendar.StockKerbin)), button("Back"), button("Cancel"), button("Create") });
                     break;
                 case "JoinFolder":
@@ -546,7 +547,7 @@ namespace Parsek.Tests.Race
         [InlineData("a lock in the started game", "(then=Game page=Closed) lock=false", "$1 lock=true")]
         [InlineData("a page left out", ".*then=CreateMods page=CreateMods .*", "")]
         [InlineData("the missing folder is not said", "Type the whole path of the folder", "Something is wrong")]
-        [InlineData("the switch is forgotten", "picked=\\[No retakes\\]", "picked=[]")]
+        [InlineData("the switch is forgotten", "No retakes\\|Allow", "Allow")]
         [InlineData("the rule is not told", " No retakes\\.", "")]
         [InlineData("a taken suit is offered", ".*on=\\[Rita has it\\].*", "")]
         [InlineData("the look is given twice", "slot=1 look=1", "slot=1 look=0")]

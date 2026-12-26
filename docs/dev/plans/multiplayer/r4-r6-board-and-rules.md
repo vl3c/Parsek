@@ -360,7 +360,8 @@ Lands in R4-01's pull request (2026-12-22): two small tables with the same start
   Tylo, Bop, Pol 3; Eeloo 4; override Eve return from the surface multiplier 6. Jool:
   flyby, orbit, return from orbit only, multiplier 3 (section 9 item 3). Kerbin: two fixed
   rows, `ReachedSpace` 1 and `Kerbin/Orbit` 1. Left out: the Sun, `FirstLaunch`, the four
-  records, and every other stock node. 89 rows, grouped by body in stock order.
+  records, and every other stock node. 89 rows, grouped by body in stock order. (R7-04 replaced the points
+  and added four rows near Kerbin: design 7.9.)
 - **Proof:** `LadderStandard1Tests`: ids unique; every member id is spelled as
   `QualifyMilestoneId` would produce (`Body/Node` or a bare top-level id) and is in a fixed
   list copied from the decompiled node ids of section 3; no member in two rows; points are
