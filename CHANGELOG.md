@@ -36,6 +36,8 @@ Not released yet.
   a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
 - **In a multiplayer game F9 and Load open only a save of a flight that is not merged yet,** so
   nobody loses what they have already seen of you. Rewind works as always. (MP-LOAD-RULE)
+- **A multiplayer game keeps at most 100 vessels before it drops your oldest debris,** whatever
+  your KSP settings say. Ships, flags and crew always stay. (MP-DEBRIS-LIMIT)
 
 ## 1.0.6
 

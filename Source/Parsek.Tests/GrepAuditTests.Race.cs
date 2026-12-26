@@ -1860,6 +1860,8 @@ namespace Parsek.Tests
                 "the nine held progression settings, for the same reason"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
                 "the launch rules, for the same reason"),
+            new RaceGateReader("Source/Parsek/Patches/FlightStateGhostBudgetPatch.cs", "HasRaceMark",
+                "the debris limit: a save written while Parsek is inert is still a save of the race"),
             new RaceGateReader("Source/Parsek/Patches/RaceSaveLoadGuardPatch.cs", "HasRaceMark",
                 "which saves F9 and the Load windows open: a load would take back what the others have seen also while Parsek is inert"),
         };

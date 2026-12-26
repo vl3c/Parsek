@@ -1371,7 +1371,8 @@ instance does not carry, without re-provisioning it for everyone:
   would measure the wrong game. A leftover marker whose stage heal FAILS refuses EVERY run,
   declaring or not, because the file may still carry another lane's values. The
   window-size override below only warns, because a cropped frame is still a frame.
-- Consumer: `VB-1-ghost-vessel-budget` (ghost map vessels vs a binding stock budget).
+- Consumers: `VB-1-ghost-vessel-budget` (ghost map vessels vs a binding stock budget) and
+  `RACE-28-older-saves-refused` (a multiplayer game over a budget that is off).
 
 ### The census frame (`[runtime] screenResolution`)
 

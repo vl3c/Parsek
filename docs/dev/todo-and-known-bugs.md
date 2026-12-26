@@ -2920,6 +2920,18 @@ Owed: the in-game proof, lane RACE-1 (T-13).
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
 `RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
 
+## ~~MP-DEBRIS-LIMIT: a multiplayer game does not fill up with debris~~ [DONE 2026-12-26, PR #PRNUM; multiplayer R1-30, design 7.12]
+
+The owner's ruling of 2026-12-26: debris may not pile up in a long multiplayer game, "100 for everyone".
+Stock's "Max Persistent Debris" does it, but it is a setting of each player's KSP and can be turned off.
+
+Fix: in a race save `FlightStateGhostBudgetPatch` holds the number to `RaceDebrisLimit.MaxVessels` for the one
+build of the save state and restores the player's afterwards; the map ghosts are added on top as before. Only
+debris is dropped, the oldest first, and no recording changes.
+
+Proof: xUnit `FlightStateGhostBudgetPatchTests`; in game RACE-28-older-saves-refused, which now runs with
+stock's limit off and requires the line `race debris limit, MAX_VESSELS_BUDGET -1 -> 100`. Flight owed.
+
 ## ~~MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet~~ [DONE 2026-12-24, PR 3722; multiplayer R1-29, design 7.16; lane RACE-28 green]
 
 The owner's ruling of 2026-12-24: a load of an older state takes back flights, flags and firsts that the

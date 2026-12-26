@@ -133,7 +133,8 @@ wrong.
    tree and the counted parts; R1-23 and T-37 to T-59, added 2026-11-15 for the milestones and test
    games; R1-24 to R1-27, R3E-26 to R3E-30, R3W-33 and T-60, added 2026-12-22 by the reviews and the
    owner's answers; R2-16, added the same day after the space center spikes; R1-28 and R1-29, added
-   2026-12-24 for the owner's rulings on gameplay mods and on loading). T-61 is
+   2026-12-24 for the owner's rulings on gameplay mods and on loading; R1-30, added 2026-12-26 for
+   his ruling on debris). T-61 is
    not used: the review's name for what is R1-25. P2a-01 is a specification, not a pull request.
 4. **Race code is inert outside a race save.** Two answers, never one (R1-04, R1-24): does this
    save carry a race mark (the sites and the held rules follow it, also while Parsek is off), and
@@ -577,7 +578,8 @@ owner answered on 2026-12-22: the ones the creator has installed. The same day h
 saved multiplayer game is reopened (from Resume Saved and from Start New, Multiplayer) and what
 happens when two friends join at the same moment and get the same space center (the later one moves
 to the next free one, before their first launch, R1-27). On 2026-12-24 he ruled which saves a player may
-load: only one of the current flight, as long as it is not merged (R1-29, design 7.16).
+load: only one of the current flight, as long as it is not merged (R1-29, design 7.16). On 2026-12-26 he
+ruled that debris may not pile up: at most 100 vessels before stock drops the oldest (R1-30, design 7.12).
 
 Trees other than stock, with the creator's tree as
 everyone's reference, are later.

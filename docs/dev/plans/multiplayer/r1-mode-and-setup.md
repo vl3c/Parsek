@@ -2313,6 +2313,27 @@ the page of permitted mods, which is planned on a branch of its own.
 - **Risk:** low; a wrong refusal would cost the player his F9, so the cell first checks that the quicksave of the
   flight in the air is let in.
 
+### R1-30 The debris limit
+
+New 2026-12-26, on the owner's ruling of that day (design 0, 7.12 and 13.A).
+
+- **Rule for the player:** in a race save stock's "Max Persistent Debris" is at most 100 (vessels in all, and
+  only debris is dropped, the oldest first); their own lower number stays, and their settings are not changed.
+- **Change:** `RaceCore/RaceDebrisLimit.cs` (pure: the player's number in, the held one out; stock's -1, no
+  limit, is over the limit) and `Patches/FlightStateGhostBudgetPatch.cs`, which already adds the map ghosts to
+  that number for the one `FlightState()` build: the limit first, the ghosts on top.
+- **Not taken:**
+  - writing the setting: it would reach `settings.cfg` and the player's single-player games;
+  - a patch of its own: two patches that change and restore one global can restore in the wrong order;
+  - holding stock's `DECLUTTER_KSC` on as well: it is on unless `settings.cfg` was edited by hand, it pays funds
+    for what it clears, and debris at a space center is not what piles up;
+  - a count of debris alone: the setting would mean another thing than in stock.
+- **Proof:** xUnit `FlightStateGhostBudgetPatchTests`; in game a required line on RACE-28, which runs with stock's
+  limit turned off; RACE-20 forbids every line of the race's tag in single player. A row in
+  `GrepAuditTests.RaceGateReaders`.
+- **Size:** S. **Depends on:** R1-04. **PC:** yes, RACE-28 again.
+- **Risk:** low. A save made before with more vessels loses its oldest debris at its next save.
+
 ## 5. Parallel tracks
 
 | Track | Tasks, in order | Files it owns |
