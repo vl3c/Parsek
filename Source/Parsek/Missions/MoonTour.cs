@@ -32,6 +32,9 @@ namespace Parsek
             /// station's number (<see cref="StationStop.Station"/>); null without one.</summary>
             public StationClock Clock;
             public int Station;
+            /// <summary>That part is turned into the station's orbit where the turn about the pole leads past it.</summary>
+            public bool TurnsIntoOrbit;
+            public TrajectoryMath.BoundaryFrame.BodyRotation Body;
             /// <summary>When ships pass its edge, and where it stood then.</summary>
             public double[] CrossingUTs;
             public Vector3d[] Recorded;
@@ -52,6 +55,11 @@ namespace Parsek
             /// <paramref name="pathTurn"/>.</summary>
             internal double SideTurn(double offsetSeconds, double pathTurn)
                 => Clock != null ? Clock.TurnAt(offsetSeconds) % TwoPi : Touched ? SpinRate * offsetSeconds % TwoPi : pathTurn;
+
+            /// <summary>How that part is turned besides <paramref name="sideTurn"/>, so long after the recorded flight; null
+            /// for not at all.</summary>
+            internal TrajectoryMath.AxisTurn? TiltAt(double offsetSeconds, double sideTurn)
+                => TurnsIntoOrbit ? Clock.TiltAt(offsetSeconds, sideTurn) : null;
 
             /// <summary>Everything that says where it is, how its part of a flight is turned without a station, and how
             /// far a coast may be aimed at it. Pure.</summary>
@@ -131,7 +139,7 @@ namespace Parsek
                         crossings.Add(crossing.UT);
                 var moon = new VisitedMoon
                 {
-                    Name = name, Orbit = orbit, SpinRate = TwoPi / spin, GravParameter = body.Value.GravParameter,
+                    Name = name, Orbit = orbit, SpinRate = TwoPi / spin, GravParameter = body.Value.GravParameter, Body = body.Value,
                     ReachMeters = reach, Speed = TwoPi * at.Elements.semiMajorAxis / orbit.Period,
                     Touched = trip.Touched.Contains(name), CrossingUTs = crossings.ToArray(),
                     Recorded = new Vector3d[crossings.Count],
@@ -178,6 +186,7 @@ namespace Parsek
                 {
                     Name = Moons[i].Name, OnPath = OnPath.Contains(Moons[i].Name), GravParameter = Moons[i].GravParameter,
                     ReachMeters = Moons[i].ReachMeters, Limit = Moons[i].Limit, Place = OffPath(Moons[i].PlaceOnLap, offPathRadians),
+                    Tilt = Moons[i].TurnsIntoOrbit ? Moons[i].TiltAt : (Func<double, double, TrajectoryMath.AxisTurn?>)null, LapSeconds = Moons[i].Orbit.Period,
                 };
             return targets;
         }
@@ -235,8 +244,8 @@ namespace Parsek
         {
             VisitedMoon moon = Find(bend.Moon);
             moon.Orbit.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
-            return bend.TryAim(pathTurn, moon.SideTurn(offsetSeconds, pathTurn),
-                    position, velocity, out aim)
+            double sideTurn = moon.SideTurn(offsetSeconds, pathTurn);
+            return bend.TryAim(pathTurn, sideTurn, position, velocity, out aim, tilt: moon.TiltAt(offsetSeconds, sideTurn))
                 && Allows(bend.Limit, price, aim);
         }
 

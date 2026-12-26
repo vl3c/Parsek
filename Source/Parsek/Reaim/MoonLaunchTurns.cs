@@ -38,7 +38,7 @@ namespace Parsek.Reaim
         /// <summary>What the ships fly between the moon and the planet's edge in place of the recorded coasts;
         /// null where the turn alone meets the moon (<see cref="MoonLaunchAim"/>).</summary>
         public AimedMoonExit Exit;
-        /// <summary>The launch stands where a station is, or not quite at the hour the path asks for
+        /// <summary>The launch stands where a station is, or, from a moon or a planet, not quite at the hour the path asks for
         /// (<see cref="MoonLaunchTurns.BetweenTwo"/>), so what is left to turn is a bend at the planet's edge.</summary>
         public bool ExitFixed;
     }
@@ -106,6 +106,7 @@ namespace Parsek.Reaim
         private readonly StationLap lap;
         private readonly GroundLaunch planetGround;
         private readonly Func<long, double, MoonTurnAnswer> solveFromTheGroundAt;
+        private readonly Func<long, double, MoonTurnAnswer> solveFixedAt;
         private readonly Func<long, double> wholeShift;
         private readonly Dictionary<long, MoonWindowTurn> byWindow = new Dictionary<long, MoonWindowTurn>();
 
@@ -116,11 +117,14 @@ namespace Parsek.Reaim
         /// <param name="ground">The launch steps of a start on the ground of a turning moon, else null.</param>
         /// <param name="solveFromTheGroundAt">For a start on the ground of the planet, whether the window solves with that
         /// ground where it stands then; else null.</param>
+        /// <param name="solveFixedAt">For a start at a moon, the same with that moon where it stands then, asked where the
+        /// rounds do not settle; else null.</param>
         internal MoonLaunchTurns(
             Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds,
             double moonPeriodSeconds, Func<long, double, MoonTurnAnswer> solveAt, MoonGroundSteps ground = null,
-            Func<long, double, MoonTurnAnswer> solveFromTheGroundAt = null)
+            Func<long, double, MoonTurnAnswer> solveFromTheGroundAt = null, Func<long, double, MoonTurnAnswer> solveFixedAt = null)
         {
+            this.solveFixedAt = solveFixedAt;
             this.solveFromTheGroundAt = solveFromTheGroundAt;
             this.ground = ground;
             this.wholeDepartureUT = wholeDepartureUT;
@@ -188,6 +192,11 @@ namespace Parsek.Reaim
                         solveFromTheGroundAt == null ? (Func<double, MoonTurnAnswer>)null : ut => solveFromTheGroundAt(window, ut));
                 if (lap != null && !lapsOnly && turn.Decline != null)
                     turn = SettleAnywhere(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, SolveAt, lap, laps.SolvesAt);
+                // An arrival chosen of many can change with the launch, and the turn asked for with it: the rounds then go
+                // back and forth, and an hour between the last two is as good.
+                if (solveFixedAt != null && turn.Decline == MoonWindowTurn.ReasonNotSettled)
+                    turn = Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, SolveAt, null,
+                        ut => solveFixedAt(window, ut));
                 if (ground != null && turn.Decline == null)
                     turn = OnStep(turn, wholeDepartureUT(window), ground.WholeShift(window), moonPeriodSeconds, ground);
                 if (laps != null && (lapsOnly || turn.Decline != null))

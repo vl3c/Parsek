@@ -7,47 +7,153 @@ namespace Parsek.Reaim
     /// The launches of one looped tour, one after the other: each is the next after the run before it is over
     /// (docs/dev/plans/plan-slingshot-missions.md section 2). A search takes up to a few seconds of work, so it is
     /// done in small steps by whoever has time (<see cref="Step"/>), and until it is over the next launch is not
-    /// known. What was found depends on the plan and the first time alone, not on how the work was cut up.
+    /// known. Where a run between two planets is longer than the time between their transfer windows several ships are under
+    /// way (<see cref="Ships"/>), and the next launch is the one of the next window. What was found depends on the plan and
+    /// the first time alone, not on how the work was cut up.
+    /// <para>Of a mission with several ships that go round the Sun (<see cref="MissionTour.Parted"/>) this holds the launches of
+    /// all: the first ship's are found, and for each the way on of every other ship from where it parts then. A launch
+    /// that does not suit all of them is passed over. Such a mission flies once at a time (<see cref="Ships"/> is 1), so the
+    /// number of a ship that parts and that of a ship that takes its turn at the windows are never both in use.</para>
     /// </summary>
     internal sealed class TourLaunches : ISearchedLaunches
     {
-        private readonly MissionTour tour;
+        // So many launches of the first ship are looked at for one that suits the others too, within the years a loop may
+        // wait; then the best is flown.
+        private const int MostTries = 24;
+
+        // The first ship and those that part from it, one after the other.
+        private readonly MissionTour[] ships;
         private readonly TourPlan plan;
-        private readonly ITourBodies bodies;
         private readonly TourSearch search;
-        private readonly double waitSeconds, spacingSeconds;
-        private readonly List<TourLaunch> found = new List<TourLaunch>();
-        private readonly List<TourPath> paths = new List<TourPath>();
+        private readonly double waitSeconds, spacingSeconds, windowSeconds;
+        private readonly List<Run> found = new List<Run>();
         private double notBeforeUT;
         private bool searching;
 
+        // One launch, and the launches of the ships that part from it. The paths are made when they are asked for.
+        private sealed class Run
+        {
+            internal readonly TourLaunch[] Ships;
+            internal readonly TourPath[] Paths;
+
+            internal Run(int ships)
+            {
+                Ships = new TourLaunch[ships];
+                Paths = new TourPath[ships];
+            }
+
+            // For another search that goes on from this launch: a path made for it there is not this one's.
+            internal Run Copy()
+            {
+                var copy = new Run(Ships.Length);
+                Ships.CopyTo(copy.Ships, 0);
+                Paths.CopyTo(copy.Paths, 0);
+                return copy;
+            }
+
+            internal double EndsUT
+            {
+                get
+                {
+                    double end = double.NegativeInfinity;
+                    foreach (TourLaunch ship in Ships)
+                        end = Math.Max(end, ship.LaunchUT + ship.Timing.EffectiveSpanSeconds);
+                    return end;
+                }
+            }
+
+            internal bool Fits => Array.TrueForAll(Ships, ship => TourSearch.Fits(ship.Aim));
+            internal double Cost
+            {
+                get
+                {
+                    double cost = 0.0;
+                    foreach (TourLaunch ship in Ships)
+                        cost += TourSearch.Score(ship.Aim);
+                    return cost;
+                }
+            }
+        }
+
+        // The run being worked out, how many of its ships have their way, and the search for the next one's.
+        private Run making, best;
+        private int made, tries;
+        private TourSearch wayOn;
+        private double searchUntilUT;
+
         /// <param name="firstNotBeforeUT">The live time the first run may start at.</param>
         /// <param name="spacingSeconds">The least time from one launch to the next, 0 when only the run itself counts.</param>
-        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds)
+        /// <param name="oneShip">One ship at a time, however long its run is.</param>
+        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip = false)
         {
-            this.tour = tour;
+            ships = new MissionTour[1 + tour.Parted.Count];
+            ships[0] = tour;
+            for (int i = 1; i < ships.Length; i++)
+                ships[i] = tour.Parted[i - 1];
             plan = tour.Plan;
-            bodies = tour.Bodies;
-            search = new TourSearch(plan, bodies);
+            search = new TourSearch(plan, tour.Bodies);
             waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
             this.spacingSeconds = spacingSeconds;
+            Ships = oneShip || spacingSeconds > 0.0 || ships.Length > 1 ? 1 : ShipsFor(plan, tour.Bodies, out windowSeconds);
             notBeforeUT = firstNotBeforeUT;
+        }
+
+        /// <summary>How many ships fly the launches, each every n-th (<see cref="TourShipLaunches"/>). 1 where ships part from
+        /// the flight.</summary>
+        internal int Ships { get; }
+
+        /// <summary>The time between two transfer windows where there are several, else 0.</summary>
+        internal double WindowSeconds => windowSeconds;
+
+        // A run may come out so much longer than flown, as a share of a window: its stays and its arcs differ.
+        private const double LongerRunShare = 0.1;
+
+        // One for each window that opens while a run is under way, on a flight that goes from one planet to another and no
+        // further, or back again. Past a third planet no window comes round evenly.
+        private static int ShipsFor(TourPlan plan, ITourBodies bodies, out double windowSeconds)
+        {
+            windowSeconds = 0.0;
+            string from = plan.Pieces[0].Planet, to = null;
+            foreach (TourPiece piece in plan.Pieces)
+                if (piece.Station != null || piece.Planet != from && to != null && piece.Planet != to)
+                    return 1;
+                else if (piece.Planet != from)
+                    to = piece.Planet;
+            if (to == null || plan.FreeStart.Count > 0 || plan.FreeEnd.Count > 0)
+                return 1;
+            double window = TourGrid.Synodic(bodies.Find(from).LapSeconds, bodies.Find(to).LapSeconds), run = plan.EndUT - plan.StartUT;
+            foreach (TourPiece piece in plan.Pieces)
+                run -= GhostPlaybackLogic.TotalCutLength(piece.Cuts);
+            if (!(window > 0.0) || double.IsInfinity(window) || !(run > window))
+                return 1;
+            windowSeconds = window;
+            return (int)Math.Min(GhostPlayback.MaxOverlapMissionInstances, Math.Floor(run / window + LongerRunShare) + 1.0);
         }
 
         /// <summary>The launches of <paramref name="before"/> that had left by <paramref name="leftByUT"/>, as they are, and
         /// after them those of this tour: the same flight, with a station of it on another orbit now.</summary>
-        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, TourLaunches before, double leftByUT)
-            : this(tour, firstNotBeforeUT, spacingSeconds)
+        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, TourLaunches before, double leftByUT)
+            : this(tour, firstNotBeforeUT, spacingSeconds, oneShip)
         {
             for (int i = 0; i <= before.IndexAt(leftByUT); i++)
             {
-                found.Add(before.found[i]);
-                paths.Add(before.PathOf(i));
-                notBeforeUT = NextNotBefore(before.found[i]);
+                // One of a further ship that was not drawn yet is made on that ship's rows when it is.
+                for (int parted = 0; i % Ships == 0 && parted < ships.Length; parted++)
+                    before.PathOf(i, parted);
+                found.Add(before.found[i].Copy());
+                notBeforeUT = NextNotBefore();
             }
         }
 
-        private double NextNotBefore(TourLaunch launch) => launch.LaunchUT + Math.Max(launch.Timing.EffectiveSpanSeconds, spacingSeconds);
+        // After the run of the ship that flies the next one, and not from the window of the last launch again.
+        private double NextNotBefore()
+        {
+            double windowUT = found[found.Count - 1].Ships[0].LaunchUT + 0.5 * windowSeconds;
+            if (found.Count < Ships)
+                return windowUT;
+            Run own = found[found.Count - Ships];
+            return Math.Max(windowUT, Math.Max(own.EndsUT, own.Ships[0].LaunchUT + spacingSeconds));
+        }
 
         public string RootBody => plan.Root;
 
@@ -56,37 +162,56 @@ namespace Parsek.Reaim
         /// <summary>True once a search ended with no path at all: there will be no further launch.</summary>
         internal bool Ended { get; private set; }
 
-        internal TourLaunch this[int index] => found[index];
+        internal TourLaunch this[int index] => found[index].Ships[0];
+
+        /// <summary>The launches of the ship that is number <paramref name="ship"/> of those that part, from 0.</summary>
+        internal ISearchedLaunches OfParted(int ship) => new PartedLaunches(this, ship);
+
+        internal TourLaunch PartedLaunch(int index, int ship) => found[index].Ships[ship + 1];
 
         /// <summary>How launch <paramref name="index"/> is drawn.</summary>
-        internal TourPath PathOf(int index)
+        /// <param name="parted">0 for the flight itself, 1 and up for the ships that part from it.</param>
+        internal TourPath PathOf(int index, int parted = 0)
         {
-            while (paths.Count <= index)
-                paths.Add(null);
-            return paths[index] ?? (paths[index] = new TourPath(tour, found[index]));
+            Run run = found[index];
+            return run.Paths[parted] ?? (run.Paths[parted] = new TourPath(ships[parted], run.Ships[parted]));
         }
 
-        public double LaunchUTOf(int index) => found[index].LaunchUT;
-
-        public LaunchTimingEntry TimingOf(int index)
+        /// <summary>The same on the recordings of the ship that takes this launch in its turn, <paramref name="rows"/>. A launch
+        /// keeps its path when a station is moved, but the rows of a further ship move when the committed list grows.</summary>
+        internal TourPath PathOf(int index, MissionTour rows)
         {
-            LaunchTimingEntry timing = found[index].Timing;
-            timing.Path = PathOf(index);
+            Run run = found[index];
+            if (run.Paths[0]?.IsOnRowsOf(rows) != true)
+                run.Paths[0] = new TourPath(rows, run.Ships[0]);
+            return run.Paths[0];
+        }
+
+        public double LaunchUTOf(int index) => found[index].Ships[0].LaunchUT;
+
+        public LaunchTimingEntry TimingOf(int index) => TimingOf(index, 0);
+
+        private LaunchTimingEntry TimingOf(int index, int ship)
+        {
+            LaunchTimingEntry timing = found[index].Ships[ship].Timing;
+            timing.Path = PathOf(index, ship);
             return timing;
         }
 
         /// <summary>True when the launch after <paramref name="liveUT"/> is known, or that there is none.</summary>
         public bool IsKnownAfter(double liveUT)
-            => Ended || (found.Count > 0 && found[found.Count - 1].LaunchUT > liveUT);
+            => Ended || (found.Count > 0 && LaunchUTOf(found.Count - 1) > liveUT);
 
         /// <summary>The last launch at or before <paramref name="liveUT"/>, -1 before the first.</summary>
-        public int IndexAt(double liveUT)
+        public int IndexAt(double liveUT) => IndexAt(liveUT, 0);
+
+        private int IndexAt(double liveUT, int ship)
         {
             int low = 0, high = found.Count;
             while (low < high)
             {
                 int middle = (low + high) / 2;
-                if (found[middle].LaunchUT <= liveUT)
+                if (found[middle].Ships[ship].LaunchUT <= liveUT)
                     low = middle + 1;
                 else
                     high = middle;
@@ -100,23 +225,82 @@ namespace Parsek.Reaim
         {
             if (Ended)
                 return false;
+            if (making != null)
+                return StepTheOthers();
             if (!searching)
             {
                 // The search counts from the moment the ship leaves the first planet.
-                search.Start(notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT) + search.Aimer.MostInLowOrbitSeconds, waitSeconds);
+                double fromUT = notBeforeUT - plan.Pieces[0].PlayedSinceAnchor(plan.StartUT) + search.Aimer.MostInLowOrbitSeconds;
+                searchUntilUT = fromUT + waitSeconds;
+                search.Start(fromUT, waitSeconds);
                 searching = true;
+                tries = 0;
+                best = null;
             }
             if (!search.Step())
                 return false;
-            searching = false;
             if (search.Found == null)
+                return Take(best);
+            var run = new Run(ships.Length);
+            run.Ships[0] = TourLaunch.Build(plan, search.Found, ships[0].Bodies);
+            if (ships.Length == 1)
+                return Take(run);
+            making = run;
+            made = 1;
+            return false;
+        }
+
+        private bool StepTheOthers()
+        {
+            MissionTour ship = ships[made];
+            if (wayOn == null)
+            {
+                int other = Array.IndexOf(ships, ship.PartsFrom);
+                TourParting from = TourParting.From(ships[other].Plan, making.Ships[other], ship.PartsUT, ship.Plan);
+                if (from == null)
+                    return JudgeTheRun(false);
+                wayOn = new TourSearch(ship.Plan, ship.Bodies, from: from);
+                wayOn.Start(from.AnchorUT, 0.0);
+            }
+            if (!wayOn.Step())
+                return false;
+            TourAim aim = wayOn.Found;
+            if (aim != null)
+                making.Ships[made] = TourLaunch.Build(ship.Plan, aim, wayOn.Aimer.Bodies);
+            wayOn = null;
+            if (aim == null)
+                return JudgeTheRun(false);
+            return ++made == ships.Length && JudgeTheRun(true);
+        }
+
+        // Of a run whose ships do not all fit the next launch of the first ship is looked at, as long as a loop may wait.
+        private bool JudgeTheRun(bool isWhole)
+        {
+            Run run = making;
+            making = null;
+            if (isWhole && run.Fits)
+                return Take(run);
+            if (isWhole && (best == null || run.Cost < best.Cost))
+                best = run;
+            double fromUT = run.Ships[0].Aim.AnchorUT[0] + search.OneLaunchSeconds;
+            // One that does not fit itself was the best of all the years left, or of its window alone (TourSearch.Start).
+            if (!search.TakesTheBestOfAWindow && !TourSearch.Fits(run.Ships[0].Aim) || ++tries >= MostTries || fromUT >= searchUntilUT)
+                return Take(best);
+            search.Start(fromUT, searchUntilUT - fromUT);
+            return false;
+        }
+
+        private bool Take(Run run)
+        {
+            searching = false;
+            best = null;
+            if (run == null)
             {
                 Ended = true;
                 return true;
             }
-            TourLaunch launch = TourLaunch.Build(plan, search.Found, bodies);
-            found.Add(launch);
-            notBeforeUT = NextNotBefore(launch);
+            found.Add(run);
+            notBeforeUT = NextNotBefore();
             return true;
         }
 
@@ -129,6 +313,28 @@ namespace Parsek.Reaim
             while (!IsKnownAfter(liveUT) && mayGoOn())
                 Step();
             return found.Count != before || Ended != ended;
+        }
+
+        // The same launches for one ship that parts, each from the time it does. Once the first ship's next launch is known
+        // so is this one's, which comes after it.
+        private sealed class PartedLaunches : ISearchedLaunches
+        {
+            private readonly TourLaunches all;
+            private readonly int ship;
+
+            internal PartedLaunches(TourLaunches all, int ship)
+            {
+                this.all = all;
+                this.ship = ship;
+            }
+
+            public string RootBody => all.RootBody;
+            public int Count => all.Count;
+            public double LaunchUTOf(int index) => all.PartedLaunch(index, ship).LaunchUT;
+            public LaunchTimingEntry TimingOf(int index) => all.TimingOf(index, ship + 1);
+            public int IndexAt(double liveUT) => all.IndexAt(liveUT, ship + 1);
+            public bool IsKnownAfter(double liveUT) => all.Ended || Count > 0 && LaunchUTOf(Count - 1) > liveUT;
+            public bool WorkOut(double liveUT, Func<bool> mayGoOn) => all.WorkOut(liveUT, mayGoOn);
         }
     }
 }

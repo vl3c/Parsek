@@ -40,7 +40,7 @@ namespace Parsek
             refusal = null;
             read = read?.FromFirstStation();
             if (read == null || !read.DestinationFocus.IsSet && !read.ReturnFocus.IsSet
-                || !read.StartFocus.IsSet && !read.StartOnGround && !WaitsForNext(read))
+                || !read.StartFocus.IsSet && !read.StartOnGround && !WaitsForNext(read) && !GoesOnPastTheGround(read))
                 return null;
             refusal = read.Problem != null ? LaunchRefusals.TripNotRead
                 : copiesOverlap ? LaunchRefusals.CopiesOverlap : null;
@@ -60,7 +60,7 @@ namespace Parsek
                 || destination.State != StationLockState.Locked)
                 return false;
             if (trip != null && !trip.StartFocus.IsSet)
-                return StationOverhead.IsGroundLaunchToStation(focused.Constraints, focused.LaunchBodyName, out _);
+                return !GoesOnPastTheGround(trip) && StationOverhead.IsGroundLaunchToStation(focused.Constraints, focused.LaunchBodyName, out _);
             for (int i = 0; i < (focused.Constraints?.Count ?? 0); i++)
                 if (focused.Constraints[i].Kind != ConstraintKind.VesselOrbital)
                     return false;
@@ -83,13 +83,14 @@ namespace Parsek
             if (startsAtStation)
                 read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, timingWindows, read.Bodies as IStationGeometrySource);
             read.OriginRead = startsAtStation;
-            return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _) != null)
+            return (read.Extraction.RendezvousFocusApplied && ReadMoonMeeting(read, out _, out _, out _, out _, out _, out _) != null)
                 || (startsAtStation && (read.Settings.CountsFromItsAnchor || ComesBackFromTheGround(read.Trip))
                     && ReadGroundBetweenStations(read, out _, out _) != null);
         }
 
         /// <summary>
-        /// The launches of a loop between two orbiting stations: it leaves the real start station,
+        /// The launches of a loop between two orbiting stations: turned with the stations it leaves
+        /// (<see cref="TimeByTurnedStations"/>), or, where no turn fits, it leaves the real start station in its recorded place,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
         /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>), and
         /// where it flies on in space it leaves a station when that one is where it left it (<see cref="StationUndock"/>).
@@ -105,6 +106,8 @@ namespace Parsek
             stations.Constraints = stations.Constraints != null ? new List<PhaseConstraint>(stations.Constraints) : null;
             if (StationLadder.TryApplyLadderRoles(ref stations, request.OriginLock, out string reason))
             {
+                if (TimeByTurnedStations(request, launch, stations.Constraints.Find(c => c.Role == StationRole.Destination)))
+                    return null;
                 double cadence = request.CadenceSeconds, buildUT = BuildClockUT(request);
                 string wayOn = ReadWayOn(
                     request, ref stations, out StationLockResult nextLock, out StationLadderStay stay, out StationLadderCoast coastOn,
@@ -231,6 +234,10 @@ namespace Parsek
         /// <summary>Whether <paramref name="trip"/> flies on from its destination to a third station, past no
         /// stop on the ground. Pure.</summary>
         internal static bool WaitsForNext(MissionTrip trip) => trip.WayOnIndex >= 0;
+
+        // From the ground to one station and past a base to another: only a launch timed to a moon between them meets both.
+        private static bool GoesOnPastTheGround(MissionTrip trip)
+            => !trip.StartFocus.IsSet && !trip.StartOnGround && !WaitsForNext(trip) && trip.NextStationIndex >= 0;
 
         private static string ReadWaitAtDestination(
             in LaunchPlanRequest request, LapsBesideOtherShips beside, out StationLadderStay stay)

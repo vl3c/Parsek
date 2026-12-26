@@ -80,6 +80,8 @@ namespace Parsek.Tests
             if (all.Ships != null && all.Ships.TryGet(Unit.OwnerIndex, out GhostPlaybackLogic.FlightShips ships))
                 for (int ship = 1; ship < ships.Count; ship++)
                     FurtherShips.Add(new ReplayLaneModel(this, ship, ships[ship]));
+            foreach (GhostPlaybackLogic.LoopUnit parted in Unit.Parted)
+                FurtherShips.Add(new ReplayLaneModel(this, FurtherShips.Count + 1, parted));
         }
 
         /// <summary>Has the map show this unit, a route's over the same flight, in place of the loop's own.</summary>
@@ -92,7 +94,8 @@ namespace Parsek.Tests
             GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
-        /// <summary>The further ships of a flight that leaves at every window, each on rows of its own.</summary>
+        /// <summary>The further ships of a flight that leaves at every window, each on rows of its own, and those that part from
+        /// the first on the way and fly on by themselves.</summary>
         internal readonly List<ReplayLaneModel> FurtherShips = new List<ReplayLaneModel>();
         private readonly int ship;
 
@@ -197,15 +200,42 @@ namespace Parsek.Tests
         private List<Edge> MostEdges(out List<int> flownBy)
         {
             List<Edge> best = MostEdges(Unit.MemberIndices, out flownBy);
-            // A ship that docked on the way goes on as a recording of its own after the undock.
+            // It may have come to the dock it leaves over an edge as well: of two ways as long, the later was found.
+            if (best.Count > 0)
+            {
+                Recording first = Committed[flownBy[0]];
+                double leavesUT = best[0].UT;
+                foreach (int start in Unit.MemberIndices.Where(i => !Committed[i].IsDebris && Committed[i].StartUT < first.StartUT).OrderBy(i => Committed[i].StartUT))
+                {
+                    List<Edge> toIt = MostEdges(new[] { start }, out List<int> rows);
+                    if (toIt.Count == 0 || toIt[toIt.Count - 1].UT >= leavesUT || !LeftAStationOf(rows, first))
+                        continue;
+                    best.InsertRange(0, toIt);
+                    flownBy = rows.Concat(flownBy).ToList();
+                    break;
+                }
+            }
+            // A ship that docked on the way goes on as a recording of its own after the undock, also past docks round one body.
+            var flown = new List<int>(flownBy);
             for (int again = 0; again < 8; again++)
             {
-                List<int> before = flownBy;
-                List<Edge> onward = MostEdges(Unit.MemberIndices.Where(i => LeftAStationOf(before, Committed[i])), out List<int> rows);
-                if (onward.Count == 0 || onward[0].UT <= best.LastOrDefault().UT)
+                List<Edge> onward = MostEdges(Unit.MemberIndices.Where(i => LeftAStationOf(flown, Committed[i])), out List<int> rows);
+                if (rows.Count == 0 || (onward.Count > 0 && onward[0].UT <= best.LastOrDefault().UT))
                     break;
+                flown.AddRange(rows.Except(flown).ToList());
+                if (onward.Count == 0)
+                    continue;
                 best.AddRange(onward);
-                flownBy.AddRange(rows.Except(before).ToList());
+                flownBy = new List<int>(flown);
+            }
+            // A ship that others part from may have been let go itself: until then it is the one that carried it.
+            if (Unit.Parted.Count > 0 && flownBy.Count > 0)
+            {
+                List<int> own = flownBy;
+                double letGo = Committed[own[0]].StartUT;
+                List<Edge> carried = MostEdges(Unit.MemberIndices.Except(own), out List<int> rows);
+                best.InsertRange(0, carried.Where(e => e.UT < letGo));
+                flownBy = rows.Where(r => Committed[r].StartUT < letGo).Concat(own).ToList();
             }
             return best;
         }

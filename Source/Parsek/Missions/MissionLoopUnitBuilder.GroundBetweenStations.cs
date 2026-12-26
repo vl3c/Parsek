@@ -78,27 +78,11 @@ namespace Parsek
             // An undock may give the ship a new identity: the stops then say that it was down.
             if (double.IsNegativeInfinity(liftoffUT) && (double.IsNegativeInfinity(leavesStartUT) || !trip.Stops[0].OnGround))
                 return null;
-            refusal = LaunchRefusals.StationNotLocked;
-            StationLockResult originLock = request.OriginLock;
-            if (!originLock.HaveMeeting || !StationLadder.TryBuildOriginConstraint(originLock, request.Extraction.UT0, out PhaseConstraint origin))
-            {
-                reason = "the start station gives no timing (state=" + originLock.State + ")";
-                return null;
-            }
-            refusal = LaunchRefusals.NoPassOverTheSite;
             string body = request.Extraction.LaunchBodyName;
-            StationOverhead start = StationOverhead.TryBuild(
-                originLock.Meeting, source.ReadStationOrbit(originLock.Candidate.StationPid, originLock.Candidate.StationGuid),
-                source.BodyRotationOf(body).Value, originLock.Match.BiasSeconds, MissionPeriodicity.ToleranceSecondsFor(origin, null), 0.0,
-                out reason, MissionPeriodicity.LateLimitSecondsFor(origin));
+            StationOverhead start = ReadStartPasses(
+                request.OriginLock, request.Extraction.UT0, body, source, out _, out refusal, out reason);
             if (start == null)
                 return null;
-            // The longest wait of any launch (owner ruling 2026-12-24): past it the flight keeps the timing it had.
-            if (!(start.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds))
-            {
-                reason = $"the start station hardly ever passes over the recorded ground as it did [{start}]";
-                return null;
-            }
             if (comesBack)
             {
                 // One pass brings the station to every place it was met at.
@@ -124,6 +108,35 @@ namespace Parsek
                 return null;
             refusal = LaunchRefusals.StationOutOfReach;
             reason = $"the station it goes to is met at one place of its tilted or stretched orbit alone [{low}]";
+            return null;
+        }
+
+        // The passes of the start station `originLock` read over the ground recorded below it at the undock.
+        private static StationOverhead ReadStartPasses(
+            in StationLockResult originLock, double startUT, string body, IStationGeometrySource source,
+            out PhaseConstraint origin, out string refusal, out string reason)
+        {
+            origin = default;
+            refusal = LaunchRefusals.StationNotLocked;
+            if (!originLock.HaveMeeting || !StationLadder.TryBuildOriginConstraint(originLock, startUT, out origin))
+            {
+                reason = "the start station gives no timing (state=" + originLock.State + ")";
+                return null;
+            }
+            refusal = LaunchRefusals.BodyTurningUnknown;
+            reason = "the body's turning is not known";
+            TrajectoryMath.BoundaryFrame.BodyRotation? turning = source.BodyRotationOf(body);
+            if (!turning.HasValue)
+                return null;
+            refusal = LaunchRefusals.NoPassOverTheSite;
+            StationOverhead start = StationOverhead.TryBuild(
+                originLock.Meeting, source.ReadStationOrbit(originLock.Candidate.StationPid, originLock.Candidate.StationGuid),
+                turning.Value, originLock.Match.BiasSeconds, MissionPeriodicity.ToleranceSecondsFor(origin, null), 0.0,
+                out reason, MissionPeriodicity.LateLimitSecondsFor(origin));
+            // The longest wait of any launch (owner ruling 2026-12-24): past it the flight keeps the timing it had.
+            if (start == null || start.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds)
+                return start;
+            reason = $"the start station hardly ever passes over the recorded ground as it did [{start}]";
             return null;
         }
 

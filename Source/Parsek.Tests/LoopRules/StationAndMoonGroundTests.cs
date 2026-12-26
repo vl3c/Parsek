@@ -49,6 +49,12 @@ namespace Parsek.Tests.LoopRules
                 case "down-gilly": return new[] { Stop.Orbit("Eve", 150e3, 3), Stop.Station("G", "Gilly", 15e3), Stop.Ground("Gilly") };
                 case "up": return new[] { starts, n, k };
                 case "up-and-home": return new[] { Stop.Ground("Minmus", 2.0, 10.0), n, Stop.Orbit("Kerbin", 100e3, 2.3), Stop.Ground("Kerbin", 0.0, 60.0, 3600.0) };
+                case "visit-and-home": return new[] { pad, n, there, Stop.Again("N"), Stop.Ground("Kerbin") };
+                case "visit-between-stations": return new[] { k, n, Stop.Ground("Minmus"), Stop.Station("H", "Kerbin", 300e3) };
+                case "visit-and-on": return new[] { pad, Stop.Station("N", "Minmus", 20e3, 3.0), there, Stop.Again("N"), k };
+                case "visit-from-its-station": return new[] { Stop.Station("N", "Minmus", 20e3, 5.0), there, Stop.Again("N"), k };
+                case "visit-the-ground-from-its-station": return new[] { Stop.Station("N", "Minmus", 50e3), Stop.Ground("Minmus"), Stop.Again("N"), k };
+                case "visit-from-an-orbit": return new[] { Stop.Orbit("Kerbin", 100e3, 3), Stop.Station("N", "Minmus", 50e3), Stop.Ground("Minmus"), k };
                 default: throw new ArgumentException(shape);
             }
         }
@@ -83,6 +89,18 @@ namespace Parsek.Tests.LoopRules
         [InlineData("up", false, 0.02 * 80e3, 60.0)]
         [InlineData("up", true, 0.02 * 80e3, 60.0)]
         [InlineData("up-and-home", false, 0.02 * 80e3, 60.0)]
+        [InlineData("visit-and-home", false, 0.02 * 80e3, 60.0)]
+        [InlineData("visit-and-home", true, 0.02 * 80e3, 60.0)]
+        [InlineData("visit-between-stations", false, 0.02 * 80e3, 110.0)]
+        [InlineData("visit-between-stations", true, 0.02 * 80e3, 110.0)]
+        [InlineData("visit-and-on", false, 0.02 * 80e3, 60.0)]
+        [InlineData("visit-and-on", true, 0.02 * 80e3, 60.0)]
+        [InlineData("visit-from-its-station", false, 5.0, 60.0)]
+        [InlineData("visit-from-its-station", true, 5.0, 60.0)]
+        [InlineData("visit-the-ground-from-its-station", false, 5.0, 60.0)]
+        [InlineData("visit-the-ground-from-its-station", true, 5.0, 60.0)]
+        [InlineData("visit-from-an-orbit", false, 0.02 * 110e3, 60.0)]
+        [InlineData("visit-from-an-orbit", true, 0.02 * 110e3, 60.0)]
         public void ItMeetsItsStationAndTheGround_OnEveryLaunch(string shape, bool route, double mostStepMeters, double longestDays)
         {
             LoopFlight f = Fly(Forge(shape), shape, route);
@@ -95,11 +113,31 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.LongestSpacing < longestDays * 21600.0, audit.Table());
         }
 
+        // catches: a dock back at the station of the moon taken for in place on a second visit with the planet's ground in
+        // between (a landing 1,164 km off), and a landing on a later visit taken for one on the visit to the station, with the way
+        // to the planet and back turned with the moon's ground (the edge of Minmus missed by 1,187 km, that of Gilly by 3,713 km).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFlightWithAWholeWayInBetween_IsLeftToOtherTimings(bool docksBack)
+        {
+            Stop[] stops = docksBack
+                ? new[] { Stop.Station("M", "Mun", 50e3), Stop.AtBase("B", "Mun"), Stop.Again("M"), Stop.Ground("Kerbin"), Stop.Again("M") }
+                : new[] { Stop.Ground("Kerbin", -0.1, -74.6, 60.0), Stop.Station("N", "Minmus", 50e3), Stop.Ground("Minmus"), Stop.Orbit("Kerbin", 120e3, 3),
+                    Stop.Ground("Minmus"), Stop.Ground("Kerbin") };
+            LoopFlight f = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT, stops), route: false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is MoonMeeting, "timed to its station: " + f.Unit.RelaunchSchedule?.LadderGrid);
+        }
+
         // catches: a ship that waits round Minmus and is put somewhere else because its station was pushed meanwhile.
         [Theory]
         [InlineData("down", 0.5)]
         [InlineData("down", 0.95)]
         [InlineData("up", 0.3)]
+        [InlineData("visit-and-home", 0.8)]
+        [InlineData("visit-and-home", 0.97)]
+        [InlineData("visit-and-on", 0.6)]
         public void AShipOnItsWay_FliesOnAsItLeft_WhenItsStationIsPushed(string shape, double share)
         {
             LoopFlight f = Fly(Forge(shape), shape, false);

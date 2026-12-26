@@ -238,6 +238,12 @@ namespace Parsek
                         "kept the first claimant (expected one loop per tree)");
 
                 unitsByOwner[unit.OwnerIndex] = unit;
+                foreach (GhostPlaybackLogic.LoopUnit ship in unit.Parted)
+                {
+                    unitsByOwner[ship.OwnerIndex] = ship;
+                    foreach (int index in ship.MemberIndices)
+                        ownerByIndex[index] = ship.OwnerIndex;
+                }
                 built.Add(new KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>(mission, unit));
                 if (!string.IsNullOrEmpty(mission.Id) && !ownerByMissionId.ContainsKey(mission.Id))
                     ownerByMissionId.Add(mission.Id, unit.OwnerIndex);
@@ -746,9 +752,11 @@ namespace Parsek
                             (approachReason ?? "?"));
                 }
                 AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule);
+                stationApproach = AddDocksBackAtTheMoon(stationApproach, stationLock, request, launch);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch, mission, tree, memberWindowByIndex, committed);
-                if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
+                stationApproach = AddDocksBackHere(stationApproach, stationLock, request, launch);
+                if (request.OriginRead && (launch.RelaunchSchedule.IsLoopChain || ComesToTheMoonsStationFirst(request, launch)))
                     stationApproach = AddStartStation(
                         stationApproach, request.Trip, request.OriginLock.AsRecorded, mission, tree, memberWindowByIndex, committed);
             }
@@ -772,6 +780,17 @@ namespace Parsek
             memberArray = memberIndices.ToArray();
             Dictionary<int, HashSet<uint>> memberHiddenPartPids =
                 ResolveMemberHiddenPartPids(mission, indexById, memberArray);
+            AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
+            if (parted != null)
+            {
+                foreach (GhostPlaybackLogic.LoopUnit ship in parted)
+                    memberIndices.RemoveAll(index => Array.IndexOf(ship.MemberIndices, index) >= 0);
+                memberArray = memberIndices.ToArray();
+                spanEndUT = launch.SpanEndUT;
+                renderSpanEndUT = spanEndUT;
+                foreach (int index in memberIndices)
+                    renderSpanEndUT = Math.Max(renderSpanEndUT, launch.MemberWindows[index].EndUT);
+            }
             // The transfer member's recorded segments ride the unit so the S4 site-align offset can
             // build its window's answer on demand (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). The same
             // list the flight render and the map hand the resolver, so they share one entry.
@@ -838,10 +857,11 @@ namespace Parsek
                 arrivalCutShift: ResolveArrivalCutShift(
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
                     launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
-                earlierRun: timing.EarlierRun,
+                earlierRun: parted != null ? timing.EarlierRun?.WithRowsOf(ownerIndex, memberArray, ownerIndex) : timing.EarlierRun,
                 windowPathMemberId: launch.ReaimSchedule?.Paths != null ? committed[launch.TransferMemberIndex].RecordingId : null,
                 leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
-                    || stationLock.BasesLeftOut > 0);
+                    || stationLock.BasesLeftOut > 0,
+                parted: parted);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -1044,6 +1064,7 @@ namespace Parsek
             // A mission that begins docked counts as its station's, and names the ship that left as the vessel it meets.
             bool IsStartOrMember(uint pid) => pid == start.Pid || members.Exists(r => r.VesselPersistentId == pid);
             HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
+            List<string> baseMeetings = extraction.BaseMeetings;
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
             {
                 LaunchBody = plan.LaunchBody,
@@ -1065,6 +1086,8 @@ namespace Parsek
                 LoopRiders = riders,
                 MemberIndices = memberIndices,
                 BranchPoints = request.Tree.BranchPoints,
+                HappensOnTheGround = bp => MissionPeriodicity.HappensOnTheGround(bp.Id, committed),
+                MeetsABase = (r, sec) => baseMeetings?.Contains(MissionPeriodicity.AnchorKey(r, sec)) == true,
                 ReferenceBodyOf = b => bodyInfo.ReferenceBodyName(b),
             };
             detail = null;

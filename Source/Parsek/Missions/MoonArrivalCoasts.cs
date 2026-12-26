@@ -58,6 +58,17 @@ namespace Parsek
 
         public virtual bool Reaches(double pathDeg) => AimsAt(pathDeg) != null;
 
+        public double SharpestEdgeStep(double pathDeg)
+        {
+            MoonBend.Aim[] aimed = AimsAt(pathDeg);
+            if (aimed == null)
+                return double.PositiveInfinity;
+            double sharpest = 0.0;
+            foreach (MoonBend.Aim a in aimed)
+                sharpest = Math.Max(sharpest, a.EdgeStep);
+            return sharpest;
+        }
+
         /// <summary>How many times its limit the dearest burn on such a path is, or the sharpest corner, to choose the least
         /// of several that are over it.</summary>
         internal double OverTheLimit(double pathDeg)

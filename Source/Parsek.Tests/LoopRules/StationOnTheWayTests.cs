@@ -182,7 +182,9 @@ namespace Parsek.Tests.LoopRules
         }
 
         // Beside its station a ship is drawn by that, wherever it is, and docked only while it is there: from where the
-        // game itself begins to lead it to the station until a minute after the undock.
+        // game itself begins to lead it to the station until a minute after the undock. The coast up to it
+        // (StationApproachCoast), here the last 950 s, goes to where the station is, so it begins 960 s before the dock
+        // at the latest.
         private static (double From, double To)[] BesideAStation(LoopFlight f)
         {
             List<BranchPoint> at = f.Trees.SelectMany(t => t.BranchPoints).OrderBy(b => b.UT).ToList();
@@ -192,8 +194,9 @@ namespace Parsek.Tests.LoopRules
                     led[p.DockUT] = p.RampStartUT;
             return at.Where(b => b.Type == BranchPointType.Dock).Select(dock =>
             {
-                if (!led.TryGetValue(dock.UT, out double from))
-                    from = dock.UT;
+                double from = dock.UT - 960.0;
+                if (led.TryGetValue(dock.UT, out double ramp))
+                    from = Math.Min(from, ramp);
                 return (from, (at.FirstOrDefault(b => b.Type == BranchPointType.Undock && b.UT > dock.UT)?.UT ?? double.MaxValue) + 60.0);
             }).ToArray();
         }

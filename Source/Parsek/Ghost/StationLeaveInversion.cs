@@ -29,7 +29,8 @@ namespace Parsek
         internal string LogKey;
 
         /// <summary>The turned section that stands in for the ship's own section at <paramref name="ut"/>
-        /// when <paramref name="drawn"/>, the samples about to be drawn, are that section's. Pure.</summary>
+        /// when <paramref name="drawn"/>, the samples about to be drawn, are that section's, also turned into
+        /// a station's orbit (the ship is then as far beside the station as it was). Pure.</summary>
         internal bool TryFind(double ut, List<TrajectoryPoint> drawn, out int index)
         {
             index = -1;
@@ -37,7 +38,7 @@ namespace Parsek
                 return false;
             index = TrajectoryMath.FindTrackSectionForUT(Sections, ut);
             return index >= 0 && Sections[index].referenceFrame == ReferenceFrame.Relative
-                && ReferenceEquals(Sections[index].bodyFixedFrames, drawn);
+                && ReferenceEquals(Sections[index].bodyFixedFrames, TiltedSamples.RecordedOf(drawn));
         }
     }
 

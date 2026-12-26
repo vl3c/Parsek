@@ -64,9 +64,11 @@ namespace Parsek.Tests
             => Aim(moon, ship, touchesMoon ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath, out reason);
 
         private static MoonArrivalAim Aim(OrbitSegment moon, Recording ship, MoonArrivalAim.MoonPart part, out string reason)
+            => Aim(moon, new List<MoonTrip.Piece>
+                { new MoonTrip.Piece { Recording = ship, FromUT = 0.0, ToUT = double.PositiveInfinity } }, part, out reason);
+
+        private static MoonArrivalAim Aim(OrbitSegment moon, List<MoonTrip.Piece> pieces, MoonArrivalAim.MoonPart part, out string reason)
         {
-            var pieces = new List<MoonTrip.Piece>
-                { new MoonTrip.Piece { Recording = ship, FromUT = 0.0, ToUT = double.PositiveInfinity } };
             return MoonArrivalAim.TryRead(MoonTrip.ReadNear(pieces, "Planet", "Moon"), pieces,
                 new StationLiveOrbit { Found = true, Elements = moon, BodyGravParameter = PlanetGM },
                 new TrajectoryMath.BoundaryFrame.BodyRotation
@@ -242,6 +244,124 @@ namespace Parsek.Tests
             Assert.InRange(met, 5, 36);
             Assert.False(aim.InWindow(0.0).Meets(double.NaN));
             Assert.Same(ship, aim.InWindow(0.0).TrajectoryOf(ship, 0.0));
+        }
+
+        // The same ship past the moon: out of its space again and on round the planet to the end of its record.
+        private static Recording ShipPast(OrbitSegment moonOrbit, out double leavesUT)
+        {
+            Recording ship = Ship(moonOrbit);
+            TwoBodyOrbit pass = Orbit(ship.OrbitSegments[1], MoonGM);
+            leavesUT = Crossing + 60.0;
+            Vector3d p, v;
+            do
+                pass.GetStateAtUT(leavesUT += 1.0, out p, out v);
+            while (p.magnitude < Reach);
+            OrbitSegment over = ship.OrbitSegments[1];
+            over.endUT = leavesUT;
+            ship.OrbitSegments[1] = over;
+            Orbit(moonOrbit, PlanetGM).GetStateAtUT(leavesUT, out Vector3d at, out Vector3d moves);
+            Assert.True(TwoBodyOrbit.TryCreate(at + p, moves + v, PlanetGM, leavesUT, out TwoBodyOrbit on));
+            ship.OrbitSegments.Add(BallisticExtrapolator.CreateSegmentStoredFrame(on, "Planet", leavesUT, leavesUT + 30000.0));
+            return ship;
+        }
+
+        // catches: a launch passed over, or a burn drawn, only for a probe to come back to a path nothing waits for it on.
+        [Theory]
+        [InlineData("coasts", true)]
+        [InlineData("burns later", false)]
+        [InlineData("comes down", false)]
+        [InlineData("falls to the ground", false)]
+        [InlineData("meets another ship", false)]
+        [InlineData("goes round for laps", false)]
+        public void AfterItsLastMoon_AShipThatOnlyCoasts_GoesWhereverItLeftTheMoonTo(string after, bool free)
+        {
+            OrbitSegment moon = MoonOrbit(0.17, 4.25);
+            Recording ship = ShipPast(moon, out double leavesUT);
+            OrbitSegment on = ship.OrbitSegments[2];
+            var pieces = new List<MoonTrip.Piece> { new MoonTrip.Piece { Recording = ship, FromUT = 0.0, ToUT = double.PositiveInfinity } };
+            if (after == "burns later")
+            {
+                on.endUT = leavesUT + 20000.0;
+                ship.OrbitSegments[2] = on;
+                on.startUT = on.endUT;
+                on.endUT += 10000.0;
+                on.semiMajorAxis *= 1.05;
+                ship.OrbitSegments.Add(on);
+            }
+            else if (after == "comes down")
+                ship.TrackSections.Add(new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.Atmospheric,
+                    startUT = leavesUT + 29900.0, endUT = leavesUT + 30000.0, frames = new List<TrajectoryPoint>(),
+                });
+            else if (after == "falls to the ground")
+            {
+                // Its predicted fall is one more orbit, the same one, to where it hits; no part of it is a flight in the air.
+                ship.TerminalStateValue = TerminalState.Destroyed;
+                on.endUT = leavesUT + 20000.0;
+                ship.OrbitSegments[2] = on;
+                on.startUT = on.endUT;
+                on.endUT += 10000.0;
+                on.isPredicted = true;
+                ship.OrbitSegments.Add(on);
+            }
+            else if (after == "goes round for laps")
+            {
+                on.endUT = leavesUT + 3.0 * Orbit(on, PlanetGM).Period;
+                ship.OrbitSegments[2] = on;
+            }
+            else if (after == "meets another ship")
+            {
+                var other = new Recording { RecordingId = "other", VesselPersistentId = 8 };
+                on.startUT = leavesUT + 25000.0;
+                other.OrbitSegments.Add(on);
+                pieces.Add(new MoonTrip.Piece { Recording = other, FromUT = 0.0, ToUT = double.PositiveInfinity });
+            }
+            MoonArrivalAim aim = Aim(moon, pieces, MoonArrivalAim.MoonPart.TurnsWithPath, out string reason);
+            Assert.True(aim != null, reason);
+            Assert.Equal(free, aim.ToString().Contains("freeFrom"));
+            if (!free)
+                return;
+            TwoBodyOrbit rounds = Orbit(moon, PlanetGM), pass = Orbit(ship.OrbitSegments[1], MoonGM);
+            pass.GetStateAtUT(leavesUT, out Vector3d edge, out Vector3d speed);
+            for (double psi = -170.0; psi <= 180.0; psi += 10.0)
+            {
+                if (psi == 0.0)
+                    continue;
+                Assert.Contains("from burn=0.0m/s edgeStep=0.00", aim.InWindow(0.0).Describe(psi));
+                OrbitSegment last = aim.InWindow(0.0).PutInto(
+                    ship.OrbitSegments.ConvertAll(s => ReaimSegmentAssembler.RotateLanForParkRephase(s, psi)), "ship", psi).Last();
+                Assert.Equal(leavesUT, last.startUT);
+                Assert.Equal(leavesUT + 30000.0, last.endUT);
+                Orbit(last, PlanetGM).GetStateAtUT(leavesUT, out Vector3d p, out Vector3d v);
+                rounds.GetStateAtUT(leavesUT + aim.ClockDegrees(psi) / 360.0 * rounds.Period, out Vector3d at, out Vector3d moves);
+                Assert.InRange((p - at - MoonBend.Turn(edge, psi * Degree)).magnitude, 0.0, 1.0);
+                Assert.InRange((v - moves - MoonBend.Turn(speed, psi * Degree)).magnitude, 0.0, 0.01);
+            }
+        }
+
+        // The ship falls towards the planet's middle past its moon and its record ends half way down; the recorded orbit goes on into
+        // the ground, which nobody saw.
+        // catches: a launch whose faster fall leads through the planet, let pass because the recorded orbit would have come lower still.
+        [Theory]
+        [InlineData(0.0, 0.0, true)]
+        [InlineData(-300.0, 0.0, true)]
+        [InlineData(-900.0, 0.0, false)]
+        [InlineData(-900.0, 400.0, true)]
+        public void AfterItsLastMoon_NoShipGoesThroughThePlanet(double faster, double sideways, bool flies)
+        {
+            var edge = new Vector3d(4e7, 0.0, 0.0);
+            var falls = new Vector3d(-600.0, 50.0, 0.0);
+            Assert.True(TwoBodyOrbit.TryCreate(edge, falls, PlanetGM, 0.0, out TwoBodyOrbit recorded));
+            recorded.GetStateAtUT(28000.0, out Vector3d end, out Vector3d endVelocity);
+            Assert.True(recorded.PeriapsisRadius < 6e5 && end.magnitude > 1e7);
+            foreach (double ground in new[] { 6e5, double.PositiveInfinity })
+            {
+                var coast = new MoonBend(1, false, 0.0, 28000.0, PlanetGM, end, endVelocity, edge, falls) { GoesFree = true, GroundRadius = ground };
+                // With the ground unknown no lower than the ship was, or a little.
+                Assert.Equal(flies && (faster == 0.0 || ground == 6e5),
+                    coast.TryAim(0.0, 0.0, Vector3d.zero, new Vector3d(faster, sideways, 0.0), out _));
+            }
         }
 
         // A moon and its own moon, whose round is 1 / 18.36 of the outer one's (Tal's is about 1 / 20 of Wal's).

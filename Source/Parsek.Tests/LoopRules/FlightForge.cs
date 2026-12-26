@@ -14,6 +14,16 @@ namespace Parsek.Tests.LoopRules
         /// <summary>NaN: wherever the way in comes down.</summary>
         internal double Lat = double.NaN, Lon = double.NaN;
         internal double Altitude, IncDeg = double.NaN, Ecc, WaitSeconds, Laps;
+        /// <summary>When the trip from another body to this stop leaves and arrives (<see cref="On"/>); null: the cheapest times.</summary>
+        internal double[] Times;
+
+        /// <summary>The same stop, its trip flown at these times. For a trip whose cheapest times stand on the edge of there being no
+        /// way at all: the last digits of a number, which Windows and mono round differently, would decide where the search ends.</summary>
+        internal Stop On(double leaveUT, double arriveUT)
+        {
+            Times = new[] { leaveUT, arriveUT };
+            return this;
+        }
 
         /// <summary>On the ground: the first stop is the launch place. A later one with no place lands where the way in comes
         /// down. The stay is at least <paramref name="waitSeconds"/>, longer when the next flight has to wait for its window.

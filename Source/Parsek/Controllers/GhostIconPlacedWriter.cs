@@ -128,6 +128,17 @@ namespace Parsek
             states.Remove(pid);
         }
 
+        /// <summary>The semi-major axis of the conic kept aside for <paramref name="pid"/> while its
+        /// vessel rides the carrier orbit; false when none is kept.</summary>
+        internal static bool TryGetHeldSemiMajorAxis(uint pid, out double semiMajorAxis)
+        {
+            semiMajorAxis = double.NaN;
+            if (!states.TryGetValue(pid, out PidState state) || !state.HasHeldConic)
+                return false;
+            semiMajorAxis = state.HeldConic.SemiMajorAxis;
+            return true;
+        }
+
         // ---- pure ----
 
         /// <summary>

@@ -35,7 +35,9 @@ namespace Parsek
                 LowOrbitLaunch low = ReadLowOrbitLaunch(request, out PhaseConstraint station, out refusal, out reason);
                 if (low != null)
                 {
-                    if (TimeByTurnedGrid(request, launch, station, low, null, default, FurtherStations.None, " by a longer low orbit", keepsChain))
+                    MissionRelaunchSchedule.StayCuts stayCuts = StayCutsAfterTheStation(request, out double undockUT);
+                    if (TimeByTurnedGrid(request, launch, station, low, null, default, FurtherStations.None, " by a longer low orbit", keepsChain,
+                            stayCuts, undockUT))
                         return null;
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";
@@ -57,7 +59,8 @@ namespace Parsek
             ConstraintExtraction extraction = request.Extraction;
             StationLockResult stationLock = request.StationLock;
             StationOverhead overhead = ReadStationOverhead(
-                extraction, stationLock, request.Committed, request.MemberIndices, request.LeavesDockedTimeOut,
+                extraction, stationLock, request.Committed, request.MemberIndices,
+                request.LeavesDockedTimeOut && StayCutsAfterTheStation(request, out _) == null,
                 source, out station, out refusal, out reason);
             if (overhead == null && refusal != LaunchRefusals.NoPassOverTheSite && refusal != LaunchRefusals.RarerThanWaiting)
                 return null;
@@ -102,7 +105,7 @@ namespace Parsek
             double meetingUT = stationLock.Meeting.UT;
             List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
             LowOrbitWait wait = LowOrbitWait.TryFind(
-                DrawnPieces(request.MemberWindowByIndex, request.Committed, riders, fromUT),
+                MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, riders, fromUT),
                 ship.VesselPersistentId, planet, meetingUT, out reason, first: true);
             if (wait == null)
                 return null;

@@ -690,7 +690,9 @@ namespace Parsek
             tailSeed = default(TailDerivedOrbitSeed);
             detail = null;
 
-            if (traj == null || !terminalMapPresenceRegion)
+            // Past an end whose stored orbit is a dropped prediction's, the stored endpoint body is that
+            // prediction's too: the proto seed answers with the orbit the piece ended on.
+            if (traj == null || !terminalMapPresenceRegion || RecordedEndOrbit.StoredOrbitIsPastEnd(traj))
                 return false;
 
             if (!RecordingEndpointResolver.TryGetPreferredEndpointBodyName(

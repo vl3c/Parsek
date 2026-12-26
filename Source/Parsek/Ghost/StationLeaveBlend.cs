@@ -19,6 +19,10 @@ namespace Parsek
         /// orbit, not beside its recorded self: a hand-over would send the ship across the sky.</summary>
         internal const double MaxGapMeters = 50000.0;
 
+        /// <summary>The farthest a launch is timed to leave a station from its recorded place: the gap still grows a little up to
+        /// the hand-over.</summary>
+        internal const double MaxGapAtLeaveMeters = 0.9 * MaxGapMeters;
+
         /// <summary>
         /// The hand-over of the stretch beside one station that section <paramref name="sectionIndex"/>
         /// belongs to: from the last instant the ship was within

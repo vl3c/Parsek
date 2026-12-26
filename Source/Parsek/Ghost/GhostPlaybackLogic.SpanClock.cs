@@ -201,8 +201,10 @@ namespace Parsek
                 ArrivalCutShift arrivalCutShift = null,
                 EarlierLoopRun earlierRun = null,
                 string windowPathMemberId = null,
-                bool leavesOutBases = false)
+                bool leavesOutBases = false,
+                LoopUnit[] parted = null)
             {
+                this.parted = parted;
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
                 SpanStartUT = spanStartUT;
@@ -286,6 +288,7 @@ namespace Parsek
                 this = from;
                 this.rowsMovedBy += rowsMovedBy;
                 OwnerIndex += rowsMovedBy;
+                flightOwnerIndex += rowsMovedBy;
                 MemberIndices = Moved(from.MemberIndices, rowsMovedBy);
                 memberWindows = Moved(from.memberWindows, rowsMovedBy);
                 memberHiddenPartPids = Moved(from.memberHiddenPartPids, rowsMovedBy);
@@ -295,6 +298,33 @@ namespace Parsek
                 StationApproach = LoopStationApproachPlan.WithRowsMoved(from.StationApproach, rowsMovedBy);
                 EarlierRun = from.EarlierRun?.WithRowsMoved(rowsMovedBy);
             }
+
+            private LoopUnit(in LoopUnit from, int ownerIndex, int[] memberIndices, int flightOwnerIndex)
+            {
+                this = from;
+                OwnerIndex = ownerIndex;
+                MemberIndices = memberIndices;
+                this.flightOwnerIndex = flightOwnerIndex;
+            }
+
+            /// <summary>This unit's clock for some of its members: a run is finished by all the ships of a flight on the clock
+            /// it was started with, and from the next launch on each has a unit of its own (<see cref="Parted"/>). Pure.</summary>
+            /// <param name="flightOwnerIndex"><see cref="FlightOwnerIndex"/></param>
+            internal LoopUnit WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)
+                => new LoopUnit(this, ownerIndex, memberIndices, flightOwnerIndex);
+
+            private readonly int? flightOwnerIndex;
+
+            /// <summary>The owner of the unit whose ship the flight is timed for: the same for all units of one flight whose ships
+            /// part (<see cref="Parted"/>), and <see cref="OwnerIndex"/> on every other unit.</summary>
+            internal int FlightOwnerIndex => flightOwnerIndex ?? OwnerIndex;
+
+            private readonly LoopUnit[] parted;
+
+            /// <summary>The units of the ships that part from this one's and go their own way round the Sun, each launching
+            /// where it parts (<see cref="LaunchPlan.Parted"/>): units of the set like any other. Empty on every other unit.
+            /// Runtime-only, never persisted.</summary>
+            internal IReadOnlyList<LoopUnit> Parted => parted ?? System.Array.Empty<LoopUnit>();
 
             private static int[] Moved(int[] rows, int by) => rows == null ? null : System.Array.ConvertAll(rows, i => i + by);
 
@@ -1099,6 +1129,46 @@ namespace Parsek
             /// <summary>Where the map draws this set's ships beside a real station; null for a set made without
             /// a view of the live vessels.</summary>
             internal BesideStationPaths BesideStations { get; }
+
+            /// <summary>True when <paramref name="index"/> is drawn now by the unit of another ship of the flight of
+            /// <paramref name="unit"/>: one that parted from its ship, or the one that ship parted from. Pure.</summary>
+            internal bool IsLiveWithAnotherShip(
+                in LoopUnit unit, int index, IReadOnlyList<IPlaybackTrajectory> trajectories, double currentUT)
+                => TryGetUnitOfAnotherShip(unit, index, out LoopUnit ship) && index < trajectories.Count && trajectories[index] != null
+                    && DecideUnitMemberRenderAt(ship, currentUT, ship.MemberStartUT(index, trajectories[index].StartUT),
+                        ship.MemberEndUT(index, trajectories[index].EndUT), out _, out _, out _) == UnitMemberRenderDecision.Render;
+
+            /// <summary>The row of the vessel of <paramref name="index"/> that <see cref="IsLiveWithAnotherShip"/> now, or null.</summary>
+            internal int? FindLiveWithAnotherShip(
+                in LoopUnit unit, int index, IReadOnlyList<IPlaybackTrajectory> trajectories, double currentUT)
+            {
+                foreach (LoopUnit ship in unitsByOwner.Values)
+                    if (ship.OwnerIndex != unit.OwnerIndex && ship.FlightOwnerIndex == unit.FlightOwnerIndex)
+                        foreach (int row in ship.MemberIndices)
+                            if (row >= 0 && row < trajectories.Count && trajectories[row] != null
+                                && IsSameWatchedVessel(trajectories[index].RecordedVesselGuid, trajectories[index].VesselName,
+                                    trajectories[row].RecordedVesselGuid, trajectories[row].VesselName)
+                                && IsLiveWithAnotherShip(unit, row, trajectories, currentUT))
+                                return row;
+                return null;
+            }
+
+            /// <summary>True when the vessel of <paramref name="index"/> is recorded past <paramref name="endUT"/> with another ship
+            /// of the flight of <paramref name="unit"/>. Pure.</summary>
+            internal bool GoesOnWithAnotherShip(
+                in LoopUnit unit, int index, IReadOnlyList<IPlaybackTrajectory> trajectories, double endUT)
+            {
+                foreach (LoopUnit ship in unitsByOwner.Values)
+                    if (ship.OwnerIndex != unit.OwnerIndex && ship.FlightOwnerIndex == unit.FlightOwnerIndex
+                        && HasLaterSameVesselRow(ship, trajectories, index, endUT))
+                        return true;
+                return false;
+            }
+
+            /// <summary>The unit that owns <paramref name="index"/> when that is another ship's of the flight of
+            /// <paramref name="unit"/>.</summary>
+            internal bool TryGetUnitOfAnotherShip(in LoopUnit unit, int index, out LoopUnit ship)
+                => TryGetUnitForMember(index, out ship) && ship.OwnerIndex != unit.OwnerIndex && ship.FlightOwnerIndex == unit.FlightOwnerIndex;
 
             /// <summary>This set with <see cref="BesideStations"/>.</summary>
             internal LoopUnitSet WithBesideStations(BesideStationPaths paths)

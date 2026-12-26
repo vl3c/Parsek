@@ -326,6 +326,57 @@ namespace Parsek.Tests
                 ReturnCraftSections(), 1, double.NaN));
         }
 
+        // A probe that left its ship at 100: one sample of the split, then samples of its own flight.
+        private static List<TrackSection> SplitProbe(double gap)
+        {
+            TrackSection split = Relative(100.0, 100.0 + gap, 100.0);
+            split.frames = new List<TrajectoryPoint> { Offset(100.0) };
+            split.bodyFixedFrames = new List<TrajectoryPoint> { Pt(100.0) };
+            return new List<TrackSection> { split, Absolute(100.0 + gap, 150.0) };
+        }
+
+        // catches: a probe hidden for its first half second though its recording starts at the split
+        // (lane GS-8 2026-12-26_0455: the split at 147.12, the next sample at 147.64).
+        [Theory]
+        // gap to the first ordinary sample, time after the split, seam
+        [InlineData(0.52, 0.0, true)]
+        [InlineData(0.52, 0.02, true)]
+        [InlineData(0.52, 0.5, true)]
+        [InlineData(0.54, 0.53, true)]
+        [InlineData(1.0, 0.5, true)]
+        [InlineData(1.02, 0.5, false)]
+        public void LoneSampleOfASplit_IsDrawnTowardsTheNextSection(double gap, double after, bool seam)
+        {
+            List<TrackSection> sections = SplitProbe(gap);
+            Assert.Equal(seam, EdgeSeam(sections, 0, 100.0 + after));
+
+            var traj = new MockTrajectory
+            {
+                RecordingId = "probe-rec", IsDebris = false, ParentAnchorRecordingId = "parent-rec", EndUTOverride = 150.0,
+            };
+            traj.TrackSections.AddRange(sections);
+            Assert.Equal(!seam, Retires(traj, 100.0 + after, out string reason));
+            Assert.Equal(seam ? DebrisRelativePlaybackPolicy.CoveredBySectionSeamReason
+                : "relative-only-without-body-fixed-primary", reason);
+            List<TrajectoryPoint> samples = DebrisRelativePlaybackPolicy.RelativeEdgeSeamSamples(
+                traj, 0, 100.0 + after, out _);
+            Assert.Equal(seam, samples != null);
+            if (seam)
+                Assert.Equal(new[] { 100.0, 100.0 + gap }, new[] { samples[0].ut, samples[1].ut });
+        }
+
+        [Fact]
+        public void LoneSample_NotOfASplit_OrWithNothingAfterIt_IsNotASeam()
+        {
+            List<TrackSection> later = SplitProbe(0.3);
+            later.Insert(0, Absolute(50.0, 100.0));
+            Assert.False(EdgeSeam(later, 1, 100.1));
+
+            List<TrackSection> alone = SplitProbe(0.3);
+            alone.RemoveAt(1);
+            Assert.False(EdgeSeam(alone, 0, 100.1));
+        }
+
         // The next section repeats this one's last sample, so the far sample is its second one, and
         // both come back body-fixed (never the anchor-local metre offsets of the same instants).
         [Fact]
@@ -369,13 +420,15 @@ namespace Parsek.Tests
         }
 
         // The last section of a recording (an EVA that ends at the boarding), or one an orbit-only
-        // section follows: the ghost goes on along its last stretch, at most half a second (todo
-        // GHOST-TAIL-LEFTOVERS).
+        // section follows: the ghost goes on along its last stretch, at most one of its own sample
+        // intervals, 2 s here (todos GHOST-TAIL-LEFTOVERS, REWATCH-ENDS-IN-SECTION-TAIL-HOLE).
         [Theory]
         [InlineData(0.16, false, true)]
         [InlineData(0.16, true, true)]
-        [InlineData(0.52, false, false)]
-        [InlineData(0.52, true, false)]
+        [InlineData(1.0, false, true)]
+        [InlineData(1.0, true, true)]
+        [InlineData(2.1, false, false)]
+        [InlineData(2.1, true, false)]
         public void TryGetRelativeSectionEdgeSeam_NothingToDrawTowards_CarriesOnAlongTheLastStretch(
             double gap, bool orbitOnlyNext, bool seam)
         {
@@ -400,6 +453,89 @@ namespace Parsek.Tests
             Assert.Equal(1.1 + 0.1 * gap / 2.0, after.latitude, 9);
             Assert.Equal(-179.9 + 0.2 * gap / 2.0, after.longitude, 9);
             Assert.Equal(5010.0 + 10.0 * gap / 2.0, after.altitude, 6);
+        }
+
+        // The bound follows the sampling: never under half a second, never over three.
+        [Theory]
+        [InlineData(0.2, 0.5, true)]
+        [InlineData(0.2, 0.6, false)]
+        [InlineData(3.0, 2.9, true)]
+        [InlineData(20.0, 3.0, true)]
+        [InlineData(20.0, 3.1, false)]
+        public void TryGetRelativeSectionEdgeSeam_CarryOnBound_IsTheSectionsOwnSampleInterval(
+            double spacing, double gap, bool seam)
+        {
+            var sections = new List<TrackSection>
+                { Sampled(100.0, 140.0 + gap, 100.0, 140.0 - spacing, 140.0) };
+            Assert.Equal(seam, EdgeSeam(sections, 0, 140.0 + gap / 2.0));
+        }
+
+        // A probe that came off its ship: the section on the ship ends a few physics ticks after its
+        // last sample, or, on a sparse coast, a second after it with an orbit next.
+        private static MockTrajectory Probe(double hole, double spacing, TrackSection? next)
+        {
+            var traj = new MockTrajectory
+            {
+                RecordingId = "probe-rec", VesselName = "Probe", IsDebris = false,
+                ParentAnchorRecordingId = "parent-rec", EndUTOverride = 500.0,
+            };
+            traj.TrackSections.Add(Sampled(100.0, 200.0 + hole, 100.0, 200.0 - spacing, 200.0));
+            if (next.HasValue) traj.TrackSections.Add(next.Value);
+            foreach (TrackSection s in traj.TrackSections)
+                if (s.frames != null) traj.Points.AddRange(s.frames);
+            return traj;
+        }
+
+        private static TrackSection Orbit(double startUT) => new TrackSection
+        {
+            referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = startUT, endUT = 500.0,
+        };
+
+        // Todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE: one frame in the hole retired the probe's ghost,
+        // which ended the watch and with it the rewatch.
+        [Theory]
+        [InlineData("relative", 0.04, 0.5)]
+        [InlineData("absolute", 0.04, 0.5)]
+        [InlineData("orbit", 0.04, 0.5)]
+        [InlineData("orbit", 1.0, 3.0)]
+        public void HoleInsideTheSectionsTail_IsDrawn_NotRetired(string nextKind, double hole, double spacing)
+        {
+            double end = 200.0 + hole;
+            TrackSection next = nextKind == "relative" ? Relative(end, 500.0, 500.0)
+                : nextKind == "absolute" ? Absolute(end, 500.0) : Orbit(end);
+            MockTrajectory traj = Probe(hole, spacing, next);
+            double ut = 200.0 + hole / 2.0;
+
+            Assert.False(Retires(traj, ut, out string reason));
+            Assert.Equal(DebrisRelativePlaybackPolicy.CoveredBySectionSeamReason, reason);
+            Assert.True(GhostPlaybackEngine.AuthoredFrameGapHasShadowCoverage(traj, ut));
+            Assert.NotNull(DebrisRelativePlaybackPolicy.RelativeEdgeSeamSamples(traj, 0, ut, out _));
+        }
+
+        [Theory]
+        [InlineData("absolute", 0.6)]
+        [InlineData("orbit", 3.5)]
+        public void LongHoleInsideTheSectionsTail_StillRetires(string nextKind, double hole)
+        {
+            double end = 200.0 + hole;
+            MockTrajectory traj = Probe(hole, 3.0, nextKind == "absolute" ? Absolute(end, 500.0) : Orbit(end));
+
+            Assert.True(Retires(traj, 200.0 + hole / 2.0, out string reason));
+            Assert.Equal("relative-and-body-fixed-frames-out-of-range", reason);
+            Assert.False(GhostPlaybackEngine.AuthoredFrameGapHasShadowCoverage(traj, 200.0 + hole / 2.0));
+        }
+
+        [Fact]
+        public void BodyFixedPrimary_TriesTheEdgeSeamBeforeItRefuses()
+        {
+            string source = ParsekFlightGhostPositionerSourceFiles.ReadAll(
+                System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "Source", "Parsek")));
+            int start = source.IndexOf("IGhostPositioner.TryPositionFromBodyFixedPrimary(", StringComparison.Ordinal);
+            Assert.True(start > 0);
+            int seam = source.IndexOf("if (TryDrawBodyFixedPrimaryEdgeSeam(", start, StringComparison.Ordinal);
+            int refusal = source.IndexOf("Single-sample body-fixed primary data is rejected", start, StringComparison.Ordinal);
+            Assert.InRange(seam, start, refusal);
         }
 
         private static Recording Seamed(params TrackSection[] sections)
@@ -433,9 +569,9 @@ namespace Parsek.Tests
             Recording hole = Seamed(Relative(100.0, 113.0, 110.0), Absolute(113.0, 150.0));
             Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RelativeNotCovered, Plan(hole, 111.0).Refusal);
 
-            // A parent-anchored recording keeps its own rule: its ghost retires there.
+            // A part that came off a parent is placed there too: its ghost no longer retires.
             short1.ParentAnchorRecordingId = "parent-rec";
-            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.RelativeNotCovered, Plan(short1, 110.1).Refusal);
+            Assert.Equal(GhostMapPlacementResolver.PlacementRefusal.None, Plan(short1, 110.1).Refusal);
 
             // The next section starts with this one's last sample and is Absolute: a flat sample, no shadow.
             TrackSection next = Absolute(112.0, 150.0);
@@ -487,7 +623,8 @@ namespace Parsek.Tests
             int seamEnd = source.IndexOf(
                 "private void RetireUnresolvedRecordedRelative(", seam, StringComparison.Ordinal);
             string body = source.Substring(seam, seamEnd - seam);
-            Assert.Contains("trajectory.ParentAnchorRecordingId != null", body);
+            // A parent-anchored recording is drawn there too, but never across a station leave.
+            Assert.Contains("trajectory.ParentAnchorRecordingId == null && StationLeaveBlend.TryGetSamplesAcross(", body);
             Assert.Contains("TryGetRelativeSectionEdgeSeam(", body);
         }
 

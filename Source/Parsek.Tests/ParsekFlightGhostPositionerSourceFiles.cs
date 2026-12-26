@@ -38,6 +38,7 @@ namespace Parsek.Tests
             "ParsekFlightGhostPositioner.Points.cs",
             "ParsekFlightGhostPositioner.RecordedRelative.cs",
             "ParsekFlightGhostPositioner.RelativeAnchor.cs",
+            "ParsekFlightGhostPositioner.SeamCarry.cs",
             "ParsekFlightGhostPositioner.StationApproach.cs",
             "ParsekFlightGhostPositioner.StationLeave.cs",
             "ParsekFlightGhostPositioner.TailLift.cs",

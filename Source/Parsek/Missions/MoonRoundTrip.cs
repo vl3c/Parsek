@@ -12,12 +12,18 @@ namespace Parsek
     // of a lap is waited out in the low orbit beside the station, or the coast is flown a little longer or shorter
     // (MoonWay). The moon's own ground, where it does not follow the planet, is waited for in the low orbit round the
     // moon: after the launch from it, and before the landing on it.
+    //
+    // A station round the moon at either end is timed too. The ship leaves the first when that passes the place the path
+    // is turned to (StationOverhead), and the way to the planet's station takes up the rest. It comes back on a pass of the
+    // last, and the way there takes up the rest.
     // Nothing here names a body or knows a route. Pure.
     internal sealed class MoonRoundTrip : LowOrbitMeeting
     {
         // The passes asked for one that can be flown: the moon may stand too far aside for months.
         private const int StepsProbed = 4096;
         private const int StepsWanted = 64;
+        // The passes of the moon's station tried for one the way back can be flown to.
+        private const int MostPasses = 16;
 
         /// <summary>The four parts of the flight that a launch can change; null where it changes nothing.</summary>
         internal struct FourWays
@@ -33,6 +39,8 @@ namespace Parsek
             /// <summary>The part at the moon turns with its ground up to the edge of its space: no low orbit was flown
             /// there, or the moon takes its ground along.</summary>
             public bool LeavesGround, ComesToGround;
+            /// <summary>When the station round the moon it leaves, or comes back to, passes the turned path; null for none.</summary>
+            public StationOverhead LeavesStation, ComesToStation;
 
             internal MoonWay[] All() => new[] { Up, ToPlanet, Back, Down };
         }
@@ -41,6 +49,9 @@ namespace Parsek
         {
             private readonly MoonWay.FlownWay[] flown;
             internal override MoonLaunch? OfTheMoon { get; }
+            private readonly double nextLeftoverSeconds;
+
+            internal override double LeftoverAtLaterDock(int laterDock) => nextLeftoverSeconds;
 
             internal RoundLaunch(MoonRoundTrip trip, double atMoonSeconds, double backSeconds, MoonWay.FlownWay[] flown, PathChange[] changes)
                 : base(atMoonSeconds - flown[0].Seconds, atMoonSeconds + flown[1].Seconds, flown[0].Wait,
@@ -48,6 +59,7 @@ namespace Parsek
                     new LoopPathLaunch(atMoonSeconds - flown[0].Seconds, trip.leavesMoonUT, changes, trip.trip.BodyAt, comesBackUT: trip.comesBackUT))
             {
                 this.flown = flown;
+                nextLeftoverSeconds = trip.ways.ComesToStation?.LeftoverOrNaN(backSeconds) ?? LeftoverSeconds;
                 OfTheMoon = new MoonLaunch(atMoonSeconds, flown[2].Way, flown[1].Way, backSeconds - atMoonSeconds);
             }
 
@@ -94,8 +106,8 @@ namespace Parsek
             string planet = trip.PlanetName;
             leavesMoonUT = trip.CrossingUTs[0];
             comesBackUT = Array.Find(trip.ShipCrossings, c => c.To != planet).UT;
-            PeriodSeconds = ways.ToPlanet.Tie.LapSeconds;
-            BiasSeconds = ways.ToPlanet.Tie.BiasSeconds;
+            PeriodSeconds = ways.LeavesStation?.PeriodSeconds ?? ways.ToPlanet.Tie.LapSeconds;
+            BiasSeconds = ways.LeavesStation?.BiasSeconds ?? ways.ToPlanet.Tie.BiasSeconds;
             LoopPathTurn leaves = ways.LeavesGround ? moon.PathTurnOverTheGround : ways.Up == null ? moon.PathTurn
                 : moon.PathTurn.Between(ways.Up.TurnsAtUT, ways.Up.Tie.PathTurnAt(trip.MoonName), double.NaN, null);
             LoopPathTurn comes = ways.ComesToGround ? moon.PathTurnOverTheGround : ways.Down == null ? moon.PathTurn
@@ -123,17 +135,25 @@ namespace Parsek
             return good > 0 ? round : null;
         }
 
-        /// <summary>The launch that docks on lap <paramref name="step"/> of the station; false when one of its parts
-        /// cannot be flown. Pure.</summary>
+        /// <summary>The launch that docks on lap <paramref name="step"/> of the station, or leaves the one round the moon on
+        /// that pass; false when one of its parts cannot be flown. Pure.</summary>
         internal override bool TryReadLaunch(long step, out Launch launch)
         {
             launch = null;
-            double docks = step * PeriodSeconds - BiasSeconds;
+            double docks = step * PeriodSeconds - BiasSeconds, leaves;
             var flown = new MoonWay.FlownWay[4];
-            if (!ways.ToPlanet.TryFlyFromStation(docks, out double leaves, out flown[1])
-                || !ways.Back.TryFlyFromStation(docks, out double comesBack, out flown[2])
-                || (ways.Up != null && !ways.Up.TryFly(leaves, out flown[0]))
-                || (ways.Down != null && !ways.Down.TryFly(comesBack, out flown[3])))
+            if (ways.LeavesStation == null)
+            {
+                if (!ways.ToPlanet.TryFlyFromStation(docks, out leaves, out flown[1]) || (ways.Up != null && !ways.Up.TryFly(leaves, out flown[0])))
+                    return false;
+            }
+            else
+            {
+                if (!ways.LeavesStation.TryReadExactPass(step, out leaves) || !ways.ToPlanet.TryFly(leaves, out flown[1]))
+                    return false;
+                docks = leaves + flown[1].Seconds;
+            }
+            if (!TryComeBack(docks, out double comesBack, out flown[2]) || (ways.Down != null && !ways.Down.TryFly(comesBack, out flown[3])))
                 return false;
             RoundLaunch found = Make(leaves, comesBack, flown);
             if (!moon.TryAim(found.OfTheMoon.Value, out _))
@@ -141,6 +161,24 @@ namespace Parsek
             launch = found;
             return true;
         }
+
+        // Back from the planet's station: at any time, or on the first pass of the moon's station the way there can be flown to.
+        private bool TryComeBack(double docks, out double comesBack, out MoonWay.FlownWay flown)
+        {
+            StationOverhead passes = ways.ComesToStation;
+            if (passes == null)
+                return ways.Back.TryFlyFromStation(docks, out comesBack, out flown);
+            long next = (long)Math.Floor((docks + passes.BiasSeconds) / passes.PeriodSeconds);
+            for (int i = 0; i <= MostPasses; i++)
+                if (passes.TryReadExactPass(next + i, out comesBack) && ways.Back.TryFlyBetween(docks, comesBack, out flown))
+                    return true;
+            comesBack = double.NaN;
+            flown = default;
+            return false;
+        }
+
+        internal override long StepOf(double leavesAfterSeconds, double arrivesAfterSeconds)
+            => base.StepOf(leavesAfterSeconds, ways.LeavesStation != null ? leavesAfterSeconds : arrivesAfterSeconds);
 
         private RoundLaunch Make(double leaves, double comesBack, MoonWay.FlownWay[] flown)
         {
@@ -198,7 +236,9 @@ namespace Parsek
 
         public override string ToString()
             => "moon=[" + moon + "] up=[" + (ways.Up?.ToString() ?? "as recorded") + "] to the station=[" + ways.ToPlanet + "] back=[" + ways.Back
-                + "] down=[" + (ways.Down?.ToString() ?? "as recorded") + "] beside=[" + Companions + "] flown="
+                + "] down=[" + (ways.Down?.ToString() ?? "as recorded") + "]"
+                + (ways.LeavesStation == null ? "" : " from its station=[" + ways.LeavesStation + "]")
+                + (ways.ComesToStation == null ? "" : " to its station=[" + ways.ComesToStation + "]") + " beside=[" + Companions + "] flown="
                 + UsableShare.ToString("F3", CultureInfo.InvariantCulture);
     }
 }

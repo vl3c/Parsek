@@ -47,7 +47,7 @@
 # recording and the flight's two, three when the recorder CommitTree re-takes got two frames in
 # (ASR-9); (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_1958`, PASS, 191 s wall).
 # =============================================================================
 schema = 1
 id = "CI-14-resumed-spawn-docked-rewind"
@@ -55,7 +55,7 @@ tier = "operator"
 description = "CI-14 (todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07): a ship Parsek spawned and the player flew on is docked by a later flight, which is then rewound. Its recording must be marked as taken over by the docked stack, and after the rewind it plays without a second ghost beside it and one docked stack is spawned."
 instanceProfile = "stock-minimal"
 tags = ["CI-14", "dock", "rewind", "claimed-hold", "identity-link", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"

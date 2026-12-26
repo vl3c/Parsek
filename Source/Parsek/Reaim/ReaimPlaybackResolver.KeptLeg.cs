@@ -67,6 +67,7 @@ namespace Parsek.Reaim
                         landing = default(LandingAim.Window);
                     string notLater = null;
                     double ownTurnDeg = arrivalTurnDeg;
+                    LiveShell ownShell = shell;
                     if (landing.ArrivesLater)
                     {
                         aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
@@ -86,6 +87,9 @@ namespace Parsek.Reaim
                     notAimed = notLater ?? notAimed;
                     if (NeedsAnotherWayToTheMoon(plan, window, landing, aimed, arrivalTurnDeg))
                     {
+                        // As between planets: the path kept may not be one that arrives later.
+                        if (arrivesLaterSeconds > 0.0)
+                            (shell, cornerDeg) = (ownShell, double.NaN);
                         MeetTheMoonFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody, targetBody,
                             burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, out arrivesLaterSeconds, ref cornerDeg);
                         aimed = arrivesLaterSeconds > 0.0 && !landing.TurnsTheWayIn;
@@ -257,8 +261,8 @@ namespace Parsek.Reaim
                 shell.Detail = detail;
                 return OrbitArrivalTurn.ReasonEntryState;
             }
-            bool prograde = !ReaimTransferSynthesizer.IsRetrogradeTransfer(RecordedHeliocentricInclination(
-                memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT));
+            bool prograde = RecordedLegGoesWith(launchBody.orbit.inclination, launchBody.orbit.LAN,
+                memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT);
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
                 toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg,

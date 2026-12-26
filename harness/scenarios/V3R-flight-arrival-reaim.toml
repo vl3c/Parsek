@@ -1,6 +1,6 @@
 schema = 1
 id = "V3R-flight-arrival-reaim"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLOWN GREEN `2026-12-25_2312`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
@@ -32,7 +32,7 @@ id = "V3R-flight-arrival-reaim"
 # Rewind/structure blocks stay REPORT-ONLY until the companion completes.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). FLIGHT-scene loop-arrival dwell over the committed duna-direct fixture in ENGAGED re-aim mode: TimeJump legs + 1x holds spanning both recorded SOI handoffs with ghostRenderTracing and the new loop-seam-teleport Tier-C instrument armed. The reproduction half of the A/B: the known re-aim seam teleport is EXPECTED to raise here, and the post-reading arming pins it as the regression target that flips when the option-3 fix lands."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2312` (see the top of this file). FLIGHT-scene loop-arrival dwell over the committed duna-direct fixture in ENGAGED re-aim mode: TimeJump legs + 1x holds spanning both recorded SOI handoffs with ghostRenderTracing and the new loop-seam-teleport Tier-C instrument armed. The reproduction half of the A/B: the known re-aim seam teleport is EXPECTED to raise here, and the post-reading arming pins it as the regression target that flips when the option-3 fix lands."
 instanceProfile = "stock-minimal"
 tags = ["V3", "flight-arrival", "reaim", "interplanetary", "loop-dwell", "flown"]
 

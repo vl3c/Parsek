@@ -1255,13 +1255,17 @@ namespace Parsek
             // Mid-chain segments: hold ghost at final position
             if (evt.Flags.isMidChain && !evt.PastEffectiveEnd)
             {
+                // A stretch nobody recorded comes before the next piece: the ship is on its orbit
+                // until then, and so is its ghost and the watch on it.
+                if (TryStartChainPauseCoast(evt, isWatched, out double nextPieceUT))
+                    return;
                 // Auto-follow watch mode to next chain segment
                 if (isWatched)
                 {
                     var committed = PlaybackRows.All;
                     if (evt.Index >= 0 && evt.Index < committed.Count)
                     {
-                        int nextTarget = host.FindNextWatchTargetFromPolicy(evt.Index, committed[evt.Index]);
+                        int nextTarget = FindNextWatchTargetOnCompletion(evt.Index, committed[evt.Index]);
                         if (nextTarget >= 0)
                         {
                             if (host.TransferWatchToNextSegmentFromPolicy(nextTarget))
@@ -1284,8 +1288,11 @@ namespace Parsek
                             // so UpdateWatchCamera retries FindNextWatchTarget every frame.
                             // Without this, the camera stays stuck on the stale ghost position
                             // indefinitely (no retry mechanism, no hold timer).
-                            float holdSeconds = DeferredWatchTransferHoldSeconds;
-                            host.StartWatchHoldFromPolicy(CurrentHoldRealTime() + holdSeconds);
+                            GhostPlaybackLogic.ComputePendingWatchHoldWindow(DeferredWatchTransferHoldSeconds,
+                                CurrentHoldRealTime(), evt.CurrentUT, nextPieceUT, EndHoldWarpRate(),
+                                out float holdUntilRealTime, out float holdMaxRealTime);
+                            StartEndWatchHold(holdUntilRealTime, nextPieceUT, holdMaxRealTime);
+                            float holdSeconds = holdUntilRealTime - CurrentHoldRealTime();
                             ParsekLog.Info("Policy",
                                 $"Mid-chain watch hold started for #{evt.Index}: " +
                                 $"next chain ghost not spawned yet, retrying for {holdSeconds:F0}s");

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek.Reaim
 {
@@ -56,7 +57,8 @@ namespace Parsek.Reaim
         /// path (<see cref="ReaimPlaybackResolver.MayTurnArrival"/>). Any other window is drawn on the flat path,
         /// so that is the one whose cost counts.</summary>
         internal bool MayBend;
-        /// <summary>From which sides the recorded way in can be reached.</summary>
+        /// <summary>From which sides the recorded way in can be reached, turned to its path or, on a planet that turns too slowly
+        /// to wait for, to its ground.</summary>
         internal ArrivalSide Side;
 
         public bool Equals(WindowPathTerms o)
@@ -79,8 +81,7 @@ namespace Parsek.Reaim
         {
             RecordedDepartureUT, RecordedFlightSeconds, FirstDepartureUT, CadenceSeconds, SynodicSeconds,
             StepSeconds, MaxShiftSeconds, MaxLaterSeconds, FirstMaxEarlierSeconds, MayLeave ? 1.0 : 0.0, MayBend ? 1.0 : 0.0,
-            Side.Along, Side.Up,
-        };
+        }.Concat(Side.TellsApart).ToArray();
 
         private static bool Same(TourBody a, TourBody b)
         {
@@ -318,7 +319,7 @@ namespace Parsek.Reaim
                 new TripCost.End { Mu = Terms.Launch.Mu, Radius = Terms.LaunchRadius },
                 new TripCost.End { Mu = Terms.Target.Mu, Radius = Terms.TargetRadius },
                 mustClose: mustClose && (seconds > Terms.RecordedFlightSeconds || !Terms.MayLeave), mayBend: mayBend,
-                side: side);
+                side: side, arrivalUT: arrivalUT);
         }
 
         /// <summary>The room the paths of this unit are looked for in. Pure.</summary>

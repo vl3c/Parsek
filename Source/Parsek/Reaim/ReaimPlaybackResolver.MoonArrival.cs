@@ -19,6 +19,9 @@ namespace Parsek.Reaim
         private const double NextToNoTurnDeg = 0.01;
         // A path that comes in up to this far to the side of the way in turns the corner at the planet's edge unseen.
         private const double HiddenCornerDeg = 90.0;
+        // Where nothing else leads to a station round the moon the ship passes that moon's edge with a corner of up to 150
+        // degrees, as a share of its speed there: it is drawn across the moon's space, and past the moon itself.
+        private static readonly double SharpestMoonEdgeStep = 2.0 * Math.Sin(75.0 * Math.PI / 180.0);
         private const string ReasonOutOfReach = "moon-out-of-reach";
 
         // The station such a window is timed to is in its recorded place, but its moon is not: it waits docked for that
@@ -26,18 +29,32 @@ namespace Parsek.Reaim
         private static bool NeedsATurnToWaitDocked(in ReaimMissionPlan plan, double turnDeg)
             => plan.WaitsDockedAtItsStation && turnDeg == 0.0;
 
+        /// <summary>What a window may ask of its ships to have its moon in reach, the least first.</summary>
+        private enum MoonReach
+        {
+            /// <summary>A burn a ship may make.</summary>
+            CheapBurn,
+            /// <summary>One no ship makes otherwise.</summary>
+            AnyBurn,
+            /// <summary>A corner at the moon's edge that is over the limit too.</summary>
+            SharpCorner,
+        }
+
+        private static readonly MoonReach[] MoonReaches = { MoonReach.CheapBurn, MoonReach.AnyBurn, MoonReach.SharpCorner };
+
         // Only a turn that was asked for is refused; the one a window comes to by itself is not known yet.
         private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, long window, double? psiDeg, out string why)
         {
-            why = psiDeg.HasValue && !MeetsItsMoon(plan, window, psiDeg.Value, true) ? ReasonOutOfReach : null;
+            why = psiDeg.HasValue && !MeetsItsMoon(plan, window, psiDeg.Value, MoonReach.SharpCorner) ? ReasonOutOfReach : null;
             return why != null;
         }
 
-        // anyBurn: also where only a burn no ship makes otherwise leads there.
-        private static bool MeetsItsMoon(in ReaimMissionPlan plan, long window, double psiDeg, bool anyBurn = false)
+        private static bool MeetsItsMoon(
+            in ReaimMissionPlan plan, long window, double psiDeg, MoonReach reach = MoonReach.CheapBurn)
         {
             IMoonWindowAim aim = plan.MoonAimIn(window);
-            return aim == null || (anyBurn ? aim.Reaches(psiDeg) : aim.Meets(psiDeg));
+            return aim == null || (reach == MoonReach.CheapBurn ? aim.Meets(psiDeg)
+                : aim.Reaches(psiDeg) || (reach == MoonReach.SharpCorner && aim.SharpestEdgeStep(psiDeg) <= SharpestMoonEdgeStep));
         }
 
         private static IPlaybackTrajectory AimedAtItsMoon(
@@ -57,8 +74,8 @@ namespace Parsek.Reaim
         }
 
         // The turns that leave the moon in reach, and have its ground in place, the nearest to the window's own
-        // first. anyBurn: in reach for a burn no ship makes otherwise.
-        private static List<double> TurnsThatMeetTheMoon(ReaimMissionPlan plan, long window, double ownPsiDeg, bool anyBurn)
+        // first.
+        private static List<double> TurnsThatMeetTheMoon(ReaimMissionPlan plan, long window, double ownPsiDeg, MoonReach reach)
         {
             // The soonest, as long as the path can come round to it; the others by how nearly it does.
             IReadOnlyList<double> only = plan.MoonAimIn(window)?.OnlyTurns;
@@ -68,7 +85,13 @@ namespace Parsek.Reaim
             if (plan.LandingHold.GroundTurnsByItself)
             {
                 turns = plan.LandingHold.TurnsOntoItsGround(window);
-                turns.RemoveAll(psi => !MeetsItsMoon(plan, window, psi, anyBurn));
+                turns.RemoveAll(psi => !MeetsItsMoon(plan, window, psi, reach));
+                if (reach == MoonReach.SharpCorner)
+                {
+                    // Those within the limit have been tried. The bluntest corner of the others.
+                    turns.RemoveAll(psi => MeetsItsMoon(plan, window, psi, MoonReach.AnyBurn));
+                    return turns.OrderBy(psi => Math.Round(plan.MoonAimIn(window)?.SharpestEdgeStep(psi) ?? 0.0, 6)).ToList();
+                }
             }
             else
             {
@@ -95,7 +118,7 @@ namespace Parsek.Reaim
                 while (away <= 180.0)
                 {
                     double psi = OrbitArrivalTurn.Wrap180(ownPsiDeg + side * away);
-                    bool meets = MeetsItsMoon(plan, window, psi, anyBurn);
+                    bool meets = MeetsItsMoon(plan, window, psi, reach);
                     if (meets)
                         turns.Add(psi);
                     away += meets ? MoonTurnStepDeg : MoonReachStepDeg;
@@ -122,7 +145,8 @@ namespace Parsek.Reaim
         /// Settles a window whose own turn leaves the moon out of reach or its landing place somewhere else:
         /// the nearest turn that does not, on a path that arrives when the moon stands there, for no more than
         /// any aimed arrival may cost; else the nearest one on a path of the window's own length, which waits
-        /// for the moon at the edge; else the nearest one on the path the window has, which jumps to its
+        /// for the moon at the edge; else, at a station round the moon, the one with the bluntest corner at the moon's edge
+        /// (<see cref="SharpestMoonEdgeStep"/>); else the nearest one on the path the window has, which jumps to its
         /// way in there: next to no turn, or where the ground turns by itself one that has it in place. A window
         /// for several moons has its few turns only, and jumps to one of those (rules file, section 7). The wait
         /// of the clock follows the turn every time (<see cref="LandingTurnHold.Terms"/>).
@@ -137,9 +161,12 @@ namespace Parsek.Reaim
             bool groundTurns = plan.LandingHold.GroundTurnsByItself;
             IReadOnlyList<double> only = plan.MoonAimIn(window)?.OnlyTurns;
             double nearest = double.NaN;
-            foreach (bool anyBurn in new[] { false, true })
+            foreach (MoonReach reach in MoonReaches)
             {
-                List<double> turns = TurnsThatMeetTheMoon(plan, window, met ? ownPsiDeg : 0.0, anyBurn);
+                // Only a station round the moon asks for a corner there; elsewhere every turn in reach was tried.
+                if (reach == MoonReach.SharpCorner && !groundTurns)
+                    break;
+                List<double> turns = TurnsThatMeetTheMoon(plan, window, met ? ownPsiDeg : 0.0, reach);
                 if (double.IsNaN(nearest) && turns.Count > 0)
                     nearest = turns[0];
                 foreach (double psi in turns)

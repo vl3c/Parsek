@@ -173,7 +173,10 @@ namespace Parsek.Reaim
                     turnBodies, psi, bodyFixedTurn, groundTailBody,
                     launch && plan.MoonTurnEligible && climb == null ? plan.MoonTurnAxis : null);
                 if (exit != null)
+                {
                     surface.TerminalExtraDegrees = exit.ExtraDegreesOn(piece.TerminalOrbitBody);
+                    surface.TerminalTurn = exit.WholeTurnOn(piece.TerminalOrbitBody);
+                }
                 // What the turn leaves alone is still the aimed one.
                 if (!ReferenceEquals(sections, piece.TrackSections))
                     surface.Sections = surface.Sections ?? sections;

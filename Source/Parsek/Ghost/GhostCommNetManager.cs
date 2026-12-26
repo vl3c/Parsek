@@ -959,7 +959,21 @@ namespace Parsek
                     CelestialBody ob = FindBody(bodyName);
                     try
                     {
-                        if (ob != null
+                        if (RecordedEndOrbit.StoredOrbitIsPastEnd(rec))
+                        {
+                            // The ship waits on the orbit it was left on, not on the end of a
+                            // prediction a later flight replaced.
+                            if (RecordedEndOrbit.TryBuild(rec, out OrbitSegment end, out _, out _)
+                                && (ob = FindBody(end.bodyName)) != null)
+                            {
+                                hasOrbit = true;
+                                e.HeldBody = ob;
+                                e.HeldOrbit = new Orbit(end.inclination, end.eccentricity, end.semiMajorAxis,
+                                    end.longitudeOfAscendingNode, end.argumentOfPeriapsis, end.meanAnomalyAtEpoch,
+                                    end.epoch, ob);
+                            }
+                        }
+                        else if (ob != null
                             && VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(rec, ob, now, out Orbit orbit)
                             && orbit != null)
                         {

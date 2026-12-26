@@ -316,6 +316,14 @@ namespace Parsek
             if (allowEarlyDestroyedDebrisCompletion && earlyDestroyedDebrisCompleted.Contains(i))
                 return true;
 
+            // Past its last sample at a seam the ghost is drawn at that sample and moved on from it.
+            double carrySeconds = 0;
+            if (IsCarriedAcrossSeam(i, traj, f, ctx.currentUT, state, out double seamBaseUT))
+            {
+                carrySeconds = ctx.currentUT - seamBaseUT;
+                ctx.currentUT = seamBaseUT;
+            }
+
             double initialCoveragePlaybackUT = ResolveVisiblePlaybackUT(traj, state, ctx.currentUT);
             if (TryHandleParentAnchoredDebrisCoverageRetired(
                     i, Reaim.ReaimedTrajectory.DrawnSourceAt(traj, initialCoveragePlaybackUT),
@@ -412,8 +420,13 @@ namespace Parsek
             // section can't leak into the current frame's pipeline. The
             // relative positioner sets it back to true if the recorded anchor
             // is unresolvable.
+            double motionBaselineSeconds = 0;
+            Vector3d beforeSeam = carrySeconds > 0
+                ? ReadPositionBeforeSeam(i, traj, state, seamBaseUT, out motionBaselineSeconds) : Vector3d.zero;
             state.anchorRetiredThisFrame = false;
             PositionInRangeGhost(i, traj, state, visiblePlaybackUT, suppressVisualFx, out bool usedBodyFixedPrimary);
+            if (carrySeconds > 0 && !state.anchorRetiredThisFrame)
+                CarryGhostAcrossSeam(i, traj, f, state, beforeSeam, motionBaselineSeconds, carrySeconds);
 
             // Bug #613 (PR #594 P1): when the relative positioner retired the
             // ghost (anchor unresolvable post-rewind), call ApplyFrameVisuals

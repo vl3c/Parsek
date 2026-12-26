@@ -117,6 +117,9 @@ namespace Parsek.Tests.SaveRoundTrip
                             "DockedStayCuts", "DockedStayLeadCuts")
                         .NotPersisted("marks a route-owned Mission, which is never stored",
                             "IsRouteOwned")
+                        .NotPersisted("the launches of all ships of a tour, set only on the copy one ship's loop unit is built from",
+                            "FurtherShipOf")
+                        .Fill("FurtherShipOf", () => ((Parsek.Reaim.TourLaunches)null, 1))
                         .NotPersisted("cache of the docked time a looped mission leaves out, planned again by the next loop-unit build",
                             "StayCutPlan")
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",

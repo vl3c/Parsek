@@ -19,7 +19,7 @@ namespace Parsek
     /// (<see cref="AtArrival"/>): nothing waits for the target to spin there, so a recorded ground-fixed sample drawn at its recorded
     /// place in space has to take the turn its orbits took.</para>
     /// </summary>
-    internal sealed class LaunchSideTurn
+    internal sealed class LaunchSideTurn : ITiltedTurn
     {
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
@@ -29,12 +29,15 @@ namespace Parsek
         // Set on a flight from a moon of a moon only: the moon that one goes round, and how much further both are turned.
         private string outerMoon;
         private double outerDaySeconds, outerExtraDegrees, moonExtraDegrees;
+        // Set on a flight that leaves a tilted station round its moon only: the turn there, and the moon's own frame.
+        private TrajectoryMath.AxisTurn? atTheMoon;
+        private double moonInitialRotationDeg;
         private bool isTimedToAStation;
         private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
         /// <summary>The turn of a tour's part in the frame stored elements live in; none on any other turn.</summary>
-        internal TrajectoryMath.AxisTurn Whole { get; }
+        public TrajectoryMath.AxisTurn Whole { get; }
         /// <summary>The recorded instant the turn begins: the arrival at the target on a turn made
         /// <see cref="AtArrival"/>, else the start of the flight.</summary>
         internal double StartUT { get; private set; } = double.NegativeInfinity;
@@ -74,6 +77,23 @@ namespace Parsek
             outerDaySeconds = daySeconds;
             outerExtraDegrees = extraDegrees;
             moonExtraDegrees = extraDegreesAtTheStart;
+            return this;
+        }
+
+        /// <summary>This turn on a flight that leaves a station round its moon and is aimed on the way: what was flown
+        /// there is turned with the station, by so many degrees more than round the planet.</summary>
+        internal LaunchSideTurn FromTheStation(double extraDegrees)
+        {
+            moonExtraDegrees = extraDegrees;
+            return this;
+        }
+
+        /// <summary>The same from a station on a tilted orbit, which goes round by <paramref name="turn"/> about its own
+        /// normal.</summary>
+        internal LaunchSideTurn FromTheStation(TrajectoryMath.AxisTurn turn, double moonInitialRotationDegrees)
+        {
+            atTheMoon = turn;
+            moonInitialRotationDeg = moonInitialRotationDegrees;
             return this;
         }
 
@@ -157,11 +177,11 @@ namespace Parsek
 
         /// <summary>True when the turn is a rotation (about the moon's tilted orbit normal, or any one of a tour's), not a
         /// number of seconds of spin.</summary>
-        internal bool Tilts => axis != null || groundAngleDeg != null;
+        public bool Tilts => axis != null || groundAngleDeg != null || atTheMoon.HasValue;
 
         /// <summary>The turn of a sample on <paramref name="bodyName"/> in that body's own frame as it stands
         /// at <paramref name="ut"/>; false on any other body and on a turn about the pole. Pure.</summary>
-        internal bool TiltOf(string bodyName, double ut, out TrajectoryMath.AxisTurn turn)
+        public bool TiltOf(string bodyName, double ut, out TrajectoryMath.AxisTurn turn)
         {
             turn = default(TrajectoryMath.AxisTurn);
             if (groundAngleDeg != null)
@@ -170,12 +190,19 @@ namespace Parsek
                 turn = Whole.InFrameAt(stands);
                 return !double.IsNaN(stands);
             }
-            if (axis == null)
+            if (axis == null && !atTheMoon.HasValue)
                 return false;
             bool atPlanet = string.Equals(bodyName, planet, StringComparison.Ordinal);
             if (!atPlanet && !string.Equals(bodyName, moon, StringComparison.Ordinal))
                 return false;
             double day = atPlanet ? planetDaySeconds : moonDaySeconds;
+            if (atTheMoon.HasValue)
+            {
+                // About the pole the frame it is said in does not matter.
+                turn = atPlanet ? TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), Degrees)
+                    : atTheMoon.Value.InFrameAt(moonInitialRotationDeg + (day != 0.0 ? 360.0 * (ut / day) : 0.0));
+                return true;
+            }
             double rotation = (atPlanet ? axis.PlanetInitialRotationDeg : axis.MoonInitialRotationDeg)
                 + (day != 0.0 ? 360.0 * (ut / day) : 0.0);
             turn = axis.Turn(Degrees, bodyName).InFrameAt(rotation);

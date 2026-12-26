@@ -178,7 +178,7 @@ namespace Parsek.Reaim
         internal bool LeavesAStationAtThePlanet => LaunchMoon == null && Station != null;
 
         /// <summary>True when the launch steps settle where the ship leaves (from the ground of a turning moon or of a
-        /// planet with a long day, from a station round a moon, or on whole laps of a station no turn follows), not the turn it
+        /// planet with a long day, from a station round a moon, on whole laps of a station no turn follows, or at an hour between two), not the turn it
         /// would like.</summary>
         internal bool ExitIsFixed(in MoonWindowTurn window)
             => Pad != null || (Ground != null && Ground.LongDay) || LeavesAStationAtItsMoon || window.ExitFixed;
@@ -293,7 +293,8 @@ namespace Parsek.Reaim
             return new MoonLaunchTurns(Departure, OffBest, TurnPeriodSeconds, (k, ut) => solveAt(k, ut, false),
                 LeavesAStationAtItsMoon ? Station.StepsWithItsMoon(MoonPeriodSeconds, Shift, ut => solveAt(0, ut, true))
                     : Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds), Shift, ut => solveAt(0, ut, true)),
-                Ground == null ? (Func<long, double, MoonTurnAnswer>)null : (k, ut) => solveAt(k, ut, true));
+                Ground == null ? (Func<long, double, MoonTurnAnswer>)null : (k, ut) => solveAt(k, ut, true),
+                LaunchMoon == null ? (Func<long, double, MoonTurnAnswer>)null : (k, ut) => solveAt(k, ut, true));
         }
 
         /// <summary>The same launches with their turns; <see cref="MoonLaunchPlanner.WithTurns"/> moves the
@@ -549,6 +550,7 @@ namespace Parsek.Reaim
         internal const string DeclineOtherBody = "timed-to-";
         internal const string DeclineSchedule = "no-schedule: ";
         /// <summary>No refusal of the moon's times: the station round it the flight leaves takes no part in them.</summary>
+        internal const string DeclineStationNotLevel = "station-not-level";
         internal const string DeclineStationNotFollowed = "no turn follows the station round the moon";
 
         /// <summary>

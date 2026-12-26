@@ -24,7 +24,11 @@ namespace Parsek.Reaim
         /// <summary>Its orbit round <see cref="Parent"/>; the default on the root.</summary>
         internal TwoBodyOrbit Orbit;
 
-        internal double LapSeconds => Orbit.Period;
+        /// <summary>One lap; of a ship on an open orbit that of a circle as far out as its lowest point.</summary>
+        internal double LapSeconds => Orbit.IsElliptic ? Orbit.Period
+            : 2.0 * Math.PI * Math.Sqrt(Math.Pow(Orbit.PeriapsisRadius, 3.0) / Orbit.GravitationalParameter);
+
+        internal double MeanRadius => Orbit.IsElliptic ? Orbit.SemiMajorAxis : Orbit.PeriapsisRadius;
 
         /// <summary>True when a flight that meets it at one place of its lap also meets it, turned, at any other: how far
         /// out and how high it stands changes by less than its own space reaches.</summary>
@@ -62,6 +66,9 @@ namespace Parsek.Reaim
         private readonly Dictionary<string, TourBody> known = new Dictionary<string, TourBody>(StringComparer.Ordinal);
 
         internal TourBodyMemo(ITourBodies from) { this.from = from; }
+
+        /// <summary>The game's bodies themselves, which may know more of them.</summary>
+        internal ITourBodies Source => from;
 
         public string HomeName => from.HomeName;
 

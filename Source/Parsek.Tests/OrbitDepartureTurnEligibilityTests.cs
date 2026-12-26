@@ -288,6 +288,32 @@ namespace Parsek.Tests
             Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, -50.0, "ascent")));
         }
 
+        // catches: a base on the ground taken for a station in space (a start from Moho's base kept whole days of Moho); a
+        // station in space let through because the ship also met a base.
+        [Fact]
+        public void ABaseOnTheGround_TurnsWithItsPlanet_AndAStationInSpaceDoesNot()
+        {
+            void Meets(string expected, bool onTheGround, bool aBase, bool dockIsAStation = false)
+            {
+                Row(expected, c =>
+                {
+                    BranchPoint undock = Bp(BranchPointType.Undock, 0.0, "ascent");
+                    c.Branches.Add(undock);
+                    if (dockIsAStation)
+                        c.Branches.Add(Bp(BranchPointType.Dock, 300.0, "tm"));
+                    c.In.HappensOnTheGround = bp => onTheGround && ReferenceEquals(bp, undock);
+                    // Pushed off at the undock, the ship is written against the base for its first second.
+                    TrackSection sec = Frames(ReferenceFrame.Relative, "Kerbin", 0.0, 1.0, "base row", shadow: true);
+                    c.Ascent.TrackSections.Insert(0, sec);
+                    c.In.MeetsABase = (r, s) => aBase && ReferenceEquals(r, c.Ascent) && s.anchorVesselId == sec.anchorVesselId;
+                });
+            }
+            Meets(null, onTheGround: true, aBase: true);
+            Meets("launch-station", onTheGround: false, aBase: true);
+            Meets("launch-station", onTheGround: true, aBase: false);
+            Meets("launch-station", onTheGround: true, aBase: true, dockIsAStation: true);
+        }
+
         [Fact]
         public void MoonAtTheLaunchEnd_DeclinesLaunchMoon()
         {

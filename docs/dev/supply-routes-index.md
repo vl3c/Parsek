@@ -338,6 +338,8 @@ Looped missions:
 - 11-21, 11-24 a dropped stage's fall turns with the planet, plays in loops and does not lengthen the
   loop. 12-09 a burn near a body never landed on stays with its orbit.
 - 12-23 13:48 looped replays and route ships never offer to become real ships.
+- 2026-12-25 18:56: a mission whose probe falls into Jool after its pass launches only every 11 to 12 years, because few launches lead back
+  to that fall: "sounds right". A recorded fall stays a part of the loop (`route-and-loop-rules.md`, section 14, point 10).
 
 ### 5.4 Supply routes
 
@@ -347,6 +349,8 @@ Looped missions:
   kind that was taken there has to be there; only the extra circling fuel is left out where it has no tank for it (built).
 - Read from the 11:10 answer (2026-12-25, not a ruling of its own): cargo is delivered only by a ship that docks. A route with stations round
   several moons of another planet sends no ship at a window where it would miss one of them; its row shows the next ship that leaves.
+- 2026-12-25 21:13: a route that ends at the Space Center: "we have to assume that it means that we come back to the space center and dock to some
+  kind of depot there". It is timed and delivers like one to a base; the game needs no change for it (rules file, "Rules for every situation").
 - 2026-12-24: no ship leaves while the destination is full: "the point of supply routes is to keep it topped up". Read from this: cargo under way counts.
 - 2026-12-23: a run delivers until the station is full, checked on arrival, and the source pays for what
   lands, stop by stop (PR #3557).

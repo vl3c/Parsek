@@ -695,7 +695,9 @@ values = ["timeline-projection"]
 # `sidecar-pann` - the `.pann` smoothing-annotation sidecar, READ and WRITTEN in one
 # run: `Pannotations read OK: recordingId=... block=SmoothingSplineList`
 # (SmoothingPipeline.cs:554) and `Pannotations write OK: recordingId=... bytes=N`
-# (:804). DECLARER: V22T-kerbin-splashdown-ts-arrival.
+# (:804). A file with an older algorithm stamp is read to its header and written anew
+# (`Pannotations whole-file invalidation: ... reason=alg-stamp-drift`), which counts as
+# the read. DECLARER: V22T-kerbin-splashdown-ts-arrival.
 #
 # `sfs-scenario-node` - Parsek's ScenarioModule state written into the save and read
 # back: `OnSave: saving N committed tree(s)` (ParsekScenario.cs:1400), N >= 1, on a

@@ -1,6 +1,6 @@
 schema = 1
 id = "V12A-eeloo-loop-arrival"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLOWN GREEN `2026-12-25_2119`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
@@ -644,7 +644,7 @@ id = "V12A-eeloo-loop-arrival"
 #     Parsek, and deliberately not gated.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). ARMED: the Eeloo program's arrival lane -- TimeJump into the re-aimed Kerbin->Eeloo transfer so the per-window synthesizer runs, pinning the tilt disposition at Eeloo's 6.15 deg inclination, the eccentric-target tof band at e=0.26, the three synth-geometry proximity checks including the MEASURED Eeloo SOI constant, and the cycle-0 re-aimed-transfer-ready line. THE HEADLINE IS A FINDING: the tilt came back state=noop reason=in-plane, not the predicted retained -- the solved conic's 4.0725 deg sits BELOW the 6.6500 deg bound, so the excessive-tilt gate never opened and the retention branch was NOT exercised at Eeloo. ITERATION 4 (2026-08-14): the shared-key blocker was fixed upstream, so the seam-endpoint census pair `evaluated=1 outsideSoi=0` is now ARMED as a 14th token -- with no change to the flown shape, confirming the arrival seam was being reached all along."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2119` (see the top of this file). ARMED: the Eeloo program's arrival lane -- TimeJump into the re-aimed Kerbin->Eeloo transfer so the per-window synthesizer runs, pinning the tilt disposition at Eeloo's 6.15 deg inclination, the eccentric-target tof band at e=0.26, the three synth-geometry proximity checks including the MEASURED Eeloo SOI constant, and the cycle-0 re-aimed-transfer-ready line. THE HEADLINE IS A FINDING: the tilt came back state=noop reason=in-plane, not the predicted retained -- the solved conic's 4.0725 deg sits BELOW the 6.6500 deg bound, so the excessive-tilt gate never opened and the retention branch was NOT exercised at Eeloo. ITERATION 4 (2026-08-14): the shared-key blocker was fixed upstream, so the seam-endpoint census pair `evaluated=1 outsideSoi=0` is now ARMED as a 14th token -- with no change to the flown shape, confirming the arrival seam was being reached all along."
 instanceProfile = "stock-minimal"
 tags = ["V12A", "eeloo", "loop", "playback", "reaim", "tilt", "flown"]
 

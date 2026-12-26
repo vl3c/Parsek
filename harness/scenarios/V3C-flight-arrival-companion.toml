@@ -1,11 +1,13 @@
 schema = 1
 id = "V3C-flight-arrival-companion"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN `2026-12-25_1850`
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. The injected loop now
-# launches at UT 25064953.5 (even step 24306768.4) at the hour at which its ground points it the
-# right way, leaves Kerbin's sphere at 25154214.1 without a wait there and reaches Duna's edge at
-# 30416400.7 (was 28781184.5), 877,032 s of it a longer flight. The live
+# launches at UT 25075169.2 (even step 24299389.8, 36 days before), turned as a whole where it
+# stands: it holds orbits only, no path on the ground, so no hour of the day is looked for. It
+# leaves Kerbin's sphere at 25164429.8 without a wait there and reaches Duna's edge at 30426616.4
+# (was 28781184.5), 877,031 s of it a longer flight. Read off run 2026-12-25_1321, whose stops
+# stood at the edge of a launch timed to its ground (30416400.7), 10,216 s too early. The live
 # DD1 flies the window its own planner picks and commits near 29.2 million, before that edge, so
 # two warp steps after the mission bring the same ghost over the same edge of the same launch. The
 # readings named below are the even clock's and are history.
@@ -207,7 +209,7 @@ id = "V3C-flight-arrival-companion"
 #   same change; the committed token is the defect-class one above.
 # =====================================================================================
 tier = "nightly"  # PROMOTED 2026-09-08 by operator decision (was "operator", the calibration discipline; the three-run discipline is discharged, see the status row)
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). COMPANION FLIGHT: the flown B17 pad-align Duna mission flies a fresh DD1 while the injected looped-interplanetary recording replays ENGAGED re-aim alongside, with the MAP OPEN for the whole flight (EnterMapView before the mission phase) so the flight engine keeps the far loop ghost positioned through the Sun->Duna seam instant under rails warp (map view lifts the >50x warp hide, the #171 warp exemption lifts the 120 km zone hide - the 2026-09-07 co-location decision, roadmap section). ghostRenderTracing + the loop-seam-teleport Tier-C instrument armed; ARMED 2026-09-07 off reading run 2026-09-07_1906 (PASS attempt 1, wall 953 s), which observed the seam for the first time from any unattended run: [ReaimSeam] SEAM member=0 seg#3->4 body=Duna jump=47431188m, 0.990 x Duna's SOI radius - the 2026-06-15 teleport reproduced. The required token pins that DEFECT CLASS (jump >= 1,000 km; the GS-3 inversion: this lane reds when the teleport is fixed), loop-seam-teleport is tolerated because its raise is rate-dependent (silent at the 100,000x the seam frame rode), the recordings census is pinned at 4 (since #1931 the in-flight CommitTree runs the optimizer, which splits the live DD1 at its atmosphere exit)."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_1850` (see the top of this file). COMPANION FLIGHT: the flown B17 pad-align Duna mission flies a fresh DD1 while the injected looped-interplanetary recording replays ENGAGED re-aim alongside, with the MAP OPEN for the whole flight (EnterMapView before the mission phase) so the flight engine keeps the far loop ghost positioned through the Sun->Duna seam instant under rails warp (map view lifts the >50x warp hide, the #171 warp exemption lifts the 120 km zone hide - the 2026-09-07 co-location decision, roadmap section). ghostRenderTracing + the loop-seam-teleport Tier-C instrument armed; ARMED 2026-09-07 off reading run 2026-09-07_1906 (PASS attempt 1, wall 953 s), which observed the seam for the first time from any unattended run: [ReaimSeam] SEAM member=0 seg#3->4 body=Duna jump=47431188m, 0.990 x Duna's SOI radius - the 2026-06-15 teleport reproduced. The required token pins that DEFECT CLASS (jump >= 1,000 km; the GS-3 inversion: this lane reds when the teleport is fixed), loop-seam-teleport is tolerated because its raise is rate-dependent (silent at the 100,000x the seam frame rode), the recordings census is pinned at 4 (since #1931 the in-flight CommitTree runs the optimizer, which splits the live DD1 at its atmosphere exit)."
 instanceProfile = "stock-minimal"
 tags = ["V3", "flight-arrival", "companion", "reaim", "interplanetary", "flown", "armed"]
 
@@ -266,13 +268,13 @@ steps = [
   { phase = "mission",  expect = "MISSION-OK", budget = 4200 },
   # THE GHOST'S EDGE AT DUNA, after the mission (2026-12-24). On the even step the
   # ghost crossed it mid-mission (28,781,184.52, ~435 ks before the commit); on its
-  # own path it crosses at 30,416,400.7, about 1.2 million s after the commit, so the
+  # own path it crosses at 30,426,616.4, about 1.2 million s after the commit, so the
   # lane warps on from the park with the map still open. The last stretch is at 10x:
   # over 1x keeps the far ghost placed (the #171 exemption), and a frame of 0.2 s
   # leaves only metres of plain motion in the measured jump. The ghost ends at
-  # 30,448,443. The required SEAM token below is the anti-vacuity pin.
-  { cmd = "WarpToUT", args = { ut = "30416355", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT", args = { ut = "30416455", maxRate = "10" }, expect = "OK", budget = 120 },
+  # 30,458,659. The required SEAM token below is the anti-vacuity pin.
+  { cmd = "WarpToUT", args = { ut = "30426570", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "30426670", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 

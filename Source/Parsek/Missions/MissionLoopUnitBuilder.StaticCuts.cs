@@ -123,8 +123,30 @@ namespace Parsek
             return new MissionRelaunchSchedule.StayCuts(cuts, leadCuts, spanEndUT - spanStartUT);
         }
 
+        // The same for a loop from the ground to one station: that is the last thing timed, so docked time at a base it comes
+        // down to afterwards moves nothing. A supply route's own switch decides about its cuts. After a second station the
+        // way down is not timed to the ground, so such a flight keeps its launches.
+        private static MissionRelaunchSchedule.StayCuts StayCutsAfterTheStation(in LaunchPlanRequest request, out double undockUT)
+        {
+            undockUT = double.NaN;
+            MissionTrip trip = request.Trip ?? request.ReadTrip;
+            if (!request.LeavesDockedTimeOut || request.LeadCuts != 0 || !request.Settings.CountsFromItsAnchor || trip == null || trip.Problem != null)
+                return null;
+            List<MissionTripStop> stations = trip.Stops.FindAll(s => !s.OnGround);
+            if (stations.Count != 1)
+                return null;
+            undockUT = stations[0].UndockUT;
+            return MissionRelaunchSchedule.StayCuts.Refuse(
+                    request.DockedCuts, 0, false, undockUT, request.SpanStartUT, request.SpanEndUT) == null
+                ? new MissionRelaunchSchedule.StayCuts(request.DockedCuts, 0, request.Span) : null;
+        }
+
         private static double PlayedSpan(MissionRelaunchSchedule.StayCuts stayCuts, double span)
             => stayCuts == null ? span : stayCuts.PlayedSeconds;
+
+        // The overlap cadence of a schedule whose launches each end before the next: the overlap clock plays whole recorded
+        // spans and knows no cuts, so a cadence under the span, right once docked time is left out, must not turn it on.
+        private static double OneShipAtATime(double cadence, double span) => Math.Max(cadence, span);
 
         // The relaunch throttle: the asked period, never under the played run. `cadence` is that for
         // the recorded run.

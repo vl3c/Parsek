@@ -3,6 +3,8 @@ id = "FFL-32-kerbin-vall-ground-and-back"
 # =====================================================================================
 # A LOOPED FLIGHT TO THE GROUND OF VALL AND HOME: ALL SIX EDGES ON THE FIRST LAUNCH AND ON THE THIRD.
 # LIVE-PROVEN 2026-12-24 (`2026-12-24_2217` PASS, 372 s).
+# Timed again 2026-12-25 for the seven ships such a loop flies since (one at every window; todo TOUR-THERE-AND-BACK-ONE-SHIP):
+# the recorded ship leaves at every seventh. That flight is OWED.
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14 and "Rare alignments" line 6; docs/dev/plans/plan-slingshot-missions.md):
 # every part near a planet keeps its shape and is only turned; the arcs round the Sun are aimed anew for each launch; a stay
@@ -18,8 +20,8 @@ id = "FFL-32-kerbin-vall-ground-and-back"
 # it, puts the drawn orbits past the real crossing census, runs every log pattern below over the lines the code
 # writes, and prints the new stops when they move.
 #
-# WHAT IT PROVES, on launch 0, 1 (Kerbin only) and 2 (0.7, 7.3 and 15.0 years after the loop is switched on):
-#   1. the ship stands on Vall for as long as the way home needs: 2,840,718 s on launch 0 and 6,023,194 s on
+# WHAT IT PROVES, on launch 0, 1 (Kerbin only) and 2 (0.7, 8.3 and 16.0 years after the loop is switched on):
+#   1. the ship stands on Vall for as long as the way home needs: 2,840,718 s on launch 0 and 2,312,248 s on
 #      launch 2 in place of 7,292,127 s;
 #   2. Vall is there when the ship comes and when it leaves, and no edge has a step.
 # A RED MEANS: at an edge, a part or an arc is drawn turned wrongly or at another time than the clock's; on the
@@ -101,33 +103,33 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+31052}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+31064}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Sun to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+30929957}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+30929969}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+30930197}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+30930209}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+34484868}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+34484880}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+34485108}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+34485120}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Jool to Vall, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+32075313}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+32075325}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+32075553}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+32075565}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+35630223}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+35630235}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+35630463}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+35630475}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: on the ground of Vall.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+35000000}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+35000012}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+36500000}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+36500012}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Vall to Jool, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+38098506}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+38098518}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+38098746}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+38098758}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+37942471}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+37942483}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+37942711}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+37942723}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Jool to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+39399638}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+39399650}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+39399878}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+39399890}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+39243602}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+39243614}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+39243842}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+39243854}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Sun to Kerbin, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+64235177}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+64235189}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+64235417}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+64235429}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+64427696}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+64427708}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+64427936}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+64427948}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -172,18 +174,19 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  # The jump to launch 2 passes the rest of launch 1 without drawing it: only the launches it stops at are measured.
+  "from=Kerbin to=Sun verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=unmeasured",
+  # Six other ships fly between the stops, and are not measured. The jump to launch 2 passes the rest of launch 1 without drawing it: only the launches it stops at are measured.
   "from=Sun to=Jool verdict=jump",
-  "cycle=[uo][02] from=Sun to=Jool verdict=unmeasured",
+  "recId=[0-9a-f]+ cycle=[uo][02] from=Sun to=Jool verdict=unmeasured",
   "from=Jool to=Vall verdict=jump",
-  "cycle=[uo][02] from=Jool to=Vall verdict=unmeasured",
+  "recId=[0-9a-f]+ cycle=[uo][02] from=Jool to=Vall verdict=unmeasured",
   "from=Vall to=Jool verdict=jump",
-  "cycle=[uo][02] from=Vall to=Jool verdict=unmeasured",
+  "recId=[0-9a-f]+ cycle=[uo][02] from=Vall to=Jool verdict=unmeasured",
   "from=Jool to=Sun verdict=jump",
-  "cycle=[uo][02] from=Jool to=Sun verdict=unmeasured",
+  "recId=[0-9a-f]+ cycle=[uo][02] from=Jool to=Sun verdict=unmeasured",
   "from=Sun to=Kerbin verdict=jump",
-  "cycle=[uo][02] from=Sun to=Kerbin verdict=unmeasured",
+  "recId=[0-9a-f]+ cycle=[uo][02] from=Sun to=Kerbin verdict=unmeasured",
 ]
 
 [expectations.rewind]

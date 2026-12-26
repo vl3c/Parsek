@@ -41,12 +41,15 @@ namespace Parsek
         /// The launches of <paramref name="trip"/> with its ships aimed at the moon on the way, for a moon that
         /// <see cref="TryBuild"/> refused; or null with <paramref name="reason"/>.
         /// <paramref name="pieces"/> is every recording the flight draws, <paramref name="ways"/> what its two
-        /// ways may do besides. Pure.
+        /// ways may do besides. <paramref name="moonBody"/> and <paramref name="tilt"/>: how the part at the moon is turned
+        /// into the orbit of a station there (<see cref="StationOverhead.TiltAt"/>). Pure.
         /// </summary>
         internal static MoonTurn TryBuildAimed(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit,
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, double moonGravParameter,
-            double moonSpinSeconds, double moonReachMeters, out string reason, MoonBends.Ways ways = default)
+            double moonSpinSeconds, double moonReachMeters, out string reason, MoonBends.Ways ways = default,
+            in TrajectoryMath.BoundaryFrame.BodyRotation moonBody = default, Func<double, double, TrajectoryMath.AxisTurn?> tilt = null,
+            Func<MoonTurn, StationOverhead> homeStation = null)
         {
             if (!moonOrbit.Found || !(moonOrbit.Elements.eccentricity < 1.0)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
@@ -85,6 +88,13 @@ namespace Parsek
                 MissLimitMeters = MissShareOfReach * moonReachMeters,
             };
             string moonName = trip.MoonName;
+            if (homeStation != null)
+            {
+                turn.HomeStation = homeStation(turn);
+                if (turn.HomeStation == null)
+                    return Refuse("the station it comes home to cannot be met on the turned path", out reason);
+                ways.HomeTilt = turn.HomeTiltNear;
+            }
             turn.PathTurn = shares.Count == 0 ? LoopPathTurn.WithGround
                 : new LoopPathTurn(shares, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
             var overTheGround = new Dictionary<string, double>(shares, StringComparer.Ordinal);
@@ -93,9 +103,10 @@ namespace Parsek
             turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
                 moonReachMeters, new MoonBend.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
-                turn.PlaceOnLap, out reason, ways: ways);
+                turn.PlaceOnLap, out reason, ways: ways, tilt: tilt, lapSeconds: moon.Period);
             if (turn.bends == null)
                 return null;
+            turn.Tilts(moonBody, tilt);
             turn.UsableShare = turn.ReadAimedShare();
             // The windows it would wait for instead need the moon, and its ground, back in their very places:
             // these come more often. Where any time is a launch time a whole lap of the moon always fits.
@@ -165,7 +176,9 @@ namespace Parsek
             double pathTurn = TurnRadians(offsetSeconds) % TwoPi;
             double moonSideTurn = touchesMoon || bend.EndsWithGround ? TwoPi / MoonDaySeconds * offsetSeconds % TwoPi : pathTurn;
             moon.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
-            return bend.TryAim(pathTurn, moonSideTurn, position, velocity, out aim, way) && bends.Limit.Allow(aim);
+            return bend.TryAim(pathTurn, moonSideTurn, position, velocity, out aim, way, TiltAt(bend.Moon, offsetSeconds, moonSideTurn),
+                    bend.Leg == MoonLeg.Home ? HomeTiltAt(offsetSeconds + way.ExtraSeconds) : null)
+                && bends.Limit.Allow(aim);
         }
 
         // The lap is read once with the part at the moon turned like the rest. A launch where the two differ
@@ -181,7 +194,8 @@ namespace Parsek
                 for (int b = 0; b < bends.All.Count && !double.IsInfinity(edgeSteps[i]); b++)
                 {
                     PlaceOnLap(bends.All[b].CrossingUT, share, out Vector3d position, out Vector3d velocity, out double turn);
-                    edgeSteps[i] = bends.All[b].TryAim(turn, turn, position, velocity, out MoonBend.Aim aim)
+                    edgeSteps[i] = bends.All[b].TryAim(turn, turn, position, velocity, out MoonBend.Aim aim,
+                            planetTilt: bends.All[b].Leg == MoonLeg.Home ? HomeTiltNear(share * moon.Period) : null)
                         && bends.Limit.Allow(aim) ? Math.Max(edgeSteps[i], aim.EdgeStep) : double.PositiveInfinity;
                 }
             }

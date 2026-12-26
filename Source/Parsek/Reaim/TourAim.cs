@@ -75,10 +75,23 @@ namespace Parsek.Reaim
         /// <summary>How many arcs were solved, for the measured cost.</summary>
         internal long Solves;
 
-        internal TourAimer(TourPlan plan, ITourBodies bodies)
+        // Of a ship that parts from another one: how its first piece is turned, for that is the other one's.
+        private readonly AxisTurn? startTurn;
+        /// <summary>The live time of its first anchor then, which nothing moves; NaN for a ship that launches when it likes.</summary>
+        internal readonly double StartsUT = double.NaN;
+        internal bool StartIsGiven => !double.IsNaN(StartsUT);
+
+        internal TourAimer(TourPlan plan, ITourBodies bodies, TourParting from = null)
         {
             Plan = plan;
             Bodies = bodies;
+            if (from != null)
+            {
+                Bodies = from.WithThePoint(bodies);
+                startTurn = from.Turn;
+                StartsUT = from.AnchorUT;
+            }
+            bodies = Bodies;
             Planets = new TourBody[plan.Pieces.Count];
             normal = new Vector3d[Planets.Length];
             unroll = new AxisTurn[Planets.Length - 1];
@@ -169,7 +182,7 @@ namespace Parsek.Reaim
             double worst = 0.0;
             for (int a = 0; a < Plan.Arcs.Count; a++)
                 if (Plan.Arcs[a].Stay == null)
-                    worst = Math.Max(worst, Math.Abs((anchors[a + 1] - ExitUT(anchors, a)) / Plan.Arcs[a].Seconds - 1.0));
+                    worst = Math.Max(worst, Math.Abs((anchors[a + 1] - ExitUT(anchors, a)) / Plan.Arcs[a].PartTurnSeconds - 1.0));
             return worst;
         }
 
@@ -360,8 +373,11 @@ namespace Parsek.Reaim
                     aim.EndPos[a] = to[a + 1];
                     if (pass > 0)
                     {
-                        aim.StartPos[a] += Plan.Pieces[a].Station != null ? OffTheStation(a, anchors, true)
-                            : EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
+                        if (Plan.Pieces[a].LeadOut != null)
+                            Plan.Pieces[a].LeadOut.Fly(Planets[a], aim.Turn[a], ExitUT(anchors, a)).GetStateAtUT(ExitUT(anchors, a), out aim.StartPos[a], out _);
+                        else
+                            aim.StartPos[a] += Plan.Pieces[a].Station != null ? OffTheStation(a, anchors, true)
+                                : EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
                         aim.EndPos[a] += Plan.Pieces[a + 1].Station != null ? OffTheStation(a + 1, anchors, false)
                             : EdgePoint(Plan.Pieces[a + 1].EntryPos, aim.Turn[a + 1], arriving[a].Value, -1.0, out aim.JumpsIn[a + 1]);
                     }
@@ -382,7 +398,9 @@ namespace Parsek.Reaim
                     if (Plan.Arcs[a].Stay?.Round != null)
                         TurnApart(aim, a, arriving[a - 1].Value, leaving[a + 1].Value);
             }
-            if (arcs == 0)
+            if (arcs == 0 && startTurn.HasValue)
+                aim.Turn[0] = startTurn.Value;
+            else if (arcs == 0)
                 aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] = TurnWithThePlanetDeg(anchors[0]) + homeOffDeg);
             for (int a = 0; a < arcs; a++)
             {
@@ -417,11 +435,11 @@ namespace Parsek.Reaim
         internal AxisTurn Turn(int piece, Vector3d? arriving, Vector3d? leaving, out double aboutPoleDeg)
         {
             TourPiece p = Plan.Pieces[piece];
+            aboutPoleDeg = double.NaN;
             if (p.Station != null)
-            {
-                aboutPoleDeg = double.NaN;
                 return AxisTurn.About(Pole, 0.0);
-            }
+            if (piece == 0 && startTurn.HasValue)
+                return startTurn.Value;
             aboutPoleDeg = TurnDeg(p, arriving, leaving);
             AxisTurn aboutPole = p.TurnBy(aboutPoleDeg);
             if (!p.TurnsFreely || p.AtARoundOrbit)
@@ -537,6 +555,8 @@ namespace Parsek.Reaim
         internal double PieceMisfit(int piece, Vector3d? arriving, Vector3d? leaving)
         {
             TourPiece p = Plan.Pieces[piece];
+            if (piece == 0 && startTurn.HasValue && leaving.HasValue && p.Station == null)
+                return (leaving.Value - startTurn.Value.Rotate(p.ExitVel)).magnitude;
             if (p.TurnsFreely)
                 return SizeAndBendMisfit(piece, arriving, leaving);
             double deg = TurnDeg(p, arriving, leaving), sum = 0.0;
@@ -631,6 +651,8 @@ namespace Parsek.Reaim
         /// degrees: tilt and height count too.</summary>
         internal double MoonMissDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
         {
+            if (IsAimedAt(piece, tie))
+                return Math.Abs(MoonLagDeg(piece, tie, anchorUT, turnDeg));
             Vector3d recorded = MoonPlace(piece, tie.Body, tie.RecordedUT);
             Vector3d live = MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT));
             return (live - RotateZ(recorded, turnDeg)).magnitude / recorded.magnitude * 180.0 / Math.PI;
@@ -638,8 +660,15 @@ namespace Parsek.Reaim
 
         /// <summary>How far a moon is behind where the turned piece passes it, degrees round the pole.</summary>
         internal double MoonLagDeg(int piece, in TourTie tie, double anchorUT, double turnDeg)
-            => Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
+            => IsAimedAt(piece, tie)
+                ? Plan.LastMoon.LagDeg(turnDeg, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT) - tie.RecordedUT, Bodies.Find(tie.Body).LapSeconds)
+                : Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
                 - BearingDeg(MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT))));
+
+        private bool IsAimedAt(int piece, in TourTie tie) => Plan.LastMoon != null && piece == Plan.Pieces.Count - 1 && !tie.IsExact;
+
+        /// <summary>True when no moon is out of reach of the burn a ship may make on its last coast.</summary>
+        internal bool ReachesItsMoon(TourAim aim) => Plan.LastMoon == null || Plan.LastMoon.Coasts.Meets(aim.TurnDeg[aim.TurnDeg.Length - 1]);
 
         // A moon's place against the piece's planet, through every level between them.
         private Vector3d MoonPlace(int piece, string moon, double ut)

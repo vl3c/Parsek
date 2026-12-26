@@ -721,7 +721,8 @@ namespace Parsek
         /// first): the neighbouring section's own list when that covers the UT, drawn as the
         /// neighbour draws it (<paramref name="drawnIndex"/>, its coast arc) so nothing steps at the
         /// boundary, else the two samples around a short gap on a straight line. The draw and the
-        /// position query both ask here. A parent-anchored recording keeps its own coverage contract.
+        /// position query both ask here. A parent-anchored recording is drawn by the sections recorded
+        /// (<see cref="GhostPlaybackEngine.DrawnSectionIndex"/>), never across a station leave.
         /// </summary>
         private static bool TryGetRelativeEdgeSeamSurface(
             IPlaybackTrajectory trajectory,
@@ -735,9 +736,9 @@ namespace Parsek
             samples = null;
             drawnIndex = sectionIndex;
             seamScope = default(CoastArcScope);
-            if (trajectory == null || trajectory.ParentAnchorRecordingId != null)
+            if (trajectory == null)
                 return false;
-            if (StationLeaveBlend.TryGetSamplesAcross(
+            if (trajectory.ParentAnchorRecordingId == null && StationLeaveBlend.TryGetSamplesAcross(
                     trajectory.TrackSections, sectionIndex, targetUT, out TrajectoryPoint from, out TrajectoryPoint to))
             {
                 pair.Clear();

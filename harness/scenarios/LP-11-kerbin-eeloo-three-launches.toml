@@ -1,6 +1,6 @@
 schema = 1
 id = "LP-11-kerbin-eeloo-three-launches"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR NO WAIT AT THE EDGE WHEN LEAVING, RE-FLOWN GREEN `2026-12-25_2103`
 # (docs/dev/route-and-loop-rules.md, G7 and "Where a wait goes"): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded, and the ship leaves at the hour at which the
 # ground has turned to point it the right way (`Reaim/GroundLaunch.cs`). The stop 60 s before Kerbin's edge stood at the
@@ -43,7 +43,7 @@ id = "LP-11-kerbin-eeloo-three-launches"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded) for three launches running, 5.3 Kerbin years apart, and stops on both sides of Kerbin's edge and of Eeloo's: the path of each window leaves and arrives with no step."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and no wait at the edge when leaving, RE-FLOWN GREEN `2026-12-25_2103` (see the top of this file). Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded) for three launches running, 5.3 Kerbin years apart, and stops on both sides of Kerbin's edge and of Eeloo's: the path of each window leaves and arrives with no step."
 instanceProfile = "stock-minimal"
 tags = ["LP-11", "player-loop", "loop-playback", "re-aim", "seam-census", "tilted-target", "kerbin", "eeloo", "map-render", "flown"]
 

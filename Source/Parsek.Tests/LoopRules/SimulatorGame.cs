@@ -12,7 +12,7 @@ namespace Parsek.Tests.LoopRules
     /// are played by <see cref="RuleAudit"/>. Nothing here knows a timing rule. The stations stand at the page's heights and
     /// level, as the page has them; a base stands where the flight comes down when the page's place needs another way in.
     /// </summary>
-    internal static class SimulatorGame
+    internal static partial class SimulatorGame
     {
         /// <summary>How many launches the page has, how many of them with the way they fly, how many the test plays again, and of how
         /// many it reads only the start: each launch of a flight past other planets takes a search of its own.</summary>
@@ -65,6 +65,10 @@ namespace Parsek.Tests.LoopRules
         /// (for the test, which plays only the first ones again); and <c>launches</c>, each [leaves, delivers, [part, start, part, start, ...
         /// end], what goes wrong]. The times of a launch count from when it leaves.</summary>
         internal static (string Launches, string Ways) Write(Example e, bool route, int launches, bool ways)
+            => Write(e, route, launches, ways ? Listed : Timed, ways ? Drawn : 0);
+
+        /// <summary>The same for so many <paramref name="launches"/>, starts and launches with the way they fly.</summary>
+        private static (string Launches, string Ways) Write(Example e, bool route, int launches, int starts, int drawn)
         {
             LoopFlight.ResetProduct();
             using (LoopWorld world = e.OuterPlanets ? OuterPlanetsTable.World() : LoopWorld.Stock())
@@ -79,18 +83,15 @@ namespace Parsek.Tests.LoopRules
                 if (l.Refusal != null)
                     return (Text("\"refused\":\"" + l.Refusal.Replace("\"", "'").Trim() + "\""), "[]");
                 var told = new List<string>();
-                var drawn = new List<string>();
+                var drawnWays = new List<string>();
                 foreach (Flown t in Launches(l, launches))
                 {
                     List<Phase> phases = Phases(world, f, t.Leaves, t.When, t.Launch.Waits);
                     told.Add("[" + N(t.Leaves) + "," + N(t.Delivers - t.Leaves) + "," + Parts(phases, t.Leaves, parts) + ",[" + string.Join(",", Misses(t)) + "]]");
-                    if (ways && drawn.Count < Drawn)
-                        drawn.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
+                    if (drawnWays.Count < drawn)
+                        drawnWays.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
                 }
-                int timed = ways ? Listed : Timed;
-                string starts = string.Join(",", Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, timed / l.Ships + 1, double.NegativeInfinity))
-                    .Select(x => x.UT).OrderBy(x => x).Take(timed).Select(N));
-                return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + starts + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawn) + "]");
+                return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + string.Join(",", Starts(l, starts).Select(N)) + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawnWays) + "]");
             }
         }
 
@@ -103,12 +104,19 @@ namespace Parsek.Tests.LoopRules
                 return Launches(ForgedFlights.Play(world, flight, route), launches).Select(t => (t.Launch.LaunchUT, t.Delivers)).ToList();
         }
 
-        private static ForgedFlight Forge(LoopWorld world, Example e)
+        // A flight that ends on Kerbin's ground docks at a depot there (owner, 2026-12-25).
+        private static bool EndsAtTheDepot(Stop[] stops)
+            => stops[stops.Length - 1].Kind == StopKind.Ground && stops[stops.Length - 1].Body == "Kerbin";
+
+        internal static ForgedFlight Forge(LoopWorld world, Example e)
         {
-            // Not every one can be flown to a level station: then it stands in the plane the ship comes in on.
-            foreach (bool level in new[] { true, false })
+            // Not every way home comes down at the Space Center: then the depot stands elsewhere on Kerbin. And not every one can be
+            // flown to a level station: then it stands in the plane the ship comes in on.
+            bool depot = EndsAtTheDepot(e.Stops());
+            foreach ((bool home, bool level) in new[] { (true, true), (true, false), (false, true), (false, false) }.Skip(depot ? 0 : 2))
             {
                 Stop[] stops = e.Stops();
+                if (depot) stops[stops.Length - 1] = home ? Stop.AtBase("KSC depot", "Kerbin", -0.0972, -74.5577) : Stop.AtBase("KSC depot", "Kerbin");
                 List<Stop> stations = stops.Where(s => s.Kind == StopKind.Station && s.Body != null).ToList();
                 for (int k = 0; k < stations.Count; k++)
                 {
@@ -120,7 +128,7 @@ namespace Parsek.Tests.LoopRules
                 {
                     f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
                 }
-                catch (InvalidOperationException) when (level)
+                catch (InvalidOperationException) when (home || level)
                 {
                     continue;
                 }
@@ -193,6 +201,11 @@ namespace Parsek.Tests.LoopRules
                 return row != null ? (row.LiveUT, row.LiveUT) : ((double, double)?)null;
             }
         }
+
+        // When the clock of each of the first launches starts, of all ships together.
+        private static IEnumerable<double> Starts(LoopFlight l, int count)
+            => Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, count / l.Ships + 1, double.NegativeInfinity))
+                .Select(x => x.UT).OrderBy(x => x).Take(count);
 
         // Of all ships of the flight together, in the order they leave.
         private static List<Flown> Launches(LoopFlight l, int count)

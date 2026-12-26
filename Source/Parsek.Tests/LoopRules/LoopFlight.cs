@@ -231,6 +231,8 @@ namespace Parsek.Tests.LoopRules
             ships = null;
             besideStations = all.BesideStations;
             List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
+            var parted = new HashSet<int>(recorded.SelectMany(u => u.Parted).Select(u => u.OwnerIndex));
+            recorded.RemoveAll(u => parted.Contains(u.OwnerIndex));
             Refusal = recorded.Count != 1 ? "the builder made " + recorded.Count + " loop units" : null;
             if (Refusal == null)
             {
@@ -251,9 +253,18 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The first launches of all ships of the flight together, in the order they leave, each ending
         /// <paramref name="takes"/> after it leaves.</summary>
         internal List<AuditLaunch> LaunchesOfAllShips(double takes)
-            => Enumerable.Range(0, Ships + MatrixTests.Launches - 1)
+        {
+            // Those of a search are not known until each ship is asked for them.
+            foreach (GhostPlaybackLogic.LoopUnit unit in Enumerable.Range(0, Ships).Select(s => ships[s]).Where(u => u.DrawsEachLaunch))
+                LaunchTable.First(unit, (MatrixTests.Launches - 2) / Ships + 2);
+            List<AuditLaunch> all = Enumerable.Range(0, Ships + MatrixTests.Launches - 1)
                 .Select(n => ships.TryGetShip(n, out int ship, out long cycle) ? ships[ship].Launches.LaunchUT(cycle) : double.NaN)
                 .Where(ut => !double.IsNaN(ut)).Select(ut => new AuditLaunch { LaunchUT = ut, EndUT = ut + takes }).ToList();
+            // A ship that leaves again was home by then: its run was not the longest.
+            for (int i = 0; i + Ships < all.Count; i++)
+                all[i].EndUT = Math.Min(all[i].EndUT, all[i + Ships].LaunchUT);
+            return all;
+        }
 
         /// <summary>Ship <paramref name="ship"/> of the flight (from 1) as a flight of its own, on the rows the scenes play it on
         /// (<see cref="PlaybackRows"/>).</summary>
@@ -274,17 +285,31 @@ namespace Parsek.Tests.LoopRules
         internal void SetUnit(GhostPlaybackLogic.LoopUnit unit)
         {
             Unit = unit;
+            var ships = new[] { unit }.Concat(unit.Parted).ToList();
             Units = new GhostPlaybackLogic.LoopUnitSet(
-                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
-                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex)).WithBesideStations(besideStations);
+                ships.ToDictionary(u => u.OwnerIndex),
+                ships.SelectMany(u => u.MemberIndices.Select(i => (Member: i, u.OwnerIndex))).ToDictionary(m => m.Member, m => m.OwnerIndex))
+                .WithBesideStations(besideStations);
         }
+
+        /// <summary>The recordings of the flight, those of the ships that part from it (<see cref="GhostPlaybackLogic.LoopUnit.Parted"/>)
+        /// among them.</summary>
+        internal IEnumerable<int> Members => Unit.MemberIndices.Concat(Unit.Parted.SelectMany(u => u.MemberIndices));
+
+        internal GhostPlaybackLogic.LoopUnit UnitOf(int member)
+            => Units.TryGetUnitForMember(member, out GhostPlaybackLogic.LoopUnit of) ? of : Unit;
+
+        internal double StartOf(int member) => UnitOf(member).MemberStartUT(member, Committed[member].StartUT);
+
+        internal double EndOf(int member) => UnitOf(member).MemberEndUT(member, Committed[member].EndUT);
+
+        internal double EndUT => Unit.Parted.Select(u => u.SpanEndUT).Append(Unit.SpanEndUT).Max();
 
         internal MissionTrip Trip()
         {
             var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
-            foreach (int i in Unit.MemberIndices)
-                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(
-                    Unit.MemberStartUT(i, Committed[i].StartUT), Unit.MemberEndUT(i, Committed[i].EndUT));
+            foreach (int i in Members)
+                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(StartOf(i), EndOf(i));
             return MissionTripReader.Read(Tree, windows, Committed);
         }
     }

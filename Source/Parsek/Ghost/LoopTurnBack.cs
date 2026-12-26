@@ -428,6 +428,13 @@ namespace Parsek
         /// <see cref="KnobShiftSeconds"/>. Pure.</summary>
         internal BodyFixedTurn BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
 
+        /// <summary><paramref name="shift"/> for a sample of <paramref name="bodyName"/> read from the recording itself,
+        /// not from the trajectory of the launch, which hands it out turned into a station's orbit
+        /// (<see cref="TurnedBodies.Tilts"/>). Pure.</summary>
+        internal BodyFixedTurn AsHandedOut(BodyFixedTurn shift, string bodyName)
+            => bodyName != null && TurnedConicBodies.Tilts != null && TurnedConicBodies.Tilts.TryGetValue(bodyName, out ITiltedTurn tilt)
+                ? new BodyFixedTurn(shift.Seconds, tilt, DrawnUT, bodyName) : shift;
+
         /// <summary>How far, in radians round the body, <see cref="StandsWhereItWasInSpace"/> lets a sample stand
         /// from its recorded place: 2% of the distance from the body's centre, 6 km in a low orbit round Duna.</summary>
         internal const double MaxOffOrbitRadians = 0.02;
