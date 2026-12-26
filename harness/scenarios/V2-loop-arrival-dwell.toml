@@ -1,6 +1,6 @@
 schema = 1
 id = "V2-loop-arrival-dwell"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLOWN GREEN `2026-12-25_2215`
 # (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
 # transfer window leaves some days before or after its even step and flies a little shorter or longer
 # than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
@@ -74,7 +74,7 @@ id = "V2-loop-arrival-dwell"
 #   the V2 spec itself diffed empty.
 #
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Arm mission-level loop on the committed duna-direct tree (MissionConfig seam verb) and dwell the map camera through the recorded Kerbin->Sun and Sun->Duna handoffs and the parked Duna tail with mapRenderTracing armed: the Tier-2 playback half of the re-aim option-3 validation lane. Flown + armed 2026-08-06: re-aim engages, both handoffs sweep clean at map scale, and the Duna-frame arrival hand-off is a hard-required token - a red here is a real regression, not an expected calibration outcome."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2215` (see the top of this file). Arm mission-level loop on the committed duna-direct tree (MissionConfig seam verb) and dwell the map camera through the recorded Kerbin->Sun and Sun->Duna handoffs and the parked Duna tail with mapRenderTracing armed: the Tier-2 playback half of the re-aim option-3 validation lane. Flown + armed 2026-08-06: re-aim engages, both handoffs sweep clean at map scale, and the Duna-frame arrival hand-off is a hard-required token - a red here is a real regression, not an expected calibration outcome."
 instanceProfile = "stock-minimal"
 tags = ["V2", "flown", "loop-arrival", "interplanetary", "reaim", "map-dwell"]
 

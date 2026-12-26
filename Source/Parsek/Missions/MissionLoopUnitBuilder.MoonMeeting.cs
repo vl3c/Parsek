@@ -488,8 +488,8 @@ namespace Parsek
             // One that starts there leaves with the station as it stands, and hardly ever finds a tilted one turned as its path is.
             if (live.Found && !(LowOrbitWait.IsRound(live.Elements) && LowOrbitWait.IsLevel(live.Elements)))
                 return false;
-            reason = "the orbit of the first of the planet's two stations does not propagate";
-            StationTurn turn = StationTurn.TryBuild(live, leavesUT, first.Timing.LivePhaseBiasSeconds);
+            StationTurn turn = StationTurn.TryBuild(
+                live, first.Timing.LivePhaseBiasSeconds, leavesUT, out reason, StationLeaveBlend.MaxGapAtLeaveMeters);
             if (turn == null)
                 return false;
             var withTheFirst = new TrajectoryMath.BoundaryFrame.BodyRotation
@@ -499,7 +499,7 @@ namespace Parsek
             StationOverhead passes = StationOverhead.TryBuild(
                 second.Lock.Meeting, geometry.ReadStationOrbit(second.Lock.Candidate.StationPid, second.Lock.Candidate.StationGuid), withTheFirst,
                 second.Timing.LivePhaseBiasSeconds, second.Timing.StationToleranceSeconds, second.Lock.LeadSeconds, out reason,
-                MissionPeriodicity.LateLimitSecondsFor(second.Timing), turn.Radians, turn.AheadRadians);
+                MissionPeriodicity.LateLimitSecondsFor(second.Timing), turn.Radians);
             if (passes == null)
                 return false;
             // As for a station over the ground (TryReadTie).

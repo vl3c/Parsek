@@ -49,7 +49,9 @@ namespace Parsek
         {
             private readonly MoonWay.FlownWay[] flown;
             internal override MoonLaunch? OfTheMoon { get; }
-            internal override double NextLeftoverSeconds { get; }
+            private readonly double nextLeftoverSeconds;
+
+            internal override double LeftoverAtLaterDock(int laterDock) => nextLeftoverSeconds;
 
             internal RoundLaunch(MoonRoundTrip trip, double atMoonSeconds, double backSeconds, MoonWay.FlownWay[] flown, PathChange[] changes)
                 : base(atMoonSeconds - flown[0].Seconds, atMoonSeconds + flown[1].Seconds, flown[0].Wait,
@@ -57,7 +59,7 @@ namespace Parsek
                     new LoopPathLaunch(atMoonSeconds - flown[0].Seconds, trip.leavesMoonUT, changes, trip.trip.BodyAt, comesBackUT: trip.comesBackUT))
             {
                 this.flown = flown;
-                NextLeftoverSeconds = trip.ways.ComesToStation?.LeftoverOrNaN(backSeconds) ?? LeftoverSeconds;
+                nextLeftoverSeconds = trip.ways.ComesToStation?.LeftoverOrNaN(backSeconds) ?? LeftoverSeconds;
                 OfTheMoon = new MoonLaunch(atMoonSeconds, flown[2].Way, flown[1].Way, backSeconds - atMoonSeconds);
             }
 

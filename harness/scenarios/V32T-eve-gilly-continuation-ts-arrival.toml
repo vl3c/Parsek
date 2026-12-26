@@ -1,6 +1,6 @@
 schema = 1
 id = "V32T-eve-gilly-continuation-ts-arrival"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN `2026-12-25_2126`
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at
 # 26,915,266.7, enters Eve's space at 30,030,000.2 and Gilly's sphere at 30,235,833.1; the jump is
@@ -62,7 +62,7 @@ id = "V32T-eve-gilly-continuation-ts-arrival"
 # ABSORBED V32M-eve-gilly-continuation-player-loop 2026-12-22 (lane review): its steps are this lane's first steps and its
 # gates were the same list, token for token.
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Eve->Gilly loop (tree harvested by B37-eve-gilly-continuation): after a jump past the replayed Gilly SOI entry, the TS ghost icon sits on Gilly with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN `2026-12-25_2126` (see the top of this file). AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Eve->Gilly loop (tree harvested by B37-eve-gilly-continuation): after a jump past the replayed Gilly SOI entry, the TS ghost icon sits on Gilly with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
 instanceProfile = "stock-minimal"
 tags = ["V32", "tracking-station", "loop-arrival", "reaim", "arrival-hold", "lone-moon-hold", "eve", "gilly", "moon", "map-render", "ingame-batch", "pending-flight"]
 

@@ -365,7 +365,7 @@ a path that stands still, but one time and one turn per pass. `MoonWay.TryFlyOve
 most: the low orbit between the station and the moon takes the turn `w_ground end - theta(D)`, less than a lap, and whole laps, and the coast takes the
 rest, up to a twentieth. Without a low orbit the coast takes both. The part of the path before the way goes over is turned with the ground, like a launch
 without a station. `AddNextStation` reads the station after the first dock (`ReadLaterStation`, what `MeetsBothStations` asks too), the first station is
-the one a launch is late for (`MoonDock.WayOut`), and `NextLeftoverSeconds` says how late it is at the second.
+the one a launch is late for (`MoonDock.WayOut`), and `LeftoverAtLaterDock` says how late it is at the second.
 Only the ship's own stop on the ground between its station and the moon counts there (`StandsOnGround`): air it brakes in and a stage it drops do not hold the
 station to the ground. A station that passes over the ground less than once in 20 years leaves the flight its old timing.
 
@@ -385,7 +385,7 @@ On a moon whose ground turns against its planet `OrbitOfTheLander` looks for a l
 
 A station round the moon at either end (2026-12-25, `TryReadRoundTripEnds`, `FourWays.LeavesStation` / `ComesToStation`, both a `StationOverhead`). The launches are then the passes of the first one over the turned path; the way to the
 planet's station has both its ends given, and so has the way back to a pass of the last one: up to 16 passes are tried. `MoonWay.TryFlyBetween` flies such a way: the wait in the low orbit takes the turn and its laps, the coast the rest, up to 5%. The ship leaves its first station as
-that stands (`StartStationAsItStands`), and the last dock is the unit's later dock (`LaterDockLock`, `NextLeftoverSeconds`), so it gets its approach to the live station. Refused: a station round a moon whose ground turns under it, with a stop on that ground on the same side.
+that stands (`StartStationAsItStands`), and the last dock is the unit's later dock (`LaterDockLock`, `LeftoverAtLaterDock`), so it gets its approach to the live station. Refused: a station round a moon whose ground turns under it, with a stop on that ground on the same side.
 
 **Back at the moon's station on one visit** (2026-12-25). From a station round the moon down to its ground and back up to it, with a way out before or a way home after: each dock used to be a station of its own, and
 a third one refuses the flight. `LeaveOutDocksBackAt` takes the docks out that come after the timed one with no change of body in between: the moon's turn carries the station's orbit and the ground alike, so the second dock is exact when the first

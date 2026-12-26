@@ -101,13 +101,13 @@ namespace Parsek
         /// (<paramref name="lateLimitSeconds"/>: how late, when that is less), and
         /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
         /// across to it. <paramref name="turnRadians"/>: how far the path has turned after an offset, where
-        /// it does not turn evenly with <paramref name="body"/>, and <paramref name="turnedAtOnceRadians"/> how far at none. Pure.
+        /// it does not turn evenly with <paramref name="body"/>. Pure.
         /// </summary>
         internal static StationOverhead TryBuild(
             in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation body,
             double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason,
-            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null, double turnedAtOnceRadians = 0.0)
+            double lateLimitSeconds = double.NaN, Func<double, double> turnRadians = null)
         {
             reason = null;
             if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
@@ -135,7 +135,8 @@ namespace Parsek
             {
                 PeriodSeconds = period,
                 passStepsPerSecondLate = stationRate / rate,
-                BiasSeconds = biasSeconds * (stationRate / rate) - turnedAtOnceRadians / rate,
+                // A path that goes with a station out of step with the recording is turned already when nothing is late.
+                BiasSeconds = biasSeconds * (stationRate / rate) - (turnRadians?.Invoke(0.0) ?? 0.0) / rate,
                 StationRate = stationRate,
                 MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
                     live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
@@ -316,7 +317,8 @@ namespace Parsek
             return Math.Atan2(meeting.x * p.y - meeting.y * p.x, meeting.x * p.x + meeting.y * p.y);
         }
 
-        private static Vector3d Turned(in Vector3d recorded, double radians)
+        /// <summary><paramref name="recorded"/> turned about the body's axis. Pure.</summary>
+        internal static Vector3d Turned(in Vector3d recorded, double radians)
         {
             double angle = radians % TwoPi;
             double c = Math.Cos(angle), s = Math.Sin(angle);

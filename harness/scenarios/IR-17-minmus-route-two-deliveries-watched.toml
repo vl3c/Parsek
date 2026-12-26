@@ -3,7 +3,7 @@ id = "IR-17-minmus-route-two-deliveries-watched"
 tier = "operator"
 # =====================================================================================
 # 2026-12-25 RE-TIMED: its station's orbit is not level, and more launches meet it now (rules file section 6, todo
-# TILTED-MOON-STATION-FEW-LAUNCHES): two earlier launches. RE-FLIGHT OWED; what is said of flights below was on the times before.
+# TILTED-MOON-STATION-FEW-LAUNCHES): two earlier launches. RE-FLOWN GREEN `2026-12-25_2053`; what is said of flights below was on the times before.
 # IR-17: A SUPPLY ROUTE FROM KERBIN'S GROUND TO A STATION ROUND MINMUS DELIVERS TWICE, AND THE FIRST
 # DOCK IS WATCHED FROM THE STATION (todo ROUTES-FINISH-1-0-6 B7, plan T5.7b).
 #
@@ -42,7 +42,7 @@ tier = "operator"
 #     once. 7 tight windows: recordings 16..16, cargo by `expect` reads, the counters exact. 8 tier
 #     operator (expected wall about 5 min). 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLIGHT OWED. IR-17 a supply route from Kerbin's ground to a station round Minmus delivers twice (plan T5.7b, todo ROUTES-FINISH-1-0-6 B7): on minmus-station-recorded the route is made in the game, its first dock at UT 563422.87 is watched from the station and its second at 847303.68 comes at warp; 60 LiquidFuel each time, to a station whose pid changed at the recorded undock."
+description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLOWN GREEN `2026-12-25_2053`. IR-17 a supply route from Kerbin's ground to a station round Minmus delivers twice (plan T5.7b, todo ROUTES-FINISH-1-0-6 B7): on minmus-station-recorded the route is made in the game, its first dock at UT 563422.87 is watched from the station and its second at 847303.68 comes at warp; 60 LiquidFuel each time, to a station whose pid changed at the recorded undock."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "live-state", "warp", "minmus", "station", "IR-17", "flown"]
 

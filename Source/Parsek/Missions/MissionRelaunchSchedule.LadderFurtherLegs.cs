@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -40,21 +41,26 @@ namespace Parsek
                 launch.Source, launch.Circling, launch.CirclingBack);
         }
 
+        // At the station of further leg `leg`.
+        private double LadderFurtherError(in LadderLaunch launch, int leg)
+            => launch.Meeting != null ? launch.Meeting.LeftoverAtLaterDock(leg + 2)
+                : LadderFurtherError(launch, ladder.FurtherLegs[leg].Station);
+
         private double LadderFurtherError(in LadderLaunch launch, in StationLadderStrict station)
             => ErrorAtUT(launch.LaunchUT, LadderFirstLegSeconds(launch.Laps, launch.Circling), launch.LaterSteps,
                 station, launch.CirclingBack, launch.UndockWaits);
 
-        private bool LadderMeetsFurtherDock(in LadderLaunch launch, in StationLadderStrict station, out double leftoverSeconds)
+        private bool LadderMeetsFurtherDock(in LadderLaunch launch, int leg, out double leftoverSeconds)
         {
-            double error = LadderFurtherError(launch, station);
-            bool met = Math.Abs(error) <= station.ToleranceSeconds + LaterDockMetSlackSeconds;
+            double error = LadderFurtherError(launch, leg);
+            bool met = Math.Abs(error) <= ladder.FurtherLegs[leg].Station.ToleranceSeconds + LaterDockMetSlackSeconds;
             leftoverSeconds = met ? error : double.NaN;
             return met;
         }
 
         private string FormatFurtherErrors(LadderLaunch launch)
             => ladder.FurtherLegs.Length == 0 ? ""
-                : "furtherErr=[" + string.Join(" ", Array.ConvertAll(ladder.FurtherLegs, leg =>
-                    LadderFurtherError(launch, leg.Station).ToString("F2", CultureInfo.InvariantCulture))) + "] ";
+                : "furtherErr=[" + string.Join(" ", Enumerable.Range(0, ladder.FurtherLegs.Length).Select(leg =>
+                    LadderFurtherError(launch, leg).ToString("F2", CultureInfo.InvariantCulture))) + "] ";
     }
 }

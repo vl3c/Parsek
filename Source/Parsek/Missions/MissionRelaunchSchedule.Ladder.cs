@@ -1209,15 +1209,15 @@ namespace Parsek
             leftoverSeconds = double.NaN;
             if (!TryGetLadderLaunch(cycleIndex, out LadderLaunch l))
                 return false;
-            if (laterDock > 1 && l.Meeting != null)
+            if (laterDock > 1 && l.Meeting != null && ladder.FurtherLegs.Length == 0)
             {
-                double late = l.Meeting.LeftoverSecondsAt(laterDock);
+                double late = l.Meeting.LeftoverAtLaterDock(laterDock);
                 leftoverSeconds = Math.Abs(late) <= ladder.Strict[0].ToleranceSeconds + LaterDockMetSlackSeconds ? late : double.NaN;
                 return !double.IsNaN(leftoverSeconds);
             }
             if (laterDock > 1)
                 return laterDock - 2 < ladder.FurtherLegs.Length
-                    && LadderMeetsFurtherDock(l, ladder.FurtherLegs[laterDock - 2].Station, out leftoverSeconds);
+                    && LadderMeetsFurtherDock(l, laterDock - 2, out leftoverSeconds);
             StationRole role = double.IsNaN(l.NextErrorSeconds) ? StationRole.Return : StationRole.Next;
             double error = role == StationRole.Next ? l.NextErrorSeconds : l.ReturnErrorSeconds;
             for (int j = 1; j < ladder.Strict.Length; j++)

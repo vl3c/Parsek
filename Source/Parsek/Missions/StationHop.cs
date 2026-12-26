@@ -101,7 +101,7 @@ namespace Parsek
         internal bool TryComeUpBefore(double offsetSeconds, out LadderCircling wait)
         {
             wait = null;
-            if (!Turn.IsNearPlace(offsetSeconds))
+            if (!Turn.TakesTheShipAlong(offsetSeconds))
                 return false;
             if (Beside == null)
                 return true;
@@ -126,7 +126,7 @@ namespace Parsek
             wait = null;
             long next = (long)Math.Floor((offsetSeconds + Passes.BiasSeconds) / Passes.PeriodSeconds);
             for (int i = 0; i <= MostPasses; i++)
-                if (Passes.TryReadExactPass(next + i, out double leaves) && leaves > offsetSeconds - SameTimeSeconds && Turn.IsNearPlace(leaves)
+                if (Passes.TryReadExactPass(next + i, out double leaves) && leaves > offsetSeconds - SameTimeSeconds && Turn.TakesTheShipAlong(leaves)
                     && TryWait(leaves - offsetSeconds, leaves, out wait))
                     return true;
             return false;
@@ -156,73 +156,5 @@ namespace Parsek
         public override string ToString()
             => "second=[" + Passes + "] first over the ground=[" + (overGround?.ToString() ?? "no") + "] docked=[" + (Beside?.ToString() ?? "starts there")
                 + "] on from " + OnTheWayUT.ToString("F2", CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>How far a station has gone round its planet's axis from where a flight left it, so long after: the turn of a path that
-    /// goes on from there. It runs evenly on a round orbit and a little ahead or behind on a stretched one. Pure.</summary>
-    internal sealed class StationTurn
-    {
-        private const double TwoPi = 2.0 * Math.PI;
-
-        private readonly BallisticExtrapolator.TwoBodyOrbit orbit;
-        private readonly double leavesUT, biasSeconds;
-        // The station's place and way where the recorded flight left it.
-        private readonly Vector3d place, velocity;
-        private readonly double fromAngle, missLimitMeters;
-
-        /// <summary>The mean of it (radians per second, signed).</summary>
-        internal double Rate { get; }
-        /// <summary>The turn at no delay: what the station is ahead of the recording.</summary>
-        internal double AheadRadians { get; }
-
-        private StationTurn(BallisticExtrapolator.TwoBodyOrbit orbit, in StationLiveOrbit live, double leavesUT, double biasSeconds)
-        {
-            this.orbit = orbit;
-            this.leavesUT = leavesUT;
-            this.biasSeconds = biasSeconds;
-            orbit.GetStateAtUT(leavesUT - biasSeconds, out place, out velocity);
-            fromAngle = Math.Atan2(place.y, place.x);
-            Rate = TwoPi / orbit.Period * Math.Sign(place.x * velocity.y - place.y * velocity.x);
-            AheadRadians = Rate * biasSeconds;
-            missLimitMeters = Math.Min(StationLeaveBlend.MaxGapAtLeaveMeters, StationOrbitMatch.ComputeMoveLimitMeters(
-                live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter, place.magnitude, StationOrbitMatch.StationMoveToleranceDeltaV));
-        }
-
-        /// <summary>The live station <paramref name="live"/>, <paramref name="biasSeconds"/> ahead of the recording, which the flight left at
-        /// <paramref name="leavesUT"/>. Null when its orbit does not propagate. Pure.</summary>
-        internal static StationTurn TryBuild(in StationLiveOrbit live, double leavesUT, double biasSeconds)
-            => live.Found && !live.OnSurface && live.Elements.eccentricity < 1.0
-                && BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, live.BodyGravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit)
-                && orbit.Period > 0.0
-                ? new StationTurn(orbit, live, leavesUT, biasSeconds) : null;
-
-        /// <summary>The turn <paramref name="offsetSeconds"/> later than recorded, whole turns counted. Pure.</summary>
-        internal double Radians(double offsetSeconds)
-        {
-            double mean = Rate * offsetSeconds + AheadRadians;
-            orbit.GetStateAtUT(leavesUT + offsetSeconds, out Vector3d at, out _);
-            double off = (Math.Atan2(at.y, at.x) - fromAngle - mean) % TwoPi;
-            return mean + (off > Math.PI ? off - TwoPi : off < -Math.PI ? off + TwoPi : off);
-        }
-
-        /// <summary>How far the station is so long after <paramref name="recordedUT"/> from where it was in the recording then, turned by
-        /// <paramref name="angleRadians"/>. Pure.</summary>
-        internal double GapMeters(double recordedUT, double offsetSeconds, double angleRadians)
-        {
-            orbit.GetStateAtUT(recordedUT + offsetSeconds, out Vector3d at, out _);
-            orbit.GetStateAtUT(recordedUT - biasSeconds, out Vector3d was, out _);
-            double c = Math.Cos(angleRadians), s = Math.Sin(angleRadians);
-            return (at - new Vector3d(c * was.x - s * was.y, s * was.x + c * was.y, was.z)).magnitude;
-        }
-
-        /// <summary>Whether the station stands then where the turned path leaves it, and goes the same way: a tilted or stretched
-        /// orbit only does at some points of its lap. Pure.</summary>
-        internal bool IsNearPlace(double offsetSeconds)
-        {
-            double angle = Radians(offsetSeconds) % TwoPi, c = Math.Cos(angle), s = Math.Sin(angle);
-            orbit.GetStateAtUT(leavesUT + offsetSeconds, out Vector3d at, out Vector3d goes);
-            Vector3d Turned(in Vector3d v) => new Vector3d(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
-            return (at - Turned(place)).magnitude <= missLimitMeters && (goes - Turned(velocity)).magnitude <= StationOverhead.SlantLimit * velocity.magnitude;
-        }
     }
 }

@@ -39,11 +39,19 @@ namespace Parsek
             double leavesAfterSeconds, double arrivesUT, PathChange[] changes, Func<double, string> bodyAt,
             double standsAtUT = double.NaN, double comesBackUT = double.NaN, double onTheGroundUT = double.NaN,
             double fromTheFirstStationUT = double.NaN, PathChange[] turnedFurther = null)
+            : this(leavesAfterSeconds, Array.FindAll(new[] { fromTheFirstStationUT, arrivesUT, onTheGroundUT, comesBackUT }, ut => !double.IsNaN(ut)),
+                changes, bodyAt)
         {
             this.turnedFurther = turnedFurther;
             this.standsAtUT = standsAtUT;
+        }
+
+        /// <summary>The same for a path of any number of parts, with a recorded instant on each of them.</summary>
+        internal LoopPathLaunch(double leavesAfterSeconds, double[] arrivesUTs, PathChange[] changes, Func<double, string> bodyAt)
+        {
+            standsAtUT = double.NaN;
             this.leavesAfterSeconds = leavesAfterSeconds;
-            arrivesUTs = Array.FindAll(new[] { fromTheFirstStationUT, arrivesUT, onTheGroundUT, comesBackUT }, ut => !double.IsNaN(ut));
+            this.arrivesUTs = arrivesUTs;
             this.changes = changes;
             this.bodyAt = bodyAt;
         }

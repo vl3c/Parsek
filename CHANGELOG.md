@@ -380,7 +380,7 @@ Not released yet.
 ### Missions and Re-Fly
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
-  or from another station. (LOOPS-FOLLOW-STATIONS)
+  or another station: every few hours between two stations round one planet. (LOOPS-FOLLOW-STATIONS)
 - **Loops and routes from a station by the ground to another, or back to the same one,** now land
   and dock without jumps. (STATION-GROUND-STATION)
 - **A looped ship that calls at several stations docks with every one of them on each flight,** and
