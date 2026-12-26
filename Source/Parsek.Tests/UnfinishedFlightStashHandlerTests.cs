@@ -189,6 +189,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow()
+        {
+            InstallCutLaunch(out Recording head, out Recording tip, out _, out _);
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.StashSeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+
+            Assert.True(UnfinishedFlightStashHandler.TryStash(head, out string reason), reason);
+
+            Assert.Equal(MergeState.CommittedProvisional, tip.MergeState);
+            Assert.True(EffectiveState.IsUnfinishedFlight(head));
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.FlySeal,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
+            Assert.True(RecordingsTableUI.TryResolveUnfinishedFlightRewindPoint(
+                head, out RewindPoint rp, out int slot));
+            Assert.Equal("rp_1", rp.RewindPointId);
+            Assert.Equal(0, slot);
+
+            // The row gives its own Rewind up; the mission's line and the folder keep theirs.
+            Assert.False(RecordingsTableUI.ShouldShowLegacyRewindButton(head, now: 200.0));
+            Assert.True(RecordingsTableUI.ShouldShowGroupLegacyRewindButton(head, now: 200.0));
+            Assert.True(RecordingsTableUI.MissionRewindForwardVisible(head, now: 200.0));
+        }
+
+        [Fact]
         public void Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad()
         {
             ParsekScenario scenario = InstallCutLaunch(
@@ -227,6 +251,19 @@ namespace Parsek.Tests
             Assert.True(ChildSlot.LoadFrom(saved[0]).SealedByPlayer);
             Assert.False(saved[1].HasValue("sealedByPlayer"));
             Assert.False(ChildSlot.LoadFrom(saved[1]).SealedByPlayer);
+        }
+
+        [Fact]
+        public void Seal_AfterAStash_ClosesTheCutLaunchAgain()
+        {
+            InstallCutLaunch(out Recording head, out Recording tip, out _, out _);
+            Assert.True(UnfinishedFlightStashHandler.TryStash(head, out _));
+            Assert.True(UnfinishedFlightSealHandler.TrySeal(head, out string reason), reason);
+
+            Assert.Equal(MergeState.Immutable, tip.MergeState);
+            Assert.False(EffectiveState.IsUnfinishedFlight(head));
+            Assert.Equal(RecordingsTableUI.ReFlyColumnAction.None,
+                RecordingsTableUI.ResolveReFlyColumnAction(head));
         }
 
         [Fact]

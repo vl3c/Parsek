@@ -1114,6 +1114,7 @@ namespace Parsek
             reason = null;
             bool defaultCandidate = IsUnfinishedFlightCandidateShape(rec);
             bool stashedCandidate = !defaultCandidate
+                && AnySlotStashed()
                 && IsPotentialManualStashShape(rec)
                 && HasStashedResolvedSlot(rec);
             if (!defaultCandidate && !stashedCandidate)
@@ -1141,14 +1142,34 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Whether any slot of the save is stashed: most saves have none, and then no
+        /// drawn row needs the slot walks below.</summary>
+        private static bool AnySlotStashed()
+        {
+            var scenario = ParsekScenario.Instance;
+            List<RewindPoint> points = object.ReferenceEquals(null, scenario) ? null : scenario.RewindPoints;
+            for (int i = 0; points != null && i < points.Count; i++)
+            {
+                List<ChildSlot> slots = points[i]?.ChildSlots;
+                for (int s = 0; slots != null && s < slots.Count; s++)
+                    if (slots[s] != null && slots[s].Stashed)
+                        return true;
+            }
+            return false;
+        }
+
         internal static bool IsPotentialManualStashShape(Recording rec)
         {
             if (rec == null) return false;
             if (rec.MergeState != MergeState.Immutable
                 && rec.MergeState != MergeState.CommittedProvisional)
                 return false;
+            // The first piece of a launch the optimizer cut has no branch link of its own (the
+            // cut moves the child link to the last piece), yet it is the slot's origin and the
+            // one row that draws the slot's buttons, as in IsUnfinishedFlightCandidateShape.
             if (string.IsNullOrEmpty(rec.ParentBranchPointId)
-                && string.IsNullOrEmpty(rec.ChildBranchPointId))
+                && string.IsNullOrEmpty(rec.ChildBranchPointId)
+                && !HasOriginSlotMatchForRecording(rec))
                 return false;
 
             // REFLY-QUALIFY-AND-TIP-WALKS-DISAGREE: mirrors the candidate-shape gate

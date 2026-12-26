@@ -1697,7 +1697,7 @@ The separate Re-Fly column is chosen over widening/overloading the Rewind cell, 
 
 Cascade: every row in the Recordings tab gets the Rewind and Re-Fly columns. Non-UF rows leave the Re-Fly cell empty unless the row can be manually Stashed. Tooltip refresh on the UF group header.
 
-The same cell appears in two more places. The Missions tab draws it in its `Interact` column at the Interact geometry (`RecordingsTableUI.DrawReFlyColumnCell`: `Fly` / `Stash` + `Seal` as two 48 px halves) on vessel and interval rows, in both UI complexity modes. The Timeline draws `Fly` + `Seal` on `UnfinishedFlightSeparation` rows, resolving the slot through the same `RecordingsTableUI.ResolveUnfinishedFlightRewindRoute`, and its `Re-Fly` view lists only rows whose `Fly` or `Seal` is actionable.
+The same cell appears in two more places. The Missions tab draws it in its `Interact` column at the Interact geometry (`RecordingsTableUI.DrawReFlyColumnCell`: `Fly` / `Stash` + `Seal` as two 48 px halves) on vessel and interval rows, in both UI complexity modes. The row that draws a stashed slot's `Fly` + `Seal` is the slot's origin, also when the optimizer cut a launch in pieces and the first piece has no branch link of its own (`IsPotentialManualStashShape`). A mission's own line and a Recordings folder keep `Rewind` while that row is an unfinished flight. The Timeline draws `Fly` + `Seal` on `UnfinishedFlightSeparation` rows, resolving the slot through the same `RecordingsTableUI.ResolveUnfinishedFlightRewindRoute`, and its `Re-Fly` view lists only rows whose `Fly` or `Seal` is actionable.
 
 #### 6.25.2 Seal confirmation dialog
 
