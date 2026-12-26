@@ -286,6 +286,28 @@ namespace Parsek
             return p != null && p.Kind == ProfilePhaseKind.Transfer ? p : null;
         }
 
+        /// <summary>The orbit a child released at <paramref name="separationUT"/> starts on: the
+        /// orbit its parent line was staying in at that instant. A separation pushes the pieces
+        /// apart by a few m/s at most, so it is the child's orbit too until the child burns.
+        /// Unknown when the parent was not in an orbit stay, was in the middle of a maneuver, or
+        /// its own orbit is unknown.</summary>
+        internal static ProfileOrbit ParentOrbitAt(PhasePlan parent, double separationUT)
+        {
+            if (parent == null || double.IsNaN(separationUT)) return default(ProfileOrbit);
+            ProfilePhase p = PhaseAt(parent.Phases, separationUT, false);
+            if (p == null || p.Kind != ProfilePhaseKind.Orbit) return default(ProfileOrbit);
+            ProfileOrbit o = p.FirstOrbit;
+            double lastEnd = p.StartUT - 1e-6;
+            foreach (ProfileManeuverSpan m in parent.ManeuverSpans)
+            {
+                if (m.FirstBurnStartUT < separationUT && m.LastBurnEndUT > separationUT) return default(ProfileOrbit);
+                if (m.LastBurnEndUT > separationUT || m.LastBurnEndUT < lastEnd) continue;
+                lastEnd = m.LastBurnEndUT;
+                o = m.After;
+            }
+            return o.Kind == ProfileOrbitKind.InOrbit && SameBodyStrict(o.Body, p.Body) ? o : default(ProfileOrbit);
+        }
+
         private static void AfterAscent(GroupState st, int k)
         {
             Ctx ctx = st.Ctx;
@@ -582,6 +604,8 @@ namespace Parsek
             foreach (Sec s in ctx.Secs)
             {
                 if (s.End < p.StartUT || s.Start > p.EndUT || s.OnRails || s.Relative || s.Predicted) continue;
+                // A height over a moon passed on the way is the moon's fly-by's figure.
+                if (p.Kind == ProfilePhaseKind.Flyby && !SameBodyStrict(s.Body, p.Body)) continue;
                 if (!float.IsNaN(s.S.maxAltitude) && (double.IsNaN(max) || s.S.maxAltitude > max)) max = s.S.maxAltitude;
                 if (s.Regime == ProfileRegime.Air && s.End <= p.EndUT + 1e-6) p.ExitAltitude = LastAltitude(s);
             }
@@ -639,12 +663,15 @@ namespace Parsek
                     Body = BodyAt(ctx, span.StartUT), Rule = RuleBrakingFlyby,
                 };
                 ReadPhaseNumbers(ctx, sub);
-                parent.SubPhases.Add(sub);
-                parent.SubPhases.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+                AddSubPhase(parent, sub);
             }
         }
 
-        // A flyby is an SOI entry with no capture before the SOI exit, inside a transfer.
+        // A flyby is an SOI entry with no capture before the SOI exit, inside a transfer (a
+        // capture, a landing or a final entry ends the transfer, so the exit is looked for only
+        // up to its end). How low the pass went does not matter: a run in the low band or in the
+        // air is part of it. A moon passed on the way is a flyby of its own inside the planet's,
+        // and a body the line never left again (it fell in, or the recording stopped) has none.
         private static void AddFlybys(Ctx ctx, ProfilePhase p)
         {
             for (int i = 1; i < ctx.Items.Count; i++)
@@ -657,18 +684,43 @@ namespace Parsek
                 for (int j = i + 1; j < ctx.Items.Count; j++)
                 {
                     Item leave = ctx.Items[j];
-                    if (leave.Start > p.EndUT + 1e-6 || !IsSpaceItem(leave)) break;
-                    if (SameBodyStrict(leave.Body, enter.Body)) continue;
+                    if (leave.Start > p.EndUT + 1e-6 || IsTeleportAt(ctx, j)) break;
+                    if (string.IsNullOrEmpty(leave.Body) || IsInSystemOf(ctx, leave.Body, enter.Body)) continue;
                     var sub = new ProfilePhase
                     {
                         Kind = ProfilePhaseKind.Flyby, StartUT = enter.Start, EndUT = leave.Start,
                         Body = enter.Body, Rule = "flyby",
                     };
                     ReadPhaseNumbers(ctx, sub);
-                    p.SubPhases.Add(sub);
+                    AddSubPhase(p, sub);
                     break;
                 }
             }
+        }
+
+        // The body itself, or one that orbits it (a moon, a moon's moon).
+        private static bool IsInSystemOf(Ctx ctx, string body, string center)
+        {
+            for (int guard = 0; guard < 8 && !string.IsNullOrEmpty(body); guard++)
+            {
+                if (SameBodyStrict(body, center)) return true;
+                body = ctx.Facts(body).ParentName;
+            }
+            return false;
+        }
+
+        // Adds a sub-phase to the deepest one of parent that holds its whole span (a moon's
+        // flyby inside the planet's, an atmospheric flyby inside its body's), in UT order.
+        private static void AddSubPhase(ProfilePhase parent, ProfilePhase sub)
+        {
+            foreach (ProfilePhase s in parent.SubPhases)
+            {
+                if (sub.StartUT < s.StartUT - 1e-6 || sub.EndUT > s.EndUT + 1e-6) continue;
+                AddSubPhase(s, sub);
+                return;
+            }
+            parent.SubPhases.Add(sub);
+            parent.SubPhases.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
         }
 
         // A drive is surface motion inside a surface stay (a takeoff or landing roll at the

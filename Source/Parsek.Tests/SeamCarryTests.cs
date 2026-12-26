@@ -253,6 +253,162 @@ namespace Parsek.Tests
             Assert.Null(flags[0].seamSuccessors);
         }
 
+        // ---- seen from afar: the map, the Tracking Station and the Space Center hold the ship at its last sample ----
+
+        private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> Windows(params (double Start, double End)[] of)
+            => of.Select((w, i) => (w, i)).ToDictionary(
+                w => w.i, w => new GhostPlaybackLogic.LoopUnit.MemberWindow(w.w.Start, w.w.End));
+
+        private static Recording Sampled(Recording rec, double lastSampleUT)
+        {
+            rec.Points = new List<TrajectoryPoint> { Pt(rec.StartUT), Pt(lastSampleUT) };
+            return rec;
+        }
+
+        // catches: a hold from the end of the recording, which the map places nothing at when the last sample is before it.
+        [Fact]
+        public void Windows_CarryTheLastSample_AndTheFirstOneOfTheNextRecording()
+        {
+            var recs = new List<Recording>
+            {
+                Sampled(Parent("stack", 100, 200, "bp"), 199.98), Child("ship", 200.04, 300, "bp"), Child("station", 200.06, 400, "bp"),
+            };
+            var windows = MissionLoopUnitBuilder.WithSeams(Windows((100, 200), (200.04, 300), (200.06, 400)), recs);
+
+            Assert.Equal(199.98, windows[0].SeamFromUT, 6);
+            Assert.Equal(200.04, windows[0].SeamUntilUT, 6);
+            Assert.Equal(200.0, windows[0].EndUT, 6);
+            Assert.True(double.IsNaN(windows[1].SeamUntilUT));
+        }
+
+        // catches: a ship shown on after the mission cut it, or before a recording the mission leaves out.
+        [Fact]
+        public void Windows_NoSeam_WhereTheMissionCutsTheShip_OrLeavesTheNextRecordingOut()
+        {
+            var recs = new List<Recording> { Parent("stack", 100, 200, "bp"), Child("ship", 200.04, 300, "bp") };
+
+            var cut = Windows((100, 150), (200.04, 300));
+            Assert.Same(cut, MissionLoopUnitBuilder.WithSeams(cut, recs));
+            var alone = Windows((100, 200));
+            Assert.Same(alone, MissionLoopUnitBuilder.WithSeams(alone, recs));
+            var leftOut = Windows((100, 200), (99, 99));
+            Assert.Same(leftOut, MissionLoopUnitBuilder.WithSeams(leftOut, recs));
+        }
+
+        [Theory]
+        // loop clock, hidden before, expected clock (NaN: still hidden)
+        [InlineData(199.97, 199.97)]
+        [InlineData(199.99, 199.98)] // past its last sample, before its end
+        [InlineData(200.03, 199.98)] // past its end
+        [InlineData(200.05, double.NaN)]
+        public void LoopMember_IsHeld_OnlyUntilTheNextRecordingStarts(double loopUT, double expected)
+        {
+            var recs = new List<Recording>
+            {
+                Sampled(Parent("stack", 100, 200, "bp"), 199.98), Child("ship", 200.04, 300, "bp"),
+            };
+            var unit = new GhostPlaybackLogic.LoopUnit(0, new[] { 0, 1 }, 100.0, 300.0, 1000.0, 5000.0, 1000.0,
+                MissionLoopUnitBuilder.WithSeams(Windows((100, 200), (200.04, 300)), recs));
+            var units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [0] = unit }, new Dictionary<int, int> { [0] = 0, [1] = 0 });
+
+            double ut = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                0, 100.0, 200.0, 5000.0 + loopUT - 100.0, units, out bool hidden);
+
+            Assert.Equal(double.IsNaN(expected), hidden);
+            if (!hidden)
+                Assert.Equal(expected, ut, 6);
+        }
+
+        [Fact]
+        public void ReplayOnTheGameClock_IsHeld_OnTheMapToo()
+        {
+            RecordingStore.AddCommittedInternal(Sampled(Parent("stack", 100, 200, "bp"), 199.98));
+            RecordingStore.AddCommittedInternal(Child("ship", 200.04, 300, "bp"));
+
+            Assert.True(SeamCarryTable.TryHold(0, 200.0, 200.02, out double heldUT));
+            Assert.Equal(199.98, heldUT, 6);
+            Assert.False(SeamCarryTable.TryHold(0, 200.0, 200.04, out _));
+            Assert.False(SeamCarryTable.TryHold(0, 200.0, 150.0, out _));
+            Assert.False(SeamCarryTable.TryHold(1, 300.0, 300.02, out _));
+
+            double ut = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                0, 100.0, 200.0, 200.02, GhostPlaybackLogic.LoopUnitSet.Empty, out bool hidden);
+            Assert.False(hidden);
+            Assert.Equal(199.98, ut, 6);
+
+            // Beside its own real ship the map draws a ghost only for a loop: no hold.
+            RecordingStore.CommittedRecordings[0].VesselSpawned = true;
+            Assert.False(SeamCarryTable.TryHold(0, 200.0, 200.02, out _));
+        }
+
+        // catches: a ship gone from the map while the first section of its next recording is still empty.
+        [Fact]
+        public void NextRecordingWithoutASampleYet_ShipIsHeldUntilItHasOne()
+        {
+            Recording ship = Child("ship", 200.02, 300, "bp");
+            double startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(ship);
+            ship.Points.Clear();
+            ship.Points.Add(new TrajectoryPoint { ut = startUT + 0.04, bodyName = "Kerbin" });
+            ship.Points.Add(new TrajectoryPoint { ut = 300, bodyName = "Kerbin" });
+            ship.TrackSections.Insert(0, new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = startUT, endUT = startUT + 0.04,
+                checkpoints = new List<OrbitSegment> { new OrbitSegment { startUT = startUT, endUT = startUT + 0.04, bodyName = "Kerbin" } },
+            });
+
+            SeamCarryLink link = Assert.Single(Links(Sampled(Parent("stack", 100, 200, "bp"), 199.98), ship));
+
+            Assert.Equal(startUT + 0.04, link.FirstUT, 6);
+        }
+
+        // The Space Center's loop needs a running game: it asks both answers.
+        [Fact]
+        public void SpaceCenter_AsksBothAnswers()
+        {
+            string source = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
+            Assert.Contains("GhostPlaybackLogic.HoldAtSeam(unit, i, ref decision, ref spanLoopUT);", source);
+            Assert.Contains("SeamCarryTable.TryHold(i, rec.EndUT, currentUT, out double heldUT) ? heldUT : currentUT;", source);
+        }
+
+        // catches: the first ship's ghosts taken for the ones that take over a further ship.
+        [Fact]
+        public void FurtherShips_EachGoesOnInItsOwnRows()
+        {
+            Recording stack = Parent("stack", 100, 200, "bp"), ship = Child("ship", 200.04, 300, "bp");
+            List<SeamCarryLink> links = Links(stack, ship, stack.CreateShipRow(1), ship.CreateShipRow(1));
+
+            Assert.Equal(new[] { 0, 2 }, links.Select(l => l.From));
+            Assert.Equal(new[] { 1 }, links[0].Successors);
+            Assert.Equal(new[] { 3 }, links[1].Successors);
+        }
+
+        [Fact]
+        public void FurtherShips_AreStampedAfterTheRecordings()
+        {
+            Recording stack = Parent("stack", 100, 200, "bp"), ship = Child("ship", 200.04, 300, "bp");
+            RecordingStore.AddCommittedInternal(stack);
+            RecordingStore.AddCommittedInternal(ship);
+            try
+            {
+                var before = new TrajectoryPlaybackFlags[2];
+                SeamCarryTable.StampRows(before);
+                Assert.Equal(new[] { 1 }, before[0].seamSuccessors);
+
+                PlaybackRows.Publish(new ShipRows(new List<Recording> { stack.CreateShipRow(1), ship.CreateShipRow(1) }));
+                var flags = new TrajectoryPlaybackFlags[4];
+                SeamCarryTable.StampRows(flags);
+                Assert.Equal(new[] { 1 }, flags[0].seamSuccessors);
+                Assert.Equal(new[] { 3 }, flags[2].seamSuccessors);
+                Assert.Equal(200.04, flags[2].seamUntilUT, 6);
+            }
+            finally
+            {
+                PlaybackRows.Clear();
+            }
+        }
+
         // ---- a hole in a watched ghost's path (todo WATCH-ENDS-ON-ONE-HIDDEN-FRAME) ----
 
         private static TrajectoryPoint Pt(double ut) => new TrajectoryPoint

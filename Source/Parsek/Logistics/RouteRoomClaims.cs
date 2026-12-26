@@ -8,6 +8,9 @@ namespace Parsek.Logistics
     internal struct HeldLaunch
     {
         internal double LaunchUT;
+        /// <summary>From the launch to what tells it from the others (<see cref="LaunchTimings.WindowUT"/>).</summary>
+        internal double WaitSeconds;
+        internal double WindowUT => LaunchUT + WaitSeconds;
         /// <summary>Destination full or start station short, with the cargo it is about and by how much.</summary>
         internal RouteDispatchEvaluator.EligibilityResult Hold;
         /// <summary>Its first dock has passed, where the run was counted as held.</summary>

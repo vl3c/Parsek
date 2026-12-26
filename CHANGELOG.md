@@ -12,8 +12,8 @@ Not released yet.
 
 - **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
-- **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** nor vanish over
-  a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** on the map too,
+  nor vanish over a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
 - **Looped missions and supply routes always show their ship,** also where nobody recorded it: it
   flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
 - **Watching a looped ship as it leaves its station at another planet no longer shows only stars**
@@ -427,6 +427,8 @@ Not released yet.
   or another station: every few hours between two stations round one planet. (LOOPS-FOLLOW-STATIONS)
 - **Loops and routes from a station by the ground to another, or back to the same one,** now land
   and dock without jumps. (STATION-GROUND-STATION)
+- **Loops and routes with two stops near home before another planet no longer jump on the way out:**
+  they wait at the second one for the window. (LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET)
 - **A looped ship that calls at several stations docks with every one of them on each flight,** and
   leaves the second without a jump. (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP)
 - **A looped or route ship no longer shows in a wrong place for one frame** where its flight goes
@@ -469,6 +471,8 @@ Not released yet.
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
 - **The Mission Profile no longer has the Orbit / result column:** hover a row to read its orbit
   or landing, and long names get more room. (PROFILE-RESULT-COLUMN)
+- **The Mission Profile keeps each moon's fly-by in its own group,** and shows a ship that breaks
+  up as it is destroyed as one Breakup row. (PROFILE-FLYBY-GROUPS-AND-BREAKUP)
 - **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
   repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
 - **The Mission Profile reads orbits flown by hand better:** long RCS firings count as burns, and a
@@ -739,6 +743,8 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
+- **A supply route's last delivery no longer waits for the next launch now and then,** which it did
+  on some flights between planets. (ROUTE-LAST-DOCK-ROUNDS-PAST-THE-END)
 - **A supply route no longer waits forever because the recorded flight itself pushed its station**
   or it misread its speed. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
 - **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it, also

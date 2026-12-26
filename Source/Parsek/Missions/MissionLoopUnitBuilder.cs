@@ -126,7 +126,7 @@ namespace Parsek
                 {
                     for (int s = 0; s < ships.Count && anyHeld; s++)
                         if (ships[s].Launches.TryGetActive(currentUT, out long launch)
-                            && mission.StayedHome(ships[s].Launches.LaunchUT(launch), HeldLaunchTolerance(ships[s], ships.Count)))
+                            && mission.StayedHome(ships[s].Launches.WindowUT(launch), HeldLaunchTolerance(ships[s], ships.Count)))
                             AddOwner(ref owners, ships[s].OwnerIndex);
                 }
                 else if (mission.WaitsForLaunch)
@@ -621,7 +621,7 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingOrigin(mission);
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
-                if (trip?.Start != MissionTripStart.Ground || !trip.FromFirstStationAboveTheGround().StartFocus.IsSet)
+                if (trip == null || (ReferenceEquals(trip.FromFirstStationAboveTheGround(), trip) && trip.FromSecondStation() == null))
                 {
                     StationLoopCancel.ForgetRouteBackingFirst(mission);
                     StationLockMemo.Forget(StationLockMemo.FirstKey(mission.Id));
@@ -784,12 +784,12 @@ namespace Parsek
             // Where ships part, each is drawn until the last of them is there. How long that is on its own clock differs with
             // the laps each launch leaves out: its window is long enough for all, and LaunchTimings.FlightEndUT ends it.
             double restSeconds = launch.Parted == null ? 0.0 : spanEndUT - spanStartUT;
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = WithDrawnTails(
-                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = WithSeams(WithDrawnTails(
+                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex), committed);
             if (launch.Parted != null)
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
-                    ship.MemberWindows = WithDrawnTails(
-                        ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT + restSeconds, realStations, null, memberWindowByIndex);
+                    ship.MemberWindows = WithSeams(WithDrawnTails(
+                        ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT + restSeconds, realStations, null, memberWindowByIndex), committed);
             AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
             if (parted != null)
             {
@@ -1066,7 +1066,8 @@ namespace Parsek
             bool falls = request.FallMembers > 0;
             for (int r = 0; r < riders.Count && !falls; r++)
                 falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
-            Parsek.Reaim.LaunchStation start = schedule?.MoonLaunch?.Station;
+            Parsek.Reaim.LaunchStation first = schedule?.MoonLaunch?.Climb?.First;
+            Parsek.Reaim.LaunchStation start = schedule?.MoonLaunch?.Station ?? first;
             bool station = start == null && trip != null && trip.StartFocus.IsSet;
             for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
                 station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
@@ -1074,7 +1075,7 @@ namespace Parsek
                     && (start == null || !IsStartOrMember(extraction.Constraints[c].AnchorVesselPid))
                     && asRead?.PartsFromOwnShip(request.Tree, extraction.Constraints[c].AnchorVesselPid, plan.RecordedSoiExitUT) != true;
             // A mission that begins docked counts as its station's, and names the ship that left as the vessel it meets.
-            bool IsStartOrMember(uint pid) => pid == start.Pid || members.Exists(r => r.VesselPersistentId == pid);
+            bool IsStartOrMember(uint pid) => pid == start.Pid || pid == first?.Pid || members.Exists(r => r.VesselPersistentId == pid);
             HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
             List<string> baseMeetings = extraction.BaseMeetings;
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
