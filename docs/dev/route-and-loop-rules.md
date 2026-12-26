@@ -148,7 +148,8 @@ None of this times anything: launches are worked out from what was recorded, and
 disappears". So a route ship under way may vanish then, as ruled on 12-19. A camera that watches it goes back: "if we're watching it and it disappears, we
 just reset the camera to the original anchor" (11:22).
 
-**Not drawn beside a real station:** a second copy of it. The few seconds a station was recorded at an undock are played, and nothing after them.
+**Not drawn beside a real station:** a second copy of it. Of another mission's station the few seconds recorded at an undock are played, and nothing after them. A station
+recorded in the flight itself is left out for as long as the real one is there; when that one is gone or was moved, its ghost is drawn until the launch is over.
 
 **Today** (BUILT 2026-12-26). Cases looked at one by one next, each to be fixed or left on his word (11:20): a ship docked with no recorded place beside
 the station (gone while docked), and the short moments at a dock, an undock and an EVA on the map and at the Space Center.
