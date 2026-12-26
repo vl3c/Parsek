@@ -3,6 +3,7 @@ id = "FFL-11-kerbin-duna-and-back"
 # =====================================================================================
 # A LOOPED FLIGHT TO THE GROUND OF DUNA AND BACK TO KERBIN IN ONE RECORDING: ALL FOUR EDGES ON TWO LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1025` PASS (0d6218323).
+# Since 2026-12-25 a second ship of the loop leaves at the windows between: the recorded one flies as before.
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14; docs/dev/plans/plan-slingshot-missions.md): every part near a
 # planet keeps its shape and is only turned; the arcs round the Sun between the parts are aimed anew for each launch.
@@ -135,10 +136,15 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "FORCED FAITHFUL",
-  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Duna verdict=(jump|unmeasured)",
-  "from=Duna to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Kerbin verdict=(jump|unmeasured)",
+  # The second ship (12-25, one at every window) flies between the stops: only the edges of the recorded one are all measured.
+  "from=Kerbin to=Sun verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Kerbin to=Sun verdict=unmeasured",
+  "from=Sun to=Duna verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Duna verdict=unmeasured",
+  "from=Duna to=Sun verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Duna to=Sun verdict=unmeasured",
+  "from=Sun to=Kerbin verdict=jump",
+  "recId=[0-9a-f]+ cycle=[uo]\\d+ from=Sun to=Kerbin verdict=unmeasured",
 ]
 
 [expectations.rewind]
