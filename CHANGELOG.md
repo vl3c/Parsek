@@ -4,17 +4,6 @@ All notable changes to Parsek are documented here.
 
 ---
 
-## 1.0.7
-
-Not released yet.
-
-### Loops and supply routes
-
-- **Loops and routes between a base on Eve and one on Gilly launch every 6 to 17 days,** not every
-  100 to 140; from a Minmus base home twice as often. (EVE-TO-GILLY-BASE-SELDOM)
-
----
-
 ## 1.0.6
 
 Not released yet.
@@ -157,6 +146,8 @@ Not released yet.
   Mun every 2 days, not 6; Ike every 6 hours. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
 - **Loops and routes from a station to a base on a far moon launch about every 6 days** where they
   waited years: Eve to Gilly, Jool to Bop. (OPEN-COAST-TO-A-MOON-ONCE-IN-YEARS)
+- **Loops and routes between a base on Eve and one on Gilly launch every 6 to 17 days,** not every
+  100 to 140; from a Minmus base home twice as often. (EVE-TO-GILLY-BASE-SELDOM)
 - **Loops and routes between the stations of two moons launch far more often:** Laythe to Tylo
   every 4 days, not every 34; Hale to Ovok every 42, not 189. (MOON-TO-MOON-STATION-SELDOM)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
