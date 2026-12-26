@@ -22,6 +22,27 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION~~: in a pause nobody recorded the ship was drawn round the wrong body, and the watch never went on [FILED 2026-12-26 from a private flight on the fix of SHIP-GONE-IN-A-CHAIN-PAUSE, FIXED 2026-12-26 (1.0.6); ghosts, watch, map and CommNet, medium]
+
+- What the player saw: a probe left beside a moon or a planet drawn on an orbit round the Sun until its next piece, and a watch of it that ended 30 s after that piece began.
+- Cause of the wrong place: a flight committed with a predicted ending and flown on later loses the predicted part (`SplitRuleV4.DropPredictedPartAtLink`) but keeps the stored end orbit as commit evidence. That orbit is the prediction's, reached days or weeks after the piece ends and often round another body. The coast, the watch camera, the map icon and the CommNet node of a waiting ship all took it.
+- Cause of the missed hand-over: the coasting ghost and the next one were far apart, so the distance rule kept the next ghost's parts unloaded, and a watch goes over only to a ghost that is drawn. Where one split gave two recordings that begin together, the coast could also wait for the one that holds a single sample.
+- **Fix:** an end orbit dated after the recording's end is not used. The ship takes the orbit it was flown on: the orbit piece it ends in, else the last one or the stored one when the last recorded frames still fly it, else the orbit of those frames (`RecordedEndOrbit`). A coast whose seed comes from the last frames takes the same, because that seed is turned by the body's rotation since. A watched coast loads the next ghost itself after 1 s of waiting (`TryBuildWatchedTakeover`), and of two recordings that begin together the one that flies on takes over.
+- After the 30 s nothing changed: a watch holds 3 s, looks for a next recording once more and ends or goes to another ship; an unwatched ghost goes.
+- Nothing is rewritten in a save. The real ship at the end is not touched: such a piece never spawns one while the later flight stands, and its prediction comes back with `PredictedEndingRecovery` when that flight goes.
+- Left: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps to the next piece's place at its start.
+- Tests: `RecordedEndOrbitTests`, a made-up moon flyby with an end orbit round the Sun.
+
+---
+
+## TAIL-SEED-ROTATION-DRIFT-AT-SPAWN: an end orbit made from the last recorded frames is turned by the body's rotation up to the moment of the spawn [FILED 2026-12-26, found with CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION; spawn at the end of a recording, medium; read from the code and from a coast's log, no wrong spawn seen]
+
+- `OrbitSeedResolver.TryDeriveTailOrbitSeed` places the last frame, kept as latitude and longitude, on the body as it stands now and dates the orbit at the frame. Any time between the frame and the call turns the orbit: about 175 m a second at Kerbin's equator, far more round the Sun far out.
+- A spawn right at the end is off by a tick or two. One that waits (warp, a blocked spawn) is off by the whole wait.
+- Fix idea: build it in the stored frame of the frame's own moment, as `UnrecordedCoastBridge.TryBuildEndConic` does. It changes where real ships appear, so it needs its own lanes.
+
+---
+
 ## ~~SHIPS-BLINK-AT-DOCK-SEAM~~: no ship was drawn for a moment at a docking, an undocking, an EVA or a boarding [FILED 2026-12-26 by the owner's request to look for more faults like REWATCH-ENDS-IN-SECTION-TAIL-HOLE, FIXED 2026-12-26 (1.0.6); ghosts, medium; LIVE-PROVEN by SGH-3 `2026-12-26_0006`]
 
 - What the player saw: the ship gone for a few frames where its recording ends and the next ones begin. In a loop or a watch at every round.
@@ -37,6 +58,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What the player saw: the ghost gone one second after the first piece ended, and a watch of it over after 30 s, although the next piece was still to come. The pauses found last from 1.2 s to 3 min 53 s.
 - **Fix:** the ghost coasts on its end orbit until the next piece starts, and hands a watch over there: the continuation coast that already did this between two flights of a ship (`ParsekPlaybackPolicy.TryStartChainPauseCoast`). A ship with no orbit that clears its body stands where it ended, for a pause up to 5 s (`SeamCarry.StandingSeconds`), and a watch waits for the start of the next piece, 45 s of real time at most.
 - Left: on the ground or in the air a pause over 5 s still hides an unwatched ship. A looped one is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+- A piece whose stored end orbit belonged to a later prediction coasted in the wrong place: CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION.
 - Tests: `ChainPauseCoastTests`.
 
 ---
