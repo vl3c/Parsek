@@ -422,7 +422,7 @@ namespace Parsek.Tests
             string dir = Environment.GetEnvironmentVariable("PARSEK_LANE_LINE_DUMP");
             if (string.IsNullOrEmpty(dir))
                 return;
-            var text = typeof(Numbers).GetFields().Select(x => x.Name + " = "
+            var text = typeof(Numbers).GetFields().OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Name + " = "
                 + Convert.ToString(x.GetValue(n), CultureInfo.InvariantCulture)).ToList();
             text.Add("");
             text.AddRange(lines);

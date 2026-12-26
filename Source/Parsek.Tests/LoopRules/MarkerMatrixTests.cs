@@ -238,7 +238,7 @@ namespace Parsek.Tests.LoopRules
                 FixtureCorpus.HarnessSavesRoot(), "..", "..", "scenarios", "LSD-25-looped-ship-beside-station-on-map.toml")));
             double[] stops = Regex.Matches(spec, @"\$\{slp\.relaunchUt\+([0-9.]+)\}").Cast<Match>()
                 .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray();
-            string[] patterns = Regex.Matches(spec, "(?m)^  \"(.*map path beside the station.*)\",$").Cast<Match>()
+            string[] patterns = Regex.Matches(spec, "(?m)^  \"(.*map path beside the station.*)\",\r?$").Cast<Match>()
                 .Select(m => m.Groups[1].Value.Replace("\\\"", "\"").Replace("\\\\", "\\")).ToArray();
             using (LoopWorld world = LoopWorld.Stock())
             {

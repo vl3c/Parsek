@@ -22,6 +22,35 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
+
+- Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.
+- Nothing was lost: the unfinished copy is deleted, the save and the rewatch's own copy stay as they are, and the next click on Load or the next start puts the save back.
+- ~~Fix:~~ the rename waits a short hold out like the other steps (about a quarter of a second). `RewatchPutBackTests`: `AShortHoldOfTheFinishedCopy_IsWaitedOut`, `ALongHoldOfTheFinishedCopy_LosesNothing_AndTheNextClickPutsTheSaveBack`.
+- The red test was `AnOlderMarkersPutBackKeepsTheWorldItReplaces(rule: 2)`, once, with nothing logged. Holding a file for 60 ms at that step gives the same failure; 1,473 undisturbed repeats give none. Which program held it then is not known.
+
+## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
+
+- `MoonBends.Aimed` tries several places on an orbit for the corrected burn and keeps the cheapest. On a round, level orbit they all cost about 0 m/s, so the rounding picks one.
+- Seen on a made-up flight of `StationOnTheWayTests`: the first launch's piece ends at 221,101 s on Windows .NET and at 226,484 s on mono, two passes of its station apart. Both keep the rules: the ship meets its station either way.
+- Partly built 2026-12-26 on main: `MoonBends` takes a later place only when its burn is 0.1 m/s cheaper. Open: `MoonWay` (`TryFlyStraight` and the two like it) still takes the stretch of the coast with the least burn, however small the difference. The same limit there may move burns of many flights, so the moon and station lanes would fly again.
+
+## ~~RELEASE-TESTS-RED-ON-WINDOWS~~: the release script hung, and 45 tests failed on Windows that are green in CI [FOUND by the 1.0.6 release trial and FIXED 2026-12-25; test tooling]
+
+- CI runs the tests on mono under Linux; `release.py` runs them on Windows .NET, in Debug and Release, and nobody had since 1.0.5. No test was dropped or loosened.
+- ~~Fix:~~ the script's output is UTF-8, and a pass whose output cannot be printed is read to its end and fails (`scripts/test_ci_release.py`). It had stopped reading at an arrow in a test's name, and the pass waited for good.
+- Unity calls that no test host has sit in helpers that are not inlined, in the draw code that these tests run up to a guard; the draw is unchanged. The test project copies `ToolbarControl.dll`. Spec readers take Windows line ends.
+- Tests that were wrong: two rewind tests replaced one-line wrappers that a Release build inlines, and now replace what those call; a rewatch test held a file open while its folder was deleted, which Linux allows; the moon station test counted pieces by a length that two short pieces can share; the station test took 600 s for the way in, which the planner makes longer; a Mun escape test left Kerbin too, for which stock asks the scene.
+- Two tests read a difference in the last digits of .NET and mono: LOOP-ARC-SEARCH-STOPS-EARLY (fixed on main 2026-12-26) and LOOP-BURN-PLACE-BY-ROUNDING.
+- After main was merged in (2026-12-26) three more failed. Two compared text dumps of an object whose fields came in the order .NET lists them, which can change while the process runs: `LoopShipsTests` and `MissionTripFixtureTests` passed alone and failed in the whole suite. Every such dump now lists its fields by name.
+- The third, `ForgedFlightSteadyTests` on `tylo-vall-laythe-landing`, is FORGED-FLIGHT-TIMES-BY-ROUNDING.
+
+## FORGED-FLIGHT-TIMES-BY-ROUNDING: the last digits can decide when a made-up test flight burns, up to hours apart [FOUND 2026-12-26 by the full Windows suite; test tooling only, no player sees it; FIXED for `tylo-vall-laythe-landing`, OPEN for the others]
+
+- `FlightForge.Search` looks for the cheapest times by steps. An orbit points the right way once a lap, so a burn wanted a little earlier or later is often the same burn, and the two costs differ only in their last digits (1e-11 m/s). Which one is taken decides where the search goes on. The game's own planning has no part in it: with another solver in place of the game's the same step appears, and its plan for the same flight moves by under 1e-9 s.
+- ~~Fix:~~ `ForgedFlights.Entry.TakesLevel` takes such a step always (up to 1e-7 m/s dearer). Set for `tylo-vall-laythe-landing`, whose times stay as they were (FFL-26 flies them). Before, a change of 1e-14 in the solver's input moved its end by 151 s.
+- Open: a dozen other flights depend on the digits the same way, among them `kerbin-station-mun-ground-and-back` (5,040 s), `kerbin-station-mun-base-and-back` (9,134 s), `kerbin-mun-minmus-landings-and-home` (2,897 s) and `kerbin-station-mun-ground-kerbin-station` (2,590 s). The rule for all of them would move about ten flights for good, so the waits of FFL-25 and FFL-57 and the tables would have to be read again.
+
 ## ~~MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN~~: at fast warp a replayed ship has no line on the map for one frame just after a burn [FILED and FIXED 2026-12-26 from FFL-57 `2026-12-26_0813`, one `line-blink`; map, visual, low; proven in the game, FFL-57 `2026-12-26_1023` green]
 
 - Shape: at 1000x (20 to 40 s a frame) a drawn frame fell on UT 174652.3, between the last sample of the escape burn (174651.1) and the orbit after it (174653.1). The frame before it was on the parking orbit, in the recording before.
@@ -112,7 +141,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ## ~~LOOP-ARC-SEARCH-STOPS-EARLY~~: the search for an arc between two planets could stop before it had found it [FILED and FIXED 2026-12-26 (1.0.6), computed; loops and routes, medium; one loop and one route between planets fly again]
 
-- `UvLambert.TrySolveNewton` took its last step for the answer when it ran out of steps. The check after it allows a part in a million of the flight time, so such an arc passed: up to 4 parts in ten million off in speed (400,000 random arcs between the orbits of Kerbin and Jool), 100 km and more beside the planet on a long trip. The Minor Planets loop `archae-ground-kerbin-orbit` jumped 145 m by it.
+- `UvLambert.TrySolveNewton` took its last step for the answer when it ran out of steps. The check after it allows a part in a million of the flight time, so such an arc passed: up to 4 parts in ten million off in speed (400,000 random arcs between the orbits of Kerbin and Jool), 100 km and more beside the planet on a long trip. The Minor Planets loop `archae-ground-kerbin-orbit` jumped 145 m by it: on mono, which the game runs on; Windows .NET rounds the sine another way and its search settled.
 - **Fix:** out of steps counts as failed, and the bracketed search that is there for it takes over. 7 parts in ten thousand million at worst. The split rules' own frozen copy (`SplitRuleV4.Measured`) is left alone: what was cut stays cut.
 - Tests: `UvLambertTests.Solve_AnswersOnlyWhereItsSearchHasSettled`, `MinorPlanetsMatrixTests`.
 

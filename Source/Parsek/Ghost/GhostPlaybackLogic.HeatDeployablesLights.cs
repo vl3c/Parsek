@@ -839,7 +839,7 @@ namespace Parsek
             {
                 Transform jettisonTransform = jetInfo.jettisonTransforms[i];
                 if (jettisonTransform == null) continue;
-                jettisonTransform.gameObject.SetActive(!jettisoned);
+                SetTransformShown(jettisonTransform, !jettisoned);
                 applied = true;
             }
             if (applied) jetInfo.shroudHidden = jettisoned;
@@ -848,6 +848,10 @@ namespace Parsek
                 ? GhostPartEventOutcome.Applied
                 : GhostPartEventOutcome.NoResolvedVisual;
         }
+
+        // Apart, so that a headless caller whose ghost has no panel never compiles the Unity calls.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void SetTransformShown(Transform t, bool shown) => t.gameObject.SetActive(shown);
 
         /// <summary>
         /// Hides the jettison transforms the part starts with hidden

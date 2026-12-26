@@ -90,19 +90,34 @@ def test_command(configuration, extra):
     return ["dotnet", "test", TEST_PROJECT, "-c", configuration, "--no-build", *extra]
 
 
+def make_output_safe(*streams):
+    """Test output holds characters that a redirected Windows console code page cannot write."""
+    for stream in streams:
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def run_concurrently(jobs):
     """Runs every (label, args) job at once, each with a temp folder of its own (TEMP / TMP /
     TMPDIR: the tests' temp files and the runner's shadow copies must not meet the other pass's),
-    printing each output line with its label. Returns the failed labels."""
+    printing each output line with its label. Returns the failed labels. A pass whose output could
+    not be printed is a failed one, and its output is still read to the end: a full pipe would stop
+    the tests for good."""
     lock = threading.Lock()
     failed = []
     procs = []
+    unprinted = {}
 
     def pump(label, proc):
         for line in proc.stdout:
-            with lock:
-                sys.stdout.write(f"[{label}] {line}")
-                sys.stdout.flush()
+            if label in unprinted:
+                continue
+            try:
+                with lock:
+                    sys.stdout.write(f"[{label}] {line}")
+                    sys.stdout.flush()
+            except (OSError, ValueError) as ex:
+                unprinted[label] = f"{type(ex).__name__}: {ex}"
 
     temp_dirs = []
     try:
@@ -121,6 +136,8 @@ def run_concurrently(jobs):
             thread.join()
             if code != 0:
                 failed.append(f"{label} (exit code {code})")
+            elif label in unprinted:
+                failed.append(f"{label} (its output could not be printed: {unprinted[label]})")
     finally:
         for _label, proc, _thread in procs:
             if proc.poll() is None:
@@ -188,6 +205,7 @@ def package(version):
 
 
 def main():
+    make_output_safe(sys.stdout, sys.stderr)
     version = read_version()
     print(f"=== Parsek Release v{version} ===\n")
 
