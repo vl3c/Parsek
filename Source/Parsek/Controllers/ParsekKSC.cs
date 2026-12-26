@@ -563,7 +563,9 @@ namespace Parsek
             int failedThisFrame = 0, pausedThisFrame = 0;
             for (int i = 0; i < rows.Count; i++)
             {
-                var rec = rows[i];
+                // What the career has of the recording is read and written on the recording; only its loop is drawn
+                // from the row (Recording.Tail).
+                var rec = rows[i]?.ShipRowOf != null ? rows[i] : rows[i]?.Flown;
                 // One recording that throws stays alone (todo PAT-6): it is logged and paused, and
                 // the later recordings still get their frame and their end-of-flight spawn.
                 if (kscFailurePause.Count > 0 && IsKscRecordingPaused(rec))
@@ -727,7 +729,7 @@ namespace Parsek
             if (currentLoopUnits.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit))
             {
                 UpdateUnitMemberKsc(
-                    i, rec, currentUT, unit, committed, warpRate, suppressGhosts, suppressVisualFx);
+                    i, committed[i], currentUT, unit, committed, warpRate, suppressGhosts, suppressVisualFx);
                 return;
             }
 
@@ -1293,10 +1295,11 @@ namespace Parsek
             // Every frame so the recorder holds the live unit set; the plan RECORD is signature-deduped
             // inside NotePlan. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
-                "KSC", signature, cachedLoopUnits, PlaybackRows.All, unioned, routeSelectUT);
+                "KSC", signature, cachedLoopUnits, PlaybackRows.WithoutTails, unioned, routeSelectUT);
             GhostPlaybackLogic.LoopUnitSet previousLoopUnits = currentLoopUnits;
             currentLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "KSC", cachedLoopUnits, currentLoopUnits, routeSelectUT, missions: unioned);
+            LoopTails.Show(currentLoopUnits);
             if (ReferenceEquals(previousLoopUnits, currentLoopUnits))
                 return;
             loopPartMaskGeneration++;
@@ -1763,7 +1766,8 @@ namespace Parsek
         /// (<see cref="GhostPlaybackLogic.TryExtendRenderIntoFall"/>), and a copy still falling when the
         /// next cycle takes the slot moves into <c>kscOverlapGhosts</c>, where it plays on the fall clock
         /// to its own end and ends there with its explosion. The first run's fall is kept beside them. A
-        /// descent-driven member, an engaged launch alignment and high warp keep the single copy, which the
+        /// descent-driven member, an engaged launch alignment, a ship that waits for the others of its flight
+        /// (<see cref="GhostPlaybackLogic.StaysAfterTheSpan"/>) and high warp keep the single copy, which the
         /// next relaunch cuts. Returns true while fall copies live in the overlap list (the caller must
         /// not clear it).
         /// </summary>
@@ -1778,7 +1782,7 @@ namespace Parsek
             bool inWait = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
             GhostPlaybackLogic.TryExtendRenderIntoFall(
                 unit, i, currentUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref spanLoopUT);
-            if (unit.LaunchHoldEngaged)
+            if (unit.LaunchHoldEngaged || GhostPlaybackLogic.StaysAfterTheSpan(unit, i))
                 return false;
             kscGhosts.TryGetValue(i, out var state);
             if (suppressGhosts)

@@ -794,6 +794,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// An orbiting hold of a looped or route ship: the drone stays on the orbit its last follow write
+        /// gave it, the one this launch is drawn on. The recording's own end orbit is another one when the
+        /// launch was aimed anew (82.6 Gm apart in lane FFL-97), nothing spawns at a loop's end, and the
+        /// ship's next recording, which the watch goes over to within a few frames, starts where the drawn
+        /// path ends. An orbit that comes down is not coasted on: the drone holds its spot.
+        /// </summary>
+        private void KeepDroneOnDrawnOrbit(int index, Recording rec, double playbackUT)
+        {
+            if (drone == null || drone.mainBody == null)
+                return;
+            bool clear = IsDroneOnClearOrbit();
+            if (!clear)
+                SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
+            ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatKeptOnDrawnOrbitLine(index, rec.RecordingId,
+                playbackUT, drone.mainBody.bodyName, clear, droneFollowWritten));
+        }
+
+        /// <summary>
         /// The follow tick past the followed recording's end: the first tick picks the hold
         /// (<see cref="FarWatchGapDecisions.ChoosePastEndHold"/>) and logs it once; a body-fixed
         /// hold writes the hold point each tick, an inertial one writes nothing (the drone keeps
@@ -840,6 +858,8 @@ namespace Parsek
                     ParsekLog.Info(DroneTag, string.Format(ic,
                         "drone kept on its last follow orbit past the end: the rewatch is ending, no end-orbit placement (the camera stays where it is) rec=#{0} id={1} playbackUT={2:F2}",
                         index, rec.RecordingId, playbackUT));
+                else if (hold == FarWatchEndSpawnHold.Inertial && host.IsLoopUnitMemberForFarWatch(index))
+                    KeepDroneOnDrawnOrbit(index, rec, playbackUT);
                 else
                     PlaceDroneOnEndOrbit("past-end", index, rec, hold, playbackUT);
             }
@@ -871,7 +891,7 @@ namespace Parsek
             if (resolved)
             {
                 CelestialBody mainBody = FlightGlobals.getMainBody(ghost);
-                string recordingBody = ResolveRecordingBodyName(rec, endUT);
+                string recordingBody = ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), endUT);
                 CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
                     ? null : FlightGlobals.GetBodyByName(recordingBody);
                 FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(

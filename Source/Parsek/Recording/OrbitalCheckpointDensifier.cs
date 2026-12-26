@@ -551,7 +551,7 @@ namespace Parsek
 
             try
             {
-                TrajectoryMath.BoundaryFrame.BodyRotation rotation = ReadBodyRotationCore(body);
+                TrajectoryMath.BoundaryFrame.BodyRotation rotation = OrbitSeedResolver.ReadBodyRotationCore(body);
                 if (!TryLowerCheckpointSampleToBodyFixed(
                         segment, ut, rotation, out double latitude, out double longitude, out double altitude))
                 {
@@ -598,26 +598,6 @@ namespace Parsek
                         ex.Message));
                 return false;
             }
-        }
-
-        // The same read as AnchorPropagator.ReadBodyRotationCore (and the Missions copy in
-        // FlightGlobalsBodyInfo.StationGeometry). Calling AnchorPropagator from here would add a
-        // new backward Recording -> Rendering pair (model -> features), which the pinned layer
-        // ratchet (scripts/arch/layer_pins.toml) refuses, and the shared home below both,
-        // Trajectory, is a headless module where a CelestialBody read is a pinned leak.
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static TrajectoryMath.BoundaryFrame.BodyRotation ReadBodyRotationCore(CelestialBody body)
-        {
-            return new TrajectoryMath.BoundaryFrame.BodyRotation
-            {
-                BodyName = body.bodyName,
-                Radius = body.Radius,
-                GravParameter = body.gravParameter,
-                RotationPeriod = body.rotationPeriod,
-                InitialRotationDeg = body.initialRotation,
-                Rotates = body.rotates,
-                FixedRotationAngleDeg = body.rotationAngle,
-            };
         }
 
         /// <summary>

@@ -67,12 +67,16 @@ namespace Parsek.Tests.SaveRoundTrip
                 "CachedStats", "CachedStatsPointCount")
             .NotPersisted("playback-only coast bridges over unrecorded holes, rebuilt from the sections "
                 + "on demand and never written (todo REWATCH-COAST-THROUGH-BODY)", "CoastBridgeCache")
+            .NotPersisted("the bounds read from the recording's own lists, kept with their change counters and "
+                + "compared on every read (todo FRAME-COST-MANY-RECORDINGS)", "boundsMemo")
             .NotPersisted("names the path a read view of a launch aimed again holds, 0 on a stored recording",
                 "ViewPathKey")
             .NotPersisted("one-frame marker for the finalize that follows a committed-copy repair",
                 "RestoredFromCommittedTreeThisFrame")
             .NotPersisted("names the recording a further ship's row is made from; the row is built, never stored",
                 "ShipRowOf")
+            .NotPersisted("how far a drawn row goes on past its recording; the row is built, never stored",
+                "Tail")
             .NotPersisted("marks a transient serializer-only Recording, never a stored one",
                 "IsDetachedSyntheticSnapshot")
             .NotPersisted(SpawnRetryState,

@@ -117,3 +117,6 @@ RecordingFileJanitor.CleanOrphanFilesDirectoryOverrideForTesting test seam
 RecordingFileJanitor.RecordingFileSuffixes constant table
 RewindLauncher.PostRewindPersistentWriteForTesting test seam
 RewindLauncher.RewindWritePersistentForTesting test seam
+LoopTails.BodiesForTesting test seam
+LoopTails.BridgeBodiesForTesting test seam
+LoopTails.shown per-frame work list, filled anew by LoopTails.Show before anything is drawn

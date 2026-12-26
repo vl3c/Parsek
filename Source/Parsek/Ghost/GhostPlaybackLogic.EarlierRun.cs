@@ -131,7 +131,8 @@ namespace Parsek
                 }
                 double arrivedUT = overUT;
                 if (clockRuns)
-                    overUT += unit.RenderSpanEndUT - unit.SpanEndUT;
+                    overUT = Math.Min(
+                        overUT + (unit.RenderSpanEndUT - unit.SpanEndUT), Math.Max(overUT, unit.Launches.FlightEndUT(cycle)));
                 double nextUT = NextLoopLaunchUT(unit, arrivedUT);
                 if (overUT > nextUT)
                     overUT = Math.Max(arrivedUT, nextUT);

@@ -14,6 +14,14 @@ Not released yet.
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
 - **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** nor vanish over
   a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **Looped missions and supply routes always show their ship,** also where nobody recorded it: it
+  flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
+- **Watching a looped ship as it leaves its station at another planet no longer shows only stars**
+  until its next recording. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
+- **A far watch of a looped ship on its way to another planet no longer stops in empty space**
+  where one of its recordings ends. (FAR-WATCH-STUCK-AT-A-LOOPED-PIECE-END)
+- **A far watch started just after closing the map no longer begins tens of km from the ship.**
+  (FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half
   a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
@@ -36,6 +44,8 @@ Not released yet.
   then jumps after its orbit. (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
+- **A ship that appears late, such as when you return to flight, is on the orbit it flew,** not
+  kilometres off it when it burned just before its end. (TAIL-SEED-ROTATION-DRIFT-AT-SPAWN)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps, or waits in space, where it leaves home,**

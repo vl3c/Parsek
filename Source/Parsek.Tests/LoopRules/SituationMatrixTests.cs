@@ -102,7 +102,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "interbody-route-recorded", "3daf0cff").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-two-stations-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Route, "duna-two-stations-recorded").Meets(),
-            Row(Situations.PlanetToPlanet, Loop, "duna-station-landing-recorded").Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToPlanet, Loop, "duna-station-landing-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Route, "duna-station-landing-recorded").Meets(), // ends at the station
             Row(Situations.PlanetToPlanet, Route, "duna-station-ike-recorded").Meets(), // the route ends at the station
             Row(Situations.MoonToPlanet, Loop, "mun-duna-recorded").Meets(),

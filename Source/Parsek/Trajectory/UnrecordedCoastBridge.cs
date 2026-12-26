@@ -277,8 +277,27 @@ namespace Parsek
             out Vector3d velocity,
             out string failureReason)
         {
-            position = Vector3d.zero;
-            velocity = Vector3d.zero;
+            bool lifted = TryLiftPair(previous, tail, rot, inverseRotThresholdAltitude, surface,
+                out OrbitReseed.HistoricalTailPairSeedInputs inputs, out failureReason);
+            position = inputs.Inputs.PositionForUpdate;
+            velocity = inputs.Inputs.VelocityForUpdate;
+            return lifted;
+        }
+
+        /// <summary>
+        /// The same lift with everything the resolver measured (the velocity frame, its yaw and
+        /// residual), filled in on a refused pair too as far as it got.
+        /// </summary>
+        internal static bool TryLiftPair(
+            TrajectoryPoint previous,
+            TrajectoryPoint tail,
+            TrajectoryMath.BoundaryFrame.BodyRotation rot,
+            double inverseRotThresholdAltitude,
+            Func<double, double, double, Vector3d> surface,
+            out OrbitReseed.HistoricalTailPairSeedInputs inputs,
+            out string failureReason)
+        {
+            inputs = default(OrbitReseed.HistoricalTailPairSeedInputs);
             failureReason = null;
             double period;
             double initialRotation;
@@ -290,14 +309,15 @@ namespace Parsek
             if (!OrbitReseed.TryComputeHistoricalTailPairInputs(
                     previous, tail, tail.ut, period, initialRotation,
                     rot.Rotates, inverseRotThresholdAltitude, surface,
-                    out OrbitReseed.HistoricalTailPairSeedInputs inputs))
+                    out inputs))
             {
                 failureReason = string.IsNullOrEmpty(inputs.FailureReason) ? DeclineConicInvalid : inputs.FailureReason;
                 return false;
             }
-            position = inputs.Inputs.PositionForUpdate;
-            velocity = inputs.Inputs.VelocityForUpdate;
-            return IsFinite(position) && IsFinite(velocity);
+            if (IsFinite(inputs.Inputs.PositionForUpdate) && IsFinite(inputs.Inputs.VelocityForUpdate))
+                return true;
+            failureReason = DeclineConicInvalid;
+            return false;
         }
 
         /// <summary>The stored-frame position (z = polar axis) of one sample at its own UT.</summary>
