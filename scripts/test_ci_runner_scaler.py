@@ -165,6 +165,20 @@ class ScaleTests(unittest.TestCase):
         self.assertEqual((plan, shards), ((2, 4), 4))
         self.assertIn("POST actions/runners/22/labels", calls)
 
+    def test_an_idle_runner_leaves_when_the_running_job_was_started_too_large_for_two(self):
+        pair = [runner(1, busy=True), runner(2)]
+        limits = {"parsek-pc-1": 8300, "parsek-pc-2": 8300}
+        for before in ((2, 4), (2, 3)):
+            plan, shards, calls = self.scale(11100, before, pair, limits)
+            self.assertEqual((plan, shards), ((1, 3), 3))
+            self.assertIn("DELETE actions/runners/22/labels/parsek-pc", calls)
+        self.assertEqual(self.scale(12800, (2, 4), pair, limits)[0], (2, 3))
+        pair[1] = runner(2, labelled=False)
+        self.assertEqual(self.scale(12700, (1, 3), pair, limits)[0], (1, 3))
+        self.assertEqual(self.scale(13200, (1, 3), pair, limits)[0], (2, 3))
+        pair[0] = runner(1)
+        self.assertEqual(self.scale(11300, (1, 3), pair, limits)[0], (2, 3))
+
     def test_two_running_jobs_do_not_grow_when_one_runner_loses_the_label(self):
         pair = [runner(1, busy=True), runner(2, busy=True)]
         limits = {"parsek-pc-1": 8300, "parsek-pc-2": 8300}

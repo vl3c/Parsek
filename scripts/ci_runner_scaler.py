@@ -272,10 +272,17 @@ def decide(room, most, current, streak, max_shards=MAX_SHARDS):
     return roomy, 0
 
 
-def waits_for_a_large_job(plan, before, busy_limits):
-    """True when one more runner would come beside a job that was started
-    larger than the plan's jobs. busy_limits: the busy units' memory.high, MB."""
-    return plan[0] > before[0] and any(high > job_mb(plan[1]) + UNIT_HIGH_MB for high in busy_limits)
+def beside_running_jobs(plan, before, streak, busy_limits, room):
+    """(plan, streak) with no idle runner let in, or left in, beside jobs that
+    were started larger than the plan's and leave it no room. busy_limits: the
+    busy units' memory.high in MB, which tells how large each was started."""
+    idle = plan[0] - len(busy_limits)
+    running = sum(high - UNIT_HIGH_MB for high in busy_limits)
+    if idle <= 0 or running + idle * job_mb(plan[1]) <= room:
+        return plan, streak
+    if plan[0] > before[0]:
+        return before, UP_READINGS - 1
+    return (len(busy_limits), plan[1]), 0
 
 
 def processes_for_new_jobs(plan, busy, room):
@@ -451,9 +458,9 @@ def scale(dry_run):
         most, max_shards = min(most, RELEASE_RUNNERS), RELEASE_SHARDS
     before, streak = read_state()
     plan, streak = ((0, 0), 0) if why else decide(room, most, before, streak, max_shards)
-    busy_limits = [read_limit(r["name"]) or 0 for r in runners if r["busy"]]
-    if waits_for_a_large_job(plan, before, busy_limits):
-        plan, streak = before, UP_READINGS - 1
+    largest = job_mb(MAX_SHARDS) + UNIT_HIGH_MB
+    busy_limits = [read_limit(r["name"]) or largest for r in runners if r["busy"]]
+    plan, streak = beside_running_jobs(plan, before, streak, busy_limits, room)
     target, shards = plan
     count = processes_for_new_jobs(plan, len(busy_limits), room)
     add, remove, start = plan_labels(runners, target)
