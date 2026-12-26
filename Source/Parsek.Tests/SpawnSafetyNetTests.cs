@@ -2294,6 +2294,114 @@ namespace Parsek.Tests
                 l.Contains("Clamped altitude") && l.Contains("below-pqs-floor"));
         }
 
+        // ── The recorded rest height (todo LANDED-SPAWN-HANGS-IN-THE-AIR) ──
+
+        [Theory]
+        // The owner's Duna parachute debris of 2026-12-26: hung 1.7 m up.
+        [InlineData(673.19743, 672.92448, 0.27295, 673.19743)]
+        // The owner's Eve lander: at rest under the smooth PQS height.
+        [InlineData(44.04334, 44.73711, -0.69377, 44.04334)]
+        // Centimetres of settling between the last sample and the snapshot are no reason to move it.
+        [InlineData(100.27, 100.0, 0.30, 100.27)]
+        // The ground rose 0.8 m since: it stands as high over the new ground.
+        [InlineData(100.3, 100.8, 0.3, 101.1)]
+        // The ground dropped: never lowered.
+        [InlineData(100.3, 99.5, 0.3, 100.3)]
+        // Recorded on a runway mesh 19 m over the PQS height: unchanged.
+        [InlineData(133.9, 114.9, 19.0, 133.9)]
+        // A tall ship whose ground rose past it: the old floor, never more than 2 m.
+        [InlineData(105.0, 106.0, 5.0, 108.0)]
+        // A clearance no ground gives, or none: the old floor.
+        [InlineData(100.3, 100.0, -11.0, 102.0)]
+        [InlineData(100.3, 100.0, double.NaN, 102.0)]
+        public void ClampAltitudeForLanded_StandsAtItsRecordedHeight(
+            double alt, double terrain, double clearance, double expected)
+        {
+            Assert.Equal(expected,
+                VesselSpawner.ClampAltitudeForLanded(alt, terrain, 665, "Debris", clearance), 5);
+        }
+
+        private static Recording LandedWithSamples(ReferenceFrame frame, double clearance)
+        {
+            var at = new TrajectoryPoint
+            {
+                ut = 20, latitude = 1.468217, longitude = -60.9683, altitude = 673.197,
+                bodyName = "Duna", recordedGroundClearance = clearance,
+            };
+            TrajectoryPoint offset = at;
+            offset.latitude = 3.0; offset.longitude = -4.0; offset.altitude = 12.0;
+            offset.recordedGroundClearance = 99.0;
+            bool relative = frame == ReferenceFrame.Relative;
+            return new Recording
+            {
+                Points = new List<TrajectoryPoint> { relative ? offset : at },
+                TrackSections = new List<TrackSection>
+                {
+                    new TrackSection
+                    {
+                        referenceFrame = frame,
+                        frames = new List<TrajectoryPoint> { relative ? offset : at },
+                        bodyFixedFrames = relative ? new List<TrajectoryPoint> { at } : null,
+                    },
+                },
+            };
+        }
+
+        [Theory]
+        [InlineData(ReferenceFrame.Absolute)]
+        [InlineData(ReferenceFrame.Relative)]
+        public void ResolveRecordedRestClearance_ReadsTheLastBodyFixedSampleAtTheSpot(ReferenceFrame frame)
+        {
+            Recording rec = LandedWithSamples(frame, 0.273);
+            Assert.Equal(0.273, VesselSpawner.ResolveRecordedRestClearance(rec, 1.468217, -60.9683, 673.2), 6);
+
+            // The ship moved after the sample, or the sample is from higher up.
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, 1.4692, -60.9683, 673.2)));
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, 1.468217, -60.9673, 673.2)));
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, 1.468217, -60.9683, 674.0)));
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, double.NaN, -60.9683, 673.2)));
+        }
+
+        // A dropped stage of lane KSS-1 (2026-12-26_1748): it left physics range 0.7 s after it
+        // touched down, so no sample carries a clearance, and it was lifted by 1.4 m. The owner's
+        // Kerbin 2 and Duna 5 debris have the same gap.
+        [Fact]
+        public void ResolveRecordedRestClearance_NoSampleAtTheSpot_ReadsTheRecordingsEnd()
+        {
+            const double lat = -0.0869510456698222, lon = -74.528141744227369, alt = 63.907537650782615;
+            Recording rec = LandedWithSamples(ReferenceFrame.Absolute, double.NaN);
+            rec.TerminalPosition = new SurfacePosition { body = "Kerbin", latitude = lat, longitude = lon, altitude = alt };
+            rec.TerrainHeightAtEnd = 63.32245324307587;
+            double clearance = VesselSpawner.ResolveRecordedRestClearance(rec, lat, lon, alt);
+            Assert.Equal(0.585, clearance, 3);
+            Assert.Equal(alt, VesselSpawner.ClampAltitudeForLanded(alt, 63.32245, 9, "Kerbal X Debris", clearance), 5);
+            // The ground rose 3 m since: it stands as high over the new ground.
+            Assert.Equal(66.907, VesselSpawner.ClampAltitudeForLanded(alt, 66.32245, 9, "Kerbal X Debris", clearance), 2);
+
+            // Another spot, no ground height stored, or one over the ship: the old floor.
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, lat + 0.001, lon, alt)));
+            rec.TerrainHeightAtEnd = double.NaN;
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, lat, lon, alt)));
+            rec.TerrainHeightAtEnd = alt + 20;
+            Assert.Equal(65.32245, VesselSpawner.ClampAltitudeForLanded(alt, 63.32245, 9, "Kerbal X Debris",
+                VesselSpawner.ResolveRecordedRestClearance(rec, lat, lon, alt)), 5);
+
+            // A ground sample at the spot is the first choice.
+            rec = LandedWithSamples(ReferenceFrame.Absolute, 0.273);
+            rec.TerminalPosition = new SurfacePosition { body = "Duna", latitude = 1.468217, longitude = -60.9683, altitude = 673.2 };
+            rec.TerrainHeightAtEnd = 672.0;
+            Assert.Equal(0.273, VesselSpawner.ResolveRecordedRestClearance(rec, 1.468217, -60.9683, 673.2), 6);
+        }
+
+        [Fact]
+        public void ResolveRecordedRestClearance_NoSample_IsUnknown()
+        {
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(null, 0, 0, 0)));
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(new Recording(), 0, 0, 0)));
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(
+                LandedWithSamples(ReferenceFrame.Absolute, double.NaN), 1.468217, -60.9683, 673.2)));
+        }
+
         [Fact]
         public void UndergroundSafetyFloorMeters_IsPinned()
         {

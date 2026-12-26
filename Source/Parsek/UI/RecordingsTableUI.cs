@@ -86,7 +86,7 @@ namespace Parsek
         private const float ColW_Rewind = 60f;
         private const float ColW_ReFly = 90f;
 
-        // The width and left inset the Re-Fly cell (Fly / Seal, Stash / Seal) draws at. The
+        // The width and left inset the Re-Fly cell (Fly / Seal) draws at. The
         // Recordings tab always uses ColW_ReFly / BodyCellButtonLeftInset; the Missions tab's
         // Interact column overrides both for the span of ONE DrawReFlyColumnCell call (the
         // width-taking overload below), so its button pair spans the column's single-button
@@ -538,7 +538,7 @@ namespace Parsek
         // Rewind/Forward button state tracking for transition logging
         private Dictionary<int, bool> lastCanRewind = new Dictionary<int, bool>();
         private Dictionary<int, bool> lastCanFF = new Dictionary<int, bool>();
-        private Dictionary<int, bool> lastStashSealInReFlyColumn = new Dictionary<int, bool>();
+        private Dictionary<int, bool> lastSafeEndingFlySeal = new Dictionary<int, bool>();
 
         // Tracks rows where the legacy rewind-to-launch button is suppressed
         // because the recording is a non-owner tree branch (the rewind save
@@ -1013,8 +1013,11 @@ namespace Parsek
         // a few pixels per level in deeper subgroups.
         private static float cachedConnectorWidth = -1f;
 
-        private const string StashUnfinishedFlightTooltip =
-            "Keep this flight in STASH so you can fly it again later.";
+        internal const string FlyUnfinishedFlightTooltip =
+            "Re-fly this unfinished flight from the separation moment";
+
+        internal const string FlySafeEndingTooltip =
+            "Fly this ship again from the separation moment. A merge replaces how it ended here.";
 
         // One text for every Seal button (Recordings rows, STASH rows, the Timeline).
         internal const string SealFlightTooltip =

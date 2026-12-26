@@ -455,7 +455,7 @@ namespace Parsek
                 GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
             }
 
-            // Group rows do not expose aggregate Re-Fly actions. Stash/Fly/Seal
+            // Group rows do not expose aggregate Re-Fly actions. Fly/Seal
             // remain per-recording because each action targets a specific RP slot.
             GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_ReFly));
 

@@ -43,6 +43,8 @@ namespace Parsek
         private static bool nextShipCountingAt1x;
         private static int nextShipShown;
         private static int nextShipWarpDrops;
+        // The next ship stands beside the old one: the count shows no text (IsQuietNextShip).
+        private static bool nextShipQuiet;
         // The count runs past the old line's end (design 14.1 rule 3): no deadline any more.
         private static bool nextShipPastEnd;
         private static float nextShipWaitStartReal;
@@ -247,7 +249,8 @@ namespace Parsek
                     break;
                 case RewatchEndingStep.Show:
                     nextShipShown = number;
-                    ShowVisitMessage(RewatchDecisions.NextShipCountdownText(nextShipTarget.Name, number), 2f);
+                    if (!nextShipQuiet)
+                        ShowVisitMessage(RewatchDecisions.NextShipCountdownText(nextShipTarget.Name, number), 2f);
                     ParsekLog.Info(Tag, string.Format(ic,
                         "NextShip countdown {0} target={1} name=\"{2}\" ({3} s counted at 1x)",
                         number, nextShipTarget.RecordingId ?? "(none)", nextShipTarget.Name ?? "",
@@ -361,7 +364,7 @@ namespace Parsek
                         t.RecordingId ?? "(none)", t.Name ?? "", t.Body ?? "(none)",
                         double.IsNaN(t.Distance) ? "?" : t.Distance.ToString("0", ic), FormatUTOrNone(t.LineEndUT),
                         d.Pick.SameBody ? "true" : "false"));
-                    BeginNextShipCountdown(t, end, from, source, now, lineEnd);
+                    BeginNextShipCountdown(t, d.Pick.SameBody, end, from, source, now, lineEnd);
                     return true;
             }
         }
@@ -373,8 +376,8 @@ namespace Parsek
             return DecideNextShipAtLineEnd(end, true, NextShipSourceFarWatchEnd);
         }
 
-        private static void BeginNextShipCountdown(RewatchNextShipCandidate target, RewatchLineEnd end, string from,
-            string source, double now, double pickEndUT)
+        private static void BeginNextShipCountdown(RewatchNextShipCandidate target, bool sameBody, RewatchLineEnd end,
+            string from, string source, double now, double pickEndUT)
         {
             nextShipPhase = RewatchNextShipPhase.Counting;
             nextShipTarget = target;
@@ -391,13 +394,16 @@ namespace Parsek
             nextShipShown = 0;
             nextShipWarpDrops = 0;
             nextShipPastEnd = false;
+            nextShipQuiet = RewatchDecisions.IsQuietNextShip(
+                string.Equals(source, NextShipSourceApproach, StringComparison.Ordinal), sameBody, target.Distance);
             nextShipRekeyReason = null;
             nextShipCountdowns++;
             ParsekLog.Info(Tag, string.Format(ic,
-                "NextShip countdown start target={0} from={1} source={2} initialCountedS={3} secondsToOldEnd={4}",
+                "NextShip countdown start target={0} from={1} source={2} initialCountedS={3} secondsToOldEnd={4} text={5}",
                 target.RecordingId ?? "(none)", from ?? "(none)", source,
                 nextShipCounted.ToString("0.0", ic),
-                double.IsNaN(secondsToOldEnd) ? "none" : secondsToOldEnd.ToString("0.0", ic)));
+                double.IsNaN(secondsToOldEnd) ? "none" : secondsToOldEnd.ToString("0.0", ic),
+                nextShipQuiet ? "none-beside" : "shown"));
             ApplyEndingWarpLock(true, "next-ship-countdown");
         }
 
@@ -638,6 +644,7 @@ namespace Parsek
             nextShipShown = 0;
             nextShipWarpDrops = 0;
             nextShipPastEnd = false;
+            nextShipQuiet = false;
             nextShipWaitStartReal = 0f;
             nextShipRekeyStartReal = 0f;
             nextShipRekeyReason = null;

@@ -1621,7 +1621,7 @@ namespace Parsek.Tests
             Assert.Contains(
                 "Discard Re-Fly: abandon this attempt, restore the rewind-point save, and return to the Space Center",
                 capturedBody);
-            Assert.Contains("The STASH entry stays available", capturedBody);
+            Assert.Contains("You can fly it again later", capturedBody);
             Assert.Contains("Continue Flying: close this dialog and keep flying", capturedBody);
             Assert.Contains("Space Center", capturedBody);
             Assert.DoesNotContain("VAB or SPH", capturedBody);

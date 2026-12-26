@@ -540,6 +540,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <paramref name="segments"/>, sorted by time, with the first one begun at <paramref name="recordingStartUT"/>
+        /// where it begins a physics frame later: a recording cut at a sphere's edge holds the other side of the
+        /// hole <see cref="CloseEdgeHoles"/> closes. The list itself when there is no such hole; the input is never
+        /// changed. Pure.
+        /// </summary>
+        internal static System.Collections.Generic.List<OrbitSegment> BeginAtTheCut(
+            System.Collections.Generic.List<OrbitSegment> segments, double recordingStartUT)
+        {
+            if (segments == null || segments.Count == 0)
+                return segments;
+            double hole = segments[0].startUT - recordingStartUT;
+            if (!(hole > 0.0 && hole <= EdgeHoleSeconds))
+                return segments;
+            var begun = new System.Collections.Generic.List<OrbitSegment>(segments);
+            OrbitSegment first = begun[0];
+            first.startUT = recordingStartUT;
+            begun[0] = first;
+            return begun;
+        }
+
+        /// <summary>
         /// Pure: may <see cref="CoalesceSameOrbitFragments"/> fold <paramref name="next"/> into
         /// <paramref name="current"/>? Only two RECORDED fragments of the same orbit merge: a recorded /
         /// predicted pair keeps its boundary (a predicted tail never folds into a recorded coast), and so

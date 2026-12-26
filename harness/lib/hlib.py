@@ -639,6 +639,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectSpawnBelowZero`. No RP.
                                         # Consumer: TSS-4-lander-below-zero-altitude-ground.
                                         "spawn-below-zero",
+                                        # landed-piece-no-sample: ONE committed
+                                        # single-recording tree, "Dropped Stage",
+                                        # Landed 310 m from the pad from 60 to
+                                        # 120 s after the save's clock, with no
+                                        # ground sample. `--filter
+                                        # InjectLandedPieceNoSample`. No RP.
+                                        # Consumer: TSS-5-dropped-piece-keeps-its-height.
+                                        "landed-piece-no-sample",
                                         # resumed-spawn-dock: ONE committed
                                         # single-recording tree of the host's own
                                         # DKN Tug (dkn-drift-dock-lko) from 10.8
@@ -1029,10 +1037,10 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     # StashSlot. The SEVENTH strict PROMOTION out of RESERVED_SEAM_VERBS below (43 ->
     # 44 implemented, 5 -> 4 reserved), same shape as SealSlot: the wire token is
     # byte-identical and only the response changes, so no committed spec's bytes move.
-    # It is the Recordings table's per-row Stash button
+    # The player's Stash button is gone (2026-12-26, the row shows Fly); the verb stays
     # (UnfinishedFlightStashHandler.TryStash): open a stable separation leaf the default
     # Unfinished Flights predicate excluded (set ChildSlot.Stashed, demote the slot's
-    # effective tip to CommittedProvisional) so it can be re-flown. `rp=` + `slot=`
+    # effective tip to CommittedProvisional) so its rewind point stays. `rp=` + `slot=`
     # only - SealSlot's slot-mode vocabulary verbatim (`target-arg-missing` /
     # `unknown-rp` / `unknown-slot`, all already mapped below); a handler refusal is
     # ERROR `stash-refused <handlerReason>`. SINGLE-PHASE with a read-back (the slot's

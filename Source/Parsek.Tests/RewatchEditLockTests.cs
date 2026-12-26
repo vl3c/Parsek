@@ -401,8 +401,7 @@ namespace Parsek.Tests
                 new object[] { "RecordingsTableUI.LoopPeriod.cs", "void DrawLoopPeriodCell(", grey },
                 new object[] { "RecordingsTableUI.LoopPeriod.cs", "void CommitLoopPeriodEdit(", refuse },
                 new object[] { "RecordingsTableUI.UnfinishedFlights.cs", "void DrawVirtualUnfinishedFlightsHeaderRow(", grey },
-                new object[] { "RecordingsTableUI.UnfinishedFlights.cs", "bool DrawStashSealUnfinishedFlightButtons(", grey },
-                new object[] { "RecordingsTableUI.UnfinishedFlights.cs", "void HandleStashUnfinishedFlightClick(", refuse },
+                new object[] { "RecordingsTableUI.UnfinishedFlights.cs", "void DrawFlySealButtons(", grey },
                 new object[] { "RecordingsTableUI.UnfinishedFlights.cs", "void HandleSealUnfinishedFlightClick(", refuse },
                 // Timeline
                 new object[] { "TimelineWindowUI.cs", "void DrawTimelineFlySealButtons(Recording", refuse },

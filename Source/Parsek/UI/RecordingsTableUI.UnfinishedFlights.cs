@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // Unfinished Flights: the virtual group, the Fly / Stash / Seal buttons and their click handlers, rewind-route and rewind-point resolution and the archive refusal.
+    // Unfinished Flights: the virtual group, the Fly / Seal buttons and their click handlers, rewind-route and rewind-point resolution and the archive refusal.
     internal partial class RecordingsTableUI
     {
         /// <summary>
@@ -172,7 +172,7 @@ namespace Parsek
             bool allEnabled = memberCount > 0 && enabledCount == memberCount;
             bool newEnabled = RewatchEditLock.Toggle("recordings-stash-enable", allEnabled,
                 new GUIContent("",
-                    "Turn ghost playback on or off for every unfinished flight in STASH."),
+                    "Turn ghost playback on or off for every unfinished flight in this folder."),
                 rowToggle, GUILayout.Width(ColW_Enable));
             if (newEnabled != allEnabled && !RewatchEditLock.RefuseEdit("recordings-stash-enable"))
             {
@@ -362,7 +362,6 @@ namespace Parsek
             // merge dialog later). Past-vs-future relative to current UT is
             // irrelevant for the user-facing label. `now` is kept on the
             // signature for future per-row state if needed.
-            const string kReFlyLabel = "Fly";
             _ = now;
 
             if (route == UnfinishedFlightRewindRoute.MissingSlot)
@@ -380,6 +379,30 @@ namespace Parsek
                 return true;
             }
 
+            DrawFlySealButtons(rec, ri, rp, slotListIndex, FlyUnfinishedFlightTooltip);
+            return true;
+        }
+
+        /// <summary>
+        /// Fly and Seal of a safely ended ship: the same buttons, gate and dialogs as an
+        /// unfinished flight's. Pressing Fly does not open the closed slot (the invoke gate asks
+        /// for no open tip), so a Discard leaves everything as it was and a merge replaces the
+        /// safe ending; the Fly dialog says so (<c>RewindInvoker.ComposeReFlyAdvisoryBody</c>).
+        /// </summary>
+        private bool DrawSafeEndingFlySealButtons(Recording rec, int ri)
+        {
+            RewindPoint rp;
+            int slotListIndex;
+            if (!TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex))
+                return false;
+
+            DrawFlySealButtons(rec, ri, rp, slotListIndex, FlySafeEndingTooltip);
+            return true;
+        }
+
+        private void DrawFlySealButtons(
+            Recording rec, int ri, RewindPoint rp, int slotListIndex, string flyTooltip)
+        {
             string reason;
             bool canInvoke = CanInvokeRewindPointSlot(rp, slotListIndex, out reason);
             bool prev;
@@ -396,13 +419,13 @@ namespace Parsek
             }
 
             string tooltip = canInvoke
-                ? "Re-fly this unfinished flight from the separation moment"
+                ? flyTooltip
                 : (reason ?? ReFlyUnavailableText);
             bool flyClicked;
             bool sealClicked;
             bool sealLocked = RewatchEditLock.IsLocked;
             DrawBodyCenteredTwoButtons(
-                new GUIContent(kReFlyLabel, tooltip), canInvoke,
+                new GUIContent("Fly", tooltip), canInvoke,
                 sealLocked
                     ? new GUIContent("Seal", RewatchEditLock.DisabledReason(true))
                     : new GUIContent("Seal", SealFlightTooltip),
@@ -419,7 +442,6 @@ namespace Parsek
             {
                 HandleSealUnfinishedFlightClick(rec, rp, slotListIndex);
             }
-            return true;
         }
 
         private void DrawDisabledUnfinishedFlightRewindButton(
@@ -442,70 +464,6 @@ namespace Parsek
                 new GUIContent("Fly", reason), false,
                 new GUIContent("Seal", reason), false,
                 reFlyCellWidth, out ignoredFlyClicked, out ignoredSealClicked, reFlyCellLeftInset);
-        }
-
-        private bool DrawStashSealUnfinishedFlightButtons(Recording rec, int ri)
-        {
-            if (rec == null) return false;
-
-            RewindPoint rp;
-            int slotListIndex;
-            string reason;
-            if (!TryResolveStashableUnfinishedFlightRewindPoint(
-                    rec, out rp, out slotListIndex, out reason))
-                return false;
-
-            if (rp == null || rp.ChildSlots == null
-                || slotListIndex < 0 || slotListIndex >= rp.ChildSlots.Count)
-                return false;
-
-            bool stashClicked;
-            bool sealClicked;
-            bool stashSealLocked = RewatchEditLock.IsLocked;
-            DrawBodyCenteredTwoButtons(
-                stashSealLocked
-                    ? new GUIContent("Stash", RewatchEditLock.DisabledReason(true))
-                    : new GUIContent("Stash", StashUnfinishedFlightTooltip),
-                !stashSealLocked,
-                stashSealLocked
-                    ? new GUIContent("Seal", RewatchEditLock.DisabledReason(true))
-                    : new GUIContent("Seal", SealFlightTooltip),
-                !stashSealLocked,
-                reFlyCellWidth, out stashClicked, out sealClicked, reFlyCellLeftInset);
-
-            if (stashClicked)
-                HandleStashUnfinishedFlightClick(rec, rp, slotListIndex);
-
-            if (sealClicked)
-                HandleSealUnfinishedFlightClick(rec, rp, slotListIndex);
-
-            return true;
-        }
-
-        private static void HandleStashUnfinishedFlightClick(
-            Recording rec, RewindPoint rp, int slotListIndex)
-        {
-            var slot = rp?.ChildSlots != null
-                && slotListIndex >= 0
-                && slotListIndex < rp.ChildSlots.Count
-                ? rp.ChildSlots[slotListIndex]
-                : null;
-            int slotId = slot != null ? slot.SlotIndex : slotListIndex;
-            string rpKey = rp?.RewindPointId ?? "<no-id>";
-            if (RewatchEditLock.RefuseEdit("recording-stash"))
-                return;
-            ParsekLog.Info("UnfinishedFlights",
-                $"Stash button clicked rec={rec.RecordingId ?? "<no-id>"} rp={rpKey} slot={slotId}");
-            string stashReason;
-            if (!UnfinishedFlightStashHandler.TryStash(rec, out stashReason))
-            {
-                ParsekLog.Warn("UnfinishedFlights",
-                    $"Stash button failed rec={rec.RecordingId ?? "<no-id>"} reason={stashReason ?? "<none>"}");
-                ParsekLog.ScreenMessage(
-                    $"Cannot stash '{rec.VesselName ?? rec.RecordingId ?? "<unnamed>"}': " +
-                    "this flight can no longer be flown again.",
-                    4f);
-            }
         }
 
         internal static void HandleSealUnfinishedFlightClick(
@@ -602,19 +560,39 @@ namespace Parsek
                 == UnfinishedFlightRewindRoute.Resolved;
         }
 
-        internal static bool TryResolveStashableUnfinishedFlightRewindPoint(
+        /// <summary>
+        /// The rewind point and slot of a safely ended ship (landed, splashed down, or left in
+        /// orbit) that can be flown again: its slot is closed, never sealed for good, its flight
+        /// earned nothing after the separation, and this recording's row is the slot's one row.
+        /// </summary>
+        internal static bool TryResolveSafeEndingRewindPoint(
             Recording rec, out RewindPoint rp, out int slotListIndex)
         {
             string reason;
-            return TryResolveStashableUnfinishedFlightRewindPoint(
-                rec, out rp, out slotListIndex, out reason);
+            return TryResolveSafeEndingRewindPoint(rec, out rp, out slotListIndex, out reason);
         }
 
-        internal static bool TryResolveStashableUnfinishedFlightRewindPoint(
+        internal static bool TryResolveSafeEndingRewindPoint(
             Recording rec, out RewindPoint rp, out int slotListIndex, out string reason)
         {
-            return UnfinishedFlightClassifier.TryResolveStashableRewindPointForRecording(
-                rec, out rp, out slotListIndex, out reason);
+            if (!UnfinishedFlightClassifier.TryResolveStashableRewindPointForRecording(
+                    rec, out rp, out slotListIndex, out reason))
+                return false;
+
+            string originId, anchorId;
+            EffectiveState.SlotRowAnchor anchor = EffectiveState.ClassifySlotRowAnchor(
+                rec, rp, slotListIndex, out originId, out anchorId);
+            if (anchor != EffectiveState.SlotRowAnchor.PeerAnchored)
+                return true;
+
+            reason = "slotPeerAnchored";
+            ParsekLog.VerboseOnChange("UnfinishedFlights",
+                "safe-ending/" + (rec.RecordingId ?? "<no-id>"), reason + "/" + anchorId,
+                $"Safe ending Fly not on this row: rec={rec.RecordingId ?? "<no-id>"} reason={reason} " +
+                $"rp={rp.RewindPointId ?? "<no-rp>"} slot={slotListIndex} anchorRec={anchorId}");
+            rp = null;
+            slotListIndex = -1;
+            return false;
         }
 
         internal static bool IsVisibleUnfinishedFlight(Recording rec, out string reason)

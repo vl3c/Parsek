@@ -216,6 +216,9 @@ namespace Parsek
                 heldGhosts.ContainsKey(idx) || CurrentWatchedRecordingIndex() == idx
                 || IsContinuationCoastIndex(idx);
 
+            // Tell the engine which ghosts fly on past their end, so a watch can be moved to one.
+            engine.IsGhostKeptPastEnd = idx => heldGhosts.ContainsKey(idx) || IsContinuationCoastIndex(idx);
+
             // Tell the engine how to resolve the chain continuation for a
             // given slot. Used by ChainHandoffLogic to shadow the head when
             // the continuation is rendering (overlap case) and bridge-hold
