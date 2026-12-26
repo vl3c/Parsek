@@ -8,14 +8,15 @@ namespace Parsek
     /// </summary>
     internal static class RemovedPieceEnding
     {
-        /// <summary>A Destroyed ending that is marked quiet
-        /// (<see cref="IPlaybackTrajectory.QuietDestroyedEnd"/>) or is a separator a mod removed in
-        /// a flight recorded before the mark (<see cref="IsRemovedSeparatorEnd"/>).</summary>
+        /// <summary>A Destroyed ending that is quiet
+        /// (<see cref="IPlaybackTrajectory.QuietDestroyedEnd"/>): a recording answers with its own
+        /// mark, or with <see cref="IsRemovedSeparatorEnd"/> when it was made before the recorder
+        /// told a removal from an explosion.</summary>
         internal static bool IsQuietDestroyedEnd(IPlaybackTrajectory traj)
         {
             return traj != null
                 && traj.TerminalStateValue == TerminalState.Destroyed
-                && (traj.QuietDestroyedEnd || IsRemovedSeparatorEnd(traj));
+                && traj.QuietDestroyedEnd;
         }
 
         /// <summary>

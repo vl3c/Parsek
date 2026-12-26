@@ -146,17 +146,19 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------ flights recorded before the mark
 
-        private static MockTrajectory OldPiece(double seconds, params string[] partNames)
+        private static Recording OldPiece(double seconds, params string[] partNames)
         {
             var snapshot = new ConfigNode("VESSEL");
             foreach (string name in partNames)
                 snapshot.AddNode("PART").AddValue("name", name);
-            return new MockTrajectory
+            var rec = new Recording
             {
-                IsDebris = true,
-                TerminalStateValue = TerminalState.Destroyed,
+                RecordingId = "old", IsDebris = true, TerminalStateValue = TerminalState.Destroyed,
                 GhostVisualSnapshot = snapshot,
-            }.WithTimeRange(267302482.778, 267302482.778 + seconds);
+            };
+            rec.Points.Add(new TrajectoryPoint { ut = 267302482.778, bodyName = "Duna" });
+            rec.Points.Add(new TrajectoryPoint { ut = 267302482.778 + seconds, bodyName = "Duna" });
+            return rec;
         }
 
         [Theory]
@@ -181,17 +183,43 @@ namespace Parsek.Tests
         {
             Assert.False(GhostPlaybackLogic.IsQuietDestroyedEnd(OldPiece(0.92, "Separator.2", "fuelTank")));
 
-            MockTrajectory lostAPart = OldPiece(0.92, "Separator.2");
+            Recording lostAPart = OldPiece(0.92, "Separator.2");
             lostAPart.PartEvents.Add(new PartEvent { ut = 267302483.0, eventType = PartEventType.Destroyed });
             Assert.False(GhostPlaybackLogic.IsQuietDestroyedEnd(lostAPart));
 
-            MockTrajectory landed = OldPiece(0.92, "Separator.2");
+            Recording landed = OldPiece(0.92, "Separator.2");
             landed.TerminalStateValue = TerminalState.Landed;
             Assert.False(GhostPlaybackLogic.IsQuietDestroyedEnd(landed));
 
-            MockTrajectory noSnapshot = OldPiece(0.92, "Separator.2");
+            Recording noSnapshot = OldPiece(0.92, "Separator.2");
             noSnapshot.GhostVisualSnapshot = null;
             Assert.False(GhostPlaybackLogic.IsQuietDestroyedEnd(noSnapshot));
+        }
+
+        // catches: a separator that burned up in the next stage's plume a second after it came off,
+        // recorded with the mark in place, taken for one a mod removed: the root part's own death
+        // leaves no part event, so its shape is the same.
+        [Fact]
+        public void ANewRecordingOfASeparatorThatReallyExploded_StillExplodes()
+        {
+            Recording rec = OldPiece(0.92, "Separator.2");
+            rec.ExplodedAtEnd = true;
+            Assert.False(GhostPlaybackLogic.IsQuietDestroyedEnd(rec));
+            Assert.True(RewatchJumpRows.EndPlaysExplosion(rec, false));
+
+            var node = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(node, rec);
+            Assert.Equal("True", node.GetValue("explodedEnd"));
+            Assert.Null(node.GetValue("quietEnd"));
+            var loaded = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(node, loaded);
+            Assert.True(loaded.ExplodedAtEnd);
+
+            // The shape alone is never written into an old recording.
+            node = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(node, OldPiece(0.92, "Separator.2"));
+            Assert.Null(node.GetValue("quietEnd"));
+            Assert.Null(node.GetValue("explodedEnd"));
         }
     }
 }

@@ -34,7 +34,7 @@ namespace Parsek
         /// deleted out of range comes down under its canopies to the ground and just ends there
         /// (owner ruling 2026-11-21), and a piece a mod removed whole just vanishes
         /// (<see cref="Recording.QuietDestroyedEnd"/> says so since 2026-12-26, a flight recorded
-        /// before that reads <see cref="RemovedPieceEnding.IsRemovedSeparatorEnd"/>).
+        /// before that is told by <see cref="RemovedPieceEnding.IsRemovedSeparatorEnd"/>).
         /// </summary>
         internal static bool IsQuietDestroyedEnd(IPlaybackTrajectory traj)
         {

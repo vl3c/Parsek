@@ -1468,6 +1468,20 @@ namespace Parsek.Tests
             Assert.True(190 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
         }
 
+        // catches: a relight just after the landing burn counted twice, in the landing burn's
+        // figures (its end reading was withdrawn, so the next one stands for both) and the stay's.
+        [Fact]
+        public void HopFiringThatSharesTheLandingBurnsReading_CountedOnce()
+        {
+            Recording r = LanderThatHops(20, 2, 5)
+                .Engine(1195, 1230).Engine(1230.8, 1236)
+                .Dv(0, DeltaVTrigger.Start, 1000)
+                .Dv(1195.02, DeltaVTrigger.BurnStart, 1000).Dv(1237.25, DeltaVTrigger.BurnEnd, 900)
+                .Dv(2000, DeltaVTrigger.End, 900).Build();
+            PhasePlan plan = Analyze(r);
+            Assert.True(100 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
+        }
+
         // catches: a hop with no delta-v reading making the stay look as if it burned nothing.
         [Fact]
         public void LowHopFiring_NotMeasured_StaySpentUnknown()

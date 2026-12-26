@@ -448,6 +448,12 @@ namespace Parsek
         // StampTerminalState (the codec and the copy sites carry it); kept only with Destroyed.
         public bool QuietDestroyedEnd;
 
+        // True when the recorder saw a part of the vessel explode as the vessel ended: its
+        // Destroyed end is a real explosion, so the shape that tells a removed separator in a
+        // flight recorded before 2026-12-26 (RemovedPieceEnding.IsRemovedSeparatorEnd) does not
+        // speak for it. Persisted sparse as explodedEnd; read only with a Destroyed ending.
+        public bool ExplodedAtEnd;
+
         // True on a predicted Orbiting ending whose low point sits among the body's peaks and
         // whose ground scan found no crash in the passes it checked (owner ruling 2026-11-22):
         // the replay ends where Parsek stopped checking the ground and the stage spawns there on
@@ -1421,6 +1427,7 @@ namespace Parsek
             TerminalPredicted = source.TerminalPredicted;
             TerminalRemnantSurvives = source.TerminalRemnantSurvives;
             QuietDestroyedEnd = source.QuietDestroyedEnd;
+            ExplodedAtEnd = source.ExplodedAtEnd;
             GroundScanEndOrbit = source.GroundScanEndOrbit;
             StockHeldVesselUT = source.StockHeldVesselUT;
             RecoveredCrewNames = source.RecoveredCrewNames != null
@@ -2188,7 +2195,8 @@ namespace Parsek
         double IPlaybackTrajectory.LoopStartUT => LoopStartUT;
         double IPlaybackTrajectory.LoopEndUT => LoopEndUT;
         TerminalState? IPlaybackTrajectory.TerminalStateValue => TerminalStateValue;
-        bool IPlaybackTrajectory.QuietDestroyedEnd => QuietDestroyedEnd;
+        bool IPlaybackTrajectory.QuietDestroyedEnd => QuietDestroyedEnd
+            || (!ExplodedAtEnd && RemovedPieceEnding.IsRemovedSeparatorEnd(this));
         SurfacePosition? IPlaybackTrajectory.SurfacePos => SurfacePos;
         double IPlaybackTrajectory.TerrainHeightAtEnd => TerrainHeightAtEnd;
         bool IPlaybackTrajectory.PlaybackEnabled => GhostVisible;

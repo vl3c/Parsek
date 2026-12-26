@@ -1429,8 +1429,13 @@ namespace Parsek
                 ? FinalizationCacheOwner.BackgroundLoaded
                 : FinalizationCacheOwner.BackgroundOnRails,
                 RecordingFinalizationCacheProducer.BackgroundDestroyRefreshReason, force: true);
+            bool partDyingNow = IsPartOfVesselDyingNow(pid, ut);
+            // Stock fires no onPartDie for the root before the vessel is gone, so the explosion
+            // of a lone part leaves no other trace (Recording.ExplodedAtEnd).
+            if (destroyRefreshRec != null)
+                destroyRefreshRec.ExplodedAtEnd = partDyingNow;
             if (IsRemovalWithoutExplosion(
-                    v.loaded, v.packed, v.vesselType == VesselType.EVA, IsPartOfVesselDyingNow(pid, ut)))
+                    v.loaded, v.packed, v.vesselType == VesselType.EVA, partDyingNow))
             {
                 finalizationCaches.TryGetValue(pid, out RecordingFinalizationCache removedCache);
                 MarkRemovedWithoutExplosion(removedCache, destroyRefreshRec, hadTerminalBeforeDestroyRefresh);

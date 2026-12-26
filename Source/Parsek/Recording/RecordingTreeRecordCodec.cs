@@ -46,6 +46,9 @@ namespace Parsek
             // Sparse too: only a quiet Destroyed end (a chuted craft stock deleted) carries it.
             if (rec.QuietDestroyedEnd)
                 recNode.AddValue("quietEnd", "True");
+            // Sparse too: only a Destroyed end the recorder saw a part explode in carries it.
+            if (rec.ExplodedAtEnd && rec.TerminalStateValue == TerminalState.Destroyed)
+                recNode.AddValue("explodedEnd", "True");
             // Sparse too: only a predicted Orbiting ending at the ground scan's end carries it.
             if (rec.GroundScanEndOrbit)
                 recNode.AddValue("groundScanEnd", "True");
@@ -740,6 +743,8 @@ namespace Parsek
                 && ParseBoolOr(recNode, "terminalRemnantSurvives", false);
             rec.QuietDestroyedEnd = rec.TerminalStateValue == TerminalState.Destroyed
                 && ParseBoolOr(recNode, "quietEnd", false);
+            rec.ExplodedAtEnd = rec.TerminalStateValue == TerminalState.Destroyed
+                && ParseBoolOr(recNode, "explodedEnd", false);
             rec.GroundScanEndOrbit = rec.TerminalStateValue == TerminalState.Orbiting
                 && rec.TerminalPredicted
                 && ParseBoolOr(recNode, "groundScanEnd", false);

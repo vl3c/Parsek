@@ -26,7 +26,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - KerbalFX BlastFX takes a lone separator out of the game about a second after it comes off (`DespawnDetachedRingVessel`), with a direct `Vessel.Die`. Nothing explodes in the flight. The recording ends Destroyed in the air, and every Destroyed ending played the explosion. Two in the owner's flight, 0.90 and 0.92 s long; logs on the PC in `logs/flights/steam-2026-12-26_1644` and `logs/flights/steam-2026-12-26_1801-duna6-rewatches`.
 - ~~Fix:~~ the background recorder tells a removal from an explosion. Stock's `Part.explode` goes through `Part.Die`, which fires `onPartWillDie` before `Vessel.Die` (decompiled KSP 1.12.5), so a loaded, unpacked vessel that dies with no such event of its own in the same physics frame was removed whole. Its ending gets the existing `quietEnd` key (`BackgroundRecorder.IsRemovalWithoutExplosion`), which flight, Space Center, preview and the rewatch's line end already read.
-- Flights recorded before have no such mark. They are read at playback, never changed: a lone separator part, no part lost, ended Destroyed 0.5 to 1.5 s after it came off (`RemovedPieceEnding.IsRemovedSeparatorEnd`). A lone separator that really exploded within that second vanishes too.
+- Flights recorded before have no such mark. They are read at playback, never changed: a lone separator part, no part lost, ended Destroyed 0.5 to 1.5 s after it came off (`RemovedPieceEnding.IsRemovedSeparatorEnd`). In an old flight a lone separator that really exploded within that second vanishes too; a new flight marks a real explosion (`explodedEnd`), so it still explodes.
 - Not covered: the ship the player flies, if a mod removes it whole.
 - Tests: `RemovedPieceQuietEndTests`.
 

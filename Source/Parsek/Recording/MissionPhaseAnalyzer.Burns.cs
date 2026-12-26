@@ -506,10 +506,12 @@ namespace Parsek
 
         // The engines of a stay's hops have no burn rows (AttachFloorBurns), so their Spent is
         // added here, firing by firing: a stay may last for days, with the tanks refilled in it.
-        // Firings that share a reading are counted once.
+        // Firings that share a reading are counted once: a relight withdraws the pending end
+        // reading of the burn before it, so a landing burn's figures can already hold the first
+        // hop's.
         private static void AddHopSpent(Ctx ctx, ProfilePhase phase, ref double spent, ref bool unknown)
         {
-            DeltaVSnapshot read = null;
+            DeltaVSnapshot read = LastBurnRowReading(ctx, phase.StartUT);
             foreach (EngineFiring f in ctx.Firings)
             {
                 if (f.Start < phase.StartUT || f.Start >= phase.EndUT) continue;
@@ -532,6 +534,27 @@ namespace Parsek
                 spent = (double.IsNaN(spent) ? 0 : spent) + one;
                 read = to;
             }
+        }
+
+        // The latest reading that the burn rows lit before `ut` took their figures from.
+        private static DeltaVSnapshot LastBurnRowReading(Ctx ctx, double ut)
+        {
+            DeltaVSnapshot last = null;
+            void Read(double start, double end)
+            {
+                if (start >= ut || !DeltaVSnapshotList.TryGetBurnSpent(ctx.Snapshots, start, end,
+                        SnapshotToleranceSeconds, out double _, out double _, out DeltaVSnapshot _, out DeltaVSnapshot to))
+                    return;
+                if (last == null || to.UT > last.UT) last = to;
+            }
+            for (int k = 0; k < ctx.Items.Count; k++)
+            {
+                Item it = ctx.Items[k];
+                if (it.Type == ItemType.Burn && it.EngineTimed) Read(it.BurnStart, it.BurnEnd);
+                else if (it.Type == ItemType.Floor && !IsTakeoffFloor(ctx, k))
+                    foreach (FloorBurn fb in it.FloorBurns) Read(fb.Start, fb.End);
+            }
+            return last;
         }
 
         // An engine burned inside the span for longer than a tap.
