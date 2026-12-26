@@ -188,7 +188,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    recorded, but rotated to align" (owner, 2026-12-23 21:15Z). `OrbitArrivalTurn.SolveShell` already aims
    at a turned entry point; the turn then comes from the ground instead of the arriving path, and the hold
    is 0. A corner at the edge is left and costs no extra fuel: "there's really no line which continues, so
-   its easy to hide" (21:20Z). Every window keeps its cheapest path. When the ship comes from the opposite
+   its easy to hide" (21:20Z). Every window keeps its cheapest path, or since 2026-12-25 the cheapest
+   one inside rule G7's limits that comes in on the side its ground asks for. When the ship comes from the opposite
    side (the code refuses such a window today: `not-inbound`, `inside-entry-radius`), its path round the
    Sun ends where it meets the edge and the icon moves to the point where the turned way in begins: "we
    just teleport / change the position of the icon to the acceptable place at SOI entry" (21:22Z, after

@@ -158,6 +158,22 @@ namespace Parsek.Tests
             Assert.True(RecordingStore.CommittedRecordings.Count > 1);
         }
 
+        // catches: windows sent on a path from the side the landing place is not on, where one from the right side was open
+        // (then 11 of the 21 jump; the 8 have none within the time and price of rule G7).
+        [Fact]
+        public void MostWindows_ComeInOnTheSideOfTheLandingPlace()
+        {
+            using (LoopWorld stock = LoopWorld.StockAsTheGameReadsIt())
+            {
+                GhostPlaybackLogic.LoopUnit unit = Unit(SwitchOnUT, stock.Bodies, out Recording rec);
+                List<string> ways = Enumerable.Range(0, 21).Select(w => Resolve(unit, rec, w).Way).ToList();
+                output.WriteLine(string.Join(" ", ways));
+                int jump = ways.Count(w => w == "turned-way-in-edge-jump");
+                output.WriteLine(jump + " of 21 jump");
+                Assert.InRange(jump, 0, 8);
+            }
+        }
+
         /// <summary>
         /// The looped preset flies every window straight in: nothing waits at Moho's edge, the way in is turned
         /// to the recorded landing place, and the coast ends where the recorded descent begins, over the same
