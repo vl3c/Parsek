@@ -150,8 +150,10 @@ namespace Parsek.Tests.LoopRules
         private double burnNow;
         private double least; // earliest time the next burn may be
         private double[] plan; // the times of the next trip's nodes, when the stay before it was timed for its window
+        private double level; // times that cost no more than this above the best ones so far are taken as well (m/s)
 
         private const double MaxAcceleration = 12.0;
+        private const double LevelMetersPerSecond = 1e-7;
         private const double ApproachStartMeters = 2000.0, TrailSeconds = 150.0;
         private static readonly Vector3d Up = new Vector3d(0.0, 0.0, 1.0);
 
@@ -159,10 +161,13 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The flight, in its first window from <paramref name="notBeforeUT"/> on. Its rows are cut by the product's own
         /// commit pass, which needs an empty <see cref="RecordingStore"/> and leaves it empty.</summary>
-        internal static ForgedFlight Forge(LoopWorld world, double notBeforeUT, params Stop[] stops)
+        internal static ForgedFlight Forge(LoopWorld world, double notBeforeUT, params Stop[] stops) => Forge(world, notBeforeUT, false, stops);
+
+        /// <summary><paramref name="takesLevel"/>: see <see cref="ForgedFlights.Entry.TakesLevel"/>.</summary>
+        internal static ForgedFlight Forge(LoopWorld world, double notBeforeUT, bool takesLevel, params Stop[] stops)
         {
             string key = ForgeIds.Key(notBeforeUT, stops); // a stop met again takes its station's body while the flight is made
-            var f = new FlightForge(world, stops);
+            var f = new FlightForge(world, stops) { level = takesLevel ? LevelMetersPerSecond : 0.0 };
             f.Fly(notBeforeUT);
             return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, key, stops[0].Kind == StopKind.Ground && stops[0].Name != null);
         }
