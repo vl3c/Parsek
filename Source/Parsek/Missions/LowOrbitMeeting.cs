@@ -11,7 +11,7 @@ namespace Parsek
     // They stand on no even grid. Five kinds: MoonMeeting (a flight between a planet and its moon), MoonRoundTrip
     // (from a moon to a station of its planet and back), LowOrbitLaunch (from the ground to a station round the same
     // planet), GroundWaitLaunch (the wait on the ground between two such stations) and SameStationLaunch (down to the
-    // ground and back to one). Pure.
+    // ground, and back to one or not). Pure.
     internal abstract class LowOrbitMeeting : ITurnedLaunchGrid
     {
         /// <summary>One launch: when it leaves, what it changes on its way, and what is left. Immutable.</summary>
@@ -106,6 +106,10 @@ namespace Parsek
 
         /// <summary>What the flight is, for the log.</summary>
         internal virtual string Name => "longer low orbit";
+
+        /// <summary>True when nothing after a docked stay on the ground is timed, so a schedule may leave a part of that
+        /// stay out (<see cref="MissionRelaunchSchedule.StayCuts"/>).</summary>
+        internal virtual bool LetsDockedTimeOut => false;
 
         /// <summary>How far an announced launch may move with a station's new reading.</summary>
         internal virtual double MoveSlackSeconds => StationLadder.CommitmentMoveSlackSeconds;

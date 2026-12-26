@@ -11,6 +11,7 @@ namespace Parsek
         /// between planets is last because only a flight nothing round one planet can time is aimed anew.
         /// A longer low orbit stands before the turned ground launch, which would take the same flights, and
         /// is refused where the launch as it was flown is there as soon.
+        /// From a station down to the ground stands after it, which has the loops that leave no docked time out.
         /// It stands here and not on the planner, which so needs nothing of the builder. How to add a
         /// row: docs/dev/plans/plan-one-launch-planner.md section 3.1.
         /// </summary>
@@ -24,6 +25,8 @@ namespace Parsek
                 "ground-to-station"),
             new LaunchMethod("turned-ground-launch", TimeByStationOverhead,
                 "ground-to-station"),
+            new LaunchMethod("station-to-ground", TimeByStationToGround,
+                "station-to-station", "orbit-to-landing"),
             new LaunchMethod("moon-station", TimeByMoonMeeting,
                 "planet-to-own-moon", "planet-to-tilted-moon"),
             new LaunchMethod("turned-to-moon", TimeByMoonTurn,
