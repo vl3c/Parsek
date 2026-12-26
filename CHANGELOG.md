@@ -40,8 +40,8 @@ Not released yet.
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
-- **A looped flight to another planet no longer jumps, or waits in space, where it leaves home:**
-  it lifts off at the hour that sends it the right way. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped flight to another planet no longer jumps, or waits in space, where it leaves home,**
+  even if it leaves a probe there: it lifts off at the right hour. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it,**
   and leave Moho without a jump at the hour that suits them best. (LOOP-CUT-TRANSFER-NEVER-AIMED)
 - **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
