@@ -812,7 +812,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Measured: all ships of the three trips leave within a millionth of the space. What is left is one launch from the Bop base that comes in at Dres at 101 degrees and may step there by the owner's rule of 2026-12-23. The Minor Planets loop `ervo-ground-kerbin-orbit` lost a jump of 856 radii with it.
 - Tests: `SteepWindowTests` (every ship under way), `ReaimTransferSynthesizerTests.ConstrainTransferPlane_ToldTheWay_GoesThatWayFromASteepPlane` and `RecordedLegGoesWith_IsSaidOfTheOrbitOfTheBodyItLeaves`, the row in `MinorPlanetsMatrixTests`.
 
-## ~~LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET~~: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; FIXED 2026-12-26 (1.0.6 or later); mission loops and supply routes, medium; lanes FFL-130 to FFL-132 authored]
+## ~~LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET~~: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; FIXED 2026-12-26 (1.0.6 or later); mission loops and supply routes, medium; lanes FFL-130 and FFL-131 green, FFL-132 owed]
 
 - What the player saw, at the edge of the space of the planet the ship leaves, in radii of the space it is in:
   - from a station round a moon down to that moon's ground, then to another planet: 1 (Mun, Ike), 418 to 820 (Minmus, Gilly);

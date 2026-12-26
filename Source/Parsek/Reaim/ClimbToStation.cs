@@ -26,6 +26,7 @@ namespace Parsek.Reaim
         private const int MaxKnown = 256;
 
         private readonly Func<double, double> lastPassBefore;
+        private readonly Func<double, string> lineUp;
         private readonly MoonCarriedTurn carried;
         private readonly bool stationAsRecorded;
         private readonly Dictionary<double, double> launchShifts = new Dictionary<double, double>();
@@ -97,10 +98,11 @@ namespace Parsek.Reaim
         /// the shift asked with.</param>
         /// <param name="carried">How a way up that goes with a moon is turned.</param>
         /// <param name="stationAsRecorded">The station it waits at is no longer where the flight left it.</param>
+        /// <param name="lineUp">How well a launch lines up, for the log.</param>
         internal ClimbToStation(in TrajectoryMath.BoundaryFrame.BodyRotation bodyTurn, double dockUT, double holdUT, double undockUT, double stayCutSeconds,
             double longestWaitSeconds, double passEverySeconds, double passLateSeconds, Func<double, double> lastPassBefore,
             OrbitSegment? stayOrbit = null, ICollection<string> stayRecordings = null, LaunchStation first = null,
-            bool waitsOnTheGround = false, MoonCarriedTurn carried = null, bool stationAsRecorded = false)
+            bool waitsOnTheGround = false, MoonCarriedTurn carried = null, bool stationAsRecorded = false, Func<double, string> lineUp = null)
         {
             Body = bodyTurn.BodyName;
             BodyTurn = bodyTurn;
@@ -118,6 +120,7 @@ namespace Parsek.Reaim
             PassEverySeconds = passEverySeconds;
             PassLateSeconds = passLateSeconds;
             this.lastPassBefore = lastPassBefore;
+            this.lineUp = lineUp;
         }
 
         /// <summary>How long after the recorded launch the ship lifts off.</summary>
@@ -151,6 +154,10 @@ namespace Parsek.Reaim
         internal bool PutsOnTheStayOrbit(IPlaybackTrajectory piece, double recordedUT)
             => StayOrbit is OrbitSegment stay && recordedUT >= stay.startUT && recordedUT < stay.endUT
                 && IsFlownBefore(piece.StartUT) && StayRecordings?.Contains(piece.RecordingId) == true;
+
+        /// <summary><see cref="Describe"/>, and how well the launch lines up that goes on so much later than recorded.</summary>
+        internal string DescribeWithLineUp(double undockShiftSeconds)
+            => Describe() + (lineUp == null ? string.Empty : " lineUp0=[" + lineUp(LaunchShiftSeconds(undockShiftSeconds)) + "]");
 
         internal string Describe()
         {

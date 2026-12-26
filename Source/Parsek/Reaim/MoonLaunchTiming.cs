@@ -501,7 +501,7 @@ namespace Parsek.Reaim
                 + "s offBest0=" + OffBestSeconds(0).ToString("F1", ic)
                 + "s maxOffBest=" + ((Ground?.SpreadSeconds ?? Orbits.SpreadSeconds) * 0.5).ToString("F1", ic) + "s"
                 + (Turns == null ? string.Empty : " turn0=" + WindowAt(0).TurnDegrees.ToString("F3", ic) + "deg")
-                + (Climb == null ? string.Empty : " wait0=" + FirstWaitSeconds.ToString("F1", ic) + "s " + Climb.Describe())
+                + (Climb == null ? string.Empty : " wait0=" + FirstWaitSeconds.ToString("F1", ic) + "s " + Climb.DescribeWithLineUp(UndockShiftSeconds(0)))
                 + (Pad == null ? string.Empty
                     : Pad.NoParkingReason != null ? " padDay=" + Pad.PadDaySeconds.ToString("F1", ic) + "s parkOrbit=none"
                     : " padDay=" + Pad.PadDaySeconds.ToString("F1", ic)

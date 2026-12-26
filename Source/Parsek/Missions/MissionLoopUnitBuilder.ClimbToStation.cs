@@ -131,7 +131,7 @@ namespace Parsek
                 Math.Max(0.0, holdUT - StandSeconds - StayDrawnSeconds - trip.StartDockUT), gap, leg?.MeanGapSeconds ?? passes.PeriodSeconds,
                 passes.BiasSeconds + (leaves?.BiasSeconds ?? 0.0), leg != null ? leg.LastBefore : (Func<double, double>)passes.LastPassBefore, stayOrbit,
                 stayOrbit is OrbitSegment stay ? ClimbStayOrbit.RecordingsOf(request.Committed, request.MemberIndices, trip.StartDockUT, stay) : null,
-                first, carried: carried, stationAsRecorded: station.AsRecorded);
+                first, carried: carried, stationAsRecorded: station.AsRecorded, lineUp: leg == null ? (Func<double, string>)null : leg.DescribeLineUp);
             Recording transfer = transferMemberIndex >= 0 && transferMemberIndex < request.Committed.Count
                 ? request.Committed[transferMemberIndex] : null;
             if (transfer == null || climb.IsFlownBefore(transfer.StartUT))

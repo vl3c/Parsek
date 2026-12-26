@@ -303,6 +303,9 @@ namespace Parsek
         // Further off than this share of a lap it is the pass of another step.
         private const double MostOffAnEvenStep = 0.25;
 
+        /// <summary>How early or late the station may be.</summary>
+        internal double ToleranceSeconds => toleranceSeconds;
+
         // Early or late by no more than the station may be.
         internal bool IsInTime(double leftover) => leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
 

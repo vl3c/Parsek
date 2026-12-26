@@ -169,6 +169,15 @@ namespace Parsek.Reaim
             return first.LastPassBefore(offsetSeconds);
         }
 
+        /// <summary>How well a launch lines up: how late the second station is at the dock and how far the moon is off its turned
+        /// place, each with what is allowed. For the log: near a limit another build may take another launch.</summary>
+        internal string DescribeLineUp(double offsetSeconds)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "second station late=" + second.LeftoverOrNaN(offsetSeconds).ToString("F3", ic) + "s of " + second.ToleranceSeconds.ToString("F3", ic)
+                + "s, moon off=" + turn.MissShare(offsetSeconds).ToString("F5", ic) + " of " + MostMissShare.ToString("F5", ic);
+        }
+
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
