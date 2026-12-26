@@ -145,6 +145,44 @@ namespace Parsek.Tests.LoopRules
             Fits(l, Audit(l, 6));
         }
 
+        // A probe let go on the way down is recorded for a minute and then drawn on to the end of the flight (LoopTails).
+        // catches: that part turned with the way in and not with the ground, so that the probe leaves the ship by planet radii.
+        [Theory]
+        [InlineData(5.0)]
+        [InlineData(45.0)]
+        public void AProbeLeftOnTheWayDown_IsDrawnOnBesideTheShip_PastItsRecording(double tilt)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Pad, A(tilt), Stop.Ground("Duna"));
+            f.Name = "a probe left on the way down";
+            f.AddStationsTo(world);
+            f.PutInStore();
+            OrbitSegment down = f.Committed.SelectMany(r => r.OrbitSegments).Where(o => o.bodyName == "Duna").OrderBy(o => o.startUT).Last();
+            double partsUT = down.startUT + 0.3 * (down.endUT - down.startUT);
+            ProbeLetGo.Add(world, f, partsUT, 10.0, (p, v, mu) => v * 1.0001, 60.0).Recording.TerminalStateValue = TerminalState.Orbiting;
+            HashSet<string> excluded = f.AsLoopMission().ExcludedIntervalKeys;
+            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop(m => m.ExcludedIntervalKeys.UnionWith(excluded));
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.NotNull(AimOf(l));
+            int member = l.Committed.FindIndex(r => r.RecordingId == "probe");
+            Assert.True(l.Unit.TryGetDrawnTail(member, out double untilUT, out _) && untilUT >= down.endUT);
+            var probe = new ReplayProbe(l);
+            RuleAudit.Film film = RuleAudit.Play(l, 4);
+            foreach (AuditRow landing in film.Result.Of(LoopEventKind.Landing))
+                foreach (double before in new[] { 0.5 * (down.endUT - partsUT), 60.0 })
+                {
+                    double live = landing.LiveUT - (landing.Event.UT - down.endUT) - before;
+                    var at = new List<ProbeGhost>();
+                    probe.Member(member, live, at, landing.Launch);
+                    ProbeGhost left = Assert.Single(at.Where(g => g.Placed && g.Cycle == landing.Launch));
+                    Assert.True(film.Where(landing.Launch, live, out ProbeGhost ship));
+                    double apart = (left.Pos - ship.Pos).magnitude;
+                    output.WriteLine("launch " + landing.Launch + ", " + before.ToString("F0", IC) + " s before the end of the coast: "
+                        + apart.ToString("F0", IC) + " m apart");
+                    Assert.True(left.ReplayUT > l.Committed[member].EndUT);
+                    Assert.InRange(apart, 0.0, 1000.0);
+                }
+        }
+
         // Where no turn follows the station the launches come in as recorded.
         [Theory]
         [InlineData(0.0, 0.05)]
