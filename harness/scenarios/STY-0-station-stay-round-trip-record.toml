@@ -3,7 +3,7 @@ id = "STY-0-station-stay-round-trip-record"
 tier = "operator"
 # =====================================================================================
 # STY-0: RECORD A ROUND TRIP WITH A LONG STAY DOCKED AT THE SECOND STATION, the fixture
-# `station-stay-recorded` (todo ROUTES-FINISH-1-0-6, docs/dev/plans/plan-routes-1-0-6.md T5.0c;
+# `station-stay-recorded` (todo ROUTES-FINISH-1-0-6, docs/dev/done/plans/plan-routes-1-0-6.md T5.0c;
 # docs/dev/plans/plan-route-instant-docks.md 9.4). A tug loads at Station A, delivers at
 # Station B on the same orbit, stays docked there for five laps on rails, flies back and
 # docks at A with cargo again. No committed fixture holds a stay of whole laps inside a run.

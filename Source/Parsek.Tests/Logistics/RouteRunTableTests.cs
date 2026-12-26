@@ -10,7 +10,7 @@ namespace Parsek.Tests.Logistics
 {
     /// <summary>
     /// The folded runs of a warp catch-up (<see cref="RouteRunTable"/>,
-    /// docs/dev/plans/plan-route-warp-catch-up.md 4.7) and the Route History rows made from them
+    /// docs/dev/done/plans/plan-route-warp-catch-up.md 4.7) and the Route History rows made from them
     /// (owner ruling R8, 2026-12-16). Every test keeps an unfolded copy of the rows beside the log
     /// (<see cref="reference"/>) and asserts that a reader of the log sees exactly those.
     /// </summary>

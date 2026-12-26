@@ -93,6 +93,7 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 
 This is the one order of every loop and route step that is still open in 1.0.6. It replaces the order
 in `plan-1-0-6-loops-and-routes-sequence.md` (tracks R, S and L) and `plan-routes-1-0-6.md`. Those two
+(finished, in `docs/dev/done/plans/` since 2026-12-26)
 and the plan of each feature stay as the detail of what was built; a number such as T5.7 or R9b below
 is theirs.
 
@@ -306,7 +307,7 @@ Documents and close-out (T7.1 to T7.3, row R13): the two design docs, the user g
 ### 4.6 Who works on it
 
 One thread, "Build one planner for loops and routes", builds every step above and keeps this page, the
-handoff `docs\handoff\one-launch-planner\` on the owner's PC and the index. The thread "Route and loop
+handoff `docs\handoff\done\one-launch-planner\` on the owner's PC and the index. The thread "Route and loop
 simulator" decides rules with the owner and keeps the simulator and the rules file. One leased KSP
 copy at a time.
 

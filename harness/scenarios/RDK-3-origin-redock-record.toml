@@ -3,7 +3,7 @@ id = "RDK-3-origin-redock-record"
 tier = "operator"
 # =====================================================================================
 # RDK-3: RECORD TWO DOCKS IN A ROW AT THE STATION A ROUTE STARTS FROM, the fixture
-# `bdock-origin-redock-recorded` (todo ROUTES-FINISH-1-0-6, docs/dev/plans/plan-routes-1-0-6.md
+# `bdock-origin-redock-recorded` (todo ROUTES-FINISH-1-0-6, docs/dev/done/plans/plan-routes-1-0-6.md
 # T6.1). RDK-0 recorded two docks in a row at the DESTINATION; no recorded flight has them at
 # the origin, so the fold of the route's own start is proven by xUnit only.
 #

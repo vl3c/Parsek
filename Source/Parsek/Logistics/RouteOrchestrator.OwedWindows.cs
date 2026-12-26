@@ -3,7 +3,7 @@ using System;
 namespace Parsek.Logistics
 {
     /// <summary>
-    /// One window a loop route owes (docs/dev/plans/plan-route-warp-catch-up.md 4.2): the
+    /// One window a loop route owes (docs/dev/done/plans/plan-route-warp-catch-up.md 4.2): the
     /// cycle, the stop it belongs to and the moment the ghost docks there.
     /// </summary>
     internal readonly struct OwedWindow
@@ -43,7 +43,7 @@ namespace Parsek.Logistics
         internal bool IsInstantApproximate => Method == DockInstantMethod.None;
     }
 
-    // Warp catch-up (docs/dev/plans/plan-route-warp-catch-up.md, step 1): which windows a loop
+    // Warp catch-up (docs/dev/done/plans/plan-route-warp-catch-up.md, step 1): which windows a loop
     // route owes and when, and the cursor seed of a reset that keeps the anchor. Pure over the
     // route and its resolved unit; nothing in the live tick calls this yet (step 2 does).
     internal static partial class RouteOrchestrator

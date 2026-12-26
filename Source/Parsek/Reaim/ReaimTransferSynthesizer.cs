@@ -273,7 +273,7 @@ namespace Parsek.Reaim
         /// <see cref="EncounterMissDisposition.RetainUncorrected"/>; not found otherwise =&gt;
         /// <see cref="EncounterMissDisposition.Decline"/>.
         ///
-        /// WHY THE FIRED MISS RETAINS (docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md, step 2). The
+        /// WHY THE FIRED MISS RETAINS (docs/dev/done/plans/plan-reaim-fixed-vinf-transfer-search.md, step 2). The
         /// re-pin holds r1 and turns v1 onto the target's plane, so the re-pinned conic no longer passes
         /// through the target at arrival; measured on the eccentric targets (Moho, Eeloo) it can then pass 8
         /// to 30 SOI radii away, which would refuse the candidate and send the window down the tof band

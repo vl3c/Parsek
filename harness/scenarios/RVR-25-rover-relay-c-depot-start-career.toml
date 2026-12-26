@@ -4,7 +4,7 @@ tier = "nightly"
 # =====================================================================================
 # RVR-25: RVR-24 ON THE CAREER COPY OF ITS SAVE, so "nothing is paid for by the space
 # center" is measured on live Funding / R&D / Reputation singletons (todo ROUTE-LOOP-TRIM,
-# plan `docs/dev/plans/plan-route-loop-start-choice.md` Step E).
+# plan `docs/dev/done/plans/plan-route-loop-start-choice.md` Step E).
 #
 # RE-PINNED 2026-12-23 to the owner ruling of that day (a run fills each stop up to its room,
 # and an origin vessel pays at each stop's arrival only what lands there). A has 200 of fuel

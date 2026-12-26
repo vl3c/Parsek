@@ -34,7 +34,7 @@ and the owner put every remaining step of this plan in 1.0.6, steps 6 and 7 incl
 14:45Z: "these all look like things we can work during the next few days and integrate in this
 version"). Step 4's fixture T5.0f is merged (PR #3359, PHC-0 green, fixture `station-phasing-recorded`). The
 order of the remaining steps, beside the other 1.0.6 route, loop and solver work, is
-`docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md`.
+`docs/dev/done/plans/plan-1-0-6-loops-and-routes-sequence.md`.
 
 Status 2026-12-19: rev 4 (rev 3 text below unless the change log names it). Step 0 (characterization
 cells) merged in PR #3317; step 0b (the seam verb `SetVesselOrbit`, LSD-5 re-aimed) merged in PR
@@ -51,7 +51,7 @@ orbit-arrival PR this plan waited on is merged (#3315). Rev 3 records the owner'
 fallback ladder (section 4), and re-plans the build (section 8). Rev 2 (commit 664d2cde22, `git show
 664d2cde22:docs/dev/plans/plan-route-destination-lock.md`) holds the full trace of today's code (its
 sections 2 and 4.2 to 4.7); rev 3 keeps only what the ladder changes. Index:
-`docs/dev/supply-routes-index.md`; this plan is feature F2 of `docs/dev/plans/plan-routes-1-0-6.md`.
+`docs/dev/supply-routes-index.md`; this plan is feature F2 of `docs/dev/done/plans/plan-routes-1-0-6.md`.
 Inputs: the two Fable analyses of 2026-12-19, `destination-lock-case-analysis.md` and
 `destination-lock-flexible-options.md` (project files `routes-1-0-6/`, outside the repo; the waits
 quoted below are their arithmetic and simulations, never run through the scheduler or flown).

@@ -9,7 +9,7 @@ using Xunit;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Warp catch-up step 2b (docs/dev/plans/plan-route-warp-catch-up.md 4.2 to 4.6, todo
+    /// Warp catch-up step 2b (docs/dev/done/plans/plan-route-warp-catch-up.md 4.2 to 4.6, todo
     /// ROUTES-FINISH-1-0-6 A1): the route tick's run queue flies every run a route owes, in
     /// time order, under a per-tick budget, reading <see cref="Route.CursorSeedPending"/> to
     /// owe nothing for the time before a kind-2 reset. Each cell drives

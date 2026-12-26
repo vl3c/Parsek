@@ -5,7 +5,7 @@ id = "FFL-28-kerbin-eeloo-five-ships"
 # AUTHORED 2026-12-24, green on its first flight (2026-12-25_0102); new stops since for launches timed to the ground, flies again.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a trip from one planet to another sends one ship at every transfer window, also
-# while earlier ships are still under way, at most 20 of one flight at once. Design: docs/dev/plans/plan-ships-at-every-window.md.
+# while earlier ships are still under way, at most 20 of one flight at once. Design: docs/dev/done/plans/plan-ships-at-every-window.md.
 #
 # HOST: B34's `eeloo-orbit-recorded`: the pad, a year of parking orbit, Eeloo. The flight is longer than four windows, so
 # until 2026-12-24 its loop left at every fifth. LP-11 flies three launches of the recorded ship.

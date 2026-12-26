@@ -84,7 +84,7 @@ namespace Parsek.Logistics
 
     /// <summary>
     /// How <see cref="RouteLoopClock.TryGetDockInstant"/> resolved a window's instant
-    /// (docs/dev/plans/plan-route-warp-catch-up.md 4.1).
+    /// (docs/dev/done/plans/plan-route-warp-catch-up.md 4.1).
     /// </summary>
     internal enum DockInstantMethod
     {
@@ -927,7 +927,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// The INSTANT of a window: the game UT at which the loop clock, as drawn, reaches
         /// the dock phase <paramref name="recordedDockUT"/> in cycle <paramref name="cycle"/>
-        /// (docs/dev/plans/plan-route-warp-catch-up.md 4.1). That is the first UT whose
+        /// (docs/dev/done/plans/plan-route-warp-catch-up.md 4.1). That is the first UT whose
         /// <see cref="DockCycleIndexAt"/> is at least <paramref name="cycle"/>, which the
         /// crossing detector reads as the moment the ghost docks there (DEL-2).
         ///

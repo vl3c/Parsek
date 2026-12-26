@@ -5,7 +5,7 @@ tier = "operator"
 # =====================================================================================
 # RDK-2: A BOUNCE DOCK (A DOCK WHERE NOTHING MOVED) FOLLOWED BY THE REAL DOCK AT THE SAME
 # STATION NO LONGER REFUSES THE ROUTE (todo ROUTES-FINISH-1-0-6 item A7,
-# docs/dev/plans/plan-route-repeated-docking.md section 6 PR 5 lane 2; before PR #3297 the
+# docs/dev/done/plans/plan-route-repeated-docking.md section 6 PR 5 lane 2; before PR #3297 the
 # empty dock refused the whole flight with NoDeliveryManifest, plan 2.c).
 #
 # NOT YET FLOWN (authored 2026-12-18). Every log pattern was dry-checked against a line

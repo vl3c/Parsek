@@ -1766,7 +1766,7 @@ action=rescan route= name= match= stops= resolved=N/M allResolved= recovered= st
 status=". It dirties the window's legibility cache like the other actions.
 
 **`action=trim route=<sel> start=<s> [end=<n>]` and `action=sections route=<sel>`
-(added 2026-12-12, plan `docs/dev/plans/plan-route-loop-start-choice.md` step B).** `trim`
+(added 2026-12-12, plan `docs/dev/done/plans/plan-route-loop-start-choice.md` step B).** `trim`
 is the Trim window's Apply button: `RouteTrimService.Apply`, which re-runs the route
 analysis and builder for the chosen start and end and copies the definition fields onto
 the stored route (identity and runtime fields kept, caches reset, escrow dropped, a
@@ -1793,7 +1793,7 @@ the Trim window's rows; OK payload `action`, `route`, `name`, `match`, `count`,
 (`trim` only).
 
 **`action=goto route=<sel>` and `action=watch route=<sel>` (added 2026-12-23, plan
-`docs/dev/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
+`docs/dev/done/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
 the press bodies the drawn buttons call. Refused `logistics-window-closed` while the Logistics
 window is closed, and `press-greyed <reason>` where the row draws the button greyed (Watch is
 live in flight only, while the route's ghost flies). Payload `action`, `route`, `name`, `match`,

@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # STY-1: RECORD A FLIGHT FROM STATION A TO STATION B TO STATION C, WITH A LONG STAY DOCKED AT
 # B, the fixture `station-trio-recorded` (todo ROUTES-FINISH-1-0-6,
-# docs/dev/plans/plan-routes-1-0-6.md T5.0b; it is owed to T2.6, the A to B to C route). A tug
+# docs/dev/done/plans/plan-routes-1-0-6.md T5.0b; it is owed to T2.6, the A to B to C route). A tug
 # loads at Station A, delivers at Station B on the same orbit, stays docked there for three
 # laps on rails, flies on and delivers the rest at Station C. No committed fixture holds a
 # route with two station stops.

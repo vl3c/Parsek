@@ -6,7 +6,7 @@ id = "FFL-50-jool-route-two-ships-under-way"
 # before the table's (the live station drifts a little on its rails), so a dock is read one second to each side.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route between planets sends one ship at every transfer window, also while
-# earlier ships are still under way. Design: docs/dev/plans/plan-ships-at-every-window.md. FFL-28 to FFL-30 are the same
+# earlier ships are still under way. Design: docs/dev/done/plans/plan-ships-at-every-window.md. FFL-28 to FFL-30 are the same
 # rule for loops.
 #
 # THE FLIGHT IS MADE UP. `kerbin-ground-jool-station` of `ForgedFlights`: pad, 100 km orbit, Jool, dock 3000 km up, 10

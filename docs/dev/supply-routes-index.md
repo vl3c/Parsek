@@ -9,13 +9,13 @@ only points: the rules file, the design docs, the plan and the todo entries it n
 | Every open step and its order | `docs/dev/plans/plan-one-launch-planner.md` section 4 |
 | Every owner decision: holds, replaced, open | section 5 below |
 | How it works in the game | the design docs of section 3 |
-| Handoff | `docs\handoff\one-launch-planner\` on the owner's PC |
+| Handoff | none open; the last one is `docs\handoff\done\one-launch-planner\` on the owner's PC |
 
 How this page is kept (owner choice 2026-12-17, "New index page in the repo"; loops added 2026-12-23 on
 his word to centralize): every new route or loop doc, plan, owner ruling or handoff gets a line here in
 the same change that adds it.
 
-Last verified: 2026-12-23 against main 4ab0a1540.
+Last verified: 2026-12-23 against main 4ab0a1540; sections 3 and 4 on 2026-12-26 against 90789c2.
 
 ## 1. Where things stand
 
@@ -97,24 +97,24 @@ Design and player docs:
 - `docs/dev/plans/launch-site-mod-support-priority.md` section 1: a launch site on another world
   as a cargo source (ruling below; built 2026-12-22, design 5.2 "Launch sites").
 
-Plans:
+Plans (a finished one is in `docs/dev/done/plans/`; a plan named without a folder is in one of the two):
 
 | Plan | Status |
 | --- | --- |
 | `docs/dev/plans/plan-one-launch-planner.md` | THE PLAN: one planner for loops and routes, every open step, its order, open bugs, owed lanes. |
-| `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` | History: what tracks R, S and L built, by row number. Its open rows are in the plan above. |
-| `docs/dev/plans/plan-routes-1-0-6.md` | History: the route tasks T1.x to T7.x and their states. Its open tasks are in the plan above. |
-| `docs/dev/plans/plan-ships-at-every-window.md` | Detail: several ships of one flight between planets (planner step 7). Loops and routes built 2026-12-24, lanes owed. |
+| `docs/dev/done/plans/plan-1-0-6-loops-and-routes-sequence.md` | History: what tracks R, S and L built, by row number. Its open rows are in the plan above. |
+| `docs/dev/done/plans/plan-routes-1-0-6.md` | History: the route tasks T1.x to T7.x and their states. Its open tasks are in the plan above. |
+| `docs/dev/done/plans/plan-ships-at-every-window.md` | Detail: several ships of one flight between planets (planner step 7). Loops and routes built 2026-12-24, every lane green. |
 | `docs/dev/plans/plan-one-wait-schedule.md` | Detail: one schedule over every wait place. Commits 1 to 4 built, 5 and 6 open (planner step 5). |
 | `docs/dev/plans/plan-route-catch-up-hop.md` | Detail: circling (built), ground launches (section 9, built), planets and moons (sections 8 and 10, open, planner step 5). |
-| `docs/dev/plans/plan-reaim-two-arc-trips.md`, `plan-reaim-moon-launch.md`, `plan-reaim-departure-restitch.md`, `plan-reaim-transfer-plane.md`, `plan-reaim-fixed-vinf-transfer-search.md` | Detail: paths between planets. Open parts are planner steps P, 5 and 6. |
+| `docs/dev/plans/plan-reaim-two-arc-trips.md`, `plan-reaim-moon-launch.md`, `plan-reaim-departure-restitch.md`, `plan-reaim-transfer-plane.md`, and in `docs/dev/done/plans/` `plan-reaim-fixed-vinf-transfer-search.md` | Detail: paths between planets. Open parts are planner steps P, 5 and 6. |
 | `docs/dev/plans/plan-design-review-2026-12-23.md` | PAUSED by the owner: open rules from the design review, some of them on routes and loops. Nothing in it is approved. |
-| `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every step built 2026-12-19 to 12-22, the step 5 lanes green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
+| `docs/dev/done/plans/plan-route-warp-catch-up.md` | rev 2, every step built 2026-12-19 to 12-22, the step 5 lanes green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
 | `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in). Step 1a merged (#3320). Step 2 (ground stops wait about 10 s) built 2026-12-22, RVR-27 and RVR-28 green (PR #3469). Step 3 (stops in orbit): the round trip switched on 2026-12-23, LSD-14 green; other shapes open. Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
 | `docs/dev/plans/plan-route-destination-lock.md` | rev 4 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 4 built (#3317, #3319, #3323, #3349, #3351, #3353, #3356; step 4's lane LSD-11 green `2026-12-22_0045`); step 5 built 2026-12-22, LSD-12 green `2026-12-22_2353`; step 6 built 2026-12-23 (LSD-18 green), step 7 replaced by circling (2026-12-23). Todo C3, A3. |
-| `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B4, B11 and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
-| `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 ruled 2026-12-20 and built 2026-12-22. Todo A7. |
-| none of their own | The waiting cuts of C5 are in the instant docks plan, its trimmed-only half is built (design 6.8); the section B lanes are `plan-routes-1-0-6.md` section 7. |
+| `docs/dev/done/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B4, B11 and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
+| `docs/dev/done/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 ruled 2026-12-20 and built 2026-12-22. Todo A7. |
+| none of their own | The waiting cuts of C5 are in the instant docks plan, its trimmed-only half is built (design 6.8); the section B lanes are `docs/dev/done/plans/plan-routes-1-0-6.md` section 7. |
 
 Done plans and research (history only): `docs/dev/done/plans/*logistics*.md`,
 `plan-mmis9-route-branch-freeze.md`, `plan-route-rewind-dormant-visibility.md`;
@@ -151,56 +151,24 @@ Project files (outside git):
 
 ## 4. Todo entries
 
-Open bugs of loops and routes, in the order to take them: `plans/plan-one-launch-planner.md` 4.2. The
-route entries besides those:
+The todo file holds only open work; a finished entry is in the newest archive volume that has its id
+(`docs/dev/done/todo-and-known-bugs-v14.md` for the 1.0.6 work, `-v13.md` and older before that).
+The order to take the open ones: `plans/plan-one-launch-planner.md` 4.2.
 
-- `LOOPS-SHIP-AT-EVERY-WINDOW`: a ship at every transfer window; built for loops and routes, lanes owed.
-- `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
-- `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; ground stops built 2026-12-22, stops in orbit open (round trip core built, inert).
-- ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~: a depot origin docked to twice before leaving built no route
-  (`origin-span-mismatch`); filed with #3296, fixed 2026-12-21 (73af523d). Its lane is owed and needs a fixture whose transport docks twice
-  at its depot origin (none committed).
-- ~~`ROUTE-VISIT-EARLY-DOCK-RENDER`~~: fixed 2026-12-21, the second docked stretch kept 2026-12-22.
-- ~~`ROUTE-REDOCK-STATION-LEG-DRAWN`~~, ~~`ROUTE-TRIM-REDOCK-STATION-LINE-CUT`~~: fixed 2026-12-24.
-- ~~`ROUTE-LAST-LEG-CUT-BY-NEAREST-UNDOCK`~~: fixed 2026-12-22 as `ROUTE-LONG-LAST-STAY-CUTS-HOP`.
-- ~~`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`~~: fixed 2026-12-19 on branch
-  `claude/reaim-turn-provider-1797695123` (the re-aim resolver builds an undrawn window's answer on
-  demand); the warp catch-up's descent-trigger refusal is lifted there.
-- ~~`LSD5-SEPRATRON-NO-PUSH`~~: closed 2026-12-19 (PR #3319): lane LSD-5 moves Station A with the
-  seam verb `SetVesselOrbit`; green `2026-12-19_1702`.
-- `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump turned loaded orbits in low orbit (the FF button's twin of the time jump fix); built 2026-12-19 (T6.3), not yet seen in game.
-- `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
-- ~~`LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`~~: built 2026-12-22 (step L2), not yet flown
-  (lane LSD-13).
-- ~~`WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`~~: closed 2026-12-22 (a new recording of the
-  approach is station-relative, fixture `bdock-relative-recorded`).
-- ~~`ROUTE-CREATION-TREE-IDS-UNREAD`~~: fixed 2026-12-22 (the unread field and its save key are gone).
-- Route items inside umbrella entries: `NEXT-TESTS-TO-BUILD-2026-11-11` (linked round-trip routes and
-  the "every N loops" cadence, live, which is B8; a live claw grab of a derelict and a route through
-  it), `TEST-GAP-AUDIT-2026-10-31-RESIDUE` (route render lanes that still pin counts; fixes proven
-  by xUnit only, such as `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`; the C1 remainder, per-resource
-  conservation), `RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07` (`ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
-  the cell runs in RVR-24 since 2026-12-24, flight owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
-- Older test-program entries, to re-read against B before work: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
-  `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND` (the route half is moot since 2026-10-21; at most a
-  route-cutoff check over `ROUTE_EVENT_LOG` remains), `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
-  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), ~~`FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`~~
-  (closed 2026-12-24, LSD-19 shows it). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
-  a route item.
-
-Closed recently (struck in the todo file): `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (2026-12-18,
-#3298, LSD-5 green 2026-12-19), `ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY` (2026-12-18, #3296,
-lane owed, B12), `ROUTE-LOOP-TRIM` (2026-12-17),
-`ROUTE-ORIGIN-PEELED-TRANSPORT-REFUSED`, `ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT`,
-`ROUTE-STATION-SPEED-CHECK-FALSE-MOVED`, `ROUTE-MIDDLE-STOP-STATION-GHOST` (its foreign-station
-lane is B13), `CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE`, `ROUTE-DELETED-MID-CYCLE-LOSES-CARGO`.
+- `ROUTES-FINISH-1-0-6`: what is left to build and test for routes.
+- `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit.
+- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION`, `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
+- Loops and routes together: `LOOPS-FOLLOW-STATIONS`, `LOOPS-SHIP-AT-EVERY-WINDOW`, `MOON-TURN`,
+  `LOOP-MOON-TOUR-DRIFTS`, `LOOP-STATIONS-OF-TWO-PLANETS`, `STATION-GROUND-STATION`, `LONGER-LOW-ORBIT`,
+  `TILTED-MOON-STATION-FEW-LAUNCHES`, `REAIM-LANDING-ARRIVAL-TURN`, `FLYBY-SEAM-CENSUS-MISSES-JUMPS`,
+  and the `LOOP-...` entries.
+- `LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26`: the small cases the finished entries left, and the
+  recordings nobody has flown yet.
+- `NEXT-TESTS-TO-BUILD-2026-11-11`: test ideas.
 
 Lanes: `docs/dev/autotest-status.md` is the status authority. Route lanes are the RVR, IR, MINE,
 LSD, RS, RDK and AST rows, GUI-25 / GUI-26, and RCN-1, RSF-1, SSC-1, H57, H58, H59, H76, V18T,
-V26T, V27M, LX-1, LX-2 and MC-6. Not green today: V18T
-(re-aimed 2026-12-13, not re-flown), GUI-26
-(reshaped 2026-12-12, not re-flown). GUI-25 was re-flown green on 2026-12-18 (PR #3311 body,
-"Green re-flights"); its `autotest-status.md` row still says not re-flown and is owed an update.
+V26T, V27M, LX-1, LX-2 and MC-6.
 
 ## 5. Owner decisions
 
@@ -477,10 +445,9 @@ item A7, plan `plan-route-repeated-docking.md`).
 
 ## 8. Handoffs and threads
 
-- The one handoff: `docs\handoff\one-launch-planner\` in the umbrella folder on the owner's PC (outside
-  git), kept by the thread "Build one planner for loops and routes". Rules and simulator:
-  `docs\handoff\route-simulator\`, thread "Route and loop simulator". The earlier handoffs of the
-  route, solver and landing threads are under `docs\handoff\done\`.
+- No handoff is open. The finished ones of the route, solver, landing, planner and simulator threads
+  are under `docs\handoff\done\` in the umbrella folder on the owner's PC (outside git); the last is
+  `one-launch-planner\`, moved there on 2026-12-26.
 - Route loop trim, 2026-12-12: `handoff/2026-12-12/route-loop-trim/` in the project files and on
   branch `claude/route-loop-trim-handoff`. DONE: every step it lists merged by 2026-12-13
   (#3179 #3184 #3193 #3202 #3204 #3211 #3212 #3222 #3233 #3236, PDFs #3223 #3237). Its thread

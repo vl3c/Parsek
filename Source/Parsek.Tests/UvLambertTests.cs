@@ -455,7 +455,7 @@ namespace Parsek.Tests
             Assert.False(UvLambert.Solve(double.NaN, r1, r2, 3600.0, true, out _, out _));  // NaN mu
         }
 
-        // ----- The bracketed fallback (docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md, step 1). -----
+        // ----- The bracketed fallback (docs/dev/done/plans/plan-reaim-fixed-vinf-transfer-search.md, step 1). -----
         //
         // SplitRuleV4.LambertCopy is the frozen 2026-12-05 copy of this solver, code-identical to the
         // Newton-only solve the fallback was added behind, so it is the "before" these cells compare to.

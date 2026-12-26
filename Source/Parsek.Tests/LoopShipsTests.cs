@@ -15,7 +15,7 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// A flight between planets that is longer than its transfer windows leaves at every window, several
-    /// ships at once (docs/dev/plans/plan-ships-at-every-window.md). Every further ship is the unit a loop
+    /// ships at once (docs/dev/done/plans/plan-ships-at-every-window.md). Every further ship is the unit a loop
     /// switched on for its window would fly, on rows of its own.
     /// </summary>
     [Collection("Sequential")]
