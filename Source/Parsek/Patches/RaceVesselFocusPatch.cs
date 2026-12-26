@@ -67,17 +67,19 @@ namespace Parsek.Patches
         }
 
         /// <summary>
-        /// Pure: true for a flight state built from the live vessels. One read from a file has bound
-        /// none of its vessels yet, and the number passed along with it already is its own.
+        /// Pure: true for a flight state that holds live vessels only, as stock's save just built it. One
+        /// read from a file has bound none of its vessels yet, and the Mission Rewatch puts its camera
+        /// drone, not alive yet, in front of a live build (<c>RewatchSession.BeginEnteringCore</c>); the
+        /// number passed along with either already is a place in the saved list.
         /// </summary>
         internal static bool IsBuiltFromLiveVessels(FlightState state)
         {
-            if (state?.protoVessels == null)
+            if (state?.protoVessels == null || state.protoVessels.Count == 0)
                 return false;
             foreach (ProtoVessel vessel in state.protoVessels)
-                if (vessel != null && !ReferenceEquals(vessel.vesselRef, null))
-                    return true;
-            return false;
+                if (vessel == null || ReferenceEquals(vessel.vesselRef, null))
+                    return false;
+            return true;
         }
 
         internal static List<Guid> Ids(FlightState state)
@@ -99,8 +101,6 @@ namespace Parsek.Patches
         /// <summary>Never throws: a focus number that cannot be checked stays stock's.</summary>
         internal static int Correct(Game started, int index)
         {
-            if (!RaceGate.HasRaceMark)
-                return index;
             try
             {
                 return CorrectLive(started, index);
@@ -159,6 +159,8 @@ namespace Parsek.Patches
     {
         internal static void Prefix(string stateFileToLoad, ref int vesselToFocusIdx)
         {
+            if (!RaceGate.HasRaceMark)
+                return;
             if (stateFileToLoad == "persistent")
                 vesselToFocusIdx = RaceVesselFocus.Correct(HighLogic.CurrentGame, vesselToFocusIdx);
         }
@@ -169,6 +171,8 @@ namespace Parsek.Patches
     {
         internal static void Prefix(Game stateToLoad, ref int vesselToFocusIdx)
         {
+            if (!RaceGate.HasRaceMark)
+                return;
             vesselToFocusIdx = RaceVesselFocus.Correct(stateToLoad, vesselToFocusIdx);
         }
     }
@@ -190,7 +194,9 @@ namespace Parsek.Patches
         [HarmonyPriority(Priority.Last)]
         internal static void Prefix(LaunchSiteFacility __instance, bool __runOriginal)
         {
-            if (!__runOriginal || !RaceGate.HasRaceMark)
+            if (!RaceGate.HasRaceMark)
+                return;
+            if (!__runOriginal)
                 return;
             PreFlightTests.LaunchSiteClear test = TestRef(__instance);
             if (test != null)

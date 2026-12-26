@@ -2326,7 +2326,7 @@ New 2026-12-26, on the owner's ruling of that day (design 0, 7.12 and 13.A).
   Fly, far Switch-To, alarm and launch site "go to" save and then pass the vessel's place in the live list to
   `FlightDriver.StartAndFocusVessel`; in a race save that number is changed to the vessel's place in the saved
   list, found by its guid, and a debris target the save left out is saved again with it. A game read from a
-  file passes its own number and is left alone.
+  file, and the Mission Rewatch's with the camera drone put in front, pass their own number and are left alone.
 - **Not taken:**
   - removing the dropped debris from the scene, or moving it to the end of the live list: a save would change
     the flight that is under way;

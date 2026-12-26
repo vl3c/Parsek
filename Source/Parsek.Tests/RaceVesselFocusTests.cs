@@ -99,8 +99,8 @@ namespace Parsek.Tests
             Assert.Equal(0, RaceVesselFocus.ToLiveIndex(0, List(7), live));
         }
 
-        // catches: a quickload or the mission rewatch, which pass a place in the list they loaded,
-        // being read as a place in the live list.
+        // catches: a quickload, which passes a place in the list it loaded, or the Mission Rewatch, which
+        // passes 0 for the camera drone it put in front of a live build, being read as a live place.
         [Fact]
         public void IsBuiltFromLiveVessels_TellsASavedFileFromALiveBuild()
         {
@@ -114,13 +114,9 @@ namespace Parsek.Tests
 
             saved.vesselRef = Bare<Vessel>();
             Assert.True(RaceVesselFocus.IsBuiltFromLiveVessels(state));
-        }
 
-        [Fact]
-        public void Correct_OutsideARaceSave_IsStocks()
-        {
-            Assert.Equal(7, RaceVesselFocus.Correct(Bare<Game>(), 7));
-            Assert.Empty(logLines);
+            state.protoVessels.Insert(0, Bare<ProtoVessel>());
+            Assert.False(RaceVesselFocus.IsBuiltFromLiveVessels(state));
         }
 
         // Another type for the length of the build only: on the vessel and on the snapshot it made.
