@@ -28,6 +28,8 @@ Not released yet.
   the next launch after its end. (WATCH-CAMERA-ON-NEWEST-COPY)
 - **Watching a looped ship from far away follows it through its waits and down to its landing,** and
   follows a dropped stage down too. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
+- **A far watch no longer stops in empty space or shows only stars** on a looped flight to another
+  planet, nor starts tens of km off just after you close the map. (FAR-WATCH-KEEPS-A-WRONG-SPEED)
 - **You can watch a ship round the Sun from the launch pad,** and a far ship that has just reached a
   new moon or planet. (FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING)
 - **Your own ship stays put while you watch:** W, A and D no longer drive a parked rover, and a
@@ -183,8 +185,8 @@ Not released yet.
   (REAIM-SUN-STAY-CUT)
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** nor a tug or
   a spacewalk its trip between two stations. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
-- **Ships of a looped mission no longer vanish on the way:** a probe that left its carrier, one left
-  at Kerbin, or a lander before it touches down. (LOOP-PROBE-OFF-A-CARRIER-VANISHES)
+- **Loops and routes always show their ships:** on stretches nobody recorded, probes let go on the
+  way and landers before touchdown too. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
 - **A looped ship coasts to another planet facing the way it was flown,** already turned for its
   next burn. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped mission plays again right after a rewind,** starts with a fresh launch when you switch
@@ -318,6 +320,8 @@ Not released yet.
   of that flight. (STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED)
 - **A ship you leave falling toward an airless moon or planet crashes where it hits the ground,**
   and one leaving the Sun's system no longer ends as if in orbit. (LEFT-SHIP-CRASH-PREDICTED-LATE)
+- **A ship that turns real late, such as when you return to flight, is on the orbit it flew,** also
+  when its last burn came just before its end. (TAIL-SEED-ROTATION-DRIFT-AT-SPAWN)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it.
   (SPAWN-CARRY-LONG-GAP)
 - **A kerbal left on EVA comes back after a rewind and keeps his place from a stand-in,** and one

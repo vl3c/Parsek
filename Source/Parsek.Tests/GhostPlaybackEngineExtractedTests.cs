@@ -12,7 +12,7 @@ namespace Parsek.Tests
     ///   - BuildPlaybackBudgetPhases (U1): the #414/#450 tick-to-microsecond budget-phase
     ///     arithmetic + struct build.
     ///   - IsSpawnSuppressedDeadOnArrival (R-A): the #688 dead-on-arrival spawn-suppression
-    ///     predicate (including the De Morgan held-flag boundary).
+    ///     predicate, and the engine's first spawn past a recording's end.
     /// Both helpers are pure (no instance state, no logging, no Unity), so the test class
     /// keeps the standard log-capture teardown only for parity with sibling *ExtractedTests.
     /// </summary>
@@ -243,47 +243,44 @@ namespace Parsek.Tests
 
         #region IsSpawnSuppressedDeadOnArrival (R-A)
 
-        [Fact]
-        public void IsSpawnSuppressedDeadOnArrival_PastEndUT_NotHeld_True()
+        [Theory]
+        [InlineData(110.0, false, true)]
+        [InlineData(300.0, true, false)]
+        [InlineData(50.0, false, false)]
+        [InlineData(100.0, false, false)] // the end itself is in range
+        public void IsSpawnSuppressedDeadOnArrival_PastTheRowsOwnEnd_UnlessHeld(double ut, bool held, bool suppressed)
         {
-            // currentUT past endUT, well before chainEndUT, not held -> suppress.
-            Assert.True(GhostPlaybackEngine.IsSpawnSuppressedDeadOnArrival(
-                currentUT: 110.0, endUT: 100.0, chainEndUT: 200.0, ghostHeld: false));
+            Assert.Equal(suppressed, GhostPlaybackEngine.IsSpawnSuppressedDeadOnArrival(ut, 100.0, held));
         }
 
-        [Fact]
-        public void IsSpawnSuppressedDeadOnArrival_PastChainEndUTOnly_NotHeld_True()
+        /// <summary>
+        /// A looped ship with no ghost yet (after a time jump, a scene load) inside a stretch it is drawn
+        /// over past the end of its recording, and with it of its chain: its ghost is built (lane FFL-97).
+        /// </summary>
+        [UnityEntryFact]
+        public void AMemberDrawnPastItsRecording_BuildsItsFirstGhostThere()
         {
-            // currentUT before endUT but past chainEndUT, not held -> suppress
-            // (original used OR: currentUT > endUT || currentUT > chainEndUT).
-            Assert.True(GhostPlaybackEngine.IsSpawnSuppressedDeadOnArrival(
-                currentUT: 150.0, endUT: 200.0, chainEndUT: 100.0, ghostHeld: false));
-        }
-
-        [Fact]
-        public void IsSpawnSuppressedDeadOnArrival_PastEnd_Held_False()
-        {
-            // Past both ends but held -> never suppress (the De Morgan boundary:
-            // ghostHeld == true makes !ghostHeld == false, killing the AND).
-            Assert.False(GhostPlaybackEngine.IsSpawnSuppressedDeadOnArrival(
-                currentUT: 300.0, endUT: 100.0, chainEndUT: 200.0, ghostHeld: true));
-        }
-
-        [Fact]
-        public void IsSpawnSuppressedDeadOnArrival_BeforeBothEnds_NotHeld_False()
-        {
-            // In range of both ends, not held -> not dead-on-arrival, do not suppress.
-            Assert.False(GhostPlaybackEngine.IsSpawnSuppressedDeadOnArrival(
-                currentUT: 50.0, endUT: 100.0, chainEndUT: 200.0, ghostHeld: false));
-        }
-
-        [Fact]
-        public void IsSpawnSuppressedDeadOnArrival_AtEndUTBoundary_False()
-        {
-            // Original predicate uses strict > , so currentUT == endUT (and == chainEndUT)
-            // is NOT past-end -> do not suppress.
-            Assert.False(GhostPlaybackEngine.IsSpawnSuppressedDeadOnArrival(
-                currentUT: 100.0, endUT: 100.0, chainEndUT: 100.0, ghostHeld: false));
+            GhostPlaybackEngine engine = new GhostPlaybackEngine(
+                new UnitMemberPlaybackCharacterizationTests.InertPositioner(new List<string>()));
+            engine.DestroyGhostResourcesOverrideForTesting = s => { };
+            var unit = new GhostPlaybackLogic.LoopUnit(0, new[] { 0 }, 1000, 2000, 1000, 1000);
+            engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } }, new Dictionary<int, int> { { 0, 0 } }));
+            // The row as the scenes draw it: recorded to 1400, drawn to 2000.
+            MockTrajectory row = new MockTrajectory().WithTimeRange(1000, 2000);
+            row.RecordingId = "probe";
+            var flags = new[] { new TrajectoryPlaybackFlags { recordingId = "probe", chainEndUT = 1400 } };
+            try
+            {
+                // Replayed moment 1700 of the launch at 3000.
+                engine.UpdatePlayback(new List<IPlaybackTrajectory> { row }, flags,
+                    new FrameContext { currentUT = 3700, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 });
+            }
+            catch (Exception ex) when (ex is MissingMethodException || ex is System.Security.SecurityException || ex is MethodAccessException)
+            {
+                // A headless host stops at the mesh build, after the slot took its state.
+            }
+            Assert.True(engine.ghostStates.ContainsKey(0));
         }
 
         #endregion

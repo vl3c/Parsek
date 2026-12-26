@@ -1879,9 +1879,10 @@ namespace Parsek
                 BuildStartupTrackingStationLoopUnits(committed, out List<int> waitingOwners);
             PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
             PlaybackRows.Refresh();
-            IReadOnlyList<Recording> rows = PlaybackRows.All;
             GhostPlaybackLogic.LoopUnitSet loopUnits =
-                builtLoopUnits.WithStandaloneLoopSource(rows).LiveAt(currentUT, waitingOwners);
+                builtLoopUnits.WithStandaloneLoopSource(PlaybackRows.WithoutTails).LiveAt(currentUT, waitingOwners);
+            LoopTails.Show(loopUnits);
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
             if (waitingOwners != null)
                 ParsekLog.Verbose("Mission",
                     "TS startup loop units: waitingForLaunch="

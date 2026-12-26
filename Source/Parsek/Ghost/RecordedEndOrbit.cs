@@ -151,14 +151,18 @@ namespace Parsek
 
         /// <summary>Do two orbits round one body put a vessel at the same place with the same speed at <paramref name="ut"/>?</summary>
         internal static bool IsSameOrbitAt(OrbitSegment a, OrbitSegment b, double gravParameter, double ut)
+            => IsSameOrbitAt(a, b, gravParameter, ut, SameOrbitMaxMeters, SameOrbitMaxMetersPerSecond);
+
+        internal static bool IsSameOrbitAt(OrbitSegment a, OrbitSegment b, double gravParameter, double ut,
+            double maxMeters, double maxMetersPerSecond)
         {
             if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(a, gravParameter, out TwoBodyOrbit first)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(b, gravParameter, out TwoBodyOrbit second))
                 return false;
             first.GetStateAtUT(ut, out Vector3d posA, out Vector3d velA);
             second.GetStateAtUT(ut, out Vector3d posB, out Vector3d velB);
-            return (posA - posB).magnitude <= SameOrbitMaxMeters
-                && (velA - velB).magnitude <= SameOrbitMaxMetersPerSecond;
+            return (posA - posB).magnitude <= maxMeters
+                && (velA - velB).magnitude <= maxMetersPerSecond;
         }
 
         // Approach hides thrust, but a coast through that band is the common case, so it does not count.

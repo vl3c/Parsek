@@ -267,21 +267,22 @@ namespace Parsek.Tests
             {
                 int at = watchedShip.WatchedRowAt(now, out string body, out double head, watchedId);
                 string via = "same-vessel";
-                bool Live(int i) => watchedShip.Unit.MemberIndices.Contains(i) && watchedShip.Committed[i].StartUT <= head && head < watchedShip.Committed[i].EndUT;
+                bool Live(int i) => watchedShip.Unit.MemberIndices.Contains(i) && watchedShip.Committed[i].StartUT <= head
+                    && head < watchedShip.Unit.MemberEndUT(i, watchedShip.Committed[i].EndUT);
                 if (at < 0 && watched < 0 && watchedId == null && looping) // the far watch starts on the lowest recording drawn
                     at = watchedShip.Unit.MemberIndices.OrderBy(i => i).Where(Live).DefaultIfEmpty(-1).First();
-                else if (watched >= 0 && watchedId == null && looping && !Live(watched) && watchedShip.Unit.StationApproachOf(watched) == null)
+                else if (watched >= 0 && (watchedId == null || at < 0) && looping && !Live(watched) && watchedShip.Unit.StationApproachOf(watched) == null)
                 {
                     // At a dock and an undock the game itself says which recording the ship goes on in.
                     int branch = GhostPlaybackLogic.FindUnitBranchWatchTarget(watchedShip.Committed[watched], watchedShip.Committed,
                         RecordingStore.CommittedTrees, Live, null, watchedGuid);
                     if (branch >= 0)
                         (at, via) = (branch, "branch");
-                    else if (at < 0 && GhostMapPresence.TryResolveNextRecordingOfVessel(watchedShip.Committed[watched], out Recording next))
+                    else if (at < 0 && watchedShip.NextOf(watchedShip.Committed[watched]) is Recording next)
                         at = watchedShip.Committed.IndexOf(next);
                 }
                 if (at >= 0 && body == null)
-                    body = watchedShip.Committed[at].Points.Last(p => p.ut <= Math.Max(head, watchedShip.Committed[at].Points[0].ut)).bodyName;
+                    body = watchedShip.BodyAt(watchedShip.Committed[at], Math.Max(head, watchedShip.Committed[at].StartUT));
                 if (at == watched || at < 0) return;
                 if (watched < 0) watchedGuid = VesselLaunchIdentity.NormalizeGuid(watchedShip.Committed[at].RecordedVesselGuid);
                 if (watched >= 0)
@@ -386,6 +387,8 @@ namespace Parsek.Tests
                                 watchedShip = s.Args.TryGetValue("index", out string row)
                                     ? EveryShip.Single(x => x.Unit.MemberIndices.Contains(int.Parse(row, IC))) : m;
                                 watchedId = s.Args.TryGetValue("rec", out string rec) ? rec : null;
+                                if (watchedId != null)
+                                    watchedShip = EveryShip.FirstOrDefault(x => x.Unit.MemberIndices.Any(i => x.Committed[i].RecordingId == rec)) ?? m;
                                 followBody = null;
                             }
                             if (watching) Follow();

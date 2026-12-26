@@ -222,7 +222,6 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "NullReferenceException",
   "routecommand rejected",
   "routecommand refused",
   "timejump refused",
@@ -247,3 +246,7 @@ budgetSeconds = 1800
 
 [retry]
 policy = "once"
+
+# Any exception in flight fails the lane; stock's own while the game closes do not count.
+[expectations.unityExceptions]
+maxTotal = 0

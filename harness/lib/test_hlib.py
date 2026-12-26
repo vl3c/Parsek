@@ -8174,7 +8174,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "RevertVesselStrip": 1,
             "RewindSaves": 1,
             "SpawnCollision": 2,
-            "SpawnTerminalOrbit": 4,
+            "SpawnTerminalOrbit": 5,
             "Spawner": 2,
             "StockWarpLimits": 1,
             "SwitchIntentPatch": 3,
@@ -10200,6 +10200,10 @@ class UnityExceptionScanTests(unittest.TestCase):
             # here would still be a FINDING - record the count and decide, never raise
             # the ceiling.
             "L3-strategy-exchanger-floor.toml": 0,
+            # IR-6b (2026-12-26): replaces its bare forbidden NullReferenceException, which
+            # failed `2026-12-26_1027` on one stock CrewHatchController.OnDestroy after quit.
+            # Its archived runs raise nothing before the quit.
+            "IR-6b-route-warp-runs-folded.toml": 0,
             "M1-mission-loop-unit.toml": 0,
             "V1-map-dwell-mun-orbit.toml": 0,
             "H23-tracking-station.toml": 6,
@@ -16678,19 +16682,19 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1609 -> 1613 on 2026-12-10, the R4b turned reference seed landed above it;
         # 1613 -> 1643 on 2026-12-20, the time-jump step span landed above it;
         # 1643 -> 1707 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1747",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1751",
                       self.raised.get("icon-teleport", []))
         # A Placed icon whose record pose jumps beyond the pose history's bound
         # (map icons step 6b, PLACED-TELEPORT lead) raises the same gated reason
         # (1540 -> 1603 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1643",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1647",
                       self.raised.get("icon-teleport", []))
         # A Placed icon away from its placement record's pose (map icons step 6,
         # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
         # with a PLACED-OFF-POSE lead (1438 -> 1559 on 2026-12-08, the step 6b
         # motion check landed above it; 1589 -> 1653 on 2026-12-21, the rotating-frame
         # compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1693",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1697",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
@@ -16739,7 +16743,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3173")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")

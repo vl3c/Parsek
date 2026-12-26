@@ -131,11 +131,15 @@ namespace Parsek
     /// happened in the career, look a recording up by id, spawn, save or change one keep reading
     /// <see cref="RecordingStore.CommittedRecordings"/>: a further ship is no flight of its own.
     /// While no flight has several ships <see cref="All"/> is the committed list object itself.
+    ///
+    /// The row of a looped or route flight that is drawn past the end of its recording is a view of it
+    /// (<see cref="ShowTails"/>), the committed ones too: whoever writes on a row writes on
+    /// <see cref="Recording.Flown"/>.
     /// </summary>
     internal static class PlaybackRows
     {
         private static ShipRows ships = ShipRows.None;
-        private static readonly RowList Rows = new RowList();
+        private static readonly RowList Rows = new RowList(true), FlownRows = new RowList(false);
 
         // [ERS-exempt] The rows are positions in the raw committed list, like every index-keyed ghost slot.
         private static IReadOnlyList<Recording> Committed => RecordingStore.CommittedRecordings;
@@ -147,7 +151,37 @@ namespace Parsek
         /// ships do not move.</summary>
         internal static object ShipRowsKey => ships;
 
-        internal static IReadOnlyList<Recording> All => ships.Count == 0 ? Committed : Rows;
+        internal static IReadOnlyList<Recording> All => ships.Count == 0 && tails == null ? Committed : Rows;
+
+        // The views of the rows drawn past their end, by row index.
+        private static IReadOnlyDictionary<int, Recording> tails;
+
+        /// <summary><see cref="All"/> without what is drawn past the end of a recording.</summary>
+        internal static IReadOnlyList<Recording> WithoutTails => ships.Count == 0 ? Committed : FlownRows;
+
+        /// <summary>
+        /// Draws the rows <paramref name="views"/> names on past the end of their recordings (owner ruling 2026-12-26: a
+        /// looped or route ship is always drawn), until the next call; null for none. Called once a frame with the units
+        /// of that frame, because a flight that is still on its first run is drawn as it was recorded.
+        /// </summary>
+        internal static void ShowTails(IReadOnlyDictionary<int, Recording> views)
+        {
+            tails = views == null || views.Count == 0 ? null : views;
+            if (tails != null)
+                foreach (Recording view in tails.Values)
+                    view.TakeLiveStateOfTailFrom(view.Tail.Of);
+        }
+
+        /// <summary>The row of <paramref name="recording"/> as it is drawn, for a reader that has the recording and not
+        /// its index.</summary>
+        internal static Recording Drawn(Recording recording)
+        {
+            if (tails != null && recording != null)
+                foreach (Recording view in tails.Values)
+                    if (string.Equals(view.RecordingId, recording.RecordingId, StringComparison.Ordinal))
+                        return view;
+            return recording;
+        }
 
         /// <summary>True for the row of a further ship: never spawned, saved, scored or recorded into.</summary>
         internal static bool IsShipRow(int index)
@@ -245,7 +279,11 @@ namespace Parsek
         }
 
         /// <summary>Forgets the rows without a word: a scene that starts or ends holds no state for them.</summary>
-        internal static void Clear() => Set(ShipRows.None);
+        internal static void Clear()
+        {
+            tails = null;
+            Set(ShipRows.None);
+        }
 
         private static void Set(ShipRows next)
         {
@@ -276,10 +314,22 @@ namespace Parsek
         // The live view: a commit in mid-frame is seen at once, as on the committed list itself.
         private sealed class RowList : IReadOnlyList<Recording>
         {
+            private readonly bool withTails;
+
+            internal RowList(bool withTails) => this.withTails = withTails;
+
             public int Count => Committed.Count + ships.Count;
 
             public Recording this[int index]
-                => index < Committed.Count ? Committed[index] : ships[index - Committed.Count];
+            {
+                get
+                {
+                    Recording row = index < Committed.Count ? Committed[index] : ships[index - Committed.Count];
+                    // The list may have changed since the views were shown.
+                    return withTails && tails != null && tails.TryGetValue(index, out Recording view)
+                        && ReferenceEquals(view.Tail.Of, row) ? view : row;
+                }
+            }
 
             public IEnumerator<Recording> GetEnumerator()
             {

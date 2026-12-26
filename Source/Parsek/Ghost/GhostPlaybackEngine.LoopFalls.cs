@@ -391,7 +391,8 @@ namespace Parsek
         /// on into its fall through the wait between cycles, and a copy still falling when the next
         /// cycle takes the slot is kept as an overlap copy on the fall clock until its own end. With
         /// the launch alignment engaged the overlap list belongs to the boundary secondary, so the
-        /// primary alone is drawn and the next relaunch cuts it. Returns true while fall copies live in
+        /// primary alone is drawn and the next relaunch cuts it; so it is for a ship that waits for the
+        /// others of its flight (<see cref="GhostPlaybackLogic.StaysAfterTheSpan"/>). Returns true while fall copies live in
         /// the overlap list (the caller must not clear it).
         /// </summary>
         internal bool UpdateNonUniformFall(
@@ -409,7 +410,7 @@ namespace Parsek
             bool inWait = decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail;
             GhostPlaybackLogic.TryExtendRenderIntoFall(
                 unit, i, ctx.currentUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref spanLoopUT);
-            if (unit.LaunchHoldEngaged)
+            if (unit.LaunchHoldEngaged || GhostPlaybackLogic.StaysAfterTheSpan(unit, i))
             {
                 DropUndrivenFallCopies(i, traj, f, ctx);
                 return false;

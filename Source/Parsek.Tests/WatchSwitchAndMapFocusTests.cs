@@ -86,7 +86,7 @@ namespace Parsek.Tests
             int drone = body.IndexOf("if (!host.TryRetargetCameraToDroneAfterFailedSwitch()) RestoreCameraToAnchorVessel(",
                 StringComparison.Ordinal);
             int reset = body.IndexOf("ResetWarpAfterFailedSwitch(index); } return; }", StringComparison.Ordinal);
-            int success = body.IndexOf("ParsekScenario.TryClearSpawnSuppressionOnWatchEntry(rec)", StringComparison.Ordinal);
+            int success = body.IndexOf("ParsekScenario.TryClearSpawnSuppressionOnWatchEntry(rec.Flown)", StringComparison.Ordinal);
             Assert.True(fail >= 0 && drone > fail && reset > drone && success > reset,
                 $"fail={fail} drone={drone} reset={reset} success={success}");
         }

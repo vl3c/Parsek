@@ -98,7 +98,11 @@ namespace Parsek.Tests.LoopRules
         // the number of ships exactly. The game's text has the first launches only, and may lack the parts of the later ones.
         internal static bool Same(string page, string game)
         {
-            string[] a = Key.Split(page), b = Key.Split(game);
+            // How far it jumps is no time: to a third, and what nobody sees does not count.
+            double[] was = Sizes(page), now = Sizes(game);
+            if (now.Where((v, n) => n >= was.Length || Math.Abs(v - was[n]) > 0.3 * Math.Max(v, was[n]) + 0.02).Any())
+                return false;
+            string[] a = Key.Split(Jump.Replace(page, "")), b = Key.Split(Jump.Replace(game, ""));
             if (a.Length != b.Length)
                 return false;
             string key = "";
@@ -118,6 +122,11 @@ namespace Parsek.Tests.LoopRules
             return true;
         }
 
+        // The last number of a corner at an edge, and of a frame drawn elsewhere.
+        private static readonly Regex Jump = new Regex(@"(?<=\[""(?:into|out)"",""\w+"",[^,\]]+,[^,\]]+,|\[""flash"",""\w+"",[^,\]]+,)[^,\]]+(?=\])");
+
+        private static double[] Sizes(string s) => Jump.Matches(s).Cast<Match>().Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture)).ToArray();
+
         private static double[] Values(string s)
             => Number.Matches(s).Cast<Match>().Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture)).ToArray();
 
@@ -130,10 +139,12 @@ namespace Parsek.Tests.LoopRules
         [InlineData("[70000,", "[70020,")]
         [InlineData("99940", "99960")]
         [InlineData(",99940", "")]
+        [InlineData("80,1.2", "80,0.01")]
+        [InlineData("\"into\"", "\"out\"")]
         public void AnotherFlight_IsNotTheSame(string was, string now)
         {
             const string Shown = "{\"from\":100,\"stops\":[[\"Mun\",0,20.5,3600]],\"flown\":[\"a\",0,500],\"parts\":{\"a\":[\"u\",\"Kerbin\"],\"b\":[\"w on\",\"Mun\"]},"
-                + "\"ships\":1,\"starts\":[140,69940,99940],\"launches\":[[200,300,[\"a\",0,300],[]],[70000,9500,[\"b\",0,\"a\",9000,9500],[]]]}";
+                + "\"ships\":1,\"starts\":[140,69940,99940],\"launches\":[[200,300,[\"a\",0,300],[]],[70000,9500,[\"b\",0,\"a\",9000,9500],[[\"into\",\"Mun\",9000,80,1.2]]]]}";
             Assert.Contains(was, Shown);
             Assert.True(Same(Shown, Shown.Replace("9500", "9502")));
             Assert.False(Same(Shown, Shown.Replace(was, now)));

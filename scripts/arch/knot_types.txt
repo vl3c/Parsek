@@ -77,6 +77,7 @@ DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
 DockEventGraphCache                     core
+DrawnTail                               with DrawnTail
 Driver                                  core
 EarlierLoopRun                          cut 1
 EffectiveState                          core
@@ -214,6 +215,7 @@ LoopRouteRun                            cut 4
 LoopRun                                 cut 1
 LoopSeamMarkerBuilder                   core
 LoopSeamMarkerRuntime                   cut 1
+LoopTails                               core
 LoopUnit                                cut 1
 LoopUnitSet                             core
 LostSwitchLinkRepair                    cut 3
@@ -348,6 +350,7 @@ ReFlySuppressionSearchTreeCache         core
 ReFlySwitchGate                         core
 ReaimClassifier                         cut 1
 ReaimLoiterCompressor                   cut 1
+ReaimPlaybackResolver                   core
 ReaimSplitSiblingDiag                   cut 1
 RecalculationEngine                     core
 ReconciliationBundle                    core
@@ -358,6 +361,7 @@ RecordedShipLosses                      core
 RecordedTailVelocityResolver            with OrbitReseed
 RecorderStateLog                        cut 3
 RecorderStateSnapshot                   cut 3
+Recording                               with DrawnTail
 RecordingChainQueries                   core
 RecordingCommitRowBuild                 core
 RecordingFileJanitor                    core

@@ -224,6 +224,9 @@ RP_SIDECAR_BY_PRESET = {
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
     "spawn-room": None,
+    # SPW-12's three probes that burn after their last stored orbit: three committed
+    # single-recording trees, no RP.
+    "spawn-late-tail": None,
     # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
     # single-recording trees, no RP.
     "spawn-stack": None,

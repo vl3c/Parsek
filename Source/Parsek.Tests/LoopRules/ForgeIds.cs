@@ -14,7 +14,7 @@ namespace Parsek.Tests.LoopRules
         internal static string Key(double notBeforeUT, IEnumerable<Stop> stops)
             => notBeforeUT.ToString("G9", CultureInfo.InvariantCulture) + "|" + string.Join("|", stops.Select(s => string.Join(",",
                 new[] { s.Kind.ToString(), s.Body, s.Name }.Concat(new[] { s.Lat, s.Lon, s.Altitude, s.IncDeg, s.Ecc, s.WaitSeconds, s.Laps }
-                    .Select(v => v.ToString("G9", CultureInfo.InvariantCulture))))));
+                    .Select(v => v.ToString("G9", CultureInfo.InvariantCulture))).Concat(s.ProbeStays ? new[] { "probe" } : new string[0]))));
 
         internal static string TreeId(double notBeforeUT, IEnumerable<Stop> stops) => Id(Key(notBeforeUT, stops), 0);
 

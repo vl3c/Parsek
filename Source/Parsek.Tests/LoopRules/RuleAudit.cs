@@ -497,15 +497,15 @@ namespace Parsek.Tests.LoopRules
             {
                 ghost = default(ProbeGhost);
                 bool any = false;
-                foreach ((int m, _, double to) in line)
+                foreach ((int m, _, _) in line)
                 {
                     scratch.Clear();
                     probe.Member(m, live, scratch, clockOnly ? (long?)null : cycle);
                     foreach (ProbeGhost g in scratch)
                         if (g.Cycle == cycle)
                         {
-                            // The ship it came with goes on in its own recording.
-                            if (f.AuditedShip != null && g.ReplayUT > to + 1e-3)
+                            // The ship it came with goes on by itself.
+                            if (f.AuditedShip != null && !OfTheShip(m) && g.ReplayUT > line.First(l => OfTheShip(l.Member)).From + 1e-3)
                                 continue;
                             if (any && !(place[g.Member] >= place[ghost.Member]))
                                 continue;
@@ -515,6 +515,8 @@ namespace Parsek.Tests.LoopRules
                 }
                 return any;
             }
+
+            private bool OfTheShip(int m) => f.Committed[m].VesselPersistentId == f.Committed[line[line.Count - 1].Member].VesselPersistentId;
 
             private Shown At(long cycle, double live)
             {
@@ -1016,7 +1018,9 @@ namespace Parsek.Tests.LoopRules
                         }
                 foreach ((Shown a, Shown b) in steps)
                 {
-                    if (b.Live - a.Live > StepSeconds * 2.0 + 1e-6
+                    // To the orbit a ship is left on where nobody recorded it, and from there to its next recording, it may
+                    // jump (owner ruling 2026-12-26).
+                    if (b.Live - a.Live > StepSeconds * 2.0 + 1e-6 || PastItsEnd(a) || PastItsEnd(b)
                         || events.Any(e => e.Kind == LoopEventKind.Edge && e.UT >= a.ReplayUT - 1.0 && e.UT <= b.ReplayUT + 1.0))
                         continue;
                     // A step the recording itself has there is part of the flight; it is read only for a step that counts.
@@ -1028,6 +1032,8 @@ namespace Parsek.Tests.LoopRules
                     launch.WorstJumpReplayUT = b.ReplayUT;
                 }
             }
+
+            private bool PastItsEnd(Shown s) => s.ReplayUT > f.EndOf(s.Member) + 1e-6;
 
             private static IEnumerable<double> Joints(Recording rec, double from, double to)
                 => (rec.TrackSections ?? new List<TrackSection>()).SelectMany(s => new[] { s.startUT, s.endUT })

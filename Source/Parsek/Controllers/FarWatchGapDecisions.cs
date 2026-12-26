@@ -549,6 +549,24 @@ namespace Parsek
                 : FarWatchPastEndHoldSpot.AtTheGhost;
         }
 
+        /// <summary>The line when a looped ship's past-end hold leaves the drone on the orbit the ship is drawn on.</summary>
+        internal static string FormatKeptOnDrawnOrbitLine(int index, string recordingId, double playbackUT,
+            string bodyName, bool coasts, bool followedToTheEnd)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "drone kept on the drawn orbit past the end of a looped piece: rec=#{0} id={1} playbackUT={2:F2} body={3} hold={4} followed={5}",
+                index, recordingId ?? "(null)", playbackUT, bodyName ?? "(none)", coasts ? "coast" : "body-fixed",
+                followedToTheEnd);
+        }
+
+        /// <summary>
+        /// The ghost a far watch goes over to was unloaded because it is far from the camera, which waits at the
+        /// piece that ended: it is never loaded by itself, so the hand-over loads it. A ghost that is only being
+        /// built is waited for.
+        /// </summary>
+        internal static bool LoadsHandOverTarget(bool farWatchRunning, bool hasState, bool hasVisuals, bool beyondRange)
+            => farWatchRunning && hasState && !hasVisuals && beyondRange;
+
         /// <summary>The line when a past-end hold put the drone above a ghost it never followed.</summary>
         internal static string FormatPastEndGhostPlacementLine(int index, string recordingId, string poseSource,
             string bodyName, double jumpM, double offsetM)

@@ -2225,12 +2225,16 @@ namespace Parsek
         /// this frame always selects <see cref="IconPositionCheck.PlacedPose"/>, suppression lift
         /// included (the pose is known on the lift frame too); otherwise the orbit reference is
         /// checked only for a shown icon with an orbit that is not on its suppression-lift frame.
+        /// <paramref name="nothingDrawn"/> (<see cref="IsNothingDrawn"/>) leaves no picture to check.
         /// </summary>
         internal static IconPositionCheck ResolveIconPositionCheck(
-            bool placedThisFrame, bool hasOrbit, bool iconSuppressed, bool suppressionLifted)
+            bool placedThisFrame, bool hasOrbit, bool iconSuppressed, bool suppressionLifted,
+            bool nothingDrawn = false)
         {
             if (placedThisFrame)
                 return IconPositionCheck.PlacedPose;
+            if (nothingDrawn)
+                return IconPositionCheck.None;
             if (!hasOrbit || iconSuppressed || suppressionLifted)
                 return IconPositionCheck.None;
             return IconPositionCheck.OrbitReference;
@@ -2541,6 +2545,23 @@ namespace Parsek
         /// most of a phase reads why its sample count is low.
         /// </summary>
         internal const string LensSkipPlacedIcon = "placed-icon";
+
+        /// <summary>
+        /// The <c>skip.</c> reason of a ghost nothing draws (<see cref="IsNothingDrawn"/>). A looped ship keeps
+        /// its map vessel while its piece is not flying, on the orbit it was last drawn on; a launch that is
+        /// aimed anew has another orbit for the piece, which the vessel is given when it is shown again.
+        /// </summary>
+        internal const string LensSkipNothingDrawn = "nothing-drawn";
+
+        /// <summary>
+        /// Pure: the placement record hides the ghost AND stock draws neither its line nor its icon, as read
+        /// off the renderer: a hidden ghost whose line is on, or cannot be read, is still checked.
+        /// </summary>
+        internal static bool IsNothingDrawn(bool placementHides, string lineActive, string drawIcons)
+        {
+            return placementHides && string.Equals(lineActive, "False", StringComparison.Ordinal)
+                && string.Equals(drawIcons, "NONE", StringComparison.Ordinal);
+        }
 
         /// <summary>Rate-limit key of a faithful-parity pass that sampled at least one ghost.</summary>
         internal const string FaithfulParitySummaryRateKeyMeasured = "faithful-parity-summary";
