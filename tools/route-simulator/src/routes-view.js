@@ -74,6 +74,8 @@ function why2(p) {
       : r.out != null && Math.abs(r.out) >= 1
         ? `the recorded way out, turned with the launch site. The path round the Sun goes on in another direction: a corner of ${turnedBy(r.out)} at the edge of ${the(l.c.k1)}'s space`
         : `aimed from where ${nm(X)} is`;
+  if (p.k == "up" && p.b - p.a > 2 * burnTime(X.b)) return `the climb takes about ${dur(burnTime(X.b))} of that, then it coasts`;
+  if (p.k == "down" && p.b - p.a > 2 * burnTime(Y.b)) return `it coasts, and the landing takes about the last ${dur(burnTime(Y.b))}`;
   if (p.k == "trip" && l.from) return "without a stop there";
   if (p.k == "wait" && X.own) return `until ${Y.g ? `the way to ${nm(Y)} is right` : low(inPlace(l))}`;
   if (p.k == "off") return "today the ship leaves early and is held far out until the launch window";
@@ -120,6 +122,8 @@ const round2 = (v) => {
   const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1);
   return Math.round(v / p) * p;
 };
+// less than one lap of an orbit is no circling
+const rounds = (p, lap) => (p.b - p.a < 0.98 * lap ? "Coasts round" : "Circles");
 function what(p) {
   if (p.game) return whatGame(p);
   const l = p.r.l,
@@ -138,7 +142,7 @@ function what(p) {
     load: X.own ? "Docked at the mother ship" : `${X.g ? "On the ground" : "Docked"} at ${nm(X)}${loop() ? "" : ", loading and unloading"}`,
     wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
     up: `Takes off from ${nm(X)}`,
-    circ: r.at ? `Circles ${the(X.b)}` : `Circles ${the(X.b)}, ${longLap(p) ? "one long lap" : `${r.n} lap${r.n > 1 ? "s" : ""}`} of ${dur(r.Tp)}`,
+    circ: r.at ? `${rounds(p, r.Tp)} ${the(X.b)}` : `Circles ${the(X.b)}, ${longLap(p) ? "one long lap" : `${r.n} lap${r.n > 1 ? "s" : ""}`} of ${dur(r.Tp)}`,
     off: `Waits far out from ${the((l.c && l.c.k1) || X.b)}`,
     trip:
       l.kind == "hop"
@@ -147,7 +151,7 @@ function what(p) {
           ? `Flies from ${the(X.b)} to ${the(Y.b)}`
           : `Flies ${Y.g ? "down" : X.g || Y.o.r > X.o.r * 1.0001 ? "up" : Y.o.r < X.o.r * 0.9999 ? "down" : "across"} to ${nm(Y)}`,
     circ2: r.at2
-      ? `Circles ${the(Y.b)}`
+      ? `${rounds(p, r.Tb)} ${the(Y.b)}`
       : r.hold
         ? `Hangs still at the edge of ${the(l.c.k2 || Y.b)}'s space`
         : `Circles ${the(Y.b)}, ${r.nb} lap${r.nb > 1 ? "s" : ""} of ${dur(r.Tb)}`,
@@ -468,7 +472,8 @@ function draw() {
     else for (let j = 0; j <= N; j++) at.push(ship(z, z.a + lap * even(z, j / N)));
     const now = z === p;
     s += `<path d="${D(at)}" class="${now ? "cir" : "plan"}" ${now ? "" : 'opacity=".75"'}/>`;
-    if (now && KN[z.k] == "f") {
+    // how far it is on that way, when it flies it once
+    if (now && !doing(r).kinds.some(([k, a, b]) => k == "o" && a < z.b - 1 && b > z.a + 1)) {
       const f = (T - z.a) / (z.b - z.a),
         d = [];
       if (z.game) d.push(...wayOf(z, T));
@@ -501,16 +506,12 @@ function draw() {
   E(id).innerHTML = s;
 }
 // ---- timelines
-const KN = { circ: "c", circ2: "c", off: "c", trip: "f", in: "f", out: "f", past: "f", up: "f", down: "f", load: "l", wait: "w" },
-  FI = {
-    c: 'fill="var(--ship)" opacity=".32"',
-    f: 'fill="var(--ship)"',
-    l: 'fill="var(--ink)"',
-    w: 'fill="var(--soft)" opacity=".55"',
-  };
-function bars(Q, y, h, X, end, old) {
-  let d = { c: "", f: "", l: "", w: "", x: "" },
+function bars(Q, y, h, X, end) {
+  let d = { w: "", o: "", c: "", x: "", e: "", s: "" },
     ln = [];
+  // a flight that is short beside the chart still has to be seen, and the time between two of them too
+  const seen = Q.filter((r) => r.L <= end),
+    least = seen.length > 1 ? Math.min(3, Math.max(0.6, (0.6 * (X(seen[seen.length - 1].L) - X(seen[0].L))) / (seen.length - 1))) : 3;
   for (const r of Q) {
     if (r.L > end) break;
     let j = ln.findIndex((e) => e <= r.L + 1);
@@ -523,25 +524,31 @@ function bars(Q, y, h, X, end, old) {
     if (r.L > end) break;
     const y0 = y + r.lane * hh,
       y1 = y0 + Math.max(2, hh - (ln.length > 1 ? 2 : 0));
-    const bad = old && r.o.some((z) => z.miss || z.miss0);
-    // a flight that is short beside the chart still has to be seen
-    if (old && X(r.end) - X(r.L) < 3) {
-      d[bad ? "x" : "f"] += `M${X(r.L).toFixed(1)} ${y0.toFixed(1)}h3V${y1.toFixed(1)}h-3Z`;
+    const bad = r.o.some((z) => z.miss || z.miss0),
+      wide = X(r.end) - X(r.L),
+      box = (k, a, b) => void (d[bad && "eco".includes(k) ? "x" : k] += `M${a.toFixed(1)} ${y0.toFixed(1)}H${b.toFixed(1)}V${y1.toFixed(1)}H${a.toFixed(1)}Z`);
+    if (wide < least) {
+      box("c", X(r.L), X(r.L) + least);
       continue;
     }
-    for (const p of r.ph) {
-      if (p.a > end) break;
-      const a = X(p.a),
-        b = Math.max(X(p.b), a + (p.k == "trip" ? (old ? 3 : 0.8) : 0));
-      if (b - a < 0.25) continue;
-      d[bad && KN[p.k] == "f" ? "x" : KN[p.k]] +=
-        `M${a.toFixed(1)} ${y0.toFixed(1)}H${b.toFixed(1)}V${y1.toFixed(1)}H${a.toFixed(1)}Z`;
+    const { kinds } = doing(r),
+      burns = [...doing(r).burns];
+    // a climb or a landing is seen like a burn, however short it is beside the flight; one that takes long enough keeps its own width
+    let up = true;
+    for (const [k, a, b] of kinds) {
+      const short = k == "e" && wide > ROOM && !bad && X(b) - X(a) < BURN;
+      if (short && a <= end) burns.push([up ? a : b, up ? 1 : -1]);
+      else if (a <= end && X(b) - X(a) >= 0.1) box(k, X(a), X(b));
+      up = "sw".includes(k);
     }
+    if (wide > ROOM && !bad)
+      for (const [u, way] of burns)
+        if (u <= end) {
+          const x = way > 0 ? Math.min(X(u), X(r.end) - BURN) : Math.max(X(u) - BURN, X(r.L));
+          box("e", x, x + BURN);
+        }
   }
-  return {
-    lanes: ln.length,
-    s: `<path d="${d.w}" ${FI.w}/><path d="${d.c}" ${FI.c}/><path d="${d.f}" ${FI.f}/><path d="${d.l}" ${FI.l}/><path d="${d.x}" fill="var(--soft)"/>`,
-  };
+  return { lanes: ln.length, s: Object.keys(FI).map((k) => `<path d="${d[k]}" ${FI[k]}/>`).join("") };
 }
 let ENDS = {},
   ROWS = []; // the rows of the chart: whose they are, their ships with their lanes, and the time at a place on them
@@ -580,7 +587,7 @@ function lines() {
       y += sm ? 26 : 26;
     }
     s += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="36" fill="var(--sea)" opacity=".45"/>`;
-    const b = bars(Q, y, 36, scale(end, t0), end, m == "old");
+    const b = bars(Q, y, 36, scale(end, t0), end);
     ROWS.push({ m, y, Q, h: 36 / Math.max(1, b.lanes), lane: Q.map((r) => r.lane), X: scale(end, t0), t: (x) => t0 + Math.max(0, Math.min(1, (x - x0) / (x1 - x0))) * (end - t0) });
     s +=
       b.s +
@@ -618,7 +625,7 @@ function one() {
     W = E("rone").clientWidth || 1160;
   ri = i;
   const X = (u) => (W * (u - r.L)) / (r.end - r.L);
-  let s = bars([r], 0, 40, X, r.end, mo == "old").s;
+  let s = bars([r], 0, 40, X, r.end).s;
   E("rone").setAttribute("viewBox", `0 0 ${W} 46`);
   E("rone").innerHTML = s + `<g id="rp1"><path d="M0 0V46" stroke="var(--ink)" stroke-width="2.5"/></g>`;
   E("ronet").textContent = `${copy1()}${i + 1}: ${dur(r.end - r.L)} from start to end${r.drawn === false ? `. Only ${copy1().toLowerCase()}1 is on the map` : ""}`;
@@ -678,6 +685,7 @@ function how() {
   E("rhow").innerHTML =
     `<thead><tr><th>Trip</th>${loop() ? "" : "<th>Today's game</th>"}<th>Ideal</th>${loop() ? "" : "<th>State</th>"}</tr></thead><tbody>` +
     methods(R)
+      .map((m) => (RU.game && RU.game.Q ? { ...m, ...asPlayed(m) } : m))
       .map(
         (m) =>
           `<tr><td><b>${cap(nm(m.l.X))} to ${nm(m.l.Y)}</b></td>${loop() ? "" : `<td>${names(m.old)}</td>`}<td>${names(m.plan)}</td>${loop() ? "" : `<td>${m.st}</td>`}</tr>`,
@@ -874,10 +882,8 @@ function nums() {
   }
   const N = RU[mo + "N"] || Q,
     av = (g) => N.reduce((a, r) => a + g(r), 0) / N.length,
-    sum = (r, ...k) => r.ph.reduce((a, p) => a + (k.includes(p.k) ? p.b - p.a : 0), 0),
-    // waits at the edge of a planet's space, drawn as no laps
-    far = (r) =>
-      r.ph.reduce((a, p) => a + (p.k == "off" || (p.k == "circ2" && p.r.hold) ? p.b - p.a : 0), 0),
+    // for how long it does the things of kinds.js, on average
+    does = (...k) => av((r) => k.reduce((a, i) => a + sums(r)[i], 0)),
     fuel = N.map((r) => r.o.reduce((a, z) => a + z.x, 0)),
     x = fuel.reduce((a, v) => a + v, 0) / N.length,
     top = Math.max(...fuel),
@@ -887,7 +893,6 @@ function nums() {
     g = gaps(N),
     lo = Math.min(...g),
     hi = Math.max(...g),
-    circling = av((r) => sum(r, "circ", "circ2", "off") - far(r)),
     one = copy1().toLowerCase().trim(),
     G = real();
   f.innerHTML =
@@ -896,11 +901,12 @@ function nums() {
     }</div>` +
     [
       [dur(av((r) => r.end - r.L)), `for one ${one}, from start to end`],
-      [dur(av((r) => sum(r, "trip", "in", "out", "past", "up", "down"))), "of that is flying"],
-      [dur(circling < 30 ? 0 : circling), "is circling"],
-      [dur(av((r) => sum(r, "wait", ...(G ? ["load"] : [])) + far(r))), "is waiting: docked, on the ground or far out"],
+      [dur(does("e")), "of that is climbing and landing (burns on the way are short and not counted)"],
+      [dur(does("c")), "is coasting"],
+      [dur(does("o")), "is circling: whole laps"],
+      [dur(does("s", "w")), "is at a stop, or waiting: docked, on the ground or far out"],
       ...(G
-        ? [[dur(G.flown), `took your flight, from start to end${G.home ? ", with the way back" : ""}`]]
+        ? [[dur(G.flown), loop() ? "took your flight, from start to end" : "took your flight, up to its last stop"]]
         : loop()
         ? []
         : burns >= 0.5
@@ -909,14 +915,14 @@ function nums() {
     ]
       .map(([b, s]) => `<div><b>${b}</b>${s}</div>`)
       .join("");
-  let W = null;
-  // in the game a ship also waits docked, on the ground, and by more laps of a stretched orbit
-  const laps = (p) => p.game.kind == "t" && O[p.game.b].par && p.game.was && p.game.all > 1.5 * p.game.was,
-    waits = (p) => (KN[p.k] != "f" && (G || p.k != "load")) || (G && laps(p));
-  for (const r of Q) for (const p of r.ph) if (waits(p) && (!W || p.b - p.a > W.b - W.a)) W = p;
+  let W = null,
+    most = 3600;
+  for (const r of Q)
+    for (const [k, a, b] of doing(r).kinds)
+      if ("ow".includes(k) && b - a > most) [W, most] = [r.ph.find((p) => p.b > a + 1), b - a];
   let s =
-    W && W.b - W.a > 3600
-      ? `Longest wait on any of these flights: ${dur(W.b - W.a)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`
+    W
+      ? `Longest wait on any of these flights: ${dur(most)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`
       : "No long waits inside the flight.";
   if (mo == "old") {
     const { names } = missed(Q);
@@ -1008,13 +1014,14 @@ function solve() {
       for (const k of ["L", "G", "E", "dock"]) o[k] = z[k] - W.T0;
       return o;
     };
-    return { RN: W.plan.map(go), RO: W.old.map(go), BASE: W.T0, END: W.ENDS.plan - W.T0, note: "" };
+    return { RN: W.plan.map(go), BASE: W.T0, END: W.ENDS.plan - W.T0, note: "" };
   };
   whole.why = () => (two ? whyBetween(two, W.planN) : "No flight found.");
   whole.time = (c) => {
     const R = route(at(c));
     return R ? cad(runsNew(R, many(R))) : null;
   };
+  whole.game = gamePair;
 }
 function show() {
   if (!R) {

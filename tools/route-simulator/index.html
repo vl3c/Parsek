@@ -528,6 +528,9 @@ th.l {
   cursor: pointer;
   padding: 0 3px;
 }
+#mx button.est {
+  font-style: italic;
+}
 #mx button:hover {
   outline: 2px solid var(--ink);
 }
@@ -933,6 +936,8 @@ select:focus-visible {
   gap: 12px 30px;
 }
 .tg figure {
+  stroke: none; /* the names on the map have the same class, with a dark edge that would eat into the bars */
+  stroke-width: 1px;
   margin: 0;
   min-height: 86px;
   cursor: pointer;
@@ -1098,14 +1103,17 @@ body > .band:first-child {
         <p class="note" id="rswn"></p>
         <h2 style="margin-top: 44px">Launch after launch</h2>
         <div class="key sq" style="margin: 0 auto 12px">
-          <span><i style="background: var(--ship)"></i>Flying</span
-          ><span><i style="background: var(--ship); opacity: 0.32"></i>Circling</span
+          <span><i style="background: var(--ship)"></i>Engine on: climb, burn or landing</span
+          ><span><i style="background: var(--ship); opacity: 0.6"></i>Coasting</span
+          ><span><i style="background: var(--ship); opacity: 0.28"></i>Circling: whole laps until something is in place</span
           ><span><i style="background: var(--ink)"></i>At a stop</span
-          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked or on the ground</span
-          ><span><i style="background: var(--soft)"></i>Flying, but misses a stop</span>
+          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked, on the ground or held far out</span
+          ><span><i style="background: var(--soft)"></i>A flight that misses a stop</span>
         </div>
         <svg id="rtl" role="img" aria-label="Timeline of the launches under both ways of timing"></svg>
-        <p class="note" style="margin-top: 8px">Click a bar to look at that ship, at that moment.</p>
+        <p class="note" style="margin-top: 8px">
+          A burn is drawn wider than it lasts, and only on bars with room for it. Click a bar to look at that ship, at that moment.
+        </p>
         <h2 style="margin-top: 44px">How each trip is timed</h2>
         <div class="scroll"><table id="rhow" class="how"></table></div>
       </section>
@@ -1145,7 +1153,13 @@ body > .band:first-child {
                 With Outer Planets Mod: Thatmo flies backwards round Neidon. Here it is drawn forwards, and its ground
                 turns the other way. The real orbits of Nissee and Plock are far from round.
               </li>
-              <li>Takeoff and landing take a quarter of a low orbit.</li>
+              <li>
+                Takeoff and landing take a quarter of a low orbit. The engine is on for the first or last few minutes of it.
+              </li>
+              <li>
+                The Ideal of a looped mission ends at its last dock or landing. A loop of today's game goes on to the end of its test flight, about 11
+                minutes more.
+              </li>
               <li>Docked stops last 10 seconds, unless the ship has to wait.</li>
               <li>
                 Real orbits are tilted, so even a perfectly timed flight bends a little where the space of a planet begins
@@ -1193,11 +1207,12 @@ body > .band:first-child {
           </fieldset>
         </div>
         <div class="key sq">
-          <span><i style="background: var(--ship)"></i>Flying</span
-          ><span><i style="background: var(--ship); opacity: 0.32"></i>Circling</span
+          <span><i style="background: var(--ship)"></i>Engine on: climb, burn or landing</span
+          ><span><i style="background: var(--ship); opacity: 0.6"></i>Coasting</span
+          ><span><i style="background: var(--ship); opacity: 0.28"></i>Circling: whole laps until something is in place</span
           ><span><i style="background: var(--ink)"></i>At a stop</span
-          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked or on the ground</span
-          ><span><i style="background: var(--soft)"></i>Flying, but misses a stop</span
+          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked, on the ground or held far out</span
+          ><span><i style="background: var(--soft)"></i>A flight that misses a stop</span
           ><span><i style="background: var(--b); width: 8px; height: 8px; border-radius: 50%"></i>Today's game: a jump or another fault on some launch</span>
         </div>
         <p class="note" style="margin-top: 14px">
@@ -1216,7 +1231,7 @@ body > .band:first-child {
           <span
             ><b>This tab is for one trip between two stations, also on stretched and tilted orbits.</b> The rules for whole
             routes, with landings, stops and slingshots, are in the first tab. Between two bodies this tab flies by the same
-            rules.</span
+            rules. How today's game flies is in the tab "All trips".</span
           >
         </p>
         <p>
@@ -1272,10 +1287,13 @@ body > .band:first-child {
         <div class="tw">
           <svg id="tl" viewBox="0 0 1160 190" role="img" aria-label="Timeline of the launches under each rule"></svg>
         </div>
-        <p class="note">
-          Pale: the ship circles. Full colour: the trip. Grey: a ship of today's game that misses a station. All rows have
-          the same length of time. Click the timeline to jump to a moment.
-        </p>
+        <div class="key sq">
+          <span><i style="background: var(--ship)"></i>Engine on: climb, burn or landing</span
+          ><span><i style="background: var(--ship); opacity: 0.6"></i>Coasting</span
+          ><span><i style="background: var(--ship); opacity: 0.28"></i>Circling until something is in place</span
+          ><span><i style="background: var(--soft)"></i>A flight that misses a station</span>
+        </div>
+        <p class="note">All rows have the same length of time. Click the timeline to jump to a moment.</p>
       </section>
       <section class="band sea" id="manysec">
         <h2 id="manyh"></h2>
@@ -1292,7 +1310,8 @@ body > .band:first-child {
         <p>
           <span
             >Low orbits at both ends; within one body, from a low to a middle orbit. h = hours, d = days of 6 hours, y =
-            years of 426 days. "None" means that no launch fits. Click a number to see that flight above.</span
+            years of 426 days. "None" means that no launch fits. The numbers of today's game come from its own test flights;
+            those in italics are only an estimate. Click a number to see that flight above.</span
           >
         </p>
         <div class="ctl">
@@ -1314,16 +1333,14 @@ body > .band:first-child {
           </p>
           <p>
             <span
-              ><b>Between a planet and its moon.</b> Today the flight meets the moon at one place in space, so there
-              is one departure per lap of the moon: 6.4 days for the Mun, 50 days for Minmus. Ideal turns the flight to
-              where the moon is, so ships leave much more often.</span
+              ><b>Between a planet and its moon.</b> The flight is turned to where the moon is now, so a ship can leave
+              every few hours. How long one flight takes decides the rest: near one planet one ship flies at a time.</span
             >
           </p>
           <p>
             <span
-              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies. The game
-              does this for planets today. Between two moons it still waits until both are back at their recorded places. There is one departure each time the two bodies are in the right position to each
-              other.</span
+              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies.
+              There is one departure each time the two bodies are in the right position to each other.</span
             >
           </p>
           <p>
@@ -1524,6 +1541,12 @@ const up = (n) => {
   return l;
 };
 useSystem(STOCK);
+// How long the engine burns from the ground of b to its low orbit, or for a landing from it, in seconds: at 12 m/s each second, the most that the
+// test flights of the game climb and land with.
+const burnTime = (b) => {
+  const r = O[b].R + O[b].lo * 1e3;
+  return Math.max(60, (TAU * r) / per(O[b].mu, r) / 12);
+};
 
 // ---- one trip between two places, and the next launch that fits. The bodies: bodies.js
 const TOL = 1 / 120,
@@ -2234,14 +2257,14 @@ let A = { b: "Kerbin", g: false, h: 100, hi: 100 }, // low: from the ground, by 
   playing = false,
   last = 0,
   RN, // the ideal launches
-  RO, // today's launches, where they differ (between two bodies)
   RE, // the launches when everything has to fit by itself (round one body)
   BASE = 0, // the moment that this part of the page calls 0, on the clock of the bodies
   END,
   NOTE;
 const RS = () => (mode == "ex" ? RE : RN);
 // A trip between two bodies is a route of two stops, timed by the rules for whole routes. routes-view.js sets this:
-// whole(c) gives {RN, RO, BASE, END, why}, whole.time(c) the seconds between two deliveries.
+// whole(c) gives {RN, BASE, END, note}, whole.time(c) the seconds between two deliveries, whole.game(b1, b2) what the real game does with its
+// test flight of that trip (trips-view.js): this tab works out the Ideal alone.
 let whole = null;
 const asleep = () => !whole || $("vS").hidden;
 // ---- drawing helpers
@@ -2478,7 +2501,7 @@ function calc() {
   const c = cur;
   if (c.kind == "cross") mode = "new";
   segs();
-  ({ RN, RO, RE, BASE, END, note: NOTE } = plan(c, ph0()));
+  ({ RN, RE, BASE, END, note: NOTE } = plan(c, ph0()));
   $("ttl").textContent = ttl(c);
   const d = +$("ph").value;
   $("pho").textContent =
@@ -2507,7 +2530,7 @@ function why() {
     }
     const m = RN.length > 1 ? (RN[RN.length - 1].dock - RN[0].dock) / (RN.length - 1) : 0,
       w = !c.tiltD && c.A0[0] == c.A0[1] && c.B0[0] == c.B0[1] ? whole.time(c) : 0;
-    if (m) s += ` Today's game makes one delivery every <b>${dur(m)}</b> on average.`;
+    if (m) s += ` That makes one delivery every <b>${dur(m)}</b> on average.`;
     if (w && w < 0.98 * m) s += ` The Ideal can also wait docked and turn the path (proposed): one every ${dur(w)}. "Whole routes" shows that, this tab does not.`;
   } else
     s =
@@ -2517,7 +2540,13 @@ function why() {
       (c.m1 || c.m2
         ? ` The ship also has to ${[c.m1 && "leave when " + inPlaces(c.C1), c.m2 && "arrive when " + inPlaces(c.C2)].filter(Boolean).join(" and ")}. For that it may leave a little early or late. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
         : "");
-  $("why").innerHTML = s;
+  $("why").innerHTML = s + sayGame(c);
+}
+// what the game does with the trip between low orbits of the same two bodies; the heights are those of its test flight
+function sayGame(c) {
+  const g = c.kind == "pad" || c.tiltD ? null : whole.game(c.b1, c.b2);
+  if (!g) return "";
+  return ` In today's game a test flight from ${km(g.h1)} to ${km(g.h2)} was repeated every <b>${dur(g.c)}</b> on average: <a href="${g.at}">see it in "All trips"</a>.`;
 }
 const inPlaces = (C) => `${list(C.map((q) => the(q.m)))} ${C.length > 1 ? "are in their places" : "is in its place"}`;
 function segAt() {
@@ -2713,13 +2742,27 @@ function frCross(c, { i, r, s }) {
 let X0 = 150,
   X1 = 1150;
 const TX = (s) => X0 + (X1 - X0) * Math.min(1, s / END);
+// the colours of what a ship does (kinds.js), the same for the Ideal and for today's game. x: a flight that misses a stop
+const FI = {
+    w: 'fill="var(--soft)" opacity=".55"',
+    o: 'fill="var(--ship)" opacity=".28"',
+    c: 'fill="var(--ship)" opacity=".6"',
+    x: 'fill="var(--soft)"',
+    e: 'fill="var(--ship)"',
+    s: 'fill="var(--ink)"',
+  },
+  BURN = 2, // a burn lasts a minute or two: it is a line this wide, on a bar with room for it
+  ROOM = 24;
 const MANY = 6000; // flights worked out one by one; after that they go on in the same way
-function strip(R, y, h, x0, x1, end) {
+// climb: seconds from the ground to the low orbit, 0 for a trip that starts at a station
+const climbOf = (c) => (c.kind == "pad" ? burnTime(c.body) : 0);
+function strip(R, y, h, x0, x1, end, climb) {
   const X = (q) => x0 + (x1 - x0) * Math.min(1, q / end);
   let s = `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" fill="var(--sea)" opacity=".45"/>`,
     n = 0,
     pale = "",
     full = "",
+    burn = "",
     last = "",
     off = "";
   const seen = (R || []).filter((r) => r.L < end),
@@ -2740,6 +2783,11 @@ function strip(R, y, h, x0, x1, end) {
     if (b - e > 0.3) pale += box(e, b);
     const f = box(g, e);
     if (f != last) full += last = f; // thousands of flights fall on the same pixels
+    if (b - a > ROOM) {
+      // the climb from the ground, then a burn at each end of the trip
+      if (climb) burn += box(X(r.L), Math.max(X(r.L) + BURN, X(r.L + climb)));
+      burn += (climb && g - a < 0.3 ? "" : box(g, g + BURN)) + box(e - BURN, e);
+    }
   }
   if (R && R.length >= MANY && R[MANY - 1].dock < end) {
     const d = R[MANY - 1].dock;
@@ -2749,7 +2797,7 @@ function strip(R, y, h, x0, x1, end) {
   return {
     s:
       s +
-      `<path d="${pale}" fill="var(--ship)" opacity=".3"/><path d="${full}" fill="var(--ship)"/><path d="${off}" fill="var(--soft)" opacity=".75"/>`,
+      `<path d="${pale}" ${FI.o}/><path d="${full}" ${FI.c}/><path d="${off}" ${FI.x}/><path d="${burn}" ${FI.e}/>`,
     n,
   };
 }
@@ -2788,14 +2836,11 @@ function axis(x0, x1, y, end, max, fs) {
 }
 // the ways to time the ship, by the names of the first part of the page
 const alone = (c) => (c.park ? "Straight up" : c.kind == "pad" ? "Without turning" : "Without circling"),
-  // from the ground both ways are the same. Between two stations of one body this tab only circles, as today's game does: the ideal rules also turn the path
-  own1 = (c) => (c.park ? "By the low orbit" : c.kind == "pad" ? "Ideal and today" : "Today's game"),
+  // between two stations of one body this tab only circles: the ideal rules also turn the path
+  own1 = (c) => (c.park ? "By the low orbit" : c.kind == "pad" ? "Ideal" : "With circling"),
   rows = (c) =>
     c.kind == "cross"
-      ? [
-          ["Ideal", "RN"],
-          ["Today's game", "RO"],
-        ]
+      ? [["Ideal", "RN"]]
       : [
           [own1(c), "RN"],
           [alone(c), "RE"],
@@ -2809,11 +2854,11 @@ function tline() {
   $("tl").setAttribute("viewBox", `0 0 ${W} ${H}`);
   X0 = sm ? 122 : 160;
   X1 = W - (sm ? 44 : 96);
-  const o = { RN, RO, RE };
+  const o = { RN, RE };
   let s = `<text x="${W}" y="14" text-anchor="end" style="font-size:13px;fill:var(--soft)">Deliveries</text>`;
   q.forEach(([l, k], i) => {
     const y = 24 + i * 48,
-      v = strip(o[k], y, 38, X0, X1, END);
+      v = strip(o[k], y, 38, X0, X1, END, climbOf(c));
     s += `<text x="0" y="${y + 25}" style="font-size:${sm ? 14 : 17}px;font-weight:800">${l}</text>${v.s}<text x="${W}" y="${y + 25}" text-anchor="end" style="font-size:17px;font-weight:800">${v.n}</text>`;
     if (NOTE && k == "RE" && !v.n)
       s += `<text x="${X0 + 10}" y="${y + 24}" style="font-size:${sm ? 13 : 15}px">${NOTE}</text>`;
@@ -2863,7 +2908,7 @@ function lists() {
     let s = "";
     q.forEach(([l, k], j) => {
       const y = 4 + j * 27,
-        v = strip(o[k], y, 21, x0, x1, o.END);
+        v = strip(o[k], y, 21, x0, x1, o.END, climbOf(c));
       s += `<text x="0" y="${y + 16}" style="font-size:14px;font-weight:700">${l}</text>${v.s}<text x="${W}" y="${y + 16}" text-anchor="end" style="font-size:15px;font-weight:800">${v.n}</text>`;
       if (k == "RE" && o.note && !v.n)
         s += `<text x="${x0 + 8}" y="${y + 15}" style="font-size:13px">${o.note}</text>`;
@@ -2905,7 +2950,8 @@ function runs() {
       .join("") +
     "</tbody>";
 }
-// ---- every pair, worked out by the rules for whole routes: src/pairs.json, written by check/pairs.js
+// ---- every pair. Ideal: worked out by the rules for whole routes (src/pairs.json, written by check/pairs.js). Today's game: its own launches
+// (trips.json); only where that has no such trip, the estimate of pairs.json, marked as one
 let mk = "ideal"; // or "today"
 function matrix() {
   const cell = (v) => {
@@ -2917,8 +2963,10 @@ function matrix() {
     NAMES.map(
       (a, i) =>
         `<tr><th class="l" scope="row">${a}</th>${NAMES.map((b, j) => {
-          const v = PAIRS[SYS][mk][i][j];
-          return `<td style="background:${cell(v)}"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}">${sh(v)}</button></td>`;
+          const g = mk == "today" && whole ? whole.game(a, b) : null,
+            est = mk == "today" && !g,
+            v = g ? g.c : PAIRS[SYS][mk][i][j];
+          return `<td style="background:${cell(v)}"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}${est ? ", an estimate" : ""}"${est ? ' class="est"' : ""}>${sh(v)}</button></td>`;
         }).join("")}</tr>`,
     ).join("") +
     "</tbody>";
@@ -3139,7 +3187,7 @@ function segs() {
   seg(
     "mode",
     [
-      ["new", cur.park ? "By the low orbit" : cur.kind == "pad" ? "Ideal and today's game" : own1(cur)],
+      ["new", own1(cur)],
       ["ex", alone(cur)],
     ],
     mode,
@@ -5047,8 +5095,8 @@ function lost(l, F, sh) {
 // not worked out. st: how much of the ideal rule is built.
 const GAME = {
   "ground-to-station": {
-    old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps. The last coast is bent a little, so that the ship reaches the station where it is.",
-    st: "Built, for looped missions too, also the wait in a low orbit for a station that seldom passes the launch site. Leaving out the waiting laps is not built.",
+    old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded, with every lap that it waited in a low orbit. The last coast is bent a little, so that the ship reaches the station where it is.",
+    st: "Built, for looped missions too, also the wait in a low orbit for a station that seldom passes the launch site. Leaving out laps that the flight waited in a low orbit is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel. The last coast is bent a little, so that the ship reaches the next one where it is.",
@@ -5231,7 +5279,7 @@ function game(R, l, i, id) {
       : oldDown(R)
       ? "Built, for looped missions too."
       : id == "ground-to-station" && !oldTurned(R)
-        ? "Built only for a route that stays round this body, with no stop on the ground on the way except between two stations. Leaving out the waiting laps is not built."
+        ? "Built only for a route that stays round this body, with no stop on the ground on the way except between two stations. Leaving out laps that the flight waited in a low orbit is not built."
         : st,
   };
 }
@@ -5244,7 +5292,7 @@ const notToday = (R) =>
 // docs/dev/route-and-loop-rules.md. Change both together. What is not decided there says "proposed". Today's rule: today.js.
 const HOW = {
   "ground-to-station":
-    "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
+    "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded. Laps that your flight waited in a low orbit are left out.",
   "station-to-station":
     "Circles beside the real station until the next one is in place, with up to 2% extra fuel. Or waits docked and turns the flown path to where the two stations are then, when that docks first (proposed).",
   "next-station":
@@ -5866,8 +5914,7 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
     T0: g.from,
     stops,
     ships: g.ships,
-    flown: g.flown[g.flown.length - 1],
-    home: replay == "route" && fliesHome(g),
+    flown: replay == "route" ? upToTheLastStop(g) : g.flown[g.flown.length - 1],
     note: [
       wrongSay(wrongs(g), g.launches.length),
       (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2],
@@ -5879,10 +5926,11 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
 }
 // The time between two of today's launches, which is how often it delivers: several ships under way at once can arrive in another order than they left.
 const mean = (L) => (L.length > 1 ? (L[L.length - 1] - L[0]) / (L.length - 1) : null);
-// does the recorded flight go on after its last dock? A ship of a route ends there
-function fliesHome(g) {
-  const kinds = g.flown.filter((_, i) => i % 2 == 0 && i + 2 < g.flown.length).map((k) => g.parts[k][0]);
-  return kinds.slice(kinds.lastIndexOf("l")).some((k) => "tod".includes(k));
+// How long the recorded flight took until it docked for the last time, where a ship of a route ends too.
+function upToTheLastStop(g) {
+  let end = g.flown[g.flown.length - 1];
+  for (let i = 0; i + 2 < g.flown.length; i += 2) if (g.parts[g.flown[i]][0] == "l") end = g.flown[i + 1];
+  return end;
 }
 // how long every part of the recorded flight took: { part: [seconds, ...] }
 function lengths(parts) {
@@ -6041,7 +6089,9 @@ const stopName = (s) => (s && s.at.name ? nm(s.at) : "its next stop");
 function whatGame(p) {
   const z = p.game,
     b = the(z.b),
-    docks = z.after && z.after.game.kind == "l" && z.next,
+    docks = docksAt(p),
+    // it stands in the station's orbit already
+    beside = docks && z.kind == "c" && Math.abs(z.lap / docks.T - 1) < 0.01,
     laps = z.lap ? (p.b - p.a) / z.lap : 0;
   const from = z.before && z.before.game.b,
     to = z.after && z.after.game.b;
@@ -6057,7 +6107,9 @@ function whatGame(p) {
       return to && to != z.b && O[to].par == z.b
         ? `Flies ${from && from != z.b && O[from].par == z.b ? `from ${the(from)} ` : ""}to ${the(to)}`
         : docks ? `Flies to ${stopName(z.next)}` : `Flies to its next orbit round ${b}`;
-    case "c": return `Circles ${b}${laps > 0.95 ? `, ${nf(laps, 1)} laps of ${dur(z.lap)}` : ""}${docks ? ` and closes in on ${stopName(z.next)}` : ""}`;
+    case "c":
+      if (laps > 0.98) return `Circles ${b}, ${nf(laps, 1)} laps of ${dur(z.lap)}${docks ? `, and closes in on ${stopName(z.next)}` : ""}`;
+      return docks ? `${beside ? "Closes in on" : "Coasts to"} ${stopName(z.next)}` : `Coasts round ${b}`;
     case "w ground": return "Waits on the ground";
     case "w edge": return `Hangs still at the edge of ${b}'s space`;
     case "w leaving": return `Hangs still at the edge of ${b}'s space before it leaves`;
@@ -6073,7 +6125,7 @@ function whyGame(p) {
     const d = z.all - z.was;
     if (Math.abs(d) > Math.max(30, 0.02 * z.was)) say.push(`${dur(Math.abs(d))} ${d > 0 ? "longer" : "shorter"} than in your flight`);
   }
-  if (z.kind != "c" && z.burn >= 20) say.push(`begins with a burn, ${ms(z.burn)} in your flight`);
+  if (z.burn >= 20 || (z.kind == "c" && z.burn >= 1)) say.push(`begins with a burn, ${ms(z.burn)} in your flight`);
   if (z.jump) say.push(`the ship jumps ${km(Math.round(z.jump / 1e3))} before it`);
   if (z.corner) {
     const [b, deg, off] = z.corner,
@@ -6097,6 +6149,140 @@ function whyGameFlies(G, Q) {
   if (ships > 1) return `One flight takes ${dur(tot)}, so up to ${ships} ${loop() ? "copies" : "ships"} are under way at once. One leaves every ${dur(c)} on average.`;
   const idle = c - lasts;
   return `One flight takes ${dur(tot)}. The next ${loop() ? "copy" : "ship"} leaves ${idle > 0.05 * c ? `${dur(idle)} on average after it is over, when the next launch fits.` : "as soon as it is over."}`;
+}
+// ---- "How each trip is timed", where the launches are the game's own. The words of today.js tell what its estimate does, and that is behind the game
+// in places: there it waits for a moon to come back, or does not time a trip at all. m: a trip of methods() (methods.js). Gives { old, st } anew.
+const SEEN = "Timed by the game itself: its waits are in the list of parts above.",
+  AHEAD = [
+    ["Waits until both moons are back at their recorded places.", (m) => GAME[m.id].turned],
+    ["Waits until the moon is back at its recorded place.", () => "Leaves so that the moon is in place on arrival. The whole flight is turned to where the moon is now, with one burn on the way when the moon is tilted."],
+    ["As recorded, not timed.", () => SEEN],
+    ["Not worked out.", () => SEEN],
+    ["Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves", () => "A new path for every launch window. Leaves"],
+    [" This picture still shows the older game: flown as recorded, with the planets where they happen to be.", () => ""],
+  ],
+  asPlayed = (m) => ({
+    old: AHEAD.reduce((s, [a, b]) => (s.includes(a) ? s.replace(a, b(m)).replace(" The station it leaves is not timed.", "") : s), m.old),
+    st: m.st.replace(", more often than shown here", ""),
+  });
+
+// ---- what a ship is doing at every moment of a flight, by one rule for the Ideal and for Today's game, so that a colour, a number or a word
+// means the same for both. No page parts here: check/kinds.js reads this file too.
+//   e  the engine is on: a climb or a landing. A burn on the way is a moment here, not a stretch
+//   c  coasts with the engine off: to its next stop, or for less than one lap of an orbit
+//   o  circles: whole laps of one orbit, until something is in place
+//   s  at a stop
+//   w  waits: docked, on the ground, or held still far out
+const STOPS = 600; // a stop of the game's test flights lasts ten minutes: what is longer is a wait
+const KINDS = new WeakMap();
+// { kinds: [[kind, from, to], ...] in order, burns: [[when, 1 at the start of what follows or -1 at the end of what was before], ...] }
+function doing(r) {
+  let d = KINDS.get(r.ph);
+  if (!d) KINDS.set(r.ph, (d = r.ph.length && r.ph[0].game ? doingGame(r) : doingRules(r)));
+  return d;
+}
+function kindsOf(kinds) {
+  const add = (k, a, b) => {
+      const z = kinds[kinds.length - 1];
+      if (b - a < 1e-3) return;
+      if (z && z[0] == k && Math.abs(z[2] - a) < 1e-3) z[2] = b;
+      else kinds.push([k, a, b]);
+    },
+    // a climb is flown first and the rest is coasted, a landing the other way round
+    part = (b, x, y, up) => {
+      const e = burnTime(b),
+        n = y - x < 2 * e ? y - x : e;
+      if (up) add("e", x, x + n);
+      add("c", up ? x + n : x, up ? y : y - n);
+      if (!up) add("e", y - n, y);
+    },
+    laps = (lap, x, y) => {
+      const n = lap > 0 ? Math.floor((y - x) / lap + 0.02) : 0,
+        e = Math.min(y, x + n * lap);
+      if (n) add("o", x, e);
+      add("c", n ? e : x, y);
+    };
+  return { add, part, laps };
+}
+function doingRules(r) {
+  const kinds = [],
+    burns = [],
+    { add, part, laps } = kindsOf(kinds);
+  for (const { k, a, b, r: z } of r.ph) {
+    const l = z.l;
+    if (k == "load") add("s", a, b);
+    else if (k == "wait" || k == "off" || (k == "circ2" && z.hold)) add("w", a, b);
+    else if (k == "up") part(l.X.b, a, b, true);
+    else if (k == "down") part(l.Y.b, a, b, false);
+    else if (k == "circ") laps(z.Tp, a, b);
+    else if (k == "circ2") laps(z.Tb, a, b);
+    else if (l.kind == "hop") {
+      const e = Math.min((b - a) / 3, burnTime(l.X.b));
+      add("e", a, a + e);
+      add("c", a + e, b - e);
+      add("e", b - e, b);
+    } else add("c", a, b);
+  }
+  for (const z of r.o) {
+    const l = z.l;
+    if (l.kind == "hop") continue;
+    const down = z.dock - l.Y.dn,
+      later = z.nb && !z.hold && down > z.E + 1; // it circles before it docks or lands
+    // it leaves its station for the orbit on which it waits
+    if (!l.X.g && z.n && z.G - z.L > 1) burns.push([z.L, 1]);
+    // after a pass it flies on without one, or with the one of the pass
+    if (!z.after && !l.from) burns.push([z.G, 1]);
+    if (z.near) {
+      if (Math.abs(z.near.burn) >= 1) burns.push([z.E, 1]);
+    } else if (!l.in && (!l.Y.g || later)) burns.push([z.E, -1]);
+    if (later) burns.push([down, -1]);
+  }
+  return { kinds, burns: burns.sort((a, b) => a[0] - b[0]) };
+}
+function doingGame(r) {
+  const kinds = [],
+    burns = [],
+    { add, part, laps } = kindsOf(kinds);
+  let left = STOPS;
+  r.ph.forEach((p, i) => {
+    const { a, b, game: z } = p,
+      to = docksAt(p);
+    if (z.kind == "l" || z.kind == "g") {
+      const s = Math.min(b - a, left);
+      left -= s;
+      add("s", a, a + s);
+      add("w", a + s, b);
+      return;
+    }
+    if (z.kind == "w ground" || z.kind == "w edge" || z.kind == "w leaving") return add("w", a, b);
+    left = STOPS;
+    if (z.burn > 0) burns.push([a, 1]);
+    // it comes on another orbit than the station's, so it burns to stay beside it
+    if (to && !(z.kind == "c" && Math.abs(z.lap / to.T - 1) < 0.01)) burns.push([b, -1]);
+    if (z.kind == "u") part(z.b, a, b, true);
+    else if (z.kind == "d") part(z.b, a, b, false);
+    else if (z.kind == "c") laps(z.lap, a, b);
+    else if (z.kind == "w orbit") add(O[z.b].par ? "o" : "c", a, b);
+    else {
+      const m = Math.min(b - a, z.on ? 0 : moreLaps(p));
+      add("o", a, a + m);
+      add("c", a + m, b);
+    }
+  });
+  return { kinds, burns };
+}
+// The game adds laps to a stretched orbit without a word: then that part takes far longer than in the recorded flight. How much longer, else 0.
+const moreLaps = ({ game: z }) => (z.kind == "t" && O[z.b].par && z.was && z.all > 1.5 * z.was ? z.all - z.was : 0);
+// the station in orbit at which this part of a flight of the game ends, else nothing. A ship of a route is gone when it docks.
+const docksAt = ({ game: z }) => {
+  const s = z.next;
+  return s && !s.g && s.b == z.b && (z.after ? z.after.game.kind == "l" : "ct".includes(z.kind)) ? s : null;
+};
+// how long a flight does each of them, in seconds
+function sums(r) {
+  const m = { e: 0, c: 0, o: 0, s: 0, w: 0 };
+  for (const [k, a, b] of doing(r).kinds) m[k] += b - a;
+  return m;
 }
 
 const TRIPS = {
@@ -8067,6 +8253,13 @@ function tripGame(t, replay, P = t.S().map((s, i) => ({ ...s, o: { no: i + 1 } }
   G.c = G.N.c = G.Q.c = mean(S);
   return G;
 }
+// what the game does with the route from a low station of one body to that of another: { c, h1, h2, at }, at its address in this tab. null: not in the file
+function gamePair(b1, b2) {
+  const [a, z] = [b1, b2].map((b) => (O[b].par && inFile(b) ? TRIPS[b + " station"] : null)),
+    g = a && z && TRIPS[`${b1} station > ${b2} station | route`],
+    c = g && g.starts ? mean(g.starts) : 0;
+  return c ? { c, h1: a[0], h2: z[b1 == b2 ? 1 : 0], at: `#trips&from=${b1}%20station&to=${b2}%20station${SYS == STOCK ? "" : "&" + SYS}` } : null;
+}
 // both ways of timing one trip: { plan, old }, each { Q, c } with c the time between two deliveries, or { no } with the reason; est: an estimate
 function tripOf(t) {
   if (t.is && t.is.rep == REP) return t.is;
@@ -8128,10 +8321,10 @@ function tripSvg(t, W) {
       const n = Math.min(400, Math.ceil((1.1 * span) / w.c) + 2);
       if (!i && n > Q.length) Q = is.far(n);
     }
-    s += bars(Q, y, 16, X, end, true).s;
+    s += bars(Q, y, 16, X, end).s;
     // so many launches that they run into each other
     const l = Q[Q.length - 1];
-    if (!i && l.L < end - 2 * (w.c || span)) s += `<rect x="${X(l.end).toFixed(1)}" y="${y}" width="${Math.max(0, x1 - X(l.end)).toFixed(1)}" height="16" fill="var(--ship)" opacity=".7"/>`;
+    if (!i && l.L < end - 2 * (w.c || span)) s += `<rect x="${X(l.end).toFixed(1)}" y="${y}" width="${Math.max(0, x1 - X(l.end)).toFixed(1)}" height="16" ${FI.c}/>`;
     const unlike = i && tripOff(is) > UNLIKE;
     s += `<text x="${W}" y="${y + 12.5}" text-anchor="end" class="tc${unlike ? " rare" : ""}">${w.c ? tripEvery(w.c) : "only once"}</text>`;
   });
@@ -8385,6 +8578,8 @@ function why2(p) {
       : r.out != null && Math.abs(r.out) >= 1
         ? `the recorded way out, turned with the launch site. The path round the Sun goes on in another direction: a corner of ${turnedBy(r.out)} at the edge of ${the(l.c.k1)}'s space`
         : `aimed from where ${nm(X)} is`;
+  if (p.k == "up" && p.b - p.a > 2 * burnTime(X.b)) return `the climb takes about ${dur(burnTime(X.b))} of that, then it coasts`;
+  if (p.k == "down" && p.b - p.a > 2 * burnTime(Y.b)) return `it coasts, and the landing takes about the last ${dur(burnTime(Y.b))}`;
   if (p.k == "trip" && l.from) return "without a stop there";
   if (p.k == "wait" && X.own) return `until ${Y.g ? `the way to ${nm(Y)} is right` : low(inPlace(l))}`;
   if (p.k == "off") return "today the ship leaves early and is held far out until the launch window";
@@ -8431,6 +8626,8 @@ const round2 = (v) => {
   const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1);
   return Math.round(v / p) * p;
 };
+// less than one lap of an orbit is no circling
+const rounds = (p, lap) => (p.b - p.a < 0.98 * lap ? "Coasts round" : "Circles");
 function what(p) {
   if (p.game) return whatGame(p);
   const l = p.r.l,
@@ -8449,7 +8646,7 @@ function what(p) {
     load: X.own ? "Docked at the mother ship" : `${X.g ? "On the ground" : "Docked"} at ${nm(X)}${loop() ? "" : ", loading and unloading"}`,
     wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
     up: `Takes off from ${nm(X)}`,
-    circ: r.at ? `Circles ${the(X.b)}` : `Circles ${the(X.b)}, ${longLap(p) ? "one long lap" : `${r.n} lap${r.n > 1 ? "s" : ""}`} of ${dur(r.Tp)}`,
+    circ: r.at ? `${rounds(p, r.Tp)} ${the(X.b)}` : `Circles ${the(X.b)}, ${longLap(p) ? "one long lap" : `${r.n} lap${r.n > 1 ? "s" : ""}`} of ${dur(r.Tp)}`,
     off: `Waits far out from ${the((l.c && l.c.k1) || X.b)}`,
     trip:
       l.kind == "hop"
@@ -8458,7 +8655,7 @@ function what(p) {
           ? `Flies from ${the(X.b)} to ${the(Y.b)}`
           : `Flies ${Y.g ? "down" : X.g || Y.o.r > X.o.r * 1.0001 ? "up" : Y.o.r < X.o.r * 0.9999 ? "down" : "across"} to ${nm(Y)}`,
     circ2: r.at2
-      ? `Circles ${the(Y.b)}`
+      ? `${rounds(p, r.Tb)} ${the(Y.b)}`
       : r.hold
         ? `Hangs still at the edge of ${the(l.c.k2 || Y.b)}'s space`
         : `Circles ${the(Y.b)}, ${r.nb} lap${r.nb > 1 ? "s" : ""} of ${dur(r.Tb)}`,
@@ -8779,7 +8976,8 @@ function draw() {
     else for (let j = 0; j <= N; j++) at.push(ship(z, z.a + lap * even(z, j / N)));
     const now = z === p;
     s += `<path d="${D(at)}" class="${now ? "cir" : "plan"}" ${now ? "" : 'opacity=".75"'}/>`;
-    if (now && KN[z.k] == "f") {
+    // how far it is on that way, when it flies it once
+    if (now && !doing(r).kinds.some(([k, a, b]) => k == "o" && a < z.b - 1 && b > z.a + 1)) {
       const f = (T - z.a) / (z.b - z.a),
         d = [];
       if (z.game) d.push(...wayOf(z, T));
@@ -8812,16 +9010,12 @@ function draw() {
   E(id).innerHTML = s;
 }
 // ---- timelines
-const KN = { circ: "c", circ2: "c", off: "c", trip: "f", in: "f", out: "f", past: "f", up: "f", down: "f", load: "l", wait: "w" },
-  FI = {
-    c: 'fill="var(--ship)" opacity=".32"',
-    f: 'fill="var(--ship)"',
-    l: 'fill="var(--ink)"',
-    w: 'fill="var(--soft)" opacity=".55"',
-  };
-function bars(Q, y, h, X, end, old) {
-  let d = { c: "", f: "", l: "", w: "", x: "" },
+function bars(Q, y, h, X, end) {
+  let d = { w: "", o: "", c: "", x: "", e: "", s: "" },
     ln = [];
+  // a flight that is short beside the chart still has to be seen, and the time between two of them too
+  const seen = Q.filter((r) => r.L <= end),
+    least = seen.length > 1 ? Math.min(3, Math.max(0.6, (0.6 * (X(seen[seen.length - 1].L) - X(seen[0].L))) / (seen.length - 1))) : 3;
   for (const r of Q) {
     if (r.L > end) break;
     let j = ln.findIndex((e) => e <= r.L + 1);
@@ -8834,25 +9028,31 @@ function bars(Q, y, h, X, end, old) {
     if (r.L > end) break;
     const y0 = y + r.lane * hh,
       y1 = y0 + Math.max(2, hh - (ln.length > 1 ? 2 : 0));
-    const bad = old && r.o.some((z) => z.miss || z.miss0);
-    // a flight that is short beside the chart still has to be seen
-    if (old && X(r.end) - X(r.L) < 3) {
-      d[bad ? "x" : "f"] += `M${X(r.L).toFixed(1)} ${y0.toFixed(1)}h3V${y1.toFixed(1)}h-3Z`;
+    const bad = r.o.some((z) => z.miss || z.miss0),
+      wide = X(r.end) - X(r.L),
+      box = (k, a, b) => void (d[bad && "eco".includes(k) ? "x" : k] += `M${a.toFixed(1)} ${y0.toFixed(1)}H${b.toFixed(1)}V${y1.toFixed(1)}H${a.toFixed(1)}Z`);
+    if (wide < least) {
+      box("c", X(r.L), X(r.L) + least);
       continue;
     }
-    for (const p of r.ph) {
-      if (p.a > end) break;
-      const a = X(p.a),
-        b = Math.max(X(p.b), a + (p.k == "trip" ? (old ? 3 : 0.8) : 0));
-      if (b - a < 0.25) continue;
-      d[bad && KN[p.k] == "f" ? "x" : KN[p.k]] +=
-        `M${a.toFixed(1)} ${y0.toFixed(1)}H${b.toFixed(1)}V${y1.toFixed(1)}H${a.toFixed(1)}Z`;
+    const { kinds } = doing(r),
+      burns = [...doing(r).burns];
+    // a climb or a landing is seen like a burn, however short it is beside the flight; one that takes long enough keeps its own width
+    let up = true;
+    for (const [k, a, b] of kinds) {
+      const short = k == "e" && wide > ROOM && !bad && X(b) - X(a) < BURN;
+      if (short && a <= end) burns.push([up ? a : b, up ? 1 : -1]);
+      else if (a <= end && X(b) - X(a) >= 0.1) box(k, X(a), X(b));
+      up = "sw".includes(k);
     }
+    if (wide > ROOM && !bad)
+      for (const [u, way] of burns)
+        if (u <= end) {
+          const x = way > 0 ? Math.min(X(u), X(r.end) - BURN) : Math.max(X(u) - BURN, X(r.L));
+          box("e", x, x + BURN);
+        }
   }
-  return {
-    lanes: ln.length,
-    s: `<path d="${d.w}" ${FI.w}/><path d="${d.c}" ${FI.c}/><path d="${d.f}" ${FI.f}/><path d="${d.l}" ${FI.l}/><path d="${d.x}" fill="var(--soft)"/>`,
-  };
+  return { lanes: ln.length, s: Object.keys(FI).map((k) => `<path d="${d[k]}" ${FI[k]}/>`).join("") };
 }
 let ENDS = {},
   ROWS = []; // the rows of the chart: whose they are, their ships with their lanes, and the time at a place on them
@@ -8891,7 +9091,7 @@ function lines() {
       y += sm ? 26 : 26;
     }
     s += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="36" fill="var(--sea)" opacity=".45"/>`;
-    const b = bars(Q, y, 36, scale(end, t0), end, m == "old");
+    const b = bars(Q, y, 36, scale(end, t0), end);
     ROWS.push({ m, y, Q, h: 36 / Math.max(1, b.lanes), lane: Q.map((r) => r.lane), X: scale(end, t0), t: (x) => t0 + Math.max(0, Math.min(1, (x - x0) / (x1 - x0))) * (end - t0) });
     s +=
       b.s +
@@ -8929,7 +9129,7 @@ function one() {
     W = E("rone").clientWidth || 1160;
   ri = i;
   const X = (u) => (W * (u - r.L)) / (r.end - r.L);
-  let s = bars([r], 0, 40, X, r.end, mo == "old").s;
+  let s = bars([r], 0, 40, X, r.end).s;
   E("rone").setAttribute("viewBox", `0 0 ${W} 46`);
   E("rone").innerHTML = s + `<g id="rp1"><path d="M0 0V46" stroke="var(--ink)" stroke-width="2.5"/></g>`;
   E("ronet").textContent = `${copy1()}${i + 1}: ${dur(r.end - r.L)} from start to end${r.drawn === false ? `. Only ${copy1().toLowerCase()}1 is on the map` : ""}`;
@@ -8989,6 +9189,7 @@ function how() {
   E("rhow").innerHTML =
     `<thead><tr><th>Trip</th>${loop() ? "" : "<th>Today's game</th>"}<th>Ideal</th>${loop() ? "" : "<th>State</th>"}</tr></thead><tbody>` +
     methods(R)
+      .map((m) => (RU.game && RU.game.Q ? { ...m, ...asPlayed(m) } : m))
       .map(
         (m) =>
           `<tr><td><b>${cap(nm(m.l.X))} to ${nm(m.l.Y)}</b></td>${loop() ? "" : `<td>${names(m.old)}</td>`}<td>${names(m.plan)}</td>${loop() ? "" : `<td>${m.st}</td>`}</tr>`,
@@ -9185,10 +9386,8 @@ function nums() {
   }
   const N = RU[mo + "N"] || Q,
     av = (g) => N.reduce((a, r) => a + g(r), 0) / N.length,
-    sum = (r, ...k) => r.ph.reduce((a, p) => a + (k.includes(p.k) ? p.b - p.a : 0), 0),
-    // waits at the edge of a planet's space, drawn as no laps
-    far = (r) =>
-      r.ph.reduce((a, p) => a + (p.k == "off" || (p.k == "circ2" && p.r.hold) ? p.b - p.a : 0), 0),
+    // for how long it does the things of kinds.js, on average
+    does = (...k) => av((r) => k.reduce((a, i) => a + sums(r)[i], 0)),
     fuel = N.map((r) => r.o.reduce((a, z) => a + z.x, 0)),
     x = fuel.reduce((a, v) => a + v, 0) / N.length,
     top = Math.max(...fuel),
@@ -9198,7 +9397,6 @@ function nums() {
     g = gaps(N),
     lo = Math.min(...g),
     hi = Math.max(...g),
-    circling = av((r) => sum(r, "circ", "circ2", "off") - far(r)),
     one = copy1().toLowerCase().trim(),
     G = real();
   f.innerHTML =
@@ -9207,11 +9405,12 @@ function nums() {
     }</div>` +
     [
       [dur(av((r) => r.end - r.L)), `for one ${one}, from start to end`],
-      [dur(av((r) => sum(r, "trip", "in", "out", "past", "up", "down"))), "of that is flying"],
-      [dur(circling < 30 ? 0 : circling), "is circling"],
-      [dur(av((r) => sum(r, "wait", ...(G ? ["load"] : [])) + far(r))), "is waiting: docked, on the ground or far out"],
+      [dur(does("e")), "of that is climbing and landing (burns on the way are short and not counted)"],
+      [dur(does("c")), "is coasting"],
+      [dur(does("o")), "is circling: whole laps"],
+      [dur(does("s", "w")), "is at a stop, or waiting: docked, on the ground or far out"],
       ...(G
-        ? [[dur(G.flown), `took your flight, from start to end${G.home ? ", with the way back" : ""}`]]
+        ? [[dur(G.flown), loop() ? "took your flight, from start to end" : "took your flight, up to its last stop"]]
         : loop()
         ? []
         : burns >= 0.5
@@ -9220,14 +9419,14 @@ function nums() {
     ]
       .map(([b, s]) => `<div><b>${b}</b>${s}</div>`)
       .join("");
-  let W = null;
-  // in the game a ship also waits docked, on the ground, and by more laps of a stretched orbit
-  const laps = (p) => p.game.kind == "t" && O[p.game.b].par && p.game.was && p.game.all > 1.5 * p.game.was,
-    waits = (p) => (KN[p.k] != "f" && (G || p.k != "load")) || (G && laps(p));
-  for (const r of Q) for (const p of r.ph) if (waits(p) && (!W || p.b - p.a > W.b - W.a)) W = p;
+  let W = null,
+    most = 3600;
+  for (const r of Q)
+    for (const [k, a, b] of doing(r).kinds)
+      if ("ow".includes(k) && b - a > most) [W, most] = [r.ph.find((p) => p.b > a + 1), b - a];
   let s =
-    W && W.b - W.a > 3600
-      ? `Longest wait on any of these flights: ${dur(W.b - W.a)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`
+    W
+      ? `Longest wait on any of these flights: ${dur(most)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`
       : "No long waits inside the flight.";
   if (mo == "old") {
     const { names } = missed(Q);
@@ -9319,13 +9518,14 @@ function solve() {
       for (const k of ["L", "G", "E", "dock"]) o[k] = z[k] - W.T0;
       return o;
     };
-    return { RN: W.plan.map(go), RO: W.old.map(go), BASE: W.T0, END: W.ENDS.plan - W.T0, note: "" };
+    return { RN: W.plan.map(go), BASE: W.T0, END: W.ENDS.plan - W.T0, note: "" };
   };
   whole.why = () => (two ? whyBetween(two, W.planN) : "No flight found.");
   whole.time = (c) => {
     const R = route(at(c));
     return R ? cad(runsNew(R, many(R))) : null;
   };
+  whole.game = gamePair;
 }
 function show() {
   if (!R) {

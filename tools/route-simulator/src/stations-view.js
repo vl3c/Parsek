@@ -8,14 +8,14 @@ let A = { b: "Kerbin", g: false, h: 100, hi: 100 }, // low: from the ground, by 
   playing = false,
   last = 0,
   RN, // the ideal launches
-  RO, // today's launches, where they differ (between two bodies)
   RE, // the launches when everything has to fit by itself (round one body)
   BASE = 0, // the moment that this part of the page calls 0, on the clock of the bodies
   END,
   NOTE;
 const RS = () => (mode == "ex" ? RE : RN);
 // A trip between two bodies is a route of two stops, timed by the rules for whole routes. routes-view.js sets this:
-// whole(c) gives {RN, RO, BASE, END, why}, whole.time(c) the seconds between two deliveries.
+// whole(c) gives {RN, BASE, END, note}, whole.time(c) the seconds between two deliveries, whole.game(b1, b2) what the real game does with its
+// test flight of that trip (trips-view.js): this tab works out the Ideal alone.
 let whole = null;
 const asleep = () => !whole || $("vS").hidden;
 // ---- drawing helpers
@@ -252,7 +252,7 @@ function calc() {
   const c = cur;
   if (c.kind == "cross") mode = "new";
   segs();
-  ({ RN, RO, RE, BASE, END, note: NOTE } = plan(c, ph0()));
+  ({ RN, RE, BASE, END, note: NOTE } = plan(c, ph0()));
   $("ttl").textContent = ttl(c);
   const d = +$("ph").value;
   $("pho").textContent =
@@ -281,7 +281,7 @@ function why() {
     }
     const m = RN.length > 1 ? (RN[RN.length - 1].dock - RN[0].dock) / (RN.length - 1) : 0,
       w = !c.tiltD && c.A0[0] == c.A0[1] && c.B0[0] == c.B0[1] ? whole.time(c) : 0;
-    if (m) s += ` Today's game makes one delivery every <b>${dur(m)}</b> on average.`;
+    if (m) s += ` That makes one delivery every <b>${dur(m)}</b> on average.`;
     if (w && w < 0.98 * m) s += ` The Ideal can also wait docked and turn the path (proposed): one every ${dur(w)}. "Whole routes" shows that, this tab does not.`;
   } else
     s =
@@ -291,7 +291,13 @@ function why() {
       (c.m1 || c.m2
         ? ` The ship also has to ${[c.m1 && "leave when " + inPlaces(c.C1), c.m2 && "arrive when " + inPlaces(c.C2)].filter(Boolean).join(" and ")}. For that it may leave a little early or late. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
         : "");
-  $("why").innerHTML = s;
+  $("why").innerHTML = s + sayGame(c);
+}
+// what the game does with the trip between low orbits of the same two bodies; the heights are those of its test flight
+function sayGame(c) {
+  const g = c.kind == "pad" || c.tiltD ? null : whole.game(c.b1, c.b2);
+  if (!g) return "";
+  return ` In today's game a test flight from ${km(g.h1)} to ${km(g.h2)} was repeated every <b>${dur(g.c)}</b> on average: <a href="${g.at}">see it in "All trips"</a>.`;
 }
 const inPlaces = (C) => `${list(C.map((q) => the(q.m)))} ${C.length > 1 ? "are in their places" : "is in its place"}`;
 function segAt() {
@@ -487,13 +493,27 @@ function frCross(c, { i, r, s }) {
 let X0 = 150,
   X1 = 1150;
 const TX = (s) => X0 + (X1 - X0) * Math.min(1, s / END);
+// the colours of what a ship does (kinds.js), the same for the Ideal and for today's game. x: a flight that misses a stop
+const FI = {
+    w: 'fill="var(--soft)" opacity=".55"',
+    o: 'fill="var(--ship)" opacity=".28"',
+    c: 'fill="var(--ship)" opacity=".6"',
+    x: 'fill="var(--soft)"',
+    e: 'fill="var(--ship)"',
+    s: 'fill="var(--ink)"',
+  },
+  BURN = 2, // a burn lasts a minute or two: it is a line this wide, on a bar with room for it
+  ROOM = 24;
 const MANY = 6000; // flights worked out one by one; after that they go on in the same way
-function strip(R, y, h, x0, x1, end) {
+// climb: seconds from the ground to the low orbit, 0 for a trip that starts at a station
+const climbOf = (c) => (c.kind == "pad" ? burnTime(c.body) : 0);
+function strip(R, y, h, x0, x1, end, climb) {
   const X = (q) => x0 + (x1 - x0) * Math.min(1, q / end);
   let s = `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" fill="var(--sea)" opacity=".45"/>`,
     n = 0,
     pale = "",
     full = "",
+    burn = "",
     last = "",
     off = "";
   const seen = (R || []).filter((r) => r.L < end),
@@ -514,6 +534,11 @@ function strip(R, y, h, x0, x1, end) {
     if (b - e > 0.3) pale += box(e, b);
     const f = box(g, e);
     if (f != last) full += last = f; // thousands of flights fall on the same pixels
+    if (b - a > ROOM) {
+      // the climb from the ground, then a burn at each end of the trip
+      if (climb) burn += box(X(r.L), Math.max(X(r.L) + BURN, X(r.L + climb)));
+      burn += (climb && g - a < 0.3 ? "" : box(g, g + BURN)) + box(e - BURN, e);
+    }
   }
   if (R && R.length >= MANY && R[MANY - 1].dock < end) {
     const d = R[MANY - 1].dock;
@@ -523,7 +548,7 @@ function strip(R, y, h, x0, x1, end) {
   return {
     s:
       s +
-      `<path d="${pale}" fill="var(--ship)" opacity=".3"/><path d="${full}" fill="var(--ship)"/><path d="${off}" fill="var(--soft)" opacity=".75"/>`,
+      `<path d="${pale}" ${FI.o}/><path d="${full}" ${FI.c}/><path d="${off}" ${FI.x}/><path d="${burn}" ${FI.e}/>`,
     n,
   };
 }
@@ -562,14 +587,11 @@ function axis(x0, x1, y, end, max, fs) {
 }
 // the ways to time the ship, by the names of the first part of the page
 const alone = (c) => (c.park ? "Straight up" : c.kind == "pad" ? "Without turning" : "Without circling"),
-  // from the ground both ways are the same. Between two stations of one body this tab only circles, as today's game does: the ideal rules also turn the path
-  own1 = (c) => (c.park ? "By the low orbit" : c.kind == "pad" ? "Ideal and today" : "Today's game"),
+  // between two stations of one body this tab only circles: the ideal rules also turn the path
+  own1 = (c) => (c.park ? "By the low orbit" : c.kind == "pad" ? "Ideal" : "With circling"),
   rows = (c) =>
     c.kind == "cross"
-      ? [
-          ["Ideal", "RN"],
-          ["Today's game", "RO"],
-        ]
+      ? [["Ideal", "RN"]]
       : [
           [own1(c), "RN"],
           [alone(c), "RE"],
@@ -583,11 +605,11 @@ function tline() {
   $("tl").setAttribute("viewBox", `0 0 ${W} ${H}`);
   X0 = sm ? 122 : 160;
   X1 = W - (sm ? 44 : 96);
-  const o = { RN, RO, RE };
+  const o = { RN, RE };
   let s = `<text x="${W}" y="14" text-anchor="end" style="font-size:13px;fill:var(--soft)">Deliveries</text>`;
   q.forEach(([l, k], i) => {
     const y = 24 + i * 48,
-      v = strip(o[k], y, 38, X0, X1, END);
+      v = strip(o[k], y, 38, X0, X1, END, climbOf(c));
     s += `<text x="0" y="${y + 25}" style="font-size:${sm ? 14 : 17}px;font-weight:800">${l}</text>${v.s}<text x="${W}" y="${y + 25}" text-anchor="end" style="font-size:17px;font-weight:800">${v.n}</text>`;
     if (NOTE && k == "RE" && !v.n)
       s += `<text x="${X0 + 10}" y="${y + 24}" style="font-size:${sm ? 13 : 15}px">${NOTE}</text>`;
@@ -637,7 +659,7 @@ function lists() {
     let s = "";
     q.forEach(([l, k], j) => {
       const y = 4 + j * 27,
-        v = strip(o[k], y, 21, x0, x1, o.END);
+        v = strip(o[k], y, 21, x0, x1, o.END, climbOf(c));
       s += `<text x="0" y="${y + 16}" style="font-size:14px;font-weight:700">${l}</text>${v.s}<text x="${W}" y="${y + 16}" text-anchor="end" style="font-size:15px;font-weight:800">${v.n}</text>`;
       if (k == "RE" && o.note && !v.n)
         s += `<text x="${x0 + 8}" y="${y + 15}" style="font-size:13px">${o.note}</text>`;
@@ -679,7 +701,8 @@ function runs() {
       .join("") +
     "</tbody>";
 }
-// ---- every pair, worked out by the rules for whole routes: src/pairs.json, written by check/pairs.js
+// ---- every pair. Ideal: worked out by the rules for whole routes (src/pairs.json, written by check/pairs.js). Today's game: its own launches
+// (trips.json); only where that has no such trip, the estimate of pairs.json, marked as one
 let mk = "ideal"; // or "today"
 function matrix() {
   const cell = (v) => {
@@ -691,8 +714,10 @@ function matrix() {
     NAMES.map(
       (a, i) =>
         `<tr><th class="l" scope="row">${a}</th>${NAMES.map((b, j) => {
-          const v = PAIRS[SYS][mk][i][j];
-          return `<td style="background:${cell(v)}"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}">${sh(v)}</button></td>`;
+          const g = mk == "today" && whole ? whole.game(a, b) : null,
+            est = mk == "today" && !g,
+            v = g ? g.c : PAIRS[SYS][mk][i][j];
+          return `<td style="background:${cell(v)}"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}${est ? ", an estimate" : ""}"${est ? ' class="est"' : ""}>${sh(v)}</button></td>`;
         }).join("")}</tr>`,
     ).join("") +
     "</tbody>";
@@ -913,7 +938,7 @@ function segs() {
   seg(
     "mode",
     [
-      ["new", cur.park ? "By the low orbit" : cur.kind == "pad" ? "Ideal and today's game" : own1(cur)],
+      ["new", own1(cur)],
       ["ex", alone(cur)],
     ],
     mode,
