@@ -316,7 +316,8 @@ _MODULE = _allowed(
     "currentState prefabBaseURL "
     "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
-    "flameout experimentNumber experimentsNumber parsekPanelKept",
+    "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
+    "Enabled",
     XSECTION=_allowed("h r"),
     PARACHUTE=_allowed(
         "parachuteName baseParachuteName capName preDeploymentAnimation deploymentAnimation "

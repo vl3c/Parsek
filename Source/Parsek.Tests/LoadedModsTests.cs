@@ -100,9 +100,13 @@ namespace Parsek.Tests
             string[] scans = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Contains("InGameTests") && SourceTextCache.ReadAllText(f).Contains("AssemblyLoader.loadedAssemblies"))
                 .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray();
-            // ParsekHarmony reads where Parsek's own DLL sits. The two race files read every plugin's
-            // folder and version for the list the players compare, which LoadedMods does not hold.
-            Assert.Equal(new[] { "LoadedMods.cs", "ParsekHarmony.cs", "RaceInstallFacts.cs", "RaceModProbe.cs" }, scans);
+            // ParsekHarmony reads where Parsek's own DLL sits. The first two race files read every plugin's
+            // folder and version for the list the players compare, which LoadedMods does not hold;
+            // the third looks for a planet mod by name.
+            Assert.Equal(new[]
+            {
+                "LoadedMods.cs", "ParsekHarmony.cs", "RaceInstallFacts.cs", "RaceModProbe.cs", "RaceSitesWorld.Kerbin.cs",
+            }, scans);
         }
     }
 }

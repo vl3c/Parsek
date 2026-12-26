@@ -11,7 +11,7 @@ namespace Parsek
         /// <summary>From no race mark to one.</summary>
         Entered,
         /// <summary>From a race mark to none.</summary>
-        Left,
+        LeftRace,
         /// <summary>From one race mark to another (another race, or another seat in it).</summary>
         Switched,
     }
@@ -126,13 +126,13 @@ namespace Parsek
             if (!previous.HasRaceMark)
                 return current.HasRaceMark ? RaceGateTransition.Entered : RaceGateTransition.None;
             if (!current.HasRaceMark)
-                return RaceGateTransition.Left;
+                return RaceGateTransition.LeftRace;
             return SameLink(previous.Link, current.Link)
                 ? RaceGateTransition.None
                 : RaceGateTransition.Switched;
         }
 
-        /// <summary>No game: both answers false. Returns <see cref="RaceGateTransition.Left"/> when a race was left.</summary>
+        /// <summary>No game: both answers false. Returns <see cref="RaceGateTransition.LeftRace"/> when a race was left.</summary>
         internal static RaceGateTransition Clear(out RaceGateDecision previous)
         {
             return Apply(NoMark, out previous);

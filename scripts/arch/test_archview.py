@@ -4153,12 +4153,12 @@ class RealTreeSmokeTests(unittest.TestCase):
     def test_recording_fanin_is_above_one_hundred(self):
         self.assertGreater(self.types["Recording"]["fanIn"], 100)
 
-    def test_interface_count_is_between_twenty_and_ninety(self):
+    def test_interface_count_is_between_twenty_and_a_hundred(self):
         # A smoke band against a classifier that stops recognising interfaces (or calls
         # everything one), not a ratchet: a seam that needs an interface adds one.
         count = sum(1 for entry in self.model["types"] if entry["role"] == "interface")
         self.assertGreaterEqual(count, 20)
-        self.assertLessEqual(count, 90)
+        self.assertLessEqual(count, 100)
 
     def test_every_type_has_a_level_and_max_is_at_least_four(self):
         self.assertTrue(all(isinstance(entry["level"], int) for entry in self.model["types"]))
@@ -4351,7 +4351,7 @@ class RealTreeSmokeTests(unittest.TestCase):
         # in knot_types.txt, type by type.
         cuts = self.model["knots"][0]["cuts"][:knot_types.PINNED_CUTS]
         self.assertEqual(
-            [cut["sink"] for cut in cuts], ["GhostPlaybackLogic", "ParsekFlight", "ParsekScenario", "Route"])
+            [cut["sink"] for cut in cuts], ["GhostPlaybackLogic", "ParsekFlight", "ParsekScenario", "RecordingTree"])
         first, second, third, fourth = cuts
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
@@ -4364,7 +4364,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         self.assertEqual(
             fourth["droppedReferences"],
-            ["HeldLaunch", "RouteCodec", "RouteDispatchEvaluator", "RouteIds", "RouteRoomClaims"])
+            ["GroupHierarchyStore", "RecordingChainQueries", "RecordingStore", "RecordingTreeRecordCodec",
+             "SaveFormat", "TrajectoryTextSidecarCodec"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave
