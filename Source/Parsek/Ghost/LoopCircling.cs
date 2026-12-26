@@ -28,7 +28,7 @@ namespace Parsek
         internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null)
         {
             InSpace = inSpace != null;
-            Orbit = InSpace ? inSpace.Whole.Turn(insert.Orbit) : insert.Orbit;
+            Orbit = InSpace ? inSpace.WholeOn(insert.Orbit.bodyName).Turn(insert.Orbit) : insert.Orbit;
             HoldUT = insert.AtUT;
             LeadSeconds = leadSeconds;
             LapSeconds = insert.LapSeconds;

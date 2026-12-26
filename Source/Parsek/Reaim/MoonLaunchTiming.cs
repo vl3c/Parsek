@@ -275,8 +275,10 @@ namespace Parsek.Reaim
         /// <paramref name="solveAt"/> answers the departure turn a window wants for a planet departure at a live UT,
         /// and, asked with true, whether the window solves as the moon stands then. Pure.</summary>
         /// <param name="aim">Set when the ships are aimed on the way to the planet's edge, else null.</param>
+        /// <param name="solveQuicklyAt">The answer from where the ground stands without the way in to the target's moon.</param>
         internal MoonLaunchTurns TurnsFrom(
-            double firstWholeDepartureUT, Func<long, double, bool, MoonTurnAnswer> solveAt, MoonLaunchAim aim = null)
+            double firstWholeDepartureUT, Func<long, double, bool, MoonTurnAnswer> solveAt, MoonLaunchAim aim = null,
+            Func<long, double, MoonTurnAnswer> solveQuicklyAt = null)
         {
             double Departure(long k) => firstWholeDepartureUT + k * CadenceSeconds + ToWholeOrbits(k);
             double OffBest(long k) => ToWholeOrbits(k) - FirstWindowBestMinusFlownSeconds - BestOffsetSeconds(k);
@@ -284,7 +286,7 @@ namespace Parsek.Reaim
             if (aim != null)
                 return new MoonLaunchTurns(Departure, OffBest, Shift, aim, (k, ut) => solveAt(k, ut, false));
             if (Ground != null && Ground.LongDay)
-                return new MoonLaunchTurns(Departure, OffBest, Ground, (k, ut) => solveAt(k, ut, true));
+                return new MoonLaunchTurns(Departure, OffBest, Ground, (k, ut) => solveAt(k, ut, true), solveQuicklyAt);
             // Every window that starts at a moon or a station flies the recorded time, so its steps ask as any window.
             if (Station != null && LaunchMoon == null)
                 return MoonLaunchTurns.FromStation(Departure, OffBest, MoonPeriodSeconds, (k, ut) => solveAt(k, ut, false),

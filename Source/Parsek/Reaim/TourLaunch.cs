@@ -32,6 +32,12 @@ namespace Parsek.Reaim
             internal double FromUT, UntilUT;
             internal string Planet;
             internal TrajectoryMath.AxisTurn Turn;
+            /// <summary>The moon where everything is turned by <see cref="AtTheMoon"/> instead; null for none.</summary>
+            internal string Moon;
+            internal TrajectoryMath.AxisTurn AtTheMoon;
+
+            internal TrajectoryMath.AxisTurn TurnOn(string bodyName)
+                => Moon != null && string.Equals(bodyName, Moon, StringComparison.Ordinal) ? AtTheMoon : Turn;
         }
         internal IReadOnlyList<TurnedPart> Parts { get; private set; }
 
@@ -53,7 +59,7 @@ namespace Parsek.Reaim
             foreach (TurnedPart part in parts)
                 foreach (OrbitSegment s in plan.Recorded)
                     if (s.startUT >= part.FromUT && s.startUT < part.UntilUT)
-                        drawn.Add(part.Turn.Turn(s));
+                        drawn.Add(part.TurnOn(s.bodyName).Turn(s));
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
                 TourPiece piece = plan.Pieces[i];
@@ -161,7 +167,10 @@ namespace Parsek.Reaim
                         Turn = TrajectoryMath.AxisTurn.About(TourAimer.Pole, aim.TurnDeg[i] - aim.LowOrbitDeg) });
                     from = plan.LowOrbit.LeaveUT;
                 }
-                parts.Add(new TurnedPart { FromUT = from, UntilUT = plan.Pieces[i].EdgeUT, Planet = plan.Pieces[i].Planet, Turn = aim.Turn[i] });
+                TourPiece at = plan.Pieces[i];
+                parts.Add(new TurnedPart { FromUT = from, UntilUT = at.EdgeUT, Planet = at.Planet, Turn = aim.Turn[i],
+                    Moon = at.MoonOfTheAxis,
+                    AtTheMoon = at.MoonAxis.HasValue ? TrajectoryMath.AxisTurn.About(at.MoonAxis.Value, aim.TurnDeg[i]) : aim.Turn[i] });
             }
             return parts;
         }

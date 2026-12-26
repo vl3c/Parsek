@@ -523,7 +523,9 @@ namespace Parsek
                     transfer.RecordingId, transfer.OrbitSegments, turning, unturned);
                 turns = unturned.MoonLaunch.TurnsFrom(unturned.FirstDepartureUT,
                     (window, ut, exitFixed) => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(
-                        key, transfer.OrbitSegments, turning, unturned, ut, exitFixed, window), plan.MoonExitAim);
+                        key, transfer.OrbitSegments, turning, unturned, ut, exitFixed, window), plan.MoonExitAim,
+                    (window, ut) => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(
+                        key, transfer.OrbitSegments, turning, unturned, ut, true, window, true));
                 first = turns.For(0);
                 sched = MoonLaunchPlanner.WithTurns(unturned, turns);
                 if (start > 0 || unturned.FirstDepartureUT + (sched.PhaseAnchorUT - unturned.PhaseAnchorUT)

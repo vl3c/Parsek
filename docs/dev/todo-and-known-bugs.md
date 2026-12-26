@@ -806,28 +806,36 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS: a looped flight from the KSC to a station round a moon of another planet and home again jumps at the edges [FILED 2026-12-26 from a sweep of made-up flights; mission loops, medium; computed, not looked at in the game; OPEN]
+## ~~LOOP-THERE-AND-BACK-TO-A-FAR-MOONS-STATION-JUMPS~~: a looped flight from the KSC to a station round a moon of another planet and home again jumped at the edges [FILED and FIXED 2026-12-26; mission loops, medium; seen in the game by lane FFL-122]
 
-- What the player sees: the looped ship jumps at the edge of Kerbin's space and of the other planet's on most launches (the path bends there by up to 180 degrees), and it docks 85 to 310 km beside the station. Measured on 16 launches each, with stations 30 km above Ike and Gilly and 50 km above Bop: steps of 1.4 to 1.8 Mm. The same flight to a station round Duna itself has no step above 2 cm.
+- What the player saw: the looped ship jumped at the edge of Kerbin's space and of the other planet's on most launches (the path bent there by up to 180 degrees), and it docked 85 to 1,400 km beside the station. Measured on 16 launches each, with stations 30 km above Ike and Gilly and 50 km above Bop: steps of 1.4 to 1.8 Mm. The same flight to a station round Duna itself had no step above 2 cm.
 - Only loops: a supply route ends at its last dock, so it never flies home.
-- Cause: a flight that goes to another planet and back is a tour (`TourPlan`), and a tour takes only a station that goes round the planet itself. For one round a moon `ReadTiesAndCuts` refuses with `a-station-and-more-in-one-piece`, and the loop falls back to the recorded path, turned but not aimed.
-- Next: let a piece have a station round one of its moons as a tie of its own, met the way a tour already meets a base on that moon, with the last part flown to the real station.
+- Cause: a flight that goes to another planet and back is a tour (`TourPlan`), and a tour took only a station that goes round the planet itself (`a-station-and-more-in-one-piece`), so the loop fell back to the recorded path, turned but not aimed. With a base or a landing on the moon it was a tour, but only the last piece's moon was ever aimed at, so Ike's ground and home stepped by a third of Ike's space, Gilly's by hundreds of them.
+- **Fix:** the station or ground at the moon says when the piece is flown, and the coasts to the moon and back from it are aimed at where the moon then is (`docs/dev/plans/plan-slingshot-missions.md`, "Stations, bases and landings at a moon on the way"; rules file section 14). What is flown in the space of a moon with a tilted station, by the ship or a probe left there, turns about the station's axis.
+- Measured on 6 to 12 launches each, from the launch site and home: stations round Ike, Gilly, Laythe, Vall, Tylo, Bop and Pol, bases on Ike, Tylo, Bop and Pol, and a station round Ike tilted by 1, 3, 20 and 60 degrees: edges within 0.00001 radii, docks within 2 cm. From Ike to Kerbin and back, and from other stations by way of Ike, the same. With a ship at every window (#3819) the longest gap between two launches is 1.2 years to a station round one of Jool's moons and 2.3 to a base on Tylo or Vall, 4.3 to a station round Ike, 8 to one round Gilly, 9.9 to a base on Pol and 10.7 to a station round Ike tilted by 30 degrees.
+- Also exact with two visits to the tilted station, an orbit round the planet in between, and with a probe left round Duna or Ike on the way (4 and 3 launches).
+- Tests: `FarMoonThereAndBackTests`; the rows `kerbin-ike-ground-and-back` (a known gap before) and `kerbin-ike-tilted-station-and-back` of `ForgedMatrixTests`; lane FFL-122 (a station round Ike tilted by 12 degrees), green on its first flight `2026-12-26_0851`.
+- **Left:** a Gilly base and home still jumps on 3 of the first 12 launches as it leaves Gilly. A moon's station together with another station or a landing at the same planet or its moons is as recorded (`a-station-and-more-in-one-piece`): a station round Ike and one round Duna, a Duna base and a station round Ike, a station round Laythe and one round Tylo, each with the way home.
 
 ---
 
-## LOOP-MINMUS-TO-JOOL-STATION-MISSES-ONE-DOCK: a looped ship from a Minmus base or station to a Jool station is not drawn before its dock on one launch in 12 [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
+## ~~LOOP-MINMUS-TO-JOOL-STATION-MISSES-ONE-DOCK~~: a looped ship from a Minmus base or station to a Jool station was not drawn before its dock on one launch in 12 [FILED and FIXED 2026-12-26; mission loops and supply routes, low; computed, not looked at in the game]
 
-- What the player sees: on that launch the ship is at the wrong side of Jool's space when it comes in (2.5 million km from where the path from Kerbin ends, a bend of 90 degrees), is not drawn for the last 150 s before the dock, and is docked with the station after that. The other 11 launches of `Minmus base > Jool station` and of `Minmus station > Jool station` are exact. The same launch missed before the fixes of 2026-12-26.
-- Not known yet: why the way in is not aimed on that launch.
+- What the player saw: on that launch the ship was at the wrong side of Jool's space when it came in (2.5 million km from where the path from Kerbin ended, a bend of 90 degrees), was not drawn for the last 150 s before the dock, and was docked with the station after that. The other 11 launches of `Minmus base > Jool station` and of `Minmus station > Jool station` were exact.
+- Cause: that launch goes nearly half way round the Sun, so its one arc is steep. A steep arc is laid flat (`tilt-repin`), then leads to Jool's centre and waits at the edge, unless two arcs with a bend between them do better. Here the best bend is too small to be stored as two (`fold-too-small`), so there was nothing less steep, and the flat arc was drawn.
+- **Fix:** where the best bend is that small, the steep arc is flown as it is and the way in turns to it (`OrbitArrivalTurn.KeptAsOneArc`; for a leg that also turns its departure, `ReaimPlaybackResolver.ApplyDepartureTurn`). The corner at Jool on that launch is 0.4 degrees.
+- Tests: `MinmusEdgeTests.TheLaunchOnASteepArc_MeetsItsStation`, `OrbitArrivalTurnTests.ASteepArc_IsTurned_WhereNoFoldIsLessSteep`.
 
 ---
 
-## LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT: a looped flight from Moho's ground to a station or base round a moon needs seconds of computing for each launch [FILED 2026-12-26 from the time the simulator's trips took; mission loops and supply routes, medium; not looked at in the game]
+## ~~LOOP-MOHO-BASE-TO-A-MOON-IS-SLOW-TO-WORK-OUT~~: a looped flight from Moho's ground to a station or base round a moon needs seconds of computing for each launch [FILED 2026-12-26 from the time the simulator's trips took; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium; not looked at in the game]
 
 - Measured in the test run on a cloud machine, first six launches of the first ship: `Moho base > Minmus station` 73 s, about 11 s a launch; its whole row in the simulator (12 launches) 138 s, `Moho base > Gilly station` 68 s, `Moho base > Mun station` 27 s, `Moho base > Duna station` 2 s for six launches, `Moho station > Minmus station` 2.6 s. The same before the fixes of 2026-12-26 (`LOOP-STEP-AT-THE-EDGE-OF-MINMUS` and the two with it).
 - What the player may see: the game standing still for some seconds when such a loop is built and before each new launch. Not measured in the game.
 - Cause: Moho's day is 56 Kerbin days, so `GroundLaunch.Settle` tries 31 hours for each launch, and at each hour `ReaimPlaybackResolver.MeetTheMoon` flies the path again for one turn of the way in after another until one meets the moon.
-- Next: choose the hour first by the bend at Moho alone and look for the way to the moon only from the best few hours, then compare the launches with today's; or work the hours out over several frames, as `MissionRelaunchSchedule.Searched` does.
+- **Fix:** each of the 31 hours is first asked without the way in to the moon (`SolveMoonTurnAt` with `quickly`), and the whole path is worked out from the best of them on until none that is left looks better (`GroundLaunch.Settle`): a few of the 31.
+- Measured, the whole row of 12 launches on the same machine, four at once: `Moho base > Minmus station` 8 s (was 138 s), `> Gilly station` 9 s (was 68 s for six), `> Mun station` 5 s (was 27 s for six). Of 16 trips from there to Duna and to moons 13 keep every launch to the second; on the other three (to Gilly's ground, Minmus' ground and Minmus' station) 2 or 3 of 12 launches move by 1.1 to 4.5 Kerbin days, with the same edges and docks and a corner at Moho between 8 degrees blunter and 15 sharper.
+- Tests: `GroundLaunchTests.TheSlowAnswer_IsAskedOnlyOfTheBestHours`, `ALaunchFromMohoToAMoon_SearchesItsWayInFromAFewHoursOnly`.
 
 ---
 

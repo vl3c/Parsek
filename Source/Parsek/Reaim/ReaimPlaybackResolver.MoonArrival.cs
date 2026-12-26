@@ -158,6 +158,12 @@ namespace Parsek.Reaim
         {
             landing.TurnsTheWayIn = false;
             laterSeconds = 0.0;
+            if (plan.LeavesOutTheMoonWay != null)
+            {
+                plan.LeavesOutTheMoonWay.Asked = true;
+                arrivalTurnDeg = NextToNoTurnDeg;
+                return;
+            }
             bool groundTurns = plan.LandingHold.GroundTurnsByItself;
             IReadOnlyList<double> only = plan.MoonAimIn(window)?.OnlyTurns;
             double nearest = double.NaN;

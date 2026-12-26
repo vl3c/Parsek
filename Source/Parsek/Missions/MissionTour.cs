@@ -239,23 +239,34 @@ namespace Parsek
                 if (plan.Clip(tour.LineUntilUT(index), ref start, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(start, until);
             }
-            // A ship that leaves this one there starts from its recorded path.
-            bool isLeftThere = partings != null && partings.AnyIn(plan.Pieces[plan.Pieces.Count - 1].EntryUT, double.PositiveInfinity);
-            if (!isLeftThere && plan.MoonToAimAt(known) is string moon && known.Source is IBodyInfo bodies)
-                AimAt(moon, tour, committed, bodies);
+            for (int i = 0; i < plan.Pieces.Count; i++)
+                // A ship that leaves this one there starts from its recorded path.
+                if (!(partings != null && partings.AnyIn(plan.FromUT(i), plan.UntilUT(i)))
+                    && plan.MoonToAimAt(i, known, out bool atItsOwnTime) is string moon && known.Source is IBodyInfo bodies)
+                    AimAt(i, moon, atItsOwnTime, tour, committed, bodies);
             return tour;
         }
 
-        private static void AimAt(string moon, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies)
+        private static void AimAt(int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies)
         {
-            TourPiece last = tour.Plan.Pieces[tour.Plan.Pieces.Count - 1];
-            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(last.Planet, moon, last.EntryUT, MoonArrivalAim.MoonPart.TurnsWithPath,
-                tour.drawn, committed, new List<Recording>(), tour.Members, bodies, out string reason);
+            TourPiece piece = tour.Plan.Pieces[at];
+            var there = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in tour.drawn)
+                if (member.Value.StartUT < tour.Plan.UntilUT(at))
+                    there[member.Key] = new GhostPlaybackLogic.LoopUnit.MemberWindow(member.Value.StartUT, Math.Min(member.Value.EndUT, tour.Plan.UntilUT(at)));
+            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(piece.Planet, moon, tour.Plan.FromUT(at), MoonArrivalAim.MoonPart.TurnsWithPath,
+                there, committed, new List<Recording>(), tour.Members, bodies, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis);
+            // The new coast takes as long as the recorded one, so nothing may be left out on it.
+            if (aim != null && piece.Cuts.Exists(cut => aim.AimsBetween(cut.StartUT, cut.StartUT + cut.LengthSeconds)))
+            {
+                reason = "laps are left out on it";
+                aim = null;
+            }
             if (aim != null)
-                tour.Plan.LastMoon = new TourMoonAim(moon, aim.InWindow(0.0), aim.ClockDegrees);
+                tour.Plan.AimAt(at, new TourMoonAim(moon, atItsOwnTime, aim.MetAt, aim.ClockDegrees));
             else
                 ParsekLog.InfoRateLimited("Mission", "tour-moon|" + moon + "|" + reason,
-                    $"MissionLoopUnit: the way to {moon} is turned with the way past {last.Planet} and not aimed: {reason}", 60.0);
+                    $"MissionLoopUnit: the way to and from {moon} is turned with the way past {piece.Planet} and not aimed: {reason}", 60.0);
         }
 
         private static ulong DigestOf(TourPlan plan, List<OrbitSegment> orbits, List<KeyValuePair<string, double>> ground,
