@@ -27,6 +27,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData(9, 9, "once", 1)]
         public void TwoShipsThatLeaveTogether_AreCheckedOneAfterTheOther(int rooms, int loads, string how, int sent)
         {
+            RouteFillUntilFullTests.Reset(); // a test before may have left its own deliveries
             LoopFlight f = Fly(true, TwoStops("planet, moon", "Ike", 0.0, 0.0));
             GhostPlaybackLogic.LoopUnit unit = f.Unit.OfFlight(f.EveryShip);
             LaunchTimings all = unit.Launches;
@@ -80,7 +81,7 @@ namespace Parsek.Tests.LoopRules
             }
             finally
             {
-                RouteOrchestrator.LoopUnitResolverForTesting = null;
+                RouteFillUntilFullTests.Reset();
                 RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
             }
             Assert.Equal(sent * OneLoad, tanks[end], 3);

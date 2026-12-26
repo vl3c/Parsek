@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
@@ -57,6 +58,13 @@ namespace Parsek.Reaim
             return Math.Atan2(recorded.x * at.y - recorded.y * at.x, recorded.x * at.x + recorded.y * at.y);
         }
 
+        /// <summary>Everything the turn is worked out from, for a cache key.</summary>
+        internal void AddKeyTo(List<double> key)
+        {
+            Vector3d after = orbit.GetPositionAtUT(crossingUT + 0.2 * orbit.Period);
+            key.AddRange(new[] { crossingUT, reachMeters, orbit.Period, recorded.x, recorded.y, recorded.z, after.x, after.y, after.z });
+        }
+
         internal double Degrees(double offsetSeconds) => Radians(offsetSeconds) * 180.0 / Math.PI;
 
         /// <summary>How far the moon then is from its place on the turned path, as a share of the reach of its gravity: the
@@ -85,6 +93,17 @@ namespace Parsek.Reaim
         private const double LongestSearched = 2.0;
         private const int PassesForTheMargin = 64;
 
+        // Each answer is read over thousands of passes, and a route builds its flight again for every ship and at every change.
+        private sealed class Answers
+        {
+            internal double LongestGap, MeanGap;
+            internal readonly Dictionary<double, double> LastBefore = new Dictionary<double, double>();
+        }
+
+        private const int MostKnown = 16, MostLaunchesKnown = 256;
+        private static readonly Dictionary<string, Answers> known = new Dictionary<string, Answers>();
+        private readonly Answers answers;
+
         private readonly StationOverhead first, second;
         private readonly MoonCarriedTurn turn;
         private readonly double secondMarginSeconds;
@@ -111,6 +130,29 @@ namespace Parsek.Reaim
                     off = Math.Max(off, Math.Abs(at - (k * second.PeriodSeconds - second.BiasSeconds)));
             }
             secondMarginSeconds = 1.5 * off + secondToleranceSeconds * Math.Abs(second.CatchUp) + 1.0;
+            string key = Key();
+            if (!known.TryGetValue(key, out answers))
+            {
+                if (known.Count >= MostKnown)
+                    known.Clear();
+                known[key] = answers = ReadGaps();
+            }
+            LongestGapSeconds = answers.LongestGap;
+            MeanGapSeconds = answers.MeanGap;
+        }
+
+        private string Key()
+        {
+            var key = new List<double> { secondMarginSeconds };
+            first.AddKeyTo(key);
+            second.AddKeyTo(key);
+            turn.AddKeyTo(key);
+            return string.Join(" ", key.ConvertAll(v => v.ToString("R", CultureInfo.InvariantCulture)));
+        }
+
+        // The longest and the mean time between two launches.
+        private Answers ReadGaps()
+        {
             double begun = -first.BiasSeconds, end = PassesRead * first.PeriodSeconds - first.BiasSeconds, last = begun, longest = 0.0;
             int found = 0;
             for (int k = 0; k < PassesRead; k++)
@@ -123,8 +165,8 @@ namespace Parsek.Reaim
                 found++;
             }
             // The time after the last one counts too: far apart they may be further so past what was read.
-            LongestGapSeconds = found > 1 ? Math.Max(longest, end - last) : double.PositiveInfinity;
-            MeanGapSeconds = found > 1 ? (end - begun) / found : double.PositiveInfinity;
+            return found > 1 ? new Answers { LongestGap = Math.Max(longest, end - last), MeanGap = (end - begun) / found }
+                : new Answers { LongestGap = double.PositiveInfinity, MeanGap = double.PositiveInfinity };
         }
 
         // The launch of the first station's pass k, or not a number when it does not find the second one and the moon in place.
@@ -157,6 +199,15 @@ namespace Parsek.Reaim
         /// <summary>The last launch at or before <paramref name="offsetSeconds"/>; the last pass of the first station when none
         /// comes within <see cref="LongestSearched"/> times <see cref="LongestGapSeconds"/>.</summary>
         internal double LastBefore(double offsetSeconds)
+        {
+            if (answers.LastBefore.TryGetValue(offsetSeconds, out double last))
+                return last;
+            if (answers.LastBefore.Count >= MostLaunchesKnown)
+                answers.LastBefore.Clear();
+            return answers.LastBefore[offsetSeconds] = ReadLastBefore(offsetSeconds);
+        }
+
+        private double ReadLastBefore(double offsetSeconds)
         {
             double earliest = offsetSeconds - LongestSearched * LongestGapSeconds;
             long from = (long)Math.Floor((offsetSeconds + FirstOffSeconds + first.BiasSeconds) / first.PeriodSeconds) + 1;
