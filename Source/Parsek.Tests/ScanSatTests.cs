@@ -39,6 +39,68 @@ namespace Parsek.Tests
             return map;
         }
 
+        // ---------------------------------------------------------- another SCANsat
+
+#pragma warning disable CS0649, IDE0051, IDE0060
+        private sealed class KnownData
+        {
+            public KnownData(CelestialBody body) { }
+            public short[,] Coverage { get; }
+            public CelestialBody Body { get; }
+            private void updateCoverage() { }
+        }
+
+        private sealed class WiderData
+        {
+            public WiderData(CelestialBody body) { }
+            public int[,] Coverage { get; }
+            public CelestialBody Body { get; }
+            private void updateCoverage() { }
+        }
+
+        private sealed class Controller<TData>
+        {
+            public static object controller { get; }
+            private bool loaded;
+            public List<TData> GetAllData { get; }
+            private void addToBodyData(CelestialBody body, TData data) { }
+        }
+
+        private static class Util
+        {
+            public static bool registerSensorExternal(Vessel v, ProtoPartModuleSnapshot m, Part p) => true;
+        }
+#pragma warning restore CS0649, IDE0051, IDE0060
+
+        private static List<string> MissingMembers(Type controller, Type data, Type util)
+        {
+            ScanSatProgressAdapter.FindApi(controller, data, util, out List<string> missing);
+            return missing;
+        }
+
+        // catches: maps said to be kept while every one of them is skipped for its type.
+        [Fact]
+        public void ACoverageOfAnotherType_IsAMissingMember()
+        {
+            Assert.Empty(MissingMembers(typeof(Controller<KnownData>), typeof(KnownData), typeof(Util)));
+            Assert.Equal(new[] { "Coverage as short[,]" },
+                MissingMembers(typeof(Controller<WiderData>), typeof(WiderData), typeof(Util)));
+            Assert.Contains("RegisterSensor",
+                MissingMembers(typeof(Controller<KnownData>), typeof(KnownData), null));
+        }
+
+        [Fact]
+        public void AMapOfAnotherSize_IsLeftAloneWithALine()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = lines.Add;
+            ParsekLog.ResetRateLimitsForTesting();
+            Assert.True(ScanSatProgressAdapter.HasKnownSize(new short[360, 180], "Mun"));
+            Assert.Empty(lines);
+            Assert.False(ScanSatProgressAdapter.HasKnownSize(new short[720, 360], "Mun"));
+            Assert.Contains("map of 'Mun' is 720 x 360 cells", Assert.Single(lines));
+        }
+
         // ------------------------------------------------------------- the map in a row
 
         [Fact]

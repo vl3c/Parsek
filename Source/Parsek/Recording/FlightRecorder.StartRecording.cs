@@ -482,23 +482,6 @@ namespace Parsek
         internal static string HumanizeLaunchSiteName(string siteName)
             => LaunchSiteRegistry.Humanize(siteName);
 
-        /// <summary>
-        /// Pure half of the PersistentRotation detection: the matched spelling when either the
-        /// loaded assembly's <paramref name="name"/> or its <paramref name="dllName"/> is one of
-        /// <see cref="PersistentRotationAssemblyNames"/> (ordinal, exact), else null. The
-        /// assembly name is tried first, so the 1.12 build reports its KSPAssembly name.
-        /// </summary>
-        internal static string MatchPersistentRotationAssembly(string name, string dllName)
-        {
-            for (int i = 0; i < PersistentRotationAssemblyNames.Length; i++)
-                if (string.Equals(name, PersistentRotationAssemblyNames[i], StringComparison.Ordinal))
-                    return PersistentRotationAssemblyNames[i];
-            for (int i = 0; i < PersistentRotationAssemblyNames.Length; i++)
-                if (string.Equals(dllName, PersistentRotationAssemblyNames[i], StringComparison.Ordinal))
-                    return PersistentRotationAssemblyNames[i];
-            return null;
-        }
-
         private void InitializeRecordingFlags(Vessel v)
         {
             IsRecording = true;
@@ -539,13 +522,7 @@ namespace Parsek
             harvestRailsExitPollPending = false;
             harvestRailsExitPollArmedUT = double.NaN;
 
-            string persistentRotationMatch = null;
-            foreach (var loaded in AssemblyLoader.loadedAssemblies)
-            {
-                persistentRotationMatch = MatchPersistentRotationAssembly(loaded.name, loaded.dllName);
-                if (persistentRotationMatch != null)
-                    break;
-            }
+            string persistentRotationMatch = LoadedMods.Find(PersistentRotationAssemblyNames)?.name;
             hasPersistentRotation = persistentRotationMatch != null;
             ParsekLog.Info("Recorder", $"PersistentRotation mod detected: {hasPersistentRotation}"
                 + (persistentRotationMatch != null ? $" (matched={persistentRotationMatch})" : ""));
