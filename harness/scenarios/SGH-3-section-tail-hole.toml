@@ -7,7 +7,8 @@ id = "SGH-3-section-tail-hole"
 # AUTHORED 2026-12-26 (todo REWATCH-ENDS-IN-SECTION-TAIL-HOLE). First flight 2026-12-25_2213 red:
 # the made-up points carried a ground clearance of 0, so the ghost was drawn on the ground.
 # LIVE-PROVEN 2026-12-25_2224: PASS in 61 s, 77 frames, 32 in the holes, 0 hidden, 0.000 m off the path.
-# WIDENED 2026-12-26 with the undocking ship (todo SHIPS-BLINK-AT-DOCK-SEAM); that cell has not flown yet.
+# WIDENED 2026-12-26 with the undocking ship (todo SHIPS-BLINK-AT-DOCK-SEAM), LIVE-PROVEN
+# 2026-12-26_0006: PASS in 55 s, 61 frames plain and looped, 5 in the gap, a ship in every one, 0.003 m off the path.
 #
 # HOST: `mun-landing-recorded-v4`, as SGH-1: it boots into FLIGHT on a landed ship. The probe is made up.
 #

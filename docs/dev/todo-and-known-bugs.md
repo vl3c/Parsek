@@ -22,12 +22,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~SHIPS-BLINK-AT-DOCK-SEAM~~: no ship was drawn for a moment at a docking, an undocking, an EVA or a boarding [FILED 2026-12-26 by the owner's request to look for more faults like REWATCH-ENDS-IN-SECTION-TAIL-HOLE, FIXED 2026-12-26 (1.0.6); ghosts, medium; lane SGH-3 owes a flight]
+## ~~SHIPS-BLINK-AT-DOCK-SEAM~~: no ship was drawn for a moment at a docking, an undocking, an EVA or a boarding [FILED 2026-12-26 by the owner's request to look for more faults like REWATCH-ENDS-IN-SECTION-TAIL-HOLE, FIXED 2026-12-26 (1.0.6); ghosts, medium; LIVE-PROVEN by SGH-3 `2026-12-26_0006`]
 
 - What the player saw: the ship gone for a few frames where its recording ends and the next ones begin. In a loop or a watch at every round.
 - Cause: a recording ends at its last physics tick before the split and the next ones start a tick or a few after it (up to 0.1 s at a dock, undock or EVA, 0.24 s at a boarding, over every such split of 591 recordings), and their ghosts then take some frames to build. The old ghost was taken away at its end.
 - **Fix:** the old ghost is drawn on, moving as it last moved, until the ghosts that take over are drawn, 0.5 s of game time past their start at most (`SeamCarry`, `GhostPlaybackEngine.SeamCarry.cs`). Its completion waits with it, so a watch goes over to a ghost that is there. The same for two pieces of one flight up to 0.5 s apart, and for the members of a mission loop. A ship that was destroyed is not carried on, and debris takes nothing over.
-- Left: a looped single recording that overlaps itself, the further ships of a loop with several under way, the Space Center scene and the map icons still show the short gap.
+- Left: a looped single recording that overlaps itself, the further ships of a loop with several under way, the Space Center scene and the map icons still show the short gap. Between two chain pieces a short pause apart the old ghost can step back to its last sample for a frame or two when the next ghost is not drawn at once. Low, no case seen.
 - Tests: `SeamCarryTests`, in-game `SectionTailHole` (`UndockingShip_StaysDrawnUntilTheNextTwoAre`, plain and looped; lane SGH-3).
 
 ---
