@@ -231,8 +231,8 @@ Eeloo base > Minmus base | loop: corner out of Eeloo, degrees: 166; jumps out of
 Eeloo base > Minmus base | route: corner out of Eeloo, degrees: 166; jumps out of Eeloo, radii of its space: 1
 Eeloo base > Minmus station | loop: corner out of Eeloo, degrees: 148; jumps out of Eeloo, radii of its space: 1
 Eeloo base > Minmus station | route: corner out of Eeloo, degrees: 148; jumps out of Eeloo, radii of its space: 1
-Eeloo base > Moho base | loop: corner out of Eeloo, degrees: 115; jumps out of Eeloo, radii of its space: 1
-Eeloo base > Moho base | route: corner out of Eeloo, degrees: 115; jumps out of Eeloo, radii of its space: 1
+Eeloo base > Moho base | loop: corner out of Eeloo, degrees: 113; jumps out of Eeloo, radii of its space: 1
+Eeloo base > Moho base | route: corner out of Eeloo, degrees: 113; jumps out of Eeloo, radii of its space: 1
 Eeloo base > Moho station | loop: corner out of Eeloo, degrees: 126; jumps out of Eeloo, radii of its space: 1
 Eeloo base > Moho station | route: corner out of Eeloo, degrees: 126; jumps out of Eeloo, radii of its space: 1
 Eeloo base > Mun base | loop: corner out of Eeloo, degrees: 166; jumps out of Eeloo, radii of its space: 1

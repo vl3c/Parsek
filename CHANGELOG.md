@@ -150,7 +150,7 @@ Not released yet.
 - **Looped flights between planets no longer jump where they leave, arrive, brake or land.** A few
   still jump once, where they enter or leave a planet or moon. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped landings on other planets come down on their spot without waiting far out,** on moons
-  like Gilly too. A few still wait, or fly every second window. (REAIM-LANDING-ARRIVES-LATER)
+  like Gilly too. A few still jump, wait, or fly every second window. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes that dock at a station on the ground keep their launch time,** and one on
   another planet is reached without a wait in space. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **Loops and routes past planets or moons, with burns round the Sun or there and back,** meet each
