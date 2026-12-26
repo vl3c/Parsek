@@ -288,6 +288,22 @@ namespace Parsek.Tests
             Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, -50.0, "ascent")));
         }
 
+        // catches: the flight's own probe taken for a station when it undocks (todo LOOP-PROBE-LEFT-AT-KERBIN-STOPS-THE-TURNS); one
+        // own joint clearing a station's; an own ship docked at after the way out, when the ship is back.
+        [Fact]
+        public void AJointOfTheFlightsOwnShips_OnTheWayOut_IsNoStation()
+        {
+            void Own(string expected, params BranchPoint[] joints) => Row(expected, c =>
+            {
+                c.Branches.AddRange(joints);
+                c.In.IsBetweenOwnShips = bp => ReferenceEquals(bp, joints[0]);
+            });
+            Own(null, Bp(BranchPointType.Undock, 300.0, "tm"));
+            Own(null, Bp(BranchPointType.Dock, 300.0, "tm", "probe"));
+            Own("launch-station", Bp(BranchPointType.Undock, 300.0, "tm"), Bp(BranchPointType.Dock, 350.0, "tm"));
+            Own("launch-station", Bp(BranchPointType.Dock, 3000.0, "tm", "probe"));
+        }
+
         // catches: a base on the ground taken for a station in space (a start from Moho's base kept whole days of Moho); a
         // station in space let through because the ship also met a base.
         [Fact]

@@ -1042,7 +1042,7 @@ namespace Parsek
             out Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs inputs, out string detail)
         {
             Mission mission = request.Mission;
-            MissionTrip trip = request.Trip;
+            MissionTrip trip = request.Trip, asRead = request.ReadTrip ?? request.Trip;
             IReadOnlyList<Recording> committed = request.Committed;
             List<int> memberIndices = request.MemberIndices;
             IBodyInfo bodyInfo = request.Bodies;
@@ -1060,7 +1060,8 @@ namespace Parsek
             for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
                 station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
                     && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal)
-                    && (start == null || !IsStartOrMember(extraction.Constraints[c].AnchorVesselPid));
+                    && (start == null || !IsStartOrMember(extraction.Constraints[c].AnchorVesselPid))
+                    && asRead?.PartsFromOwnShip(request.Tree, extraction.Constraints[c].AnchorVesselPid, plan.RecordedSoiExitUT) != true;
             // A mission that begins docked counts as its station's, and names the ship that left as the vessel it meets.
             bool IsStartOrMember(uint pid) => pid == start.Pid || members.Exists(r => r.VesselPersistentId == pid);
             HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
@@ -1087,6 +1088,7 @@ namespace Parsek
                 MemberIndices = memberIndices,
                 BranchPoints = request.Tree.BranchPoints,
                 HappensOnTheGround = bp => MissionPeriodicity.HappensOnTheGround(bp.Id, committed),
+                IsBetweenOwnShips = bp => asRead?.IsBetweenOwnShips(bp) == true,
                 MeetsABase = (r, sec) => baseMeetings?.Contains(MissionPeriodicity.AnchorKey(r, sec)) == true,
                 ReferenceBodyOf = b => bodyInfo.ReferenceBodyName(b),
             };

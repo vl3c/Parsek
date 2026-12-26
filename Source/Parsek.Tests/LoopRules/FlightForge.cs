@@ -16,6 +16,15 @@ namespace Parsek.Tests.LoopRules
         internal double Altitude, IncDeg = double.NaN, Ecc, WaitSeconds, Laps;
         /// <summary>When the trip from another body to this stop leaves and arrives (<see cref="On"/>); null: the cheapest times.</summary>
         internal double[] Times;
+        /// <summary>One and a half laps into this orbit the ship undocks a probe of its own, which stays there
+        /// (<see cref="LeavesAProbe"/>).</summary>
+        internal bool ProbeStays;
+
+        internal Stop LeavesAProbe()
+        {
+            ProbeStays = true;
+            return this;
+        }
 
         /// <summary>The same stop, its trip flown at these times. For a trip whose cheapest times stand on the edge of there being no
         /// way at all: the last digits of a number, which Windows and mono round differently, would decide where the search ends.</summary>
@@ -140,6 +149,7 @@ namespace Parsek.Tests.LoopRules
         private readonly List<Piece> pieces = new List<Piece>();
         private readonly List<ForgedEvent> events = new List<ForgedEvent>();
         private readonly List<ForgedStation> stations = new List<ForgedStation>();
+        private readonly List<double> probesAt = new List<double>();
         private Stop[] stops;
 
         private At at;
@@ -169,7 +179,7 @@ namespace Parsek.Tests.LoopRules
             string key = ForgeIds.Key(notBeforeUT, stops); // a stop met again takes its station's body while the flight is made
             var f = new FlightForge(world, stops) { level = takesLevel ? LevelMetersPerSecond : 0.0 };
             f.Fly(notBeforeUT);
-            return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, key, stops[0].Kind == StopKind.Ground && stops[0].Name != null);
+            return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, key, stops[0].Kind == StopKind.Ground && stops[0].Name != null, f.probesAt);
         }
 
         /// <summary>From a place on the ground into an orbit that is already known, and round it to its lowest point: the last
@@ -249,6 +259,7 @@ namespace Parsek.Tests.LoopRules
                 else if (s.Body != body) GoTo(i, i);
                 else SameBody(i);
                 if (s.Kind == StopKind.Base) DriveTo(s);
+                if (s.ProbeStays) probesAt.Add(now + 1.5 * conic.Period);
                 if (Lands(s) || s.Kind == StopKind.Station) Stay(i + 1, s.WaitSeconds);
             }
             End(Stop.End());
