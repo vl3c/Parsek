@@ -42,7 +42,7 @@ namespace Parsek.Analyzer.Rules
     // Source/Parsek finds no head demotion at all). LoadTimeSweep.cs:362's
     // missing-quicksave conclusion and the M-A2 SealSlot seam verb close a slot the same
     // tip-only way. There is no on-disk discriminator THIS RULE CAN READ: Recording carries
-    // no seal marker, and ChildSlot.SealedByPlayer (Seal presses since 1.0.6 only) goes with
+    // no seal marker, and ChildSlot.SealedForGood (seals since 1.0.6 only) goes with
     // the rewind point, which the last seal deletes. So on a chain of two or more
     // segments, "the split-carry defect's residue" and "a slot somebody sealed" are the
     // same bytes, and the finding says so rather than asserting the defect.

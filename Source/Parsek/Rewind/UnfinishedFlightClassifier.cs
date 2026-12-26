@@ -694,9 +694,9 @@ namespace Parsek
                 return false;
             }
 
-            if (slot.SealedByPlayer)
+            if (slot.SealedForGood)
             {
-                reason = "sealedByPlayer";
+                reason = "sealedForGood";
                 rp = null;
                 slotListIndex = -1;
                 return false;

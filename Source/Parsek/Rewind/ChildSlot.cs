@@ -59,12 +59,14 @@ namespace Parsek
         public string StashedRealTime;
 
         /// <summary>
-        /// True once the player pressed Seal on this slot. A slot whose ship ended safely is
-        /// already closed, so there the seal changes no MergeState: this bit is what records
-        /// it, and it ends the Stash offer for good. It never says whether the slot is open;
-        /// that is read from the slot's effective tip MergeState.
+        /// True once this slot was sealed: the player pressed Seal, or a Re-Fly merge sealed it
+        /// by itself. A slot whose ship ended safely is already closed, so there the seal
+        /// changes no MergeState: this bit is what records it, and it ends the Stash offer for
+        /// good. Written only through <see cref="UnfinishedFlightSealHandler.MarkSealedForGood"/>,
+        /// because one ship can hold a slot in several rewind points. It never says whether the
+        /// slot is open; that is read from the slot's effective tip MergeState.
         /// </summary>
-        public bool SealedByPlayer;
+        public bool SealedForGood;
 
         private const string NodeName = "CHILD_SLOT";
 
@@ -85,8 +87,8 @@ namespace Parsek
                 node.AddValue("stashed", Stashed.ToString());
             if (!string.IsNullOrEmpty(StashedRealTime))
                 node.AddValue("stashedRealTime", StashedRealTime);
-            if (SealedByPlayer)
-                node.AddValue("sealedByPlayer", SealedByPlayer.ToString());
+            if (SealedForGood)
+                node.AddValue("sealedForGood", SealedForGood.ToString());
         }
 
         /// <summary>Loads a single <c>CHILD_SLOT</c> ConfigNode into a new <see cref="ChildSlot"/>.</summary>
@@ -123,10 +125,10 @@ namespace Parsek
 
             slot.StashedRealTime = node.GetValue("stashedRealTime");
 
-            string sealedByPlayerStr = node.GetValue("sealedByPlayer");
-            bool sealedByPlayer;
-            if (!string.IsNullOrEmpty(sealedByPlayerStr) && bool.TryParse(sealedByPlayerStr, out sealedByPlayer))
-                slot.SealedByPlayer = sealedByPlayer;
+            string sealedForGoodStr = node.GetValue("sealedForGood");
+            bool sealedForGood;
+            if (!string.IsNullOrEmpty(sealedForGoodStr) && bool.TryParse(sealedForGoodStr, out sealedForGood))
+                slot.SealedForGood = sealedForGood;
 
             return slot;
         }
