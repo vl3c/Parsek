@@ -3413,7 +3413,9 @@ Decided in it:
   logs some ids whole. Such a flight is `unreadable`, and so is one with a node in a key's place.
 
 Gates: `RivalFlightLoaderHeaderTests` (every committed fixture career through the exporter and back).
-In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, passed on the PC on 2026-12-23.
+In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, passed on the PC on 2026-12-23. RACE-24
+`2026-12-26_2302` was red on it: it still asked for every flight's end orbit, which the file names since
+2026-12-24 only for a flight that may leave a ship in space. The cell now asks for none after another ending.
 
 ## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
 
@@ -4346,8 +4348,8 @@ is itself flown or about to be.
 
 Proof: xUnit `FlightStateGhostBudgetPatchTests`, `RaceVesselFocusTests`; in game RACE-28-older-saves-refused, which
 runs with stock's limit off and requires the line `race debris limit, MAX_VESSELS_BUDGET -1 -> 100` (green
-`2026-12-26_1816` before the focus fix), and the new cell `FlyReachesItsVesselPastTheDebrisLimit` on
-RACE-24-rival-cells-orbit. A flight of both with the focus fix is owed.
+with the focus fix, `2026-12-26_2302`), and the new cell `FlyReachesItsVesselPastTheDebrisLimit` on
+RACE-24-rival-cells-orbit, which passed the same day in a run that was red on another cell (MP-RIVAL-HEADER).
 
 ## ~~MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet~~ [DONE 2026-12-24, PR 3722; multiplayer R1-29, design 7.16; lane RACE-28 green]
 
