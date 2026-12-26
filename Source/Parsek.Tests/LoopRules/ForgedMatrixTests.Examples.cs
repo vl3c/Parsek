@@ -51,6 +51,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "kerbin-station-minmus-station").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "kerbin-station-minmus-base").Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToTiltedMoon, Route, "kerbin-station-minmus-base").Meets(),
+            Row(Situations.PlanetToTiltedMoon, Loop, "eve-station-gilly-base").Gap(BaseStay, Wait(600)),
+            Row(Situations.PlanetToTiltedMoon, Route, "eve-station-gilly-base").Meets(),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-duna-base").Gap(BaseStay, Wait(600)),
             Row(Situations.StationToPlanet, Route, "kerbin-station-duna-base").Meets(),
             Row(Situations.LongWait, Loop, "mun-base-mun-station").Meets(),

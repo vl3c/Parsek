@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AxisTurn = Parsek.TrajectoryMath.AxisTurn;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 
@@ -29,6 +30,20 @@ namespace Parsek
             tiltedBodies[moon.BodyName] = moon;
         }
 
+        /// <summary>When the station the flight comes home to stands where the path, turned as far as the moon has gone round,
+        /// crosses its orbit; null for a flight that ends another way. Its orbit does not turn with that path either: where it
+        /// is tilted, everything flown round the planet is turned into it (<see cref="HomeTiltAt"/>).</summary>
+        internal StationOverhead HomeStation { get; private set; }
+
+        // How what is flown round the planet is turned besides, on a launch that is at that station so much later than recorded.
+        private AxisTurn? HomeTiltAt(double offsetSeconds)
+            => HomeStation?.TurnsIntoOrbit == true ? HomeStation.TiltAt(offsetSeconds, MoonRadians(offsetSeconds)) : null;
+
+        // The same at the station's pass nearest to that time.
+        private AxisTurn? HomeTiltNear(double offsetSeconds)
+            => HomeStation?.TurnsIntoOrbit == true && HomeStation.TryReadExactPass(
+                (long)Math.Round((offsetSeconds + HomeStation.BiasSeconds) / HomeStation.PeriodSeconds), out double pass) ? HomeTiltAt(pass) : null;
+
         private AxisTurn? TiltAt(string moonName, double offsetSeconds, double partTurn)
             => tilts != null && tilts.TryGetValue(moonName, out Func<double, double, AxisTurn?> tilt) ? tilt(offsetSeconds, partTurn) : null;
 
@@ -36,14 +51,20 @@ namespace Parsek
         /// about the path before its turn about the pole; null when nothing is. The same object for the same launch. Pure.</summary>
         internal IReadOnlyDictionary<string, ITiltedTurn> TiltsOf(in MoonLaunch launch)
         {
-            if (tilts == null || !Finite(launch.OffsetSeconds))
+            bool intoHomeOrbit = HomeStation?.TurnsIntoOrbit == true;
+            if ((tilts == null && !intoHomeOrbit) || !Finite(launch.OffsetSeconds))
                 return null;
             if (tiltsOf.TryGetValue(launch, out Dictionary<string, ITiltedTurn> found))
                 return found;
             if (tiltsOf.Count >= AimsKept)
                 tiltsOf.Clear();
             double pathTurn = TurnRadians(launch.OffsetSeconds) % TwoPi;
-            foreach (string moonName in tilts.Keys)
+            if (intoHomeOrbit && HomeTiltAt(launch.OffsetSeconds + launch.Home.ExtraSeconds) is AxisTurn home)
+                found = new Dictionary<string, ITiltedTurn>(StringComparer.Ordinal)
+                {
+                    [planetBody.BodyName] = LaunchSideTurn.OfPiece(home, double.NegativeInfinity, double.PositiveInfinity, planetBody.BodyName, GroundAngleOf),
+                };
+            foreach (string moonName in tilts?.Keys ?? Enumerable.Empty<string>())
             {
                 AxisTurn? tilt = TiltAt(moonName, launch.OffsetSeconds, tour?.Find(moonName)?.SideTurn(launch.OffsetSeconds, pathTurn) ?? pathTurn);
                 if (!tilt.HasValue)
@@ -55,7 +76,8 @@ namespace Parsek
         }
 
         private double GroundAngleOf(string bodyName, double ut)
-            => tiltedBodies.TryGetValue(bodyName, out BodyRotation body)
+            => (tiltedBodies != null && tiltedBodies.TryGetValue(bodyName, out BodyRotation body))
+                || string.Equals((body = planetBody).BodyName, bodyName, StringComparison.Ordinal)
                 ? TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, ut) % 360.0 : double.NaN;
 
         // ------------------------------------------------------------------ what is drawn

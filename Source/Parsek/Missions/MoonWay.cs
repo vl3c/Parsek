@@ -19,6 +19,12 @@ namespace Parsek
         /// <summary>For a flight that comes to the station from the ground, or goes down from it: when the station
         /// passes over the recorded ground as it did. Null for every other end.</summary>
         public StationOverhead Passes;
+        /// <summary>For a flight whose part at the station turns with the moon it comes from or goes to: that moon, the
+        /// station being met wherever on its orbit the turned path then crosses it (<see cref="Passes"/>). Null for every
+        /// other end.</summary>
+        public MoonTurn Moon;
+        // The planet's own turning (radians a second), where the path turns with the moon.
+        private double groundRate;
         /// <summary>For a flight that meets two stations of the planet on this way: how it comes from the one to the other. Null
         /// for every other.</summary>
         public StationHop Hop;
@@ -36,6 +42,15 @@ namespace Parsek
                 TurnRate = 2.0 * Math.PI / daySeconds, LapSeconds = passes.PeriodSeconds, BiasSeconds = passes.BiasSeconds, Passes = passes,
             };
 
+        /// <summary>A station that is met wherever the path crosses its orbit, turned as far as <paramref name="moon"/> has
+        /// gone round: once per lap of it against the moon.</summary>
+        internal static PlanetTie StationOnThePath(StationOverhead passes, MoonTurn moon, double daySeconds)
+            => new PlanetTie
+            {
+                TurnRate = 2.0 * Math.PI / moon.MeanLapSeconds, LapSeconds = passes.PeriodSeconds, BiasSeconds = passes.BiasSeconds, Passes = passes,
+                Moon = moon, groundRate = 2.0 * Math.PI / daySeconds,
+            };
+
         /// <summary>The second of two stations on the way out, met as it stands to the first.</summary>
         internal static PlanetTie StationAfterAnother(StationHop hop)
             => new PlanetTie
@@ -45,8 +60,13 @@ namespace Parsek
 
         internal bool IsStation => LapSeconds > 0.0;
 
-        /// <summary>How far the path at this end is turned <paramref name="offsetSeconds"/> later than recorded.</summary>
-        internal double TurnRadians(double offsetSeconds) => Passes != null && Hop != null ? Hop.Turn.Radians(offsetSeconds) : TurnRate * offsetSeconds;
+        /// <summary>How far the path is turned at this end (radians) on a flight that is there
+        /// <paramref name="offsetSeconds"/> later than recorded. Pure.</summary>
+        internal double TurnRadians(double offsetSeconds)
+            => Moon?.MoonRadians(offsetSeconds) ?? (Passes != null && Hop != null ? Hop.Turn.Radians(offsetSeconds) : TurnRate * offsetSeconds);
+
+        /// <summary>The same as the seconds the planet takes to turn so far. Pure.</summary>
+        internal double TurnedSeconds(double offsetSeconds) => Moon != null ? Moon.MoonRadians(offsetSeconds) / groundRate : offsetSeconds;
 
         /// <summary>How long after <paramref name="offsetSeconds"/> the station is next in its recorded place (0 to
         /// one lap); 0 on the ground.</summary>
@@ -61,13 +81,15 @@ namespace Parsek
         /// <summary>How the path at this end of the flight is turned about <paramref name="planetName"/>. Pure.</summary>
         internal LoopPathTurn PathTurnAt(string planetName)
         {
-            LoopPathTurn turn = !IsStation || Passes != null ? LoopPathTurn.WithGround
+            LoopPathTurn turn = Moon != null ? Moon.PathTurnWithTheMoon(planetName, groundRate)
+                : !IsStation || Passes != null ? LoopPathTurn.WithGround
                 : new LoopPathTurn(new Dictionary<string, double>(StringComparer.Ordinal) { [planetName] = 0.0 });
             return Hop?.PathTurnAfter(turn) ?? turn;
         }
 
         public override string ToString()
-            => Hop != null ? "two stations [" + Hop + "]" : Passes != null ? "station over the ground [" + Passes + "]" : IsStation ? "station lap=" + LapSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s" : "ground";
+            => Moon != null ? "station on the path turned with the moon [" + Passes + "]" : Hop != null ? "two stations [" + Hop + "]"
+                : Passes != null ? "station over the ground [" + Passes + "]" : IsStation ? "station lap=" + LapSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s" : "ground";
     }
 
     // One of the two ways between a planet and its moon: out from where the flight starts to the moon, or home
@@ -242,7 +264,8 @@ namespace Parsek
         /// <summary>What a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded changes on this
         /// way; false when it cannot be flown. Pure.</summary>
         internal bool TryFly(double offsetSeconds, out FlownWay flown)
-            => tie.Passes != null ? TryFlyOverGround(offsetSeconds, out flown)
+            => tie.Moon != null ? TryFlyToThePath(offsetSeconds, out flown)
+                : tie.Passes != null ? TryFlyOverGround(offsetSeconds, out flown)
                 : (lowOrbit != null ? TryFlyFromLowOrbit(offsetSeconds, out flown) : TryFlyStraight(offsetSeconds, out flown))
                     && (tie.Hop == null || tie.Hop.TryFlyOn(offsetSeconds + flown.ToStationSeconds, out flown.Beside));
 
@@ -339,6 +362,27 @@ namespace Parsek
             }
             flown = default;
             return false;
+        }
+
+        // The path is turned with the moon at both ends, so any pass of the station will do that the coast can be flown
+        // to: the one that asks least of the ship.
+        private bool TryFlyToThePath(double offsetSeconds, out FlownWay flown)
+        {
+            flown = default;
+            double least = double.PositiveInfinity;
+            long last = (long)Math.Floor((offsetSeconds + mostExtraSeconds + tie.BiasSeconds) / tie.LapSeconds);
+            for (long step = (long)Math.Ceiling((offsetSeconds - mostExtraSeconds + tie.BiasSeconds) / tie.LapSeconds); step <= last; step++)
+            {
+                if (!tie.Passes.TryReadExactPass(step, out double end))
+                    continue;
+                double extra = isHome ? end - offsetSeconds : offsetSeconds - end;
+                if (TryCoast(offsetSeconds, extra, SideTurn(offsetSeconds, extra), out MoonLaunch.Way way, out double burn) && burn < least)
+                {
+                    least = burn;
+                    flown.Way = way;
+                }
+            }
+            return least < double.PositiveInfinity;
         }
 
         // The coast `late` seconds longer, or as much shorter as brings it to the station's pass before.

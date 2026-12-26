@@ -115,7 +115,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.BurnRoundTheSun, Route, "kerbin-vant-burn-round-the-sun").Refused("MissingRouteProof"),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-past-duna-vant").Gap(S5Laps, Wait(1.92e7)),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-past-duna-vant").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-vant-and-back").Meets(),
+            Row(Situations.FitsNoRule, Loop, "kerbin-vant-and-back").Gap(S7, Rare(21)),
             Row(Situations.FitsNoRule, Route, "kerbin-vant-and-back").Refused("MissingRouteProof"),
             Row(Situations.PastAMoon, Loop, "sarnus-past-tekto-havous").Gap(S6, EdgeJump(22.5)).Gap(S7, Rare(176)),
             Row(Situations.PastAMoon, Route, "sarnus-past-tekto-havous").Refused("MissingRouteProof"),
