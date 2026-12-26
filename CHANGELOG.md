@@ -309,7 +309,7 @@ Not released yet.
 - **The Re-Fly question says what really happens:** the date you go back to, the ship you fly, and
   that ships recovered later keep their rewards. (S5-G3)
 - **Flying an Unfinished Flight again with Switch-To or Fly keeps it and its Re-Fly point** until it
-  is recovered or lands (a stashed one stays). (UNFINISHED-SLOT-CLOSED-BY-LATER-SWITCH-COMMIT)
+  is recovered or lands. (UNFINISHED-SLOT-CLOSED-BY-LATER-SWITCH-COMMIT)
 - **Flying an Unfinished Flight a second time no longer shows your first attempt** beside your ship.
   (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
 - **A Re-Fly or rewind waits when another program is using your save,** and one that cannot start
