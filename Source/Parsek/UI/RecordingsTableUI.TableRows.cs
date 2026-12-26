@@ -293,10 +293,16 @@ namespace Parsek
             var rec = committed[ri];
             if (ShouldSkipRecordingRow(rec, supersedes)) return false;
 
-            RecordingVisualKind visualKind = RecordingVisualClassifier.Classify(rec, committed);
-
             // Cross-link: detect target row during draw pass
             TrackCrossLinkRow(rec);
+
+            if (!rowList.BeginRow(
+                    new VisibleRowKey(null, rec.RecordingId,
+                        unfinishedFlightRowDepth > 0 ? RowKindStashRecording : RowKindRecording),
+                    holdsOpenField: RowHoldsOpenField(rec, ri)))
+                return false;
+
+            RecordingVisualKind visualKind = RecordingVisualClassifier.Classify(rec, committed);
 
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
             bool captureThisRow = alignmentDebugArmed && !alignmentDebugRowCaptured;
@@ -548,6 +554,7 @@ namespace Parsek
             }
 
             GUILayout.EndHorizontal();
+            rowList.EndRow();
 
             if (captureThisRow && Event.current.type == EventType.Repaint)
             {
@@ -928,6 +935,71 @@ namespace Parsek
                 if (!anyVisible) return false;
             }
 
+            bool expanded = expandedChains.Contains(blockId);
+            bool headerDrawn = rowList.BeginRow(new VisibleRowKey(blockId, null, RowKindBlock));
+            if (!headerDrawn && !expanded) return false;
+
+            if (string.IsNullOrEmpty(blockName)) blockName = logKind;
+            string logId = !string.IsNullOrEmpty(chainIdForPopup) ? chainIdForPopup : blockName;
+
+            // What the header's Rewind / Forward cell offers; the rows below compare against it.
+            int forwardIdx = FindAggregateForwardRecordingIndex(members, committed, now);
+            int blockRewindIdx = forwardIdx >= 0
+                ? -1
+                : FindAggregateLegacyRewindRecordingIndex(members, committed, now);
+            // Shown once: the block's target is usually the very launch its mission folder
+            // already offers, so under that folder the block draws a blank cell.
+            bool blockTimeSuppressed = forwardIdx >= 0
+                ? IsTimeTargetShownByEnclosingRow(forwardIdx, enclosingForwardTargetIdx)
+                : IsTimeTargetShownByEnclosingRow(blockRewindIdx, enclosingRewindTargetIdx);
+            LogEnclosingTimeSuppressionTransition("block:" + blockId, blockTimeSuppressed,
+                $"{logKind} '{logId}'");
+            if (headerDrawn)
+            {
+                DrawRecordingBlockHeaderRow(blockId, blockName, members, depth, committed, now, logId, logKind,
+                    expanded, forwardIdx, blockRewindIdx, blockTimeSuppressed);
+                rowList.EndRow();
+            }
+
+            if (expanded)
+            {
+                int savedEnclosingRewind = enclosingRewindTargetIdx;
+                int savedEnclosingForward = enclosingForwardTargetIdx;
+                ResolveChildEnclosingTimeTargets(
+                    forwardIdx, blockRewindIdx, blockTimeSuppressed,
+                    savedEnclosingForward, savedEnclosingRewind,
+                    out enclosingForwardTargetIdx, out enclosingRewindTargetIdx);
+                try
+                {
+                    // Section headers (design-mission-profile.md 4.9) go between the block
+                    // header and its rows, at the rows' former level; a row under a drawn
+                    // header moves one level in, any other row keeps its place.
+                    SectionRowGrouping sections = GetBlockSectionGrouping(blockId, members, committed);
+                    SectionLayoutStep[] sectionLayout = PlanBlockSectionLayout(sections, members, committed, supersedes);
+                    for (int m = 0; m < members.Count; m++)
+                    {
+                        SectionLayoutStep step = sectionLayout != null ? sectionLayout[m] : default(SectionLayoutStep);
+                        if (step.Header != null)
+                            DrawSectionHeaderRow(step.Header, RowIndent(depth + 1));
+                        if (DrawRecordingRow(members[m], committed, now,
+                            RowIndent(step.Nested ? depth + 2 : depth + 1), supersedes))
+                            return true;
+                    }
+                }
+                finally
+                {
+                    enclosingRewindTargetIdx = savedEnclosingRewind;
+                    enclosingForwardTargetIdx = savedEnclosingForward;
+                }
+            }
+            return false;
+        }
+
+        // A block's header row: the block of one vessel's recordings.
+        private void DrawRecordingBlockHeaderRow(string blockId, string blockName, List<int> members, int depth,
+            IReadOnlyList<Recording> committed, double now, string logId, string logKind,
+            bool expanded, int forwardIdx, int blockRewindIdx, bool blockTimeSuppressed)
+        {
             float indent = RowIndent(depth);
 
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
@@ -940,8 +1012,6 @@ namespace Parsek
                 new GUIContent("",
                     "Turn ghost playback on or off for every segment of this flight."),
                 rowToggle, GUILayout.Width(ColW_Enable));
-            if (string.IsNullOrEmpty(blockName)) blockName = logKind;
-            string logId = !string.IsNullOrEmpty(chainIdForPopup) ? chainIdForPopup : blockName;
             if (blockNewEnabled != blockAllEnabled && !RewatchEditLock.RefuseEdit("recordings-block-enable"))
             {
                 for (int m = 0; m < members.Count; m++)
@@ -959,7 +1029,6 @@ namespace Parsek
 
             if (indent > 0f) GUILayout.Space(indent);
 
-            bool expanded = expandedChains.Contains(blockId);
             string arrow = expanded ? "\u25bc" : "\u25b6";
 
             double blockStart = double.MaxValue, blockEnd = double.MinValue;
@@ -1055,17 +1124,6 @@ namespace Parsek
             // These rows aggregate recordings, so surface the same temporal
             // affordance as the recordings they contain.
             bool isRecording = parentUI.InFlightMode && parentUI.Flight.IsRecording;
-            int forwardIdx = FindAggregateForwardRecordingIndex(members, committed, now);
-            int blockRewindIdx = forwardIdx >= 0
-                ? -1
-                : FindAggregateLegacyRewindRecordingIndex(members, committed, now);
-            // Shown once: the block's target is usually the very launch its mission folder
-            // already offers, so under that folder the block draws a blank cell.
-            bool blockTimeSuppressed = forwardIdx >= 0
-                ? IsTimeTargetShownByEnclosingRow(forwardIdx, enclosingForwardTargetIdx)
-                : IsTimeTargetShownByEnclosingRow(blockRewindIdx, enclosingRewindTargetIdx);
-            LogEnclosingTimeSuppressionTransition("block:" + blockId, blockTimeSuppressed,
-                $"{logKind} '{logId}'");
             if (blockTimeSuppressed)
             {
                 GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Rewind));
@@ -1110,39 +1168,6 @@ namespace Parsek
             GUILayout.Label("", bodyCellLabel, GUILayout.Width(ColW_Hide));
 
             GUILayout.EndHorizontal();
-
-            if (expanded)
-            {
-                int savedEnclosingRewind = enclosingRewindTargetIdx;
-                int savedEnclosingForward = enclosingForwardTargetIdx;
-                ResolveChildEnclosingTimeTargets(
-                    forwardIdx, blockRewindIdx, blockTimeSuppressed,
-                    savedEnclosingForward, savedEnclosingRewind,
-                    out enclosingForwardTargetIdx, out enclosingRewindTargetIdx);
-                try
-                {
-                    // Section headers (design-mission-profile.md 4.9) go between the block
-                    // header and its rows, at the rows' former level; a row under a drawn
-                    // header moves one level in, any other row keeps its place.
-                    SectionRowGrouping sections = GetBlockSectionGrouping(blockId, members, committed);
-                    SectionLayoutStep[] sectionLayout = PlanBlockSectionLayout(sections, members, committed, supersedes);
-                    for (int m = 0; m < members.Count; m++)
-                    {
-                        SectionLayoutStep step = sectionLayout != null ? sectionLayout[m] : default(SectionLayoutStep);
-                        if (step.Header != null)
-                            DrawSectionHeaderRow(step.Header, RowIndent(depth + 1));
-                        if (DrawRecordingRow(members[m], committed, now,
-                            RowIndent(step.Nested ? depth + 2 : depth + 1), supersedes))
-                            return true;
-                    }
-                }
-                finally
-                {
-                    enclosingRewindTargetIdx = savedEnclosingRewind;
-                    enclosingForwardTargetIdx = savedEnclosingForward;
-                }
-            }
-            return false;
         }
 
         // Per-recording cache of the Status hover's used / carried clause. The six manifests

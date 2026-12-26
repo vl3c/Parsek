@@ -160,8 +160,14 @@ namespace Parsek.TestCommands
             // needs it to photograph the right-hand columns of a capped window.
             NewKey(ScrollXKey, UiStateKeyKind.Value),
 
-            // The Missions tab's list offset in pixels: only the rows in view are drawn, so a
-            // picture or a frame time of a lower stretch needs the list there.
+            // The list offset in pixels of the tab in front: only the rows in view are drawn,
+            // so a picture or a frame time of a lower stretch needs the list there.
+            NewKey(ScrollYKey, UiStateKeyKind.Value),
+        };
+
+        private static readonly UiStateKeySpec[] KerbalsKeys = new[]
+        {
+            // The list offset in pixels, as above.
             NewKey(ScrollYKey, UiStateKeyKind.Value),
         };
 
@@ -174,13 +180,15 @@ namespace Parsek.TestCommands
         {
             if (window == TestCommandUiAction.TimelineWindow) return TimelineKeys;
             if (window == TestCommandUiAction.MissionsWindow) return MissionsKeys;
+            if (window == TestCommandUiAction.KerbalsWindow) return KerbalsKeys;
             return null;
         }
 
         /// <summary>The windows this op drives, comma-joined for the reject
         /// message.</summary>
         internal static string StatefulWindowNames =>
-            TestCommandUiAction.TimelineWindow + "," + TestCommandUiAction.MissionsWindow;
+            TestCommandUiAction.TimelineWindow + "," + TestCommandUiAction.MissionsWindow
+            + "," + TestCommandUiAction.KerbalsWindow;
 
         /// <summary>One window's key tokens, comma-joined, for the reject message.</summary>
         internal static string StateKeyNamesFor(string window)

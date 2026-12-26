@@ -1021,9 +1021,9 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The Recordings tab draws FOUR kinds of row under one header - the recording leaf
-        /// (<c>DrawRecordingRow</c>), the folder (<c>DrawGroupTree</c>), the chain / grouped
-        /// block (<c>DrawRecordingBlock</c>) and the STASH virtual group
-        /// (<c>DrawVirtualUnfinishedFlightsGroup</c>) - and one column is CONDITIONAL: the
+        /// (<c>DrawRecordingRow</c>), the folder (<c>DrawGroupHeaderRow</c>), the chain / grouped
+        /// block (<c>DrawRecordingBlockHeaderRow</c>) and the STASH virtual group
+        /// (<c>DrawVirtualUnfinishedFlightsHeaderRow</c>) - and one column is CONDITIONAL: the
         /// Watch column draws only while <c>parentUI.InFlightMode</c>. Every row kind must
         /// draw the header's exact column sequence - name column included - with the Watch
         /// column behind the SAME guard, or in flight every column right of the gap shifts.
@@ -1061,16 +1061,16 @@ namespace Parsek.Tests
             foreach (var site in new[]
                      {
                          Tuple.Create("DrawRecordingRow", RecordingsTableUISourceFiles.TableRows),
-                         Tuple.Create("DrawGroupTree", RecordingsTableUISourceFiles.GroupTree),
-                         Tuple.Create("DrawRecordingBlock", RecordingsTableUISourceFiles.TableRows),
-                         Tuple.Create("DrawVirtualUnfinishedFlightsGroup",
+                         Tuple.Create("DrawGroupHeaderRow", RecordingsTableUISourceFiles.GroupTree),
+                         Tuple.Create("DrawRecordingBlockHeaderRow", RecordingsTableUISourceFiles.TableRows),
+                         Tuple.Create("DrawVirtualUnfinishedFlightsHeaderRow",
                              RecordingsTableUISourceFiles.UnfinishedFlights),
                      })
             {
                 string method = site.Item1;
                 file = Path.Combine("UI", site.Item2);
                 prepared = ReadPreparedSource(file);
-                // From the method's signature rather than MethodBody: DrawGroupTree's Watch
+                // From the method's signature rather than MethodBody: DrawGroupHeaderRow's Watch
                 // log lines nest quotes inside interpolation holes, which the literal masker
                 // does not model, so its brace walk ends that body early. The row span only
                 // counts Begin/EndHorizontal calls, which no literal carries.
