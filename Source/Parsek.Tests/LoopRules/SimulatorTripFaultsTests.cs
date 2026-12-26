@@ -11,8 +11,9 @@ namespace Parsek.Tests.LoopRules
 {
     /// <summary>
     /// The paths of the trips of the simulator's tab "All trips", read from <c>trips.json</c>, which <see cref="SimulatorTripsTests"/>
-    /// holds to the game: no launch may jump at the edge of a body's space, leave with a corner of more than 90 degrees or miss its
-    /// dock. What the game gets wrong today is in <c>TripFaultsToday.txt</c>, a line for each trip and way of replaying it, so a new
+    /// holds to the game: no launch may jump at the edge of a body's space, leave with a corner of more than 90 degrees, miss its
+    /// dock or go out of sight. A jump on the way in is allowed where no better way was found (owner, 2026-12-26) and is in the list
+    /// all the same. What the game does today is in <c>TripFaultsToday.txt</c>, a line for each trip and way of replaying it, so a new
     /// fault is red, and so is a line whose fault is gone. A PR that writes trips.json again runs this class with
     /// <c>PARSEK_TRIP_FAULTS_WRITE=1</c>: it takes out what is gone and lowers what is smaller. It never adds one; <c>=all</c>
     /// does, for a fault that is known and has a row in the todo file.
@@ -20,50 +21,46 @@ namespace Parsek.Tests.LoopRules
     public class SimulatorTripFaultsTests
     {
         /// <summary>A step at an edge, in radii of the body's space, a corner on the way out in degrees, and a miss at a dock in metres,
-        /// that nobody sees or that the rules allow (docs/dev/route-and-loop-rules.md, "Moho").</summary>
-        internal const double JumpSpheres = 0.05, CornerDeg = 90.0, MissMeters = 2500.0;
+        /// that nobody sees; and how long a ship may be out of sight.</summary>
+        internal const double JumpSpheres = 0.05, CornerDeg = 90.0, MissMeters = 2500.0, HiddenSeconds = 60.0;
         // As the rule tables have it: a fault may grow by a quarter before it is a new one.
         private const double MayGrow = 1.25;
 
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private static readonly Regex Way = new Regex(",\"way\":.*(?=\\}$)");
-        private static readonly Regex Miss = new Regex(@"\[""(?<kind>edge|dock|undock|landing|liftoff)"",""(?<body>\w+)"",(?<at>[^,\]]+),(?<size>[^,\]]+)(?:,(?<spheres>[^,\]]+))?\]");
+        private static readonly Regex Miss = new Regex(@"\[""(?<kind>into|out|flash|hidden|dock|undock|landing|liftoff)"",""(?<body>\w+)"",(?<at>[^,\]]+),(?<size>[^,\]]+)(?:,(?<spheres>[^,\]]+))?\]");
         private static string TripsFile => Path.Combine(Path.GetDirectoryName(SimulatorExamplesTests.SourceFile), "trips.json");
         private static string ListFile => Path.Combine(MatrixTests.DocsDev, "..", "..", "Source", "Parsek.Tests", "LoopRules", "TripFaultsToday.txt");
 
-        // The bodies whose space a place is in, from the body itself outward.
-        private static List<string> Spaces(string body)
-        {
-            Dictionary<string, string> parent = LoopWorld.StockTable().ToDictionary(b => b.Name, b => b.Parent);
-            var spaces = new List<string>();
-            for (string b = body; !string.IsNullOrEmpty(b) && b != "Sun"; b = parent[b])
-                spaces.Add(b);
-            return spaces;
-        }
-
-        /// <summary>The faults of one line of trips.json: what, and the worst of all its launches. <paramref name="to"/>: the body it goes to.</summary>
-        internal static SortedDictionary<string, double> Faults(string to, string json)
+        /// <summary>The faults of one line of trips.json: what, and the worst of all its launches. A frame drawn elsewhere (flash) is not one here.</summary>
+        internal static SortedDictionary<string, double> Faults(string json)
         {
             var faults = new SortedDictionary<string, double>(StringComparer.Ordinal);
             void Add(string what, double size)
             {
                 if (!faults.TryGetValue(what, out double had) || size > had) faults[what] = size;
             }
-            List<string> goal = Spaces(to);
             foreach (Match m in Miss.Matches(Way.Replace(json, "")))
             {
                 string kind = m.Groups["kind"].Value, body = m.Groups["body"].Value;
                 double size = double.Parse(m.Groups["size"].Value, IC);
-                if (kind != "edge")
+                switch (kind)
                 {
-                    if (size > MissMeters) Add(kind + " at " + body + ", km", size / 1e3);
-                    continue;
+                    case "into":
+                    case "out":
+                        double jump = double.Parse(m.Groups["spheres"].Value, IC);
+                        if (jump > JumpSpheres) Add("jumps " + (kind == "into" ? "into " : "out of ") + body + ", radii of its space", jump);
+                        if (kind == "out" && size > CornerDeg) Add("corner out of " + body + ", degrees", size);
+                        break;
+                    case "flash":
+                        break;
+                    case "hidden":
+                        if (size >= HiddenSeconds) Add("not drawn at " + body + ", seconds", size);
+                        break;
+                    default:
+                        if (size > MissMeters) Add(kind + " at " + body + ", km", size / 1e3);
+                        break;
                 }
-                bool into = goal.Contains(body);
-                double jump = double.Parse(m.Groups["spheres"].Value, IC);
-                // With a corner above 90 degrees on the way in the icon may jump to where the turned way begins: across that space at most.
-                if (jump > JumpSpheres && !(into && size > CornerDeg && jump <= 2.0)) Add("jumps " + (into ? "into " : "out of ") + body + ", radii of its space", jump);
-                if (!into && size > CornerDeg) Add("corner out of " + body + ", degrees", size);
             }
             return faults;
         }
@@ -76,8 +73,7 @@ namespace Parsek.Tests.LoopRules
                 string key = m.Groups["key"].Value;
                 if (!key.Contains(" > "))
                     continue;
-                string to = key.Split('>')[1].Trim().Split(' ')[0];
-                SortedDictionary<string, double> faults = Faults(to == "KSC" ? "Kerbin" : to, m.Groups["json"].Value);
+                SortedDictionary<string, double> faults = Faults(m.Groups["json"].Value);
                 if (faults.Count > 0) all[key] = faults;
             }
             return all;
@@ -141,17 +137,20 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a reading of the file that finds no fault in a flight that has one, or one where the rules allow it.
         [Theory]
-        [InlineData("Pol", "[\"edge\",\"Eve\",100,30,0.04]", "")]
-        [InlineData("Pol", "[\"edge\",\"Eve\",100,30,1.5]", "jumps out of Eve, radii of its space=1.5")]
-        [InlineData("Pol", "[\"edge\",\"Eve\",100,95,3e-06]", "corner out of Eve, degrees=95")]
-        [InlineData("Pol", "[\"edge\",\"Jool\",100,95,1.9]", "")]
-        [InlineData("Pol", "[\"edge\",\"Jool\",100,95,260]", "jumps into Jool, radii of its space=260")]
-        [InlineData("Pol", "[\"edge\",\"Jool\",100,85,1.9],[\"edge\",\"Pol\",100,85,2.5]", "jumps into Jool, radii of its space=1.9 jumps into Pol, radii of its space=2.5")]
-        [InlineData("Pol", "[\"dock\",\"Pol\",100,101000]", "dock at Pol, km=101")]
-        [InlineData("Pol", "[\"dock\",\"Pol\",100,2000]", "")]
-        [InlineData("Pol", "[\"dock\",\"Pol\",100,3000]],[5,6,[],[[\"dock\",\"Pol\",100,9000]]", "dock at Pol, km=9")]
-        public void TheFaultsOfALine_AreThoseTheRulesForbid(string to, string misses, string told)
-            => Assert.Equal(told, string.Join(" ", Faults(to, "{\"launches\":[[1,2,[\"a\",0,1],[" + misses + "]]],\"way\":[[\"dock\",\"Pol\",1,99999]]}")
+        [InlineData("[\"out\",\"Eve\",100,30,0.04]", "")]
+        [InlineData("[\"out\",\"Eve\",100,30,1.5]", "jumps out of Eve, radii of its space=1.5")]
+        [InlineData("[\"out\",\"Eve\",100,95,3e-06]", "corner out of Eve, degrees=95")]
+        [InlineData("[\"into\",\"Jool\",100,95,0.0044]", "")]
+        [InlineData("[\"into\",\"Jool\",100,95,1.9]", "jumps into Jool, radii of its space=1.9")]
+        [InlineData("[\"into\",\"Jool\",100,85,1.9],[\"into\",\"Pol\",100,85,2.5]", "jumps into Jool, radii of its space=1.9 jumps into Pol, radii of its space=2.5")]
+        [InlineData("[\"flash\",\"Jool\",100,9000000]", "")]
+        [InlineData("[\"hidden\",\"Duna\",100,750]", "not drawn at Duna, seconds=750")]
+        [InlineData("[\"hidden\",\"Duna\",100,20]", "")]
+        [InlineData("[\"dock\",\"Pol\",100,101000]", "dock at Pol, km=101")]
+        [InlineData("[\"dock\",\"Pol\",100,2000]", "")]
+        [InlineData("[\"dock\",\"Pol\",100,3000]],[5,6,[],[[\"dock\",\"Pol\",100,9000]]", "dock at Pol, km=9")]
+        public void TheFaultsOfALine_AreWhatAViewerSees(string misses, string told)
+            => Assert.Equal(told, string.Join(" ", Faults("{\"launches\":[[1,2,[\"a\",0,1],[" + misses + "]]],\"way\":[[\"dock\",\"Pol\",1,99999]]}")
                 .Select(f => f.Key + "=" + f.Value.ToString("G6", IC))));
 
         // catches: a comparison that lets a new fault, a bigger one or a corrected one through.
