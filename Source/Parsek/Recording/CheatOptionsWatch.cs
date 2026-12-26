@@ -29,14 +29,19 @@ namespace Parsek
         internal const string SettingDetailPrefix = "difficulty-";
 
         /// <summary>
-        /// Fields of <c>CheatOptions</c>. Not among them, because a rival gains nothing by them:
-        /// <c>AllowPartClipping</c>, <c>NonStrictAttachmentOrientation</c>, <c>BiomesVisible</c> and
-        /// <c>PauseOnVesselUnpack</c>.
+        /// Fields of <c>CheatOptions</c>. A multiplayer game keeps them off (<see cref="ParsekRaceCheatHold"/>), but
+        /// not a test game or the teleport test mode, so a flight can still be marked by one.
         /// </summary>
         internal static readonly string[] Switches =
         {
             "InfinitePropellant", "InfiniteElectricity", "NoCrashDamage", "UnbreakableJoints", "IgnoreMaxTemperature",
             "IgnoreEVAConstructionMassLimit", "IgnoreKerbalInventoryLimits", "MiddleMouseClickSetPosition", "IgnoreAgencyMindsetOnContracts",
+        };
+
+        /// <summary>The other fields: a rival gains nothing by them, so they stay the player's.</summary>
+        internal static readonly string[] Free =
+        {
+            "AllowPartClipping", "NonStrictAttachmentOrientation", "BiomesVisible", "PauseOnVesselUnpack",
         };
 
         internal static readonly string[] Settings =

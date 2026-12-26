@@ -18,6 +18,8 @@ Not released yet.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
   controls in the difficulty window are grey. (MP-PROGRESSION-HELD)
+- **KSP's cheats are off in a multiplayer game.** Whoever creates it chooses whether teleport test
+  mode is allowed. (MP-CHEATS-OFF)
 - **A multiplayer game says when your KSP keeps you from scoring,** and names what differs, before
   you create, join or load it. (MP-RACE-CONTENT-CHECK)
 - **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts

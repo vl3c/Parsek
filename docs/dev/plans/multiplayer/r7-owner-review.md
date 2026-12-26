@@ -58,6 +58,18 @@ Damage. Read as every stock cheat switch and every debug button that hands out p
   `SinglePlayerInertnessTests`.
 - **Registers:** `GrepAuditTests.RaceGateReaders`, `SinglePlayerInertnessTests.Entries`.
 - **Size:** M. **Depends on:** nothing open. **PC:** in-game, lanes (the Create and Join pages).
+- **As built (2026-12-26):** `Controllers/ParsekRaceCheatHold.cs` (when the cheats are off, the sweep of every scene, the two
+  messages) and `Patches/RaceCheatBlockPatches.cs` (every control of the debug menu by page and handler, read in stock's
+  decompiled code). `HasRaceMark`, because a save whose Parsek is off after a failed load is played on and shared later.
+  `CheatOptions` has four free fields: `AllowPartClipping`, `NonStrictAttachmentOrientation`, `BiomesVisible`,
+  `PauseOnVesselUnpack`. Beyond the text above, also refused: the contract tools, create a kerbal, the kerbal material page,
+  the comet tools, the object thrower, the heat switch and the Physics pages, all in design 7.12's list. The Difficulty page
+  stays free, but for its agency mindset switch, a `CheatOptions` field. Two kinds of game keep the cheats: a test game, by
+  the manifest, and the teleport practice, which is a copy. The seam's own calls do not go through the debug menu, so
+  they need no exception. The key is `allowTeleportTest` in `race.cfg` and in the race mark, written only as False; the seam's
+  create step takes `teleport=on|off`. The creator's choice holds in a test game too. What was switched off stays off after the
+  player leaves the game. Tests: `RaceCheatBlockTests`, `RaceFacts` cell `CheatsStayOffInARaceOnly`, lanes RACE-10, RACE-19,
+  RACE-20 (none flown yet).
 
 ### R7-04 The points follow stock's own payments
 

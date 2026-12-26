@@ -55,7 +55,7 @@ namespace Parsek
             return new RaceLink(RaceFormat.LinkCurrent, race.RaceId, player.PlayerId, player.SiteSlot,
                 race.SiteTableId, race.LadderId, race.DateUnit, race.Calendar, race.AlternateSites,
                 race.GameMode, race.DifficultyDigest, partSets,
-                race.ContentTableId, race.AllowUnscoredPlay);
+                race.ContentTableId, race.AllowUnscoredPlay, race.AllowTeleportTest);
         }
 
         /// <summary>Null when the typed location can be opened and kept in <c>local.cfg</c>, else a <see cref="RaceSetupReasons"/> token.</summary>

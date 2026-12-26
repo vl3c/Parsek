@@ -31,6 +31,9 @@ namespace Parsek
     /// <para>And the two holds on the difficulty window: the launch rules' (<see cref="ParsekRaceLaunchHold"/>,
     /// plan R2-08) and the progression settings' (<see cref="ParsekRaceDifficultyHold"/>, plan R1-21).</para>
     ///
+    /// <para>And it switches KSP's cheats off in each scene of the save (<see cref="ParsekRaceCheatHold"/>, plan
+    /// R7-03).</para>
+    ///
     /// <para>It starts the exchange of each scene's session and gives it a part of each frame
     /// (<see cref="RaceSyncDriver"/>; <see cref="ParsekRaceScenario"/> ends it with the scene),
     /// and keeps what the exchange remembers of the save across its scenes.</para>
@@ -221,6 +224,8 @@ namespace Parsek
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
                 RaceSites.CheckLoadedGame(WantedSites(), scene.ToString());
                 session = ReconcileSession(false);
+                // The session tells a test game, which keeps its cheats.
+                ParsekRaceCheatHold.Sweep(scene.ToString());
             }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();

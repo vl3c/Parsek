@@ -34,6 +34,8 @@ namespace Parsek
         internal string ContentTableId;
         /// <summary>A game whose tree or counted parts differ from the table may play, without scoring.</summary>
         internal bool AllowUnscoredPlay = true;
+        /// <summary>Whether a player may practise with KSP's teleports; a file without the key allows it (owner, 2026-12-26).</summary>
+        internal bool AllowTeleportTest = true;
         /// <summary>Informational; may be null.</summary>
         internal string ParsekVersion;
         /// <summary>The <c>MOD_LIST</c> node as read, informational; null when absent.</summary>
@@ -245,7 +247,8 @@ namespace Parsek
                 return false;
             }
             m.PartSets = sets.GetValues(KeySet);
-            if (!RaceLinkCodec.TryReadContent(node, out m.ContentTableId, out m.AllowUnscoredPlay, out reason))
+            if (!RaceLinkCodec.TryReadContent(node, out m.ContentTableId, out m.AllowUnscoredPlay, out reason)
+                || !RaceLinkCodec.TryReadTeleport(node, out m.AllowTeleportTest, out reason))
                 return false;
             m.ParsekVersion = node.GetValue(KeyParsekVersion);
             m.ModList = node.GetNode(NodeModList);
@@ -387,6 +390,7 @@ namespace Parsek
             node.AddValue(KeyTestGame, Text(race.TestGame));
             node.AddValue(RaceLinkCodec.KeySiteTableId, race.SiteTableId);
             RaceLinkCodec.WriteContent(node, race.ContentTableId, race.AllowUnscoredPlay);
+            RaceLinkCodec.WriteTeleport(node, race.AllowTeleportTest);
             node.AddValue(KeyParsekVersion, race.ParsekVersion);
             race.Difficulty.CopyTo(node.AddNode(NodeDifficulty));
             ConfigNode sets = node.AddNode(NodePartSets);

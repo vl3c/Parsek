@@ -279,7 +279,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.CreateRules:
                     title = "New Multiplayer Game (3/3)";
-                    parts = ToFit(CreateRulesPage(), 545f, () => createAnswer);
+                    parts = ToFit(CreateRulesPage(), 617f, () => createAnswer);
                     break;
                 case RaceSetupPage.JoinFolder:
                     title = "Join a Multiplayer Game (1/2)";

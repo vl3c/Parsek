@@ -163,6 +163,8 @@ namespace Parsek
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
                 WhiteLabel("Once your game shows that a rival was first, flying earlier does not take it back. "
                     + "Whoever joins late can win only what nobody has reached yet."),
+                new DialogGUIToggle(create.AllowTeleportTest, RaceSetupText.TeleportSwitch, on => create.AllowTeleportTest = on, RowWidth, ControlHeight),
+                WhiteLabel(RaceSetupText.TeleportMeans),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),
             };

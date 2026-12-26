@@ -6556,7 +6556,7 @@ mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unkn
 sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
 for the sets this install has, the dialog's first offer; left out means none, so a lane never
 depends on the install by accident), `unscored=on|off` (on: a game that differs from the race content
-table may play without scoring), `mods=` (a comma list of `GameData` folders, two levels for a vendor's, `none`,
+table may play without scoring), `teleport=on|off` (on: teleport test mode is allowed), `mods=` (a comma list of `GameData` folders, two levels for a vendor's, `none`,
 or `all`, also when left out: every gameplay mod of this install, the dialog's first offer; MechJeb2 only when it is
 named), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). Both actions
 take `unscoredConfirm=continue|cancel` (above). A bad value is `racesetup-arg-invalid <key>=<value>`.
