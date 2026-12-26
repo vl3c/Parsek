@@ -15,6 +15,8 @@ namespace Parsek
         /// <summary>No flight shows it, whatever covers its date: Parsek was not installed, or the flight that
         /// earned it was discarded.</summary>
         internal bool NeverShown;
+        /// <summary>As <see cref="StandingMilestone.Coast"/>.</summary>
+        internal CoastToBody Coast;
     }
 
     /// <summary>
@@ -97,7 +99,7 @@ namespace Parsek
                         table.LeftOut++;
                     continue;
                 }
-                var found = new StandingMilestone { MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight };
+                var found = new StandingMilestone { MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight, Coast = row.Coast };
                 found.Since = firstShared.TryGetValue(KeyOf(found), out int since) ? since : nextSeq;
                 string date = DateOf(found);
                 StandingMilestone there;
@@ -147,8 +149,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The flight that was being recorded at a date the ledger books to none (a ship that coasts past the
-        /// Mun while the player is in the Tracking Station); empty when there was none.
+        /// The flight that was being recorded at a date the ledger books to none; empty when there was none.
+        /// A fly-by of a ship nobody was flying does not come here: its ship is known (<see cref="CoastToBody"/>).
         ///
         /// <para>The one the date was shared with before stays, whatever was flown since: with another it
         /// would look like a new date. A recording begins and ends at a sample, so one that ends just

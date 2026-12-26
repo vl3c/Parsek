@@ -91,6 +91,19 @@ Owner: "Count the fly-by and warn" on the card. The warning about cheats is R7-0
 - **Proof:** unit tests over the real career fixture (`Kerbin/Escape` and `Sun/Flyby` have no flight there), one with a second ship being
   flown; a lane: coast to the Mun, warp from the Tracking Station, sync, read the board.
 - **Size:** M. **Depends on:** nothing open. **PC:** flight (one new lane).
+- **As built (2026-12-26):** the rule is in design 7.8. The ledger row is not touched: `FlybyCapture`, called by the patch that
+  sees stock name the ship (`MilestoneKindCapturePatch`), keeps the ship and the second of the crossing in
+  `RACE_FACTS` (`FLYBY`), in a multiplayer save only. `RaceExportSource.Flybys.cs` books the date when it shares, and a row
+  gets a `COAST` child (additive, no new `raceFormat`; an older build reads the row as unverified). `FlightCover` accepts
+  it with the ship's `LEFTOVERS` row and `CoastToBody.LeadsTo`, two orbits asked at two dates (`Trajectory/SphereEntry.cs`).
+  - The second is right: on the real flights of `cs-career-mun1` and `cs-career-mun4` the orbit before the
+    border gives stock's own second (`FlybyOutsideFlightTests`).
+  - `Kerbin/Escape` is no fly-by and `Sun/Flyby` no row of the ladder, so the rows of that fixture stay as they
+    were. No committed career has a ladder fly-by without a flight; the case is built by hand in the tests.
+  - A save from before this build has no such facts, and its fly-bys stay as they were.
+  - Not covered: a second body met on one coast (Kerbin to the Sun to Duna with no flight in between).
+  - Lane `RACE-30-flyby-outside-flight` with the mission `b5_mun_coast`, not flown yet. The board oracle dates a fly-by by
+    the crossing too.
 
 ### R7-06 The Space Race window: Ranking and Timeline tabs
 

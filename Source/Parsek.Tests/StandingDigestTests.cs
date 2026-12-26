@@ -140,7 +140,7 @@ namespace Parsek.Tests
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
             Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags SaveMarks DebugCompletions FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation Tools Uncounted", fields(typeof(PublicRecording)));
-            Assert.Equal("MilestoneId UT RecordingId NeverShown", fields(typeof(PublicMilestone)));
+            Assert.Equal("MilestoneId UT RecordingId NeverShown Coast", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason CanPass Recordings FlightIds", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));

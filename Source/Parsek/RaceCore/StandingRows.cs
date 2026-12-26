@@ -46,6 +46,8 @@ namespace Parsek
         internal string RecordingId;
         /// <summary>The share number of the player's first standing with this date.</summary>
         internal int Since;
+        /// <summary>The way to the body when nobody flew the ship then; null for any other date.</summary>
+        internal CoastToBody Coast;
     }
 
     /// <summary>

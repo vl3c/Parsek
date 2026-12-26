@@ -2409,6 +2409,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCA-0, RCB-0 (optional) | T-58 | operator | no | unestimated | A campaign from a race created by the seam |
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
 | RACE-29-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | 100 s | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
+| RACE-30-flyby-outside-flight | R7-05 | operator | no (kRPC) | unmeasured, 7 to 9 min | A ship left on its way passes the Mun with the player in the Tracking Station, and the first counts for it |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

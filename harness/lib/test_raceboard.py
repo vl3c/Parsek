@@ -37,6 +37,11 @@ def reached(milestone, ut):
             "funds=16000 rep=3.0 sci=2.0" % milestone]
 
 
+def noted(milestone, ut, crossed, recorded=False):
+    return ["[LOG 12:00:01.000] [Parsek][INFO][FactCapture] Fly-by noted: id=%s ut=%.2f crossed=%.2f "
+            "recordedNow=%s flight=r1 pid=7 vessel='Mun probe'" % (milestone, ut, crossed, recorded)]
+
+
 def board(rows, players=(ANA, BOB), ladder="standard-1"):
     """``rows``: row id -> (holder or None, points)."""
     held = {p: [r for r in rows.values() if r[0] == p] for p in players}
@@ -137,6 +142,22 @@ class OracleTests(unittest.TestCase):
         # Two seconds are enough.
         apart = [dict(a, ut=a["ut"] + 1) for a in close]
         self.assertEqual(rb.STATUS_FAIL, self.judge(bobs_turn(after=held(ANA)), apart).status)
+
+    def test_a_flyby_counts_from_the_crossing_and_not_from_the_end_of_the_time_step(self):
+        # Ana's ship crossed 400 s after Bob's, and stock told of hers 600 s before his.
+        handed = [{"player": ANA, "milestone": "Mun/Flyby", "ut": 9 * DAY + 1000}]
+        late = reached("Mun/Flyby", 9 * DAY + 1600)
+        for lines, holder in ((noted("Mun/Flyby", 9 * DAY + 1600, 9 * DAY + 600) + late, BOB), (late, ANA)):
+            log = "\n".join([gate(BOB)] + lines + board({"Mun/Flyby": (holder, 1)})
+                            + mark("shared", 9 * DAY + 5000)) + "\n"
+            res = self.judge(log, handed, block(readings=("shared",)))
+            self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
+
+    def test_the_crossing_of_one_save_is_not_read_for_the_next(self):
+        log = "\n".join([gate(ANA)] + noted("Mun/Flyby", 900, 800) + [gate(BOB)] + reached("Mun/Flyby", 5000)
+                        + board({"Mun/Flyby": (BOB, 1)}) + mark("shared", 6000)) + "\n"
+        res = self.judge(log, (), block(readings=("shared",)))
+        self.assertEqual([5000.0], [a["ut"] for a in res.to_dict()["awards"]])
 
     def test_two_milestones_of_one_row_count_as_one(self):
         log = "\n".join([gate(ANA)] + reached("Mun/Splashdown", 50 * DAY)
@@ -361,6 +382,8 @@ class SourceSyncTests(unittest.TestCase):
                 (("GameActions", "GameStateStore.cs"),
                  "$\"AddEvent: {e.eventType} key='{e.key}' tag='{e.recordingId ?? \"\"}' ut={e.ut:F1} "),
                 (("TestCommands", "TestCommandMissionMark.cs"), '"MISSIONMARK label="'),
+                (("Controllers", "FlybyCapture.cs"), '"Fly-by noted: id=" + milestoneId + " ut="'),
+                (("Controllers", "FlybyCapture.cs"), '+ " crossed="'),
                 (("TestCommands", "ParsekTestCommandAddon.ListHandles.cs"),
                  '"listhandles kind={0} count={1} truncated={2}{3}"')):
             with self.subTest(literal=literal):

@@ -62,6 +62,7 @@ namespace Parsek
         internal IReadOnlyList<StandingMark> SaveMarksInSave = new StandingMark[0];
         /// <summary>The milestones a debug button completed, as the loaded save holds them.</summary>
         internal IReadOnlyList<StandingDebugCompletion> DebugCompletionsInSave = new StandingDebugCompletion[0];
+        internal IReadOnlyList<FlybyFact> FlybysInSave = new FlybyFact[0];
 
         /// <summary>
         /// How this install's tech tree and parts differ from the race's: what the player accepted to

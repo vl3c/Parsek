@@ -21,6 +21,26 @@ namespace Parsek
     }
 
     /// <summary>
+    /// The ship that reached a body first, and when: a ledger row has neither. Stock dates a fly-by with the end of
+    /// the time step it saw it in, which is up to half an hour long under warp.
+    /// </summary>
+    internal struct FlybyFact
+    {
+        /// <summary>As the ledger names it.</summary>
+        internal string MilestoneId;
+        /// <summary>The ledger's date.</summary>
+        internal double UT;
+        internal double CrossedUT;
+        /// <summary>A flight of the ship was being recorded, so the ledger's row names it or its mission.</summary>
+        internal bool RecordedNow;
+        internal uint Pid;
+        /// <summary>Null when it has none.</summary>
+        internal string LaunchGuid;
+        /// <summary>Its last finished flight at that moment; null with none, or when one was being recorded.</summary>
+        internal string RecordingId;
+    }
+
+    /// <summary>
     /// Whether this session records the facts only a race reads: which tools a flight used, and what
     /// happened to a vessel outside its recording (multiplayer design 7.12, plan R3E-06). The capture
     /// sites are ordinary Parsek code and ask <see cref="Armed"/>, so a single-player save records
@@ -37,7 +57,8 @@ namespace Parsek
     /// <para>And what the loaded race save's install differs in from its race (plan R3E-25), which the
     /// flights made meanwhile carry, and the dated marks of the save itself (<see cref="SaveMarks"/>).
     /// The first goes with the switch, the second with the save, and so do the milestones a debug button
-    /// completed (<see cref="DebugCompletions"/>, plan R3E-09).</para>
+    /// completed (<see cref="DebugCompletions"/>, plan R3E-09) and the ships that reached a body first
+    /// (<see cref="Flybys"/>, plan R7-05).</para>
     /// </summary>
     internal static class FactCapture
     {
@@ -59,6 +80,9 @@ namespace Parsek
         /// <summary>One left click on Max Progression completes 392 milestones; a save that rewinds and does it
         /// again and again must not grow without end.</summary>
         internal const int MaxDebugCompletions = 2000;
+
+        /// <summary>There is one for each body between two rewinds.</summary>
+        internal const int MaxFlybys = 2000;
 
         /// <summary>False until <see cref="ArmForLoadedSave"/> says otherwise, its only writer.</summary>
         internal static bool Armed { get; private set; }
@@ -84,6 +108,7 @@ namespace Parsek
 
         private static List<SaveMark> saveMarks;
         private static Dictionary<string, DebugCompletion> debugCompletions;
+        private static Dictionary<string, FlybyFact> flybys;
         private static Action contentLook;
 
         // The test tools live in this process. No load ends one: the seam stays armed until the game
@@ -236,8 +261,43 @@ namespace Parsek
             return all;
         }
 
-        /// <summary>How many <see cref="SaveMarks"/> and <see cref="DebugCompletions"/> there are.</summary>
-        internal static int KeptCount => (saveMarks?.Count ?? 0) + (debugCompletions?.Count ?? 0);
+        /// <summary>
+        /// Keeps which ship reached a body first, each (id, date) once: the first said stays. Nothing outside a race
+        /// save. It writes no log line, because every load says the save's again.
+        /// </summary>
+        /// <returns>False when nothing was added.</returns>
+        internal static bool NoteFlyby(FlybyFact fact)
+        {
+            if (!Armed || string.IsNullOrEmpty(fact.MilestoneId) || double.IsNaN(fact.UT + fact.CrossedUT) || double.IsInfinity(fact.UT + fact.CrossedUT))
+                return false;
+            flybys = flybys ?? new Dictionary<string, FlybyFact>(StringComparer.Ordinal);
+            string key = fact.UT.ToString("R", CultureInfo.InvariantCulture) + " " + fact.MilestoneId;
+            if (flybys.ContainsKey(key))
+                return false;
+            if (flybys.Count >= MaxFlybys)
+            {
+                ParsekLog.WarnRateLimited(Tag, "flybys-full", "Fly-by not kept, the list is full: limit="
+                    + MaxFlybys.ToString(CultureInfo.InvariantCulture) + " id=" + fact.MilestoneId);
+                return false;
+            }
+            flybys.Add(key, fact);
+            return true;
+        }
+
+        /// <summary>By date, then id; empty when none.</summary>
+        internal static List<FlybyFact> Flybys()
+        {
+            var all = flybys != null ? new List<FlybyFact>(flybys.Values) : new List<FlybyFact>();
+            all.Sort((a, b) =>
+            {
+                int c = a.UT.CompareTo(b.UT);
+                return c != 0 ? c : string.CompareOrdinal(a.MilestoneId, b.MilestoneId);
+            });
+            return all;
+        }
+
+        /// <summary>How many <see cref="SaveMarks"/>, <see cref="DebugCompletions"/> and <see cref="Flybys"/> there are.</summary>
+        internal static int KeptCount => (saveMarks?.Count ?? 0) + (debugCompletions?.Count ?? 0) + (flybys?.Count ?? 0);
 
         private static void ForgetContentDiffers()
         {
@@ -256,6 +316,7 @@ namespace Parsek
             TestToolingUsed = false;
             saveMarks = null;
             debugCompletions = null;
+            flybys = null;
         }
 
         /// <summary>The command seam is armed, from now until the game quits.</summary>

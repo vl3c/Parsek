@@ -844,6 +844,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # without rivals and with them leaves the same save. `export` (multiplayer T-25, claimed by
 # RACE-8-export-self-heal-offline): what a player shares while the shared folder is away goes out later, and
 # his own files in it are put back when somebody changed or deleted them.
+# `ship-left-alone` (multiplayer R7-05, claimed by RACE-30-flyby-outside-flight): a ship passes a body while the
+# player is in the Tracking Station, and the first fly-by counts for it with the date of its own orbit.
 # `integration` (multiplayer T-55, claimed by RCI-1 to RCI-9): single-player lanes with rewinds, Re-Flys, loads
 # and a supply route flown again inside a race, their own pins unchanged.
 # `holder-change` (multiplayer T-32, claimed by RACE-7-holder-change-folder-update): a rival's newer share
@@ -863,4 +865,4 @@ values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "pla
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
           "rival-ghosts", "isolation", "campaign", "integration", "holder-change", "export",
           "scoring-marks", "retake", "no-retakes", "refly", "paired-copies",
-          "gameplay-mods", "load-rule"]
+          "gameplay-mods", "load-rule", "ship-left-alone"]

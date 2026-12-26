@@ -24,6 +24,8 @@ Not released yet.
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
 - **In a multiplayer game, the new Space Race window shows who holds each first,** when every
   player got there, and the points. (MP-SPACE-RACE-WINDOW)
+- **In a multiplayer game a first fly-by counts for the ship that made it,** also while you are at
+  the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
 - **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
   one from them, also after you were away. (MP-RACE-MESSAGES)
 - **When a multiplayer game's end date has passed, the Space Race window and a message name the

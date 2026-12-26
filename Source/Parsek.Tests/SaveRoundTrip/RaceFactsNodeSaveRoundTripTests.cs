@@ -92,6 +92,25 @@ namespace Parsek.Tests.SaveRoundTrip
             Assert.Equal(3, node.CountNodes);
         }
 
+        /// <summary>The ship of each fly-by, once per id and date; a row that does not read goes back as it was.</summary>
+        [Fact]
+        public void TheFlybys_AreKeptOncePerIdAndDate()
+        {
+            var a = new FlybyFact { MilestoneId = "Mun/Flyby", UT = 0.1 + 0.2, CrossedUT = 0.1, Pid = 4000000000, LaunchGuid = "0123456789abcdef0123456789abcdef", RecordingId = "r1" };
+            var b = new FlybyFact { MilestoneId = "Mun/Flyby", UT = 5, CrossedUT = 5, RecordedNow = true };
+            var written = new RaceFactsNode();
+            written.Note(false, None, null, new[] { a, b, a });
+            ConfigNode node = Saved(written);
+            ConfigNode unread = node.AddNode(RaceFactsNode.NodeFlyby);
+            unread.AddValue("id", "Minmus/Flyby");
+            unread.AddValue("ut", "soon");
+            RaceFactsNode facts = Loaded(node);
+            Assert.Equal(new[] { a, b }, facts.Flybys);
+            facts.Note(false, None, null, new[] { b });
+            Assert.Equal(node.ToString(), Saved(facts).ToString());
+            Assert.Equal(3, node.CountNodes);
+        }
+
         [Fact]
         public void WhatANewerBuildWrote_GoesBackAsItWas()
         {
