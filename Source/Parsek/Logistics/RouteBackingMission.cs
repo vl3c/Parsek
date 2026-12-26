@@ -1979,25 +1979,15 @@ namespace Parsek.Logistics
             bool originStation = HasOrbitalOriginStation(route);
             RouteDestinationStation destination = ResolveDestinationStation(route);
 
-            // A route between two orbiting stations runs the station ladder (lock plan 4.6): its
-            // chain starts at the route's base, or at one derived from its cursors on the first
-            // ladder build (an existing route switches at once, owner ruling Q5). A route from the ground
-            // counts its launches the same way when its first stop is a station.
+            // Every route counts its launches on from its base, or from one derived from its cursors on the
+            // first such build (an existing route switches at once, owner ruling Q5): the station ladder (lock
+            // plan 4.6) and the timing to a moon (MoonTurn, MoonMeeting) read it, also for a route from a station
+            // to a base, so a station that is pushed moves no launch that has left. On any other route nothing reads it.
+            CopyLadderChain(route, mission, currentUT);
             bool fromGround = destination.Found && StationLadder.GroundLaunchesTurn && destination.StopIndex == 0
                 && (route.IsKscOrigin || route.Origin.IsSurface);
-            if (originStation && destination.Found)
-            {
-                CopyLadderChain(route, mission, currentUT);
-            }
-            else if (fromGround)
-            {
-                CopyLadderChain(route, mission, currentUT);
+            if (fromGround)
                 mission.RouteLaunchesFromGround = true;
-            }
-            // A route to a moon may be timed by it (MoonTurn, MoonMeeting), also one that lands before
-            // its station, and counts its launches the same way; on any other route nothing reads it.
-            else if (!originStation)
-                CopyLadderChain(route, mission, currentUT);
 
             // The docked time the loop leaves out. Handed over only while the route runs the cut
             // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.
@@ -2020,10 +2010,11 @@ namespace Parsek.Logistics
                 : route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
             mission.LoopAnchorUT = route.LoopAnchorUT;
-            // A stored launch chain is today's timing already.
-            mission.LoopTrueWindowsFromUT = route.CountsLaunchChain ? double.NaN : route.TrueWindowsFromUT;
+            // Launches the route has counted are today's timing already.
+            mission.LoopTrueWindowsFromUT = route.CountsTodaysLaunches ? double.NaN : route.TrueWindowsFromUT;
             mission.EarlierCadenceSeconds = route.BackingCadenceSeconds;
             mission.EarlierPhaseAnchorUT = route.BackingPhaseAnchorUT;
+            mission.RouteShipsFromUT = route.ShipsFromUT;
 
             // Rate-limited (per route): BuildMission is called UNCONDITIONALLY every
             // render frame by the ghost-driving selector (and every delivery-clock tick /
@@ -2204,14 +2195,22 @@ namespace Parsek.Logistics
             for (int i = destination.StopIndex + 1; i < route.Stops.Count; i++)
             {
                 RouteStop stop = route.Stops[i];
-                if (stop == null || stop.Endpoint.VesselPersistentId == 0 || !IsFiniteDockUT(stop.RecordedDockUT)
-                    || (next != null && Math.Abs(stop.RecordedDockUT - next.DockUT) <= StopDockMatchToleranceSeconds))
+                if (stop == null || stop.Endpoint.VesselPersistentId == 0 || !IsFiniteDockUT(stop.RecordedDockUT))
                     continue;
+                // The trip is in dock order: the next station stands where its dock is.
+                if (next != null && stop.RecordedDockUT >= next.DockUT - StopDockMatchToleranceSeconds)
+                {
+                    trip.AddStop(next.StationPid, next.StationGuid, next.DockUT, onGround: false);
+                    bool same = stop.RecordedDockUT <= next.DockUT + StopDockMatchToleranceSeconds;
+                    next = null;
+                    if (same)
+                        continue;
+                }
                 trip.AddStop(stop.Endpoint.VesselPersistentId, stop.Endpoint.LaunchGuid, stop.RecordedDockUT,
                     stop.Endpoint.IsSurface);
             }
             if (next != null)
-                trip.AddStop(next.StationPid, next.StationGuid, next.DockUT, onGround: false); // the run's last dock
+                trip.AddStop(next.StationPid, next.StationGuid, next.DockUT, onGround: false);
             return trip;
         }
 
@@ -3190,8 +3189,10 @@ namespace Parsek.Logistics
         {
             if (plan == null || (!plan.ReturnsToStart && plan.NextStation == null))
                 return;
-            mission.RouteGoesBack = plan.ReturnsToStart;
-            RouteDockedStay wait = plan.ReturnsToStart ? plan.ReturnStay : plan.NextStay;
+            // A run with a third station on its way waits for that one; its way back is a leg after it.
+            bool goesBack = plan.ReturnsToStart && plan.NextStation == null;
+            mission.RouteGoesBack = goesBack;
+            RouteDockedStay wait = goesBack ? plan.ReturnStay : plan.NextStay;
             if (wait != null)
                 mission.RouteLadderStay = new StationLadderStay
                 {
@@ -3199,9 +3200,9 @@ namespace Parsek.Logistics
                     StartUT = wait.OnRailsStartUT,
                     EndUT = wait.OnRailsEndUT,
                     LapSeconds = wait.OnRailsLapSeconds,
-                    HoldUT = plan.ReturnsToStart || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
+                    HoldUT = goesBack || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
                 };
-            mission.RouteNextDockUT = plan.ReturnsToStart ? double.NaN : plan.NextStation.DockUT;
+            mission.RouteNextDockUT = goesBack ? double.NaN : plan.NextStation.DockUT;
         }
 
         /// <summary>

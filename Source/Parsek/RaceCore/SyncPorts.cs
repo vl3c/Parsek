@@ -68,7 +68,7 @@ namespace Parsek
         internal KeepRule Kept;
         internal string KeptOf;
         /// <summary>The missions that an own standing took back, by id, until the player is told.</summary>
-        internal readonly HashSet<string> Left = new HashSet<string>(StringComparer.Ordinal);
+        internal readonly HashSet<string> TakenBack = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>What was warned of in this visit of the save, each once.</summary>
         internal readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The state of the copy to the shared folder as it was last logged.</summary>

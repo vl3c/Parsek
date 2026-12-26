@@ -356,7 +356,9 @@ namespace Parsek.Tests
             string lift = MethodBody(probe, "private void CheckUndrivenLift(");
             AssertBefore(lift, "\"probe-undriven-lift\")", "BuildPhaseMatchedReferenceOrbit(seed, seedBody, shift)", "undriven lift");
             string faithful = MethodBody(probe, "internal static FaithfulParitySample ComputeFaithfulOrbitParity(");
-            AssertBefore(faithful, "!AreSameConicElements(intendedSeed.Value, covering)", "\"probe-faithful\", GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift))", "faithful gate");
+            AssertBefore(faithful, "!AreSameConicElements(intendedSeed.Value, covering)", "CoveringAsDrawn(rec, recordingIndex, covering, lookupUT, loopShift, recordedBody)", "faithful gate");
+            Assert.Contains("\"probe-faithful\", GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift))",
+                MethodBody(probe, "internal static OrbitSegment CoveringAsDrawn("));
             Assert.Contains("BuildPhaseMatchedReferenceOrbit(drawnCovering, recordedBody, loopShift)", faithful);
             string synth = MethodBody(probe, "private void TrySampleAndEmitSynthesizedConicParity(");
             AssertBefore(synth, "\"probe-synthesized\")", "ComputeSynthesizedConicParity( renderedOrbit, renderedBody, intendedSeg,", "synthesized");

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -36,10 +37,52 @@ namespace Parsek
         /// when there is no such launch or it has not been resolved yet.</summary>
         internal abstract double LaunchUT(long launch);
 
+        /// <summary>What a launch is known by from one build to the next: when it leaves, and where ships of two windows may
+        /// leave together, or days apart, when it goes on from the station it waits at
+        /// (<see cref="Parsek.Reaim.ClimbToStation.Moon"/>).</summary>
+        internal double WindowUT(long launch) => LaunchUT(launch) + WaitSeconds(launch);
+
+        /// <summary>From the launch to <see cref="WindowUT"/>; 0 where the launch itself tells them apart.</summary>
+        internal virtual double WaitSeconds(long launch) => 0.0;
+
+        /// <summary>True for a launch a supply route sends no ship on: it would miss one of the stations the flight docks
+        /// with (docs/dev/route-and-loop-rules.md section 11).</summary>
+        internal virtual bool LeavesOut(long launch) => false;
+
         /// <summary>When the next launch leaves; NaN when none is known. A listed launch is strictly
         /// after <paramref name="nowUT"/>, a step may be <paramref name="nowUT"/> itself. On a unit
         /// that overlaps itself this counts every copy's launch.</summary>
         internal abstract double NextLaunchUT(double nowUT);
+
+        // So many windows are looked at for the time between two launches that leaves some of them out: each may have to be
+        // worked out first.
+        private const int WindowsCounted = 12, MostWindowsCounted = 24;
+
+        /// <summary>From one step to the next; NaN for launches with no even step.</summary>
+        internal virtual double StepSeconds => double.NaN;
+
+        /// <summary>The time between two launches that are not left out, on the average and at the longest, of the first
+        /// <see cref="WindowsCounted"/>, or of every <paramref name="every"/>th window from the first such launch on, as a
+        /// route counts them. No launch is resolved for it.</summary>
+        internal void CountSent(int every, out double typicalSeconds, out double longestSeconds)
+        {
+            int windows = Math.Max(WindowsCounted, Math.Min(MostWindowsCounted, WindowsCounted * every));
+            int sent = 0, since = 0, longest = every;
+            long first = -1L;
+            for (long launch = 0; launch < windows; launch++)
+            {
+                since++;
+                if ((first >= 0 && (launch - first) % every != 0) || LeavesOut(launch))
+                    continue;
+                longest = Math.Max(longest, since);
+                if (first < 0)
+                    first = launch;
+                sent++;
+                since = 0;
+            }
+            longestSeconds = Math.Max(longest, since) * StepSeconds;
+            typicalSeconds = Math.Max(every, windows / (double)Math.Max(1, sent)) * StepSeconds;
+        }
 
         /// <summary>While no next launch is known: when the search for one goes on, and up to where it
         /// has looked. False when nothing is being searched.</summary>
@@ -66,6 +109,10 @@ namespace Parsek
         /// waits and cuts counted; NaN when there is no such launch. An early departure does not move it:
         /// what it borrows is waited out on the way.</summary>
         internal abstract double EndUT(long launch);
+
+        /// <summary>When the last ship of launch <paramref name="launch"/> has arrived, on a flight that ships part from:
+        /// until then those that are there already are drawn on. No end elsewhere.</summary>
+        internal virtual double FlightEndUT(long launch) => double.PositiveInfinity;
 
         /// <summary>When launch <paramref name="launch"/> plays recorded time <paramref name="recordedUT"/>,
         /// the waits before it counted. False where that has to be searched for on the clock.</summary>
@@ -107,14 +154,25 @@ namespace Parsek
         internal virtual MissionRelaunchSchedule StationLadder => null;
 
         /// <summary>The launch up at <paramref name="ut"/> and by how much time it misses the station it
-        /// docks at: the one it is timed to, or the one its way back ends at
-        /// (<paramref name="laterDock"/>). False when the launch meets no station there, which costs
+        /// docks at: the one it is timed to, or its later dock number
+        /// <paramref name="laterDock"/> (<see cref="LoopStationApproachPlan.LaterDock"/>). False when the launch meets no station there, which costs
         /// nothing to ask without a list.</summary>
         internal virtual bool TryGetActiveStationLeftover(
-            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+            double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             launch = 0;
             leftoverSeconds = double.NaN;
+            return false;
+        }
+
+        /// <summary>How launch <paramref name="launch"/>, flown <paramref name="offsetSeconds"/> after the recorded
+        /// one, comes to the station it is timed to: how far its path is turned there, as the seconds the body
+        /// the station goes round takes to turn that far, and by how much time it misses it. False when it meets none and
+        /// for a launch whose turn there is not known.</summary>
+        internal virtual bool TryGetStationTurn(
+            long launch, out double offsetSeconds, out double turnedSeconds, out double leftoverSeconds)
+        {
+            offsetSeconds = turnedSeconds = leftoverSeconds = double.NaN;
             return false;
         }
 
@@ -141,6 +199,15 @@ namespace Parsek
         internal virtual double PlanetTurnSeconds(
             double ut, double loopUT, bool onStationClock, int member = -1) => 0.0;
 
+        /// <summary>
+        /// For a part of the flight that keeps its place over the ground after changed laps
+        /// (<see cref="LandingAfterLaps"/>) and that the ship, drawn at <paramref name="loopUT"/>, has not
+        /// reached: how much longer than recorded the launch up at <paramref name="ut"/> still takes to its
+        /// recorded instant <paramref name="pieceUT"/> (what is left of the wait before it). Null for any
+        /// other part.
+        /// </summary>
+        internal virtual double? ExtraSecondsToGroundPiece(double ut, double loopUT, int member, double pieceUT) => null;
+
         /// <summary>The recorded instant from which <paramref name="member"/>'s orbits turn with the ground,
         /// its way down after changed laps (<see cref="LandingAfterLaps"/>); null for none.</summary>
         internal virtual double? ConicsTurnFromUT(int member) => null;
@@ -164,24 +231,25 @@ namespace Parsek
         /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
         internal virtual LoopPathTurn PathTurn => null;
 
-        /// <summary>The same for <paramref name="recordingId"/>: a ship left behind where the others wait in a low
-        /// orbit keeps the turn it was brought up with.</summary>
+        /// <summary>The same for <paramref name="recordingId"/>: a ship left behind where the others wait or turn off
+        /// keeps the turn it was brought up with, and one that stays up when they land keeps the later one.</summary>
         internal virtual LoopPathTurn PathTurnOf(string recordingId) => PathTurn;
 
-        /// <summary>The wait in its low orbit of the launch up at <paramref name="ut"/>, with the head at recorded
-        /// time <paramref name="loopUT"/>; the default for one that flies none.</summary>
-        internal virtual LoopPathTurn.Wait PathWait(double ut, double loopUT) => default(LoopPathTurn.Wait);
+        /// <summary>How the launch up at <paramref name="ut"/> brings the parts of its path together, with the head
+        /// at recorded time <paramref name="loopUT"/>; the default for one flown as recorded, and for a
+        /// <paramref name="member"/> that stands on the ground through all of it.</summary>
+        internal virtual LoopPathTurn.Wait PathWait(double ut, double loopUT, int member) => default(LoopPathTurn.Wait);
 
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way, so
         /// each launch has orbits of its own.</summary>
         internal virtual bool AimsItsCoasts => false;
 
-        /// <summary>What aims the ships of launch <paramref name="launch"/> again, and how long after the
-        /// recorded one it leaves. False when it is flown as recorded.</summary>
-        internal virtual bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
+        /// <summary>What aims the ships of launch <paramref name="launch"/> again, and by how much. False when it is
+        /// flown as recorded.</summary>
+        internal virtual bool TryGetAimedLaunch(long launch, out MoonTurn moon, out MoonLaunch aim)
         {
             moon = null;
-            offsetSeconds = double.NaN;
+            aim = default;
             return false;
         }
 
@@ -249,6 +317,10 @@ namespace Parsek
                 ? GhostPlaybackLogic.EffectiveLaunchSpanSeconds(timing, spanSeconds) : spanSeconds);
         }
 
+        internal override double FlightEndUT(long launch)
+            => schedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing) && timing.FlightEndUT > 0.0
+                ? timing.FlightEndUT : double.PositiveInfinity;
+
         internal override bool TryGetEventUT(long launch, double recordedUT, out double liveUT)
         {
             liveUT = double.NaN;
@@ -299,13 +371,31 @@ namespace Parsek
         }
 
         internal override bool TryGetActiveStationLeftover(
-            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+            double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             leftoverSeconds = double.NaN;
+            // A flight past other planets is turned until its station is in place, so nothing is left over.
+            if (schedule.DrawsEachLaunch)
+            {
+                leftoverSeconds = 0.0;
+                return schedule.TryResolveActiveLaunch(ut, out _, out launch);
+            }
             return schedule.TryResolveActiveLaunch(ut, out _, out launch)
-                && (laterDock
-                    ? schedule.TryGetLaterStationLeftoverSeconds(launch, out leftoverSeconds)
+                && (laterDock > 0
+                    ? schedule.TryGetLaterStationLeftoverSeconds(launch, laterDock, out leftoverSeconds)
                     : schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds));
+        }
+
+        internal override bool TryGetStationTurn(
+            long launch, out double offsetSeconds, out double turnedSeconds, out double leftoverSeconds)
+        {
+            offsetSeconds = LaunchUT(launch) - spanStartUT;
+            turnedSeconds = schedule.PathTurn == null ? 0.0 : offsetSeconds;
+            leftoverSeconds = double.NaN;
+            return (schedule.TryGetTurnAtMeeting(launch, ref turnedSeconds)
+                    || (!schedule.LaunchRetimesCoastToStation(launch)
+                        && (schedule.PathTurn == null || ReferenceEquals(schedule.PathTurn, LoopPathTurn.WithGround))))
+                && schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds);
         }
 
         internal override bool TryGetStartStation(
@@ -325,6 +415,15 @@ namespace Parsek
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 
+        internal override double? ExtraSecondsToGroundPiece(double ut, double loopUT, int member, double pieceUT)
+        {
+            if (schedule.Landing == null || !schedule.Landing.TryFindStretch(member, pieceUT, out GroundStretch stretch)
+                || loopUT >= stretch.FromUT || !schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch))
+                return null;
+            return schedule.ClockShiftAt(launch, pieceUT)
+                - GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(ut, launchUT, loopUT, spanStartUT);
+        }
+
         internal override double? ConicsTurnFromUT(int member) => schedule.Landing?.ConicsTurnFromUT(member);
 
         internal override bool PlaysOnAfterWait(string recordingId, out double waitUT)
@@ -340,14 +439,13 @@ namespace Parsek
             => schedule.LeavesOutDroppedStage(index, launch);
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;
-        internal override LoopPathTurn PathTurnOf(string recordingId)
-            => schedule.GoesOnBesideTheWait(recordingId, out _) ? LoopPathTurn.WithGround : schedule.PathTurn;
-        internal override LoopPathTurn.Wait PathWait(double ut, double loopUT)
+        internal override LoopPathTurn PathTurnOf(string recordingId) => schedule.PathTurnOf(recordingId);
+        internal override LoopPathTurn.Wait PathWait(double ut, double loopUT, int member)
             => schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch)
-                ? schedule.PathWait(launch, loopUT, (ut - launchUT) - (loopUT - spanStartUT)) : default(LoopPathTurn.Wait);
+                ? schedule.PathWait(launch, loopUT, (ut - launchUT) - (loopUT - spanStartUT), member) : default(LoopPathTurn.Wait);
         internal override bool AimsItsCoasts => schedule.AimsItsCoasts;
-        internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
-            => schedule.TryGetAimedLaunch(launch, out moon, out offsetSeconds);
+        internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out MoonLaunch aim)
+            => schedule.TryGetAimedLaunch(launch, out moon, out aim);
         internal override double MinIntervalSeconds => schedule.MinIntervalSeconds;
         internal override double MaxIntervalSeconds => schedule.MaxIntervalSeconds;
         internal override bool AllWithinTolerance => schedule.AllLaunchesWithinTolerance;

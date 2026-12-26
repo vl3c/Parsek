@@ -75,6 +75,17 @@ namespace Parsek
         public CirclingDeparture Circling;
     }
 
+    /// <summary>
+    /// A leg after the first later one: the station its dock is at, and which of the ladder's later places
+    /// (<see cref="StationLadderInput.Later"/>) lie on it, from <see cref="FirstPlace"/> up to, not
+    /// including, <see cref="EndPlace"/>; none when the recording gives nowhere to wait.
+    /// </summary>
+    internal struct LadderFurtherLeg
+    {
+        public StationLadderStrict Station;
+        public int FirstPlace, EndPlace;
+    }
+
     internal static partial class StationLadder
     {
         internal const string StayUnusable = "stay-unusable";
@@ -188,21 +199,11 @@ namespace Parsek
                 input.Stay = stay;
                 input.StayReason = RefuseStay(input, stay);
                 if (input.StayReason == null || input.StayReason == StayReturnNotTimed)
-                    places.Add(new LadderPlace
-                    {
-                        Kind = WaitKind.DockedLaps, StartUT = stay.StartUT, EndUT = stay.EndUT, LapSeconds = stay.LapSeconds,
-                        RecordedLaps = stay.RecordedLaps, MinSteps = -stay.RecordedLaps, MaxSteps = MaxExtraDockedLaps,
-                        HoldUT = stay.HoldsClock ? stay.HoldUT : double.NaN,
-                    });
+                    places.Add(PlaceOf(stay));
                 input.Later = places.ToArray();
             }
             if (back != null && IsCoastBack(input, back))
-                places.Add(new LadderPlace
-                {
-                    Kind = WaitKind.CoastLaps, StartUT = back.StartUT, EndUT = back.EndUT, LapSeconds = back.PeriodSeconds,
-                    RecordedLaps = back.RecordedLaps, MinSteps = back.MinExtraLaps, MaxSteps = back.MaxExtraLaps,
-                    HoldUT = back.HoldUT,
-                });
+                places.Add(PlaceOf(back));
             // No laps to change docked or coasting, but the leg can circle: a place with no laps of
             // its own says which docks that circling moves.
             if (places.Count == 0 && circlingBack != null && circlingBack.StartUT > input.Strict[0].DockUT)
@@ -223,6 +224,101 @@ namespace Parsek
                         input.Strict[j].LaterPlaces = i + 1;
                         input.SearchesLater = true;
                     }
+        }
+
+        private static LadderPlace PlaceOf(in StationLadderStay stay) => new LadderPlace
+        {
+            Kind = WaitKind.DockedLaps, StartUT = stay.StartUT, EndUT = stay.EndUT, LapSeconds = stay.LapSeconds,
+            RecordedLaps = stay.RecordedLaps, MinSteps = -stay.RecordedLaps, MaxSteps = MaxExtraDockedLaps,
+            HoldUT = stay.HoldsClock ? stay.HoldUT : double.NaN,
+        };
+
+        private static LadderPlace PlaceOf(StationLadderCoast coast) => new LadderPlace
+        {
+            Kind = WaitKind.CoastLaps, StartUT = coast.StartUT, EndUT = coast.EndUT, LapSeconds = coast.PeriodSeconds,
+            RecordedLaps = coast.RecordedLaps, MinSteps = coast.MinExtraLaps, MaxSteps = coast.MaxExtraLaps,
+            HoldUT = coast.HoldUT,
+        };
+
+        // The later docks of a launch that settles by itself how long it waits before each (TurnedStationsLaunch):
+        // what is left at them is asked by their number, and none of them is a place of the wait search.
+        private static void AddLaterStations(StationLadderInput input, IReadOnlyList<PhaseConstraint> later)
+        {
+            if (later.Count == 0)
+                return;
+            input.Strict = new[] { input.Strict[0], ToStrict(later[0], input.UT0) };
+            input.FurtherLegs = new LadderFurtherLeg[later.Count - 1];
+            for (int n = 0; n < input.FurtherLegs.Length; n++)
+                input.FurtherLegs[n].Station = ToStrict(later[n + 1], input.UT0);
+        }
+
+        /// <summary>
+        /// Puts the legs after the first later one on the input, in recorded order. A place that does not lie
+        /// between the dock before its leg and the leg's own is left out: the leg then waits where it still
+        /// can. The live readings take no place away, as for the first leg.
+        /// </summary>
+        private static void AddFurtherLegs(StationLadderInput input, IReadOnlyList<StationLegOn> legs)
+        {
+            if (legs == null || legs.Count == 0)
+                return;
+            var places = new List<LadderPlace>(input.Later);
+            var further = new LadderFurtherLeg[legs.Count];
+            double after = input.Strict[0].DockUT;
+            for (int j = 1; j < input.Strict.Length; j++)
+                after = Math.Max(after, input.Strict[j].DockUT);
+            for (int i = 0; i < places.Count; i++)
+                after = Math.Max(after, places[i].EndUT);
+            for (int n = 0; n < further.Length; n++)
+            {
+                StationLegOn leg = legs[n];
+                var added = new LadderFurtherLeg { Station = ToStrict(leg.Station, input.UT0, leg.Passes), FirstPlace = places.Count };
+                double dockUT = added.Station.DockUT;
+                if (leg.Stay.RecordedLaps > 0 || leg.Stay.HoldsClock)
+                    AddBetween(places, PlaceOf(leg.Stay), ref after, dockUT);
+                if (leg.Coast != null)
+                    AddBetween(places, PlaceOf(leg.Coast), ref after, dockUT);
+                added.EndPlace = added.Station.LaterPlaces = places.Count;
+                after = Math.Max(after, dockUT);
+                if (double.IsNaN(input.SpanSeconds) && places.Count > added.FirstPlace)
+                    input.SpanSeconds = leg.Coast != null ? leg.Coast.SpanSeconds : leg.Stay.SpanSeconds;
+                NoteWayBack(input, added.Station);
+                further[n] = added;
+            }
+            input.FurtherLegs = further;
+            input.Later = places.ToArray();
+        }
+
+        private static void AddBetween(List<LadderPlace> places, in LadderPlace place, ref double after, double dockUT)
+        {
+            if (!(place.StartUT >= after - StayEdgeSeconds) || !(place.EndUT <= dockUT + StayEdgeSeconds)
+                || !(place.LapSeconds > 0.0) || place.MaxSteps < place.MinSteps)
+                return;
+            places.Add(place);
+            after = place.EndUT;
+        }
+
+        // The start station read at the first dock a run comes back to it at.
+        private static void NoteWayBack(StationLadderInput input, in StationLadderStrict dock)
+        {
+            if (dock.StationPid != input.OriginPid || input.OriginPid == 0u || double.IsNaN(dock.PeriodSeconds)
+                || !double.IsNaN(input.ReturnUT))
+                return;
+            input.ReturnUT = dock.DockUT;
+            input.ReturnBiasSeconds = dock.BiasSeconds;
+            input.ReturnPeriodSeconds = dock.PeriodSeconds;
+        }
+
+        // "further=[...] " of a build line, nothing without such legs.
+        private static string FormatFurtherLegs(StationLadderInput input)
+        {
+            if (input.FurtherLegs.Length == 0)
+                return "";
+            var ic = CultureInfo.InvariantCulture;
+            return "further=[" + string.Join("; ", Array.ConvertAll(input.FurtherLegs, leg =>
+                $"{leg.Station.StationPid.ToString(ic)} dock={leg.Station.DockUT.ToString("F2", ic)} " +
+                (double.IsNaN(leg.Station.PeriodSeconds) ? "not-in-place"
+                    : $"T={leg.Station.PeriodSeconds.ToString("F2", ic)}s tol={leg.Station.ToleranceSeconds.ToString("F2", ic)}s") +
+                $" places={(leg.EndPlace - leg.FirstPlace).ToString(ic)}")) + "] ";
         }
 
         private static bool IsFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);

@@ -93,11 +93,14 @@ namespace Parsek.TestCommands
             "ModuleB9AssignUiGroups",
         };
 
-        /// <summary>Modules whose look depends on context (ground, legs extending in free fall).</summary>
+        /// <summary>Modules whose look depends on context (ground, legs extending in free fall).
+        /// <c>FSwheel</c> is Firespitter's own wheel: in the air its <c>updateSuspension</c>
+        /// (Firespitter.dll, decompiled) hangs the wheel the full suspension distance down.</summary>
         internal static readonly string[] ContextDependentModules =
         {
             "LaunchClamp", "ModuleWheelBase", "ModuleWheelSuspension", "ModuleWheelDeployment",
             "ModuleGroundPart", "ModuleGroundExperiment", "ModuleGroundSciencePart", "ModuleGroundCommsPart",
+            "FSwheel",
         };
 
         /// <summary>The context-dependent modules whose part cannot exist in orbit at all
@@ -454,6 +457,30 @@ namespace Parsek.TestCommands
                     modules[t].SetValue("animSwitch", animSwitch ? "True" : "False", true);
                     written.Add($"{prefab.Modules[t].moduleName}[{t.ToString(Ic)}] animTime={closed.ToString("0.###", Ic)} " +
                         $"animSwitch={(animSwitch ? "True" : "False")} (closedPosition={bay.closedPosition.ToString("0.###", Ic)})");
+                }
+            }
+            return written;
+        }
+
+        /// <summary>Writes the values that stand a mod's part stowed
+        /// (<see cref="ModPartModuleRow.pressStowedValues"/> of the module's row) into the MODULE nodes of
+        /// the modules they name. Returns one description per value written.</summary>
+        internal static List<string> AuthorStowedValues(ConfigNode partNode, Part prefab, string moduleName)
+        {
+            var written = new List<string>();
+            if (partNode == null || !ModPartModuleTable.TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row)
+                || row.pressStowedValues == null) return written;
+            List<string> names = ModPartModulePoll.ModuleNames(prefab);
+            ConfigNode[] modules = partNode.GetNodes("MODULE");
+            if (modules.Length != names.Count) return written;
+            foreach (string value in row.pressStowedValues)
+            {
+                int dot = value.IndexOf('.'), equals = value.IndexOf('=');
+                for (int i = 0; i < names.Count; i++)
+                {
+                    if (names[i] != value.Substring(0, dot)) continue;
+                    modules[i].SetValue(value.Substring(dot + 1, equals - dot - 1), value.Substring(equals + 1), true);
+                    written.Add($"{names[i]}[{i.ToString(Ic)}] {value.Substring(dot + 1)}");
                 }
             }
             return written;

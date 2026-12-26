@@ -204,7 +204,7 @@ namespace Parsek
             if (!tree.Recordings.TryGetValue(split.ParentRecordingIds[0], out Recording parent) || parent == null)
                 return null;
             ClassifyHeldDismount(parent, tree, out uint pid, out string evaChildId);
-            return pid != 0u && evaChildId == rec.RecordingId ? parent : null;
+            return pid != 0u && evaChildId == ShipRowId.Recorded(rec.RecordingId) ? parent : null;
         }
 
         /// <summary><see cref="ResolveSeatDismountParent"/> over the committed trees.</summary>

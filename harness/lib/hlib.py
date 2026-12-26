@@ -124,9 +124,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
-# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS and Trajectories, the
-# host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52, of SCN-1 to
-# SCN-3, of HUL-1 and of TRJ-1
+# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS, Trajectories, Camera
+# Tools and Kerbal Engineer, the host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1 and of KER-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
@@ -144,16 +144,24 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
+# modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
+# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
+# USI-FOUNDRIES-PARTS).
+# modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
+# Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
 # Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
+# modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
+# OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural", "modded-b9aero", "modded-stations",
-                                      "stock-nofixes")
+                                      "modded-procedural", "modded-nertea", "modded-b9aero",
+                                      "modded-stations", "modded-usi", "stock-nofixes",
+                                      "modded-minor-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -585,6 +593,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # another UT. No RP. Consumer:
                                         # RSC-3-ready-spawn-room.
                                         "spawn-room",
+                                        # spawn-late-tail: THREE committed
+                                        # single-recording trees on
+                                        # eva2-lko-crewed, "Late Burn Probe",
+                                        # "Held Low Probe" (both end 120 s after
+                                        # the save's clock) and "Short Wait
+                                        # Probe" (464 s after it), each with a
+                                        # 20 m/s burn after its last stored
+                                        # orbit and ten seconds of coast frames
+                                        # behind it. `--filter
+                                        # InjectSpawnLateTail`; the injector
+                                        # refuses a target save at another UT.
+                                        # No RP. Consumer:
+                                        # SPW-12-late-spawns-on-the-flown-orbit.
+                                        "spawn-late-tail",
                                         # spawn-stack: TWO committed
                                         # single-recording trees, "Stack Probe
                                         # A" and "Stack Probe B", Landed on the
@@ -737,10 +759,12 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # OPM-1-outer-planets-replays.
                                         "outer-planets")
 
-# The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list and
-# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only), both written into the
-# host save by the xUnit fact `InjectForgedFlight` (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in
-# either list needs no preset here. test_injection_preset_sync.py holds every committed spec's name to the lists.
+# The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list,
+# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only) and
+# `forged-mpe-<flight>` one of `MinorPlanetsFlights` (Minor Planets Expansion on top of it,
+# `modded-minor-planets` only), all written into the host save by the xUnit fact `InjectForgedFlight`
+# (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in any list needs no preset here.
+# test_injection_preset_sync.py holds every committed spec's name to the lists.
 FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
@@ -1533,7 +1557,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1574,8 +1598,8 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN).
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:905"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042"),
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -4109,7 +4133,7 @@ UIACTION_EXPAND_BULK_KEYS: Tuple[str, ...] = ("all", "none")
 UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("srcRecordings", "srcActions", "srcEvents", "customRange",
                  "preset", "scrollY"),
-    "missions": ("archived", "scrollX"),
+    "missions": ("archived", "scrollX", "scrollY"),
     # What the Multiplayer section shows (T-43). READ ONLY: `value=` is what the lane
     # expects to stand there, and another text is ERROR `state-not-applied`. `scrollY` moves
     # the sections of a window too tall for the screen, and reads back 0 where it fits.
@@ -5850,7 +5874,7 @@ FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 # op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
 # (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
 # no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
-# and reads no other key either; op=vkey (FW-40) runs the V key's body on the watched ghost.
+# and reads no other key either; op=vkey runs the V key's body on the watched ghost.
 FARWATCH_LOSESHIP_OP = "loseship"
 FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship", "vkey")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
@@ -6025,14 +6049,15 @@ REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 REWATCH_VESSEL_NOT_FOUND_REASON = "vessel-not-found"
 REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
-# its real code in the visit's flight: check=<one of these>, a target exactly for the four
-# that name one (a body name, a vessel's persistent id, or look's up/down/left/right/ahead).
+# its real code in the visit's flight: check=<one of these>, a target exactly for the five
+# that name one (a body name, a vessel's persistent id, look's up/down/left/right/ahead, or
+# cameratools' flyby/chase/newkey/path/end).
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm", "part-menu-blocked", "vkey", "look", "mod-notice",
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "look", "cameratools", "mod-notice",
                                           "science-notice")
-REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch", "look")
+REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch", "look", "cameratools")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
 # tree=<id> | first | latest | name:<x>.
@@ -7688,7 +7713,7 @@ PARTPARITY_BURST_DUST_RUNS_NOT_BUILT_REASON = "burst-dust-runs-not-built"
 # only on a motion run.
 PARTPARITY_MOTION_VALUES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "parachute", "robotics", "control-surface",
+    "airbrake", "parachute", "robotics", "control-surface", "mod-deploy", "module-pose",
 )
 PARTPARITY_MOTION_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_MOTION_VALUES + ("light",)
 PARTPARITY_MOTION_ALL_TOKEN = "all"
@@ -17607,6 +17632,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "tree-handle-ambiguous": "driver-arg",
     "index-arg-invalid": "driver-arg",
     "index-out-of-range": "driver-arg",
+    # EnterWatchMode / FarWatch `rec=`: no playback row has that id.
+    "rec-unknown": "driver-arg",
     "loop-arg-invalid": "driver-arg",
     "interval-arg-invalid": "driver-arg",
     # MissionConfig `unit=` (GS-12): present and not exactly `sec` / `auto`.

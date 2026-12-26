@@ -166,6 +166,12 @@ namespace Parsek.TestCommands
                 float beforeY = ReadScrollY(ui, spec.Name);
                 if (spec.Name == TestCommandUiAction.SettingsWindow)
                     ParsekWindowSet.Of(ui).GetSettingsWindowUI().ScrollYForTesting = offset;
+                else if (spec.Name == TestCommandUiAction.MissionsWindow)
+                {
+                    MissionsWindowUI missions = ParsekWindowSet.Of(ui).GetMissionsUI();
+                    missions.ScrollPosForTesting =
+                        new Vector2(missions.ScrollPosForTesting.x, offset);
+                }
                 else
                     ParsekWindowSet.Of(ui).GetTimelineUI().EntryScrollYForTesting = offset;
                 // No immediate read-back assertion: the scroll view CLAMPS the offset to its
@@ -337,6 +343,8 @@ namespace Parsek.TestCommands
         private static float ReadScrollY(ParsekUI ui, string window)
             => window == TestCommandUiAction.SettingsWindow
                 ? ParsekWindowSet.Of(ui).GetSettingsWindowUI().ScrollYForTesting
+                : window == TestCommandUiAction.MissionsWindow
+                ? ParsekWindowSet.Of(ui).GetMissionsUI().ScrollPosForTesting.y
                 : ParsekWindowSet.Of(ui).GetTimelineUI().EntryScrollYForTesting;
 
         private static string ReadRaceSection(SettingsRaceSection section, string key)

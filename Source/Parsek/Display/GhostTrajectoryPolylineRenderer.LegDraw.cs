@@ -88,6 +88,35 @@ namespace Parsek.Display
             => headUT >= legStartUT && headUT <= legEndUT;
 
         /// <summary>
+        /// PURE: the leg just flown, while the head stands in the gap between its last sample and the orbit
+        /// after it; -1 when a leg holds the head or there is no such gap. <paramref name="pathEndUT"/> is where
+        /// the path the Director draws ends (<c>ShadowRenderDriver.TracedPathEndUTThisFrame</c>, NaN when it
+        /// draws none). The run ahead stops at that orbit and the stock line is off, so without this leg the map
+        /// shows no line at all there.
+        /// </summary>
+        internal static int FindGapLeg(LegPolyline[] legs, double headUT, double pathEndUT)
+        {
+            if (legs == null || !(headUT > pathEndUT)) return -1;
+            int last = -1;
+            for (int i = 0; i < legs.Length; i++)
+            {
+                if (ShouldDrawLegAtHeadUT(legs[i].startUT, legs[i].endUT, headUT)) return -1;
+                if (legs[i].startUT <= pathEndUT && legs[i].endUT >= pathEndUT - ProximityRateSelector.MidInterval)
+                    last = i;
+            }
+            return last;
+        }
+
+        /// <summary>PURE: the leg the ghost is on: the first one that holds the head, else
+        /// <see cref="FindGapLeg"/>'s.</summary>
+        internal static int FindHeadLeg(LegPolyline[] legs, double headUT, double pathEndUT)
+        {
+            for (int i = 0; legs != null && i < legs.Length; i++)
+                if (ShouldDrawLegAtHeadUT(legs[i].startUT, legs[i].endUT, headUT)) return i;
+            return FindGapLeg(legs, headUT, pathEndUT);
+        }
+
+        /// <summary>
         /// Phase 8b.1 no-double-draw routing predicate (Driver side): should this recording's current
         /// non-orbital leg be drawn by the OWNED <c>TracedPathTreatment</c> instead of the Driver's
         /// direct <c>TryDrawLeg</c> call? True exactly when the Director owns the ghost's active leg as a

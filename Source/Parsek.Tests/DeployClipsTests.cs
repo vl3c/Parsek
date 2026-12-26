@@ -88,6 +88,38 @@ namespace Parsek.Tests
             Assert.False(door1.transitionActive);
         }
 
+        // An airbag fills in the clip's own time and empties four times slower, also when it is
+        // turned round halfway.
+        [Fact]
+        public void AStartMarkedClip_FoldsAtItsOwnSpeed()
+        {
+            var info = new DeployableGhostInfo
+            {
+                partPersistentId = Pid, transforms = new List<DeployableTransformState>(),
+                clipLengthSeconds = 2f, retractClipSeconds = 8f, moduleIndex = 3,
+            };
+            GhostPlaybackState state = Group(info);
+
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(100.0, true, 3), true, immediate: false);
+            Assert.Equal(0.5, (double)GhostPlaybackLogic.ActiveTransitionFractionAt(info, 101.0, out _), 3);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(101.0, false, 3), false, immediate: false);
+            Assert.Equal(0.25, (double)GhostPlaybackLogic.ActiveTransitionFractionAt(info, 103.0, out bool done), 3);
+            Assert.False(done);
+            GhostPlaybackLogic.ApplyDeployableStateWithOutcome(state, Evt(103.0, true, 3), true, immediate: false);
+            Assert.Equal(0.25, (double)info.transitionStartFraction, 3);
+            Assert.Equal(0.75, (double)GhostPlaybackLogic.ActiveTransitionFractionAt(info, 104.0, out _), 3);
+        }
+
+        [Fact]
+        public void AClipWithoutAFoldSpeed_FoldsAsFastAsItOpens()
+        {
+            DeployableGhostInfo info = Clip(3, 2f);
+            info.transitionTargetFraction = 0f;
+            Assert.Equal(2f, GhostPlaybackLogic.MotionClipSeconds(info));
+            Assert.Equal(0.25f, ModPartModuleTable.RowsOf("ModuleAirbag")[0].retractSpeed);
+            Assert.All(ModPartModuleTable.Rows.Where(r => r.moduleName != "ModuleAirbag"), r => Assert.Equal(1f, r.retractSpeed));
+        }
+
         // ------------------------------------------------------------- the end-marked window
 
         [Fact]
@@ -401,6 +433,90 @@ namespace Parsek.Tests
             Assert.Equal(1, GhostPlaybackLogic.PickSharedChannelClip(turns.clips, clips, DeployPoseChannels.Position));
             Assert.Equal(0, GhostPlaybackLogic.PickSharedChannelClip(turns.clips, clips, DeployPoseChannels.Rotation));
             Assert.Equal(0, GhostPlaybackLogic.PickSharedChannelClip(turns.clips, clips, Scale));
+        }
+
+        // ------------------------------------------------------------- a clip stock stops at start
+
+        private static GhostVisualBuilder.ClipStart Sets(int animation, string clip)
+            => new GhostVisualBuilder.ClipStart { animation = animation, clip = clip };
+
+        private static GhostVisualBuilder.ClipStart Light(int animation)
+            => new GhostVisualBuilder.ClipStart { animation = animation, clip = "light", stopsAll = true };
+
+        [Fact]
+        public void ALaterLightOnTheSameAnimation_StopsTheClipsBeforeIt_AndNoneAfter()
+        {
+            // Ven's shielded docking port: the stock door, his light, his bumper.
+            var port = new[] { Sets(0, "door"), Light(0), Sets(0, "bumper") };
+            Assert.True(GhostVisualBuilder.IsClipStoppedAtStart(port, "door"));
+            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(port, "bumper"));
+        }
+
+        [Fact]
+        public void AnotherAnimationsLight_AMissingOne_AndASecondModuleOfTheClip_StopNothing()
+        {
+            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Sets(0, "door"), Light(1) }, "door"));
+            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Sets(0, "door"), Light(-1) }, "door"));
+            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Sets(-1, "door"), Light(-1) }, "door"));
+            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(
+                new[] { Sets(0, "door"), Light(0), Sets(0, "door") }, "door"));
+            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(new[] { Light(0), Sets(0, "door") }, "door"));
+            Assert.False(GhostVisualBuilder.IsClipStoppedAtStart(null, "door"));
+        }
+
+        [Fact]
+        public void TheStartPose_IsShownForAStoppedClipSavedStowed_AndKeepsItsFraction()
+        {
+            DeployableGhostInfo door = Clip(1, 2f), bumper = Clip(5, 1f);
+            door.clips = bumper.clips = new List<DeployableGhostInfo> { door, bumper };
+            Assert.Equal(0, GhostPlaybackLogic.ShowDeployStartPoses(door));
+
+            door.startPoses = new DeployStartPose[0];
+            Assert.Equal(1, GhostPlaybackLogic.ShowDeployStartPoses(door));
+            Assert.Equal(0f, door.deployFraction);
+
+            door.currentDeployed = true;
+            Assert.Equal(0, GhostPlaybackLogic.ShowDeployStartPoses(door));
+            Assert.Equal(0, GhostPlaybackLogic.ShowDeployStartPoses(null));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheFirstDeployEvent_TakesAStoppedClipOffItsStartPose(bool opens)
+        {
+            // A retract is the seed a split writes after the player closed the doors: 0 to 0, no motion.
+            DeployableGhostInfo door = Clip(1, 2f);
+            door.startPoses = new DeployStartPose[0];
+            Assert.Equal(1, GhostPlaybackLogic.ShowDeployStartPoses(door));
+            Assert.True(door.atStartPose);
+            var state = new GhostPlaybackState
+            {
+                deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { Pid, door } },
+            };
+            GhostPlaybackLogic.ApplyEndMarkedDeployEvent(
+                state, door, new PartEvent { ut = 100.0, partPersistentId = Pid, moduleIndex = 1 }, opens);
+            Assert.False(door.atStartPose);
+        }
+
+        [Fact]
+        public void TheSnapshotBaseline_PosesAStoppedClip()
+        {
+            DeployableGhostInfo door = Clip(1, 2f);
+            door.startPoses = new DeployStartPose[0];
+            var state = new GhostPlaybackState
+            {
+                deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { Pid, door } },
+                snapshotBaselines = new Dictionary<uint, SnapshotPartBaseline>
+                {
+                    { Pid, new SnapshotPartBaseline { animateGenericDeployed = false } },
+                },
+            };
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            GhostPlaybackLogic.ApplySnapshotBaselines(state);
+            Assert.Contains(lines, l => l.Contains("[GhostVisual]") && l.Contains("startPoses=1"));
         }
 
         // ------------------------------------------------------------- the promotion's shown state

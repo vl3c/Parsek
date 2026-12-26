@@ -329,6 +329,8 @@ namespace Parsek.Tests
         /// <summary>Keys the ghost's sources name although the look does not need them from a snapshot.</summary>
         private static readonly Dictionary<string, string> NamedButCut = new Dictionary<string, string>
         {
+            { "MODULE/EngineIgnited", "a B9 intake's first pose; a rival's opens with the engine's first event" },
+            { "MODULE/intakeEnabled", "a B9 intake the player closed by hand; a rival's is drawn open" },
             { "MODULE/position", "a landing leg's own; the literal is the part's place" },
             { "PART/crew", "a kerbal's name; the relay of an own ghost counts its pilots, a rival's has no relay" },
             { "PART/state", "the literal is a module's key" },
@@ -431,22 +433,40 @@ namespace Parsek.Tests
         /// has it; else it goes into <see cref="PublicGhostProjection"/>'s list, or a rival's craft shows the
         /// part's first look where the owner chose another. The one exception is <c>crew</c>, a kerbal's name: a
         /// rival kerbal's chute pack shows as if the kerbal may use it. <c>isEnabled</c> is read of a procedural
-        /// part's modules alone, which share it (<see cref="AProceduralPart_KeepsItsShape"/>).
+        /// part's modules alone, which share it (<see cref="AProceduralPart_KeepsItsShape"/>). Two more are cut on
+        /// purpose: <c>EngineIgnited</c> (<see cref="NamedButCut"/>), and <c>ScienceData</c>, which would tell what
+        /// science a rival has aboard, for one lamp.
         /// </summary>
         private static readonly string[] NotOfASavedCraft = (
-            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR CONE "
-            + "CONSTRAINLOOKFX DATA DangerousFuel ExtenderMax ExtenderMin ExtenderTransformName FLOAT FeetPointOutwards "
-            + "FootTransformName IDENTIFIER PARAMETERS ResourceName SUBTYPE SafeFuel ScalarModuleID TEXTURE WALL "
-            + "WALL_BASE allowInvert alphaCurve alphaOnly animRate animationExponent animationName axis baseTransform "
-            + "blueColor blueCurve blurredRotorName blurredRotorRPM brakeDeployInvert count crew ctrlSurfaceRange displayName "
-            + "deployAltitude deploymentAlt diameter displaceVelocity duplicatedBlades emission enabled energy "
-            + "excludedRenderer fixedMesh fuelModuleID greenColor greenCurve includedRenderer isEnabled isLocal maskTransform "
-            + "materialsNames maximumRatio moduleActive moversName movingMesh numSlices positionOffset propellerName "
-            + "redColor redCurve resourceName responseSpeed rootOffset rotationOffset rotatorsName rotorDiscFadeInStart "
-            + "rotorDiscName rotorDiscSpeed rotorRPM rotorRotationAxis rotorTransformName runningEffectName scale "
-            + "scaleOffset segmentLength shaderProperty sit snapshot speed standardBladesName stretchAxis "
-            + "stretchTextures targetName targetObject templateName textureURL toggleInFlight transform transformName "
-            + "transformNames types useMaterialsList useRate useRotorDiscSwap wasteModuleID").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR COLORANIMATORFX "
+            + "CONE CONSTRAINFX CONSTRAINLOOKFX CONSTRAINT DATA DangerousFuel EngineIgnited ExtenderMax ExtenderMin "
+            + "ExtenderTransformName FLOAT FeetPointOutwards FootTransformName IDENTIFIER MovePulseVFX PARAMETERS "
+            + "PLUMEFX PULSEFX PulseAnimation PulseDuration PulseInterval PulseSpeed PulseVFXDistance "
+            + "PulseVFXTransformName ResourceName SUBTYPE SafeFuel ScalarModuleID ScienceData TEXTURE TRANSFORM WALL "
+            + "WALL_BASE WHEEL activeColor allowFlip allowInvert alphaCurve alphaOnly animRate animationExponent "
+            + "animationName animationSpeed animatorIDs axis baseModuleIndex baseTransform blueColor blueCurve "
+            + "blurredRotorName blurredRotorRPM brakeDeployInvert colorScale controllerName count crew criticalColor "
+            + "criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange dataColor deployAltitude "
+            + "deployEnd deployStart deploymentAlt diameter disabledColor displaceVelocity displayName "
+            + "duplicatedBlades emission emissionMult emissiveColorAnimatorID emissiveName emptyColor enabled "
+            + "enabledColor energy engineID engineerColor excludedRenderer experimentID fixedMesh fixedScale force "
+            + "fuelModuleID greenColor greenCurve grow highColor highThreshold idleState idleThreshold inactiveColor "
+            + "includedRenderer includedTransformList indexInDuplicates intakeClosedState invertAnimation isEnabled "
+            + "isLocal layer lightIntensityCurve linGrow localScale logGrow logGrowScale lowColor lowThreshold "
+            + "lowValueColor machCurve machCurvePrimary machCurveSecondary mainAxis mainStrutRetractedAngle "
+            + "maskTransform matchPosition matchRotation materialsNames maxExtension maxSteeringAngle maximumRatio "
+            + "mediumColor moduleActive mover moversName movingMesh normalColor numSlices offColor offset "
+            + "offsetDirection onColor otherColor particleCountLimit pilotColor pilotOnlyColor positionOffset "
+            + "problemColor propellerName redColor redCurve renderType resourceName responseSpeed retractedPosition "
+            + "rootOffset rotationOffset rotatorsName rotorDiscFadeInStart rotorDiscName rotorDiscSpeed rotorRPM "
+            + "rotorRotationAxis rotorTransformName runningEffectName sasOnlyColor scale scaleOffset scientistColor "
+            + "secAxis secStrutRetractedAngle secondaryWheels segmentLength sequenceID sequential shaderProperty "
+            + "shutdownState sideMode sit sizeClamp smrIndex snapshot speed standardBladesName steeringName "
+            + "stretchAxis stretchTextures suspensionName suspensionOffset suspensionTravel target targetName "
+            + "targetObject templateName textureURL throttleCurvePrimary throttleCurveSecondary timeIntensityCurve "
+            + "toggleInFlight toggleName touristColor trackDir trackLength transform transformName transformNames "
+            + "types useDeployModule useMaterialsList useRate useRotorDiscSwap wasteModuleID waterfallControllerName "
+            + "waterfallModuleID wheelBogeyRetractedAngle wheelColliderName wheelIndex wheelMeshName wheelRadius").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
         /// <summary>
         /// The fixtures hold no part pack, so <see cref="EveryModuleKeyOfTheFixtures_IsKeptOrCutOnPurpose"/>

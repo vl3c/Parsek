@@ -50,6 +50,7 @@ $injectFilterByPreset = @{
     "long-last-stay"        = "InjectLongLastStay"
     "leaves-departure"      = "InjectLeavesDeparture"
     "spawn-room"            = "InjectSpawnRoom"
+    "spawn-late-tail"       = "InjectSpawnLateTail"
     "spawn-stack"           = "InjectSpawnStack"
     "spawn-missing-part"    = "InjectSpawnMissingPart"
     "spawn-below-zero"      = "InjectSpawnBelowZero"
@@ -106,6 +107,7 @@ $defaultSaveByPreset = @{
     "long-last-stay"        = "long-last-stay-fixture"
     "leaves-departure"      = "leaves-departure-fixture"
     "spawn-room"            = "spawn-room-fixture"
+    "spawn-late-tail"       = "spawn-late-tail-fixture"
     "spawn-stack"           = "spawn-stack-fixture"
     "spawn-missing-part"    = "spawn-missing-part-fixture"
     "spawn-below-zero"      = "spawn-below-zero-fixture"
@@ -172,8 +174,8 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     }
 }
 
-# The one preset family: forged-<flight> and forged-opm-<flight> name a made-up flight of the test
-# project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs).
+# The one preset family: forged-<flight>, forged-opm-<flight> and forged-mpe-<flight> name a made-up flight of the test
+# project (LoopRules/ForgedFlights.cs, LoopRules/OuterPlanetsFlights.cs, LoopRules/MinorPlanetsFlights.cs).
 $isForged = $Preset -cmatch '^forged-[a-z0-9-]+$'
 if ($isForged) {
     $injectFilter = "InjectForgedFlight"

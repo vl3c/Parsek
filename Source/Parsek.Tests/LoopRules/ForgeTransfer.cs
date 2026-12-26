@@ -49,6 +49,8 @@ namespace Parsek.Tests.LoopRules
             internal double IncDeg = double.NaN;
             internal double EndEcc;
             internal bool Lands;
+            /// <summary>Of a start: the arc is the one nearest to an orbit with this speed there, and goes round as often.</summary>
+            internal Vector3d? NearSpeed;
             /// <summary>When the ship burns, passes or arrives. Of a start inside its own sphere it is the time wanted, and the
             /// nearest time the orbit points the right way is used.</summary>
             internal double UT;
@@ -74,6 +76,8 @@ namespace Parsek.Tests.LoopRules
         // How far an edge moves towards its new place each turn: less than all of it where the spheres are wide beside the
         // arcs (Jool's inner moons) and whole steps would swing round the answer.
         private double ease;
+        /// <summary>A rounding error added to every edge place (a part of it), so a test can see whether a flight hangs on one.</summary>
+        internal static double ShakeForTesting;
 
         internal ForgeTransfer(ForgeSky sky, List<Node> nodes) { this.sky = sky; Nodes = nodes; }
 
@@ -177,7 +181,8 @@ namespace Parsek.Tests.LoopRules
                 Edge top = ins[ins.Count - 1];
                 Vector3d r2 = sky.OrbitOf(top.Body).Pos(top.UT) + top.Pos;
                 if (!(top.UT > t1)) { Why = "it would arrive before it leaves"; return false; }
-                if (!ForgeSky.TryArc(sky.Mu(common), r1, t1, r2, top.UT, normal, out mid)) { Why = "no arc round " + common; return false; }
+                if (!(a.NearSpeed.HasValue ? ForgeSky.TryAim(sky.Mu(common), r1, a.NearSpeed.Value, t1, r2, top.UT, 40, true, out mid)
+                    : ForgeSky.TryArc(sky.Mu(common), r1, t1, r2, top.UT, normal, out mid))) { Why = "no arc round " + common; return false; }
             }
             if (outs.Count == 0) a.Burn = (mid.Vel(t1) - v1).magnitude;
             return true;
@@ -205,7 +210,7 @@ namespace Parsek.Tests.LoopRules
         private void MoveEdge(Edge e, ForgeConic c, bool outward, ref double moved)
         {
             double seconds = c.SecondsToRadius(sky.Soi(e.Body)), ut = c.PeriapsisUT + (outward ? seconds : -seconds);
-            Vector3d pos = c.Pos(ut);
+            Vector3d pos = c.Pos(ut) * (1.0 + ShakeForTesting);
             moved = Math.Max(moved, Math.Max((pos - e.Pos).magnitude, Math.Abs(ut - e.UT) * c.Vel(ut).magnitude));
             e.Pos += ease * (pos - e.Pos);
             e.UT += ease * (ut - e.UT);

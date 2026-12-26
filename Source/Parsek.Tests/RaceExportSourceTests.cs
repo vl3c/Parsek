@@ -1652,6 +1652,8 @@ namespace Parsek.Tests
             trees[0].Recordings.Values.First().TreeOrder = -1;
             Func<string[]> model = () => trees.Cast<object>().Concat(trees.SelectMany(t => t.Recordings.Values)).Concat(trees.SelectMany(t => t.BranchPoints))
                 .SelectMany(o => o.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    // Filled by the first read of a start or end date; no state of the recording.
+                    .Where(f => f.FieldType != typeof(TrajectoryBoundsMemo))
                     .Select(f => f.Name + "=" + Show(f.GetValue(o))))
                 .Concat(new[] { "version=" + RecordingStore.StateVersion, "folders=" + GroupHierarchyStore.folderIdsByName.Count })
                 .ToArray();

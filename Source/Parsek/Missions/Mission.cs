@@ -67,6 +67,11 @@ namespace Parsek
         internal double EarlierPhaseAnchorUT = double.NaN;
         internal bool HasEarlierClock => !double.IsNaN(EarlierCadenceSeconds) && !double.IsNaN(EarlierPhaseAnchorUT);
 
+        // A route's backing mission only, never saved (Route.ShipsFromUT): the UT from which the further ships of
+        // a flight between planets leave, for a route that counts the launches of all its ships; the earlier
+        // clock above is then the whole flight's. NaN on every other mission.
+        internal double RouteShipsFromUT = double.NaN;
+
         // True on a supply route's backing mission (RouteBackingMission.BuildMission; never saved):
         // the route plans its own docked time (DockedStayCuts), so the loop-unit build plans none.
         public bool IsRouteOwned;
@@ -149,6 +154,30 @@ namespace Parsek
         // flies on as recorded.
         public double RouteNextDockUT = double.NaN;
 
+        // Set anew on every selection of the drawn missions, never saved: this mission's ship did not
+        // leave at its last launch, so the scenes leave its loop unit out of the set they publish
+        // (MissionLoopUnitBuilder.ResolveLiveUnits). Nothing Build reads: the unit stays built and
+        // BuildSignature must not carry it, or every held launch would rebuild all units twice.
+        internal bool WaitsForLaunch;
+
+        /// <summary>The launches that stayed home by their <see cref="LaunchTimings.WindowUT"/> (null = none), and that of
+        /// the launch from which on every one does (NaN = none): what a flight with several ships under way reads instead of
+        /// <see cref="WaitsForLaunch"/>, ship by ship. Set and lost with it.</summary>
+        internal List<double> HeldLaunchUTs;
+        internal double HeldFromUT = double.NaN;
+
+        /// <summary>Whether the ship of the launch known by <paramref name="windowUT"/> stayed home, give or take
+        /// <paramref name="toleranceSeconds"/>.</summary>
+        internal bool StayedHome(double windowUT, double toleranceSeconds)
+        {
+            if (windowUT >= HeldFromUT - toleranceSeconds)
+                return true;
+            for (int i = 0; HeldLaunchUTs != null && i < HeldLaunchUTs.Count; i++)
+                if (Math.Abs(HeldLaunchUTs[i] - windowUT) <= toleranceSeconds)
+                    return true;
+            return false;
+        }
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost
@@ -211,6 +240,63 @@ namespace Parsek
             copy.Collapsed = Collapsed;
             return copy;
         }
+
+        /// <summary>For one unit build of a further ship of a tour (<see cref="ForShip"/>): the launches of all its ships and which
+        /// one this is. Empty on every other mission. Never stored.</summary>
+        internal (Reaim.TourLaunches Flight, int Ship) FurtherShipOf;
+
+        /// <summary>This mission over the rows of its ship <paramref name="ship"/>
+        /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
+        /// stored.</summary>
+        internal Mission ForShip(int ship)
+        {
+            Mission of = Clone(ShipRowId.Of(Id, ship));
+            of.Name = Name;
+            CopyRouteFieldsForShip(of, ship);
+            of.ExcludedIntervalKeys.Clear();
+            foreach (string key in ExcludedIntervalKeys)
+            {
+                // An interval key starts with the id of its recording.
+                int end = key == null ? -1 : key.IndexOfAny(IntervalKeyMarks);
+                of.ExcludedIntervalKeys.Add(end < 0
+                    ? ShipRowId.Of(key, ship) : ShipRowId.Of(key.Substring(0, end), ship) + key.Substring(end));
+            }
+            return of;
+        }
+
+        private void CopyRouteFieldsForShip(Mission of, int ship)
+        {
+            of.IsRouteOwned = IsRouteOwned;
+            of.RouteShipsFromUT = RouteShipsFromUT;
+            if (RouteHiddenPartPidsByRecordingId != null)
+            {
+                of.RouteHiddenPartPidsByRecordingId = new Dictionary<string, HashSet<uint>>();
+                foreach (var hidden in RouteHiddenPartPidsByRecordingId)
+                    of.RouteHiddenPartPidsByRecordingId[ShipRowId.Of(hidden.Key, ship)] = hidden.Value;
+            }
+            if (RouteHiddenRecordingIds != null)
+            {
+                of.RouteHiddenRecordingIds = new HashSet<string>();
+                foreach (string id in RouteHiddenRecordingIds)
+                    of.RouteHiddenRecordingIds.Add(ShipRowId.Of(id, ship));
+            }
+            of.KnownTrip = KnownTrip;
+            of.RouteCarriesLaunchChain = RouteCarriesLaunchChain;
+            of.RouteLadderBase = RouteLadderBase;
+            of.RouteLadderNext = RouteLadderNext;
+            of.RouteLadderNextSet = RouteLadderNextSet;
+            of.RouteLadderBaseDeferred = RouteLadderBaseDeferred;
+            of.RouteLadderBuildUT = RouteLadderBuildUT;
+            of.RouteLaunchesFromGround = RouteLaunchesFromGround;
+            of.SpanStartFloorUT = SpanStartFloorUT;
+            of.DockedStayCuts = DockedStayCuts;
+            of.DockedStayLeadCuts = DockedStayLeadCuts;
+            of.RouteGoesBack = RouteGoesBack;
+            of.RouteLadderStay = RouteLadderStay;
+            of.RouteNextDockUT = RouteNextDockUT;
+        }
+
+        private static readonly char[] IntervalKeyMarks = { '/', '@' };
 
         public void Save(ConfigNode node)
         {

@@ -192,10 +192,11 @@ namespace Parsek
             if (hasCommittedRecordings)
                 GhostPlaybackLogic.InvalidateVesselCache();
 
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
             // Map icons step 9: a chain member past its end keeps its vessel until the create
             // loop below ran, so a later member of its chain can take it over in place.
             List<(int idx, string reason)> deferredChainRemovals =
-                RefreshTrackingStationGhosts(committed, suppressed, currentUT, loopUnits);
+                RefreshTrackingStationGhosts(rows, suppressed, currentUT, loopUnits);
 
             // Per-instance overlap sweep (slice i): SOLE create/destroy authority for overlap
             // recordings in the Tracking Station. The schedule resolves through the same pure
@@ -204,7 +205,7 @@ namespace Parsek
             // per-index create loop below skips overlap indices. Run before the empty-return so a
             // gate-off transition reaps any leftover instances even when no committed recordings exist.
             // loopUnits is the TS span-clock set so a Mission-tab loop (source b) drives per-instance.
-            RunOverlapPerInstanceSweep(currentUT, committed, loopUnits);
+            RunOverlapPerInstanceSweep(currentUT, rows, loopUnits);
 
             if (!hasCommittedRecordings)
             {
@@ -225,19 +226,19 @@ namespace Parsek
             int loopMemberHidden = 0; // Phase F: members outside their loop window this cycle (skip create)
             int chainRepointed = 0;   // map icons step 9: later chain members that took a vessel over
             int lifecycleFailed = 0, lifecyclePaused = 0; // todo PAT-3: recordings that threw / still paused
-            for (int i = 0; i < committed.Count; i++)
+            for (int i = 0; i < rows.Count; i++)
             {
                 // Skip recordings that already have a ghost
                 if (vesselsByRecordingIndex.ContainsKey(i))
                 {
                     alreadyTracked++;
                     // Not paused here: every pass of this tick worked for it (todo PAT-3).
-                    if (!IsTrackingStationRecordingPaused(committed[i]))
-                        NoteTrackingStationRecordingWorked(i, committed[i]);
+                    if (!IsTrackingStationRecordingPaused(rows[i]))
+                        NoteTrackingStationRecordingWorked(i, rows[i]);
                     continue;
                 }
 
-                var rec = committed[i];
+                var rec = rows[i];
 
                 if (IsTrackingStationRecordingPaused(rec))
                 {
@@ -251,7 +252,7 @@ namespace Parsek
                 try
                 {
                     // Slice (i): overlap recordings are created by the per-instance sweep above, not here.
-                    if (ShouldDriveOverlapPerInstance(rec, i, committed, loopUnits))
+                    if (ShouldDriveOverlapPerInstance(rec, i, rows, loopUnits))
                         continue;
 
                     // Phase F: substitute the shared Mission span-clock loopUT for the live UT when this
@@ -266,7 +267,7 @@ namespace Parsek
                         continue; // member outside its window this cycle: do not create a ghost
                     }
 
-                    bool isSuppressed = suppressed.Contains(rec.RecordingId);
+                    bool isSuppressed = suppressed.Contains(ShipRowId.Recorded(rec.RecordingId));
                     bool realVesselExists = rec.VesselPersistentId != 0
                         && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
                     // Step 2: suppress this rec's OWN loop-ghost double ONLY while its
@@ -281,7 +282,8 @@ namespace Parsek
                     // duplicate can briefly show until the next resolve (see
                     // WasLiveBoundThisOrLastFrame).
                     bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
-                        && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
+                        && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(
+                            rec.RecordingId);
                     int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
                         ? cached
                         : -1;
@@ -395,7 +397,7 @@ namespace Parsek
 
             sourceBatch.Log(
                 "UpdateTrackingStationGhostLifecycle",
-                committed.Count,
+                rows.Count,
                 lifecycleCreated,
                 alreadyTracked);
 
@@ -595,7 +597,7 @@ namespace Parsek
             bool isSuppressed = rec != null
                 && !string.IsNullOrEmpty(rec.RecordingId)
                 && suppressed != null
-                && suppressed.Contains(rec.RecordingId);
+                && suppressed.Contains(ShipRowId.Recorded(rec.RecordingId));
             bool realVesselExists = rec != null
                 && rec.VesselPersistentId != 0
                 && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
@@ -639,7 +641,7 @@ namespace Parsek
 
             if (tsDriveGapFromPoints
                 && TryDriveTrackingStationGapFromPoints(
-                    idx, rec, effUT, tsLoopEpochShift, ref cachedStateVectorIndex,
+                    idx, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, currentUT), effUT, tsLoopEpochShift, ref cachedStateVectorIndex,
                     out string gapRemoveReason))
             {
                 return gapRemoveReason;
@@ -647,7 +649,7 @@ namespace Parsek
 
             if (isStateVector)
                 return RefreshTrackingStationStateVectorGhost(
-                    idx, rec, effUT, tsLoopEpochShift, ref cachedStateVectorIndex);
+                    idx, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, currentUT), effUT, tsLoopEpochShift, ref cachedStateVectorIndex);
 
             return RefreshTrackingStationSegmentGhost(
                 idx, rec, effUT, coveringSegment, hasOrbitBounds, bounds, tsLoopEpochShift,
@@ -1221,7 +1223,7 @@ namespace Parsek
                     // asks for the removal again after the pause (todo PAT-3).
                     removalFailed++;
                     ContainTrackingStationRecordingFailure("tracking-station-removal", idx,
-                        CommittedRecordingAt(RecordingStore.CommittedRecordings, idx), ex);
+                        CommittedRecordingAt(PlaybackRows.All, idx), ex);
                     continue;
                 }
                 trackingStationStateVectorOrbitTrajectories.Remove(idx);
@@ -1761,10 +1763,14 @@ namespace Parsek
         /// no ghost-driving routes; <see cref="GhostPlaybackLogic.ResolveTrackingStationSampleUT"/> is then a
         /// no-op (effUT == liveUT, renderHidden false) and the startup create is byte-identical to its
         /// pre-loop-aware behavior.
+        /// <paramref name="waitingOwners"/> names the units whose ship did not leave
+        /// (<see cref="MissionLoopUnitBuilder.WaitingOwners"/>, null when none), for the live view: the
+        /// one-shot create must not seed a ship the first per-frame pass would take away again.
         /// </summary>
         internal static GhostPlaybackLogic.LoopUnitSet BuildStartupTrackingStationLoopUnits(
-            IReadOnlyList<Recording> committed)
+            IReadOnlyList<Recording> committed, out List<int> waitingOwners)
         {
+            waitingOwners = null;
             // Supply-route render union (REN-1): fold the route-driving backing missions into the
             // startup builder input, mirroring the per-frame seam (ParsekTrackingStation.DriveMissionLoopUnits).
             // Without this, the one-shot TS startup create samples a route member at its raw live UT (far
@@ -1782,13 +1788,14 @@ namespace Parsek
                 Parsek.Logistics.RouteStore.CommittedRoutes;
             int committedRouteCount = committedRoutes != null ? committedRoutes.Count : 0;
             IReadOnlyList<Mission> routeMissions;
+            double routeSelectUT = double.NaN;
             if (committedRouteCount == 0)
             {
                 routeMissions = System.Array.Empty<Mission>();
             }
             else
             {
-                double routeSelectUT = CurrentUTNow();
+                routeSelectUT = CurrentUTNow();
                 routeMissions =
                     Parsek.Logistics.RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(
                         committedRoutes, routeSelectUT);
@@ -1829,7 +1836,7 @@ namespace Parsek
             // Force-faithful product knob: same explicit-pass rule as tbrMode (the builder default is
             // false, but read the running setting so this startup pass matches the per-frame passes).
             bool forceFaithful = ParsekSettings.Current?.forceFaithfulLoopPlayback ?? false;
-            return MissionLoopUnitBuilder.Build(
+            GhostPlaybackLogic.LoopUnitSet built = MissionLoopUnitBuilder.Build(
                 missions,
                 RecordingStore.CommittedTrees,
                 committed,
@@ -1838,6 +1845,8 @@ namespace Parsek
                 tbrMode,
                 forceFaithful,
                 supersedes: EffectiveState.CurrentSupersedesOrEmpty()).WithFallCopies().WithStandaloneLoopSource(committed);
+            waitingOwners = MissionLoopUnitBuilder.WaitingOwners(built, routeMissions, routeSelectUT);
+            return built;
         }
 
         internal static int CreateGhostVesselsFromCommittedRecordings()
@@ -1864,9 +1873,20 @@ namespace Parsek
             // Built here because both startup call sites (ParsekTrackingStation.Start and the
             // SpaceTracking.Awake precreate) run before the addon's per-frame DriveMissionLoopUnits.
             // The LIVE view, like the per-frame pass: a unit still before its first loop instance is
-            // left out, so its first run seeds as an ordinary recording.
+            // left out, so its first run seeds as an ordinary recording, and so is one whose ship
+            // did not leave.
+            GhostPlaybackLogic.LoopUnitSet builtLoopUnits =
+                BuildStartupTrackingStationLoopUnits(committed, out List<int> waitingOwners);
+            PlaybackRows.Publish(builtLoopUnits.Ships?.Rows);
+            PlaybackRows.Refresh();
             GhostPlaybackLogic.LoopUnitSet loopUnits =
-                BuildStartupTrackingStationLoopUnits(committed).LiveAt(currentUT);
+                builtLoopUnits.WithStandaloneLoopSource(PlaybackRows.WithoutTails).LiveAt(currentUT, waitingOwners);
+            LoopTails.Show(loopUnits);
+            IReadOnlyList<Recording> rows = PlaybackRows.All;
+            if (waitingOwners != null)
+                ParsekLog.Verbose("Mission",
+                    "TS startup loop units: waitingForLaunch="
+                    + waitingOwners.Count.ToString(CultureInfo.InvariantCulture) + " left out");
             NoteMapLoopUnits(loopUnits);
 
             int created = 0, skippedDebris = 0, skippedSuppressed = 0, skippedSpawned = 0;
@@ -1880,9 +1900,9 @@ namespace Parsek
             int startupFailed = 0, startupPaused = 0; // todo PAT-3: recordings that threw / still paused
             var sourceBatch = new TrackingStationGhostSourceBatch("tracking-station-startup");
 
-            for (int i = 0; i < committed.Count; i++)
+            for (int i = 0; i < rows.Count; i++)
             {
-                var rec = committed[i];
+                var rec = rows[i];
 
                 if (IsTrackingStationRecordingPaused(rec))
                 {
@@ -1909,7 +1929,7 @@ namespace Parsek
                         continue;
                     }
 
-                    bool isSuppressed = suppressed.Contains(rec.RecordingId);
+                    bool isSuppressed = suppressed.Contains(ShipRowId.Recorded(rec.RecordingId));
                     bool realVesselExists = rec.VesselPersistentId != 0
                         && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
                     // Step 2: suppress this rec's OWN loop-ghost double ONLY while its
@@ -1922,7 +1942,8 @@ namespace Parsek
                     // per on-rails frame, so the duplicate can briefly show until the next
                     // resolve (see WasLiveBoundThisOrLastFrame).
                     bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
-                        && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
+                        && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(
+                            rec.RecordingId);
                     int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
                         ? cached
                         : -1;
@@ -2039,7 +2060,7 @@ namespace Parsek
                     "beforeTerminalOrbit={11} noOrbit={12} endpointConflict={13} terminalUnseedable={14} " +
                     "loopMemberHidden={15} chainContinued={16} spawnSuperseded={17} " +
                     "branchContinued={18} vesselRemoved={19})",
-                    created, committed.Count,
+                    created, rows.Count,
                     sourceVisibleSegment, sourceTerminalOrbit, sourceEndpointTail, sourceStateVector,
                     skippedDebris, skippedSuppressed, skippedSpawned, skippedTerminal,
                     skippedBeforeActivation, skippedBeforeTerminalOrbit, skippedNoOrbit,
@@ -2049,7 +2070,7 @@ namespace Parsek
 
             sourceBatch.Log(
                 "CreateGhostVesselsFromCommittedRecordings",
-                committed.Count,
+                rows.Count,
                 created,
                 alreadyTracked: 0);
 

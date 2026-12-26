@@ -140,6 +140,15 @@ namespace Parsek.Tests
                 MissionCompositionBuilder.BranchEventName(bp.Type, bp.SplitCause));
         }
 
+        // catches: the undock of two docked ships written as a joint break again (no reader of a
+        // docked stay would see its end), or a VAB-built port's click written as an undock.
+        [Fact]
+        public void BackgroundUndockBranchType_OnlyADockedPairIsAnUndock()
+        {
+            Assert.Equal(BranchPointType.Undock, BackgroundRecorder.BackgroundUndockBranchType(42u));
+            Assert.Equal(BranchPointType.JointBreak, BackgroundRecorder.BackgroundUndockBranchType(0u));
+        }
+
         [Fact]
         public void ClassifyBackgroundJointBreakCause_BrokeUnderForce_IsNullAndLogsBrokeOff()
         {

@@ -16,6 +16,11 @@ id = "GA-2-watch-capture-burn"
 # join the conic. The warp-out seam is now an ease (or under the 0.5 deg seam floor, no
 # line), never a teleport; OWES A RE-FLIGHT on a DLL carrying the turn-back.
 #
+# RE-TIMED 2026-12-25: since PR 3646 this loop launches when Minmus lines up, at 285895.03
+# instead of 1077505.70. The steps count from the loop's own launch (`slp.relaunchUt`), and the
+# launch and the turn-back (-250059.4 s, 291.7 deg, read from V7W `2026-12-25_1634`) are pinned
+# to the new clock (green: `2026-12-25_1757`). The UTs and the 1077471 s / 241.2 deg below are those of the old one.
+#
 # WHY. The 1.0.4 play test (owner, 2026-12-04): a ghost set up for a braking burn coasted
 # engines-behind (the aligned attitude always put the nose along the velocity) and turned
 # round at the Aligned -> Recorded seam at its warp-out, about 180 deg, while its engine
@@ -127,7 +132,7 @@ id = "GA-2-watch-capture-burn"
 #                            (above the 15 s a 10x pre-turn would start at);
 #   1354472.4 = rec 277001.13 the warp-out seam; the burn is loop 1354478.4 - 1354496.1;
 #   1354501 = rec 277029.74  end of the 1x leg, 4.9 s after the burn.
-# The required `relaunchUt=1077505.699` pin makes a moved clock red on its own line
+# The required `relaunchUt=` pin makes a moved clock red on its own line
 # instead of reading as a missing attitude line.
 #
 # WHAT IS GATED: the loop clock; the watch on the member; the member's aligned axis
@@ -181,19 +186,18 @@ steps = [
   # watch starts, are Verbose.
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
-  # Cycle 1 (loop UT = rec + 1,077,471.259), rec 276934.7: 66 s of game time before the
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp", expect = "OK", budget = 300 },
+  # Launch 0, rec 276934.7: 66 s of game time before the
   # capture warp-out, on rails. The loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH)
-  # puts Minmus's body-fixed frames with the conic on every cycle, so cycle 1's 241.2 deg
-  # extra turn no longer shows.
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  # puts Minmus's body-fixed frames with the conic on every launch.
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276900}" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   { cmd = "MissionMark", args = { label = "ga2-watch" },                     expect = "OK" },
   # To rec 276979.7 at 10x: 21.4 s left, above the 15 s a 10x pre-turn starts at.
-  { cmd = "WarpToUT", args = { ut = "1354451", maxRate = "10" },             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+276945}", maxRate = "10" },             expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ga2-approach" },                  expect = "OK" },
   # 1x through the pre-turn, the warp-out seam (rec 277001.1) and the burn (to 277024.8).
-  { cmd = "WarpToUT", args = { ut = "1354501", maxRate = "1" },              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+276995}", maxRate = "1" },              expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ga2-done" },                      expect = "OK" },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -211,7 +215,7 @@ count = { min = 9, max = 9 }
 required = [
   "missionconfig applied:",
   # The loop clock every UT above is derived from.
-  "startloopplayback initiated: mission='[^'\\r\\n]*' tree=aa435745816e46b381cadb4fdcef7038 relaunchUt=1077505\\.699",
+  "startloopplayback initiated: mission='[^'\\r\\n]*' tree=aa435745816e46b381cadb4fdcef7038 relaunchUt=285895\\.03",
   "enterwatchmode complete: index=[0-9]+ recId=[0-9a-f]{32}",
   # The watched member is controllable: its aligned axis comes from its engines or its
   # command part (written once per ghost build, before or after the watch starts).
@@ -229,7 +233,7 @@ required = [
   # this tree, so the watched member's Minmus body-fixed stretch is turned back by the
   # replay offset (the V7M clock above) and Minmus's 241.2 deg extra turn. Verbose,
   # rate-limited per recording, body and surface; written from the pre-turn on.
-  "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?\\[Playback\\] Loop turn-back: rec=\\1 body=Minmus surface=flight shiftSeconds=1077471\\.[0-9] deg=24[01]\\.[0-9] .*?MISSIONMARK label=ga2-done ",
+  "(?s)enterwatchmode complete: index=[0-9]+ recId=([0-9a-f]{32}).*?\\[Playback\\] Loop turn-back: rec=\\1 body=Minmus surface=flight shiftSeconds=-250059\\.[0-9] deg=291\\.[0-9] .*?MISSIONMARK label=ga2-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

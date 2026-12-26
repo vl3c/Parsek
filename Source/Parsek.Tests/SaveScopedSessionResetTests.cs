@@ -44,6 +44,9 @@ namespace Parsek.Tests
             typeof(RecordingSidecarStore),
             // SAVE-CLEAN-RECORDINGS-RECHECKED: the save gate's verified stamps.
             typeof(SidecarVerifiedStamps),
+            // SAVE-FREEZE-MANY-RECORDINGS: what this process last wrote to each snapshot file.
+            typeof(SnapshotHeadMemo),
+            typeof(TrajectoryPointTextCache),
             typeof(RecordingFileJanitor),
             typeof(SceneEntryVesselScope),
             typeof(CommittedTreeRestoreAttempt),
@@ -60,6 +63,8 @@ namespace Parsek.Tests
             typeof(ClaimedVesselHoldGhost),
             // Multiplayer R3E-06: the race-only fact switch, armed by the race host after the load.
             typeof(FactCapture),
+            // LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS: what looped ships are drawn from past their recordings.
+            typeof(LoopTails),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -1021,7 +1026,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=19"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=20"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 

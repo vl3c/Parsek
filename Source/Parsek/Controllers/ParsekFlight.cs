@@ -1113,7 +1113,7 @@ namespace Parsek
         internal bool TryResolveLoopRiderPlaybackUTForWatch(
             int recordingIndex, double currentUT, long copyCycle, out double loopUT)
             => engine.TryResolveLoopRiderPlaybackUT(
-                recordingIndex, RecordingStore.CommittedRecordings, currentUT,
+                recordingIndex, PlaybackRows.All, currentUT,
                 ParsekSettings.Current?.autoLoopIntervalSeconds ?? LoopTiming.DefaultLoopIntervalSeconds,
                 copyCycle, out loopUT, out _);
 
@@ -1208,6 +1208,7 @@ namespace Parsek
             }
 
             Instance = this;
+            PlaybackRows.Clear();
             Log("Parsek Flight loaded.");
 
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
@@ -1501,6 +1502,7 @@ namespace Parsek
             PlaybackHost.LogReFlySettleActiveVesselPoseIfArmed("late-update", Time.frameCount);
 
             watchMode.UpdateWatchCamera();
+            watchMode.TickCameraTools();
             // After the watch camera is driven: the far watch's camera carry check (7.7).
             farWatch?.SampleCameraCarry();
             // Last: a mode ease or an SOI turn may have written the angles above.
@@ -1946,6 +1948,9 @@ namespace Parsek
 
         void OnVesselSwitchingForFarWatch(Vessel from, Vessel to)
         {
+            // First: the hand-over reads stock's own camera.
+            if (CameraDrone.Is(from) || CameraDrone.Is(to))
+                watchMode?.ReleaseCameraTools("vessel-switch");
             farWatch?.OnVesselSwitching(from, to);
         }
 
@@ -1953,7 +1958,7 @@ namespace Parsek
         internal FarWatchEntryInputs BuildFarWatchEntryInputs(int recordingIndex, bool alreadyActive, bool follow)
         {
             Vessel active = FlightGlobals.ActiveVessel;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool ghostResolvable = recordingIndex >= 0 && recordingIndex < committed.Count
                 && committed[recordingIndex] != null
                 && engine != null && engine.ghostStates.ContainsKey(recordingIndex);
@@ -2203,6 +2208,14 @@ namespace Parsek
         /// <summary>A near or far watch drives the flight camera: no other mod may take it.</summary>
         internal bool HoldsFlightCameraForWatch => (watchMode != null && watchMode.IsWatchingGhost) || IsFarWatchRunningForWatch;
         internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");
+        internal void ReleaseCameraToolsForFarWatch() => watchMode.ReleaseCameraTools("far-watch-start");
+        internal bool PressCameraToolsForSeam(string what, out string answer) => watchMode.PressCameraToolsForSeam(what, out answer);
+        /// <summary>Camera Tools' camera starts or ends during a watch (its two patched entry points).</summary>
+        internal void OnCameraToolsStarting() => watchMode.OnCameraToolsStarting();
+        internal void OnCameraToolsFirstKey() => watchMode.OnCameraToolsFirstKey();
+        internal void OnCameraToolsReverting() => watchMode.OnCameraToolsReverting();
+        internal void OnCameraToolsChaseStep() => watchMode.OnCameraToolsChaseStep();
+        internal void OnCameraToolsReverted() { if (!sceneChangeInProgress) watchMode.OnCameraToolsReverted(); }
         /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
         internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
         internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnCabinHeadForSeam(direction, out pitch, out yaw);
@@ -2234,6 +2247,7 @@ namespace Parsek
 
         /// <summary>The watch camera mode (Free / HorizonLocked), for the far watch's camera carry (7.7).</summary>
         internal WatchCameraMode WatchCameraModeForFarWatch => watchMode.CurrentWatchCameraModeForFarWatch;
+        internal CelestialBody WatchedGhostBodyForFarWatch => watchMode.WatchedGhostBodyForFarWatch;
         /// <summary>The V key's body while a ghost is watched (the seam's Rewatch probe check=vkey).</summary>
         internal void PressWatchCameraModeKeyForSeam() { if (watchMode.IsWatchingGhost) watchMode.ToggleCameraMode(); }
         internal string WatchCameraModeNameForFarWatch => watchMode.IsWatchingGhost ? watchMode.CurrentWatchCameraModeForFarWatch.ToString() : "none";
@@ -2995,9 +3009,12 @@ namespace Parsek
         /// </summary>
         private void OnCommittedRecordingRemoving(int index, Recording removed)
         {
-            ParsekLog.Verbose("Flight",
-                $"Committed recording #{index} ('{removed?.VesselName}', id={removed?.RecordingId}) " +
-                "removing - destroying its ghost state");
+            // The rows of further ships come and go by the hundred, in one line of PlaybackRows.Publish.
+            if (removed?.ShipRowOf == null)
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording #{index} ('{removed?.VesselName}', id={removed?.RecordingId}) " +
+                    "removing - destroying its ghost state");
+            watchMode.OnShipRowLeaving(index, removed);
             PlaybackHost.DestroyAllOverlapGhosts(index);
             engine.DestroyGhost(index, reason: "committed-recording-removed");
             GhostMapPresence.HandleCommittedRecordingRemoving(index);
@@ -3024,11 +3041,12 @@ namespace Parsek
             Lane.ClearIndexKeyedState("committed-recording-removed", index);
             if (removed != null)
                 policy.RemovePendingSpawn(removed.RecordingId);
-            ParsekLog.Verbose("Flight",
-                $"Committed recording #{index} removed" +
-                (absorbedInto != null ? $" (merged into id={absorbedInto.RecordingId})" : "") +
-                $" - reindexed engine, held, map and watch state " +
-                $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
+            if (removed?.ShipRowOf == null)
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording #{index} removed" +
+                    (absorbedInto != null ? $" (merged into id={absorbedInto.RecordingId})" : "") +
+                    $" - reindexed engine, held, map and watch state " +
+                    $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
         }
 
         /// <summary>
@@ -3048,9 +3066,10 @@ namespace Parsek
             Positioner.ShiftLoopSeamTracesAfterInsert(index);
             mapMarkers?.ClearMapMarkerCache();
             Lane.ClearIndexKeyedState("committed-recording-inserted", index);
-            ParsekLog.Verbose("Flight",
-                $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
-                $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
+            if (!PlaybackRows.IsShipRow(index))
+                ParsekLog.Verbose("Flight",
+                    $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
+                    $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
         }
 
         private const double PadFailureDurationThresholdSeconds = 10.0;
@@ -3187,7 +3206,7 @@ namespace Parsek
             if (d == FarWatchWatchRequest.RefusedNotRewatchMission)
             {
                 // The mission-only rule (design-mission-rewatch.md 2): one line per refused press.
-                var committedForLog = RecordingStore.CommittedRecordings;
+                IReadOnlyList<Recording> committedForLog = PlaybackRows.All;
                 string name = index >= 0 && index < committedForLog.Count && committedForLog[index] != null
                     ? committedForLog[index].VesselName : "(none)";
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3207,7 +3226,7 @@ namespace Parsek
         {
             hover = null;
             recordingId = null;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool inList = index >= 0 && index < committed.Count && committed[index] != null;
             if (inList)
                 recordingId = committed[index].RecordingId;
@@ -3724,7 +3743,7 @@ namespace Parsek
             onShipBody = false;
             if (farWatch == null)
                 return FarWatchWatchRequest.RefusedNoReading;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool resolvable = index >= 0 && index < committed.Count && committed[index] != null
                 && engine != null && engine.ghostStates.ContainsKey(index);
             onShipBody = resolvable && IsGhostOnShipBody(index);

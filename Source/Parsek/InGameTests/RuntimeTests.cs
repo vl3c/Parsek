@@ -970,7 +970,6 @@ namespace Parsek.InGameTests
             };
             rec.TrackSections.Add(coastSection);
 
-            // spawnUT == tailUT keeps the rotation-drift clamp at zero.
             bool helperOk = VesselSpawner.TryDeriveTerminalOrbitSeedFromTrajectoryTail(
                 rec, kerbin, postBurnFrameUT,
                 out double inclination,
@@ -1123,9 +1122,18 @@ namespace Parsek.InGameTests
                 $"tail derive should succeed (declineReason={seed.DeclineReason ?? "(null)"})");
             InGameAssert.IsTrue(seed.VelocityWasRotatingFrame,
                 $"the pair must resolve as surface-relative (residual={seed.VelocityFrameResidual:F3})");
-            InGameAssert.IsTrue(
-                System.Math.Abs(seed.VelocityFrameYawDegrees - recordFrameYawDegrees) < 0.5,
-                $"resolved yaw {seed.VelocityFrameYawDegrees:F3} deg should undo the {recordFrameYawDegrees:F1} deg record-frame yaw");
+            // The seed is built in the frame of the tail's own moment (longitude + the rotation
+            // angle at tailUT), so the yaw undoes the record session's and then turns this
+            // session's world axes onto that frame.
+            Vector3d tailRelative = worldPos - kerbin.position;
+            double liveLongitudeOffset =
+                System.Math.Atan2(tailRelative.z, tailRelative.x) * 180.0 / System.Math.PI - tailLon;
+            double tailRotationAngle = kerbin.initialRotation + 360.0 * tailUT / kerbin.rotationPeriod;
+            double expectedYaw = recordFrameYawDegrees + tailRotationAngle - liveLongitudeOffset;
+            double yawMiss = LeafVesselPlacement.WrapDeg(seed.VelocityFrameYawDegrees - expectedYaw);
+            InGameAssert.IsTrue(System.Math.Abs(yawMiss) < 0.5,
+                $"resolved yaw {seed.VelocityFrameYawDegrees:F3} deg should undo the {recordFrameYawDegrees:F1} deg " +
+                $"record-frame yaw and reach the tail's own frame ({LeafVesselPlacement.WrapDeg(expectedYaw):F3} deg)");
 
             double semiMajorAxis = seed.Segment.semiMajorAxis;
             double eccentricity = seed.Segment.eccentricity;
@@ -1216,6 +1224,95 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "SpawnTerminalOrbit", Scene = GameScenes.FLIGHT,
+            Description = "A spawn held for 10 s, 10 min or 50 min after the last recorded coast frame is placed on the orbit the ship flew: within 500 m of a stock orbit at the spawn UT (the planet's turn over the wait used to be added to it)")]
+        public void TerminalOrbitFromTail_LateSpawn_StaysOnTheFlownOrbit()
+        {
+            CelestialBody kerbin = FlightGlobals.Bodies?.Find(b => b.bodyName == "Kerbin");
+            if (kerbin == null)
+            {
+                InGameAssert.Skip("Kerbin not found in FlightGlobals.Bodies");
+                return;
+            }
+
+            const double maxMissMeters = 500.0;
+            const double recordFrameYawDegrees = 37.0;
+            double nowUT = Planetarium.GetUniversalTime();
+            // The truth is a stock Orbit object; everything the recording holds is read off it,
+            // so stock's own frames judge the answer. Well above the inverse-rotation altitude:
+            // the recorded velocity is inertial.
+            var flown = new Orbit(12.0, 0.03, kerbin.Radius + 250000.0, 80.0, 40.0, 1.1, nowUT, kerbin);
+            Vector3d flownNow = flown.getPositionAtUT(nowUT);
+
+            foreach (double wait in new[] { 10.0, 600.0, 3000.0 })
+            {
+                double tailUT = nowUT - wait;
+                var rec = new Recording
+                {
+                    RecordingId = "ingame-tail-late-spawn-" + wait.ToString("F0", CultureInfo.InvariantCulture),
+                    TerminalStateValue = TerminalState.Orbiting,
+                    // An older orbit left behind by the last burn: never the answer.
+                    TerminalOrbitBody = "Kerbin",
+                    TerminalOrbitSemiMajorAxis = kerbin.Radius + 150000.0,
+                    TerminalOrbitEccentricity = 0.01,
+                    TerminalOrbitInclination = 12.0,
+                    TerminalOrbitLAN = 80.0,
+                    TerminalOrbitArgumentOfPeriapsis = 40.0,
+                    TerminalOrbitMeanAnomalyAtEpoch = 0.5,
+                    TerminalOrbitEpoch = tailUT - 120.0,
+                };
+                rec.TrackSections.Add(new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute,
+                    startUT = tailUT - 1.0,
+                    endUT = tailUT,
+                    frames = new System.Collections.Generic.List<TrajectoryPoint>
+                    {
+                        RecordedFrameOf(flown, kerbin, tailUT - 1.0, nowUT, recordFrameYawDegrees),
+                        RecordedFrameOf(flown, kerbin, tailUT, nowUT, recordFrameYawDegrees),
+                    }
+                });
+
+                InGameAssert.IsTrue(VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(
+                        rec, kerbin, nowUT, out Orbit spawnOrbit, out string source),
+                    $"a spawn {wait:F0} s after the last frame should get an orbit");
+                double miss = (spawnOrbit.getPositionAtUT(nowUT) - flownNow).magnitude;
+                ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                    "TerminalOrbitFromTail_LateSpawn: wait={0:F0}s source={1} missM={2:F1} sma={3:F1} (flown {4:F1})",
+                    wait, source, miss, spawnOrbit.semiMajorAxis, flown.semiMajorAxis));
+                InGameAssert.AreEqual(VesselSpawner.TerminalOrbitSeedTrajectoryTail, source,
+                    "the last recorded frames are newer than the stored orbit and off it");
+                InGameAssert.IsTrue(miss < maxMissMeters,
+                    $"spawned {miss:F0} m off the flown orbit after {wait:F0} s of waiting");
+            }
+        }
+
+        /// <summary>
+        /// The coast frame the recorder would have written for a vessel on
+        /// <paramref name="flown"/> at the past <paramref name="ut"/>. Stock places a past UT in
+        /// the world axes of now, where the planet has since turned on: the body-fixed longitude
+        /// it had then is larger by that turn.
+        /// </summary>
+        private static TrajectoryPoint RecordedFrameOf(
+            Orbit flown, CelestialBody body, double ut, double nowUT, double recordFrameYawDegrees)
+        {
+            Vector3d world = flown.getPositionAtUT(ut);
+            Vector3d recorded = RecordedTailVelocityResolver.RotateAboutY(
+                flown.getOrbitalVelocityAtUT(ut).xzy, -recordFrameYawDegrees * System.Math.PI / 180.0);
+            return new TrajectoryPoint
+            {
+                ut = ut,
+                latitude = body.GetLatitude(world),
+                longitude = LeafVesselPlacement.WrapDeg(
+                    body.GetLongitude(world) + 360.0 * (nowUT - ut) / body.rotationPeriod),
+                altitude = body.GetAltitude(world),
+                rotation = UnityEngine.Quaternion.identity,
+                velocity = new UnityEngine.Vector3((float)recorded.x, (float)recorded.y, (float)recorded.z),
+                bodyName = body.bodyName
+            };
+        }
+
+        [InGameTest(Category = "SpawnTerminalOrbit", Scene = GameScenes.FLIGHT,
             Description = "Probe-shape tail (highly eccentric ellipse) reseeds correctly — sma must match the analytic 4.5 Mm orbit, not the buggy ~500 k garbage that the bare UpdateFromStateVectors produces")]
         public void TerminalOrbitFromTail_DerivesPostBurnEccentricOrbit()
         {
@@ -1287,7 +1384,6 @@ namespace Parsek.InGameTests
             };
             rec.TrackSections.Add(coastSection);
 
-            // spawnUT == tailUT keeps the rotation-drift clamp at zero.
             bool helperOk = VesselSpawner.TryDeriveTerminalOrbitSeedFromTrajectoryTail(
                 rec, kerbin, tailUT,
                 out double inclination,
@@ -1408,8 +1504,8 @@ namespace Parsek.InGameTests
                 $"MapPresence tail seed should succeed via historical rotation (decline={seed.DeclineReason ?? "(none)"})");
             InGameAssert.IsTrue(seed.UsedHistoricalBodyRotation,
                 "MapPresence tail seed must use the historical body-relative path");
-            InGameAssert.IsTrue(System.Math.Abs(seed.RotationDriftSeconds) > VesselSpawner.TailDerivedOrbitMaxRotationDriftSeconds,
-                $"Test must exercise drift above spawn guard; drift={seed.RotationDriftSeconds:F2}s");
+            InGameAssert.IsTrue(System.Math.Abs(seed.RotationDriftSeconds) > 30.0,
+                $"Test must read the tail well away from its own UT; drift={seed.RotationDriftSeconds:F2}s");
             InGameAssert.IsTrue(seed.Segment.semiMajorAxis > 0.0 && seed.Segment.eccentricity >= 0.0,
                 $"EndpointTail segment should be finite positive orbit data; sma={seed.Segment.semiMajorAxis:F1} ecc={seed.Segment.eccentricity:F4}");
             InGameAssert.IsTrue(!seed.VelocityWasRotatingFrame,
@@ -12474,7 +12570,9 @@ namespace Parsek.InGameTests
                 flags: default,
                 ctx: new FrameContext
                 {
-                    currentUT = 210.0,
+                    // Just past the end at 200: an end that warp left long behind passes without its effects
+                    // (GhostPlaybackEngine.IsCycleEndTooOldForEffects).
+                    currentUT = 200.25,
                     warpRate = 1f,
                     activeVesselPos = activeVessel.GetWorldPos3D(),
                     protectedIndex = -1,

@@ -34,7 +34,7 @@ namespace Parsek
                 for (int i = 0; recorded != null && i < recorded.Count; i++)
                     if (recorded[i].endUT > coast.startUT && recorded[i].startUT < coast.endUT)
                         starts.Add(recorded[i]);
-                starts.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                starts.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
                 double from = coast.startUT;
                 for (int i = 0; i < starts.Count || i == 0; i++)
                 {
@@ -52,7 +52,7 @@ namespace Parsek
                         result.Add(part);
                 }
             }
-            result.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            result.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             return result;
         }
 
@@ -76,7 +76,8 @@ namespace Parsek
 
         /// <summary>The sections with the coasts in them; null when no section reaches one.</summary>
         internal static List<TrackSection> Replace(
-            IReadOnlyList<TrackSection> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet)
+            IReadOnlyList<TrackSection> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet,
+            IReadOnlyList<double> jointUTs = null)
         {
             List<TrackSection> result = null;
             for (int i = 0; recorded != null && i < recorded.Count; i++)
@@ -89,8 +90,8 @@ namespace Parsek
                 if (!reaches || section.referenceFrame == ReferenceFrame.Relative)
                     continue;
                 if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-                    section.checkpoints = Replace(section.checkpoints, coasts, section.startUT, section.endUT);
-                section.frames = Replace(section.frames, coasts, planet) ?? section.frames;
+                    section = section.WithLaunchOrbits(Replace(section.checkpoints, coasts, section.startUT, section.endUT));
+                section.frames = Replace(section.frames, coasts, planet, jointUTs) ?? section.frames;
                 result = result ?? new List<TrackSection>(recorded);
                 result[i] = section;
             }
@@ -100,9 +101,11 @@ namespace Parsek
         /// <summary>The samples with those on a coast put onto it, over the ground the planet turns below it
         /// at their own time; null when there is none. A sample in the hole at an end of the coast
         /// (<see cref="TrajectoryMath.EdgeHoleSeconds"/>) is on it too: at the moon's edge the recorded place is
-        /// where the ship no longer passes.</summary>
+        /// where the ship no longer passes. Not one at the other end, <paramref name="jointUTs"/>: it belongs to what is
+        /// flown there, which turns by itself.</summary>
         internal static List<TrajectoryPoint> Replace(
-            IReadOnlyList<TrajectoryPoint> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet)
+            IReadOnlyList<TrajectoryPoint> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet,
+            IReadOnlyList<double> jointUTs = null)
         {
             List<TrajectoryPoint> result = null;
             for (int c = 0; recorded != null && c < coasts.Count; c++)
@@ -111,10 +114,26 @@ namespace Parsek
                 if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                         coast, planet.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit))
                     continue;
+                // A coast in two pieces (MoonBend.TryAddSegments) has no hole between them.
+                bool goesOn = false, wentBefore = false;
+                for (int o = 0; o < coasts.Count; o++)
+                {
+                    goesOn |= o != c && coasts[o].startUT == coast.endUT;
+                    wentBefore |= o != c && coasts[o].endUT == coast.startUT;
+                }
+                double from = coast.startUT - (wentBefore ? 0.0 : TrajectoryMath.EdgeHoleSeconds);
+                double to = coast.endUT + (goesOn ? 0.0 : TrajectoryMath.EdgeHoleSeconds);
+                for (int j = 0; j < (jointUTs?.Count ?? 0); j++)
+                {
+                    if (LoopPathTurn.IsAt(jointUTs[j], coast.startUT))
+                        from = coast.startUT + LoopPathTurn.JustBeforeSeconds;
+                    if (LoopPathTurn.IsAt(jointUTs[j], coast.endUT))
+                        to = coast.endUT - LoopPathTurn.JustBeforeSeconds;
+                }
                 for (int i = 0; i < recorded.Count; i++)
                 {
                     TrajectoryPoint p = recorded[i];
-                    if (!(p.ut >= coast.startUT - TrajectoryMath.EdgeHoleSeconds) || !(p.ut <= coast.endUT + TrajectoryMath.EdgeHoleSeconds)
+                    if (!(p.ut >= from) || !(p.ut <= to) || (goesOn && p.ut == to)
                         || !string.Equals(p.bodyName, coast.bodyName, StringComparison.Ordinal)
                         || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
                             orbit.GetPositionAtUT(p.ut), planet, p.ut, out double lat, out double lon, out double alt))

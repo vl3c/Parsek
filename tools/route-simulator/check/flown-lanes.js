@@ -100,9 +100,10 @@ ck("RVR-30 dock", 412.62 + 61.64, 474.26, 0.1);
   console.log("   days", r && r.k, "laps", r && r.p);
   if (r) ck("IR-5 Mun dock", r.L + 6738239.52 + r.p * 7695.1, 96453104.49, 30);
 }
-// Between planets. The slots and docks below were flown on the older clock, which rounded every window to whole Kerbin days. They are
-// all of the first window, and that one is still rounded: W is the same on both clocks. The spacing of the later windows
-// (every) is what the log prints on the clock of today, in V3L2, V3L and V11 (flown green 2026-12-23).
+// Between planets. The spacing of the windows (every) is what the log prints in V3L2, V3L and V11 (flown green 2026-12-23). A start
+// from the ground leaves at the hour of its ground nearest the window, so two launches are apart by the windows to within a day,
+// and never drift. The slots and docks that V3L2 and IR-5 flew at Duna are of the older clock, with a wait at the edge, and are no
+// longer compared.
 const planet = (to, span) => ({ syn: 1 / Math.abs(1 / O.Kerbin.T - 1 / O[to].T), span, day: D, year: O.Kerbin.T, turn: true, target: rot(to), first: 1 });
 for (const [id, to, span, every, target] of [
   ["V3L2", "Duna", 4516143.9, 19645697.25],
@@ -112,17 +113,11 @@ for (const [id, to, span, every, target] of [
 ]) {
   const t = { ...planet(to, span), ...(target == null ? {} : { target }) },
     a = oldPlanet({ ...t, due: 1 }),
-    b = oldPlanet({ ...t, due: a.W + 1 }),
-    c = oldPlanet({ ...t, due: a.W + 9 * every + 1 });
-  ck(`${id} windows apart`, b.W - a.W, every, 1);
-  ck(`${id} no drift after 10 windows`, c.W - a.W, 10 * every, 10);
-  ck(`${id} leaves early by less than a day`, [a, b, c].every((z) => z.W - z.L >= 0 && z.W - z.L < D) ? 0 : 1, 0, 0);
-}
-{
-  const L = oldPlanet({ ...planet("Duna", 8527812.44), due: 1 }).W,
-    h = oldHold(L, 4789.43);
-  ck("IR-5 Duna slot", L + 63825684.64, 83478760.41, 30);
-  ck("IR-5 Duna dock", L + h + 72353218.82, 92009059.01, 45);
+    b = oldPlanet({ ...t, due: a.L + every / 2 }),
+    c = oldPlanet({ ...t, due: a.L + 9.5 * every });
+  ck(`${id} windows apart`, b.L - a.L, every, D);
+  ck(`${id} no drift after 10 windows`, c.L - a.L, 10 * every, D);
+  ck(`${id} waits nowhere`, [a, b, c].every((z) => z.W == z.L) ? 0 : 1, 0, 0);
 }
 {
   const tm = O.Mun.T;
@@ -148,12 +143,6 @@ for (const [id, to, span, every, target] of [
     ck("V7M launch", r.L + 34.44, w, 2);
     due = r.L + 277169.93;
   }
-}
-{
-  const L = oldPlanet({ ...planet("Duna", 4516143.9), due: 1 }).W,
-    h = oldHold(L, 65517.859, O.Duna.T);
-  ck("V3L2 slot", L + 4653504.3, 24306580.07, 30);
-  ck("V3L2 wait at Duna", h, 12252.94, 1500);
 }
 // Lanes V18T and LSD-19 on the recorded depot route (pad to a station at
 // about 170 km, flight 1420.25 to 17478.25, the station's 2433.781138 s lap): a pass every 2743.65 s, a launch every 6.
@@ -226,6 +215,27 @@ for (const [id, to, span, every, target] of [
   circ("LSD-5", { UT0: 471.57, lead: 222.02, A: A1, B: B1, TA: 1956.83, TB: 1956.96, hop: 1, leave: 104.856, ahead: -61.02, laps: [1905.56, 2017.4] }, [
     [10001, 10255.73, 2, 1987.81],
   ]);
+}
+// Between a station round Kerbin (200 km) and one round the Mun (50 km): FFL-63 there, FFL-64 back.
+{
+  const lap = (b, h) => per(O[b].mu, O[b].R + h * 1e3),
+    K = { o: { T: lap("Kerbin", 200), w: TAU / lap("Kerbin", 200) } },
+    pass = 1 / (1 / lap("Mun", 50) - 1 / O.Mun.T),
+    there = { X: K, c: cross("Kerbin", 200, "Mun", 50), ang: () => 0 },
+    back = { c: cross("Mun", 50, "Kerbin", 200) },
+    r = oldLeaves(there, 10 * pass);
+  ck("FFL-63 docks apart", 10 * pass, 31469.9, 0.5);
+  ck("FFL-63 wait in orbit", r && r.w.w, 541.7, 0.5);
+  ck("FFL-63 launches apart", r && 10 * pass - r.x - r.w.w, 31100.8, 0.5);
+  // FFL-64 as the game's own code times it now; its flight of 2026-12-25 was before that.
+  let n = 0;
+  for (const [apart, longer] of [[34616.9, -537.0], [69233.8, -1074.0], [103850.7, 823.2], [138467.5, 286.2]]) {
+    let x = null;
+    n += 10; // the ship before is still under way
+    while (x == null) x = oldCoast(back, K, ++n * pass, 1);
+    ck("FFL-64 launches apart", n * pass, apart, 0.5);
+    ck("FFL-64 coast longer by", x, longer, 0.5);
+  }
 }
 console.log("bad", bad);
 process.exit(bad ? 1 : 0);

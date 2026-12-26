@@ -148,8 +148,21 @@
 
 schema = 1
 id = "V3L-eve3-landing-loop"
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND THE HOUR OF THE LAUNCH, RE-FLOWN GREEN `2026-12-25_2130`
+# (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
+# transfer window leaves some days before or after its even step and flies a little shorter or longer
+# than recorded, and it lifts off at the hour at which Kerbin's ground has turned to point it there, so
+# the ship no longer waits at Kerbin's edge. Window 0 lifts off at 159,013,994.1
+# (158,799,037.5 on the even clock), leaves Kerbin's space at 159,117,843.1, the clock stands from
+# 162,091,917.7, Eve's edge 162,128,693.5, the ship is down at 162,191,865 and the span ends at
+# 162,191,959. Window 1: launch 173,788,334.6, departure 173,892,183.5, the clock stands from
+# 176,866,258.2, Eve's edge 176,905,800.8, span end 176,969,066. The drawn turns are psi -91.328 and
+# +112.630, the folds stand at 161,066,839 and 175,353,805. The stop 676 s before Kerbin's edge stood
+# in the old wait there; it now stands on the way to the edge, which the 1x steps cross as before. Every stop
+# stands at the same moment of the flight as before. UTs, run ids and readings named below are the
+# even clock's and are history.
 tier = "nightly"
-description = "Looped re-aimed Kerbin->Eve direct landing on the committed stock copy eve3-landing-stock (W1 landings step F, todos REAIM-LANDING-ARRIVAL-TURN / REAIM-LANDING-DROPPED-STAGE-TURN): from a Jumping Flea on the pad, loop the 'Eve 3 - PL' tree, warp with the flight map open through window 0 (heliocentric coast, Eve SOI entry and hold at 10000x, stage drops, descent and touchdown at 100x) and on through window 1. Gates the landing turn ELIGIBLE line with both dropped stages, the turn engaged with a closed SOI-shell gap in windows 0 and 1 (psi -84.882 and +124.404), both windows' Sun legs bent in mid-course (S8 T5), both stages turned with the ship in both windows, a clean Sun->Eve seam census, the departure turned in both windows with a clean crossing of Kerbin's SOI edge in window 0 (REAIM-SOI-EDGE-DEPARTURE-JUMP), and no map or flight tracer anomaly over window 0. Does not prove the touchdown lands on its recorded spot (no armed instrument compares the arrival with the descent) and watches no Kerbin parking orbit (known map line blinks)."
+description = "RE-TIMED 2026-12-24 for the windows' own paths and the hour of the launch, RE-FLOWN GREEN `2026-12-25_2130` (see the top of this file). Looped re-aimed Kerbin->Eve direct landing on the committed stock copy eve3-landing-stock (W1 landings step F, todos REAIM-LANDING-ARRIVAL-TURN / REAIM-LANDING-DROPPED-STAGE-TURN): from a Jumping Flea on the pad, loop the 'Eve 3 - PL' tree, warp with the flight map open through window 0 (heliocentric coast, Eve SOI entry and hold at 10000x, stage drops, descent and touchdown at 100x) and on through window 1. Gates the landing turn ELIGIBLE line with both dropped stages, the turn engaged with a closed SOI-shell gap in windows 0 and 1 (psi -89.074 and +116.760), both windows' Sun legs bent in mid-course (S8 T5), both stages turned with the ship in both windows, a clean Sun->Eve seam census, the departure turned in both windows with a clean crossing of Kerbin's SOI edge in window 0 (REAIM-SOI-EDGE-DEPARTURE-JUMP), and no map or flight tracer anomaly over window 0. Does not prove the touchdown lands on its recorded spot (no armed instrument compares the arrival with the descent) and watches no Kerbin parking orbit (known map line blinks)."
 instanceProfile = "stock-minimal"
 tags = ["V3L", "reaim", "landing-turn", "landing-rider", "loop-playback", "interplanetary",
         "eve", "map-render", "scene-map", "editor-route", "w1-landings"]
@@ -170,36 +183,36 @@ steps = [
   # The mission row keeps its own loop unit; these are W1E's exact args.
   { cmd = "MissionConfig", args = { tree = "2361705ae77d4a9a9bdc45d6578b97b5", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "2361705ae77d4a9a9bdc45d6578b97b5" }, expect = "OK", budget = 300 },
-  # Past window 0's launch (158,799,045) and the parking-orbit legs, map tracing off, to 676 s
-  # before the departure: about 107,400 s (StartLoopPlayback already fast-forwarded the clock to
+  # Past window 0's launch (159,013,994) and the parking-orbit legs, map tracing off, to 676 s
+  # before the departure: about 103,200 s (StartLoopPlayback already fast-forwarded the clock to
   # window 0's relaunch).
-  { cmd = "WarpToUT", args = { ut = "158906500", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "159117167", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "EnterMapView",                                              expect = "OK", budget = 60 },
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
-  # Kerbin's SOI edge: D0 - 60 to D0 + 60 at 1x (D0 158,907,176.3).
-  { cmd = "WarpToUT", args = { ut = "158907116", maxRate = "50" },     expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "158907236", maxRate = "1" },      expect = "OK", budget = 240 },
+  # Kerbin's SOI edge: D0 - 60 to D0 + 60 at 1x (D0 159,117,843.1).
+  { cmd = "WarpToUT", args = { ut = "159117783", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "159117903", maxRate = "1" },      expect = "OK", budget = 240 },
   # Window 0's heliocentric coast, the seam census: 2.96e6 s.
-  { cmd = "WarpToUT", args = { ut = "161870000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "162080667", maxRate = "100000" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                            expect = "OK" },
-  # Both ends of the clock's stand at 50x, 300 s to each side: 161,881,251.9, where only the clock stops, and
-  # the entry into Eve's space 161,888,476.2 (the census reads the crossing there). Then 10000x.
-  { cmd = "WarpToUT", args = { ut = "161880950", maxRate = "10000" },  expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "161881550", maxRate = "50" },     expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "161888200", maxRate = "10000" },  expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "161888800", maxRate = "50" },     expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "161950300", maxRate = "10000" },  expect = "OK", budget = 180 },
-  # Stage drops 161,950,429 / 161,950,491, descent 161,950,652, touchdown 161,951,647.7,
-  # span end 161,951,741.7: 1,500 s at 100x.
-  { cmd = "WarpToUT", args = { ut = "161951800", maxRate = "100" },    expect = "OK", budget = 180 },
+  # Both ends of the clock's stand at 50x, 300 s to each side: 162,091,917.7, where only the clock stops, and
+  # the entry into Eve's space 162,128,693.5 (the census reads the crossing there). Then 10000x.
+  { cmd = "WarpToUT", args = { ut = "162091617", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "162092217", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "162128393", maxRate = "10000" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "162128993", maxRate = "50" },     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "162190517", maxRate = "10000" },  expect = "OK", budget = 180 },
+  # Stage drops 162,190,647 / 162,190,709, descent 162,190,869, touchdown 162,191,865,
+  # span end 162,191,959: 1,500 s at 100x.
+  { cmd = "WarpToUT", args = { ut = "162192017", maxRate = "100" },    expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                            expect = "OK" },
-  # Off before window 1's launch (173,487,243); never back on.
+  # Off before window 1's launch (173,788,335); never back on.
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "false" }, expect = "OK" },
-  # Window 1 through its touchdown (176,649,411.5): 1.47e7 s.
-  { cmd = "WarpToUT", args = { ut = "176700000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  # Window 1 through its touchdown (176,968,972): 1.48e7 s.
+  { cmd = "WarpToUT", args = { ut = "177019644", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "RecordingState",                                            expect = "OK" },
   { cmd = "FlushAndQuit",                                              expect = "OK" },
 ]
@@ -219,16 +232,17 @@ required = [
   "missionconfig applied:",
   "startloopplayback initiated:",
   "entermapview ok mapOpen=true",
-  # The true windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT), NOT FLOWN: a loop switched on by this build.
-  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Eve flies the TRUE WINDOWS: every 14687035\\.4[0-9]*s",
+  # Each launch leaves at the hour that points it (no wait at Kerbin's edge), NOT FLOWN.
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch Kerbin->Eve TIMED to its ground: ground launch: planet=Kerbin day=21549\\.4s cadence=14687035\\.5s ",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ground launch turn ELIGIBLE \\(Kerbin\\): window 0 turn=-80\\.6[0-9]{2}deg launchShift=-48[0-9]{2}\\.[0-9]s offBest=25[0-9]{2}\\.[0-9]s ",
   # The unit: landing turn eligible with both dropped stages as riders.
   "\\[Reaim\\] MissionLoopUnit: mission='Eve 3 - PL' landing turn ELIGIBLE \\(Kerbin->Eve\\): each window's leg aims at the Eve SOI shell and the arrival hold waits the turn \\(hold=26363\\.59[0-9]*s Trot=80500s room=11545845\\.26[0-9]*s turnedRiders=2 \\[56492f04e4b641cb94b08d480e8ae802,339541bd066047c0955593b9ebf6dca3\\]\\)",
   # The turn per watched window: the sign and size of psi, and the shell gap closed.
-  "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=-84\\.882deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
-  "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=124\\.404deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=-89\\.0[678][0-9]deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=116\\.7[56][0-9]deg .* gap=0\\.0m twoBodyGap=0\\.000m ",
   # The mid-course bend of both windows (T5), NOT FLOWN: held coarse, pin exactly from the first green run.
-  "transfer plane: member=[\\w-]+ window=0 legs=two reason=fold-smaller foldUT=16106[89][0-9]{3}\\.[0-9] mid=1\\.[78][0-9] arrive=1\\.[78][0-9] depart=0\\.[0-9]{2}",
-  "transfer plane: member=[\\w-]+ window=1 legs=two reason=fold-smaller foldUT=17537[0-9]{4}\\.[0-9] mid=2\\.1[0-9] arrive=1\\.8[0-9] depart=0\\.[0-9]{2}",
+  "transfer plane: member=[\\w-]+ window=0 legs=two reason=fold-smaller foldUT=1610[67][0-9]{4}\\.[0-9] mid=1\\.9[0-9] arrive=1\\.(89|9[0-9]) depart=0\\.[0-9]{2}",
+  "transfer plane: member=[\\w-]+ window=1 legs=two reason=fold-smaller foldUT=1753[45][0-9]{4}\\.[0-9] mid=2\\.0[0-9] arrive=1\\.(09|1[0-9]) depart=0\\.[0-9]{2}",
   # Both dropped stages turned with the ship, both windows.
   "\\[Engine\\] landing-turn rider #[0-9]+ rec=56492f04e4b641cb94b08d480e8ae802 parent #[0-9]+ window=0 turned with the ship on Eve",
   "\\[Engine\\] landing-turn rider #[0-9]+ rec=339541bd066047c0955593b9ebf6dca3 parent #[0-9]+ window=0 turned with the ship on Eve",
@@ -236,12 +250,12 @@ required = [
   "\\[Engine\\] landing-turn rider #[0-9]+ rec=339541bd066047c0955593b9ebf6dca3 parent #[0-9]+ window=1 turned with the ship on Eve",
   # The departure turn in both windows and the clean crossing of Kerbin's SOI edge in window 0;
   # numbers and patterns held by DepartureTurnLaneSyncTests.
-  "startloopplayback initiated: mission=.* relaunchUt=1587990[0-9]{2}\\.",
-  "departure turn engaged member=[\\w-]+ window=0 psiD=-71\\.6[0-9]{2} left=0\\.[12][0-9] advance=428[0-9]\\.[0-9]",
-  "departure turn engaged member=[\\w-]+ window=1 psiD=146\\.1[0-9]{2} left=[0-9.]+ advance=313[0-9]\\.[0-9]",
+  "startloopplayback initiated: mission=.* relaunchUt=15901(39|40)[0-9]{2}\\.",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=-80\\.6[0-9]{2} left=0\\.[12][0-9] ground=Kerbin offBest=25[0-9]{2}\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=1 psiD=136\\.2[0-9]{2} left=[0-9.]+ ground=Kerbin offBest=36[0-9]{2}\\.[0-9]",
   # No wait at Eve: the path round the Sun arrives when the landing place has come round.
-  "landing place: member=[\\w-]+ window=0 way=arrives-later psi=-85\\.[56][0-9]{2} wait=0\\.0 [^\\r\\n]*later=72[12][0-9]\\.",
-  "landing place: member=[\\w-]+ window=1 way=arrives-later psi=123\\.1[0-9]{2} wait=0\\.0 [^\\r\\n]*later=178[67][0-9]\\.",
+  "landing place: member=[\\w-]+ window=0 way=arrives-later psi=-91\\.3[0-9]{2} wait=0\\.0 [^\\r\\n]*later=516[345][0-9]\\.",
+  "landing place: member=[\\w-]+ window=1 way=arrives-later psi=112\\.6[0-9]{2} wait=0\\.0 [^\\r\\n]*later=767[0-3][0-9]\\.",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   # The other edge, at 50x (ArrivalHoldSeamTests flies these steps).
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Eve verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
@@ -255,6 +269,8 @@ forbidden = [
   "landing turn declined: member=[\\w-]+",
   "landing place: member=[\\w-]+ window=[01] way=(edge-wait|turned-way-in)",
   "departure turn declined: member=[\\w-]+",
+  "ground launch turn not eligible reason=",
+  "ground launch [^\\r\\n]* keeps whole days: reason=",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "from=Sun to=Eve verdict=(jump|unmeasured)",
   "window=[01] window not turned: drawn as recorded",

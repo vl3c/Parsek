@@ -45,6 +45,88 @@ namespace Parsek.Tests
             Assert.Equal(v2.z, nv2.z);
         }
 
+        // Arcs round the Sun between the orbits of Kerbin and Jool.
+        // catches: a search that is out of steps before it has settled and passes for solved: up to 4 parts in ten million off
+        // in speed, which puts a ship 100 km and more beside the planet it was aimed at.
+        [Fact]
+        public void Solve_AnswersOnlyWhereItsSearchHasSettled()
+        {
+            const double MuSun = 1.1723328e18;
+            var rng = new System.Random(7);
+            double worst = 0.0;
+            for (int k = 0; k < 400000; k++)
+            {
+                double a = 13e9 * System.Math.Pow(8.0, rng.NextDouble()), b = 13e9 * System.Math.Pow(8.0, rng.NextDouble());
+                double angle = 2.0 * System.Math.PI * rng.NextDouble(), tilt = 0.2 * (rng.NextDouble() - 0.5);
+                var r1 = new Vector3d(a, 0.0, 0.0);
+                var r2 = new Vector3d(b * System.Math.Cos(angle) * System.Math.Cos(tilt), b * System.Math.Sin(angle) * System.Math.Cos(tilt), b * System.Math.Sin(tilt));
+                double half = System.Math.PI * System.Math.Sqrt(System.Math.Pow((a + b) / 2.0, 3) / MuSun);
+                double tof = half * (0.15 + 2.2 * rng.NextDouble());
+                if (!UvLambert.SolveFast(MuSun, r1, r2, tof, true, Vector3d.forward, out Vector3d fast, out _))
+                    continue;
+                Assert.True(UvLambert.Solve(MuSun, r1, r2, tof, true, Vector3d.forward, out Vector3d v, out _), "arc " + k + " has no answer");
+                worst = System.Math.Max(worst, (fast - v).magnitude / fast.magnitude);
+            }
+            Assert.True(worst < 1e-8, "off by " + worst.ToString("E2", CultureInfo.InvariantCulture));
+        }
+
+        // Random arcs of every angle and both ways round, from far faster than an escape to almost a whole turn.
+        // catches: SolveFast on another conic than Solve, or without an answer where that has one.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SolveFast_FindsTheConicSolveFinds(bool withNormal)
+        {
+            var rng = new System.Random(7);
+            int solved = 0;
+            for (int k = 0; k < 20000; k++)
+            {
+                double angle = 2.0 * System.Math.PI * rng.NextDouble(), size = System.Math.Pow(10.0, 1.6 * rng.NextDouble() - 0.8);
+                var r1 = new Vector3d(10000.0, 0.0, 0.0);
+                var r2 = new Vector3d(System.Math.Cos(angle), System.Math.Sin(angle), 0.4 * rng.NextDouble() - 0.2) * (10000.0 * size);
+                double tof = System.Math.Sqrt(1e12 * System.Math.Pow(1.0 + size, 3.0) / MuEarthKm) * System.Math.Pow(10.0, 2.5 * rng.NextDouble() - 1.5);
+                Vector3d normal = withNormal ? new Vector3d(0.05, -0.03, 1.0) : Vector3d.zero;
+                if (!UvLambert.Solve(MuEarthKm, r1, r2, tof, k % 4 != 0, normal, out Vector3d v1, out Vector3d v2))
+                    continue;
+                solved++;
+                Assert.True(UvLambert.SolveFast(MuEarthKm, r1, r2, tof, k % 4 != 0, normal, out Vector3d f1, out Vector3d f2), "arc " + k + " has no fast answer");
+                double off = System.Math.Max((f1 - v1).magnitude / v1.magnitude, (f2 - v2).magnitude / v2.magnitude);
+                Assert.True(off < 1e-8, "arc " + k + " is off by " + off.ToString("E2", CultureInfo.InvariantCulture));
+            }
+            Assert.True(solved > 15000, "solved " + solved);
+        }
+
+        // Two orbits round the Sun in one plane, joined where that costs least: almost half a lap apart.
+        // catches: an arc that ends kilometres beside where it was aimed.
+        [Theory]
+        [InlineData(1e-2)]
+        [InlineData(1e-3)]
+        [InlineData(-1e-4)]
+        [InlineData(1e-5)]
+        public void SolveFast_NearHalfALap_EndsWhereItWasAimed(double shortOfHalf)
+        {
+            const double MuSun = 1.1723328e18;
+            var r1 = new Vector3d(16.2616e9, 0.0, 0.0);
+            Vector3d r2 = new Vector3d(System.Math.Cos(System.Math.PI - shortOfHalf), System.Math.Sin(System.Math.PI - shortOfHalf), 0.0) * 11.2616e9;
+            double tof = System.Math.PI * System.Math.Sqrt(System.Math.Pow(13.7616e9, 3.0) / MuSun);
+            Assert.True(UvLambert.SolveFast(MuSun, r1, r2, tof, true, Vector3d.forward, out Vector3d v1, out _));
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1, v1, MuSun, 0.0, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(tof, out Vector3d end, out _);
+            Assert.True((end - r2).magnitude < 20.0, "misses by " + (end - r2).magnitude.ToString("F1", CultureInfo.InvariantCulture) + " m");
+        }
+
+        // catches: a fast solve that answers where there is no arc.
+        [Fact]
+        public void SolveFast_OfNoArc_ReturnsFalse()
+        {
+            var r = new Vector3d(7000.0, 0.0, 0.0);
+            var other = new Vector3d(0.0, 8000.0, 1000.0);
+            Assert.False(UvLambert.SolveFast(MuEarthKm, r, 2.0 * r, 2000.0, true, Vector3d.zero, out _, out _));
+            Assert.False(UvLambert.SolveFast(MuEarthKm, r, other, 0.0, true, Vector3d.zero, out _, out _));
+            Assert.False(UvLambert.SolveFast(MuEarthKm, r, other, double.NaN, true, Vector3d.zero, out _, out _));
+            Assert.False(UvLambert.SolveFast(MuEarthKm, Vector3d.zero, other, 2000.0, true, Vector3d.zero, out _, out _));
+        }
+
         [Fact]
         public void Solve_SolvedVelocity_PropagatesBackToTarget()
         {

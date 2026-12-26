@@ -454,7 +454,7 @@ namespace Parsek
 
         /// <summary>
         /// Degrees to add to the node longitude of an orbit seeded from body-fixed recorded
-        /// samples (the spawner's tail pair, <c>OrbitReseed.TryFromRecordedTailPair</c>),
+        /// samples (the Ready T0 pair, <c>OrbitReseed.TryFromRecordedTailPair</c>),
         /// built at <paramref name="builtAtUT"/>, so it reads as if built at
         /// <paramref name="rotationUT"/>. The pair converts recorded lat/lon with the body's
         /// LIVE rotation, so the seed turns with the body about its spin axis (the reference

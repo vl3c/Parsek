@@ -1337,6 +1337,15 @@ namespace Parsek.TestCommands
             return wc;
         }
 
+        private static Dictionary<string, bool> SkinObjects(ModulePartVariants module, string skin)
+        {
+            var objects = new Dictionary<string, bool>(StringComparer.Ordinal);
+            PartVariant variant = module.variantList.Find(v => v.Name == skin);
+            if (variant?.InfoGameObjects != null)
+                foreach (PartGameObjectInfo o in variant.InfoGameObjects) objects[o.Name] = o.Status;
+            return objects;
+        }
+
         private static string ControlPart(StepContext ctx, string id, out string ghostVariant, out string why)
         {
             ghostVariant = null;
@@ -1347,13 +1356,21 @@ namespace Parsek.TestCommands
                 case TestCommandPartParitySweep.ControlGhostFlip:
                     return PartParitySweepPlan.ControlPodPart;
                 case TestCommandPartParitySweep.ControlWrongSkin:
+                    string fallback = null, fallbackVariant = null;
                     foreach (string n in PartParitySweepPlan.WrongSkinCandidates)
                     {
                         if (!ctx.EntriesByName.TryGetValue(n, out var e) || e.BaseVariant == null) continue;
                         ModulePartVariants mv = e.Info.partPrefab.FindModuleImplementing<ModulePartVariants>();
                         ghostVariant = FairingGhostVisualMath.ChooseColourVariant(mv != null ? mv.GetVariantNames() : null, e.BaseVariant);
-                        if (ghostVariant != null) return n;
+                        if (ghostVariant == null) continue;
+                        if (PartParitySweepPlan.SkinsShowTheSameObjects(
+                            SkinObjects(mv, e.BaseVariant), SkinObjects(mv, ghostVariant))) return n;
+                        if (fallback != null) continue;
+                        fallback = n;
+                        fallbackVariant = ghostVariant;
                     }
+                    ghostVariant = fallbackVariant;
+                    if (fallback != null) return fallback;
                     why = "no colour-variant candidate";
                     return null;
                 case TestCommandPartParitySweep.ControlRealVsReal when TestCommandPartParitySweep.IsAirRun(ctx.Args):

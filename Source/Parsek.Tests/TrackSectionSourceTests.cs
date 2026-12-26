@@ -95,7 +95,7 @@ namespace Parsek.Tests
             var section = MakeSection(source: TrackSectionSource.Checkpoint);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);
@@ -114,7 +114,7 @@ namespace Parsek.Tests
             var section = MakeSection(source: TrackSectionSource.Active);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             var tsNode = parent.GetNodes("TRACK_SECTION")[0];
             Assert.Null(tsNode.GetValue("src"));
@@ -130,7 +130,7 @@ namespace Parsek.Tests
             var section = MakeSection(source: TrackSectionSource.Background);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             var tsNode = parent.GetNodes("TRACK_SECTION")[0];
             Assert.Equal("1", tsNode.GetValue("src"));
@@ -146,7 +146,7 @@ namespace Parsek.Tests
             var section = MakeSection(boundaryDiscontinuity: 5.3f);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);
@@ -165,7 +165,7 @@ namespace Parsek.Tests
             var section = MakeSection(boundaryDiscontinuity: 0f);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             var tsNode = parent.GetNodes("TRACK_SECTION")[0];
             Assert.Null(tsNode.GetValue("bdisc"));
@@ -181,7 +181,7 @@ namespace Parsek.Tests
             var section = MakeSection(boundaryDiscontinuity: 12.5f);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             var tsNode = parent.GetNodes("TRACK_SECTION")[0];
             Assert.NotNull(tsNode.GetValue("bdisc"));
@@ -225,7 +225,7 @@ namespace Parsek.Tests
             var section = MakeSection(source: TrackSectionSource.Background);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             Assert.Contains(logLines, l =>
                 l.Contains("[RecordingStore]") && l.Contains("source=Background") && l.Contains("non-default"));
@@ -237,7 +237,7 @@ namespace Parsek.Tests
             var section = MakeSection(source: TrackSectionSource.Active);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             Assert.DoesNotContain(logLines, l =>
                 l.Contains("source=Active") && l.Contains("non-default"));
@@ -280,7 +280,7 @@ namespace Parsek.Tests
                 boundaryDiscontinuity: 42.7f);
 
             var parent = new ConfigNode("TEST");
-            TrajectoryTextSidecarCodec.SerializeTrackSections(parent, new List<TrackSection> { section });
+            TrajectoryTextSidecarCodec.SerializeTrackSections(new ConfigNodeTrajectorySink(parent), new List<TrackSection> { section });
 
             var loaded = new List<TrackSection>();
             TrajectoryTextSidecarCodec.DeserializeTrackSections(parent, loaded);

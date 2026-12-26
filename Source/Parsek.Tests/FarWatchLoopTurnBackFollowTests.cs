@@ -62,6 +62,10 @@ namespace Parsek.Tests
                 "host.Positioner.TryResolvePlaybackWorldPosition(index, host.PlaybackTrajectoryForFarWatch(index, rec), host.WatchedGhostStateForFarWatch(index), playbackUT, out world)",
                 resolve);
 
+            // A ship drawn beside the live station it flies up to is followed there, not where it was recorded.
+            int spot = resolve.IndexOf("host.Positioner.TryResolveStationSpot(host.WatchedGhostStateForFarWatch(index), out world)", StringComparison.Ordinal);
+            Assert.True(spot >= 0 && spot < resolve.IndexOf("host.Positioner.TryResolvePlaybackWorldPosition(", StringComparison.Ordinal));
+
             // The state is the one whose clock the follow's playbackUT came from.
             string flight = Read("Source", "Parsek", "Controllers", "ParsekFlight.cs");
             string pick = Body(flight, "internal GhostPlaybackState WatchedGhostStateForFarWatch(");

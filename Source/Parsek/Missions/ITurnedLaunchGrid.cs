@@ -6,7 +6,8 @@ namespace Parsek
     /// ground stays where it was recorded. The launches stand at
     /// <c>UT0 - BiasSeconds + k * PeriodSeconds</c>, where whatever the flight meets comes back to
     /// its place in the turned flight: a station that passes overhead (<see cref="StationOverhead"/>),
-    /// the planet's moon (<see cref="MoonTurn"/>), or both (<see cref="MoonMeeting"/>). Each launch is still asked how well it fits.
+    /// the planet's moon (<see cref="MoonTurn"/>), or both (<see cref="MoonMeeting"/>);
+    /// or wherever a station is, when the ship leaves its low orbit later (<see cref="LowOrbitLaunch"/>). Each launch is still asked how well it fits.
     /// </summary>
     internal interface ITurnedLaunchGrid
     {
@@ -26,5 +27,17 @@ namespace Parsek
 
         /// <summary>How the turned path is drawn at each body.</summary>
         LoopPathTurn PathTurn { get; }
+    }
+
+    /// <summary>A grid whose station may be met by turning what is flown round its body into its orbit, on a launch where
+    /// the turn about the pole alone leads past it.</summary>
+    internal interface ITurnsIntoOrbit
+    {
+        /// <summary>Lets the flight be turned so; false, and nothing changes, when that adds no launch. Pure.</summary>
+        bool TryAllowTurnIntoOrbit();
+
+        /// <summary>What is left to turn on a flight turned by <paramref name="angleRadians"/> about the pole, said about
+        /// the path as it was before that turn; null where nothing is. Pure.</summary>
+        TrajectoryMath.AxisTurn? TiltAt(double offsetSeconds, double angleRadians);
     }
 }

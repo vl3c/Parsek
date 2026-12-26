@@ -194,6 +194,9 @@ class FakeRuntime(run.Runtime):
         self.prefs_calls = getattr(self, "prefs_calls", []) + ["end"]
         return "fake"
 
+    def keep_muted(self, proc, logger):
+        self.muted_pids = getattr(self, "muted_pids", []) + [proc.pid]
+
     def resolve_exe(self, instance_dir):
         return sys.executable
 
@@ -527,11 +530,12 @@ class FakeKspSmokeTests(unittest.TestCase):
         """PASS: the stub responds OK to every step + emits a clean batch; run.py's
         tail/dedupe/verify wiring must terminate PASS. Fails if a well-formed run
         is misclassified or a verifier reds a clean save."""
-        result, _ = self._run("pass")
+        result, rt = self._run("pass")
 
         self.assertEqual(hlib.VERDICT_PASS, result["verdict"],
                          "expected PASS, got %s (%s)" % (result["verdict"], result.get("subkind")))
         self.assertTrue(result["driver"]["allExpectedMet"])
+        self.assertEqual(1, len(rt.muted_pids))  # the started KSP was handed to the mute
         self.assertEqual(4, len(result["driver"]["steps"]))
         self.assertTrue(all(s["met"] for s in result["driver"]["steps"]))
         # Every run-verifier PASS/SKIPPED; the batch was found with failed=0.

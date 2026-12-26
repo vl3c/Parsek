@@ -414,7 +414,8 @@ namespace Parsek
                     rec.TrackSections,
                     sectionIdx,
                     out List<TrajectoryPoint> absoluteSectionFrames,
-                    out _))
+                    out _,
+                    loopUT))
             {
                 InterpolateAndPosition(
                     ghost,

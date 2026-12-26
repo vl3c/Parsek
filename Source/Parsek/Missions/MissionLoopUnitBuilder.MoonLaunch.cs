@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Parsek.Reaim;
 
 namespace Parsek
@@ -90,39 +91,46 @@ namespace Parsek
             string decline = shape.Found ? null : shape.Reason;
             ReaimWindowPlanner.ReaimWindowSchedule sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
             var segments = new List<OrbitSegment>(committed[memberIndex].OrbitSegments);
-            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             ReaimMissionPlan moonPlan = ownPlan ? plan : shape.Plan;
             var orbits = new MoonOrbits(bodyInfo.OrbitPeriod(shape.LaunchMoon),
                 shape.OuterMoon == null ? 0.0 : bodyInfo.OrbitPeriod(shape.OuterMoon));
             bool groundLaunch = false, needsPadDay = false;
+            LaunchStation station = null;
+            // Up from the moon's ground to a station round it first: the ship waits there, and leaves as one that starts there.
+            ClimbToStation climb = decline != null || arrivalRefusal == MoonLaunchPlanner.DeclineStationNotFollowed ? null
+                : ReadClimbAtTheMoon(request, shape, moonPlan, memberIndex, out station);
             if (decline == null)
                 decline = MoonLaunchPlanner.DecideDecline(
-                    spanStartUT, lineStartUT,
+                    climb != null || StartsBesideItsStation(request, shape.LaunchMoon, lineStartUT) ? lineStartUT : spanStartUT, lineStartUT,
                     shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
                     orbits.InnerSeconds, bodyInfo.RotationPeriod(shape.LaunchMoon),
                     extraction.Constraints, bodyInfo.ReferenceBodyName, out groundLaunch, out needsPadDay, shape.OuterMoon)
                     ?? arrivalRefusal;
+            if (climb == null && decline == null && groundLaunch)
+                climb = ReadWayDownAtTheMoon(request, shape, moonPlan, memberIndex, orbits, needsPadDay);
+            if (climb?.WaitsOnTheGround == false)
+                groundLaunch = needsPadDay = false;
+            else if (decline == null || decline == MoonLaunchPlanner.DeclineStationNotFollowed)
+                station = ReadStationAtTheMoon(request, shape, groundLaunch || needsPadDay);
+            // Left again as before: on whole orbits of the moon, wherever the station then is.
+            if (decline == MoonLaunchPlanner.DeclineStationNotFollowed)
+            {
+                decline = null;
+                station = null;
+            }
             MoonPadWait pad = null;
             if (decline == null && needsPadDay)
             {
-                string noParking = ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
+                // A ship that waits on the ground lifts off in time, and waits for nothing in its parking orbit.
+                string noParking = climb != null ? MoonLaunchPlanner.WaitsOnTheGround
+                    : ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
                 if (noParking != null)
                     pad = MoonPadWait.WithoutParking(bodyInfo.RotationPeriod(shape.LaunchMoon), shape.MoonExitUT, noParking);
             }
             if (decline == null)
             {
-                cuts = KeepOneLapEach(LapsEveryShipLetsChange(request, memberIndex, segments));
-                double moonExitUT = shape.MoonExitUT;
-                // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
-                // and the wait), so the parking between them is not cut.
-                if (groundLaunch)
-                    cuts.RemoveAll(c => c.StartUT < moonExitUT);
-                // From a moon of a moon the ship leaves two: a lap cut between them moves the first exit off its place.
-                else if (shape.OuterMoon != null)
-                    cuts.RemoveAll(c => c.StartUT < moonExitUT
-                        && c.StartUT >= segments.Find(s => s.bodyName == shape.OuterMoon).startUT);
-                if (GhostPlaybackLogic.TotalCutLength(cuts) >= spanEndUT - spanStartUT)
-                    cuts.Clear();
+                cuts = CutsOfAMoonLaunch(request, shape, memberIndex, segments, groundLaunch || station != null, climb);
                 double cutBeforeDeparture = moonPlan.RecordedDepartureUT
                     - GhostPlaybackLogic.CompressSpanUT(moonPlan.RecordedDepartureUT, cuts);
                 double cutBeforeMoonExit = shape.MoonExitUT
@@ -134,7 +142,8 @@ namespace Parsek
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
                     spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
                     launchNotBeforeUT: referenceUT,
-                    waitAtTargetSeconds: LongestWaitAtTarget(request, moonPlan.TargetBody, roomToWaitAtTarget));
+                    waitAtTargetSeconds: LongestWaitAtTarget(request, moonPlan.TargetBody, roomToWaitAtTarget),
+                    station: station, climb: climb);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }
@@ -158,6 +167,28 @@ namespace Parsek
             return sched;
         }
 
+        // The laps left out of a flight that starts at a moon.
+        private static List<GhostPlaybackLogic.LoopCut> CutsOfAMoonLaunch(
+            in LaunchPlanRequest request, in MoonLaunchShape shape, int memberIndex, List<OrbitSegment> segments, bool keepsItsParking,
+            ClimbToStation climb)
+        {
+            List<GhostPlaybackLogic.LoopCut> cuts = KeepOneLapEach(LapsEveryShipLetsChange(request, memberIndex, segments));
+            double moonExitUT = shape.MoonExitUT;
+            string outerMoon = shape.OuterMoon;
+            // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
+            // and the wait), so the parking between them is not cut. So do the undock from a station there and the exit.
+            if (keepsItsParking)
+                cuts.RemoveAll(c => c.StartUT < moonExitUT);
+            // From a moon of a moon the ship leaves two: a lap cut between them moves the first exit off its place.
+            else if (outerMoon != null)
+                cuts.RemoveAll(c => c.StartUT < moonExitUT && c.StartUT >= segments.Find(s => s.bodyName == outerMoon).startUT);
+            if (climb != null)
+                LeaveOutTheStay(cuts, climb);
+            if (GhostPlaybackLogic.TotalCutLength(cuts) >= request.SpanEndUT - request.SpanStartUT)
+                cuts.Clear();
+            return cuts;
+        }
+
         /// <summary>
         /// Why a flight that starts at a moon does not take the moon's launch times, or null (also when it takes
         /// none for another reason, or does not start at a moon). It starts on the ground of a turning moon, has no
@@ -171,15 +202,22 @@ namespace Parsek
         {
             if (request.ForceFaithful || request.Settings.FollowsEarlierRules || !StartsAtSomeMoon(request))
                 return null;
+            string kept = null;
             LaunchPlan withMoon = TryWithMoonRefusal(request, keepFirstLeg, null, launch);
             MoonLaunchTiming timing = withMoon.ReaimSchedule?.MoonLaunch;
+            if (withMoon.Reaim.HasValue && timing?.LeavesAStationAtItsMoon == true && !TurnsWithItsMoon(request, withMoon))
+            {
+                kept = MoonLaunchPlanner.DeclineStationNotFollowed;
+                withMoon = TryWithMoonRefusal(request, keepFirstLeg, kept, launch);
+                timing = withMoon.ReaimSchedule?.MoonLaunch;
+            }
             if (!withMoon.Reaim.HasValue || timing == null)
-                return null;
+                return kept;
             if (timing.Pad?.NoParkingReason != null && !TurnsWithItsMoon(request, withMoon))
                 return timing.Pad.NoParkingReason;
             string gap = UntimedPart(request, withMoon, timing.MoonExitUT);
             if (gap == null)
-                return null;
+                return kept;
             LaunchPlan without = TryWithMoonRefusal(request, keepFirstLeg, gap, launch);
             bool sameTrip = without.Reaim.HasValue
                 && without.Reaim.Value.TargetBody == withMoon.Reaim.Value.TargetBody;
@@ -189,7 +227,7 @@ namespace Parsek
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{request.Mission.Name}' moon launch takes the moon's times although a part " +
                     $"stays out of its place either way: {gap}");
-            return null;
+            return kept;
         }
 
         private static LaunchPlan TryWithMoonRefusal(
@@ -202,18 +240,24 @@ namespace Parsek
             return trial;
         }
 
+        // One window may have no path that solves while the others do.
+        private const int WindowsAskedForATurn = 3;
+
         /// <summary>Whether the launches of the worked-out <paramref name="trial"/> turn with their moon, read
-        /// from its first window on a copy: the launch side is settled after everything else.</summary>
+        /// from its first windows on a copy: the launch side is settled after everything else.</summary>
         private static bool TurnsWithItsMoon(in LaunchPlanRequest request, LaunchPlan trial)
         {
             LaunchPlan settled = trial.Copy();
             using (ParsekLog.SuppressScope())
             {
                 settled.Reaim = StampDepartureTurn(request, settled);
-                EngageMoonTurn(request.Mission.Name, request.Committed, settled);
+                EngageMoonTurn(request, settled);
             }
             MoonLaunchTurns turns = settled.ReaimSchedule?.MoonLaunch?.Turns;
-            return turns != null && turns.For(0).Decline == null;
+            for (long window = 0; turns != null && window < WindowsAskedForATurn; window++)
+                if (turns.For(window).Decline == null)
+                    return true;
+            return false;
         }
 
         /// <summary>The first thing the worked-out <paramref name="trial"/> meets out of its place: something at
@@ -316,35 +360,55 @@ namespace Parsek
             }
             IReadOnlyList<Recording> committed = request.Committed;
             inputs.LaunchMoon = timing.LaunchMoon;
+            inputs.StartStation = timing.Station;
+            inputs.FirstLeg = timing.Climb;
+            HashSet<string> atTheStart = RecordingsOf(inputs.StartStation?.Pid ?? 0, inputs.StartStation?.Guid, committed);
+            atTheStart.UnionWith(RecordingsOf(timing.Climb?.First?.Pid ?? 0, timing.Climb?.First?.Guid, committed));
+            inputs.StartStationRecordings = atTheStart;
+            inputs.DockedStayRecordings = timing.Climb?.StayRecordings;
             bool ofAMoon = timing.Orbits.OuterSeconds > 0.0;
             inputs.LaunchOuterMoon = ofAMoon ? request.Bodies.ReferenceBodyName(timing.LaunchMoon) : null;
+            // What stands on the moon's ground before a wait docked turns with that ground, not with what is flown after it.
+            if (timing.Climb?.WaitsOnTheGround == false && timing.LaunchMoon != null)
+                surfaceCoupled = new HashSet<string>(surfaceCoupled.Where(b => b != timing.LaunchMoon));
             string detail = null;
             LaunchTurnAxis axis = null;
             string decline = !OrbitDepartureTurn.IsSwitchOn ? "switch-off"
                 : OrbitDepartureTurn.DecideEligibility(inputs, out detail);
             MoonLaunchAim aim = null;
-            if (decline == null)
+            if (decline == null && timing.LaunchMoon == null)
+                axis = timing.Station.Axis;
+            else if (decline == null)
             {
-                decline = ofAMoon ? MoonLaunchPlanner.DeclineTwoMoons : ReaimPlaybackResolver.MoonTurnMissesTheMoon(
+                // What stands on the moon's ground or goes round its pole turns about that pole, not with the moon's orbit.
+                bool atTheMoon = timing.Pad != null || timing.LeavesAStationAtItsMoon;
+                decline = ofAMoon ? MoonLaunchPlanner.DeclineTwoMoons
+                    : timing.LeavesAStationAtItsMoon && !timing.Station.GoesRoundEvenly ? MoonLaunchPlanner.DeclineStationNotLevel
+                    : ReaimPlaybackResolver.MoonTurnMissesTheMoon(
                     timing.LaunchMoon, plan.LaunchBody, timing.MoonExitUT, timing.MoonPeriodSeconds, out axis, out detail);
                 if (decline == null && axis != null)
                     decline = MoonLaunchPlanner.DecideTiltedTurnDecline(
-                        surfaceCoupled, timing.LaunchMoon, plan.LaunchBody, timing.Pad != null, out detail);
-                if (decline == null && axis != null && timing.Pad != null)
+                        surfaceCoupled, timing.LaunchMoon, plan.LaunchBody, atTheMoon, out detail);
+                string notAimed = null;
+                // Turned with this moon's ground, the ship passes the edge of its space a little off its path past it: there it is
+                // aimed where it can be. And no turn carries some moons along, or none this flight can take: it is aimed too.
+                if (decline != null || (axis != null && atTheMoon))
+                    aim = ReadMoonLaunchAim(request, inputs, timing, surfaceCoupled, plan, out notAimed);
+                if (aim != null)
+                {
+                    axis = null;
+                    decline = null;
+                }
+                else if (decline == null && axis != null && atTheMoon)
                 {
                     axis = ReaimPlaybackResolver.MoonTurnAxisFromGround(axis, timing.LaunchMoon, plan.LaunchBody,
                         timing.MoonExitUT, FirstOrbitAfterMoon(inputs.Members, plan.LaunchBody, timing.MoonExitUT));
                     decline = axis == null ? MoonLaunchPlanner.DeclineNoExitOrbit : null;
                 }
-                // No turn carries this moon along, or none this flight can take: the ships are aimed on the way.
                 if (decline != null)
                 {
                     axis = null;
-                    aim = ReadMoonLaunchAim(request, inputs, timing, surfaceCoupled, plan, out string notAimed);
-                    if (aim != null)
-                        decline = null;
-                    else
-                        detail = (detail != null ? detail + "; " : string.Empty) + "not aimed: " + notAimed;
+                    detail = (detail != null ? detail + "; " : string.Empty) + "not aimed: " + notAimed;
                 }
             }
             LaterPieceSet pieces = null;
@@ -355,14 +419,19 @@ namespace Parsek
                 detail = pieces.DeclinedPieceId;
             }
             plan.MoonTurnEligible = decline == null;
+            plan.MoonTurnDecline = decline;
             plan.MoonTurnAxis = decline == null ? axis : null;
             plan.MoonExitAim = decline == null ? aim : null;
+            ClimbToStation climb = timing.Climb;
             if (decline == null)
-                plan.LaunchPieces = pieces;
+            {
+                plan.LaunchPieces = climb == null ? pieces : pieces.Where(r => !climb.IsFlownBefore(r.StartUT));
+                plan.ClimbPieces = climb == null ? null : pieces.Where(r => climb.IsFlownBefore(r.StartUT));
+            }
             else if (!SuppressLogging)
                 ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + request.Mission.Name + "' moon turn not eligible reason="
-                    + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.LaunchMoon
-                    + " on whole orbits of it");
+                    + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.StartsAt
+                    + (timing.LaunchMoon != null ? " on whole orbits of it" : " on whole laps"));
         }
 
         /// <summary>The ships of a flight that starts at <paramref name="timing"/>'s moon, aimed on the way from its
@@ -374,9 +443,12 @@ namespace Parsek
             HashSet<string> surfaceCoupled, in ReaimMissionPlan plan, out string reason)
         {
             reason = "the bodies' orbits are not known";
-            if (plan.KeptLeg != null)
+            LaunchStation station = timing.LeavesAStationAtItsMoon ? timing.Station : null;
+            bool onTheGround = surfaceCoupled.Contains(timing.LaunchMoon);
+            if (plan.KeptLeg != null || (station != null && onTheGround))
             {
-                reason = "it is aimed from its burn round the Sun";
+                reason = plan.KeptLeg != null ? "it is aimed from its burn round the Sun"
+                    : "it leaves a station round " + timing.LaunchMoon + " and is on its ground too";
                 return null;
             }
             if (!(request.Bodies is IMoonOrbitSource orbits) || !(request.Bodies is IStationGeometrySource geometry))
@@ -384,14 +456,13 @@ namespace Parsek
             IBodyInfo bodies = request.Bodies;
             // A second ship may leave a moon after the first has left the space of what that moon goes round.
             double lastUT = plan.RecordedSoiExitUT;
-            List<MoonTrip.Piece> pieces = DrawnPieces(request.MemberWindowByIndex, request.Committed, inputs.LoopRiders);
-            // Everything is worked out against the moon's ground as it stands when the ship leaves.
-            double groundDay = surfaceCoupled.Contains(timing.LaunchMoon)
-                ? bodies.RotationPeriod(timing.LaunchMoon) : double.NaN;
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, inputs.LoopRiders);
+            // Everything is worked out against the moon's ground as it stands when the ship leaves, or the station there.
+            double groundDay = onTheGround ? bodies.RotationPeriod(timing.LaunchMoon) : double.NaN;
             string outer = inputs.LaunchOuterMoon;
             if (outer == null)
                 return OutOf(timing.LaunchMoon, plan.LaunchBody, groundDay,
-                    timing.MoonExitUT, plan.RecordedSoiExitUT, plan.ParkingOrbit, out reason);
+                    timing.MoonExitUT, plan.RecordedSoiExitUT, plan.ParkingOrbit, out reason, from: station);
             if (surfaceCoupled.Contains(outer))
             {
                 reason = "it is on the ground or in the air of " + outer + " too";
@@ -407,15 +478,15 @@ namespace Parsek
                     plan.ParkingOrbit, out reason, timing.LaunchMoon)?.Around(inner);
 
             MoonLaunchAim OutOf(string moon, string planet, double day, double exitUT, double planetExitUT,
-                OrbitSegment atPlanetExit, out string why, string moonOfTheMoon = null)
+                OrbitSegment atPlanetExit, out string why, string moonOfTheMoon = null, LaunchStation from = null)
             {
                 TrajectoryMath.BoundaryFrame.BodyRotation? at = geometry.BodyRotationOf(planet);
-                TrajectoryMath.BoundaryFrame.BodyRotation? from = geometry.BodyRotationOf(moon);
+                TrajectoryMath.BoundaryFrame.BodyRotation? left = geometry.BodyRotationOf(moon);
                 why = "the bodies' orbits are not known";
-                return !at.HasValue || !from.HasValue ? null
-                    : MoonLaunchAim.TryRead(moon, orbits.ReadBodyOrbit(moon), at.Value, from.Value.GravParameter,
+                return !at.HasValue || !left.HasValue ? null
+                    : MoonLaunchAim.TryRead(moon, orbits.ReadBodyOrbit(moon), at.Value, left.Value.GravParameter,
                         bodies.SoiRadius(moon), bodies.OrbitPeriod(moon), day, exitUT, planetExitUT, atPlanetExit, lastUT, pieces, out why,
-                        moonOfTheMoon);
+                        moonOfTheMoon, from);
             }
         }
 
@@ -443,9 +514,11 @@ namespace Parsek
         /// moves the unit's anchor and first departure by window 0's own shift, before anything reads
         /// either. A first window whose turn would leave the planet, or its moon, before the loop may start
         /// (<see cref="MoonLaunchTiming.NotBeforeUT"/>) gives way to the next. The wait at the target follows
-        /// the moved departure. Changes nothing on every other unit.
+        /// the moved departure. From the ground of a planet (<see cref="GroundLaunch"/>) each window first gets the path it
+        /// flies (<see cref="WindowPaths"/>), and its launch the hour nearest that path's day. Changes nothing on every
+        /// other unit.
         /// </summary>
-        private static void EngageMoonTurn(string missionName, IReadOnlyList<Recording> committed, LaunchPlan launch)
+        private static void EngageMoonTurn(in LaunchPlanRequest request, LaunchPlan launch)
         {
             if (!launch.Reaim.HasValue || !launch.Reaim.Value.MoonTurnEligible || !launch.ReaimSchedule.HasValue)
                 return;
@@ -453,25 +526,36 @@ namespace Parsek
             LandingTurnHold.Terms landingHold = plan.LandingHold;
             double firstDepartureUT = launch.ReaimSchedule.Value.FirstDepartureUT;
             int transferMemberIndex = launch.TransferMemberIndex;
-            Recording transfer = committed[transferMemberIndex];
+            Recording transfer = request.Committed[transferMemberIndex];
             MoonLaunchTurns turns;
             MoonWindowTurn first;
+            bool fromGround = launch.ReaimSchedule.Value.MoonLaunch.Ground != null;
+            string noPaths;
             ReaimWindowPlanner.ReaimWindowSchedule sched;
             ReaimWindowPlanner.ReaimWindowSchedule whole = MoonLaunchPlanner.OnWholeOrbits(launch.ReaimSchedule.Value);
             for (int start = 0; ; start++)
             {
                 ReaimWindowPlanner.ReaimWindowSchedule unturned = whole;
+                noPaths = null;
+                if (fromGround)
+                {
+                    noPaths = DecideWindowPaths(request, launch, whole, out WindowPathTerms terms);
+                    if (noPaths == null)
+                        unturned = MoonLaunchPlanner.WithPaths(whole, WindowPaths.For(terms));
+                }
                 // The wait at the target that goes with this first departure.
                 plan.LandingHold = landingHold.ArrivingLater(unturned.FirstDepartureUT - firstDepartureUT);
                 ReaimMissionPlan turning = plan;
                 ReaimMemberKey key = ReaimMemberKey.Compute(
                     transfer.RecordingId, transfer.OrbitSegments, turning, unturned);
                 turns = unturned.MoonLaunch.TurnsFrom(unturned.FirstDepartureUT,
-                    (ut, exitFixed) => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(
-                        key, transfer.OrbitSegments, turning, unturned, ut, exitFixed), plan.MoonExitAim);
+                    (window, ut, exitFixed) => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(
+                        key, transfer.OrbitSegments, turning, unturned, ut, exitFixed, window), plan.MoonExitAim,
+                    (window, ut) => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(
+                        key, transfer.OrbitSegments, turning, unturned, ut, true, window, true));
                 first = turns.For(0);
-                sched = MoonLaunchPlanner.WithTurns(whole, turns);
-                if (start > 0 || whole.FirstDepartureUT + (sched.PhaseAnchorUT - whole.PhaseAnchorUT)
+                sched = MoonLaunchPlanner.WithTurns(unturned, turns);
+                if (start > 0 || unturned.FirstDepartureUT + (sched.PhaseAnchorUT - unturned.PhaseAnchorUT)
                         >= whole.MoonLaunch.NotBeforeUT)
                     break;
                 whole = MoonLaunchPlanner.StartOneWindowLater(whole);
@@ -483,20 +567,25 @@ namespace Parsek
                 launch.ArrivalHold.HoldSeconds, later, launch.ArrivalHold.AlignPeriodSeconds);
             plan.LandingHold = landingHold.ArrivingLater(later);
             if (plan.LandingHold.Usable)
-                plan.LandingHold.WindowOffsetSeconds = sched.MoonLaunch.DepartureOffsetSeconds;
+            {
+                MoonLaunchTiming timing = sched.MoonLaunch;
+                WindowPaths paths = sched.Paths;
+                plan.LandingHold.WindowOffsetSeconds = paths == null ? (Func<long, double>)timing.DepartureOffsetSeconds
+                    : window => timing.DepartureOffsetSeconds(window) + paths.FlightTimeChangeSeconds(window);
+            }
             launch.Reaim = plan;
             if (!SuppressLogging)
             {
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
-                bool fromGround = sched.MoonLaunch.Ground != null;
-                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' "
+                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + request.Mission.Name + "' "
                     + (fromGround ? "ground launch turn" : "moon turn") + " ELIGIBLE ("
                     + sched.MoonLaunch.StartsAt + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
                     + (plan.MoonExitAim != null ? ", aimed on the way [" + plan.MoonExitAim + "]" : string.Empty)
-                    + (sched.MoonLaunch.Pad == null ? string.Empty : ", from its ground")
+                    + (sched.MoonLaunch.LeavesAStationAtItsMoon ? ", from " + sched.MoonLaunch.Station.Describe()
+                        : sched.MoonLaunch.Pad == null ? string.Empty : ", from its ground")
                     + "): window 0 "
                     + (first.Decline == null
-                        ? "turn=" + first.TurnDegrees.ToString("F3", ic) + "deg launchShift="
+                        ? (first.ExitFixed ? "on a whole lap or between two hours " : string.Empty) + "turn=" + first.TurnDegrees.ToString("F3", ic) + "deg launchShift="
                             + first.ShiftSeconds.ToString("F1", ic) + "s"
                         : (fromGround ? "on its best day reason=" : "on a whole orbit reason=") + first.Decline)
                     + " offBest=" + sched.MoonLaunch.OffBestSeconds(0).ToString("F1", ic)
@@ -504,6 +593,8 @@ namespace Parsek
                     + " D0=" + sched.FirstDepartureUT.ToString("R", ic)
                     + " launch pieces=" + plan.LaunchPieces.TurnedIds.Length.ToString(ic));
             }
+            if (fromGround)
+                LogWindowPaths(request, noPaths, sched.Paths);
         }
 
         /// <summary>The launch-side turn of one window, for the unit's shift clocks; null on a unit
@@ -519,10 +610,17 @@ namespace Parsek
             LaunchTurnAxis axis = reaimPlan.Value.MoonTurnAxis;
             string outer = reaimPlan.Value.LaunchBodies(moon).OuterMoon;
             double outerDay = outer == null ? 0.0 : bodyInfo.RotationPeriod(outer);
+            bool fromAStation = reaimSchedule.Value.MoonLaunch.LeavesAStationAtItsMoon;
+            double moonInitialRotation = !fromAStation ? 0.0
+                : (bodyInfo as IStationGeometrySource)?.BodyRotationOf(moon)?.InitialRotationDeg ?? 0.0;
             return window =>
             {
                 var turn = new LaunchSideTurn(window.TurnDegrees, endUT, planet, planetDay, moon, moonDay, axis);
-                return outer == null || window.Exit == null ? turn
+                if (outer == null)
+                    return window.Exit == null || !fromAStation ? turn
+                        : window.Exit.AtTheMoon.HasValue ? turn.FromTheStation(window.Exit.AtTheMoon.Value, moonInitialRotation)
+                        : turn.FromTheStation(window.Exit.ExtraDegreesOn(moon));
+                return window.Exit == null ? turn
                     : turn.Past(outer, outerDay, window.Exit.ExtraDegreesOn(outer), window.Exit.ExtraDegreesOn(moon));
             };
         }
@@ -549,7 +647,7 @@ namespace Parsek
                 return clear;
             }
             List<OrbitSegment> line = LineSegmentsUpTo(committed, memberIndices, memberIndex, out _);
-            line.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            line.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             if (!FindParkingRevolution(
                     line, shape.LaunchMoon, shape.MoonExitUT, bodyInfo.GravParameter, OnRails,
                     out double period, out double parkEndUT))
@@ -638,7 +736,8 @@ namespace Parsek
                 if (committed[i] != null && !memberIndices.Contains(i)
                     && (memberIndices.Contains(committed[i].LoopSyncParentIdx)
                         || (committed[i].IsDebris && committed[i].ParentAnchorRecordingId != null
-                            && members.Contains(committed[i].ParentAnchorRecordingId))))
+                            && members.Contains(ShipRowId.Of(
+                                committed[i].ParentAnchorRecordingId, ShipRowId.ShipOf(committed[i].RecordingId))))))
                     drawn.Add(i);
             return drawn;
         }

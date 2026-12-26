@@ -248,6 +248,7 @@ namespace Parsek.Logistics
             Route scratch = preview.Scratch;
             string missionId = RouteBackingMission.MissionIdFor(scratch);
             double runLength = scratch.RunLengthSeconds, interval = scratch.DispatchInterval, anchor = scratch.LoopAnchorUT;
+            double shipsFrom = scratch.ShipsFromUT;
             StationLoopCancel.ForgetTrialBuild(missionId);
             GhostPlaybackLogic.LoopUnit? unit;
             try
@@ -259,11 +260,18 @@ namespace Parsek.Logistics
                         ? preview.TransitSeconds : double.NaN;
                     scratch.DispatchInterval = RouteCadence.DeriveDispatchInterval(scratch.CadenceMultiplier, scratch.RunSeconds);
                     scratch.LoopAnchorUT = currentUT;
+                    scratch.ShipsFromUT = double.NaN;
                     unit = RouteOrchestrator.ResolveLoopUnit(scratch, currentUT);
+                    if (unit.HasValue && RouteOrchestrator.StartsWithFurtherShips(unit.Value))
+                    {
+                        scratch.ShipsFromUT = currentUT;
+                        unit = RouteOrchestrator.ResolveLoopUnit(scratch, currentUT);
+                    }
                 }
             }
             finally
             {
+                scratch.ShipsFromUT = shipsFrom;
                 scratch.RunLengthSeconds = runLength;
                 scratch.DispatchInterval = interval;
                 scratch.LoopAnchorUT = anchor;
@@ -515,6 +523,8 @@ namespace Parsek.Logistics
             double oldSpanEnd = route.RecordedDockUT;
             int oldStops = route.Stops != null ? route.Stops.Count : 0;
 
+            // Runs a restart dropped cannot go on over other stops: they count as skipped, so that no run gets their ids.
+            route.SkippedCycles += route.DroppedRunIds?.Count ?? 0;
             CopyDefinition(scratch, route);
             ResetCaches(route);
             RouteStaySwitch.SwitchIdle(route, ctx.CurrentUT, "trim");
@@ -621,6 +631,7 @@ namespace Parsek.Logistics
             to.CurrentSegmentIndex = from.CurrentSegmentIndex;
             to.PendingDeliveryUT = from.PendingDeliveryUT;
             to.PendingStopIndex = from.PendingStopIndex;
+            to.FlyingRunId = from.FlyingRunId;
             to.BackingMissionTreeId = from.BackingMissionTreeId;
             to.ExcludedIntervalKeys = from.ExcludedIntervalKeys;
             to.RecordedDockUT = from.RecordedDockUT;
@@ -635,10 +646,20 @@ namespace Parsek.Logistics
             to.WindowAnchorCycleIndex = from.WindowAnchorCycleIndex;
             to.ReaimWindowBasisEngaged = from.ReaimWindowBasisEngaged;
             to.CursorSeedPending = from.CursorSeedPending;
+            to.CursorSeedFromUT = from.CursorSeedFromUT;
+            to.CopyLaunchChecksFrom(from);
             to.BackingCadenceSeconds = from.BackingCadenceSeconds;
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
             to.BackingLaunches = from.BackingLaunches;
+            to.CountedLaunch = from.CountedLaunch;
+            to.CountedLaunchUT = from.CountedLaunchUT;
+            to.CountedDock = from.CountedDock;
+            to.CountedUntilUT = from.CountedUntilUT;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
+            to.ShipsFromUT = from.ShipsFromUT;
+            to.OpenRuns = from.OpenRuns;
+            to.DroppedRunIds = from.DroppedRunIds;
+            to.RunsTodaysTiming = from.RunsTodaysTiming;
             to.CopyLadderBaseFrom(from);
         }
 
@@ -657,7 +678,10 @@ namespace Parsek.Logistics
             route.LoopUnitBuilderSignature = null;
             route.LoopUnitTopologySignature = null;
             route.LoopUnitStationReadingsEpoch = 0;
+            route.LoopUnitInputsInPlace = null;
             route.PendingCirclingFuel = null;
+            route.PendingRoomClaims = null;
+            route.JudgesLaunch = false;
         }
 
         /// <summary>Keeps the adopted part sets of endpoints the trimmed route still has

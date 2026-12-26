@@ -228,7 +228,7 @@ namespace Parsek.Tests
                             new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
                             false, out GhostPlaybackLogic.LoopUnit unit) || !unit.IsReaim)
                         continue;
-                    if (unit.MoonLaunch != null)
+                    if (unit.MoonLaunch != null) // also a start from the ground whose hour turns it
                         continue; // its launches are not on even steps: ReaimMoonLaunchLoopTests reads them
                     Sweep(fx, unit, committed, rows);
                 }
@@ -236,20 +236,9 @@ namespace Parsek.Tests
             string expected = string.Join("\n", new[]
             {
                 "dres-orbit-recorded early=21135 short=33527 seconds=0",
-                "duna-depot-undocked early=21157 short=54632 seconds=0",
-                "duna-one-recorded early=21194 short=59735 seconds=0",
-                "duna-park-recorded early=20916 short=270150 seconds=0",
-                "duna-second-station early=21157 short=54632 seconds=0",
-                "duna-station-ike-recorded early=21157 short=54632 seconds=0",
-                "duna-station-landing-recorded early=21097 short=54692 seconds=0",
-                "duna-two-stations-recorded early=21157 short=54632 seconds=0",
                 "eeloo-orbit-recorded early=20590 short=17134 seconds=0",
                 "eve-gilly-recorded early=21401 short=88558 seconds=0",
                 "eve-orbit-recorded early=21401 short=88558 seconds=0",
-                "eve3-landing-stock early=21525 short=82324 seconds=0",
-                "ike-first-station early=21157 short=54632 seconds=0",
-                "ike-station-recorded early=21157 short=54632 seconds=0",
-                "interbody-route-recorded early=21157 short=54632 seconds=0",
             }.Concat(new[] { "bop", "laythe-bop", "laythe", "orbit", "pol", "tour", "tylo", "vall" }
                 .Select(m => "jool-" + m + "-recorded early=21181 short=18354 seconds=0")));
             Assert.True(expected == string.Join("\n", rows), "early launches changed:\n" + string.Join("\n", rows));

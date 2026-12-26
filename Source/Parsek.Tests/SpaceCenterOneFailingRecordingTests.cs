@@ -105,9 +105,12 @@ namespace Parsek.Tests
             string src = KscSource();
             string update = BodyOf(src, "void Update()");
             Assert.Matches(new Regex(
-                @"for \(int i = 0; i < committed\.Count; i\+\+\)\s*\{\s*var rec = committed\[i\];\s*"
+                @"for \(int i = 0; i < rows\.Count; i\+\+\)\s*\{\s*"
+                + @"(//[^\n]*\s*)*var rec = rows\[i\]\?\.ShipRowOf != null \? rows\[i\] : rows\[i\]\?\.Flown;\s*"
                 + @"if \(kscFailurePause\.Count > 0 && IsKscRecordingPaused\(rec\)\)\s*\{\s*pausedThisFrame\+\+;\s*continue;\s*\}\s*"
-                + @"try\s*\{\s*UpdateKscRecordingPlayback\(i, rec, committed, currentUT, timelineInactiveIds,\s*"
+                + @"try\s*\{\s*if \(rec\?\.ShipRowOf != null\)\s*UpdateKscShipRow\(i, rec, rows, currentUT, timelineInactiveIds,\s*"
+                + @"warpRate, suppressGhosts, suppressVisualFx\);\s*else\s*"
+                + @"UpdateKscRecordingPlayback\(i, rec, rows, currentUT, timelineInactiveIds,\s*"
                 + @"ref structuralPass, warpRate, suppressGhosts, suppressVisualFx\);\s*\}\s*"
                 + @"catch \(Exception ex\)\s*\{\s*failedThisFrame\+\+;\s*ContainKscRecordingFailure\(i, rec, ex\);\s*continue;\s*\}\s*"
                 + @"if \(kscFailurePause\.Count > 0\)\s*NoteKscRecordingWorked\(i, rec\);"), update);
@@ -115,6 +118,16 @@ namespace Parsek.Tests
             // The per-recording work lives in the guarded method only.
             Assert.DoesNotContain("UpdateSingleGhostKsc(", update);
             Assert.DoesNotContain("TrySpawnAtRecordingEnd(", update);
+        }
+
+        [Fact]
+        public void TheTurnOfAFurtherShip_DrawsAndDoesNothingForTheCareer()
+        {
+            string turn = BodyOf(KscSource(), "private void UpdateKscShipRow(");
+            Assert.Contains("UpdateUnitMemberKsc(", turn);
+            Assert.DoesNotContain("Spawn", turn);
+            Assert.DoesNotContain("flagCatchUp", turn);
+            Assert.DoesNotContain("replayScope", turn);
         }
 
         [Fact]
@@ -194,6 +207,39 @@ namespace Parsek.Tests
             // At the retry time the recheck the failure set (nextRecheck = retryAfter) runs it.
             Assert.True(Due(now: retryAfter, nextRecheck: retryAfter, retryAfter: retryAfter));
             Assert.True(Due(stateVersion: 9, now: retryAfter, retryAfter: retryAfter));
+        }
+
+        // catches: a stage of a dropped flight never looked at again (ASR-10,
+        // `2026-12-25_1416`): the commit's pass skipped it as owned by the live flight, and the
+        // drop moved no committed list
+        [Fact]
+        public void AnOwnerComingOrGoing_WakesAPass()
+        {
+            bool Changed(string active = "t1", string lastActive = "t1", string pending = null,
+                string lastPending = null, bool reFly = false, bool lastReFly = false)
+                => PredictedCrashReconcilerHost.LiveOwnerChanged(
+                    active, lastActive, pending, lastPending, reFly, lastReFly);
+
+            Assert.False(Changed());
+            Assert.False(Changed(active: null, lastActive: null));
+            Assert.True(Changed(active: null));
+            Assert.True(Changed(lastActive: null));
+            Assert.True(Changed(active: "t2"));
+            Assert.True(Changed(pending: "t1"));
+            Assert.True(Changed(lastPending: "t1"));
+            Assert.True(Changed(reFly: true));
+            Assert.True(Changed(lastReFly: true));
+        }
+
+        [Fact]
+        public void TheHost_ChecksTheOwnersBeforeTheRule()
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Controllers", "PredictedCrashReconcilerHost.cs");
+            string src = SourceScanText.StripCommentsAndMaskLiterals(SourceScanText.ReadSourceText(path));
+            int tickAt = src.IndexOf("private void Tick()", StringComparison.Ordinal);
+            string tick = SourceScanText.BraceMatchedBlock(src, src.IndexOf('{', tickAt));
+            Assert.Matches(new Regex(@"if \(LiveOwnerChanged\([\s\S]*lastActiveTreeId = activeTreeId;[\s\S]*lastPendingTreeId = pendingTreeId;[\s\S]*lastReFlyLive = reFlyLive;[\s\S]*evaluatedOnce = false;\s*\}\s*bool due = IsPassDue\("), tick);
         }
 
         [Fact]

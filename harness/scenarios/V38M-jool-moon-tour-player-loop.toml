@@ -30,6 +30,9 @@ id = "V38M-jool-moon-tour-player-loop"
 # names its reason; read it before re-pinning.
 # `alignedWindows=` (design section 2 predicts ~40) is reported on the same line and
 # deliberately not pinned until the reading.
+# Since 2026-12-24 the hold named above is only what a launch falls back to that no arrival suits: the ship arrives
+# later instead, when all three moons can be flown to (todo LOOP-MOON-TOUR-DRIFTS), and the unit says so in one more
+# line. The hold's own line is still written before it. Green so on 2026-12-25 (run 2026-12-25_0445, 54 s).
 # =====================================================================================
 # NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
 tier = "nightly"
@@ -83,6 +86,7 @@ required  = [
   "ENGAGED re-aim Kerbin->Jool via Sun",
   "ARRIVAL HOLD dest=Jool kind=config Talign=21192[34]\\.[0-9]+s moons=3 ",
   "ARRIVAL HOLD dest=Jool kind=config .*\\(aligns the multi-moon configuration phases, mode=",
+  "launches arrive when all moons of Jool can be flown to: ",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MoonArrivalHold scene=SPACECENTER",
 ]
 forbidden = [

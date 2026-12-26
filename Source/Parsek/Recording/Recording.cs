@@ -6,7 +6,7 @@ namespace Parsek
     public enum LoopTimeUnit { Sec, Min, Hour, Auto }
     public enum GhostSnapshotMode { Unspecified = 0, Separate = 1, AliasVessel = 2 }
 
-    public class Recording : IPlaybackTrajectory
+    public class Recording : IPlaybackTrajectory, IHeldPlayablePayloadBounds
     {
         public string RecordingId = Guid.NewGuid().ToString("N");
         public int RecordingFormatVersion = RecordingSchema.CurrentRecordingFormatVersion;
@@ -334,7 +334,7 @@ namespace Parsek
         private bool IsHiddenByGhostRule()
         {
             Func<Recording, bool> rule = GhostHiddenRule;
-            return rule != null && rule(this);
+            return rule != null && rule(ShipRowOf ?? this);
         }
         public bool Hidden;                  // true = hidden from recordings list (unless Show Hidden is on)
 
@@ -544,7 +544,10 @@ namespace Parsek
         internal static bool IsEscapeTrajectoryTerminal(Recording rec, out string evidence)
         {
             evidence = null;
+            // The terminal is the first thing the test reads: asked here, no other ending
+            // composes its orbit or reads its snapshot (asked per recording on every frame).
             return rec != null
+                && rec.TerminalStateValue == TerminalState.SubOrbital
                 && EscapeTrajectoryTerminal.IsEscapeTerminal(
                     rec.TerminalStateValue,
                     rec.TerminalOrbitAsSegment(),
@@ -866,6 +869,69 @@ namespace Parsek
         /// splitter into producing an empty HEAD half.
         /// </summary>
         internal bool TryGetActualTrajectoryBounds(out double startUT, out double endUT)
+        {
+            if (!TrajectoryBoundsMemo.Usable)
+                return TryGetActualTrajectoryBoundsWalk(out startUT, out endUT);
+            TrajectoryBoundsMemo memo = CurrentBounds();
+            startUT = memo.ActualStartUT;
+            endUT = memo.ActualEndUT;
+            return memo.HasActual;
+        }
+
+        // Read on every ask through StartUT, EndUT, the ghost activation start and the predicted
+        // section start: TrajectoryBoundsMemo.
+        [NonSerialized] private TrajectoryBoundsMemo boundsMemo;
+
+        private TrajectoryBoundsMemo CurrentBounds()
+        {
+            if (boundsMemo != null && boundsMemo.IsCurrent(Points, OrbitSegments, TrackSections))
+                return boundsMemo;
+            bool hasActual = TryGetActualTrajectoryBoundsWalk(out double actualStartUT, out double actualEndUT);
+            bool hasPlayable = PlaybackTrajectoryBoundsResolver.TryGetGhostPlayablePayloadBoundsWalk(
+                this, out double playableStartUT, out double playableEndUT);
+            bool hasPredicted = PlaybackTrajectoryBoundsResolver.TryGetPredictedSectionStartUT(
+                TrackSections, out double predictedStartUT);
+            TrajectoryBoundsMemo memo = boundsMemo ?? new TrajectoryBoundsMemo();
+            memo.Hold(Points, OrbitSegments, TrackSections);
+            memo.HasActual = hasActual;
+            memo.ActualStartUT = actualStartUT;
+            memo.ActualEndUT = actualEndUT;
+            memo.HasPlayable = hasPlayable;
+            memo.PlayableStartUT = playableStartUT;
+            memo.PlayableEndUT = playableEndUT;
+            memo.HasPredictedSection = hasPredicted;
+            memo.PredictedSectionStartUT = predictedStartUT;
+            return boundsMemo = memo;
+        }
+
+        /// <inheritdoc/>
+        bool IHeldPlayablePayloadBounds.TryGetHeldPlayablePayloadBounds(out bool found, out double startUT, out double endUT)
+        {
+            if (!TrajectoryBoundsMemo.Usable)
+            {
+                found = false;
+                startUT = endUT = 0.0;
+                return false;
+            }
+            TrajectoryBoundsMemo memo = CurrentBounds();
+            found = memo.HasPlayable;
+            startUT = memo.PlayableStartUT;
+            endUT = memo.PlayableEndUT;
+            return true;
+        }
+
+        /// <summary>Where the predicted section starts (NaN and false when there is none).</summary>
+        internal bool TryGetPredictedSectionStartUT(out double startUT)
+        {
+            if (!TrajectoryBoundsMemo.Usable)
+                return PlaybackTrajectoryBoundsResolver.TryGetPredictedSectionStartUT(TrackSections, out startUT);
+            TrajectoryBoundsMemo memo = CurrentBounds();
+            startUT = memo.PredictedSectionStartUT;
+            return memo.HasPredictedSection;
+        }
+
+        /// <summary><see cref="TryGetActualTrajectoryBounds"/> worked out from the lists.</summary>
+        internal bool TryGetActualTrajectoryBoundsWalk(out double startUT, out double endUT)
         {
             startUT = 0.0;
             endUT = 0.0;
@@ -1656,6 +1722,91 @@ namespace Parsek
             view.TrackSections = trackSections ?? new List<TrackSection>();
             view.CachedStats = null;
             view.CachedStatsPointCount = 0;
+            view.boundsMemo = null;
+            return view;
+        }
+
+        /// <summary>The recording this one is a further ship's row of (<see cref="PlaybackRows"/>); null on
+        /// every recording. A row is drawn and nothing else: never spawned, saved or recorded into.</summary>
+        [NonSerialized] internal Recording ShipRowOf;
+
+        /// <summary>Set on a view that is drawn past the end of its recording, null on every recording
+        /// (<see cref="PlaybackRows.ShowTails"/>).</summary>
+        [NonSerialized] internal DrawnTail Tail;
+
+        /// <summary>The recording behind a drawn row: what was flown and what became of it. A row drawn past its
+        /// end is a view, and what is written on a view is lost.</summary>
+        internal Recording Flown => Tail?.Of ?? this;
+
+        /// <summary>
+        /// The row ship <paramref name="ship"/> of this flight is drawn by: this recording's own data under
+        /// the ship's ids. Its anchors keep the recorded ids, because an anchor's recorded path is the same
+        /// for every ship.
+        /// </summary>
+        internal Recording CreateShipRow(int ship)
+        {
+            var row = (Recording)MemberwiseClone();
+            row.ShipRowOf = this;
+            row.RecordingId = ShipRowId.Of(RecordingId, ship);
+            row.ChainId = ShipRowId.Of(ChainId, ship);
+            row.ParentRecordingId = ShipRowId.Of(ParentRecordingId, ship);
+            row.LoopPlayback = false;
+            row.LoopSyncParentIdx = -1;
+            row.FilesDirty = false;
+            row.boundsMemo = null;
+            return row;
+        }
+
+        /// <summary>Takes over what changes on a recording without the committed list changing: its tick
+        /// boxes, its name and data loaded later.</summary>
+        internal void TakeLiveStateFrom(Recording recorded)
+        {
+            TakeLiveStateOfTailFrom(recorded);
+            Points = recorded.Points;
+            OrbitSegments = recorded.OrbitSegments;
+            TrackSections = recorded.TrackSections;
+        }
+
+        /// <summary><see cref="TakeLiveStateFrom"/> for a view with a <see cref="Tail"/>, which has a path of its own: with
+        /// what became of the real ship, and the place of its parent in the list.</summary>
+        internal void TakeLiveStateOfTailFrom(Recording recorded)
+        {
+            PlaybackEnabled = recorded.PlaybackEnabled;
+            Hidden = recorded.Hidden;
+            VesselName = recorded.VesselName;
+            PartEvents = recorded.PartEvents;
+            VesselSnapshot = recorded.VesselSnapshot;
+            GhostVisualSnapshot = recorded.GhostVisualSnapshot;
+            if (Tail == null)
+                return;
+            LoopSyncParentIdx = recorded.LoopSyncParentIdx;
+            LoopPlayback = recorded.LoopPlayback;
+            VesselSpawned = recorded.VesselSpawned;
+            SpawnedVesselPersistentId = recorded.SpawnedVesselPersistentId;
+            SpawnAbandoned = recorded.SpawnAbandoned;
+            SpawnedDebrisGone = recorded.SpawnedDebrisGone;
+            TerminalSpawnSupersededByRecordingId = recorded.TerminalSpawnSupersededByRecordingId;
+            MergeState = recorded.MergeState;
+        }
+
+        /// <summary>Not 0 on a <see cref="CreateReadViewWithPath"/> view: names the path it holds, so that
+        /// whoever keeps something made from the samples can tell two views apart.</summary>
+        [NonSerialized] internal long ViewPathKey;
+
+        /// <summary>
+        /// <see cref="CreateReadViewWithTrackSections"/> with the samples and orbits of another path as well: what a
+        /// launch flies that is aimed again (<see cref="IAimedLaunch"/>). <paramref name="bridges"/> is kept
+        /// by the owner of the path, which outlives the view.
+        /// </summary>
+        internal Recording CreateReadViewWithPath(
+            List<TrajectoryPoint> points, List<OrbitSegment> segments, List<TrackSection> trackSections,
+            UnrecordedCoastBridgeCache bridges, long pathKey)
+        {
+            Recording view = CreateReadViewWithTrackSections(trackSections);
+            view.Points = points;
+            view.OrbitSegments = segments;
+            view.CoastBridgeCache = bridges;
+            view.ViewPathKey = pathKey;
             return view;
         }
 

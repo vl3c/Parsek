@@ -154,6 +154,8 @@ namespace Parsek.Tests
             // Every clip and canopy family keeps P6's reach.
             Assert.True(PartParityMotionPlan.P6MotionDone(PartParityMotionRules.KindClip, true, false));
             Assert.True(PartParityMotionPlan.P6MotionDone(PartParityMotionRules.KindCanopy, true, false));
+            // A module pose's reach already waits for the transform to stand still.
+            Assert.True(PartParityMotionPlan.P6MotionDone(PartParityMotionRules.KindPose, true, false));
             Assert.False(PartParityMotionPlan.P6MotionDone(PartParityMotionRules.KindClip, false, true));
         }
 

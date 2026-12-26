@@ -373,6 +373,9 @@ namespace Parsek.Tests
             Recording carrier = f.Committed.First(r => r.RecordingId == unit.StationApproach.CarrierRecordingId);
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                 f.Source.Live[PiecePid].Elements, Kerbin.GravParameter, out TwoBodyOrbit station));
+            if (GhostPlaybackLogic.TryGetAimedLaunch(unit, launch + 1.0, GhostPlaybackLogic.PrimaryCopyCycle,
+                    out IAimedLaunch aim, out double offsetSeconds, out _))
+                carrier = aim.DrawnRecording(carrier, offsetSeconds);
             LeadWalk w = Walk(f, unit, carrier, station, launch, derotateForeign: true, step: 0.2);
             output.WriteLine("launch=" + launch.ToString("F2", CultureInfo.InvariantCulture) + " shift="
                 + w.ForeignShiftSeconds.ToString("F2", CultureInfo.InvariantCulture) + " leadStart=" + Km(w.LeadStartDistance)

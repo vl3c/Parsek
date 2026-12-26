@@ -33,6 +33,14 @@ namespace Parsek
             /// <see cref="UntilUT"/>, and far enough from the last earlier launch that one window never
             /// flies twice.</summary>
             internal double LaunchesFromUT { get; }
+
+            /// <summary><see cref="LoopUnit.WithRowsMoved"/>.</summary>
+            internal EarlierLoopRun WithRowsMoved(int by)
+                => new EarlierLoopRun(Unit.WithRowsMoved(by), UntilUT, LaunchesFromUT);
+
+            /// <summary><see cref="LoopUnit.WithRowsOf"/>.</summary>
+            internal EarlierLoopRun WithRowsOf(int ownerIndex, int[] memberIndices, int flightOwnerIndex)
+                => new EarlierLoopRun(Unit.WithRowsOf(ownerIndex, memberIndices, flightOwnerIndex), UntilUT, LaunchesFromUT);
         }
 
         /// <summary>
@@ -123,7 +131,8 @@ namespace Parsek
                 }
                 double arrivedUT = overUT;
                 if (clockRuns)
-                    overUT += unit.RenderSpanEndUT - unit.SpanEndUT;
+                    overUT = Math.Min(
+                        overUT + (unit.RenderSpanEndUT - unit.SpanEndUT), Math.Max(overUT, unit.Launches.FlightEndUT(cycle)));
                 double nextUT = NextLoopLaunchUT(unit, arrivedUT);
                 if (overUT > nextUT)
                     overUT = Math.Max(arrivedUT, nextUT);

@@ -933,7 +933,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
 - The faithful-parity and seam-endpoint lens summaries count a `Placed` frame as
   `skip.placed-icon=N` (`MapRenderTrace.LensSkipPlacedIcon`): its orbit is a carrier, so no orbit
   lens measures it, and a lane whose ghost is `Placed` for most of a phase reads why its sample
-  count is low. The faithful summary line is built by the pure `FormatFaithfulParitySummary`
+  count is low. The faithful summary counts a ghost nothing draws (record `Hidden`, and the renderer
+  reads line off and icons NONE) as `skip.nothing-drawn=N` (`MapRenderTrace.LensSkipNothingDrawn`):
+  a looped ship's kept map vessel holds the last launch's orbit until it is shown again. The faithful summary line is built by the pure `FormatFaithfulParitySummary`
   (invariant) and its rate key is class-split like the seam one
   (`ResolveFaithfulParitySummaryRateKey`: `faithful-parity-summary` for a pass that sampled,
   `faithful-parity-summary-skip-only` for one that only skipped), so a skip-only pass cannot
@@ -1008,7 +1010,11 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     the loop's clock. Its sample is taken on the clock (`SeamCrossingTracker.OnStandingClock`: the head is
     the clock's, `LeadSeconds` the ship's lead), and the last arc before the edge is read as many seconds
     later as the path was solved for (`Sample.ArrivesLater`). `seam-endpoint` adds the same term
-    (`GhostPlaybackLogic.ArrivesLaterSecondsAt`).
+    (`GhostPlaybackLogic.ArrivesLaterSecondsAt`), measures a trip shorter than recorded too, and while
+    the clock stands looks the drawn leg up at the instant it stands at, as the lead is not in the
+    map's shift (`MapRenderProbe.ResolveSeamLookupUT`, V4 `2026-12-25_1349`). A re-aimed arc still on
+    its own unshifted epoch, the first frame of a new map orbit, has its end read on the recorded clock
+    and the destination on the live one (`ResolveSeamInstants`, LCO-2 `2026-12-25_1351`).
   - A flight goes on when the recorded clock has not run back and either its offset from the live clock
     is the same, whatever the launch token, or the loop's own token is (a hold moves the offset). An
     `r` token counts restarts per map vessel, so it names no launch on another one. Ghosts that left the

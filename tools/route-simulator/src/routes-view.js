@@ -18,9 +18,11 @@ let ST = [],
   DR = null;
 const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
   K = () => RU[mo] || [],
-  loop = () => REP == "loop" && tab == "r",
+  loop = () => REP == "loop" && tab != "s",
   // the word for one flight of the mission
-  copy1 = () => (loop() ? "Copy " : "Ship ");
+  copy1 = () => (loop() ? "Copy " : "Ship "),
+  // what the game does with this example (game.js), while that is what is shown
+  real = () => (mo == "old" && RU.game && RU.game.Q ? RU.game : null);
 let REP = "route", // what is replayed: a supply route, or a looped mission (only shown: no fuel, no cargo)
   sel = null; // the ship that was picked, else the oldest one that is still flying is shown
 // ---- names: every place by what it is and by its number in the list of stops
@@ -29,7 +31,7 @@ function named(R) {
   for (const p of R.P)
     p.name = p.own
       ? "the mother ship"
-      : (p.b == DOT ? "the Sun station" : isKSC(p) ? "the Space Center" : `${p.b} ${p.g ? "base" : "station" + (more(p) ? " at " + km(p.h) : "")}`) + ` (${p.o.no})`;
+      : (p.b == DOT ? "the Sun station" : isKSC(p) ? (p.o.no > 1 ? "the depot at the Space Center" : "the Space Center") : `${p.b} ${p.g ? "base" : "station" + (more(p) ? " at " + km(p.h) : "")}`) + ` (${p.o.no})`;
 }
 const isKSC = (s) => s.g && s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6,
   nm = (p) => p.name || "a low orbit round " + the(p.b),
@@ -53,6 +55,7 @@ const longLap = (p) => p.k == "circ" && p.r.n == 1 && p.r.l.kind == "cross" && !
   passed = (l) => [l.Y.b, ...((l.tour && l.tour.by) || []).filter((n) => O[n].par == l.Y.b)],
   ms = (x) => nf(x, x < 10 ? 1 : 0) + " m/s";
 function why2(p) {
+  if (p.game) return whyGame(p);
   const r = p.r,
     l = r.l,
     X = l.X,
@@ -118,6 +121,7 @@ const round2 = (v) => {
   return Math.round(v / p) * p;
 };
 function what(p) {
+  if (p.game) return whatGame(p);
   const l = p.r.l,
     X = l.X,
     Y = l.Y,
@@ -135,7 +139,7 @@ function what(p) {
     wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
     up: `Takes off from ${nm(X)}`,
     circ: r.at ? `Circles ${the(X.b)}` : `Circles ${the(X.b)}, ${longLap(p) ? "one long lap" : `${r.n} lap${r.n > 1 ? "s" : ""}`} of ${dur(r.Tp)}`,
-    off: `Waits far out from ${the(l.c.k1 || X.b)}`,
+    off: `Waits far out from ${the((l.c && l.c.k1) || X.b)}`,
     trip:
       l.kind == "hop"
         ? `Flies to ${nm(Y)}`
@@ -152,11 +156,11 @@ function what(p) {
 }
 // ---- where things are
 const bang = (k, u) => O[k].l0 + (TAU * u) / O[k].T,
-  pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)],
   rotv = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
 const grd = (s) => O[s.b].R * Math.cos(s.lat * RAD),
   spot = (o, u) => pol(o.g ? O[o.b].R * Math.cos(o.lat * RAD) : o.r, R.ang(o, u));
 const frameOf = (p) =>
+  p.game ? p.game.b :
   p.k == "out" ? p.r.l.c.k1 :
   p.k == "in" || p.k == "past" ? p.r.l.c.k2 :
   p.k == "trip"
@@ -173,6 +177,7 @@ const otherEnd = (p) => {
   return 2 * Math.cbrt(O[b.b].mu * (T / TAU) ** 2) - b.o.r;
 };
 function ship(p, u) {
+  if (p.game) return onGame(p, u);
   const r = p.r,
     l = r.l,
     Y = l.Y;
@@ -376,6 +381,10 @@ const inside = (b, f) => {
 // ---- the drawing
 const bodiesIn = () => {
   const s = new Set();
+  if (real()) {
+    for (const r of K()) for (const p of r.ph) for (let b = p.game.b; b; b = O[b].par) s.add(b);
+    return NAMES.filter((n) => s.has(n));
+  }
   R.P.forEach((p) => s.add(p.b));
   R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2, ...[...l.c.C1, ...l.c.C2].map((q) => q.m)].forEach((k) => k && s.add(k)));
   R.P.forEach((p) => p.past && s.add(p.past));
@@ -396,14 +405,16 @@ function draw() {
     b = vw == "auto" ? frameOf(p1) : vw,
     l = p1.r.l,
     W = 560,
-    H = 520;
+    H = 520,
+    stops = real() ? real().stops : R.ob,
+    where = real() ? truly : (n, u) => pol(O[n].a, bang(n, u));
   // what has to fit
   let m = O[b].R;
   const auto = vw == "auto";
   if (auto) {
-    m = reach(p1, r);
+    m = reach(p1, r, T);
   } else {
-    R.ob.forEach((o) => {
+    stops.forEach((o) => {
       if (o.b == b) m = Math.max(m, o.r);
     });
     bodiesIn().forEach((n) => {
@@ -431,11 +442,14 @@ function draw() {
   };
   for (const n of bodiesIn())
     if (O[n].par == b && O[n].a < far * 1.02) {
-      s += `<circle cx="${cx}" cy="${cy}" r="${k * O[n].a}" fill="none" stroke="var(--soft)" stroke-width="1.3" opacity=".7"/>`;
-      top += mark(pol(O[n].a, bang(n, T)), O[n].col, n, k * O[n].a > 30 ? 7 : 4.5, -13);
+      const path = real() && Array.from({ length: 121 }, (_, j) => truly(n, T + (O[n].T * j) / 120));
+      s += path
+        ? `<path d="${D(path)}" fill="none" stroke="var(--soft)" stroke-width="1.3" opacity=".7"/>`
+        : `<circle cx="${cx}" cy="${cy}" r="${k * O[n].a}" fill="none" stroke="var(--soft)" stroke-width="1.3" opacity=".7"/>`;
+      top += mark(where(n, T), O[n].col, n, k * O[n].a > 30 ? 7 : 4.5, -13);
     }
-  R.ob.forEach((o, j) => {
-    if (o.b != b) return;
+  stops.forEach((o) => {
+    if (o.b != b || !o.no) return;
     const z = (o.g ? O[b].R : o.r) * k;
     if (!o.g && o.r < far)
       s += `<circle cx="${cx}" cy="${cy}" r="${z}" fill="none" stroke="${sc(o.no - 1)}" stroke-width="2"/>`;
@@ -446,21 +460,23 @@ function draw() {
   });
   // this run's path seen from here
   for (const z of r.ph) {
-    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || z.k == "off" || (z.r.hold && z.k == "circ2")) continue;
+    if (frameOf(z) != b || (z.game && !r.drawn) || z.k == "load" || z.k == "wait" || z.k == "off" || (z.r.hold && z.k == "circ2")) continue;
     const lap = z.k == "circ" ? z.r.Tp : z.k == "circ2" ? z.r.Tb : z.b - z.a,
       N = z.k == "up" || z.k == "down" ? 24 : z.k == "in" || z.k == "out" || z.k == "past" ? 240 : 90,
       at = [];
-    for (let j = 0; j <= N; j++) at.push(ship(z, z.a + lap * even(z, j / N)));
+    if (z.game) at.push(...wayOf(z, z.b));
+    else for (let j = 0; j <= N; j++) at.push(ship(z, z.a + lap * even(z, j / N)));
     const now = z === p;
     s += `<path d="${D(at)}" class="${now ? "cir" : "plan"}" ${now ? "" : 'opacity=".75"'}/>`;
     if (now && KN[z.k] == "f") {
       const f = (T - z.a) / (z.b - z.a),
         d = [];
-      for (let j = 0; j <= N; j++) {
+      if (z.game) d.push(...wayOf(z, T));
+      else for (let j = 0; j <= N; j++) {
         const u = even(z, j / N);
         if (u < f) d.push(ship(z, z.a + (z.b - z.a) * u));
       }
-      d.push(ship(z, T));
+      if (ship(z, T)) d.push(ship(z, T));
       s += `<path d="${D(d)}" class="cir" style="stroke-width:5"/>`;
     }
   }
@@ -478,7 +494,7 @@ function draw() {
     else if (f == b) v = ship(y, T);
     else {
       const c = inside(f, b);
-      if (c) v = pol(O[c].a, bang(c, T));
+      if (c) v = where(c, T);
     }
     if (v) s += mark(v, "var(--ship)", (q.length > 1 ? copy1() + (j + 1) : copy1().trim()) + out, j == i ? 6 : 4.5, innerWidth <= 640 ? 28 : 20);
   });
@@ -508,6 +524,11 @@ function bars(Q, y, h, X, end, old) {
     const y0 = y + r.lane * hh,
       y1 = y0 + Math.max(2, hh - (ln.length > 1 ? 2 : 0));
     const bad = old && r.o.some((z) => z.miss || z.miss0);
+    // a flight that is short beside the chart still has to be seen
+    if (old && X(r.end) - X(r.L) < 3) {
+      d[bad ? "x" : "f"] += `M${X(r.L).toFixed(1)} ${y0.toFixed(1)}h3V${y1.toFixed(1)}h-3Z`;
+      continue;
+    }
     for (const p of r.ph) {
       if (p.a > end) break;
       const a = X(p.a),
@@ -525,19 +546,21 @@ function bars(Q, y, h, X, end, old) {
 let ENDS = {},
   ROWS = []; // the rows of the chart: whose they are, their ships with their lanes, and the time at a place on them
 // A route counts deliveries. A loop delivers nothing, so there it is the launches.
-const when = (r) => (loop() ? r.L : r.end),
-  cad = (Q) => (Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
+const when = (r) => (loop() ? r.L : r.got || r.end),
+  cad = (Q) => (Q.c !== undefined ? Q.c : Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
 const gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
-const noToday = () => loop() || notToday(R),
-  whyNot = () => (loop() ? "Today's game is worked out here for supply routes only" : "Not worked out for this example");
+const noToday = () => (RU.game ? !RU.game.Q : notToday(R)),
+  whyNot = () => (RU.game ? RU.game.no : find(same2) ? "Not worked out for this example" : `Not worked out for a ${loop() ? "looped mission" : "route"} of this kind`),
+  // when the recorded flight ended: the game's test flight of an example was flown at another time than the one of the page
+  startOf = (m) => (m == "old" && RU.game && RU.game.T0) || RU.T0;
 function lines() {
   const W = E("rtl").clientWidth || 1160,
     sm = W < 700,
     rowsH = sm ? 66 : 48,
     x0 = sm ? 0 : 130,
     x1 = W - (sm ? 0 : 190),
-    scale = (end) => (u) => x0 + (x1 - x0) * Math.min(1, Math.max(0, (u - T0) / (end - T0))),
-    X = scale(END);
+    scale = (end, t0) => (u) => x0 + (x1 - x0) * Math.min(1, Math.max(0, (u - t0) / (end - t0))),
+    X = scale(END, T0);
   let s = "",
     y = sm ? 20 : 4,
     own = 0;
@@ -546,8 +569,10 @@ function lines() {
     const Q = RU[m] || [],
       c = cad(RU[m + "N"] || Q),
       // the first of today's flights ends after the end of the chart: that row gets a scale of its own
-      end = m != mo && Q.length && Q[0].end > END ? T0 + (Q[Math.min(2, Q.length - 1)].end - T0) * 1.02 : END;
-    if (end != END) {
+      t0 = startOf(m),
+      long = m != mo && Q.length && Q[0].end - t0 > END - T0,
+      end = long ? t0 + (Q[Math.min(2, Q.length - 1)].end - t0) * 1.02 : t0 + END - T0;
+    if (long) {
       // it comes last, under the scale of the chart
       y += sm ? 2 : 6;
       s += axis(x0, x1, y - (sm ? 22 : 10), END - T0, sm ? 4 : 8, 14);
@@ -555,15 +580,15 @@ function lines() {
       y += sm ? 26 : 26;
     }
     s += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="36" fill="var(--sea)" opacity=".45"/>`;
-    const b = bars(Q, y, 36, scale(end), end, m == "old");
-    ROWS.push({ m, y, Q, h: 36 / Math.max(1, b.lanes), lane: Q.map((r) => r.lane), X: scale(end), t: (x) => T0 + Math.max(0, Math.min(1, (x - x0) / (x1 - x0))) * (end - T0) });
+    const b = bars(Q, y, 36, scale(end, t0), end, m == "old");
+    ROWS.push({ m, y, Q, h: 36 / Math.max(1, b.lanes), lane: Q.map((r) => r.lane), X: scale(end, t0), t: (x) => t0 + Math.max(0, Math.min(1, (x - x0) / (x1 - x0))) * (end - t0) });
     s +=
       b.s +
-      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + dur(c) : Q.length ? "once" : noToday() ? "" : "never"}</text>`;
+      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text>${m == "old" && Q.length && !RU.game ? `<text x="${sm ? 104 : 0}" y="${sm ? y - 5 : y + 40}" style="font-size:13px;fill:var(--soft)">an estimate</text>` : ""}<text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + dur(c) : Q.length ? "once" : noToday() ? "" : "never"}</text>`;
     if (!Q.length)
       s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && noToday() ? whyNot() : "No fitting launch in 4,096 days"}</text>`;
-    if (end != END) {
-      s += axis(x0, x1, y + 38, end - T0, sm ? 4 : 8, 14);
+    if (long) {
+      s += axis(x0, x1, y + 38, end - t0, sm ? 4 : 8, 14);
       s += `<text x="0" y="${y + (sm ? 76 : 42)}" style="font-size:13px;fill:var(--soft)">longer time scale</text>`;
       y += sm ? 82 : 66;
     } else y += rowsH;
@@ -596,7 +621,7 @@ function one() {
   let s = bars([r], 0, 40, X, r.end, mo == "old").s;
   E("rone").setAttribute("viewBox", `0 0 ${W} 46`);
   E("rone").innerHTML = s + `<g id="rp1"><path d="M0 0V46" stroke="var(--ink)" stroke-width="2.5"/></g>`;
-  E("ronet").textContent = `${copy1()}${i + 1}: ${dur(r.end - r.L)} from start to end`;
+  E("ronet").textContent = `${copy1()}${i + 1}: ${dur(r.end - r.L)} from start to end${r.drawn === false ? `. Only ${copy1().toLowerCase()}1 is on the map` : ""}`;
   ships(i);
   E("rtab").innerHTML =
     '<thead><tr><th class="l">Part of the flight</th><th>Starts</th><th>Takes</th></tr></thead><tbody>' +
@@ -609,8 +634,9 @@ function one() {
             (p.k == "trip" && !z.l.Y.g && z.nb == 0) ||
             (p.k == "circ2" && !z.l.Y.g) ||
             z.l.kind == "hop",
-          ms =
-            mo == "old" && k && z.miss
+          ms = p.game
+            ? missGame(p) && `<br><b>${missGame(p)}</b>`
+            : mo == "old" && k && z.miss
               ? `<br><b>${z.miss >= 1e9 ? `${The(z.l.c.k2 || z.l.c.k1 || z.l.Y.b)} is somewhere else` : `${cap(nm(z.l.Y))} is ${km(Math.round(z.miss / 1e3))} away`}</b>`
               : mo == "old" && z.miss0 && (!j || r.ph[j - 1].r !== z)
                 ? `<br><b>${cap(nm(z.l.X))} is ${km(Math.round(z.miss0 / 1e3))} away</b>`
@@ -731,20 +757,31 @@ function whyOften(R, Q, old) {
 }
 // the same for today's game. c: the time between deliveries, tot: of one flight, more: the sentence about ships under way at once
 function whyOld(R, c, tot, more) {
+  if (oldLowOrbit(R)) return `The ship takes off at once and circles in the low orbit of your flight until the station is in place, so launches fit often. One flight takes ${dur(tot)}.`;
+  if (oldMeeting(R))
+    return `The whole flight is turned to where the moon is now. One flight takes ${dur(tot)}. ` +
+      (c > 1.5 * tot ? "The next one leaves when a small burn on the way is enough to meet everything." : "The next one leaves soon after it.");
   const F = R.legs[R.cr],
     l0 = R.legs[0],
     pass = oldTurned(R),
-    time = F && F.c.anc == "Sun" && F.c.turn ? [F.c.P, lineUp(F, [F.c.k1 || F.X, F.c.k2 || F.Y])] : pass ? [pass, lineUp({ kind: "same", X: R.P[0], Y: R.P[1] }, [R.P[0], R.P.find((p) => !p.g)])] : null;
+    down = oldDown(R),
+    ground = oldByGround(R),
+    time = ground || down ? [ground || down, lineUp(l0, [R.P[0], R.P[1]])] : F && F.c.anc == "Sun" && F.c.turn ? [F.c.P, lineUp(F, [F.c.k1 || F.X, F.c.k2 || F.Y])] : pass ? [pass, lineUp({ kind: "same", X: R.P[0], Y: R.P[1] }, [R.P[0], R.P.find((p) => !p.g) || R.P[1]])] : null;
   if (time) {
     const k = c / time[0],
       start = `${time[1]} every ${dur(time[0])}.`,
       day = l0.X.g && F && l0.X.o.T;
+    // a flight that lasts several windows and does not use them all (oldShips)
+    if (R.fleet && R.fleet.every > 1) {
+      const used = `only ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used`;
+      return `${start} One flight takes ${dur(tot)}. At most ${MOST} ships are under way at once, so ${used}.`;
+    }
     if (more) return start + more;
     // a launch day that is long beside the window (runsOld rounds to it)
     if (day > 0.1 * time[0] && Math.abs(k - Math.round(k)) > 0.06)
       return `${start} Today's game launches only after whole turns of ${the(l0.X.b)} (${dur(day)} each), so that makes ${dur(c)} on average.`;
     if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
-    return start + (Math.abs(k - 1) < 0.06 ? " One ship flies each time." : ` With the waits that makes ${dur(c)} on average.`);
+    return start + (Math.abs(k - 1) < 0.06 ? ` One ${loop() ? "copy" : "ship"} flies each time.` : ` With the waits that makes ${dur(c)} on average.`);
   }
   if (!(R.cr < 0 && l0.kind == "same" && !l0.X.g && !l0.Y.g) && R.legs.some((l) => l.kind != "hop")) {
     // today every one of these has to be back where the recording had it (runsOld)
@@ -763,7 +800,7 @@ function whyOld(R, c, tot, more) {
   if (more) return more.trim();
   const idle = c - tot,
     ends = `it has ${R.P[R.P.length - 1].g ? "landed" : "docked"}`;
-  return `One ship at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
+  return `One ${loop() ? "copy" : "ship"} at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
 }
 // How much more a launch burns than the recorded flight to leave for its first planet, m/s. The path past other planets is another
 // one in every launch, and no fuel is charged for that, so the page has to say it.
@@ -794,7 +831,30 @@ function besideToday(c) {
     { names, all } = missed(Q),
     but = names.length ? `, but ${all ? "misses" : "some ships miss"} ${list(names)}` : "";
   if (!Q.length) return "Today's game finds no launch that fits.";
-  return d && c && Math.abs(d / c - 1) > 0.05 ? `Today's game: every ${dur(d)}${but}.` : `Today's game flies as often${but}.`;
+  if (c && !d) return `Today's game${RU.game ? "" : ", an estimate"}: only once${but}.`;
+  if (d && c && Math.abs(d / c - 1) > 0.05) return `Today's game${RU.game ? "" : ", an estimate"}: every ${dur(d)}${but}.`;
+  return `Today's game flies as often${RU.game ? "" : ", by an estimate"}${but}.`;
+}
+// For a route of one's own the game's launches are only estimated: beside them what it does with the example that goes the same way,
+// from body to body, with the nearest heights.
+function besideExample() {
+  const way = (S) => S.map((s) => s.b + !!s.g + (s.past || "") + (s.tour || "")).join(),
+    off = (S) => S.reduce((a, s, i) => a + (s.g ? 0 : Math.abs(Math.log(s.h / ST[i].h))), 0),
+    [best] = NUM.map((e, i) => {
+      const g = here(EXR[e]) && PLAYED[`${EXR[e][0]} | ${loop() ? "loop" : "route"}`],
+        S = g && !g.refused && EXR[e][1]();
+      return S && way(S) == way(ST) && { n: i + 1, Q: g.launches, off: off(S) };
+    })
+      .filter(Boolean)
+      .sort((a, b) => a.off - b.off);
+  return best
+    ? `The nearest one that was played by the game's own code is ${ex(best.n, `${loop() ? "&loop" : ""}&today`)}, with other places or loiter orbits: every ${dur((best.Q[best.Q.length - 1][0] - best.Q[0][0]) / (best.Q.length - 1))}.`
+    : "";
+}
+// and the other way round, under the numbers of the game. c: its time between deliveries
+function besideIdeal(c) {
+  const d = cad(RU.planN || RU.plan);
+  return d && c ? (Math.abs(d / c - 1) > 0.05 ? `Ideal: every ${dur(d)}.` : "The Ideal flies as often.") : "";
 }
 // what the time between deliveries of the ideal rests on that is not decided yet
 function restsOn(Q) {
@@ -806,9 +866,9 @@ function nums() {
     f = E("rfig");
   if (!Q.length) {
     f.innerHTML = "";
-    E("rbad").textContent =
+    E("rbad").innerHTML =
       mo == "old" && noToday()
-        ? whyNot() + ". Look at Ideal."
+        ? (RU.game ? "" : besideExample() + " ") + whyNot().replace(/\.$/, "") + ". Look at Ideal."
         : mo == "old" ? "Today no launch day fits: every place has to be right by itself." : "No launch found.";
     return;
   }
@@ -828,17 +888,20 @@ function nums() {
     lo = Math.min(...g),
     hi = Math.max(...g),
     circling = av((r) => sum(r, "circ", "circ2", "off") - far(r)),
-    one = copy1().toLowerCase().trim();
+    one = copy1().toLowerCase().trim(),
+    G = real();
   f.innerHTML =
-    `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span>${mo == "plan" ? `<em>${restsOn(N)}</em>` : ""}<p>${whyBetween(R, N, mo == "old")}</p>${
-      mo == "plan" ? [besideToday(c), noteOf()].filter(Boolean).map((t) => `<p class="less">${t}</p>`).join("") : ""
+    `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span>${mo == "plan" ? `<em>${restsOn(N)}</em>` : ""}<p>${G ? whyGameFlies(G, N) : whyBetween(R, N, mo == "old")}</p>${
+      G ? `${[besideIdeal(c), G.note].filter(Boolean).map((t) => `<p class="less">${t}</p>`).join("")}` : mo == "old" ? `<p class="less">${besideExample()}</p>` : [besideToday(c), noteOf()].filter(Boolean).map((t) => `<p class="less">${t}</p>`).join("")
     }</div>` +
     [
       [dur(av((r) => r.end - r.L)), `for one ${one}, from start to end`],
       [dur(av((r) => sum(r, "trip", "in", "out", "past", "up", "down"))), "of that is flying"],
       [dur(circling < 30 ? 0 : circling), "is circling"],
-      [dur(av((r) => sum(r, "wait") + far(r))), "is waiting: docked, on the ground or far out"],
-      ...(loop()
+      [dur(av((r) => sum(r, "wait", ...(G ? ["load"] : [])) + far(r))), "is waiting: docked, on the ground or far out"],
+      ...(G
+        ? [[dur(G.flown), `took your flight, from start to end${G.home ? ", with the way back" : ""}`]]
+        : loop()
         ? []
         : burns >= 0.5
           ? [["up to " + ms(burns), "more than your flight to leave for " + the(R.legs.find((l) => l.tour).tour.q[1]) + ": the path is another one each time"]]
@@ -847,7 +910,10 @@ function nums() {
       .map(([b, s]) => `<div><b>${b}</b>${s}</div>`)
       .join("");
   let W = null;
-  for (const r of Q) for (const p of r.ph) if (KN[p.k] != "f" && p.k != "load" && (!W || p.b - p.a > W.b - W.a)) W = p;
+  // in the game a ship also waits docked, on the ground, and by more laps of a stretched orbit
+  const laps = (p) => p.game.kind == "t" && O[p.game.b].par && p.game.was && p.game.all > 1.5 * p.game.was,
+    waits = (p) => (KN[p.k] != "f" && (G || p.k != "load")) || (G && laps(p));
+  for (const r of Q) for (const p of r.ph) if (waits(p) && (!W || p.b - p.a > W.b - W.a)) W = p;
   let s =
     W && W.b - W.a > 3600
       ? `Longest wait on any of these flights: ${dur(W.b - W.a)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`
@@ -855,7 +921,7 @@ function nums() {
   if (mo == "old") {
     const { names } = missed(Q);
     if (names.length)
-      s += ` The ship misses ${list(names)} in at least one flight, because ${Q.some((r) => r.near) ? "today's game finds no launch where everything fits, so it takes the closest one" : "today's game does not check it"}.`;
+      s += ` The ship misses ${list(names)} in at least one flight${G ? "." : `, because ${Q.some((r) => r.near) ? "today's game finds no launch where everything fits, so it takes the closest one" : "today's game does not check it"}.`}`;
   }
   E("rbad").textContent = s;
 }
@@ -864,7 +930,7 @@ function nums() {
 // T0: the end of the recorded flight, where the charts start; ENDS: where they end.
 function workOut(R) {
   const n = edges(runsNew(R, 6)),
-    o = notToday(R) || loop() ? [] : runsOld(R, 6),
+    o = notToday(R) ? [] : runsOld(R, 6),
     T0 = R.end0,
     L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
   let END = L(n) || L(o);
@@ -908,7 +974,16 @@ function solve() {
   stopR();
   if (R) {
     RU = workOut(R);
-    ({ T0, ENDS } = RU);
+    ({ ENDS } = RU);
+    const n = BK ? 0 : find(same2),
+      G = (n && gameOf(EXR[NUM[n - 1]][0], loop() ? "loop" : "route", R.P)) || (!BK && tripHere(R.P));
+    if (G) {
+      RU.game = G;
+      RU.old = G.Q || [];
+      RU.oldN = G.N || RU.old;
+      if (G.Q) ENDS.old = G.T0 + (Math.max(G.Q[Math.min(4, G.Q.length - 1)].end - G.T0, ENDS.plan - RU.T0) * 1.02);
+    }
+    T0 = startOf(mo);
     END = ENDS[mo];
   }
   T = K().length ? K()[0].L : T0;
@@ -1012,7 +1087,10 @@ function orbits() {
     });
   const say = [];
   if (loop() && typeof useReplay != "function") say.push("The rules for loops are not worked out on this page yet. The times shown are those of a supply route.");
-  if (old) say.push("The loiter orbit switches of the stops say what the recorded flight did. They change the ideal flights only.");
+  if (old) {
+    if (K().length) say.push(real() ? onTest(real()) : "This is an estimate: the game's own launches are here for the numbered examples and the trips between two places.");
+    say.push("The loiter orbit switches of the stops say what the recorded flight did. They change the ideal flights only.");
+  }
   else {
     if (need.size)
       say.push(
@@ -1052,6 +1130,13 @@ function orbits() {
   }
   E("rswn").textContent = say.join(" ");
 }
+// where the test flight that the game replayed stops, when that is another place than on the page
+function onTest(G) {
+  const base = G.stops.filter((s) => s.g && s.at.g && s.no > 1 && Math.hypot(s.lat - s.at.lat, near(s.lon - s.at.lon, 360)) > 1);
+  const { game: first } = (K()[0].ph.find((p) => p.game.kind == "c") || { game: { lap: Infinity } }),
+    wait = first.was || 0;
+  return `This is what the game itself does with a test flight of ${find(same2) ? "this example" : "this trip"}.${wait > 0.9 * first.lap && !on(R.legs[0], "dep") ? ` That flight circled ${the(first.b)} for ${some(Math.round(wait / first.lap), "lap")} before it left.` : ""}${base.length ? ` It came down at ${list(base.map((s) => `${lat(s.lat).replace("equator", "the equator")}, ${lon(s.lon)}, on ${the(s.b)}`))}.` : ""} The bodies are where they really are, on their real orbits.`;
+}
 function tickR() {
   const Q = K();
   if (!R) return;
@@ -1082,14 +1167,6 @@ function tickR() {
     : `${copy1()}${i + 1} is at ${nm(r.o[0].l.X)}. It leaves in ${dur(r.L - T)}.`;
   draw();
 }
-// Play follows the ship: on screen it moves at about PACE pixels a second, never slower than SLOW or faster than FAST; a short
-// line across the picture takes a little longer. VIEW: half
-// the width of the picture. STOP: the least seconds that a stop takes.
-const PACE = 210,
-  SLOW = 130,
-  FAST = 290,
-  VIEW = 226,
-  STOP = 1.2;
 // the farthest point of a path past other planets: it can go out beyond both of its ends
 function farthest(p) {
   if (!p.top) {
@@ -1099,7 +1176,8 @@ function farthest(p) {
   return p.top;
 }
 // how far the picture reaches when it follows the ship
-function reach(p1, r) {
+function reach(p1, r, u) {
+  if (p1.game) return reachGame(p1, u);
   const l = p1.r.l,
     b = frameOf(p1);
   let m = O[b].R;
@@ -1115,30 +1193,15 @@ function reach(p1, r) {
       m = Math.max(m, otherEnd(z));
   return m;
 }
-// the next moment to show, dt seconds after u. a, b: the ends of this part; at: where the ship is; m: what the picture holds;
-// lap: the time of one lap, of which `keep` laps are shown at either end of a long part and the rest is left out
-// least: the shortest time for this part, z: the same for a stop, where the ship may stand still
-function pace({ a, b, at, m, lap, keep, z, least }, u, dt) {
-  if (lap && u > a + keep * lap && b - u > (keep + 1) * lap) u += Math.floor((b - u) / lap - keep) * lap;
-  if (!dt) return u;
-  if (!at(u)) return u + (dt * (b - a)) / z;
-  const px = (x, y) => {
-      const v = at(x),
-        w = at(y);
-      return (Math.hypot(v[0] - w[0], v[1] - w[1]) * VIEW) / m;
-    },
-    c = Math.min(b - a, lap || Infinity);
-  let len = 0;
-  for (let i = 0; i < 40; i++) len += px(a + (c * i) / 40, a + (c * (i + 1)) / 40);
-  const f = least ? Math.min(1, len / PACE / least) : 1;
-  let d = (dt * c) / Math.max(len / PACE / f, z || 0);
-  for (let i = 0; i < 60 && px(u, u + d) > FAST * f * dt; i++) d *= 0.85;
-  if (!z) for (let i = 0; i < 60 && u + d < b && px(u, u + d) < SLOW * f * dt; i++) d *= 1.15;
-  return u + d;
-}
 function stopR() {
   go = false;
   E("rplay").textContent = "Play";
+}
+// where Play ends: after the last ship, or after the last one that the map can show
+function over() {
+  const Q = K(),
+    seen = Q.filter((r) => r.drawn !== false).pop();
+  return Math.min(END, seen && T <= seen.end ? seen.end : Q[Q.length - 1].end);
 }
 function stepR(n) {
   if (!go) return;
@@ -1150,14 +1213,15 @@ function stepR(n) {
     dt = Math.min(0.1, Math.max(0, n - lt) / 1000),
     X = r.o[0].l.X.o,
     circ = p && (p.k == "circ" || p.k == "circ2"),
-    still = !p || p.k == "load" || p.k == "wait";
+    still = !p || p.k == "load" || p.k == "wait",
+    till = over();
   let x = pace(
     {
       a,
       b,
       at: p ? (u) => ship(p, u) : (u) => spot(X, u),
-      m: p ? reach(p, r) : X.r,
-      lap: circ ? (p.k == "circ" ? p.r.Tp : p.r.Tb) : still ? (p ? p.r.l.X.o : X).T : 0,
+      m: p ? reach(p, r, T) : X.r,
+      lap: circ ? (p.k == "circ" ? p.r.Tp : p.r.Tb) : still ? ((p && (p.r.l.X.o || p.game.at)) || X).T || 0 : 0,
       keep: circ ? 3 : 0.25,
       least: p && p.k == "trip" ? 3 : 0,
       z: still ? STOP : p && !ship(p, T) ? 2.2 : 0,
@@ -1168,8 +1232,8 @@ function stepR(n) {
   if (x >= b) x = b + 0.01;
   T = x;
   lt = n;
-  if (T >= END || T >= Q[Q.length - 1].end) {
-    T = Math.min(END, Q[Q.length - 1].end);
+  if (T >= till) {
+    T = till;
     stopR();
   }
   tickR();
@@ -1178,7 +1242,7 @@ function stepR(n) {
 E("rplay").onclick = () => {
   if (go) return stopR();
   if (!K().length) return;
-  if (T >= Math.min(END, K()[K().length - 1].end) - 1) T = T0;
+  if (T >= over() - 1) T = T0;
   go = true;
   E("rplay").textContent = "Pause";
   lt = performance.now();
@@ -1238,6 +1302,7 @@ E("rvw").onclick = (e) => {
 function mode(v) {
   mo = v;
   END = ENDS[v];
+  T0 = startOf(v);
   stopR();
   sel = null;
   T = K().length ? K()[0].L : T0;
@@ -1245,12 +1310,7 @@ function mode(v) {
   show();
   toLink();
 }
-// today's game is worked out for supply routes only
-const modes = () => {
-  const l = REP == "loop";
-  seg("rmo", MO.map(([v, t]) => [v, t + (l && v == "old" ? " (only for supply routes)" : "")]), mo, mode);
-  E("rmo").querySelector('[value="old"]').disabled = l;
-};
+const modes = () => seg("rmo", MO, mo, mode);
 modes();
 // ---- the list of stops
 function edit() {
@@ -1397,28 +1457,41 @@ function heading() {
     : R
       ? `Your route: ${R.P.map((p, i) => (i ? bare(p) : cap(bare(p)))).join(", ")}`
       : "Your route";
-  E("rprev").disabled = n == 1;
-  E("rnext").disabled = n == NUM.length;
-  E("rprev").onclick = () => load(NUM[Math.max(0, n - 2)], true);
-  E("rnext").onclick = () => load(NUM[n], true);
+  // a trip that was opened from the list of all trips goes on through that list
+  const t = tripListed ? TT.findIndex((t) => same2(ST, t.S())) : -1,
+    at = t < 0 ? n : t + 1,
+    to = t < 0 ? (k) => load(NUM[k], true) : tripShow;
+  E("rprev").disabled = at == 1;
+  E("rnext").disabled = at == (t < 0 ? NUM : TT).length;
+  E("rprev").onclick = () => to(Math.max(0, at - 2));
+  E("rnext").onclick = () => to(at);
+  E("rlist").textContent = t < 0 ? "All examples" : "All trips";
+  E("rlist").onclick = () => (t < 0 ? open("e") : (open("t"), scrollTo(0, tripTop)));
   E("rex")
     .querySelectorAll("button")
     .forEach((b) => b.setAttribute("aria-pressed", !!n && NUM[n - 1] == b.dataset.i));
 }
 const go2 = (id) => E(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
-E("rlist").onclick = () => go2("rexs");
 function load(i, show) {
+  tripListed = false;
   if (!here(EXR[i])) system(EXR[i][2]);
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
   solve();
   edit();
-  if (show) go2("res");
+  if (show) toRoute();
+}
+// the first tab with the route that is set, from its name and map on
+function toRoute() {
+  if (tab != "r") open("r");
+  go2("res");
 }
 E("rex").onclick = (e) => {
   const b = e.target.closest("button");
-  if (b) load(+b.dataset.i, true);
+  if (!b) return;
+  leave();
+  load(+b.dataset.i, true);
 };
 let ow = innerWidth;
 addEventListener("resize", () => {
@@ -1498,15 +1571,28 @@ E("rcmpt").onclick = (e) => {
 };
 // ---- the whole setup in the address of the page, so that it can be kept as a bookmark or sent
 const num = (v) => +(+v).toFixed(4);
+function address(h) {
+  try {
+    history.replaceState(null, "", h);
+  } catch (e) {} // a page inside another one may not change its address
+}
+// before a list is left for a route in it: "Back" in the browser goes to the list again, where it was scrolled to
+function leave() {
+  toLink();
+  try {
+    history.replaceState({ y: scrollY }, "", location.hash);
+    history.pushState(null, "", location.hash);
+  } catch (e) {}
+}
 function toLink() {
+  if (tab == "t") return address("#trips" + tripAddress());
+  if (tab == "e") return address("#examples" + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : ""));
   const bit = (v) => (v == null ? "" : +v);
   const s = ST.map((s) =>
     [s.b, s.g ? "g" : "o", ...(s.g ? [num(s.lat), num(s.lon)] : [num(s.h), ""]), bit(s.dep), bit(s.arr), bit(s.via), s.wl || "", s.past || "", s.tour || "", s.own ? 1 : ""].join(",").replace(/,+$/, ""),
   ).join(";");
   const two = [A.g ? [A.b, "g", ...(A.low ? [1] : [])] : [A.b, "o", num(A.h), num(A.hi)], [Z.b, "o", num(Z.h), num(Z.hi), num(Z.tilt), num(Z.turn)]].map((z) => z.join(",")).join(";");
-  try {
-    history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
-  } catch (e) {} // a page inside another one may not change its address
+  address("#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
 }
 function fromLink() {
   let h;
@@ -1517,12 +1603,13 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today and &two=; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today and &two=; one of the lists, #examples or #trips; or a whole setup
 function goTo(h) {
+  if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
   if (m && NUM[m[1] - 1]) {
     REP = /&loop(&|$)/.test(h) ? "loop" : "route";
-    mo = REP == "route" && /&today(&|$)/.test(h) ? "old" : "plan";
+    mo = /&today(&|$)/.test(h) ? "old" : "plan";
     tab = "r";
     engine();
     load(NUM[m[1] - 1]);
@@ -1541,6 +1628,20 @@ function goTo(h) {
   if (setup(m[1], h)) return true;
   system(was);
   return false;
+}
+// #examples or #trips, with &loop, &opm and what the trips are narrowed to
+function listFrom(h) {
+  const y = (history.state || {}).y || 0;
+  system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
+  REP = /&loop(&|$)/.test(h) ? "loop" : "route";
+  tab = "r"; // the first tab gets its route by the rules it flies there
+  engine();
+  load(1);
+  replays();
+  if (h.startsWith("#trips")) tripsFrom(h);
+  open(h.startsWith("#trips") ? "t" : "e");
+  scrollTo(0, y);
+  return true;
 }
 // a setup from the address: the stops, then the marks for the planets, for a loop and for today's game, then the two stations
 function setup(stops, h) {
@@ -1563,7 +1664,7 @@ function setup(stops, h) {
   BK = false;
   vw = "auto";
   REP = /&loop(&|$)/.test(h) ? "loop" : "route";
-  mo = REP == "route" && /&today(&|$)/.test(h) ? "old" : "plan";
+  mo = /&today(&|$)/.test(h) ? "old" : "plan";
   replays();
   tab = "r"; // the route comes first, also when the other part of the page is opened after it
   engine();
@@ -1625,25 +1726,25 @@ const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop"
       REP,
       (v) => {
         REP = v;
-        if (v == "loop") mo = "plan";
         modes();
         engine();
         ri = -1;
         solve();
         edit();
+        if (tab == "t") tripsShow();
         toLink();
       },
     );
 function view(v) {
   tab = v;
   engine();
-  E("rep").parentNode.hidden = v != "r";
-  E("vR").hidden = v != "r";
-  E("vS").hidden = v == "r";
+  E("rep").parentNode.hidden = v == "s";
+  for (const [i, k] of [["vR", "r"], ["vE", "e"], ["vT", "t"], ["vS", "s"]]) E(i).hidden = v != k;
   stopR();
   stop();
   if (v == "r") show();
-  else use(now2());
+  else if (v == "t") tripsShow();
+  else if (v == "s") use(now2());
   if (toLink.on) toLink();
 }
 const tabs = () =>
@@ -1651,14 +1752,22 @@ const tabs = () =>
     "tabs",
     [
       ["r", "Whole routes"],
+      ["e", "Examples"],
+      ["t", "All trips"],
       ["s", "Two stations in detail"],
     ],
     tab,
     view,
   );
+function open(v) {
+  view(v);
+  tabs();
+  scrollTo(0, 0);
+}
 // ---- the planet system: everything on the page that names or lists bodies follows it
 function system(name) {
   if (name == SYS) return;
+  tripListed = false; // the list is one of the other planets
   useSystem(name);
   newBodies();
   systems();
@@ -1667,6 +1776,7 @@ function system(name) {
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
     system(v);
+    if (tab == "t") tripsShow();
     // the route stays where all of its places exist there too
     if (!ST.every((s) => O[s.b])) load(1);
     else {
@@ -1680,10 +1790,11 @@ const systems = () =>
 systems();
 replays();
 tabs();
+E("rask").hidden = !ASK.length;
 if (ASK.length)
   E("rask").innerHTML = `<p class="l">Questions for you</p><ul>${ASK.map(([q, yes, see]) => `<li><b>${q}</b> Recommended: ${yes}. See ${see}.</li>`).join("")}</ul>`;
 // a link to an example works again when the address still names it
-E("vR").addEventListener("click", (e) => {
+for (const i of ["vR", "vE"]) E(i).addEventListener("click", (e) => {
   const a = e.target.closest('a[href^="#"]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();

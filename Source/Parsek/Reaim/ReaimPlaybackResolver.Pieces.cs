@@ -36,7 +36,7 @@ namespace Parsek.Reaim
                     window, out CacheEntry entry, out windowIndex))
                 return piece;
             return new ReaimedPieceTrajectory(
-                AimedAtItsMoon(plan, piece, entry.Window, entry.OrbitArrivalTurnDeg), entry.PieceSurface, entry.PieceTurnDeg, entry.PieceTurnBodies);
+                AimedAtItsMoon(plan, windowIndex, piece, entry.OrbitArrivalTurnDeg), entry.PieceSurface, entry.PieceTurnDeg, entry.PieceTurnBodies);
         }
 
         /// <summary>
@@ -60,6 +60,7 @@ namespace Parsek.Reaim
             if (!plan.TryGetSubstitutedPiece(pieceRecordingId, out LaterPieceSet _, out ulong _, out Recording piece)
                 || piece == null)
                 return false;
+            piece = PlaybackRows.Drawn(piece);
             if (!TryResolvePieceEntry(transfer, transferSegments, piece, plan, schedule,
                     window, out CacheEntry entry, out windowIndex))
                 return false;
@@ -81,6 +82,30 @@ namespace Parsek.Reaim
             if (piece == null || !plan.TryGetSubstitutedPiece(
                     piece.RecordingId, out LaterPieceSet set, out ulong pieceDigest, out Recording _))
                 return false;
+            pieceDigest = TailDigest(pieceDigest, piece);
+            if (ReferenceEquals(set, plan.ClimbPieces))
+            {
+                MoonLaunchTiming launches = schedule.MoonLaunch;
+                double ground = window >= 0 ? launches.ClimbTurnDegrees(window) : 0.0;
+                windowIndex = window;
+                if (ground == 0.0)
+                    return false;
+                CacheEntry goesOn = default(CacheEntry);
+                bool turns = launches.Climb.NeedsTheWayOn
+                    && TryResolveWindowEntry(transfer, transferSegments, plan, schedule, window, out goesOn, out _) && goesOn.Segments != null;
+                return TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
+                    window, ground, null, null, out entry, launches.Climb,
+                    launches.Climb.StayOrbitOf(launches.UndockShiftSeconds(window), turns ? AsTheShipGoesOn : (Func<OrbitSegment, OrbitSegment>)null));
+
+                // An orbit flown at the recorded undock, turned as everything after it is.
+                OrbitSegment AsTheShipGoesOn(OrbitSegment recorded)
+                {
+                    IReadOnlyList<OrbitSegment> one = new[] { recorded };
+                    one = AimedExitOf(plan, schedule, window)?.Segments(string.Empty, one) ?? one;
+                    return OrbitArrivalTurn.TurnPieceSurface(one, null, null, plan.LaunchBodies(launches.LaunchMoon), goesOn.DepartureTurnDeg, 0.0,
+                        null, plan.MoonTurnEligible ? plan.MoonTurnAxis : null).Segments?[0] ?? one[0];
+                }
+            }
             if (!TryResolveWindowEntry(transfer, transferSegments, plan, schedule,
                     window, out CacheEntry transferEntry, out windowIndex)
                 || transferEntry.Segments == null)
@@ -101,7 +126,7 @@ namespace Parsek.Reaim
 
         private bool TryGetOrBuildPieceEntry(
             IPlaybackTrajectory piece, LaterPieceSet set, ReaimMissionPlan plan, ulong digest, long window,
-            double psi, string launchMoon, AimedMoonExit exit, out CacheEntry entry)
+            double psi, string launchMoon, AimedMoonExit exit, out CacheEntry entry, ClimbToStation climb = null, OrbitSegment? stayOrbit = null)
         {
             string pieceId = piece.RecordingId;
             var key = (pieceId, digest, window);
@@ -119,9 +144,9 @@ namespace Parsek.Reaim
 
             bool launch = set.Use == LaterPieceUse.Launch;
             // From a moon, what the piece flew round that moon turns by the same angle.
-            TurnedBodies turnBodies = launch ? plan.LaunchBodies(launchMoon) : plan.ArrivalBodiesAt(psi);
+            TurnedBodies turnBodies = climb != null ? climb.TurnedBodies : launch ? plan.LaunchBodies(launchMoon) : plan.ArrivalBodiesAt(window, psi);
             if (!launch)
-                piece = AimedAtItsMoon(plan, piece, window, psi);
+                piece = AimedAtItsMoon(plan, window, piece, psi);
             string label = launch ? "launch piece" : "later piece";
             if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
             {
@@ -159,18 +184,36 @@ namespace Parsek.Reaim
                     exit?.Segments(pieceId, piece.OrbitSegments, groundTailBody) ?? piece.OrbitSegments;
                 List<TrackSection> sections = exit?.Sections(pieceId, piece.TrackSections) ?? piece.TrackSections;
                 List<TrajectoryPoint> points = exit?.Points(pieceId, piece.Points) ?? piece.Points;
+                if (stayOrbit is OrbitSegment stay && climb.StayRecordings?.Contains(pieceId) == true)
+                    ClimbStayOrbit.Put(stay, climb.BodyTurn, piece, ref segments, ref sections, ref points, climb.Moon != null);
+                // The way up turns with the ground, whatever the departure turns about.
                 surface = OrbitArrivalTurn.TurnPieceSurface(segments, sections, points,
                     turnBodies, psi, bodyFixedTurn, groundTailBody,
-                    launch && plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
+                    launch && plan.MoonTurnEligible && climb == null ? plan.MoonTurnAxis : null);
                 if (exit != null)
+                {
                     surface.TerminalExtraDegrees = exit.ExtraDegreesOn(piece.TerminalOrbitBody);
+                    surface.TerminalTurn = exit.WholeTurnOn(piece.TerminalOrbitBody);
+                }
                 // What the turn leaves alone is still the aimed one.
                 if (!ReferenceEquals(sections, piece.TrackSections))
                     surface.Sections = surface.Sections ?? sections;
                 if (!ReferenceEquals(points, piece.Points))
                     surface.Points = surface.Points ?? points;
+                // What is flown before a wait on the way reads its orbits by the live time (ClimbLeadSeconds), cuts and all.
+                if (launch && climb == null && plan.ClockCuts != null && plan.ClockCuts.Count > 0)
+                {
+                    List<TrackSection> flown = surface.Sections ?? piece.TrackSections;
+                    LeftBehindShips.RunOnOverTheCuts(plan.ClockCuts, ref surface.Segments, ref flown);
+                    if (!ReferenceEquals(flown, piece.TrackSections))
+                        surface.Sections = flown;
+                }
                 if (set.Use == LaterPieceUse.Landing)
-                    OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points);
+                {
+                    bool missesTheNext = plan.MoonAimIn(window)?.MissesTheStation(psi) == true;
+                    OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points,
+                        section => plan.IsBesideTheArrivalStation(section, window, missesTheNext));
+                }
             }
             catch (Exception ex)
             {

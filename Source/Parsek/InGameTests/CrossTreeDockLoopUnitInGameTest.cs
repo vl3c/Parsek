@@ -157,9 +157,11 @@ namespace Parsek.InGameTests
                     + idxB0.ToString(IC) + "/" + idxA0.ToString(IC) + "/" + idxAB.ToString(IC)
                     + "/" + idxA1.ToString(IC) + "/" + idxB1.ToString(IC) + ")");
 
-                // Production mission creation (the same path OnLoad takes for a new tree).
-                int created = MissionStore.EnsureDefaultsForTrees(new List<RecordingTree> { tb, ta });
-                InGameAssert.AreEqual(2, created, "one default mission per synthetic tree");
+                // The tree commit creates the default mission; the load path must then add none.
+                InGameAssert.AreEqual(1, MissionStore.CountForTree(tbId), "the commit creates the partner tree's default mission");
+                InGameAssert.AreEqual(1, MissionStore.CountForTree(taId), "the commit creates the controller tree's default mission");
+                InGameAssert.AreEqual(0, MissionStore.EnsureDefaultsForTrees(new List<RecordingTree> { tb, ta }),
+                    "the load path adds no second default mission");
                 Mission partnerMission = MissionStore.FindOriginalMission(tbId);
                 Mission foreignMission = MissionStore.FindOriginalMission(taId);
                 InGameAssert.IsNotNull(partnerMission, "partner (B) mission must exist");

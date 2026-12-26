@@ -17,6 +17,12 @@ namespace Parsek
             public bool isLocal;
             /// <summary>True when every transform named <see cref="moverName"/> moves (stock FindModelTransforms), false for the first only.</summary>
             public bool allMovers;
+            /// <summary>Which of several transforms of the name is meant; 0 = the first.</summary>
+            public int moverIndex;
+            public int targetIndex;
+            /// <summary>LookLocked: the axis the mover turns about (0 = X, 1 = Y, 2 = Z) and its offset.</summary>
+            public int lockedAxis;
+            public float lockedOffsetDegrees;
         }
 
         /// <summary>
@@ -29,8 +35,13 @@ namespace Parsek
         /// COPYROTATIONCONSTRAINT (rotatorsName, targetName, isLocal), COPYPOSITIONCONSTRAINT
         /// (moversName, targetName, isLocal); a node missing a name is dropped (ReStock's
         /// look-at throws and is never added, a copy with a missing transform never moves).
+        /// Stock FXModuleConstrainPosition (decompiled <c>Track</c>): each CONSTRAINFX puts every
+        /// transform named moversName at the world position (matchPosition) and in the world rotation
+        /// (matchRotation) of targetName; both default to true. The road wheels of a KSPWheel part follow one
+        /// rolling wheel this way.
         /// ModuleAdvancedLookAtConstraint (Bluedog's engine actuators): a look-at per CONSTRAINLOOKFX; its
         /// axisConstrained form, which no part uses, is not modelled and is dropped.
+        /// KSPWheelConstraints: <see cref="AddKspWheelConstraints"/>.
         /// </summary>
         internal static List<TransformConstraintSpec> ParseTransformConstraints(ConfigNode partConfig)
         {
@@ -52,12 +63,31 @@ namespace Parsek
                     }
                     continue;
                 }
+                if (moduleName == nameof(FXModuleConstrainPosition))
+                {
+                    bool position = ParseBoolOr(modules[m].GetValue("matchPosition"), true);
+                    bool rotation = ParseBoolOr(modules[m].GetValue("matchRotation"), true);
+                    foreach (ConfigNode constraint in modules[m].GetNodes("CONSTRAINFX"))
+                    {
+                        string mover = constraint.GetValue("moversName"), target = constraint.GetValue("targetName");
+                        if (position)
+                            AddConstraintSpec(specs, GhostTransformConstraintKind.CopyPosition, mover, target, false, true);
+                        if (rotation)
+                            AddConstraintSpec(specs, GhostTransformConstraintKind.CopyRotation, mover, target, false, true);
+                    }
+                    continue;
+                }
                 if (moduleName == AdvancedLookAtModuleName)
                 {
                     foreach (ConfigNode constraint in modules[m].GetNodes("CONSTRAINLOOKFX"))
                         if (!IsTrueText(constraint.GetValue("axisConstrained")))
                             AddConstraintSpec(specs, GhostTransformConstraintKind.LookAtTargetUp,
                                 constraint.GetValue("rotatorsName"), constraint.GetValue("targetName"), false, false);
+                    continue;
+                }
+                if (moduleName == KspWheelSpec.ConstraintsModuleName)
+                {
+                    AddKspWheelConstraints(specs, modules[m]);
                     continue;
                 }
                 if (moduleName != ReStockConstraintsModuleName) continue;
@@ -106,6 +136,67 @@ namespace Parsek
             });
         }
 
+        /// <summary>
+        /// KSPWheelConstraints (KSPWheel.dll, decompiled <c>ConstraintData</c>): mover and target are
+        /// "name[,index]", the type is POSITION when it is missing or misspelled, and LOOKLOCK turns the
+        /// mover about the one axis its secAxis names.
+        /// </summary>
+        private static void AddKspWheelConstraints(List<TransformConstraintSpec> specs, ConfigNode module)
+        {
+            foreach (ConfigNode node in module.GetNodes("CONSTRAINT"))
+            {
+                string mover = SplitIndexedName(node.GetValue("mover"), out int moverIndex);
+                string target = SplitIndexedName(node.GetValue("target"), out int targetIndex);
+                GhostTransformConstraintKind kind;
+                switch ((node.GetValue("type") ?? string.Empty).Trim().ToUpperInvariant())
+                {
+                    case "ROTATION": kind = GhostTransformConstraintKind.CopyRotation; break;
+                    case "LOOKFREE": kind = GhostTransformConstraintKind.LookAtSelfUp; break;
+                    case "LOOKLOCK": kind = GhostTransformConstraintKind.LookLocked; break;
+                    default: kind = GhostTransformConstraintKind.CopyPosition; break;
+                }
+                int before = specs.Count;
+                AddConstraintSpec(specs, kind, mover, target, false, false);
+                if (specs.Count == before) continue;
+                TransformConstraintSpec spec = specs[before];
+                spec.moverIndex = moverIndex;
+                spec.targetIndex = targetIndex;
+                if (kind == GhostTransformConstraintKind.LookLocked)
+                    spec.lockedOffsetDegrees = LockedLookOffset(KspWheelSpec.Vector(node, "mainAxis", Vector3.forward),
+                        KspWheelSpec.Vector(node, "secAxis", Vector3.right), out spec.lockedAxis);
+                specs[before] = spec;
+            }
+        }
+
+        private static string SplitIndexedName(string raw, out int index)
+        {
+            index = 0;
+            string[] parts = raw?.Split(',');
+            if (parts == null) return null;
+            if (parts.Length > 1)
+                int.TryParse(parts[1].Trim(), System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out index);
+            return parts[0];
+        }
+
+        /// <summary>Pure: the axis a LOOKLOCK mover turns about and the offset the library adds to its
+        /// angle (the <c>rOff</c> table of <c>ConstraintData</c>'s constructor); axis -1 for none.</summary>
+        internal static float LockedLookOffset(Vector3 mainAxis, Vector3 secAxis, out int axis)
+        {
+            if (secAxis.x != 0f)
+            {
+                axis = 0;
+                return mainAxis.y > 0f ? 90f : mainAxis.y < 0f ? -90f : mainAxis.z < 0f ? 180f : 0f;
+            }
+            if (secAxis.y != 0f)
+            {
+                axis = 1;
+                return mainAxis.z < 0f ? 180f : mainAxis.x > 0f ? -90f : mainAxis.x < 0f ? 90f : 0f;
+            }
+            axis = secAxis.z != 0f ? 2 : -1;
+            return axis < 0 ? 0f : mainAxis.x > 0f ? 90f : mainAxis.x < 0f ? -90f : mainAxis.y < 0f ? 180f : 0f;
+        }
+
         private static bool ParseConstraintIsLocal(ConfigNode node)
         {
             string raw = node?.GetValue("isLocal");
@@ -135,7 +226,7 @@ namespace Parsek
             for (int i = 0; i < specs.Count; i++)
             {
                 TransformConstraintSpec spec = specs[i];
-                Transform prefabTarget = FindTransformRecursive(modelRoot, spec.targetName);
+                Transform prefabTarget = FindIndexedTransform(modelRoot, spec.targetName, spec.targetIndex);
                 if (prefabTarget == null)
                 {
                     unresolved++;
@@ -147,6 +238,8 @@ namespace Parsek
                     isLocal = spec.isLocal,
                     target = MapToGhost(prefabTarget, modelRoot, ghostModelNode, cloneMap),
                     upReference = ghostPartRoot,
+                    lockedAxis = spec.lockedAxis,
+                    lockedOffsetDegrees = spec.lockedOffsetDegrees,
                 };
                 if (spec.allMovers)
                 {
@@ -159,7 +252,7 @@ namespace Parsek
                 }
                 else
                 {
-                    Transform prefabMover = FindTransformRecursive(modelRoot, spec.moverName);
+                    Transform prefabMover = FindIndexedTransform(modelRoot, spec.moverName, spec.moverIndex);
                     Transform mover = prefabMover != null
                         ? MapToGhost(prefabMover, modelRoot, ghostModelNode, cloneMap) : null;
                     if (mover != null) info.movers.Add(mover);
@@ -170,7 +263,7 @@ namespace Parsek
                     continue;
                 }
                 movers += info.movers.Count;
-                if (spec.kind != GhostTransformConstraintKind.LookAtPartUp) reStock++;
+                if (!spec.allMovers) reStock++;
                 result.Add(info);
             }
 
@@ -212,6 +305,13 @@ namespace Parsek
                 $"gimbal={(synthesizedMotionInfos?.gimbals != null && synthesizedMotionInfos.gimbals.Count > 0)} " +
                 $"deployable={deployableInfo != null} robotic={(roboticInfos != null && roboticInfos.Count > 0)}", 60.0);
             return result.Count > 0 ? result : null;
+        }
+
+        private static Transform FindIndexedTransform(Transform modelRoot, string name, int index)
+        {
+            if (index == 0) return FindTransformRecursive(modelRoot, name);
+            List<Transform> found = FindTransformsRecursive(modelRoot, name);
+            return index > 0 && index < found.Count ? found[index] : null;
         }
 
         private static bool HangsUnderAMover(Transform target, List<Transform> movers)

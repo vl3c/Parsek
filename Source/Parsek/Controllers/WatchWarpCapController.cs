@@ -24,6 +24,7 @@ namespace Parsek
         private string cachedKey;
         private List<WatchWarpCapInterval> cachedIntervals;
         private string nextPieceKey;
+        private object nextPieceShips;
         private int nextPieceIndex = -1;
         private readonly Dictionary<string, WatchWarpCapBody?> bodies = new Dictionary<string, WatchWarpCapBody?>(StringComparer.Ordinal);
         private ScreenMessage lastMessage;
@@ -48,7 +49,7 @@ namespace Parsek
             if (watch == null || !watch.IsWatchingGhost)
                 return false;
             int index = watch.WatchedRecordingIndex;
-            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             if (committed == null || index < 0 || index >= committed.Count || committed[index] == null)
                 return false;
             rec = committed[index];
@@ -68,7 +69,7 @@ namespace Parsek
         private int NextPieceIndex(Recording rec, IReadOnlyList<Recording> committed, string identityGuid)
         {
             string key = rec.RecordingId + "|" + RecordingStore.StateVersion.ToString(ic) + "|" + (identityGuid ?? "");
-            if (key == nextPieceKey)
+            if (key == nextPieceKey && ReferenceEquals(nextPieceShips, PlaybackRows.ShipRowsKey))
                 return nextPieceIndex;
             ParsekScenario scenario = ParsekScenario.Instance;
             IReadOnlyList<RecordingSupersedeRelation> supersedes =
@@ -77,6 +78,7 @@ namespace Parsek
                 i => true, supersedes, identityGuid);
             nextPieceIndex = found;
             nextPieceKey = key;
+            nextPieceShips = PlaybackRows.ShipRowsKey;
             ParsekLog.Verbose(WatchWarpCap.Tag, string.Format(ic, "watch warp cap next piece rec={0} next={1}",
                 rec.RecordingId, found >= 0 && found < committed.Count && committed[found] != null ? committed[found].RecordingId : "none"));
             return found;

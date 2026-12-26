@@ -11,7 +11,8 @@ namespace Parsek
         private static CirclingDeparture ReadCirclingDeparture(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, int carrierIndex,
             RecordingTree tree, ConstraintExtraction extraction, IReadOnlyList<PhaseConstraint> ladderConstraints,
-            double undockUT, in StationLockResult destinationLock, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out CirclingRefusal refusal)
+            double undockUT, in StationLockResult destinationLock, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out CirclingRefusal refusal,
+            LapsBesideOtherShips beside)
         {
             refusal = CirclingRefusal.UnusableInput;
             PhaseConstraint origin = default(PhaseConstraint), destination = default(PhaseConstraint);
@@ -47,6 +48,7 @@ namespace Parsek
                 Limits = OrbitLimitsOf(bodyInfo, body),
                 OriginPeriodSeconds = origin.PeriodSeconds,
                 SpanSeconds = spanEndUT - spanStartUT,
+                Beside = beside,
             }, out refusal);
         }
 
@@ -58,7 +60,8 @@ namespace Parsek
         internal static CirclingDeparture ReadCirclingBack(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, RecordingTree tree,
             in StationLockResult returnLock, in StationMeetingPoint destinationMeeting,
-            double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out CirclingRefusal refusal)
+            double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out CirclingRefusal refusal,
+            LapsBesideOtherShips beside = null)
         {
             refusal = CirclingRefusal.UnusableInput;
             string body = destinationMeeting.BodyName;
@@ -80,6 +83,7 @@ namespace Parsek
                 Limits = OrbitLimitsOf(bodyInfo, body),
                 OriginPeriodSeconds = RecordedLapSeconds(destinationMeeting, bodyInfo.GravParameter(body)),
                 SpanSeconds = spanEndUT - spanStartUT,
+                Beside = beside,
             }, out refusal);
         }
 

@@ -12,7 +12,8 @@ namespace Parsek.Tests
     /// (every field, constant, property, nested cache type and the constructor, plus the
     /// testing seams, styles, the reveal navigation, the tab draw, sorting and the column
     /// header) and the seven
-    /// <c>MissionsWindowUI.&lt;Area&gt;.cs</c> files that script writes. A source gate that read
+    /// <c>MissionsWindowUI.&lt;Area&gt;.cs</c> files that script writes, plus
+    /// <c>MissionsWindowUI.VisibleRows.cs</c>, written later. A source gate that read
     /// "MissionsWindowUI.cs" as a whole reads exactly that set as one text: the main file
     /// first, then the area files in ordinal file-name order, each file whole, so a member's
     /// body is never split across the join. A gate that reads ONE method reads it from that
@@ -29,10 +30,11 @@ namespace Parsek.Tests
         internal const string Periodicity = "MissionsWindowUI.Periodicity.cs";
         internal const string VesselRows = "MissionsWindowUI.VesselRows.cs";
         internal const string ViewData = "MissionsWindowUI.ViewData.cs";
+        internal const string VisibleRows = "MissionsWindowUI.VisibleRows.cs";
 
         internal static readonly string[] SplitFileNames =
         {
-            ForeignDocks, Interact, Loop, MissionRows, Periodicity, VesselRows, ViewData,
+            ForeignDocks, Interact, Loop, MissionRows, Periodicity, VesselRows, ViewData, VisibleRows,
         };
 
         /// <summary>

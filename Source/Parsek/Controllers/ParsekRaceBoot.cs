@@ -615,7 +615,7 @@ namespace Parsek
                 return;
             ParsekLog.Info(Tag, "Gate: transition "
                 + (transition == RaceGateTransition.Entered ? "entered"
-                    : transition == RaceGateTransition.Left ? "left" : "switched")
+                    : transition == RaceGateTransition.LeftRace ? "left" : "switched")
                 + " from=" + previous + " to=" + to);
         }
 

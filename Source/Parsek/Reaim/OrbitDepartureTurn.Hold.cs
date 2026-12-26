@@ -81,7 +81,7 @@ namespace Parsek.Reaim
             for (int s = 0; recorded != null && s < recorded.Count; s++)
                 if (recorded[s].startUT < exitUT)
                     legs.Add(recorded[s]);
-            legs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            legs.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             legs = TrajectoryMath.CoalesceSameOrbitFragments(legs);
             double start = double.NaN;
             for (int s = legs.Count - 1; s >= 0; s--)

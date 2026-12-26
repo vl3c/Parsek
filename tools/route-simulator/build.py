@@ -28,6 +28,7 @@ def build():
         text("model.js"),
         text("ground.js"),
         "const PAIRS = " + text("pairs.json").strip() + ";",
+        text("numbers.js"),
         text("stations-view.js"),
         # The two parts of the page name their own things alike, so the route part gets its own scope.
         "(() => {",
@@ -36,6 +37,11 @@ def build():
         text("today.js"),
         text("methods.js"),
         text("examples.js"),
+        "const PLAYED = " + text("game.json").strip() + ";",
+        text("game.js"),
+        "const TRIPS = " + text("trips.json").strip() + ";",
+        text("trips-view.js"),
+        text("pace.js"),
         text("routes-view.js"),
         "})();",
     ])

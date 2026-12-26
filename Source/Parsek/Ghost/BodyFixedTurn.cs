@@ -12,16 +12,16 @@ namespace Parsek
     /// </summary>
     internal readonly struct BodyFixedTurn : IEquatable<BodyFixedTurn>
     {
-        private readonly LaunchSideTurn tilt;
+        private readonly ITiltedTurn tilt;
         private readonly double tiltUT;
         private readonly string bodyName;
 
         /// <summary>The longitude shift, made after the tilt.</summary>
         internal double Seconds { get; }
 
-        /// <param name="tilt">A turn that <see cref="LaunchSideTurn.Tilts"/>, else null.</param>
+        /// <param name="tilt">A turn that <see cref="ITiltedTurn.Tilts"/>, else null.</param>
         /// <param name="tiltUT">The recorded instant the body's ground stands at where the sample is read.</param>
-        internal BodyFixedTurn(double seconds, LaunchSideTurn tilt = null, double tiltUT = 0.0, string bodyName = null)
+        internal BodyFixedTurn(double seconds, ITiltedTurn tilt = null, double tiltUT = 0.0, string bodyName = null)
         {
             Seconds = seconds;
             this.tilt = tilt != null && tilt.Tilts ? tilt : null;
@@ -61,6 +61,14 @@ namespace Parsek
         {
             TiltPlace(ref latDeg, ref lonDeg);
             lonDeg = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, Seconds, body);
+        }
+
+        /// <summary>The recorded place that <see cref="TurnPlace"/> draws at this one. Pure.</summary>
+        internal void TurnPlaceBack(ref double latDeg, ref double lonDeg, CelestialBody body)
+        {
+            lonDeg = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(lonDeg, -Seconds, body);
+            if (TryGetTilt(out TrajectoryMath.AxisTurn turn))
+                turn.Inverse().TurnPlace(ref latDeg, ref lonDeg);
         }
 
         /// <summary>The world place of a recorded one, turned.</summary>

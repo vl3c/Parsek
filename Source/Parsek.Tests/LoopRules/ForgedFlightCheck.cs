@@ -121,6 +121,14 @@ namespace Parsek.Tests.LoopRules
                     foreach (TrajectoryPoint p in s.bodyFixedFrames ?? s.frames)
                         At("sample", p.ut, p.bodyName, world.SurfaceOffset(p.bodyName, p.latitude, p.longitude, p.altitude, p.ut), own);
                     if (s.referenceFrame != ReferenceFrame.Relative) continue;
+                    // A probe it has just let go is still where the ship is.
+                    if (f.Committed.Exists(x => x.RecordingId == s.anchorRecordingId && x.VesselPersistentId == ForgeWriter.ProbePid))
+                    {
+                        foreach (TrajectoryPoint p in s.frames)
+                            At("beside the probe", p.ut, s.bodyFixedFrames[0].bodyName,
+                                Seen(f.TruePlace(p.ut, out _) + new Vector3d(p.latitude, p.altitude, p.longitude)));
+                        continue;
+                    }
                     ForgedStation by = f.Stations.OrderBy(x => (Beside(x, s.startUT) - Seen(f.TruePlace(s.startUT, out _))).magnitude)
                         .First(x => x.Body == s.bodyFixedFrames[0].bodyName);
                     foreach (TrajectoryPoint p in s.frames)

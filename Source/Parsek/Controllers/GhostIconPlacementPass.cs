@@ -591,7 +591,14 @@ namespace Parsek
             }
 
             bool conicShown = d.Icons != OrbitRendererBase.DrawIcons.NONE;
-            GhostStockLineRule lineRule = ResolveLineRule(renderer, pid, d.LineActive, frame, ut);
+            GhostStockLineRule stockRule = ResolveLineRule(renderer, pid, d.LineActive, frame, ut);
+            GhostStockLineRule lineRule = HoldShortPiece(stockRule,
+                conicShown && d.HasBounds, d.EndUT, hadPrevious, previous, frame, ut);
+            // Parsek's line takes the arc only where the forward pass queued it (a stay orbit counts
+            // the stock line as drawn and queues none): anywhere else the stock line is the only one.
+            if (lineRule == GhostStockLineRule.HeldShortPiece
+                && !Parsek.Display.GhostTrajectoryPolylineRenderer.IsCurrentArcQueuedOnFrame(pid, frame))
+                lineRule = stockRule;
             bool conicBranch = GhostIconPlacement.IsConicAfterLineRule(d.LineActive, lineRule);
             PoseResolution pose = default(PoseResolution);
             if (GhostIconPlacement.NeedsPose(conicBranch, conicShown, d.Terminal))
@@ -641,7 +648,27 @@ namespace Parsek
                 && GhostOrbitArcPatch.PredictClipThisFrame(pid, orbit, ut, frame, DrawModeAtStock(renderer, pid),
                     sampleBufferLength: renderer.OrbitPoints?.Length ?? 0);
             return GhostIconPlacement.ResolveLineRule(true, above, clip, carrierOrbit: false,
-                lineFadedOut: clip && StockLineOpacity.TryRead(renderer, out float opacity) && opacity <= 0f);
+                lineFadedOut: clip && StockLineOpacity.TryPredictAtDraw(renderer, orbit, out float opacity) && opacity <= 0f);
+        }
+
+        /// <summary>
+        /// PURE: the stock line rule once a short piece is held
+        /// (<see cref="GhostIconPlacement.IsConicTooShortToLight"/>). Only a line that would show,
+        /// with its icon on the conic and known bounds, is held; every other answer stands.
+        /// </summary>
+        internal static GhostStockLineRule HoldShortPiece(
+            GhostStockLineRule rule, bool boundedConicWithIcon, double conicEndUT,
+            bool hadPrevious, GhostIconPlacement previous, int frame, double ut)
+        {
+            if (!hadPrevious || !boundedConicWithIcon
+                || (rule != GhostStockLineRule.AboveSurface && rule != GhostStockLineRule.Clipped))
+                return rule;
+            return GhostIconPlacement.IsConicTooShortToLight(
+                    GhostIconPlacement.IsStockLineShownByPlacement(true, previous.Mode, previous.LineRule),
+                    previous.LineRule == GhostStockLineRule.HeldShortPiece,
+                    previous.Frame, previous.UT, frame, ut, conicEndUT)
+                ? GhostStockLineRule.HeldShortPiece
+                : rule;
         }
 
         // The draw mode stock will read on a Conic frame: the renderer's own, or, when a frame off
@@ -798,7 +825,7 @@ namespace Parsek
                 idx, ut, sampleUT, loopUnits, loopTurnBackCache);
             if (!cachedIndices.TryGetValue(idx, out int cachedIndex))
                 cachedIndex = -1;
-            pose = ResolveRecordedPose(resolver, rec, idx, sampleUT, shift, ref cachedIndex, turnBack,
+            pose = ResolveRecordedPose(resolver, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, ut, headUT: sampleUT), idx, sampleUT, shift, ref cachedIndex, turnBack,
                 GhostMapPresence.AimedOrbitAt(idx, rec, sampleUT, ut, loopUnits));
             cachedIndices[idx] = cachedIndex;
             if (pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)

@@ -63,9 +63,13 @@ namespace Parsek.Tests.SaveRoundTrip
         // ------------------------------------------------------------------ builders
 
         internal static FieldSpec OrbitSegmentSpec() => new FieldSpec(typeof(OrbitSegment))
-            .Derived("set only on the arcs a launch of a loop aims; those are never saved", "aimedClockSeconds");
+            .Derived("set only on the arcs a launch of a loop aims; those are never saved", "aimedClockSeconds", "isAimedCoast");
 
-        private static FieldRoundTrip NewFiller(int seed) => new FieldRoundTrip(new[] { OrbitSegmentSpec() }, seed);
+        private static FieldSpec TrackSectionSpec() => new FieldSpec(typeof(TrackSection))
+            .Derived("set only on the copy that a launch of a loop flies; that copy is never saved", "recordedCheckpoints");
+
+        private static FieldRoundTrip NewFiller(int seed)
+            => new FieldRoundTrip(new[] { OrbitSegmentSpec(), TrackSectionSpec() }, seed);
 
         private static TrajectoryPoint Point(FieldRoundTrip rt, double ut)
         {

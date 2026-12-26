@@ -117,6 +117,9 @@ namespace Parsek.Tests.SaveRoundTrip
                             "DockedStayCuts", "DockedStayLeadCuts")
                         .NotPersisted("marks a route-owned Mission, which is never stored",
                             "IsRouteOwned")
+                        .NotPersisted("the launches of all ships of a tour, set only on the copy one ship's loop unit is built from",
+                            "FurtherShipOf")
+                        .Fill("FurtherShipOf", () => ((Parsek.Reaim.TourLaunches)null, 1))
                         .NotPersisted("cache of the docked time a looped mission leaves out, planned again by the next loop-unit build",
                             "StayCutPlan")
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",
@@ -124,6 +127,10 @@ namespace Parsek.Tests.SaveRoundTrip
                         .NotPersisted("supply route station ladder base, copied from the route by BuildMission on a route-owned Mission that is never stored",
                             "RouteCarriesLaunchChain", "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")
+                        .NotPersisted("supply route whose ship did not leave, set anew on every selection of the drawn missions",
+                            "WaitsForLaunch", "HeldLaunchUTs", "HeldFromUT")
+                        .NotPersisted("when a supply route's further ships leave, copied from the route by BuildMission on a route-owned Mission that is never stored",
+                            "RouteShipsFromUT")
                         .NotPersisted("supply route launched from the ground, set by BuildMission on a route-owned Mission that is never stored",
                             "RouteLaunchesFromGround")
                         .NotPersisted("clock the route's cursors count, copied from the route by BuildMission on a route-owned Mission that is never stored",

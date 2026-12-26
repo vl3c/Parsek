@@ -32,7 +32,7 @@ namespace Parsek
             if (lane.loggedRecordedRelativeStart.Add(relKey))
             {
                 string sectionUt = sectionIdx >= 0
-                    ? $"[{traj.TrackSections[sectionIdx].startUT:F1},{traj.TrackSections[sectionIdx].endUT:F1}]"
+                    ? $"[{section.startUT:F1},{section.endUT:F1}]"
                     : "[fallback]";
                 ParsekLog.Info("Playback",
                     $"RELATIVE playback started: recording #{index} \"{traj.VesselName}\" " +
@@ -185,7 +185,7 @@ namespace Parsek
             if (frames == null || frames.Count == 0)
             {
                 interpResult = InterpolationResult.Zero;
-                ghost.SetActive(false);
+                HideGhost(ghost);
                 return;
             }
 
@@ -316,7 +316,7 @@ namespace Parsek
             Quaternion interpolatedRot = Quaternion.Slerp(before.rotation, after.rotation, t);
             interpolatedRot = TrajectoryMath.SanitizeQuaternion(interpolatedRot);
 
-            if (allowActivation && !ghost.activeSelf) ghost.SetActive(true);
+            if (allowActivation) ShowGhost(ghost);
 
             if (!TryResolveRecordedRelativeAnchorPose(
                     target,
@@ -361,11 +361,10 @@ namespace Parsek
                 ghostPos = anchorPose.worldPos;
             }
 
-            ghost.transform.position = ghostPos;
-            NoteGhostPositioned(ghost);
-            ghost.transform.rotation = TrajectoryMath.ResolveRelativePlaybackRotation(
+            PlaceGhost(ghost, ghostPos);
+            WriteGhostRotation(ghost, TrajectoryMath.ResolveRelativePlaybackRotation(
                 anchorPose.worldRotation,
-                interpolatedRot);
+                interpolatedRot));
             GhostRenderTrace.EmitRelativeResolver(
                 target.RecordingId,
                 recordingIndex,
@@ -398,7 +397,7 @@ namespace Parsek
                     + " localOffset=" + GhostRenderTrace.FormatVector3d(new Vector3d(dx, dy, dz))
                     + " anchorPos=" + GhostRenderTrace.FormatVector3d(anchorPose.worldPos)
                     + " final=" + GhostRenderTrace.FormatVector3d(ghostPos)
-                    + " rot=" + GhostRenderTrace.FormatQuaternion(ghost.transform.rotation));
+                    + " rot=" + GhostRenderTrace.FormatQuaternion(ReadGhostRotation(ghost)));
             }
 
             ParsekLog.VerboseRateLimited("Flight", "recorded-relative-offset-applied",
@@ -717,7 +716,8 @@ namespace Parsek
         /// first): the neighbouring section's own list when that covers the UT, drawn as the
         /// neighbour draws it (<paramref name="drawnIndex"/>, its coast arc) so nothing steps at the
         /// boundary, else the two samples around a short gap on a straight line. The draw and the
-        /// position query both ask here. A parent-anchored recording keeps its own coverage contract.
+        /// position query both ask here. A parent-anchored recording is drawn by the sections recorded
+        /// (<see cref="GhostPlaybackEngine.DrawnSectionIndex"/>), never across a station leave.
         /// </summary>
         private static bool TryGetRelativeEdgeSeamSurface(
             IPlaybackTrajectory trajectory,
@@ -731,9 +731,18 @@ namespace Parsek
             samples = null;
             drawnIndex = sectionIndex;
             seamScope = default(CoastArcScope);
-            if (trajectory == null
-                || trajectory.ParentAnchorRecordingId != null
-                || !DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+            if (trajectory == null)
+                return false;
+            if (trajectory.ParentAnchorRecordingId == null && StationLeaveBlend.TryGetSamplesAcross(
+                    trajectory.TrackSections, sectionIndex, targetUT, out TrajectoryPoint from, out TrajectoryPoint to))
+            {
+                pair.Clear();
+                pair.Add(from);
+                pair.Add(to);
+                samples = pair;
+                return true;
+            }
+            if (!DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
                     trajectory.TrackSections, sectionIndex, targetUT,
                     out int neighbourIndex, out bool neighbourCovers,
                     out TrajectoryPoint before, out TrajectoryPoint after))

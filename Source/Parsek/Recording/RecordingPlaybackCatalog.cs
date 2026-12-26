@@ -195,7 +195,7 @@ namespace Parsek
         private static bool TryFindInCommittedList(string recordingId, out Recording recording)
         {
             recording = null;
-            IReadOnlyList<Recording> committedRecordings = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committedRecordings = PlaybackRows.All;
             if (committedRecordings == null)
                 return false;
             for (int i = 0; i < committedRecordings.Count; i++)
@@ -238,7 +238,7 @@ namespace Parsek
                 return true;
             }
 
-            IReadOnlyList<Recording> committedRecordings = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committedRecordings = PlaybackRows.All;
             if (committedRecordings != null)
             {
                 for (int i = 0; i < committedRecordings.Count; i++)

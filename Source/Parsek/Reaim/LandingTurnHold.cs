@@ -26,6 +26,9 @@ namespace Parsek.Reaim
             /// <summary><see cref="TargetDaySeconds"/> is a moon's way round the target, for a flight that ends
             /// at that moon: it comes round in a few days at most, and the ship meets it by arriving then.</summary>
             public bool IsMoonOrbit;
+            /// <summary>The clock waits in an orbit round the target, for the moon the flight goes on to: at the
+            /// edge nothing waits and nothing has to be in place.</summary>
+            public bool WaitsInOrbit;
 
             /// <summary>How much later than the even step window N arrives (a flight that starts at a moon,
             /// <see cref="MoonLaunchTiming.DepartureOffsetSeconds"/>); null on a unit of even steps.</summary>
@@ -37,6 +40,10 @@ namespace Parsek.Reaim
             /// (<see cref="ArrivalShiftSeconds"/>, the first argument).</summary>
             public Func<double, double, double> ClockDegreesOf;
             public Func<double, double> PathDegreesOf;
+
+            /// <summary>On a flight to several moons (<c>MoonsArrivalAim</c>): the wait of a window whose way in is
+            /// turned so far, which no one day gives (the same arguments). Null on any other.</summary>
+            public Func<double, double, double> WaitSecondsOf;
 
             /// <summary>How much later than recorded the first window reaches the target's edge.</summary>
             public double FirstArrivalShiftSeconds;
@@ -81,13 +88,15 @@ namespace Parsek.Reaim
 
             /// <summary>The wait of an arrival turned by <paramref name="psiDeg"/>.</summary>
             internal double HoldSeconds(long window, double psiDeg)
-                => TurnedHoldSeconds(
-                    HoldSeconds(window), ClockDegrees(window, psiDeg), TargetDaySeconds);
+                => WaitSecondsOf != null ? WaitSecondsOf(ArrivalShiftSeconds(window), psiDeg)
+                    : TurnedHoldSeconds(HoldSeconds(window), ClockDegrees(window, psiDeg), TargetDaySeconds);
 
             /// <summary>How far the clock's day goes on in window <paramref name="window"/> for a turn of its way
-            /// in.</summary>
+            /// in: as far as makes it wait <see cref="HoldSeconds(long, double)"/>.</summary>
             internal double ClockDegrees(long window, double psiDeg)
-                => ClockDegreesOf == null ? psiDeg : ClockDegreesOf(ArrivalShiftSeconds(window), psiDeg);
+                => WaitSecondsOf != null
+                    ? 360.0 * (WaitSecondsOf(ArrivalShiftSeconds(window), psiDeg) - HoldSeconds(window)) / TargetDaySeconds
+                    : ClockDegreesOf == null ? psiDeg : ClockDegreesOf(ArrivalShiftSeconds(window), psiDeg);
         }
 
         /// <summary>The clock's hold of window <paramref name="window"/> without a turn
