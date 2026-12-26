@@ -1209,6 +1209,12 @@ namespace Parsek
             leftoverSeconds = double.NaN;
             if (!TryGetLadderLaunch(cycleIndex, out LadderLaunch l))
                 return false;
+            if (laterDock > 1 && l.Meeting != null && ladder.FurtherLegs.Length == 0)
+            {
+                double late = l.Meeting.LeftoverAtLaterDock(laterDock);
+                leftoverSeconds = Math.Abs(late) <= ladder.Strict[0].ToleranceSeconds + LaterDockMetSlackSeconds ? late : double.NaN;
+                return !double.IsNaN(leftoverSeconds);
+            }
             if (laterDock > 1)
                 return laterDock - 2 < ladder.FurtherLegs.Length
                     && LadderMeetsFurtherDock(l, laterDock - 2, out leftoverSeconds);

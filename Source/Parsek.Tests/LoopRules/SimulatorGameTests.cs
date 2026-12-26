@@ -80,7 +80,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-duna-station", true, 24754430.56, 44398555.26, 49984866.33)] // FFL-34
         [InlineData("mun-station-minmus-station", true, 478028.92, 803963.63, 994617.64)] // FFL-57
         [InlineData("mun-two-stations-tug", true, 182041.54)] // FFL-61
-        [InlineData("kerbin-station-mun-station", true, 133698.46, 160396.8, 164799.3, 191866.7)] // FFL-63
+        [InlineData("kerbin-station-mun-station", true, 131306.1, 157249.8, 164799.3, 191866.7)] // FFL-63, its first launch since 2026-12-26
         [InlineData("mun-station-kerbin-station", true, 241003.90, 274874.6, 379471.5, 413632.3)] // FFL-64
         [InlineData("kerbin-ground-station-mun-station", true, 141055.02, 182110.0, 221091.2)] // FFL-65
         [InlineData("kerbin-ground-minmus-station-base", false, 1162340.24, 2241798.14)] // FFL-67

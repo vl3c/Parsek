@@ -397,6 +397,21 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a path that jumps by a whole turn from one launch to the next where the station is half a lap off its recorded place.
+        [Theory]
+        [InlineData(0.5)]
+        [InlineData(-0.5)]
+        [InlineData(1.5)]
+        public void AStationHalfALapAhead_TurnsThePathWithoutAJump(double lapsAhead)
+        {
+            StationLiveOrbit o = Orbit(150e3, 0.0, 0.02);
+            double lap = Turn(o).PeriodSeconds;
+            StationTurn t = StationTurn.TryBuild(o, lapsAhead * lap, 5000.0, out string reason);
+            Assert.True(t != null, reason);
+            for (int k = 0; k < 400; k++)
+                Assert.InRange(t.Radians((k + 1) * 0.01 * lap) - t.Radians(k * 0.01 * lap), 0.0, 0.03 * Tau);
+        }
+
         // catches: a ship that leaves a tilted or stretched station from where the station is not.
         [Theory]
         [InlineData(10.0, 0.0)]
