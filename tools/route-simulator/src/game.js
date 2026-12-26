@@ -11,46 +11,44 @@ const FAULTS = [
     "The Kerbin station lies level here. In the game one tilted by more than about 2 degrees gets fewer launches.",
   ],
   [["KSC, Minmus station, Minmus base"], "", "The station lies level here. In the game a tilted one gets fewer launches: tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days."],
-  [["KSC straight down to Moho base"], "", "At 2 of the first 12 launches no path within the fuel limit comes in on the side the ship came down on in your flight. There it jumps and turns sharply at the edge of Moho's space."],
 ];
-// What is wrong with the way of a trip in the game, worked out from the launches: [[what, how much], ...], what as in the test that has a list
-// of all of them (SimulatorTripFaultsTests, Faults), how much the worst of all launches. to: the body it goes to.
-function wrongs(g, to) {
-  const goal = [to],
-    most = {},
-    add = (k, v) => (most[k] = Math.max(most[k] || 0, v));
-  while (O[goal[goal.length - 1]].par) goal.push(O[goal[goal.length - 1]].par);
-  for (const [, , , miss] of g.launches)
-    for (const [kind, b, , size, jump] of miss) {
-      const into = goal.includes(b);
-      if (kind != "edge") size > 2500 && add(`${kind} ${b}`, size);
-      else {
-        if (jump > 0.05 && !(into && size > 90 && jump <= 2)) add(`${into ? "into" : "out of"} ${b}`, jump);
-        if (!into && size > 90) add(`turns ${b}`, size);
-      }
-    }
-  return Object.entries(most);
+// What is wrong with the ways of a trip in the game, worked out from the launches: [[what, how much, the launches that have it], ...], what
+// as in the test that has a list of all of them (SimulatorTripFaultsTests, Faults), how much the worst of all launches.
+function wrongs(g) {
+  const all = {},
+    add = (k, v, i) => {
+      const w = (all[k] = all[k] || [k, 0, []]);
+      w[1] = Math.max(w[1], v);
+      if (!w[2].includes(i)) w[2].push(i);
+    };
+  g.launches.forEach(([, , , miss], i) => {
+    const gone = {}; // out of sight in two parts of the flight, one after the other
+    for (const [kind, b, , size, jump] of miss)
+      if (kind == "into" || kind == "out") {
+        if (jump > 0.05) add(`${kind} ${b}`, jump, i + 1);
+        if (kind == "out" && size > 90) add(`turns ${b}`, size, i + 1);
+      } else if (kind == "hidden") gone[b] = (gone[b] || 0) + size;
+      else if (kind != "flash" && size > 2500) add(`${kind} ${b}`, size, i + 1);
+    for (const b in gone) if (gone[b] >= 60) add(`hidden ${b}`, gone[b], i + 1);
+  });
+  return Object.values(all);
 }
-// The same in words, with the cause where it is known. from: the place it starts at
-function wrongSay(list, from) {
-  if (!list.length) return "";
-  const got = (k) => list.filter(([w]) => w.startsWith(k)).map(([w, v]) => [w.slice(k.length + 1), v]),
-    spaces = (k) => got(k).map(([b]) => b + "'s"),
-    turn = got("turns"),
-    off = [...got("dock"), ...got("undock")],
-    jumps = [["leaves", spaces("out of")], ["comes into", spaces("into")]].filter((x) => x[1].length),
+// The same in words, with the cause where it is known. from: the place it starts at, n: how many launches there are
+function wrongSay(list, from, n) {
+  const got = (k) => list.filter(([w]) => w.startsWith(k + " ")).map(([w, v, on]) => ({ b: w.slice(k.length + 1), v, on })),
+    space = (b) => the(b) + "'s space",
+    on = (L) => (L.length == n ? "On every launch shown" : `On launch${L.length > 1 ? "es" : ""} ${list2(L.map(String))} of the first ${n}`),
+    far = (x) => km(Number((x.v * O[x.b].soi / 1e3).toPrecision(2))),
     say = [
-      jumps.length && `it jumps when it ${jumps.map(([how, b]) => `${how} ${list2(b)} space`).join(" and when it ")}`,
-      turn.length && `it leaves ${turn[0][0]} with a corner of up to ${nf(turn[0][1], 0)} degrees`,
-      off.length && `it stops up to ${km(Math.max(...off.map((x) => x[1])) / 1e3)} from the station`,
-    ].filter(Boolean),
-    why = !from.g || !got("out of").length
-      ? ""
-      : got("out of").some(([b]) => b == from.b) && ["Gilly", "Minmus"].includes(from.b)
-        ? ` The game cannot time a start from the ground of ${from.b} when the ship circled there for less than one lap, as this test flight did.`
-        : " The game does not turn the way out of a ship that starts docked at a base.";
-  return `Known fault of the game, on some launches or all: ${list2(say)}.${why}`;
+      ...got("into").map((x) => `${on(x.on)} the ship jumps when it comes into ${space(x.b)}, by up to ${far(x)}${got("hidden").some((y) => y.b == x.b) ? "." : ": the way in that fits would turn too sharply there."}`),
+      ...got("out").map((x) => `Known fault of the game: ${lower(on(x.on))} the ship jumps when it leaves ${space(x.b)}.${from && from.g && from.b == x.b ? " A start from this ground is not turned the right way." : ""}`),
+      ...got("turns").map((x) => `Known fault of the game: ${lower(on(x.on))} it leaves ${space(x.b)} with a corner of up to ${nf(x.v, 0)} degrees.`),
+      ...[...got("dock"), ...got("undock")].map((x) => `Known fault of the game: ${lower(on(x.on))} it stops up to ${km(Math.round(x.v / 1e3))} from the station.`),
+      ...got("hidden").map((x) => `Known fault of the game: ${lower(on(x.on))} the ship is not drawn for ${dur(x.v)} at ${the(x.b)}.`),
+    ];
+  return say.join(" ");
 }
+const lower = (t) => t[0].toLowerCase() + t.slice(1);
 const list2 = (l) => l.slice(0, -1).join(", ") + (l.length > 1 ? " and " : "") + l[l.length - 1];
 const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
 // The true place of a body, seen from the one it goes round and from the north: here nothing is made round or level.
@@ -95,6 +93,7 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
     flown: g.flown[g.flown.length - 1],
     home: replay == "route" && fliesHome(g),
     note: [
+      wrongSay(wrongs(g), stops[0], g.launches.length),
       (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2],
       away && "The way home of this test flight does not come down at the Space Center, so its depot stands elsewhere on Kerbin.",
     ]
@@ -165,7 +164,9 @@ function flight(g, stops, flown, L, takes, parts, miss, way) {
   const o = [{ x: 0, l: { X: { ...stops[0].at, o: stops[0] }, Y: {} } }];
   for (const [what, b, t, size, spheres] of miss) {
     const p = ph.find((p) => Math.abs(p.b - L - t) < 2) || ph.find((p) => L + t < p.b) || ph[ph.length - 1];
-    if (what == "edge") p.game.corner = [b, size, spheres];
+    if (what == "into" || what == "out") p.game.corner = [b, size, spheres];
+    else if (what == "flash") p.game.flash = [b, size];
+    else if (what == "hidden") (ph.find((q) => q.a - L - 1 <= t && t < q.b - L) || p).game.hidden = size;
     else {
       const to = p.game.to || (p.game.after && p.game.after.game.at) || p.game.next || p.game.at;
       p.game.miss = [to, size];
@@ -182,12 +183,29 @@ function flight(g, stops, flown, L, takes, parts, miss, way) {
   });
   return { L, got: L + takes, end: Math.max(L + takes, ph.length ? ph[ph.length - 1].b : 0), ph, o, drawn: !!way };
 }
+// The curves of a way: a height of -1 ends one, and the ship is not drawn from there to the next point.
+function curves(z) {
+  if (z.curves) return z.curves;
+  const all = (z.curves = []);
+  let c = [];
+  for (let i = 0; i < (z.way || []).length; i += 3) {
+    const at = z.way.slice(i, i + 3);
+    if (at[1] >= 0) c.push(...at);
+    if (at[1] < 0 || i + 3 >= z.way.length) {
+      if (c.length) all.push({ w: c, from: all.length ? c[0] : 0, to: at[1] < 0 ? at[0] : 1000 });
+      c = [];
+    }
+  }
+  return all;
+}
 // The place of the ship seen from the body of its part: smooth through the points of the way, null where there is none.
 function onGame(p, u) {
-  const w = p.game.way;
-  if (!w || !w.length) return null;
-  const n = w.length / 3,
-    x = Math.min(1000, Math.max(0, (1000 * (u - p.a)) / Math.max(1e-6, p.b - p.a)));
+  const at = Math.min(1000, Math.max(0, (1000 * (u - p.a)) / Math.max(1e-6, p.b - p.a))),
+    c = curves(p.game).find((c) => at >= c.from && at <= c.to);
+  if (!c) return null;
+  const w = c.w,
+    n = w.length / 3,
+    x = Math.min(w[3 * n - 3], Math.max(w[0], at));
   let i = 0;
   while (i < n - 2 && w[3 * i + 3] < x) i++;
   if (n < 2) return pol(w[1] * 1e3, w[2] / 1e3);
@@ -207,9 +225,12 @@ function onGame(p, u) {
 }
 // the way up to a moment, one lap of it at most, with points close enough to draw it
 function wayOf(p, to) {
-  const w = p.game.way || [],
-    end = Math.min(to, p.game.lap ? p.a + p.game.lap : p.b),
-    s = [];
+  const end = Math.min(to, p.game.lap ? p.a + p.game.lap : p.b),
+    s = curves(p.game).flatMap((c) => curveOf(p, c.w, end));
+  return s.length && end > p.a ? [...s, onGame(p, end)].filter(Boolean) : s;
+}
+function curveOf(p, w, end) {
+  const s = [];
   for (let i = 0; i + 3 < w.length; i += 3) {
     const [a, b] = [w[i], w[i + 3]].map((x) => p.a + (x / 1000) * (p.b - p.a)),
       n = Math.max(8, Math.ceil(Math.abs(w[i + 5] - w[i + 2]) / 70));
@@ -218,7 +239,7 @@ function wayOf(p, to) {
       if (u <= end) s.push(onGame(p, u));
     }
   }
-  return w.length && end > p.a ? [...s, onGame(p, end)] : s;
+  return s.filter(Boolean);
 }
 const farOut = (p) => {
   if (!p.game.top) {
@@ -279,9 +300,14 @@ function whyGame(p) {
   if (z.kind != "c" && z.burn >= 20) say.push(`begins with a burn, ${ms(z.burn)} in your flight`);
   if (z.jump) say.push(`the ship jumps ${km(Math.round(z.jump / 1e3))} before it`);
   if (z.corner) {
-    const [b, deg, off] = z.corner;
-    say.push(`${off > 0.05 ? "the ship jumps" : `its path has a corner of ${some(Math.round(deg), "degree")}`} at the edge of ${the(b)}'s space`);
+    const [b, deg, off] = z.corner,
+      jump = (off * O[b].soi) / 1e3,
+      far = off > 0.05 || jump > 0.9 ? `the ship jumps ${km(Number(jump.toPrecision(2)))}` : "",
+      bend = deg > 5 && !(off > 0.05) ? `its path has a corner of ${some(Math.round(deg), "degree")}` : "";
+    if (far || bend) say.push(`${[far, bend].filter(Boolean).join(" and ")} at the edge of ${the(b)}'s space`);
   }
+  if (z.flash) say.push(`for about one frame at the edge of ${the(z.flash[0])}'s space the ship is drawn ${km(Math.round(z.flash[1] / 1e3))} away from its path`);
+  if (z.hidden) say.push(`the ship is not drawn for ${dur(z.hidden)}`);
   return say.join(", ");
 }
 const missGame = (p) => (p.game.miss ? `${cap(stopName(p.game.miss[0]))} is ${km(Math.round(p.game.miss[1] / 1e3))} away` : "");

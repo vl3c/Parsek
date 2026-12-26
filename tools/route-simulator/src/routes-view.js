@@ -476,7 +476,7 @@ function draw() {
         const u = even(z, j / N);
         if (u < f) d.push(ship(z, z.a + (z.b - z.a) * u));
       }
-      d.push(ship(z, T));
+      if (ship(z, T)) d.push(ship(z, T));
       s += `<path d="${D(d)}" class="cir" style="stroke-width:5"/>`;
     }
   }

@@ -352,6 +352,10 @@ change the position of the icon to the acceptable place at SOI entry instead of 
 position" (12-23 21:22). At Moho the jump is 13,600 to 19,300 km, the size of its space. It is not a wait, and it is
 only for a turned way in: a ship that leaves a planet still does not jump (12-22 18:03).
 
+The owner on the list of all such jumps of the simulator's trips (12-26 12:14): "jumps at SOI transitions for cases where
+we did not find a better solution are accepted". Of the first five launches of the 1,892 ways to fly them 140 jump, on 74
+ways, each when it comes into a planet's space: at Moho 114, Eve 18, Duna 6 and Kerbin 2. The page names those launches.
+
 **Today** (PR of 2026-12-24): built for landings on a planet, in loops and routes. The game also jumps where the path
 to the turned way in would leave the planets' plane steeply, now and then with a corner below 90 degrees. Since 2026-12-25
 a window takes a path from the side of the landing place where G7's time and price allow one: straight down to a Moho base

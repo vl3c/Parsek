@@ -725,6 +725,21 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
+## LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION: the first launch from Bop or Tylo to a station round Duna jumps and is not drawn at the dock [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, computed, not seen in the game]
+
+- What the simulator's replay shows, on `Bop base > Duna station`, `Bop station > Duna station` and `Tylo station > Duna station`: the first launch hangs at the edge of Duna's space for about 5 minutes, jumps by the size of that space (48,000 km), and is not drawn from 150 s before the dock on (in a loop also not for the 10 minutes it is docked). Launches 2 to 5 come in cleanly.
+- The jump is the kind the owner accepts where no better way in is found (2026-12-26); that the ship is not drawn is a fault.
+- The same is seen on every launch of the example `KSC to Tal station` of Outer Planets Mod: 150 s before the dock the ship is gone.
+
+## LOOP-ONE-FRAME-BESIDE-ITS-PATH: for one frame at the edge of a planet's or moon's space a ship is drawn where the recorded flight was [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, computed, not seen in the game]
+
+- For 0.02 s, one physics step, the replay places the ship on the recorded path and not on the turned one, from 5 km up to millions of km away. 361 of the 946 trips have it on some launch.
+- Closing the hole after the last coast to the moon is put in (`TrajectoryMath.CloseEdgeHoles` after `AimedAtItsMoon`) changes nothing.
+
+## LOOP-STEP-AT-JOOLS-EDGE: one launch steps by 63 km as it comes into Jool's space [FILED 2026-12-26 from the simulator's trips; mission loops, low, computed]
+
+- `Gilly station > Vall base`, the fifth launch. Every other step at an edge is below 58 km (a tilt of 0.025 degrees at Tylo) or one of the jumps the owner accepts.
+
 ## ~~LOOP-JUMPS-ON-ARRIVAL~~: some looped launches from a moon jumped as they entered the space of the planet they go to [FILED 2026-12-25 from the simulator's trips and a sweep of made-up flights, FIXED 2026-12-26 (1.0.6); loops and supply routes, high]
 
 - What the player saw: a ship flew cleanly out and round the Sun, and then jumped at the edge of the other planet's space: by 20 to 46 radii of that space on some windows to a base or station at Minmus or Gilly (Eeloo station to Minmus, Vall station to a Minmus base, Dres base to a Gilly base), and by one radius on every launch from Eeloo to a Gilly base.
@@ -732,7 +747,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - **Fix:** the window's own path is put back before the other way is looked for (`ReaimPlaybackResolver.BuildWindowSegments` and `BuildKeptLegWindow`).
 - Cause of Eeloo to Gilly: a launch every seventh window left no spare time to wait up to one lap of Gilly, and the room was only given up to the fourth window.
 - **Fix:** a flight that is longer than four windows by itself may take one window more (`ReaimWindowPlanner.ReserveLandingHoldRoom`). With several ships under way it is one ship more, not fewer launches.
-- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). The list of the simulator's trips shows the few whose corner reads just under 90. Moho is looked at with its landings.
+- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). Accepted by the owner on 2026-12-26 where no better way in was found. The simulator marks all of them since 2026-12-26: 140 of the first five launches, on 74 of 1,892 ways to fly its trips (before, it left out those whose corner is 90 degrees or more, and named 20 ways).
 - Tests: `LateArrivalTests` (every ship under way), `LandingCadenceReserveTests.Reserve_FlightLongerThanTheBound_TakesOneWindowMore`.
 
 ## ~~LOOP-ONE-LAUNCH-LEAVES-UNTURNED~~: on three trips from a moon to a station one launch of the first five left in the recorded direction [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium]

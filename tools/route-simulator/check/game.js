@@ -20,7 +20,6 @@ let n = 0;
 const say = ({ game: z }) => `${z.kind} ${z.b}`;
 // The launches and the ways of one setup, as a route and as a loop
 function all(n, P, played) {
-  const trip = typeof n == "string"; // jumps are told on the page, the game has them on too many trips to list
   for (const replay of ["route", "loop"]) {
     const G = played(replay);
     if (!G || G.no) continue;
@@ -29,24 +28,26 @@ function all(n, P, played) {
       if (!(r.L >= G.T0 - 1 && r.got > r.L && (!i || r.L > G.Q[i - 1].L))) err(n, replay, "launch", i + 1, "at a wrong time");
       if (!r.drawn) return;
       ways++;
-      let before = null;
+      let before = null,
+        gone = false;
       for (const p of r.ph) {
         const z = p.game,
           a = onGame(p, p.a),
           b = onGame(p, p.b);
-        if (!a && trip && z.kind == "l") before = null; // the game shows no ship at that dock, nor does the page
+        gone = gone || !!z.hidden;
+        if (!a && gone) before = null; // the page tells that the game shows no ship from here on
         else if (!a) err(n, replay, "launch", i + 1, "no way for a part:", say(p));
         else {
           // no ship goes round faster than on a circle at its lowest point
-          const low = Math.max(O[z.b].R, 1e3 * Math.min(...z.way.filter((_, j) => j % 3 == 1))),
-            turns = Math.abs(z.way[z.way.length - 1] - z.way[2]) / 1e3 / TAU;
+          const low = Math.max(O[z.b].R, 1e3 * Math.min(...z.way.filter((h, j) => j % 3 == 1 && h > 0))),
+            turns = Math.max(...curves(z).map((c) => Math.abs(c.w[c.w.length - 1] - c.w[2]))) / 1e3 / TAU;
           if (turns > 1.5 + (p.b - p.a) / (TAU * Math.sqrt(low ** 3 / O[z.b].mu))) err(n, replay, "launch", i + 1, "goes round", turns.toFixed(1), "times:", say(p));
           // the way holds four digits, seen from the Sun a part ends that far off
           const at = abs(z.b, a, p.a),
-            told = before && ((z.jump && (trip || JUMPS.includes(n))) || z.corner || before.z.corner || z.kind[0] == "w" || before.z.kind[0] == "w");
+            told = before && ((z.jump && JUMPS.includes(n)) || z.corner || before.z.corner || z.kind[0] == "w" || before.z.kind[0] == "w");
           if (before && !told && off(at, before.at) > 0.03 * Math.min(Math.hypot(...a), Math.hypot(...before.b)) + 1e-3 * Math.max(Math.hypot(...a), Math.hypot(...before.b)) + 2e4)
             err(n, replay, "launch", i + 1, "jumps", Math.round(off(at, before.at) / 1e3), "km to:", say(p));
-          before = { at: abs(z.b, b, p.b), b, z };
+          before = b && { at: abs(z.b, b, p.b), b, z };
         }
         if (z.kind == "l" && a) {
           const s = z.at,
