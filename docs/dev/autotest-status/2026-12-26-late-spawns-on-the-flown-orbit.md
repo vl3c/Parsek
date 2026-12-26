@@ -13,7 +13,8 @@ the recorded frames and fails beyond 500 m.
 LT-1's `SpawnTerminalOrbit` constituent has a fifth cell (a spawn 10 s, 10 min and 50 min after the last frame,
 against a stock orbit), so its pin is 5/5 and the aggregate 56/49/0/7. Its surface-relative cell expects another
 yaw since the fix. SPW-12 is live-proven (run 2026-12-26_1239, first flight, 113 s, 0.0 m off for each
-ship); the code before the fix has not flown it, so its red is only predicted. LT-1 owes a flight at its new pin.
+ship); the code before the fix has not flown it, so its red is only predicted. LT-1 passed at its
+new pin (run 2026-12-26_1504, one attempt, 296 s).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

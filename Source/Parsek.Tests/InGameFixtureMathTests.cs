@@ -308,8 +308,8 @@ namespace Parsek.Tests
         }
 
         // The joint wait the in-game cells check by their own arithmetic is the one the clock keeps, on a loop whose
-        // windows fly their own paths. A landing after a station whose orbit is tilted is the flight that keeps that
-        // wait: no turn of its way in suits the two (MissionLoopUnitBuilder.LeavesNoTurnToTheGround).
+        // windows fly their own paths. A landing before a dock with a tilted station is the flight that keeps that
+        // wait: no turn of its way in suits them, and it is down before it is docked.
         // catches: a shift worked out for the even step.
         [Fact]
         public void JointHoldSeconds_IsTheWaitTheClockKeeps_OnWindowsWithPathsOfTheirOwn()
@@ -323,7 +323,7 @@ namespace Parsek.Tests
                     double lap = world.Bodies.RotationPeriod("Duna") / 16.0 / (2.0 * System.Math.PI);
                     double altitude = System.Math.Pow(world.Bodies.GravParameter("Duna") * lap * lap, 1.0 / 3.0) - world.Bodies.Radius("Duna");
                     GhostPlaybackLogic.LoopUnit unit = ForgedFlights.Play(world, FlightForge.Forge(world, ForgedFlights.FromUT,
-                        Stop.Ground("Kerbin", 0.0, -74.6), Stop.Station("D", "Duna", altitude, 20.0), Stop.Ground("Duna", 0.0, 30.0)),
+                        Stop.Ground("Kerbin", 0.0, -74.6), Stop.Ground("Duna", 0.0, 30.0), Stop.Station("D", "Duna", altitude, 20.0)),
                         false).Unit;
                     Assert.True(unit.PathClock != null && unit.ArrivalJointSecondaryPeriodSeconds > 0.0);
                     double furthest = 0.0;

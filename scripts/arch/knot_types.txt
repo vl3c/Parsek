@@ -77,6 +77,7 @@ DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
 DockEventGraphCache                     core
+DockedStay                              core
 DrawnTail                               with DrawnTail
 Driver                                  core
 EarlierLoopRun                          cut 1
@@ -140,6 +141,7 @@ GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
 GroundVisit                             cut 1
 GroundVisitOrbits                       cut 1
+GroundWaitArrivalAim                    core
 GroundWaitLaunch                        cut 1
 GroupHierarchyStore                     core
 HeldLaunch                              core
