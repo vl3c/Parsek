@@ -64,12 +64,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~PROBE-FIRST-HALF-SECOND-MISSING~~: a probe that came off a fast ship appeared half a second late [FILED and FIXED 2026-12-26 (1.0.6), same search; recorder, medium; unit tests only]
+## ~~PROBE-FIRST-HALF-SECOND-MISSING~~: a probe that came off a fast ship appeared half a second late [FILED and FIXED 2026-12-26 (1.0.6), same search; recorder and playback, medium]
 
 - What the player saw: nothing where the probe should be for its first 0.50 to 0.56 s (24 recordings).
 - Cause: the recorder keeps the place of the new part from the moment of the split, and checked it half a second later against where the part is by then. It measured the plain distance, so at a few hundred metres a second every good place was thrown away for the later one.
 - **Fix:** the place is carried on at its own speed before it is compared, over the ground or in orbit, whichever fits better (`ParsekFlight.ComputeBodyFixedBreakupSeedResidualMeters`). Recordings made before keep their late start.
-- Tests: `BoosterStagingSplitTriggerTests`.
+- **Second half, same day (lanes GS-8 and GS-9 red, runs `2026-12-26_0455` and `_0505`: "Kerbal X Probe" `hidden:coverage-retired`):** the recording then started at the split, but the replay still hid the probe. A part out of the range recorded beside its ship by its first ordinary sample has a first section with the split's one sample, and the next sample comes 0.52 to 0.54 s later: one sample was never drawn from, and the gap is over the 0.5 s of a section seam. That one sample, at the recording's own start only, is now drawn towards the next section's first (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, at most 1 s, as far as the recorder carries a split's place). The general 0.5 s stays.
+- Also: a controlled part was held hidden for its first 0.08 s, as debris no longer is; it is drawn from its own samples at once (`GhostPlaybackEngine.StartsOnParentAnchoredBodyFixedSurface`), except when it loops beside a live vessel.
+- Tests: `BoosterStagingSplitTriggerTests`, `ParentAnchoredSectionSeamTests.LoneSample*`, `GhostPlaybackEngineTests.InitialActivationHide_ControlledChildOnItsOwnSamples`, in-game `SectionTailHole` (`SplitProbeGhost_IsDrawnFromItsFirstMoment`, lane SGH-3).
 
 ---
 

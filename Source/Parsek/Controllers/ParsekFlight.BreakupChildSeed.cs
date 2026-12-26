@@ -40,7 +40,7 @@ namespace Parsek
         // velocity says whether the seed belongs to this child. 50 m leaves room for thrust, air
         // and gravity over the window.
         internal const double ControlledChildLiveSeedResidualToleranceMeters = 50.0;
-        internal const double MaxBreakupSeedPropagationDeltaSeconds = 1.0;
+        internal const double MaxBreakupSeedPropagationDeltaSeconds = DebrisRelativePlaybackPolicy.SplitSampleMaxGapSeconds;
         // Production anchor lookup has a wider 1.0s search window, but authoring
         // child seed flags must stay at physics-clock equality so later coalescer
         // samples are not marked as structural-event snapshots.
