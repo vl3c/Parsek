@@ -5,7 +5,7 @@ id = "FFL-3-kerbin-duna-burn-round-the-sun"
 # AUTHORED 2026-12-24, LIVE-PROVEN
 # the same day: `2026-12-24_0747` PASS (main 2c8b7fb490).
 #
-# 2026-12-24 RE-TIMED, RE-FLIGHT OWED (docs/dev/route-and-loop-rules.md, "Where a wait goes"): a ship that starts on the
+# 2026-12-24 RE-TIMED, RE-FLOWN GREEN `2026-12-25_1641` (docs/dev/route-and-loop-rules.md, "Where a wait goes"): a ship that starts on the
 # ground no longer waits at Kerbin's edge, it leaves at the hour at which the ground has turned to point it the right way
 # (`Reaim/GroundLaunch.cs`). The stop 60 s before that edge stood at the end of the wait; the ship flies through both
 # stops now. The launches are
@@ -44,7 +44,7 @@ id = "FFL-3-kerbin-duna-burn-round-the-sun"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for no wait at the edge when leaving, RE-FLIGHT OWED (see the top of this file). A made-up flight (preset forged-kerbin-duna-burn-round-the-sun) from the pad to Duna with a second burn round the Sun, looped for three launches running: no step at the edge of Kerbin or at that of Duna. Of its 4.6 turns round the Sun four are left out, and nothing moves there."
+description = "RE-TIMED 2026-12-24 for no wait at the edge when leaving, RE-FLOWN GREEN `2026-12-25_1641` (see the top of this file). A made-up flight (preset forged-kerbin-duna-burn-round-the-sun) from the pad to Duna with a second burn round the Sun, looped for three launches running: no step at the edge of Kerbin or at that of Duna. Of its 4.6 turns round the Sun four are left out, and nothing moves there."
 instanceProfile = "stock-minimal"
 tags = ["FFL-3", "forged-flight", "player-loop", "loop-playback", "re-aim", "sun-burn", "seam-census", "kerbin", "duna", "map-render", "flown"]
 
