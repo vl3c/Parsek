@@ -1919,12 +1919,9 @@ namespace Parsek
                 return capturedPoint;
             }
 
-            bool directSeedMissesLiveRoot =
-                ParsekFlight.IsFinite(seedLiveRootDistance)
-                && seedLiveRootDistance > ParsekFlight.ControlledChildLiveSeedResidualToleranceMeters;
-            string replacementReason = directSeedMissesLiveRoot
-                ? "seed-misses-live-root"
-                : "propagated-seed-misses-live-root";
+            string replacementReason = ParsekFlight.IsFinite(propagatedSeedResidual)
+                ? "propagated-seed-misses-live-root"
+                : "seed-misses-live-root";
             ParsekLog.Info("Coalescer",
                 $"Controlled child initial seed replaced with live sample: pid={pid} " +
                 $"capturedUT={capturedPoint.Value.ut.ToString("F2", CultureInfo.InvariantCulture)} " +
@@ -1967,13 +1964,16 @@ namespace Parsek
                 seedPoint.altitude);
             Vector3d rootWorld = rootPart.transform.position;
             distanceMeters = (seedWorld - rootWorld).magnitude;
-            propagatedResidualMeters = ParsekFlight.ComputeBreakupSeedPropagatedResidualMeters(
+            propagatedResidualMeters = ParsekFlight.ComputeBodyFixedBreakupSeedResidualMeters(
                 seedWorld,
                 seedPoint.velocity,
+                body.getRFrmVel(seedWorld),
                 seedPoint.ut,
                 rootWorld,
                 liveUT);
-            return ParsekFlight.IsFinite(distanceMeters) && ParsekFlight.IsFinite(propagatedResidualMeters);
+            // The residual is NaN when the window ran longer than a velocity can be carried on:
+            // the distance alone then decides.
+            return ParsekFlight.IsFinite(distanceMeters);
         }
 
         /// <summary>

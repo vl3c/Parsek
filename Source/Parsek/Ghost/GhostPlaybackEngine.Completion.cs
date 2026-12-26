@@ -408,9 +408,11 @@ namespace Parsek
             // chain continuation has not yet activated. Collapses the
             // section-gap case onto a single visible ghost by keeping
             // the head alive briefly while the continuation spawns.
-            // Bounded by ChainHandoffLogic.DefaultBridgeMaxSeconds so
+            // Bounded by ChainHandoffLogic.DefaultBridgeMaxSeconds past
+            // the continuation's start (SeamCarry.StandingSeconds) so
             // a continuation that genuinely never activates still
             // tears down. ===
+            double bridgeMaxSeconds = SeamCarry.StandingSeconds(traj.EndUT, f.seamUntilUT);
             double bridgeOpenedUT;
             if (!chainBridgeOpenedUT.TryGetValue(i, out bridgeOpenedUT))
                 bridgeOpenedUT = double.NaN;
@@ -419,11 +421,14 @@ namespace Parsek
                 continuationIsDrawn,
                 currentUT,
                 bridgeOpenedUT,
-                ChainHandoffLogic.DefaultBridgeMaxSeconds);
+                bridgeMaxSeconds);
             if (bridge == ChainBridgeAction.Hold)
             {
                 if (double.IsNaN(bridgeOpenedUT))
                     chainBridgeOpenedUT[i] = currentUT;
+                // Placed again each frame: the world's origin moves with the player's ship.
+                if (ghostStates.TryGetValue(i, out GhostPlaybackState standing))
+                    PositionGhostAtRecordingEndpoint(i, traj, standing);
                 CountFrameSkip(GhostPlaybackSkipReason.ChainBridgeHeld);
                 double openedUTForLog = double.IsNaN(bridgeOpenedUT)
                     ? currentUT : bridgeOpenedUT;
@@ -439,7 +444,7 @@ namespace Parsek
                         + " openedUT="
                         + openedUTForLog.ToString("F2", CultureInfo.InvariantCulture)
                         + " maxSeconds="
-                        + ChainHandoffLogic.DefaultBridgeMaxSeconds.ToString(
+                        + bridgeMaxSeconds.ToString(
                             "F1", CultureInfo.InvariantCulture),
                     5.0);
                 // Mirror the shadow path's trace emit so a "why
@@ -460,7 +465,7 @@ namespace Parsek
                         + "\" chain-bridge-expired: continuation slot #"
                         + chainNextIndex.ToString(CultureInfo.InvariantCulture)
                         + " did not activate within "
-                        + ChainHandoffLogic.DefaultBridgeMaxSeconds.ToString(
+                        + bridgeMaxSeconds.ToString(
                             "F1", CultureInfo.InvariantCulture)
                         + "s; destroying head at UT="
                         + currentUT.ToString("F2", CultureInfo.InvariantCulture));

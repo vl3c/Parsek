@@ -22,6 +22,42 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SHIPS-BLINK-AT-DOCK-SEAM~~: no ship was drawn for a moment at a docking, an undocking, an EVA or a boarding [FILED 2026-12-26 by the owner's request to look for more faults like REWATCH-ENDS-IN-SECTION-TAIL-HOLE, FIXED 2026-12-26 (1.0.6); ghosts, medium; LIVE-PROVEN by SGH-3 `2026-12-26_0006`]
+
+- What the player saw: the ship gone for a few frames where its recording ends and the next ones begin. In a loop or a watch at every round.
+- Cause: a recording ends at its last physics tick before the split and the next ones start a tick or a few after it (up to 0.1 s at a dock, undock or EVA, 0.24 s at a boarding, over every such split of 591 recordings), and their ghosts then take some frames to build. The old ghost was taken away at its end.
+- **Fix:** the old ghost is drawn on, moving as it last moved, until the ghosts that take over are drawn, 0.5 s of game time past their start at most (`SeamCarry`, `GhostPlaybackEngine.SeamCarry.cs`). Its completion waits with it, so a watch goes over to a ghost that is there. The same for two pieces of one flight up to 0.5 s apart, and for the members of a mission loop. A ship that was destroyed is not carried on, and debris takes nothing over.
+- Left: a looped single recording that overlaps itself, the further ships of a loop with several under way, the Space Center scene and the map icons still show the short gap. Between two chain pieces a short pause apart the old ghost can step back to its last sample for a frame or two when the next ghost is not drawn at once. Low, no case seen.
+- Tests: `SeamCarryTests`, in-game `SectionTailHole` (`UndockingShip_StaysDrawnUntilTheNextTwoAre`, plain and looped; lane SGH-3).
+
+---
+
+## ~~SHIP-GONE-IN-A-CHAIN-PAUSE~~: a ship vanished between two pieces of its flight when nobody recorded the time between them [FILED and FIXED 2026-12-26 (1.0.6), same search; ghosts and watch, medium; unit tests only]
+
+- What the player saw: the ghost gone one second after the first piece ended, and a watch of it over after 30 s, although the next piece was still to come. The pauses found last from 1.2 s to 3 min 53 s.
+- **Fix:** the ghost coasts on its end orbit until the next piece starts, and hands a watch over there: the continuation coast that already did this between two flights of a ship (`ParsekPlaybackPolicy.TryStartChainPauseCoast`). A ship with no orbit that clears its body stands where it ended, for a pause up to 5 s (`SeamCarry.StandingSeconds`), and a watch waits for the start of the next piece, 45 s of real time at most.
+- Left: on the ground or in the air a pause over 5 s still hides an unwatched ship. A looped one is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+- Tests: `ChainPauseCoastTests`.
+
+---
+
+## ~~PROBE-FIRST-HALF-SECOND-MISSING~~: a probe that came off a fast ship appeared half a second late [FILED and FIXED 2026-12-26 (1.0.6), same search; recorder, medium; unit tests only]
+
+- What the player saw: nothing where the probe should be for its first 0.50 to 0.56 s (24 recordings).
+- Cause: the recorder keeps the place of the new part from the moment of the split, and checked it half a second later against where the part is by then. It measured the plain distance, so at a few hundred metres a second every good place was thrown away for the later one.
+- **Fix:** the place is carried on at its own speed before it is compared, over the ground or in orbit, whichever fits better (`ParsekFlight.ComputeBodyFixedBreakupSeedResidualMeters`). Recordings made before keep their late start.
+- Tests: `BoosterStagingSplitTriggerTests`.
+
+---
+
+## ~~WATCH-ENDS-ON-ONE-HIDDEN-FRAME~~: one frame without a drawable place ended a watch of a probe or stage [FILED and FIXED 2026-12-26 (1.0.6), same search; watch, low; a weak spot, no case found in a recording beyond the ones fixed above; unit tests only]
+
+- Cause: a part that came off a ship is hidden where its recording holds no place for it, and the engine ended the watch in that same frame.
+- **Fix:** the watch stays when the path goes on within 3 s of game time (`GhostPlaybackEngine.TryFindCoverageReturn`); a longer hole ends it as before.
+- Tests: `SeamCarryTests.HoleInAWatchedPath_*`, `CoverageReturn_*`.
+
+---
+
 ## LOOP-HOME-TO-A-DEPOT-NOT-AIMED: a loop that ends docked at a depot on the ground it started from is not aimed [FILED 2026-12-25; mission loops, medium; OPEN]
 
 - KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's, and it jumps 170 to 700 km when it starts down at home. As a supply route, and as a loop that only lands at home, it is clean.
@@ -895,6 +931,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - The same hole keeps the landing-side trigger off (`Reaim/DescentTrigger.cs`, contiguous=False), so this flight does not wait at Duna's edge as `duna-second-station` does.
 - To decide: draw the orbit it left on across the hole when both sides lie on one orbit, or leave it hidden. "Never leaves a part out" is about flown parts; this one was flown and not recorded.
 - Rows: `NobodyRecorded` in `SituationMatrixTests` (loop and route).
+- Since 2026-12-26 a plain replay does draw it: the ship coasts on its end orbit until the next recording starts (SHIP-GONE-IN-A-CHAIN-PAUSE). Loops and routes wait for the owner's answer.
 
 ---
 
