@@ -99,15 +99,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Not changed: the Recordings tab (Advanced) still draws every row of its open folders.
 - Owed: lane MWS-1-missions-window-scroll-steam-career, on the fix and on main, for the frame time before and after.
 
+## ~~STASH-BUTTON-BECOMES-FLY~~: the row of a ship that ended safely shows Fly instead of Stash [DECIDED by the owner and BUILT 2026-12-26 (1.0.6); Re-Fly buttons; lane RF-25]
+
+- The owner did not know what `Stash` was for. Its one use was flying a landed or orbiting ship again from its separation, in two presses. The owner chose `Fly` on the row at once; the chance can no longer be kept for later. Item 21 (S5-G4) of the 2026-12-23 design review.
+- `Fly` does not open the slot, so a Discard changes nothing and no supply route is held back. The Re-Fly dialog says first that a merge replaces the good ending, even with a crash. A launch cut in pieces shows the buttons on one row, as Unfinished Flights do.
+- The Rewind Point of a Re-Fly that is starting is kept through that load: with every slot closed the load's own sweep would have deleted it.
+- A crash merged over the good landing of a launch cut in pieces is listed as unfinished on the launch's first piece (`UnfinishedFlightClassifier.HoldsOpenReFlight`): that piece's own walk still read the replaced landing.
+- A Re-Fly merged before it recorded anything took `Fly` away for good, although it replaced nothing (found by RF-25; it came with SEAL-ON-A-LANDED-SHIP-DOES-NOTHING and was never released). It now seals nothing (`SupersedeCommitTests.ReFlyMerge_OfAnAttemptThatRecordedNothing_KeepsFlyOnTheSafeShip`). Left as is: the merge button of such an attempt still says `Merge & Seal`.
+- `Stash` lives on as the slot state of older saves and as the `StashSlot` test command, which lanes use to hold a Rewind Point. The `STASH` folder is now called `Unfinished Flights`. Design: `docs/parsek-rewind-to-separation-design.md` 6.25.3.
+- Tests: `UnfinishedFlightStashHandlerTests` (`SafelyEndedCutLaunch_ShowsFlyAndSealOnItsFirstPieceOnly`, `SafelyEndedShip_WhoseFirstRecordingWasReplaced_ShowsFlyOnTheReplacement`, `CutLaunch_WhoseGoodEndingACrashReplaced_IsUnfinishedOnItsFirstPiece`), `ReFlyPreInvokeAdvisoryTests`, `RewindPointReaperTests.Reap_AllSlotsClosed_PointOfAStartingReFlyIsKeptUntilTheStartEnds`.
+
 ## ~~SEAL-ON-A-LANDED-SHIP-DOES-NOTHING~~: Seal on a landed main ship changed nothing, and Stash on it took its buttons away [FOUND by the owner and FIXED 2026-12-26 (1.0.6); both faults are in 1.0.5 too; Re-Fly buttons, medium; unit tests only]
 
 - Seen on a Duna mission that let a relay and a probe go. Its lander's row offers `Stash` + `Seal`. `Seal Permanently` ran (`Sealed slot=0 ... mergeState=Immutable->Immutable`) and both buttons stayed.
 - Cause: a ship that ended safely is closed from the start, and a seal was stored only as "closed", so nothing said that the player had pressed it. The other separated ship's open slot kept the rewind point, and with it the offer.
-- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered for Stash. It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
+- ~~Fix:~~ Seal is written on the slot (`ChildSlot.SealedForGood`, a new optional key), and a sealed slot is no longer offered (for Stash then, for Fly since STASH-BUTTON-BECOMES-FLY). It is written in every rewind point the ship has a slot in, because the row falls back to the older one when the newer is deleted. A Re-Fly that ends safely and is sealed by its merge gets it too: it was offered `Stash` + `Seal` again while another separated ship kept the rewind point.
 - `Stash` then worked (`tipDemoted=True`, `IsUnfinishedFlight=true reason=stashedStableLeaf`), but the row drew nothing, so the flight could be neither flown nor sealed. The launch had been cut into five pieces, and the first one, which draws the row, has no link to a separation. The check for a crashed ship allows that (`HasOriginSlotMatchForRecording`); the one for a stashed ship did not.
 - ~~Fix:~~ `IsPotentialManualStashShape` allows it too. A flight stashed before the fix gets its `Fly` and `Seal` back.
 - Found on the way: the mission's own line lost `Rewind` while its main ship was stashed or crashed. It now keeps it, as the Recordings folder does.
-- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheStashOfferForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedForStashAgain`.
+- `UnfinishedFlightStashHandlerTests`: `Stash_OnTheFirstPieceOfACutLaunch_ShowsFlyAndSealOnItsRow`, `Seal_OnALandedShip_EndsTheOfferOfFlyForGood_AlsoAfterASaveAndLoad`, `Seal_OnAShipThatDroppedTwoOthers_StaysAfterTheNewerPointIsGone`, `Seal_AfterAStash_ClosesTheCutLaunchAgain`; `SupersedeCommitTests.ReFlyMerge_ThatSealsItself_IsNotOfferedAgain`.
 
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
@@ -115,6 +125,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Nothing was lost: the unfinished copy is deleted, the save and the rewatch's own copy stay as they are, and the next click on Load or the next start puts the save back.
 - ~~Fix:~~ the rename waits a short hold out like the other steps (about a quarter of a second). `RewatchPutBackTests`: `AShortHoldOfTheFinishedCopy_IsWaitedOut`, `ALongHoldOfTheFinishedCopy_LosesNothing_AndTheNextClickPutsTheSaveBack`.
 - The red test was `AnOlderMarkersPutBackKeepsTheWorldItReplaces(rule: 2)`, once, with nothing logged. Holding a file for 60 ms at that step gives the same failure; 1,473 undisturbed repeats give none. Which program held it then is not known.
+
+## EMPTY-REFLY-LEAVES-A-ROW: a Re-Fly merged before it recorded anything stays as an empty second row of the ship [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5; Re-Fly merge, low]
+
+- After such a merge the Recordings tab shows a closed block, `<ship> (2)`, with the ship's own row (and its `Fly`) inside and a recording with no points beside it. Its span runs from UT 0 to the merge. The attempt replaced nothing, and the Rewind Point and `Fly` stay.
+- Cause: `PruneZeroPointLeaves` takes the empty attempt out of the tree, and `MergeJournalOrchestrator.MigrateActiveReFlyForkIntoCommittedTree` puts it back 0.2 s later, because the attempt is still in the committed list. It also gets one crew row in the ledger, for UT 0 to the merge.
+- Fix: conclude a retired empty attempt through `SupersedeCommit.ConcludeRetiredProvisional`, as when it is missing from the committed list, instead of the journaled merge. That changes which steps the merge runs, so it waits for the version after 1.0.6. Then RF-25 expects four recordings and can read the button after act 3.
+
+## MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY: in the Missions tab a main ship that goes on as a new recording after the separation shows no Fly and Seal [FOUND 2026-12-26 by lane RF-25; the same in 1.0.5 for Stash; Missions tab, low]
+
+- Seen on the injected B9 split: the upper stage is drawn on the launch's row, `B9 Stack`, and that row asks for the buttons of the launch's first recording (`MissionVesselRow.InteractHeadId`), which is no slot of the Rewind Point. The Recordings tab has the ship's own row and shows both buttons.
+- Not affected: a launch that keeps its recording through the separation, also when it was cut in pieces. An undock at another mission's station already hands the row to the ship's own run. By the code a crashed main ship of this shape has the same gap.
+- To decide: point the row at the run it ends on, and check first which real separations record this way.
 
 ## LOOP-BURN-PLACE-BY-ROUNDING: where a looped ship burns for the next moon can be picked by the last digits, thousands of seconds apart [FILED 2026-12-25 from the 1.0.6 release trial; mission loops and supply routes, low; computed, not looked at in the game; OPEN]
 
@@ -131,6 +153,40 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Two tests read a difference in the last digits of .NET and mono: LOOP-ARC-SEARCH-STOPS-EARLY (fixed on main 2026-12-26) and LOOP-BURN-PLACE-BY-ROUNDING.
 - After main was merged in (2026-12-26) three more failed. Two compared text dumps of an object whose fields came in the order .NET lists them, which can change while the process runs: `LoopShipsTests` and `MissionTripFixtureTests` passed alone and failed in the whole suite. Every such dump now lists its fields by name.
 - The third, `ForgedFlightSteadyTests` on `tylo-vall-laythe-landing`, is FORGED-FLIGHT-TIMES-BY-ROUNDING.
+
+## ~~REMOVED-SEPARATOR-EXPLODES-IN-REPLAY~~: a stack separator that a mod removed exploded in the replay [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; ghosts, low; unit tests only]
+
+- KerbalFX BlastFX takes a lone separator out of the game about a second after it comes off (`DespawnDetachedRingVessel`), with a direct `Vessel.Die`. Nothing explodes in the flight. The recording ends Destroyed in the air, and every Destroyed ending played the explosion. Two in the owner's flight, 0.90 and 0.92 s long; logs on the PC in `logs/flights/steam-2026-12-26_1644` and `logs/flights/steam-2026-12-26_1801-duna6-rewatches`.
+- ~~Fix:~~ the background recorder tells a removal from an explosion. Stock's `Part.explode` goes through `Part.Die`, which fires `onPartWillDie` before `Vessel.Die` (decompiled KSP 1.12.5), so a loaded, unpacked vessel that dies with no such event of its own in the same physics frame was removed whole. Its ending gets the existing `quietEnd` key (`BackgroundRecorder.IsRemovalWithoutExplosion`), which flight, Space Center, preview and the rewatch's line end already read.
+- Flights recorded before have no such mark. They are read at playback, never changed: a lone separator part, no part lost, ended Destroyed 0.5 to 1.5 s after it came off (`RemovedPieceEnding.IsRemovedSeparatorEnd`). In an old flight a lone separator that really exploded within that second vanishes too; a new flight marks a real explosion (`explodedEnd`), so it still explodes.
+- Not covered: the ship the player flies, if a mod removes it whole.
+- Tests: `RemovedPieceQuietEndTests`.
+
+## ~~PROFILE-LOW-HOPS-FILL-THE-LIST~~: every engine hop of a lander was a Liftoff and a Touchdown in the Mission Profile [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; Mission Profile, low]
+
+The owner's lander hopped on its engines to shake a part loose: six hops of 3 to 27 s, at most 1.7 m
+up and 9 m away. Only a stretch of up to 3 s off the ground was read as ground, so each hop was a
+Flight between two surface stays.
+
+**Owner ruling (2026-12-26):** "Leave low hops out".
+
+**Fix:** `MissionPhaseAnalyzer.IsLowHop`: under 60 s, within 5 m of height and under 50 m from the
+takeoff is part of the stay. The hops' engine firings have no `Landing burn` rows; their delta-v is
+the stay's Spent. The Profile's reading only: nothing recorded changes, and flights already in a
+save read the new way too. Design: `design-mission-profile.md` 4.3. Tests: `MissionPhaseAnalyzerTests`
+(`LowHop*`, `LongHighOrFarHop_StillFlew`, `RelativeHop_ReadByItsBodyFixedPoints`, `LaunchThatOnlyHops_IsAStay`).
+
+## ~~LANDED-SPAWN-HANGS-IN-THE-AIR~~: landed ships and dropped pieces appeared up to 2 m above the ground [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; spawn at the end of a recording, medium]
+
+- The owner's parachute debris rested 0.27 m above the terrain height and hung 1.7 m up. A real ship that appears at the end of its recording was raised to at least 2 m over the terrain (`UndergroundSafetyFloorMeters`, item 282), whatever it was recorded at. Near the player stock then settles it; during a rewatch every real ship is far from the active one and stays packed, so it kept hanging. The same rule as PLACED-PART-SPAWN-FLOATS, which exempted placed ground parts only.
+- ~~Fix:~~ the floor is the ground clearance of the recording's own last sample (`recordedGroundClearance`), at most 2 m, over the terrain as it is now; the recorded height is only ever raised. A piece that left physics range within a second or so of touching down has no such sample (lane KSS-1 of 2026-12-26 raised one by 1.4 m; two pieces in the owner's career have the same gap): its end position over the ground height stored with it answers instead (`TerrainHeightAtEnd`). A recording with neither keeps the 2 m. `VesselSpawner.LandedSpawnFloorClearance`, read by the spawn and by `VesselGhoster.ApplyTerrainCorrection`.
+- Checked against eight landed recordings of the owner's career (clearances -0.69 to 1.29 m): each stays at its recorded height. `SpawnSafetyNetTests`; lanes TSS-1 and MRW-8 (2026-12-26) stood at their recorded height, KSS-1 forbids the raise.
+
+## ~~REWATCH-COUNTDOWN-BESIDE-THE-NEXT-SHIP~~: five seconds of countdown between a lander and the rover beside it [ASKED FOR by the owner and DONE 2026-12-26; mission rewatch, low]
+
+- Owner, 2026-12-26: "i don't think we really need it if we can make the transition smoothly".
+- ~~Fix:~~ no "Next: <ship> in N" text when the old ship is still drawn and the next one is on the same body within 250 m (`RewatchDecisions.IsQuietNextShip`). The camera moves at the same moment as before. After a crash and to a ship farther away the countdown stays (design-mission-rewatch.md 14.1 rule 3).
+- Tests: `MissionRewatchNextShipTests` (`S1d_`, `QuietNextShip_`).
 
 ## FORGED-FLIGHT-TIMES-BY-ROUNDING: the last digits can decide when a made-up test flight burns, up to hours apart [FOUND 2026-12-26 by the full Windows suite; test tooling only, no player sees it; FIXED for `tylo-vall-laythe-landing`, OPEN for the others]
 
@@ -1003,24 +1059,29 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION: the first launch from Bop or Tylo to a station round Duna jumps and is not drawn at the dock [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, computed, not seen in the game]
+## ~~LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION~~: the first launch from Bop or Tylo to a station round Duna jumped and was not drawn at the dock [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 on the owner's word; mission loops and supply routes, flown in the game by lane FFL-140]
 
-- What the simulator's replay shows, on `Bop base > Duna station`, `Bop station > Duna station` and `Tylo station > Duna station`: the first launch hangs at the edge of Duna's space (5 minutes from the Bop base, about 40 from the two stations), jumps by the size of that space (48,000 km), and is not drawn from 150 s before the dock on (in a loop also not for the 10 minutes it is docked). Launches 2 to 5 come in cleanly.
-- The jump is the kind the owner accepts where no better way in is found (2026-12-26); that the ship is not drawn is a fault.
-- The same is seen on every launch of the example `KSC to Tal station` of Outer Planets Mod: 150 s before the dock the ship is gone. That trip has two faults more: 11 of 12 launches step by 0.14 to 0.52 radii as they come into Wal's space, with a corner of 1 to 3 degrees, so not the jump the owner accepts; and launches 5 and 6 jump by one radius as they leave Kerbin's.
-- Cause of the jump: on that window the straight line between the two planets stands steeply (65 degrees), so the way in can be turned only with a bend in mid-course. The second calculation, which turns the way out too, finds that bend next to nothing (`FoldTooSmall`), drops it, and drops the turned way in with it.
-- Cause of the missing ship: a window whose way in is not turned does not borrow the approach recorded beside the station (`ReaimedTrajectory.IsBesideAVesselAt` answers no while `LandingTurnBodies.IsNone`), and nothing else covers those 150 s. By reading, the same at Tal; not tried there. The change that keeps looped ships drawn after a recording ends (PR 3831) does not cover it: replayed on that branch, the Bop base trip is the same.
-- Tried on a scratch copy, not built: `ReaimPlaybackResolver` already asks `OrbitArrivalTurn.IsTheLeastSteep` there, but the rule holds only when the first calculation was refused for its tilt (`ReasonTiltRepin`). Here it was refused for a line over 60 degrees steep (`ReasonVinfLatitude`); the copy let the rule hold for that too. No jump and no missing ship on the three trips, whose first launch arrives 13 to 30 minutes earlier or later; the Bop base trip still waits about 18 minutes at the edge and comes in with a corner of 90 degrees.
-- To do when it is built: that refusal comes before the checks of the way in (inbound, entry radius), so run them (`OrbitArrivalTurn.EntryRefusal`) and keep a limit on the steepness; play the Outer Planets trips, whose lines are steep more often; and give the missing ship a fix of its own, since any other window with an unturned way in still loses it.
+- What the simulator's replay showed, on `Bop base > Duna station`, `Bop station > Duna station` and `Tylo station > Duna station`: the first launch hung at the edge of Duna's space (5 minutes from the Bop base, about 40 from the two stations), jumped by the size of that space (48,000 km), and was not drawn from 150 s before the dock on (in a loop also not for the 10 minutes it is docked). Launches 2 to 5 came in cleanly.
+- Cause of the jump: on that window the straight line between the two planets stands steeper than 60 degrees, so one arc was refused before it was solved (`vinf-latitude`) and only a bend in mid-course turned the way in. The second solve, which turns the way out too, finds that bend next to nothing (`fold-too-small`), drops it, and dropped the turned way in with it.
+- **Fix:** such an arc is turned after all, as one refused for its tilt already was (#3824): `OrbitArrivalTurn.IsTheLeastSteepUnsolved`, asked by the joint solve in `ReaimPlaybackResolver.ApplyDepartureTurn`. The refusal had come before the checks of a turned way in, so the solve runs them itself (`OrbitDepartureTurn.Inputs.SteepArrival`): it comes in from outside, stays outside the recorded entry radius before it, and is at most 80 degrees steep, the limit a way out has.
+- Cause of the missing ship: a window whose way in is not turned names every body but the Sun, no planet, and `ReaimedTrajectory.IsBesideAVessel` asked for the planet. The same on every launch of `KSC to Tal station` of Outer Planets Mod.
+- **Fix:** it asks what the window names. The ship is drawn beside its station also where its way in was not turned, except on a window whose braking burn was timed anew, which names no body (owner, 2026-12-26: a ship is always drawn, also where it jumps).
+- Measured on all 946 trips, as loops and as routes, five launches each: the three trips come in without a jump and no ship is out of sight anywhere. Only those three first launches arrive at another time (13 minutes earlier from the Bop base, 30 minutes later from the two stations), and the one from the Bop base leaves 96 s later; every other launch is as it was.
+- Left: `Bop base > Duna station` still waits about 18 minutes at Duna's edge on its first launch and comes in with a corner of 90 degrees. `KSC to Tal station` keeps two faults: 11 of 12 launches step by 0.14 to 0.52 radii as they come into Wal's space, with a corner of 1 to 3 degrees, so not the jump the owner accepts; and launches 5 and 6 jump by one radius as they leave Kerbin's.
+- Tests: `NoFrameBesideThePathTests`, `ReaimRecordedLaunchTests.BesideAVesselAfterTheArrival_TheRecordingIsDrawn`, `OrbitDepartureTurnFixtureTests.ASteepArrival_PassesTheGatesOfATurnedWayIn`. Lane `FFL-140` (`bop-station-duna-station`), green on its first flight, 2026-12-26_1607.
 
-## LOOP-ONE-FRAME-BESIDE-ITS-PATH: for one frame at the edge of a planet's or moon's space a ship is drawn where the recorded flight was [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, computed, not seen in the game]
+## ~~LOOP-ONE-FRAME-BESIDE-ITS-PATH~~: for one frame at the edge of a planet's or moon's space a ship was drawn where the recorded flight was [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 on the owner's word; mission loops and supply routes, computed, not flown in the game]
 
-- For 0.02 s, one physics step, the replay places the ship on the recorded path and not on the turned one, from 5 km up to millions of km away. 365 of the 946 trips have it on some launch.
-- It can only be seen at 1x at that very moment.
-- Cause at a moon: `TrajectoryMath.CloseEdgeHoles` runs before the aimed last coast is put in (`AimedAtItsMoon`), so 0.02 s of the coast it replaces are left over.
-- Cause where a recording is cut at the edge (leaving Moho, Dres, Eeloo): the next recording's first orbit begins 0.02 s after the recording does, and that moment is drawn from the recorded samples.
-- Tried on a scratch copy, not built: close the holes only after `AimedAtItsMoon`, and let the first orbit begin with its recording when it is less than `TrajectoryMath.EdgeHoleSeconds` late. With both, no such frame on 126 trips flown as loops (88 had one); no jump, corner or missing ship changed on them through it. Arrivals moved by up to 4 minutes on a few trips; the copy also held the tries for Duna and Jool, so which one moved them is not known.
-- To do when it is built: a drawing fix must leave every arrival time as it is, so extend only the built list and not the recorded orbits; look at the other place that closes the holes before the last coast is put in (`OrbitWaitArrivalAim`); and play the trips as routes too, with stations that hold and landings.
+- For 0.02 s, one physics step, the replay placed the ship on the recorded path and not on the turned one, from 5 km up to millions of km away. 365 of the 946 trips had it on some launch. It could only be seen at 1x at that very moment.
+- Cause at a moon: `TrajectoryMath.CloseEdgeHoles` ran before the aimed last coast was put in (`AimedAtItsMoon`), so 0.02 s of the coast it replaces were left over.
+- **Fix:** the holes are closed after it (`ReaimPlaybackResolver.TryGetOrBuildEntry`).
+- Cause where a recording is cut at the edge (leaving Moho, Dres, Eeloo): the next recording's first orbit begins 0.02 s after the recording does, and that moment was drawn from the recorded samples.
+- **Fix:** the window's first orbit begins with its recording (`TrajectoryMath.BeginAtTheCut`). Only the built window is changed, never the recorded orbits, so no launch or arrival moves.
+- Cause on a flight past or to several planets, home again, or to a station round the Sun: the aimed arc and what was flown near the planet meet within the same 0.02 s, and nothing closed that hole.
+- **Fix:** `TourPath.SegmentsOf` closes it, at both ends of a recording too.
+- Measured on all 946 trips, as loops and as routes, five launches each: no such frame is left (before, 4,180 launches had one), and no other launch, arrival, jump or corner changed. None is left on the simulator's examples either.
+- Not changed: `OrbitWaitArrivalAim` also closes the holes before a moon's coast is put in (through `TurnPieceSurface`). No trip of the simulator shows such a frame there, before or after.
+- Test: `NoFrameBesideThePathTests`.
 
 ## LOOP-STEP-AT-JOOLS-EDGE: one launch steps by 63 km as it comes into Jool's space [FILED 2026-12-26 from the simulator's trips; mission loops, low, computed]
 
@@ -1035,7 +1096,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - **Fix:** the window's own path is put back before the other way is looked for (`ReaimPlaybackResolver.BuildWindowSegments` and `BuildKeptLegWindow`).
 - Cause of Eeloo to Gilly: a launch every seventh window left no spare time to wait up to one lap of Gilly, and the room was only given up to the fourth window.
 - **Fix:** a flight that is longer than four windows by itself may take one window more (`ReaimWindowPlanner.ReserveLandingHoldRoom`). With several ships under way it is one ship more, not fewer launches.
-- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). Accepted by the owner on 2026-12-26 where no better way in was found. 114 of the 140 are at Moho, whose ground turns once in 56 days, so for about half the windows the landing place lies on the far side; on 15 launches from KSC, Dres and Eeloo to a Moho base 7 jump, 5 with flights up to 40% longer, 4 with 30% longer and 25% dearer. The simulator marks all of them since 2026-12-26: 140 of the first five launches, on 74 of 1,892 ways to fly its trips (before, it left out those whose corner is 90 degrees or more, and named 20 ways).
+- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). Accepted by the owner on 2026-12-26 where no better way in was found. 114 of the 140 are at Moho, whose ground turns once in 56 days, so for about half the windows the landing place lies on the far side; on 15 launches from KSC, Dres and Eeloo to a Moho base 7 jump, 5 with flights up to 40% longer, 4 with 30% longer and 25% dearer. The simulator marks all of them since 2026-12-26: 140 of the first five launches, on 74 of 1,892 ways to fly its trips (before, it left out those whose corner is 90 degrees or more, and named 20 ways). The six at Duna are gone since (~~LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION~~): 134 on 68 ways.
 - Tests: `LateArrivalTests` (every ship under way), `LandingCadenceReserveTests.Reserve_FlightLongerThanTheBound_TakesOneWindowMore`.
 
 ## ~~LOOP-ONE-LAUNCH-LEAVES-UNTURNED~~: on three trips from a moon to a station one launch of the first five left in the recorded direction [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium]

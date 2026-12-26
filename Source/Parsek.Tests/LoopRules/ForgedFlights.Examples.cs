@@ -132,6 +132,7 @@ namespace Parsek.Tests.LoopRules
             Add("gilly-station-kerbin-station", "moon-to-planet", () => S(At("G", "Gilly", 10e3), At("K", "Kerbin", 150e3)));
             Add("bop-station-three-laps-kerbin-station", "moon-to-planet", () => S(At("B", "Bop", 30e3), Low("Bop", 30e3, 3), At("K", "Kerbin", 150e3)));
             Add("pol-station-duna-station", "moon-to-planet", () => S(At("P", "Pol", 10e3), At("D", "Duna", 60e3)));
+            Add("bop-station-duna-station", "moon-to-planet", () => S(At("B", "Bop", 30e3), At("D", "Duna", 60e3)));
             Add("mun-base-duna-station", "moon-to-planet", () => S(Base("Mun", 10.0, 20.0), At("D", "Duna", 60e3)));
             Add("duna-base-kerbin-station", "station-to-planet", () => S(Base("Duna", 10.0, 40.0), At("K", "Kerbin", 150e3)));
 

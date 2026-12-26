@@ -138,7 +138,9 @@ namespace Parsek.Tests
             // the Group column's G / S / X buttons, the chain block's G and the New Group
             // button; the folder header's two hovers are consts picked at draw time,
             // budgeted by GuiWordingPItemsTests.P9_RenameHovers_StateTheFolderNameRules.
-            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 30, TooltipEchoBox.SingleLine };
+            // Floor 28 (2026-12-26): the Stash hover went with its button and the two Fly hovers
+            // became consts picked at draw time; FlySealHovers_FitTheRecordingsStrip budgets them.
+            yield return new object[] { "UI/RecordingsTableUI.cs", 1355f, 28, TooltipEchoBox.SingleLine };
             // Missions is not its own window: MissionsWindowUI.DrawMissionsTabContent draws
             // INSIDE the Recordings window, so its tooltips echo in that window's strip and
             // are budgeted at that window's width and height - including its SINGLE-line
@@ -417,6 +419,21 @@ namespace Parsek.Tests
                 string.Format("UninstallGapTakeover.BeforeReinstallReason is {0} chars, over the {1}-char "
                     + "single-line Timeline help-strip budget: \"{2}\"",
                     tip.Length, budget, tip));
+        }
+
+        [Fact]
+        public void FlySealHovers_FitTheRecordingsStrip()
+        {
+            int budget = BudgetChars(RecordingsTableUI.DefaultWindowWidth, TooltipEchoBox.SingleLine);
+            foreach (string tip in new[]
+            {
+                RecordingsTableUI.FlyUnfinishedFlightTooltip, RecordingsTableUI.FlySafeEndingTooltip,
+                RecordingsTableUI.SealFlightTooltip
+            })
+            {
+                Assert.DoesNotContain("\n", tip);
+                Assert.True(tip.Length <= budget, tip);
+            }
         }
 
         // catches: the Timeline's Contracts / Strategies category hover growing past the

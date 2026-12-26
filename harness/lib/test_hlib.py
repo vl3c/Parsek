@@ -1252,7 +1252,7 @@ class SpecValidationRejectTests(unittest.TestCase):
         # carried a physics verb.
         # 43 / 5 after DeleteRecording's removal (2026-09-26), a REMOVAL by one.
         # 44 / 4 after StashSlot, a PROMOTION by one (both numbers move, in opposite
-        # directions): the Recordings table's Stash button, consumed by RF-20.
+        # directions), first consumed by RF-20.
         # 46 / 4 after the D18 player-action pair (RealSpawn / Recover), an ADDITION
         # by two: the reserved envelope never carried a spawn or a recovery verb.
         # 47 / 4 after TrackingStationRecover, an ADDITION by one: the Tracking

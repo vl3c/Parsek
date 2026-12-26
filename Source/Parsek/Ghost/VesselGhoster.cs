@@ -1633,9 +1633,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Applies underground safety floor against current PQS terrain at the
+        /// Applies the landed spawn floor against current PQS terrain at the
         /// recording's terminal position. Only clamps UP — if the recorded
-        /// altitude is below (current PQS terrain + 0.5 m), push up to the floor.
+        /// altitude is below the height over the terrain the ship was recorded at rest with
+        /// (<see cref="VesselSpawner.LandedSpawnFloorClearance"/>), push up to that height.
         /// Never down-clamps — the recorded altitude is the truth, including
         /// mesh-object offsets (Island Airfield, launchpad, KSC buildings) that
         /// PQS terrain alone cannot represent.
@@ -1664,14 +1665,12 @@ namespace Parsek
             }
 
             double pqsTerrain = LiveGround.ReadAltitude(body, tp.latitude, tp.longitude);
-            // Use the shared underground safety floor (2 m) so the snapshot-alt
-            // path matches what ClampAltitudeForLanded would apply downstream.
-            // Review finding: the previous hard-coded 0.5 m value was consistent
-            // only with ApplyLandedGhostClearance (for kinematic ghosts), not
-            // with the spawn path this code serves.
-            double safetyFloor = pqsTerrain + VesselSpawner.UndergroundSafetyFloorMeters;
+            // The same floor as ClampAltitudeForLanded, so the two never disagree.
+            double floorClearance = VesselSpawner.LandedSpawnFloorClearance(
+                VesselSpawner.ResolveRecordedRestClearance(rec, tp.latitude, tp.longitude, tp.altitude));
+            double safetyFloor = pqsTerrain + floorClearance;
 
-            if (tp.altitude >= safetyFloor)
+            if (tp.altitude >= safetyFloor - VesselSpawner.LandedSpawnFloorTolerance(floorClearance))
                 return; // trust recorded altitude
 
             string altStr = vesselSnapshot.GetValue("alt");

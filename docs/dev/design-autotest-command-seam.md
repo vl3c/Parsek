@@ -1826,10 +1826,13 @@ supersede list and tip `MergeState`), and NO `recording-active` reject (a player
 Stash with a recorder running). SINGLE-PHASE on the 60 s default budget: `TryStash` is
 synchronous, so the read-back is a final answer.
 
+**The button is gone (owner, 2026-12-26).** A safely ended ship's row shows `Fly`, which needs
+no open slot, so nothing a player can press reaches this path any more. The verb stays because
+lanes use it to hold a rewind point and to stand for saves that carry a stashed slot.
+
 **It drives the production path.** The stash goes through
-`UnfinishedFlightStashHandler.TryStash`, which is what the Recordings table's per-row Stash
-button calls (`RecordingsTableUI.HandleStashUnfinishedFlightClick`). The handler re-runs the
-stash resolver the table used to decide the button exists
+`UnfinishedFlightStashHandler.TryStash`, which the per-row Stash button called. The handler
+re-runs the resolver that now decides the row's `Fly`
 (`UnfinishedFlightClassifier.TryResolveStashableRewindPointForRecording`: visibility, slot
 resolution, the not-yet-stashed guard, a default verdict that must be a stash override -
 `stableTerminal`, `stableTerminalFocusSlot` or `noFocusSignalOrbiting` - a terminal in
@@ -1837,7 +1840,7 @@ resolution, the not-yet-stashed guard, a default verdict that must be a stash ov
 the monotonic `ChildSlot.Stashed` bit and `StashedRealTime`, demotes the slot's effective
 chain+supersede tip `Immutable -> CommittedProvisional` with its sidecars dirty, and bumps
 `ParsekScenario.BumpSupersedeStateVersionLive()`. Every resolver refusal precedes the first
-write. Like the button, the verb persists NOTHING: a lane that reloads from disk after it
+write. The verb persists NOTHING: a lane that reloads from disk after it
 must take an explicit `SaveGame` step, as a player would have to save.
 
 **Arguments - one spelling.**

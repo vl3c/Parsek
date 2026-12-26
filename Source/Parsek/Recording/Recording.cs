@@ -442,9 +442,17 @@ namespace Parsek
         // canopies to the ground and ends there quietly. A marker, not derived: a chute descent
         // that ends Destroyed is otherwise a crash (too fast under its canopies, which explodes),
         // and the stock deletion that tells them apart is not visible in the recorded data.
+        // Also a loaded vessel a mod removed whole, with no part exploding (KerbalFX BlastFX's
+        // cleanup of a lone separator, BackgroundRecorder.IsRemovalWithoutExplosion).
         // Persisted sparse as quietEnd (written only when true). Decided only through
         // StampTerminalState (the codec and the copy sites carry it); kept only with Destroyed.
         public bool QuietDestroyedEnd;
+
+        // True when the recorder saw a part of the vessel explode as the vessel ended: its
+        // Destroyed end is a real explosion, so the shape that tells a removed separator in a
+        // flight recorded before 2026-12-26 (RemovedPieceEnding.IsRemovedSeparatorEnd) does not
+        // speak for it. Persisted sparse as explodedEnd; read only with a Destroyed ending.
+        public bool ExplodedAtEnd;
 
         // True on a predicted Orbiting ending whose low point sits among the body's peaks and
         // whose ground scan found no crash in the passes it checked (owner ruling 2026-11-22):
@@ -1365,8 +1373,11 @@ namespace Parsek
         /// carry out (<see cref="TerminalPredicted"/>) over a surviving remnant
         /// (<see cref="TerminalRemnantSurvives"/>), so the crew still sitting in it are not
         /// killed by it (owner ruling Q6b); only a kerbal whose part KSP destroyed dies.</para>
+        /// <para><paramref name="quietEnd"/>: the vessel was removed with no explosion
+        /// (<see cref="QuietDestroyedEnd"/>).</para>
         /// </summary>
-        internal void MarkDestroyedAtTerminal(double terminalUT, string source, bool vesselSurvives = false)
+        internal void MarkDestroyedAtTerminal(double terminalUT, string source, bool vesselSurvives = false,
+            bool quietEnd = false)
         {
             bool wasAlreadyDestroyed = VesselDestroyed
                 && TerminalStateValue == TerminalState.Destroyed
@@ -1375,7 +1386,7 @@ namespace Parsek
 
             VesselDestroyed = true;
             StampTerminalState(TerminalState.Destroyed, "MarkDestroyedAtTerminal:" + (source ?? "(none)"),
-                predicted: vesselSurvives, remnantSurvives: vesselSurvives);
+                predicted: vesselSurvives, remnantSurvives: vesselSurvives, quietEnd: quietEnd);
             ExplicitEndUT = terminalUT;
 
             // Clear surface-terminal data — leaving these set produces contradictory
@@ -1482,6 +1493,7 @@ namespace Parsek
             TerminalPredicted = source.TerminalPredicted;
             TerminalRemnantSurvives = source.TerminalRemnantSurvives;
             QuietDestroyedEnd = source.QuietDestroyedEnd;
+            ExplodedAtEnd = source.ExplodedAtEnd;
             GroundScanEndOrbit = source.GroundScanEndOrbit;
             StockHeldVesselUT = source.StockHeldVesselUT;
             RecoveredCrewNames = source.RecoveredCrewNames != null
@@ -2251,7 +2263,8 @@ namespace Parsek
         double IPlaybackTrajectory.LoopStartUT => LoopStartUT;
         double IPlaybackTrajectory.LoopEndUT => LoopEndUT;
         TerminalState? IPlaybackTrajectory.TerminalStateValue => TerminalStateValue;
-        bool IPlaybackTrajectory.QuietDestroyedEnd => QuietDestroyedEnd;
+        bool IPlaybackTrajectory.QuietDestroyedEnd => QuietDestroyedEnd
+            || (!ExplodedAtEnd && RemovedPieceEnding.IsRemovedSeparatorEnd(this));
         SurfacePosition? IPlaybackTrajectory.SurfacePos => SurfacePos;
         double IPlaybackTrajectory.TerrainHeightAtEnd => TerrainHeightAtEnd;
         bool IPlaybackTrajectory.PlaybackEnabled => GhostVisible;

@@ -5,8 +5,11 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>
-    /// Per-row Stash action for stable Rewind Point leaves the default
-    /// Unfinished Flights predicate excluded. Stash sets the monotonic
+    /// Opens a stable Rewind Point leaf the default Unfinished Flights predicate
+    /// excluded. Only the StashSlot test command calls it: the player's Stash
+    /// button is gone (owner, 2026-12-26: a safely ended ship's row shows Fly,
+    /// which needs no open slot). Slots the button stashed in older saves keep
+    /// the state written here. Stash sets the monotonic
     /// <see cref="ChildSlot.Stashed"/> bit (the re-stash guard) AND opens the
     /// slot by demoting its effective tip recording from Immutable to
     /// CommittedProvisional (open/closed is read from the tip MergeState).
@@ -87,8 +90,7 @@ namespace Parsek
                 demotedTip = true;
             }
 
-            // Live variant (route-timeline events): Stash is a player click in
-            // the Unfinished Flights UI; the tip demotion changes ERS.
+            // Live variant (route-timeline events): the tip demotion changes ERS.
             if ((stashedNow || demotedTip) && !object.ReferenceEquals(null, scenario))
                 scenario.BumpSupersedeStateVersionLive();
 

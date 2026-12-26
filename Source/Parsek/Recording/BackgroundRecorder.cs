@@ -182,6 +182,9 @@ namespace Parsek
         // Decoupled events of this call waiting for stock's decoupler fire signal.
         private readonly DecoupleFireWatch decoupleFireWatch = new DecoupleFireWatch();
         private double pendingBackgroundUndockUT = double.NaN;
+        // The vessels a part of which is dying in the physics frame at dyingPartVesselsUT.
+        private readonly HashSet<uint> dyingPartVessels = new HashSet<uint>();
+        private double dyingPartVesselsUT = double.NaN;
 
         // Pre-break snapshot of all vessel PIDs in FlightGlobals, per parent vessel.
         // Used to identify NEW vessels that appeared from the split.
@@ -1426,6 +1429,20 @@ namespace Parsek
                 ? FinalizationCacheOwner.BackgroundLoaded
                 : FinalizationCacheOwner.BackgroundOnRails,
                 RecordingFinalizationCacheProducer.BackgroundDestroyRefreshReason, force: true);
+            bool partDyingNow = IsPartOfVesselDyingNow(pid, ut);
+            // Stock fires no onPartDie for the root before the vessel is gone, so the explosion
+            // of a lone part leaves no other trace (Recording.ExplodedAtEnd).
+            if (destroyRefreshRec != null)
+                destroyRefreshRec.ExplodedAtEnd = partDyingNow;
+            if (IsRemovalWithoutExplosion(
+                    v.loaded, v.packed, v.vesselType == VesselType.EVA, partDyingNow))
+            {
+                finalizationCaches.TryGetValue(pid, out RecordingFinalizationCache removedCache);
+                MarkRemovedWithoutExplosion(removedCache, destroyRefreshRec, hadTerminalBeforeDestroyRefresh);
+                ParsekLog.Info("BgRecorder",
+                    $"Vessel removed whole, no part exploded: pid={pid} rec={recordingId} parts={v.parts?.Count ?? 0} " +
+                    $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)} - its replay ends with no explosion");
+            }
             NoteEagerDestroyStamp(pid, destroyRefreshRec, hadTerminalBeforeDestroyRefresh);
 
             BackgroundOnRailsState railsState;

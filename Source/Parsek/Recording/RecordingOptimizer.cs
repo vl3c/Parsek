@@ -1566,6 +1566,7 @@ namespace Parsek
                     quietEnd: absorbed.QuietDestroyedEnd,
                     recoveredCrew: absorbed.RecoveredCrewNames,
                     groundScanEnd: absorbed.GroundScanEndOrbit);
+                target.ExplodedAtEnd = absorbed.ExplodedAtEnd;
                 target.StockHeldVesselUT = absorbed.StockHeldVesselUT;
                 if (absorbed.GroundScienceClusterNode != null)
                     target.GroundScienceClusterNode = absorbed.GroundScienceClusterNode.CreateCopy();
@@ -2349,6 +2350,8 @@ namespace Parsek
             original.TerminalRemnantSurvives = false;
             second.QuietDestroyedEnd = original.QuietDestroyedEnd;
             original.QuietDestroyedEnd = false;
+            second.ExplodedAtEnd = original.ExplodedAtEnd;
+            original.ExplodedAtEnd = false;
             second.GroundScanEndOrbit = original.GroundScanEndOrbit;
             original.GroundScanEndOrbit = false;
             second.RecoveredCrewNames = original.RecoveredCrewNames;

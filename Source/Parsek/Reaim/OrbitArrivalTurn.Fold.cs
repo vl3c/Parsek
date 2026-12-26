@@ -137,6 +137,12 @@ namespace Parsek.Reaim
         internal static bool IsTheLeastSteep(string oneArcReason, string foldRefusal)
             => oneArcReason == ReasonTiltRepin && foldRefusal == ReaimSegmentAssembler.FoldTooSmall && !LeavesSteepArcsForTesting;
 
+        /// <summary>True when such an arc was refused before it was solved, because the straight line between the centres
+        /// comes in steeper than <see cref="MaxVinfLatitudeDeg"/>. It is then solved with every gate of a turned way in
+        /// (<see cref="OrbitDepartureTurn.Inputs.SteepArrival"/>). Pure.</summary>
+        internal static bool IsTheLeastSteepUnsolved(string oneArcReason, string foldRefusal)
+            => oneArcReason == ReasonVinfLatitude && foldRefusal == ReaimSegmentAssembler.FoldTooSmall && !LeavesSteepArcsForTesting;
+
         /// <summary>The one-arc answer of a window whose fold is refused, turned where there is none less steep
         /// (<see cref="IsTheLeastSteep"/>). The tilt is the last thing one arc is asked (<see cref="SolveOneArc"/>), so
         /// everything else fits. Pure.</summary>

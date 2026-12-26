@@ -9,22 +9,21 @@ namespace Parsek.TestCommands
     ///
     /// <para><b>WHY THIS VERB EXISTS.</b> A stable separation leaf the default Unfinished
     /// Flights predicate excludes - the focus slot that ended Orbiting, a Landed or
-    /// Splashed stage - can be re-flown only after the player opens it with the per-row
-    /// Stash button. No unattended run could press it, so a re-fly of such a slot was
-    /// unreachable live: RF-18 proves the slot's walk through its own EVA and re-board,
-    /// but its pod stack is exactly that kind of leaf and so could never be re-flown.
-    /// This verb is that button.</para>
+    /// Splashed stage - has a closed slot, so its rewind point goes as soon as the other
+    /// slots close. This verb opens such a slot, which keeps the rewind point across the
+    /// loads and merges of a lane. It was written for the per-row Stash button, which is gone
+    /// (owner, 2026-12-26: the row shows Fly instead, and Fly needs no open slot); a slot
+    /// stashed by an older version stays in this state, so the verb also stands for those
+    /// saves.</para>
     ///
     /// <para><b>It drives the production path, not a field poke.</b> The stash goes through
-    /// <c>UnfinishedFlightStashHandler.TryStash</c>, which is what the button's click
-    /// handler calls: it re-runs the stash resolver the table used to decide the button
-    /// exists (visibility, slot resolution, the not-yet-stashed guard, the Unfinished
+    /// <c>UnfinishedFlightStashHandler.TryStash</c>, which
+    /// re-runs the resolver behind the row's Fly (visibility, slot resolution, the not-yet-stashed guard, the Unfinished
     /// Flights verdict that must be a stash override, the terminal and retry-blocking
     /// action gates), sets <c>ChildSlot.Stashed</c> + <c>StashedRealTime</c>, demotes the
     /// slot's effective tip to <c>CommittedProvisional</c> with its sidecars dirty, and
-    /// bumps <c>ParsekScenario.BumpSupersedeStateVersionLive()</c>. The button persists
-    /// nothing, and neither does the verb: a lane that reloads from disk after it takes an
-    /// explicit <c>SaveGame</c> step, exactly as a player would have to save.</para>
+    /// bumps <c>ParsekScenario.BumpSupersedeStateVersionLive()</c>. The verb persists
+    /// nothing: a lane that reloads from disk after it takes an explicit <c>SaveGame</c> step.</para>
     ///
     /// <para><b>The recording it hands the handler is the slot's EFFECTIVE tip</b>, the one
     /// the handler demotes and <c>SealSlot</c>'s slot mode hands <c>TrySeal</c>. It is always

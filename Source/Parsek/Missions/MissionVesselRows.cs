@@ -33,7 +33,7 @@ namespace Parsek
     {
         public string OwnerHeadId;        // the through-line head recording id (row identity)
 
-        // The run head whose recording carries the row's Interact cell (Fly / Stash + Seal):
+        // The run head whose recording carries the row's Interact cell (Fly + Seal):
         // the run the row ENDS on. The row's own head, except on a row that continues through
         // an own-side undock, where it is the ship's own post-undock run (an Undock is a Re-Fly
         // split, so that run is a real slot - e.g. a lander that undocked and then crashed).

@@ -43,6 +43,12 @@ Not released yet.
   (FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP)
 - **A probe that separates is on screen from its first moment** in new recordings, no longer half
   a second late. (PROBE-FIRST-HALF-SECOND-MISSING)
+- **With KerbalFX BlastFX, a separator it removes no longer explodes in the replay,** it vanishes
+  as it did in flight. (REMOVED-SEPARATOR-EXPLODES-IN-REPLAY)
+- **The Mission Profile leaves out low hops:** a lander that only hops a few metres on its engines
+  stays "On the surface". (PROFILE-LOW-HOPS-FILL-THE-LIST)
+- **Landed ships and dropped parachute pieces appear standing on the ground,** at the height they
+  were recorded, no longer up to 2 m above it. (LANDED-SPAWN-HANGS-IN-THE-AIR)
 - **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
   off, no longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
@@ -103,6 +109,8 @@ Not released yet.
   to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
+- **A looped or route ship no longer vanishes as it comes in to dock at another planet,** nor shows
+  up far away for a frame at the edge of a moon. (LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and supply routes to a far planet now send a ship at every transfer window,** so several
@@ -385,6 +393,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **When the next ship stands beside the one you watch, the view moves to it with no countdown,**
+  such as from a lander to the rover it put down. (REWATCH-COUNTDOWN-BESIDE-THE-NEXT-SHIP)
 - **A rewatch no longer ends when you warp over an undock** while another ship of the mission
   still flies: the camera goes on with that ship. (REWATCH-ENDS-AT-A-WARPED-UNDOCK)
 - **Switching to another ship while you watch shows it the right way up at once,** with no camera
@@ -430,8 +440,11 @@ Not released yet.
 
 ### Missions and Re-Fly
 
-- **Seal works on a ship that landed safely, and Stash there now brings Fly and Seal** instead of
-  leaving the row with no buttons. (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
+- **A separated ship that ended safely shows Fly instead of Stash,** and you are told first that a
+  merge replaces its good ending, even with a crash. (STASH-BUTTON-BECOMES-FLY)
+- **The STASH folder in the Recordings tab is now called Unfinished Flights.**
+- **Seal works on a ship that landed safely:** Fly and Seal leave its row for good.
+  (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or another station: every few hours between two stations round one planet. (LOOPS-FOLLOW-STATIONS)
 - **Loops and routes from a station by the ground to another, or back to the same one,** now land

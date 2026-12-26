@@ -1029,10 +1029,10 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     # StashSlot. The SEVENTH strict PROMOTION out of RESERVED_SEAM_VERBS below (43 ->
     # 44 implemented, 5 -> 4 reserved), same shape as SealSlot: the wire token is
     # byte-identical and only the response changes, so no committed spec's bytes move.
-    # It is the Recordings table's per-row Stash button
+    # The player's Stash button is gone (2026-12-26, the row shows Fly); the verb stays
     # (UnfinishedFlightStashHandler.TryStash): open a stable separation leaf the default
     # Unfinished Flights predicate excluded (set ChildSlot.Stashed, demote the slot's
-    # effective tip to CommittedProvisional) so it can be re-flown. `rp=` + `slot=`
+    # effective tip to CommittedProvisional) so its rewind point stays. `rp=` + `slot=`
     # only - SealSlot's slot-mode vocabulary verbatim (`target-arg-missing` /
     # `unknown-rp` / `unknown-slot`, all already mapped below); a handler refusal is
     # ERROR `stash-refused <handlerReason>`. SINGLE-PHASE with a read-back (the slot's
