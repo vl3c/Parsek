@@ -108,6 +108,14 @@ Owner: "lets stay close to stock proportions"; then "Exactly stock's proportions
 - **Proof:** a test works the numbers out again from the formula and the bodies' values and compares; R4-13's in-game cell
   compares the four new ids with stock; `harness/lib/raceboard.py` (the board oracle) takes the same table; the pinned totals in the lanes.
 - **Size:** S-M. **Depends on:** nothing open. **PC:** in-game, lanes with pinned points (RCA, RCB, RACE-14).
+- **As built** (2026-12-26, branch `mp/r7-04-stock-points`): every number of the design's table is what the decompiled
+  formula gives; 93 rows, 4560 points. The new ids are `Kerbin/ReturnFromOrbit`, `Kerbin/Spacewalk`, `Kerbin/Rendezvous` and
+  `Kerbin/Docking`. A standing said nothing about where a docking was, so it has one new key, `inOrbit`
+  on the milestone. The proof is the recorded start situation of the docked ship's own piece, `Orbiting`; an
+  escape path does not count. The rival's game takes the key as written, like every date. A docking elsewhere is
+  marked `o` until R7-09 puts words there. `LadderMembersExistInStock` compares every row's points with what the running
+  game pays, and skips where a mod changed the payments. `Kerbin/ReturnFromOrbit` came into the boards of the lanes
+  that fly to orbit and back, and RACE-14 has one winner now, not two.
 
 ### R7-05 A fly-by reached outside a flight counts
 

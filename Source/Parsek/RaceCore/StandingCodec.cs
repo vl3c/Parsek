@@ -64,6 +64,8 @@ namespace Parsek
         internal const string KeyUT = "ut";
         internal const string KeyRecordingId = "recordingId";
         internal const string KeySince = "since";
+        /// <summary>Written for a docking in orbit alone.</summary>
+        internal const string KeyInOrbit = "inOrbit";
         internal const string NodeCoast = "COAST";
         internal const string NodeReached = "REACHED";
         internal const string KeyGravParameter = "gravParameter";
@@ -250,7 +252,7 @@ namespace Parsek
 
         internal static bool TryReadMilestone(ConfigNode row, out StandingMilestone milestone, out string reason)
         {
-            milestone = new StandingMilestone { RecordingId = "" };
+            milestone = new StandingMilestone { RecordingId = "", InOrbit = row.GetValue(KeyInOrbit) == bool.TrueString };
             return RaceLinkCodec.TryReadString(row, KeyId, out milestone.MilestoneId, out reason)
                 && TryReadNumber(row, KeyUT, out milestone.UT, out reason)
                 && RaceLinkCodec.TryReadInt(row, KeySince, out milestone.Since, out reason)

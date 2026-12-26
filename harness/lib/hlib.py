@@ -3866,8 +3866,8 @@ LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
     "id", "holders", "names", "ut", "points", "marks",
 )
 LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
-    "bad-date", "unverified", "not-checked-here", "seen-first", "history-incomplete", "after-the-end", "arrived-late",
-    "cannot-watch-here", "tool", "test-tools", "parts", "save-mark",
+    "bad-date", "unverified", "not-checked-here", "not-in-orbit", "seen-first", "history-incomplete",
+    "after-the-end", "arrived-late", "cannot-watch-here", "tool", "test-tools", "parts", "save-mark",
 )
 
 # arg key -> (the ONLY verb that reads it, its closed value set). Iterated by

@@ -28,6 +28,8 @@ namespace Parsek.TestCommands
         /// <summary>Followed by a colon and why.</summary>
         internal const string UnverifiedMark = "unverified";
         internal const string NotCheckedMark = "not-checked-here";
+        /// <summary>A docking that nothing shared shows in orbit.</summary>
+        internal const string NotInOrbitMark = "not-in-orbit";
         /// <summary>Followed by a colon and the rival's player id, <c>@</c> and the date they had.</summary>
         internal const string SeenFirstMark = "seen-first";
         internal const string HistoryIncompleteMark = "history-incomplete";
@@ -118,6 +120,8 @@ namespace Parsek.TestCommands
                         marks.Add(date + BadDateMark);
                     if ((entry.Marks & ClaimStatus.Unverified) != 0)
                         marks.Add(date + UnverifiedMark + ":" + entry.Unproved);
+                    if ((entry.Marks & ClaimStatus.NotInOrbit) != 0)
+                        marks.Add(date + NotInOrbitMark);
                     if (entry.Tool != null)
                         marks.Add(date + ((entry.Marks & ClaimStatus.ToolMarked) != 0 ? ToolMark + ":" + entry.Tool.Value.MarkKind : TestToolsMark));
                     if ((entry.Marks & ClaimStatus.UncountedParts) != 0)

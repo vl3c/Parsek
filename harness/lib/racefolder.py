@@ -271,7 +271,7 @@ STANDING = _allowed(STANDING=_allowed(
         TOOL=_MARK, UNCOUNTED=_allowed("why name ut"))),
     TREES=_allowed(TREE=_allowed("id hash proof")),
     MILESTONES=_allowed(M=_allowed(
-        "id ut recordingId since",
+        "id ut recordingId since inOrbit",
         COAST=_allowed("gravParameter body sma ecc inc lan argPe mna epoch",
                        REACHED=_allowed("sphereRadius body sma ecc inc lan argPe mna epoch")))),
     LEFTOVERS=_allowed(L=_allowed("recordingId fromUT untilUT vtype")),

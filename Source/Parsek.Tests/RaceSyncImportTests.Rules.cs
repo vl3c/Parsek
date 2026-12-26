@@ -12,7 +12,7 @@ namespace Parsek.Tests
     /// </summary>
     public partial class RaceSyncImportTests
     {
-        private const string BoardLine = "[INFO][RaceBoard] ", AdaHolds = "Ada @3200 1.00", BelaHolds = "Bela @1200 1.00";
+        private const string BoardLine = "[INFO][RaceBoard] ", AdaHolds = "Ada @3200 24.00", BelaHolds = "Bela @1200 24.00";
 
         private void JoinTheRace(string name)
         {

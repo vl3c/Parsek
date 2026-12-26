@@ -43,6 +43,7 @@ files = 9
 [host.cs-career-mun4.held]
 ReachedSpace = "Ana"
 "Kerbin/Orbit" = "Ana"
+"Kerbin/ReturnFromOrbit" = "Ana"
 "Mun/Flyby" = "Ana"
 "Mun/Orbit" = "Ana"
 "Mun/Landing" = "Bob"

@@ -107,10 +107,10 @@ namespace Parsek.Tests.Race
         public void ACareer_ScoresEveryStepItFlew()
         {
             RaceBoard board = Board(Shared("ana", Harness("cs-career-mun4")));
-            Assert.Equal("ReachedSpace: ana @533.3998873900141 1.00; Kerbin/Orbit: ana @611.79373901347844 1.00; "
-                + "Mun/Flyby: ana @16674.27230102543 1.00; Mun/Orbit: ana @88074.5601225795 2.00; "
-                + "Mun/ReturnFromOrbit: ana @119597.5883337073 2.00", BoardFixture.Held(board));
-            Assert.Equal("ana=7.00/5", Totals(board));
+            Assert.Equal("ReachedSpace: ana @533.3998873900141 16.00; Kerbin/Orbit: ana @611.79373901347844 24.00; "
+                + "Kerbin/ReturnFromOrbit: ana @1386.4043090813573 24.00; Mun/Flyby: ana @16674.27230102543 26.00; Mun/Orbit: ana @88074.5601225795 25.00; "
+                + "Mun/ReturnFromOrbit: ana @119597.5883337073 25.00", BoardFixture.Held(board));
+            Assert.Equal("ana=140.00/6", Totals(board));
         }
 
         /// <summary>
@@ -123,8 +123,29 @@ namespace Parsek.Tests.Race
             Standing own = Shared("ana", Flown("C1Career"));
             Assert.Equal("FirstCrewToSurvive Kerbin/Escape Kerbin/Science Orbit Sun/Flyby",
                 string.Join(" ", own.Milestones.Where(m => m.RecordingId == "").Select(m => m.MilestoneId)));
-            Assert.Equal("ReachedSpace: ana @355.53588989251961 1.00; Mun/Flyby: ana @274216.44204875379 1.00; "
-                + "Mun/ReturnFromOrbit: ana @2053789.5007578237 2.00; Minmus/Flyby: ana @453543.36246005312 1.00", BoardFixture.Held(Board(own)));
+            Assert.Equal("ReachedSpace: ana @355.53588989251961 16.00; Kerbin/ReturnFromOrbit: ana @1101852.0887924731 24.00; "
+                + "Mun/Flyby: ana @274216.44204875379 26.00; Mun/ReturnFromOrbit: ana @2053789.5007578237 25.00; Minmus/Flyby: ana @453543.36246005312 29.00", BoardFixture.Held(Board(own)));
+        }
+
+        /// <summary>
+        /// R7-04: dockings that were flown. Stock recorded each as the first at its body; the recorder's own
+        /// recording of the docked ship tells those in orbit from those of rovers.
+        /// </summary>
+        [Theory]
+        [InlineData("station-stay-recorded", "Kerbin/Docking", true)]
+        [InlineData("bdock-recorded", "Kerbin/Docking", true)]
+        [InlineData("duna-two-stations-recorded", "Duna/Docking", true)]
+        [InlineData("rover-relay-recorded", "Kerbin/Docking", false)]
+        [InlineData("rover-route-recorded", "Kerbin/Docking", false)]
+        [InlineData("miner-launch-recorded", "Kerbin/Docking", false)]
+        public void AFlownDocking_IsSharedAsWhereItWas(string save, string id, bool inOrbit)
+        {
+            Standing own = Shared("ana", Harness(save));
+            StandingMilestone docking = own.Milestones.Single(m => m.MilestoneId == id);
+            Assert.Equal(inOrbit, docking.InOrbit);
+            Assert.All(own.Milestones.Where(m => m.MilestoneId != id), m => Assert.False(m.InOrbit, m.MilestoneId));
+            if (id == "Kerbin/Docking")
+                Assert.Equal(inOrbit, BoardFixture.Held(Board(own)).Contains(id));
         }
 
         [Fact]
@@ -138,9 +159,9 @@ namespace Parsek.Tests.Race
 
         /// <summary>The longer career goes on from the shorter one, so the steps of both have the same second.</summary>
         [Theory]
-        [InlineData(0, "ana=1.50/3 bogdan=5.50/5")]
-        [InlineData(1, "ana=3.00/3 bogdan=4.00/2")]
-        [InlineData(-1, "ana=0.00/0 bogdan=7.00/5")]
+        [InlineData(0, "ana=45.00/4 bogdan=95.00/6")]
+        [InlineData(1, "ana=90.00/4 bogdan=50.00/2")]
+        [InlineData(-1, "ana=0.00/0 bogdan=140.00/6")]
         public void TheSameFlights_ShareTheirSteps_AndASecondTradesThem(double shift, string totals)
         {
             Standing ana = Shared("ana", Harness("cs-career-mun1"));

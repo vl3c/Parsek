@@ -41,8 +41,8 @@ namespace Parsek.Tests.Race
         public void T2_AnEarlierDateFlownAfterTheRivalsWasSeen_DoesNotTakeTheFirst()
         {
             RewindAfterCarol();
-            Assert.Equal(Row(Landing, "Ana", 31, "3.00"), Holders(false));
-            Assert.Equal(Row(Landing, "Carol", 40, "3.00"), Holders(true));
+            Assert.Equal(Row(Landing, "Ana", 31, "31.00"), Holders(false));
+            Assert.Equal(Row(Landing, "Carol", 40, "31.00"), Holders(true));
             BoardCell cell = Cell(race.Board(), Landing, Ana);
             BoardEntry blocked = cell.Entries.Single(e => e.Reached.UT == Day(31));
             Assert.Equal(ClaimStatus.SeenFirst, blocked.Marks);
@@ -56,8 +56,8 @@ namespace Parsek.Tests.Race
         {
             race.ReachedSince(Ana, Landing, Day(31), 6).ReachedSince(Ana, Landing, Day(38), 3).Saw(Ana, 6, Carol, 2)
                 .ReachedSince(Carol, Landing, Day(40), 2);
-            Assert.Equal(Row(Landing, "Ana", 31, "3.00"), Holders(false));
-            Assert.Equal(Row(Landing, "Ana", 38, "3.00"), Holders(true));
+            Assert.Equal(Row(Landing, "Ana", 31, "31.00"), Holders(false));
+            Assert.Equal(Row(Landing, "Ana", 38, "31.00"), Holders(true));
         }
 
         [Fact]
@@ -65,8 +65,8 @@ namespace Parsek.Tests.Race
         {
             race.ReachedSince(Bogdan, Landing, Day(20), 5).ReachedSince(Bogdan, Landing, Day(35), 2).Saw(Bogdan, 5, Ana, 3)
                 .ReachedSince(Ana, Landing, Day(25), 3);
-            Assert.Equal(Row(Landing, "Bogdan", 20, "3.00"), Holders(false));
-            Assert.Equal(Row(Landing, "Ana", 25, "3.00"), Holders(true));
+            Assert.Equal(Row(Landing, "Bogdan", 20, "31.00"), Holders(false));
+            Assert.Equal(Row(Landing, "Ana", 25, "31.00"), Holders(true));
         }
 
         [Fact]
@@ -97,7 +97,7 @@ namespace Parsek.Tests.Race
             RewindAfterCarol();
             Assert.Contains("Carol", Holders(true));
             race.Of(Carol).Milestones.Clear();
-            Assert.Equal(Row(Landing, "Ana", 31, "3.00"), Holders(true));
+            Assert.Equal(Row(Landing, "Ana", 31, "31.00"), Holders(true));
         }
 
         [Fact]
@@ -128,7 +128,7 @@ namespace Parsek.Tests.Race
             race.ReachedSince(Carol, Landing, Day(40), 1)
                 .ReachedSince(Bogdan, Landing, Day(35), 2).Saw(Bogdan, 2, Carol, 1)
                 .ReachedSince(Ana, Landing, Day(31), 3).Saw(Ana, 3, Bogdan, 2);
-            Assert.Equal(Row(Landing, "Carol", 40, "3.00"), Holders(true));
+            Assert.Equal(Row(Landing, "Carol", 40, "31.00"), Holders(true));
             Assert.Equal(ClaimStatus.SeenFirst, Marks(Landing, Ana, 31));
             Assert.Equal(ClaimStatus.SeenFirst, Marks(Landing, Bogdan, 35));
         }

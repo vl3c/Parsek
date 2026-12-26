@@ -155,6 +155,8 @@ namespace Parsek
             AddIfSet(row, KeyRecordingId, string.IsNullOrEmpty(milestone.RecordingId) ? null : milestone.RecordingId);
             if (withSince)
                 row.AddValue(KeySince, Number(milestone.Since));
+            if (milestone.InOrbit)
+                row.AddValue(KeyInOrbit, bool.TrueString);
             if (milestone.Coast == null)
                 return;
             ConfigNode coast = row.AddNode(NodeCoast);

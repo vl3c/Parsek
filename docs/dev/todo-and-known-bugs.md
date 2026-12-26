@@ -4267,8 +4267,9 @@ Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `S
 
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 
-What: `RaceCore/LadderStandard1.cs`, 89 rows and 488 whole points, each row the stock milestone ids that
-reach it. The install check refuses a race with another ladder (`ladder-unknown`).
+What: `RaceCore/LadderStandard1.cs`, each row the stock milestone ids that reach it: 93 rows and 4560 whole points,
+one per 1,000 funds stock pays (R7-04, 2026-12-26; 89 rows and 488 points before; the counts below are of then).
+`Kerbin/Docking` counts in orbit only. The install check refuses a race with another ladder (`ladder-unknown`).
 
 Every row can be judged from the ledger. Read in the decompiled stock code and in
 `GameStateRecorder.OnProgressComplete`, and every step has been booked in a flown lane or fixture

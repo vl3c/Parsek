@@ -50,6 +50,7 @@ namespace Parsek
                 case "Orbit": return "Orbit";
                 case "Landing": return "Land or splash down";
                 case "SurfaceEVA": return "Step out or plant a flag";
+                case "Docking": return "Dock in orbit";
                 case "ReturnFromOrbit": return "Return from orbit";
                 case "ReturnFromSurface": return "Return from the surface";
                 default: return step;
@@ -73,6 +74,7 @@ namespace Parsek
         internal static string Marks(ClaimStatus marks)
         {
             return ((marks & (ClaimStatus.Unverified | ClaimStatus.BadDate)) != 0 ? "?" : "")
+                + ((marks & ClaimStatus.NotInOrbit) != 0 ? "o" : "")
                 + ((marks & ClaimStatus.ToolMarked) != 0 ? "!" : "")
                 + ((marks & ClaimStatus.UncountedParts) != 0 ? "p" : "")
                 + ((marks & ClaimStatus.AfterSaveMark) != 0 ? "m" : "")
@@ -135,6 +137,8 @@ namespace Parsek
                 text.Append(" 0 points: no game has this date.");
             if ((marks & ClaimStatus.Unverified) != 0)
                 text.Append(' ').Append(UnprovedSentence(date.Entry.Unproved));
+            if ((marks & ClaimStatus.NotInOrbit) != 0)
+                text.Append(" 0 points: a docking counts in orbit only.");
             string tool = date.Entry.Tool != null ? ToolWords(date.Entry.Tool.Value) : null;
             if ((marks & ClaimStatus.ToolMarked) != 0)
                 text.Append(" 0 points: flown with ").Append(tool).Append('.');
