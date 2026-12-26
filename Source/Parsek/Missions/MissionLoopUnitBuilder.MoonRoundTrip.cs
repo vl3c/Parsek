@@ -104,7 +104,7 @@ namespace Parsek
         // ship where it is known, and the time ends as it lands.
         private static LowOrbitWait OrbitOfTheLander(
             List<MoonTrip.Piece> pieces, TrajectoryMath.BoundaryFrame.BodyRotation body, in LaunchPlanRequest request, double fromUT, double untilUT,
-            uint? lander = null)
+            uint? lander = null, bool joinsItsPlaces = false)
         {
             BodyOrbitLimits? limits = OrbitLimitsOf(request.Bodies, body.BodyName);
             if (!limits.HasValue)
@@ -114,12 +114,15 @@ namespace Parsek
                 // A ship is another vessel after it undocks: the one that stands there is looked for, not the one that flew over.
                 uint ship = piece.Recording.VesselPersistentId;
                 LowOrbitWait orbit = (lander.HasValue ? ship != lander.Value : !StandsOnGround(new[] { piece }, ship, body.BodyName, fromUT, untilUT)) ? null
-                    : LowOrbitWait.TryFindOverGround(pieces, ship, body, fromUT, untilUT, at =>
-                        StationLadderCoast.JudgeWholeOrbit(limits.Value, at.semiMajorAxis, at.eccentricity) == DirectCoastRefusal.None, out _);
+                    : joinsItsPlaces ? LowOrbitWait.TryFind(pieces, ship, body, untilUT, out _, fromUT) ?? LowOrbitWait.TryFindTilted(pieces, ship, body, fromUT, untilUT, IsClear)
+                    : LowOrbitWait.TryFindOverGround(pieces, ship, body, fromUT, untilUT, IsClear, out _);
                 if (orbit != null)
                     return orbit;
             }
             return null;
+
+            bool IsClear(OrbitSegment at)
+                => StationLadderCoast.JudgeWholeOrbit(limits.Value, at.semiMajorAxis, at.eccentricity) == DirectCoastRefusal.None;
         }
     }
 }

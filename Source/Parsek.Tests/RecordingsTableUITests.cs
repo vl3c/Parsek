@@ -784,7 +784,6 @@ namespace Parsek.Tests
             string groupBlock = SourceScanText.StripCSharpComments(groupSrc).Substring(groupStart, groupEnd - groupStart);
 
             Assert.Contains("RewindLauncher.CanFastForward(mainRec, out ffReason, isRecording: isRecording)", groupBlock);
-            Assert.Contains("FindGroupLegacyRewindRecordingIndex(descendants, committed, now)", groupBlock);
             Assert.Contains("RewindLauncher.CanRewind(rewindRec, out rewindReason, isRecording: isRecording)", groupBlock);
             Assert.Contains("Rewind to launch: {targetName}", groupBlock);
             Assert.DoesNotContain("canWatch", groupBlock);
@@ -796,14 +795,21 @@ namespace Parsek.Tests
             int blockEnd = rowsSrc.IndexOf("GUILayout.Label(\"\", bodyCellLabel, GUILayout.Width(ColW_ReFly));", blockStart, StringComparison.Ordinal);
             string blockTemporal = SourceScanText.StripCSharpComments(rowsSrc).Substring(blockStart, blockEnd - blockStart);
 
-            Assert.Contains("FindAggregateForwardRecordingIndex(members, committed, now)", blockTemporal);
             Assert.Contains("RewindLauncher.CanFastForward(forwardRec, out ffReason, isRecording: isRecording)", blockTemporal);
-            Assert.Contains("FindAggregateLegacyRewindRecordingIndex(members, committed, now)", blockTemporal);
             Assert.Contains("RewindLauncher.CanRewind(rewindRec, out rewindReason, isRecording: isRecording)", blockTemporal);
             Assert.DoesNotContain("canWatch", blockTemporal);
             Assert.DoesNotContain("hasGhost", blockTemporal);
             Assert.DoesNotContain("sameBody", blockTemporal);
             Assert.DoesNotContain("inRange", blockTemporal);
+
+            // What the two header cells offer is worked out before the header draws, from the
+            // recordings and the clock alone.
+            string groupCode = SourceScanText.StripCSharpComments(groupSrc);
+            Assert.Contains("int forwardIdx = FindAggregateForwardRecordingIndex(descendants, committed, now);", groupCode);
+            Assert.Contains(": FindGroupLegacyRewindRecordingIndex(descendants, committed, now);", groupCode);
+            string rowsCode = SourceScanText.StripCSharpComments(rowsSrc);
+            Assert.Contains("int forwardIdx = FindAggregateForwardRecordingIndex(members, committed, now);", rowsCode);
+            Assert.Contains(": FindAggregateLegacyRewindRecordingIndex(members, committed, now);", rowsCode);
         }
 
         [Fact]

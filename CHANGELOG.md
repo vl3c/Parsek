@@ -146,6 +146,8 @@ Not released yet.
   Mun every 2 days, not 6; Ike every 6 hours. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
 - **Loops and routes from a station to a base on a far moon launch about every 6 days** where they
   waited years: Eve to Gilly, Jool to Bop. (OPEN-COAST-TO-A-MOON-ONCE-IN-YEARS)
+- **Loops and routes between a base on Eve and one on Gilly launch every 6 to 17 days,** not every
+  100 to 140; from a Minmus base home twice as often. (EVE-TO-GILLY-BASE-SELDOM)
 - **Loops and routes between the stations of two moons launch far more often:** Laythe to Tylo
   every 4 days, not every 34; Hale to Ovok every 42, not 189. (MOON-TO-MOON-STATION-SELDOM)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
@@ -462,8 +464,8 @@ Not released yet.
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **A looped mission or supply route no longer stops for good after its 8192nd launch,** and
   looped moon missions no longer cause a hitch late in a career. (LOOP-SCHEDULE-STOPS-AT-8192)
-- **Scrolling the Missions window is smooth with many missions:** it draws only the rows in view.
-  (MISSIONS-WINDOW-SCROLL-SLOW)
+- **Missions, Recordings, Timeline and Kerbals scroll smoothly late in a career:** they draw only
+  the rows in view. (LONG-LISTS-DRAW-EVERY-ROW)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **The Recordings window no longer slows a large career to a crawl** once a flight has left a

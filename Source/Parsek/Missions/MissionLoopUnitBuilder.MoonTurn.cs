@@ -292,6 +292,10 @@ namespace Parsek
                 || (stationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(stationLock.Candidate));
         }
 
+        // The recorded instant after which nothing of such a flight is timed: it stands on the ground or stays round the body it is at.
+        private static double LastTimedOf(MoonTurn moon, in MoonTrip trip)
+            => Math.Max(moon.LastStationUT, moon.Bends != null ? Math.Max(trip.LastCrossingUT, moon.Bends.LastEndUT) : trip.LastCrossingUT);
+
         /// <summary>
         /// Times a mission between a planet and its moon by <see cref="ReadMoonTurn"/>, in place of the
         /// windows it has: a player's loop counts its launches from its own anchor, a mission that carries
@@ -326,13 +330,8 @@ namespace Parsek
             else if (moon != null)
             {
                 double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT;
-                double lastFitUT = Math.Max(moon.LastStationUT, moon.Bends != null
-                    ? Math.Max(trip.LastCrossingUT, moon.Bends.LastEndUT) : trip.LastCrossingUT);
-                IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts = request.DockedCuts;
-                MissionRelaunchSchedule.StayCuts stayCuts = !request.LeavesDockedTimeOut
-                    || MissionRelaunchSchedule.StayCuts.Refuse(
-                        dockedCuts, request.LeadCuts, false, lastFitUT, spanStartUT, spanEndUT) != null
-                        ? null : new MissionRelaunchSchedule.StayCuts(dockedCuts, request.LeadCuts, spanEndUT - spanStartUT);
+                double lastFitUT = LastTimedOf(moon, trip);
+                MissionRelaunchSchedule.StayCuts stayCuts = StayCutsAfter(request, lastFitUT);
                 double spacing = ScheduleSpacing(mission, stayCuts, request.CadenceSeconds);
                 // Only a launch chain has a base and launches to keep: a loop's launches all follow from
                 // its anchor. Those of one timed by its stations hang on how these are read too, and a ship that
