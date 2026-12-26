@@ -2065,9 +2065,7 @@ namespace Parsek
                 return HeldGhostAction.Hold;
 
             // A spawn waiting for its armed Ready placement holds without consuming a retry,
-            // so the first retry after the placement fires in that frame. A throttled retry
-            // would spawn up to a second later, and a trajectory-tail end orbit is rebuilt
-            // with the body's live rotation at spawn time, off the placed group's spot.
+            // so the first retry after the placement fires in that frame, not up to a second later.
             if (spawnDeferredForPlacement)
                 return HeldGhostAction.Hold;
 

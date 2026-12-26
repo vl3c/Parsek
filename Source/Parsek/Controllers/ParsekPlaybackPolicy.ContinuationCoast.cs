@@ -471,9 +471,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: a spawn seed built from the last frames takes the body's rotation of now, so it is off by
-        /// that rotation since the last frame, hundreds of kilometres a second round the Sun. A coast is
-        /// asked long after the end, so it reads the recorded end orbit instead when there is one.
+        /// Pure: a coast whose spawn seed was built from the last frames reads the recorded end orbit
+        /// instead when there is one, so it takes the same conic as the map icon and the camera. Both are
+        /// built with the body's rotation at the last frame.
         /// </summary>
         internal static bool TryReplaceTailSeed(Recording rec, string seedSource, out OrbitSegment segment,
             out bool encodeEndAttitude, out string source, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = null)
@@ -645,10 +645,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the UT the coast's end orbit is built at: the completion's own UT, so a
-        /// trajectory-tail seed (built with the body's rotation now) is not off by the rotation
-        /// over a completion fired well past the end at high warp; the end itself when the
-        /// completion's UT is unknown or before it.
+        /// Pure: the UT the coast's end orbit is built at: the completion's own UT, which can be
+        /// well past the end at high warp (a closed orbit is carried through a moon's sphere up to
+        /// it); the end itself when the completion's UT is unknown or before it.
         /// </summary>
         internal static double ChooseCoastSeedUT(double completionUT, double endUT)
         {

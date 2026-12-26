@@ -8174,7 +8174,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "RevertVesselStrip": 1,
             "RewindSaves": 1,
             "SpawnCollision": 2,
-            "SpawnTerminalOrbit": 4,
+            "SpawnTerminalOrbit": 5,
             "Spawner": 2,
             "StockWarpLimits": 1,
             "SwitchIntentPatch": 3,
