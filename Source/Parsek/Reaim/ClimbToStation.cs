@@ -67,6 +67,8 @@ namespace Parsek.Reaim
         {
             if (carried == null || !(StayOrbit is OrbitSegment stay))
                 return StayOrbit;
+            if (goneStays.TryGetValue(undockShiftSeconds, out OrbitSegment known))
+                return known;
             if (NeedsTheWayOn && asTheShipGoesOn != null)
             {
                 stay = asTheShipGoesOn(stay);
@@ -76,8 +78,6 @@ namespace Parsek.Reaim
             stay.longitudeOfAscendingNode -= TurnDegrees(undockShiftSeconds);
             if (!NeedsTheWayOn)
                 return stay;
-            if (goneStays.TryGetValue(undockShiftSeconds, out OrbitSegment known))
-                return known;
             if (goneStays.Count >= MaxKnown)
                 goneStays.Clear();
             return goneStays[undockShiftSeconds] = ClimbStayOrbit.Between(StayOrbit.Value, stay, DockUT,
