@@ -23208,7 +23208,7 @@ namespace Parsek.InGameTests
                 vesselName = "TestB3",
                 ghost = ghostRoot,
                 reentryFxPendingBuild = true,
-                heatInfos = new System.Collections.Generic.Dictionary<uint, HeatGhostInfo>(),
+                heatInfos = null, // a ship with no heat-animated part, as a break-up piece
                 reentryFxInfo = null,
             };
 

@@ -431,6 +431,59 @@ namespace Parsek.Tests
             Assert.False(engine.IsContinuationCoastTakeover(0, 10.0));
         }
 
+        // catches: REWATCH-SWITCH-TO-COASTING-PROBE-FAILS, the owner's Jool rewatch (2026-12-26): ]
+        // to a probe that coasts between two of its recordings. It came off a carrier, so at the
+        // clock the retire rule of parent-anchored ships took its ghost and the watch was lost.
+        [Fact]
+        public void WatchOnACoastingSeparatedProbe_LoadsItAtItsEnd_AndDoesNotRetireIt()
+        {
+            Recording first = Ended("first", 100, 200);
+            Recording later = Ended("later", 1082, 1102);
+            first.ParentAnchorRecordingId = "carrier";
+            first.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 100,
+                endUT = 200,
+                frames = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = 100, bodyName = "Mun", altitude = 50000 },
+                    new TrajectoryPoint { ut = 200, bodyName = "Mun", altitude = 50000 },
+                },
+            });
+            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            RecordingStore.AddRecordingWithTreeForTesting(first);
+            RecordingStore.AddRecordingWithTreeForTesting(later);
+            int fi = IndexOf(first), li = IndexOf(later);
+
+            double ut = 201.0;
+            var engine = MakeEngine();
+            MakePolicy(engine, () => ut, () => 10f, () => -1, new List<string>(), () => false);
+            var state = new GhostPlaybackState { vesselName = first.VesselName };
+            engine.ghostStates[fi] = state;
+
+            // Not coasting yet: a clock past the end is left as it is.
+            Assert.Equal(700.0, engine.ResolveWatchLoadUT(fi, first, 700.0));
+
+            engine.RunPastEndFrameTailForTesting(fi, first, Flags(first), ut, queueCompletion: true);
+            Assert.True(engine.IsGhostKeptPastEnd(fi));
+            Assert.False(engine.IsGhostKeptPastEnd(li));
+            Assert.True(GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(first, 700.0));
+            Assert.False(GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(first, first.EndUT));
+
+            Assert.Equal(200.0, engine.ResolveWatchLoadUT(fi, first, 700.0));
+            Assert.Equal(150.0, engine.ResolveWatchLoadUT(fi, first, 150.0));
+            Assert.Equal(700.0, engine.ResolveWatchLoadUT(li, later, 700.0));
+
+            // The watch entry itself: past the retire rule it builds the ghost, which needs Unity.
+            Record.Exception(() => engine.EnsureGhostVisualsLoadedForWatch(fi, first, 700.0, 700.0));
+            Assert.False(state.anchorRetiredThisFrame);
+            Assert.DoesNotContain(logLines, l => l.Contains("recorded-relative-retired"));
+            Assert.Contains(logLines, l => l.Contains("[Engine]")
+                && l.Contains("Watch loads a ghost that flies on past its end: #" + fi)
+                && l.Contains("ut=700.0 loadedAt=200.0"));
+        }
+
         // catches: the engine's past-end completion running before the coast takeover hold, or
         // the warp-hide exemption placed after the warp-hide return.
         [Fact]

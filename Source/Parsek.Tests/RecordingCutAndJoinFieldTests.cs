@@ -167,6 +167,7 @@ namespace Parsek.Tests
             .Add("the end of the flight",
                 CutFate.SecondHalf, JoinFate.LaterWhenSet,
                 "TerminalStateValue", "TerminalPredicted", "TerminalRemnantSurvives", "QuietDestroyedEnd",
+                "ExplodedAtEnd",
                 "GroundScanEndOrbit", "RecoveredCrewNames", "GroundScienceClusterNode", "TerminalOrbitInclination",
                 "TerminalOrbitEccentricity", "TerminalOrbitSemiMajorAxis", "TerminalOrbitLAN",
                 "TerminalOrbitArgumentOfPeriapsis", "TerminalOrbitMeanAnomalyAtEpoch", "TerminalOrbitEpoch",
@@ -414,6 +415,7 @@ namespace Parsek.Tests
                 case "RecoveredCrewNames": to.TerminalStateValue = TerminalState.Recovered; break;
                 case "TerminalPredicted":
                 case "TerminalRemnantSurvives":
+                case "ExplodedAtEnd":
                 case "QuietDestroyedEnd": to.TerminalStateValue = TerminalState.Destroyed; break;
                 case "GroundScanEndOrbit":
                     to.TerminalStateValue = TerminalState.Orbiting; to.TerminalPredicted = true; break;

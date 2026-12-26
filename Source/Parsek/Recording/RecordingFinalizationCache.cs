@@ -90,6 +90,11 @@ namespace Parsek
         // descent and ends without the explosion (Recording.QuietDestroyedEnd).
         public bool QuietEnd;
 
+        // The vessel was taken out of the physics range whole, with no part of it exploding (a
+        // mod's cleanup of a lone separator): the Destroyed ending is the observed one and its
+        // replay ends without the explosion too (Recording.QuietDestroyedEnd).
+        public bool RemovedWithoutExplosion;
+
         // Owner ruling 2026-11-22: an Orbiting ending where the ground scan stopped checking
         // (ExtrapolationResult.endedAtGroundScanEnd); the applier stamps it as
         // Recording.GroundScanEndOrbit. In memory only, like the rest of the cache.

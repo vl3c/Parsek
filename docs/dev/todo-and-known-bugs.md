@@ -22,6 +22,43 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, seen working in MRW-24 `2026-12-26_1747`]
+
+- Seen (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC, 18:33:55): `]` from the Poll probe to the Laythe probe did not start, the watch ended and was found again on the Poll probe with the default view. Afterwards `]` no longer offered the Laythe probe until its next recording began.
+- Cause: a ship that came off a carrier is retired where its recording has no place for it. The watch asked for that at the clock, half a minute past the end of the probe's recording, while the probe was drawn on its end orbit (new in 1.0.6). The retired ghost then counted as not drawn, so the key left it out.
+- **Fix:** a watch loads a ghost that flies on past its end (coasting, or waiting for its end spawn) as it was at the end (`GhostPlaybackEngine.ResolveWatchLoadUT`, fed by `IsGhostKeptPastEnd`); the policy puts it on its orbit in the same frame. Test: `ContinuationCoastTests.WatchOnACoastingSeparatedProbe_LoadsItAtItsEnd_AndDoesNotRetireIt`.
+- Not changed: a switch that fails for another reason still comes back with the default view, not the one the player had (`NoteViewForLostWatch` skips an exit that is part of a switch).
+
+## ~~REWATCH-BREAKUP-PIECES-DO-NOT-BURN~~: a replayed ship with no heat-animated part never showed reentry flames [FILED and FIXED 2026-12-26 (1.0.6) from the same log; ghosts, visual, medium; unit test, in-game cell, seen working in MRW-24 `2026-12-26_1747`]
+
+- Seen: the pieces of the Poll probe that broke up in Jool's air at 7.5 km/s, and a piece of debris of the Duna flight in both of its rewatches (`Lazy reentry build skipped ... state.heatInfos is null`). Any probe, piece or stage without an engine or another part with a heat animation was hit, not only break-ups.
+- Cause: such a ship has no list of heat-animated parts, and the build of the flames read that as "the ghost is being rebuilt", gave up and never tried again.
+- **Fix:** only a ghost with no loaded visuals is skipped (`TryPerformLazyReentryBuild`); the next load asks again. Tests: `Bug450B3LazyReentryTests.TryPerformLazyReentryBuild_ShipWithoutHeatParts_IsNotSkipped`; the in-game cell `Bug450B3_LazyBuild_OnEmptyGhostRoot_ClearsFlagAndCountsBuild` now builds with no list.
+
+## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
+
+- Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.
+- Cause: when the root part is lost KSP makes the remains a new vessel with a new id. The old vessel counts as destroyed, although its split point says that the parent goes on (`parentContinues = True`).
+- Way out: at such an end explode only the parts that no piece starting at the same moment carries on. The recordings hold what is needed (the pieces' part ids), so old flights would profit too.
+
+## REWATCH-RETURN-READS-EVERY-RECORDING: coming back from a rewatch reads all recordings again, and so does the save after it [FILED 2026-12-26 from the same log; rewatch, performance, medium; OPEN, not part of SAVE-FREEZE-MANY-RECORDINGS]
+
+- Seen with 667 recordings: 24 s to come back, of which 13.6 s is the load and 11.7 s of that reads recordings that the restore had just reported as unchanged. The next save took 6.7 s because it checked every file again.
+- Cause: the return counts as a cold load (`coldReason=rewatch-return`), and the change of save folder there and back clears the stamps of files already checked (`DetectSaveFolderChange`, `SidecarVerifiedStamps`).
+- Way out: keep the recordings in memory, or at least the stamps, for the files that the restore left alone.
+
+## FAR-WATCH-PICTURE-ROLLS-IN-CLOSE-FLYBYS: the picture rolls when a watched ship passes close to a moon and again when it leaves [FILED 2026-12-26 from the same log; far watch, visual, low; the owner's choice, OPEN]
+
+- Seen: at Bop the picture turned by 90 degrees and 1.8 s later by 96 back; at Laythe by 132 and 175, at Vall by 34.
+- It is the written rule (`design-far-watch.md`, taken from stock): below half the body's radius the picture is level with the horizon, above it with the stars.
+- Way out, if the owner wants it: stay on the stars for a pass that meets neither the air nor the ground.
+
+## FALSE-MISSING-SCIENCE-ON-A-SECOND-COMMIT: a flight that goes on from a committed one logs an error about missing science that is not missing [FILED 2026-12-26 from the owner's Duna flight; career log only, no value changes, low; OPEN]
+
+- Seen (`logs/flights/steam-2026-12-26_1644/KSP.log` on the owner's PC, 16:30:14): `Earnings reconciliation (sci): store delta=104.1 vs ledger emitted delta=0.0` and an ERROR dump, for the recording 97621382 of "Duna 6 - RL Probe". The check after the ledger walk in the same frame found no mismatch, and the science total stood right.
+- Cause: the flight went on from the committed recording, so its tree was committed a second time. The recording's three transmissions (32.9, 21.9 and 49.3) were already in the ledger, so this commit added no row for them. `ReconcileEarningsWindow` still counts their events on the one side and only the rows of this commit on the other.
+- Way out: count an event whose row is already in the ledger for the same recording on both sides, or skip a recording that this commit kept whole.
+
 ## ~~PROBE-JUMPS-300M-FROM-ITS-STAGE~~: right after a separation far out round the Sun the replayed stage jumped about 300 m from its probe [REPORTED 2026-12-26 by the owner from a Mission Rewatch of a flight to Jool's moons, FIXED 2026-12-26 (1.0.6); ghosts, medium; LIVE-PROVEN by SGH-4 `2026-12-26_1742`]
 
 - What the player saw: four probes leave a common stage one after the other. A few seconds after each split the two are suddenly about 300 m apart.
@@ -45,6 +82,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Tests: `RecordedEndOrbitTests.APushAfterTheLastSegment_TakesTheConicOfTheLastFrames`; in-game `StageBesideProbe` (lane SGH-4).
 
 ---
+
 ## ~~PROFILE-FLYBY-GROUPS-AND-BREAKUP~~: a probe's fly-by of Bop lost its group in the Mission Profile, and a probe that burned up at Jool read as two separations [FOUND by the owner and FIXED 2026-12-26; Mission Profile, display only, low]
 
 - Mission: a carrier with probes to Pol, Bop, Vall and Laythe of Jool (the owner's career; the save stays on his PC). Pol's fly-by was one group with `Entered` and `Left`; Bop's and Vall's rows stood loose, `Left Jool SOI` sat under `Sun orbit`, and the probe that burned up drew `Separated`, a header, `Flight` and `End: Destroyed` for each piece it fell into.
@@ -115,6 +153,40 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Two tests read a difference in the last digits of .NET and mono: LOOP-ARC-SEARCH-STOPS-EARLY (fixed on main 2026-12-26) and LOOP-BURN-PLACE-BY-ROUNDING.
 - After main was merged in (2026-12-26) three more failed. Two compared text dumps of an object whose fields came in the order .NET lists them, which can change while the process runs: `LoopShipsTests` and `MissionTripFixtureTests` passed alone and failed in the whole suite. Every such dump now lists its fields by name.
 - The third, `ForgedFlightSteadyTests` on `tylo-vall-laythe-landing`, is FORGED-FLIGHT-TIMES-BY-ROUNDING.
+
+## ~~REMOVED-SEPARATOR-EXPLODES-IN-REPLAY~~: a stack separator that a mod removed exploded in the replay [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; ghosts, low; unit tests only]
+
+- KerbalFX BlastFX takes a lone separator out of the game about a second after it comes off (`DespawnDetachedRingVessel`), with a direct `Vessel.Die`. Nothing explodes in the flight. The recording ends Destroyed in the air, and every Destroyed ending played the explosion. Two in the owner's flight, 0.90 and 0.92 s long; logs on the PC in `logs/flights/steam-2026-12-26_1644` and `logs/flights/steam-2026-12-26_1801-duna6-rewatches`.
+- ~~Fix:~~ the background recorder tells a removal from an explosion. Stock's `Part.explode` goes through `Part.Die`, which fires `onPartWillDie` before `Vessel.Die` (decompiled KSP 1.12.5), so a loaded, unpacked vessel that dies with no such event of its own in the same physics frame was removed whole. Its ending gets the existing `quietEnd` key (`BackgroundRecorder.IsRemovalWithoutExplosion`), which flight, Space Center, preview and the rewatch's line end already read.
+- Flights recorded before have no such mark. They are read at playback, never changed: a lone separator part, no part lost, ended Destroyed 0.5 to 1.5 s after it came off (`RemovedPieceEnding.IsRemovedSeparatorEnd`). In an old flight a lone separator that really exploded within that second vanishes too; a new flight marks a real explosion (`explodedEnd`), so it still explodes.
+- Not covered: the ship the player flies, if a mod removes it whole.
+- Tests: `RemovedPieceQuietEndTests`.
+
+## ~~PROFILE-LOW-HOPS-FILL-THE-LIST~~: every engine hop of a lander was a Liftoff and a Touchdown in the Mission Profile [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; Mission Profile, low]
+
+The owner's lander hopped on its engines to shake a part loose: six hops of 3 to 27 s, at most 1.7 m
+up and 9 m away. Only a stretch of up to 3 s off the ground was read as ground, so each hop was a
+Flight between two surface stays.
+
+**Owner ruling (2026-12-26):** "Leave low hops out".
+
+**Fix:** `MissionPhaseAnalyzer.IsLowHop`: under 60 s, within 5 m of height and under 50 m from the
+takeoff is part of the stay. The hops' engine firings have no `Landing burn` rows; their delta-v is
+the stay's Spent. The Profile's reading only: nothing recorded changes, and flights already in a
+save read the new way too. Design: `design-mission-profile.md` 4.3. Tests: `MissionPhaseAnalyzerTests`
+(`LowHop*`, `LongHighOrFarHop_StillFlew`, `RelativeHop_ReadByItsBodyFixedPoints`, `LaunchThatOnlyHops_IsAStay`).
+
+## ~~LANDED-SPAWN-HANGS-IN-THE-AIR~~: landed ships and dropped pieces appeared up to 2 m above the ground [FOUND 2026-12-26 by the owner in a Duna rewatch, FIXED 2026-12-26; spawn at the end of a recording, medium]
+
+- The owner's parachute debris rested 0.27 m above the terrain height and hung 1.7 m up. A real ship that appears at the end of its recording was raised to at least 2 m over the terrain (`UndergroundSafetyFloorMeters`, item 282), whatever it was recorded at. Near the player stock then settles it; during a rewatch every real ship is far from the active one and stays packed, so it kept hanging. The same rule as PLACED-PART-SPAWN-FLOATS, which exempted placed ground parts only.
+- ~~Fix:~~ the floor is the ground clearance of the recording's own last sample (`recordedGroundClearance`), at most 2 m, over the terrain as it is now; the recorded height is only ever raised. A piece that left physics range within a second or so of touching down has no such sample (lane KSS-1 of 2026-12-26 raised one by 1.4 m; two pieces in the owner's career have the same gap): its end position over the ground height stored with it answers instead (`TerrainHeightAtEnd`). A recording with neither keeps the 2 m. `VesselSpawner.LandedSpawnFloorClearance`, read by the spawn and by `VesselGhoster.ApplyTerrainCorrection`.
+- Checked against eight landed recordings of the owner's career (clearances -0.69 to 1.29 m): each stays at its recorded height. `SpawnSafetyNetTests`; lanes TSS-1 and MRW-8 (2026-12-26) stood at their recorded height, KSS-1 forbids the raise.
+
+## ~~REWATCH-COUNTDOWN-BESIDE-THE-NEXT-SHIP~~: five seconds of countdown between a lander and the rover beside it [ASKED FOR by the owner and DONE 2026-12-26; mission rewatch, low]
+
+- Owner, 2026-12-26: "i don't think we really need it if we can make the transition smoothly".
+- ~~Fix:~~ no "Next: <ship> in N" text when the old ship is still drawn and the next one is on the same body within 250 m (`RewatchDecisions.IsQuietNextShip`). The camera moves at the same moment as before. After a crash and to a ship farther away the countdown stays (design-mission-rewatch.md 14.1 rule 3).
+- Tests: `MissionRewatchNextShipTests` (`S1d_`, `QuietNextShip_`).
 
 ## FORGED-FLIGHT-TIMES-BY-ROUNDING: the last digits can decide when a made-up test flight burns, up to hours apart [FOUND 2026-12-26 by the full Windows suite; test tooling only, no player sees it; FIXED for `tylo-vall-laythe-landing`, OPEN for the others]
 
@@ -371,7 +443,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - The log shows 445 `Ghost map vessel situation owned` lines in 12 s for the Pol probe after its pass, SUB_ORBITAL and ESCAPING in turn. The situation is read from the orbit of the ghost, and that has two writers while the line is held faded out (`lineRule=held-faded-out`): the icon stands on a carrier orbit made for its place (`Placed reseed`, below the ground of Jool, so SUB_ORBITAL), and every tenth of a second the segment update puts the real, open orbit back (ESCAPING).
 - No event is fired (the policy writes both fields), the icon stays where it belongs. From the code it is not new with the probes: it needs only an open orbit and a faded line (not looked for in older logs). The real orbit is put aside and restored when the line shows again.
-- Way out: let the segment update leave a placed carrier alone, or log and resolve the situation from the orbit put aside.
+- Seen again 2026-12-26, wider than the title: in the owner's Jool rewatch (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC) it made 35,965 log lines, on ghosts whose line was not faded too. A second cause: when the game draws more than one frame in a physics tick, the time step is zero, the velocity taken from two places comes out as zero (`GhostIconPlacedWriter.FiniteDifferenceVelocity`) and is replaced by 0.5 m/s eastward (`GhostIconPlacement`), so about every second frame the ghost has a wrong orbit. The icon stands right.
+- Way out: let the segment update leave a placed carrier alone, or log and resolve the situation from the orbit put aside. For the second cause: keep the last velocity when the time did not move on.
 
 ## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25; far watch, low; LIVE-PROVEN by FW-40 `2026-12-25_1544`]
 
@@ -986,24 +1059,29 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION: the first launch from Bop or Tylo to a station round Duna jumps and is not drawn at the dock [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, computed, not seen in the game]
+## ~~LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION~~: the first launch from Bop or Tylo to a station round Duna jumped and was not drawn at the dock [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 on the owner's word; mission loops and supply routes, flown in the game by lane FFL-140]
 
-- What the simulator's replay shows, on `Bop base > Duna station`, `Bop station > Duna station` and `Tylo station > Duna station`: the first launch hangs at the edge of Duna's space (5 minutes from the Bop base, about 40 from the two stations), jumps by the size of that space (48,000 km), and is not drawn from 150 s before the dock on (in a loop also not for the 10 minutes it is docked). Launches 2 to 5 come in cleanly.
-- The jump is the kind the owner accepts where no better way in is found (2026-12-26); that the ship is not drawn is a fault.
-- The same is seen on every launch of the example `KSC to Tal station` of Outer Planets Mod: 150 s before the dock the ship is gone. That trip has two faults more: 11 of 12 launches step by 0.14 to 0.52 radii as they come into Wal's space, with a corner of 1 to 3 degrees, so not the jump the owner accepts; and launches 5 and 6 jump by one radius as they leave Kerbin's.
-- Cause of the jump: on that window the straight line between the two planets stands steeply (65 degrees), so the way in can be turned only with a bend in mid-course. The second calculation, which turns the way out too, finds that bend next to nothing (`FoldTooSmall`), drops it, and drops the turned way in with it.
-- Cause of the missing ship: a window whose way in is not turned does not borrow the approach recorded beside the station (`ReaimedTrajectory.IsBesideAVesselAt` answers no while `LandingTurnBodies.IsNone`), and nothing else covers those 150 s. By reading, the same at Tal; not tried there. The change that keeps looped ships drawn after a recording ends (PR 3831) does not cover it: replayed on that branch, the Bop base trip is the same.
-- Tried on a scratch copy, not built: `ReaimPlaybackResolver` already asks `OrbitArrivalTurn.IsTheLeastSteep` there, but the rule holds only when the first calculation was refused for its tilt (`ReasonTiltRepin`). Here it was refused for a line over 60 degrees steep (`ReasonVinfLatitude`); the copy let the rule hold for that too. No jump and no missing ship on the three trips, whose first launch arrives 13 to 30 minutes earlier or later; the Bop base trip still waits about 18 minutes at the edge and comes in with a corner of 90 degrees.
-- To do when it is built: that refusal comes before the checks of the way in (inbound, entry radius), so run them (`OrbitArrivalTurn.EntryRefusal`) and keep a limit on the steepness; play the Outer Planets trips, whose lines are steep more often; and give the missing ship a fix of its own, since any other window with an unturned way in still loses it.
+- What the simulator's replay showed, on `Bop base > Duna station`, `Bop station > Duna station` and `Tylo station > Duna station`: the first launch hung at the edge of Duna's space (5 minutes from the Bop base, about 40 from the two stations), jumped by the size of that space (48,000 km), and was not drawn from 150 s before the dock on (in a loop also not for the 10 minutes it is docked). Launches 2 to 5 came in cleanly.
+- Cause of the jump: on that window the straight line between the two planets stands steeper than 60 degrees, so one arc was refused before it was solved (`vinf-latitude`) and only a bend in mid-course turned the way in. The second solve, which turns the way out too, finds that bend next to nothing (`fold-too-small`), drops it, and dropped the turned way in with it.
+- **Fix:** such an arc is turned after all, as one refused for its tilt already was (#3824): `OrbitArrivalTurn.IsTheLeastSteepUnsolved`, asked by the joint solve in `ReaimPlaybackResolver.ApplyDepartureTurn`. The refusal had come before the checks of a turned way in, so the solve runs them itself (`OrbitDepartureTurn.Inputs.SteepArrival`): it comes in from outside, stays outside the recorded entry radius before it, and is at most 80 degrees steep, the limit a way out has.
+- Cause of the missing ship: a window whose way in is not turned names every body but the Sun, no planet, and `ReaimedTrajectory.IsBesideAVessel` asked for the planet. The same on every launch of `KSC to Tal station` of Outer Planets Mod.
+- **Fix:** it asks what the window names. The ship is drawn beside its station also where its way in was not turned, except on a window whose braking burn was timed anew, which names no body (owner, 2026-12-26: a ship is always drawn, also where it jumps).
+- Measured on all 946 trips, as loops and as routes, five launches each: the three trips come in without a jump and no ship is out of sight anywhere. Only those three first launches arrive at another time (13 minutes earlier from the Bop base, 30 minutes later from the two stations), and the one from the Bop base leaves 96 s later; every other launch is as it was.
+- Left: `Bop base > Duna station` still waits about 18 minutes at Duna's edge on its first launch and comes in with a corner of 90 degrees. `KSC to Tal station` keeps two faults: 11 of 12 launches step by 0.14 to 0.52 radii as they come into Wal's space, with a corner of 1 to 3 degrees, so not the jump the owner accepts; and launches 5 and 6 jump by one radius as they leave Kerbin's.
+- Tests: `NoFrameBesideThePathTests`, `ReaimRecordedLaunchTests.BesideAVesselAfterTheArrival_TheRecordingIsDrawn`, `OrbitDepartureTurnFixtureTests.ASteepArrival_PassesTheGatesOfATurnedWayIn`. Lane `FFL-140` (`bop-station-duna-station`), green on its first flight, 2026-12-26_1607.
 
-## LOOP-ONE-FRAME-BESIDE-ITS-PATH: for one frame at the edge of a planet's or moon's space a ship is drawn where the recorded flight was [FILED 2026-12-26 from the simulator's trips; mission loops and supply routes, computed, not seen in the game]
+## ~~LOOP-ONE-FRAME-BESIDE-ITS-PATH~~: for one frame at the edge of a planet's or moon's space a ship was drawn where the recorded flight was [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 on the owner's word; mission loops and supply routes, computed, not flown in the game]
 
-- For 0.02 s, one physics step, the replay places the ship on the recorded path and not on the turned one, from 5 km up to millions of km away. 365 of the 946 trips have it on some launch.
-- It can only be seen at 1x at that very moment.
-- Cause at a moon: `TrajectoryMath.CloseEdgeHoles` runs before the aimed last coast is put in (`AimedAtItsMoon`), so 0.02 s of the coast it replaces are left over.
-- Cause where a recording is cut at the edge (leaving Moho, Dres, Eeloo): the next recording's first orbit begins 0.02 s after the recording does, and that moment is drawn from the recorded samples.
-- Tried on a scratch copy, not built: close the holes only after `AimedAtItsMoon`, and let the first orbit begin with its recording when it is less than `TrajectoryMath.EdgeHoleSeconds` late. With both, no such frame on 126 trips flown as loops (88 had one); no jump, corner or missing ship changed on them through it. Arrivals moved by up to 4 minutes on a few trips; the copy also held the tries for Duna and Jool, so which one moved them is not known.
-- To do when it is built: a drawing fix must leave every arrival time as it is, so extend only the built list and not the recorded orbits; look at the other place that closes the holes before the last coast is put in (`OrbitWaitArrivalAim`); and play the trips as routes too, with stations that hold and landings.
+- For 0.02 s, one physics step, the replay placed the ship on the recorded path and not on the turned one, from 5 km up to millions of km away. 365 of the 946 trips had it on some launch. It could only be seen at 1x at that very moment.
+- Cause at a moon: `TrajectoryMath.CloseEdgeHoles` ran before the aimed last coast was put in (`AimedAtItsMoon`), so 0.02 s of the coast it replaces were left over.
+- **Fix:** the holes are closed after it (`ReaimPlaybackResolver.TryGetOrBuildEntry`).
+- Cause where a recording is cut at the edge (leaving Moho, Dres, Eeloo): the next recording's first orbit begins 0.02 s after the recording does, and that moment was drawn from the recorded samples.
+- **Fix:** the window's first orbit begins with its recording (`TrajectoryMath.BeginAtTheCut`). Only the built window is changed, never the recorded orbits, so no launch or arrival moves.
+- Cause on a flight past or to several planets, home again, or to a station round the Sun: the aimed arc and what was flown near the planet meet within the same 0.02 s, and nothing closed that hole.
+- **Fix:** `TourPath.SegmentsOf` closes it, at both ends of a recording too.
+- Measured on all 946 trips, as loops and as routes, five launches each: no such frame is left (before, 4,180 launches had one), and no other launch, arrival, jump or corner changed. None is left on the simulator's examples either.
+- Not changed: `OrbitWaitArrivalAim` also closes the holes before a moon's coast is put in (through `TurnPieceSurface`). No trip of the simulator shows such a frame there, before or after.
+- Test: `NoFrameBesideThePathTests`.
 
 ## LOOP-STEP-AT-JOOLS-EDGE: one launch steps by 63 km as it comes into Jool's space [FILED 2026-12-26 from the simulator's trips; mission loops, low, computed]
 
@@ -1018,7 +1096,7 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - **Fix:** the window's own path is put back before the other way is looked for (`ReaimPlaybackResolver.BuildWindowSegments` and `BuildKeptLegWindow`).
 - Cause of Eeloo to Gilly: a launch every seventh window left no spare time to wait up to one lap of Gilly, and the room was only given up to the fourth window.
 - **Fix:** a flight that is longer than four windows by itself may take one window more (`ReaimWindowPlanner.ReserveLandingHoldRoom`). With several ships under way it is one ship more, not fewer launches.
-- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). Accepted by the owner on 2026-12-26 where no better way in was found. 114 of the 140 are at Moho, whose ground turns once in 56 days, so for about half the windows the landing place lies on the far side; on 15 launches from KSC, Dres and Eeloo to a Moho base 7 jump, 5 with flights up to 40% longer, 4 with 30% longer and 25% dearer. The simulator marks all of them since 2026-12-26: 140 of the first five launches, on 74 of 1,892 ways to fly its trips (before, it left out those whose corner is 90 degrees or more, and named 20 ways).
+- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). Accepted by the owner on 2026-12-26 where no better way in was found. 114 of the 140 are at Moho, whose ground turns once in 56 days, so for about half the windows the landing place lies on the far side; on 15 launches from KSC, Dres and Eeloo to a Moho base 7 jump, 5 with flights up to 40% longer, 4 with 30% longer and 25% dearer. The simulator marks all of them since 2026-12-26: 140 of the first five launches, on 74 of 1,892 ways to fly its trips (before, it left out those whose corner is 90 degrees or more, and named 20 ways). The six at Duna are gone since (~~LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION~~): 134 on 68 ways.
 - Tests: `LateArrivalTests` (every ship under way), `LandingCadenceReserveTests.Reserve_FlightLongerThanTheBound_TakesOneWindowMore`.
 
 ## ~~LOOP-ONE-LAUNCH-LEAVES-UNTURNED~~: on three trips from a moon to a station one launch of the first five left in the recorded direction [FILED 2026-12-26 from the simulator's trips; FIXED 2026-12-26 (1.0.6); mission loops and supply routes, medium]
@@ -1893,6 +1971,7 @@ Between that recording's leaf check line and the next one's there is no file rea
 - Seen: about 4 to 5 a minute on the owner's modded install, with and without a test copy of KSP running (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC). The long freezes of that rewatch belong to other mods (Parallax, EVE, Scatterer).
 - Read 2026-12-24: no periodic Parsek work that could cost 50 ms was found, but every slow-pass line started above these stalls (flags pass 250 ms, log write 1 s, frame gap 2 s).
 - Built 2026-12-24: the `Frame gap:` line also reports a frame over 0.1 s that is at least 3 times the usual frame (one per 5 s, the rest counted), with the time `ParsekFlight` itself took (update, playback, late update, windows), and `Log write stalled` starts at 0.1 s.
+- Read 2026-12-26 in the owner's Jool rewatch (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC): the long stalls are EVE loading its clouds (1.6 s at Jool, 1.2 s at Laythe), the regular ones of 0.11 s, about every 14 s, are garbage collections. Two stay unexplained: 0.28 s at 18:40:47 and 0.44 s at 18:46:04.
 - Left: read those lines in the next rewatch log. Large `parsekFlight` numbers name the Parsek part; small ones with no `Log write stalled` line and no slow ledger walk mean stock, another mod or the PC, and this closes.
 
 ---
