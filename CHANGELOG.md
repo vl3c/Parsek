@@ -6,8 +6,6 @@ All notable changes to Parsek are documented here.
 
 ## 1.0.6
 
-Not released yet.
-
 ### Watching and Mission Rewatch
 
 - **V also shows the cabin of a crewed ship you watch,** with the flight outside the windows and
