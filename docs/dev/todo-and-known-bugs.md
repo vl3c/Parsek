@@ -2920,7 +2920,7 @@ Owed: the in-game proof, lane RACE-1 (T-13).
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
 `RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
 
-## ~~MP-DEBRIS-LIMIT: a multiplayer game does not fill up with debris~~ [DONE 2026-12-26, PR #PRNUM; multiplayer R1-30, design 7.12]
+## ~~MP-DEBRIS-LIMIT: a multiplayer game does not fill up with debris~~ [DONE 2026-12-26, PR 3848; multiplayer R1-30, design 7.12]
 
 The owner's ruling of 2026-12-26: debris may not pile up in a long multiplayer game, "100 for everyone".
 Stock's "Max Persistent Debris" does it, but it is a setting of each player's KSP and can be turned off.
