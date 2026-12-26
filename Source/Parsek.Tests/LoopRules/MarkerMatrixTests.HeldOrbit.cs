@@ -24,59 +24,52 @@ namespace Parsek.Tests.LoopRules
         // A coast whose orbit dips under the ground is in no segment of the chain, and the clock can come into it from
         // anywhere: a warp button, or time warp past the burn before it.
         // catches: the orbit of before the jump, line and icon, until the next flown part (lane LCO-2, 170 km over Dres).
-        [Theory]
-        [MemberData(nameof(Keys))]
-        public void AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft(string key)
+        internal static void NoOrbitTheShipHasLeft(LoopWorld world, LoopFlight f)
         {
-            MatrixRow row = AllRows.Single(r => r.Key == key);
-            using (LoopWorld world = WorldOf(row))
+            if (GhostPlaybackLogic.UnitMemberOverlaps(f.Unit))
+                return;
+            List<Decided> all = Decide(world, f);
+            List<Decided> conics = all.Where(d => d.Sample.Coverage == Coverage.InSegment && d.Sample.Treatment == Treatment.StockConic
+                    // The turn of a landing or a departure is put on the drawn orbit later than here.
+                    && OffTheShip(world, d.Sample.Segment.Payload.Conic, d) < OffMetres).ToList();
+            double worst = 0.0;
+            string where = "";
+            int undrawn = 0;
+            var blank = new List<string>();
+            foreach (Decided gap in all.Where(d => d.Sample.Coverage == Coverage.InInteriorGap))
             {
-                LoopFlight f = row.Load(world);
-                if (f.Refusal != null || GhostPlaybackLogic.UnitMemberOverlaps(f.Unit))
-                    return;
-                List<Decided> all = Decide(world, f);
-                List<Decided> conics = all.Where(d => d.Sample.Coverage == Coverage.InSegment && d.Sample.Treatment == Treatment.StockConic
-                        // The turn of a landing or a departure is put on the drawn orbit later than here.
-                        && OffTheShip(world, d.Sample.Segment.Payload.Conic, d) < OffMetres).ToList();
-                double worst = 0.0;
-                string where = "";
-                int undrawn = 0;
-                var blank = new List<string>();
-                foreach (Decided gap in all.Where(d => d.Sample.Coverage == Coverage.InInteriorGap))
+                if ((gap.Sample.LeftOutCoast.Payload.HasConic || gap.Sample.BeforeGap.Treatment == Treatment.TracedPath)
+                    && !GhostRenderDirector.Decide(gap.Sample, default(GhostRenderIntent), "x").Visible)
+                    undrawn++;
+                if (gap.Sample.BeforeGap.Treatment == Treatment.TracedPath && !gap.Sample.LeftOutCoast.Payload.HasConic
+                    && NoLineAt(world, f, gap))
+                    blank.Add(FormattableString.Invariant($"member {gap.Member} at {gap.UT:R}"));
+                foreach (Decided from in conics)
                 {
-                    if ((gap.Sample.LeftOutCoast.Payload.HasConic || gap.Sample.BeforeGap.Treatment == Treatment.TracedPath)
-                        && !GhostRenderDirector.Decide(gap.Sample, default(GhostRenderIntent), "x").Visible)
-                        undrawn++;
-                    if (gap.Sample.BeforeGap.Treatment == Treatment.TracedPath && !gap.Sample.LeftOutCoast.Payload.HasConic
-                        && NoLineAt(world, f, gap))
-                        blank.Add(FormattableString.Invariant($"member {gap.Member} at {gap.UT:R}"));
-                    foreach (Decided from in conics)
+                    GhostRenderIntent before = GhostRenderDirector.Decide(from.Sample, default(GhostRenderIntent), "x");
+                    GhostRenderIntent held = GhostRenderDirector.Decide(gap.Sample, before, "x");
+                    if (!held.Visible || !held.Payload.HasConic)
+                        continue;
+                    // At the edge of a sphere of influence the orbit up to it is held for the moment to the next one.
+                    if (held.SegmentEndUT == gap.Sample.GapStartUT && gap.UT - gap.Sample.GapStartUT <= ProximityRateSelector.MidInterval)
+                        continue;
+                    OrbitSegment orbit = held.Payload.Conic;
+                    if (ShadowRenderDriver.ShouldSkipReaimSegment(true, orbit.bodyName == "Sun",
+                        f.Unit.FliesAimedOrbits, gap.Aimed, gap.Sample.HasOwnGeometry))
                     {
-                        GhostRenderIntent before = GhostRenderDirector.Decide(from.Sample, default(GhostRenderIntent), "x");
-                        GhostRenderIntent held = GhostRenderDirector.Decide(gap.Sample, before, "x");
-                        if (!held.Visible || !held.Payload.HasConic)
-                            continue;
-                        // At the edge of a sphere of influence the orbit up to it is held for the moment to the next one.
-                        if (held.SegmentEndUT == gap.Sample.GapStartUT && gap.UT - gap.Sample.GapStartUT <= ProximityRateSelector.MidInterval)
-                            continue;
-                        OrbitSegment orbit = held.Payload.Conic;
-                        if (ShadowRenderDriver.ShouldSkipReaimSegment(true, orbit.bodyName == "Sun",
-                            f.Unit.FliesAimedOrbits, gap.Aimed, gap.Sample.HasOwnGeometry))
-                        {
-                            undrawn += gap.Sample.LeftOutCoast.Payload.HasConic ? 1 : 0;
-                            continue;
-                        }
-                        double off = OffTheShip(world, orbit, gap);
-                        if (off <= worst)
-                            continue;
-                        worst = off;
-                        where = FormattableString.Invariant($"member {gap.Member} at {gap.UT:R} on the orbit of member {from.Member} at {from.UT:R}");
+                        undrawn += gap.Sample.LeftOutCoast.Payload.HasConic ? 1 : 0;
+                        continue;
                     }
+                    double off = OffTheShip(world, orbit, gap);
+                    if (off <= worst)
+                        continue;
+                    worst = off;
+                    where = FormattableString.Invariant($"member {gap.Member} at {gap.UT:R} on the orbit of member {from.Member} at {from.UT:R}");
                 }
-                Assert.Equal(0, undrawn);
-                Assert.Equal(new string[0], blank.ToArray());
-                Assert.True(worst < OffMetres, FormattableString.Invariant($"{f.Name}: {worst:G6} m off: {where}"));
             }
+            Assert.Equal(0, undrawn);
+            Assert.Equal(new string[0], blank.ToArray());
+            Assert.True(worst < OffMetres, FormattableString.Invariant($"{f.Name}: {worst:G6} m off: {where}"));
         }
 
         // Past a burn's last sample no line lies ahead before the next orbit starts: the burn's own must stay.

@@ -10,18 +10,13 @@ namespace Parsek.Tests.LoopRules
     /// The owner's ruling of 2026-12-26 over the rows of the matrices: from the moment a ship of the flight is there, it is drawn
     /// until the launch is over, with no gap (docs/dev/route-and-loop-rules.md, "The ship is always drawn"). One that was
     /// destroyed, recovered, docked or boarded is drawn until then. The moments between two recordings, too short for the
-    /// instants read here, are asked for by <see cref="SeamHoldMatrixTests.Check"/>.
+    /// instants read here, are asked for by <see cref="SeamHoldMatrixTests.Check"/>. The matrix classes ask it of their rows
+    /// (<see cref="RowCheck.Drawn"/>).
     /// </summary>
     [Collection("Sequential")]
     public class AlwaysDrawnTests : IDisposable
     {
         private const int Instants = 60;
-
-        private static IEnumerable<MatrixRow> AllRows
-            => SituationMatrixTests.AllRows.Concat(ProbesToJoolMatrixTests.Rows).Concat(ForgedMatrixTests.AllRows).Concat(OuterPlanetsMatrixTests.AllRows)
-                .Where(r => r.Refusal == null);
-
-        public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
 
         private readonly ITestOutputHelper output;
 
@@ -33,20 +28,11 @@ namespace Parsek.Tests.LoopRules
 
         public void Dispose() => LoopFlight.ResetProduct();
 
-        [Theory]
-        [MemberData(nameof(Keys))]
-        public void EveryShip_IsDrawnUntilTheLaunchIsOver(string key)
+        internal static void EveryShipIsDrawn(LoopFlight f)
         {
-            MatrixRow row = AllRows.Single(r => r.Key == key);
-            using (LoopWorld world = OuterPlanetsFlights.Names.Contains(row.Name) ? OuterPlanetsTable.World() : LoopWorld.Stock())
-            {
-                LoopFlight f = row.Load(world);
-                if (f.Refusal != null)
-                    return;
-                List<string> gaps = Gaps(f);
-                SeamHoldMatrixTests.Check(f, gaps);
-                Assert.True(gaps.Count == 0, string.Join("\n", gaps));
-            }
+            List<string> gaps = Gaps(f);
+            SeamHoldMatrixTests.Check(f, gaps);
+            Assert.True(gaps.Count == 0, string.Join("\n", gaps));
         }
 
         // The recording of the ship that leaves the station round Duna ends 45 s after the undock, beside the station, which is
@@ -56,7 +42,7 @@ namespace Parsek.Tests.LoopRules
         {
             using (LoopWorld world = LoopWorld.Stock())
             {
-                LoopFlight f = AllRows.Single(r => r.Name == "ike-station-recorded" && r.Mode == MatrixRow.Loop).Load(world);
+                LoopFlight f = SituationMatrixTests.AllRows.Single(r => r.Name == "ike-station-recorded" && r.Mode == MatrixRow.Loop).Load(world);
                 int ship = f.Committed.FindIndex(r => r.RecordingId == "1331a21bddfb49418be6ebec99dabf98");
                 double endUT = f.Committed[ship].EndUT;
                 var probe = new ReplayProbe(f);

@@ -121,13 +121,28 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PastAMoon, Route, "sarnus-past-tekto-havous").Refused("MissingRouteProof"),
         };
 
-        public static IEnumerable<object[]> Keys => Rows.Select(r => new object[] { r.Key });
+        // One loop here starts its next copy before the last has landed: MarkerMatrixTests.LiveAt needs a clock that only goes up.
+        private static bool LeavesOut(MatrixRow row, RowCheck check) => check != RowCheck.Rules && row.Name == "crokslev-tilted-orbit-landing";
+
+        private static readonly RowChecks Held = new RowChecks(() => Rows, () => MinorPlanetsTable.World(), LeavesOut,
+            RowCheck.Rules, RowCheck.Marker, RowCheck.NoOrbitLeft);
+
+        public static IEnumerable<object[]> Keys => Held.Keys(RowCheck.Rules);
+        public static IEnumerable<object[]> MarkerKeys => Held.Keys(RowCheck.Marker);
 
         public MinorPlanetsMatrixTests(ITestOutputHelper output) : base(output, () => MinorPlanetsTable.World()) { }
 
         [Theory]
         [MemberData(nameof(Keys))]
-        public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(Rows.Single(r => r.Key == key));
+        public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Hold(Held, key, RowCheck.Rules);
+
+        [Theory]
+        [MemberData(nameof(MarkerKeys))]
+        public void TheMarker_StandsWithTheShip(string key) => Hold(Held, key, RowCheck.Marker);
+
+        [Theory]
+        [MemberData(nameof(MarkerKeys))]
+        public void AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft(string key) => Hold(Held, key, RowCheck.NoOrbitLeft);
 
         // catches: a flight that no row holds to the rules, or one held under a section it was not made for.
         [Fact]
