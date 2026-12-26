@@ -229,7 +229,7 @@ namespace Parsek
                         // is drawn.
                         if (TryResolveCheckpointSectionOrbitPoint(
                                 index, sectionIdx, section, playbackUT,
-                                WorldPositionLoopTurnBack(state, playbackUT, coastLeadSeconds, unstampedCut), traj.RecordingId,
+                                WorldPositionLoopTurnBack(state, playbackUT, coastLeadSeconds, unstampedCut), traj,
                                 out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint,
                                 queryRiderState: state))
                         {

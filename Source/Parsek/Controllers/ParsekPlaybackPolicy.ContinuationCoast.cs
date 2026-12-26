@@ -18,6 +18,8 @@ namespace Parsek
         public string RecordingId;
         public string VesselName;
         public string TakeoverRecordingId;
+        // The recording that id names when the coast began.
+        public Recording Takeover;
         public double EndUT;
         public double TakeoverUT;
         public double TakeoverEndUT;
@@ -1116,6 +1118,7 @@ namespace Parsek
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName,
                 TakeoverRecordingId = takeover.RecordingId,
+                Takeover = takeover,
                 EndUT = rec.EndUT,
                 TakeoverUT = takeoverUT,
                 TakeoverEndUT = takeover.EndUT,
@@ -1307,7 +1310,7 @@ namespace Parsek
             {
                 placed = host.Positioner.TryPositionContinuationCoast(coast.State.ghost, ref coast.Segment,
                     coast.EncodeEndAttitude, currentUT, coast.OrbitCacheKey, coast.RecordingId,
-                    attitudeTraj: CoastTrajectoryAt(index, coast.RecordingId), state: coast.State);
+                    attitudeTraj: CoastTrajectoryAt(index, coast.RecordingId), next: coast.Takeover, state: coast.State);
             }
             coast.EncodeEndAttitude = false;
             if (placed && coast.State != null)

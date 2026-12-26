@@ -19,7 +19,8 @@ namespace Parsek
             out double blendSeconds,
             out string anchorSource,
             bool useCache = true,
-            GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn))
+            GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn),
+            Vector3d orbitJoin = default(Vector3d))
         {
             weightedOffset = Vector3d.zero;
             rawOffset = Vector3d.zero;
@@ -74,7 +75,8 @@ namespace Parsek
                 Vector3d orbitAtAnchor = planetTurn.Apply(
                     orbit.referenceBody != null ? orbit.referenceBody.position : Vector3d.zero,
                     orbit.getPositionAtUT(anchorUT));
-                rawOffset = anchorWorld - orbitAtAnchor;
+                // What the tail is joined by already (OrbitPointJoin) is not left to fade.
+                rawOffset = anchorWorld - orbitAtAnchor - orbitJoin;
                 if (!ParsekFlight.IsFiniteVector3d(rawOffset))
                     return false;
 

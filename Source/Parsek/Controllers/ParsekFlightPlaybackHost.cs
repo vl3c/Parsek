@@ -240,7 +240,7 @@ namespace Parsek
                 // orbital rotation inputs.
                 Vector3d rawOrbitPos = orbit.getPositionAtUT(e.OrbitDrawUT);
                 Vector3d orbitContinuityOffset = ParsekFlightGhostPositioner.ResolveOrbitContinuityOffset(e, e.orbitUT);
-                Vector3d targetPos = rawOrbitPos + orbitContinuityOffset;
+                Vector3d targetPos = rawOrbitPos + e.orbitJoinOffset + orbitContinuityOffset;
                 Quaternion targetRot = e.ghost.transform.rotation;
 
                 // FRAME: lifted to Y-up WORLD at the read, so every LookRotation in
@@ -4058,7 +4058,7 @@ namespace Parsek
             {
                 bool drawn = host.Positioner.TryPositionContinuationCoast(state.ghost, ref lineEndCoastSegment, false,
                     endUT + coastSeconds, LineEndCoastCacheKey, traj.RecordingId, state, traj);
-                if (drawn && host.Positioner.TryResolveOrbitPlace(lineEndCoastSegment, LineEndCoastCacheKey, endUT, out orbitStart))
+                if (drawn && host.Positioner.TryResolveOrbitPlace(lineEndCoastSegment, LineEndCoastCacheKey, endUT, out orbitStart, traj))
                     ParsekLog.VerboseRateLimited("Policy", "line-end-coast-" + index.ToString(CultureInfo.InvariantCulture),
                         string.Format(CultureInfo.InvariantCulture,
                             "Watched line-end ghost coasting: #{0} id={1} coastS={2:F1} fromEndM={3:F0}",
@@ -4074,7 +4074,7 @@ namespace Parsek
                 ParsekPlaybackPolicy.ReadBodyShape, out lineEndCoastSegment, out source);
             if (chosen)
             {
-                if (host.Positioner.TryResolveOrbitPlace(lineEndCoastSegment, LineEndCoastCacheKey, endUT, out orbitStart))
+                if (host.Positioner.TryResolveOrbitPlace(lineEndCoastSegment, LineEndCoastCacheKey, endUT, out orbitStart, traj))
                     gap = (orbitStart - (Vector3d)state.ghost.transform.position).magnitude;
                 chosen = gap <= LineEndCoastMaxStartGapMeters
                     && host.Positioner.TryPositionContinuationCoast(state.ghost, ref lineEndCoastSegment, true,
@@ -4124,14 +4124,14 @@ namespace Parsek
                 return false;
             if (host.policy != null
                 && host.policy.continuationCoasts.TryGetValue(id, out ContinuationCoast coast))
-                return host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place);
+                return host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place, traj, coast.Takeover);
             if (heldOrbitGhosts.TryGetValue(id, out HeldOrbitGhost held))
-                return host.Positioner.TryResolveOrbitPlace(held.Segment, held.OrbitCacheKey, currentUT, out place);
+                return host.Positioner.TryResolveOrbitPlace(held.Segment, held.OrbitCacheKey, currentUT, out place, traj);
             WatchedHoldGhost h = watchedHoldGhost;
             if (h == null || !string.Equals(h.RecordingId, id, StringComparison.Ordinal))
                 return false;
             if (h.Placement == WatchedHoldPlacement.EndOrbit)
-                return host.Positioner.TryResolveOrbitPlace(h.Segment, h.OrbitCacheKey, currentUT, out place);
+                return host.Positioner.TryResolveOrbitPlace(h.Segment, h.OrbitCacheKey, currentUT, out place, traj);
             if (h.Placement != WatchedHoldPlacement.BodyFixed || !h.HasPose || h.Body == null)
                 return false;
             place = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);

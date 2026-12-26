@@ -463,6 +463,8 @@ namespace Parsek
             // reads the orbit at OrbitDrawUT, and orbitUT stays the recorded UT.
             public double orbitLeadSeconds;
             internal double OrbitDrawUT => orbitUT + orbitLeadSeconds;
+            // What the orbit was drawn moved by to meet its recorded points (OrbitPointJoin), a world vector.
+            public Vector3d orbitJoinOffset;
             public Vector3d orbitContinuityOffset;
             public bool hasOrbitContinuityOffset;
             public double orbitContinuityAnchorUT;

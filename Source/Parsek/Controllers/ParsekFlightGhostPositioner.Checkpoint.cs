@@ -141,7 +141,7 @@ namespace Parsek
             TrackSection section,
             double playbackUT,
             LoopTurnBack turnBack,
-            string recordingId,
+            IPlaybackTrajectory traj,
             out CheckpointPlacementSurface surface,
             out string reason,
             out CheckpointOrbitPoint point,
@@ -153,7 +153,7 @@ namespace Parsek
             if (surface != CheckpointPlacementSurface.Orbit)
                 return false;
             return TryComputeCheckpointOrbitPoint(
-                recordingIndex, sectionIdx, section, playbackUT, turnBack, recordingId, out point,
+                recordingIndex, sectionIdx, section, playbackUT, turnBack, traj, out point,
                 queryRiderState);
         }
 
@@ -163,11 +163,12 @@ namespace Parsek
             TrackSection section,
             double playbackUT,
             LoopTurnBack turnBack,
-            string recordingId,
+            IPlaybackTrajectory traj,
             out CheckpointOrbitPoint point,
             GhostPlaybackState queryRiderState = null)
         {
             point = default(CheckpointOrbitPoint);
+            string recordingId = traj?.RecordingId;
             if (!TryFindCheckpointOrbitSegment(section, playbackUT, out OrbitSegment segment, out int checkpointIdx))
                 return false;
 
@@ -196,6 +197,20 @@ namespace Parsek
                 return false;
             if (!ParsekFlight.IsFiniteVector3d(velocity))
                 velocity = Vector3d.zero;
+
+            // Section 7.7 BubbleEntry/Exit (and any other section 7.x candidate landing on a
+            // Checkpoint section): the rigid translation epsilon goes on top of the conic
+            // position. It is measured against this section's Kepler point
+            // (AnchorPropagator.TryResolveBoundaryInstantEpsilon), so it adds to the orbit
+            // placement exactly (additive in world space, HR-15 frozen-once).
+            bool hasAnchorEps = ParsekFlight.allowRenderAnchorCorrectionInterval(
+                recordingId, sectionIdx, playbackUT, false,
+                out Vector3d anchorEps, out string anchorCorrectionReason);
+
+            // Without one the conic is joined to the points around it, as every other orbit placement is.
+            if (!hasAnchorEps)
+                rawOrbitPos += OrbitJoinOffset(OrbitJoinOf(traj), segment, cacheKey, orbit, orbitBody, rawOrbitPos,
+                    playbackUT, turnBack.OrbitUT(playbackUT));
 
             // A loop draws a body-fixed frame turned with the planet by the replay offset (less
             // the shift the frame is drawn with); the conic takes the same turn so a looped
@@ -240,15 +255,6 @@ namespace Parsek
             Vector3d pointPos = orbitBody.GetWorldSurfacePosition(pointLat, pointLon, pointAlt);
             if (!ParsekFlight.IsFiniteVector3d(pointPos))
                 return false;
-
-            // Section 7.7 BubbleEntry/Exit (and any other section 7.x candidate landing on a
-            // Checkpoint section): the rigid translation epsilon goes on top of the conic
-            // position. It is measured against this section's Kepler point
-            // (AnchorPropagator.TryResolveBoundaryInstantEpsilon), so it adds to the orbit
-            // placement exactly (additive in world space, HR-15 frozen-once).
-            bool hasAnchorEps = ParsekFlight.allowRenderAnchorCorrectionInterval(
-                recordingId, sectionIdx, playbackUT, false,
-                out Vector3d anchorEps, out string anchorCorrectionReason);
 
             point = new CheckpointOrbitPoint
             {
@@ -304,7 +310,7 @@ namespace Parsek
             {
                 placedFromOrbit = TryResolveCheckpointSectionOrbitPoint(
                         recordingIndex, sectionIdx, section, playbackUT, activeLoopTurnBack,
-                        traj?.RecordingId, out surface, out reason, out CheckpointOrbitPoint orbitPoint)
+                        traj, out surface, out reason, out CheckpointOrbitPoint orbitPoint)
                     && PlaceGhostAtCheckpointOrbitPoint(
                         recordingIndex, sectionIdx, ghost, playbackUT, allowActivation,
                         traj?.RecordingId, traj, orbitPoint, out interpResult);
