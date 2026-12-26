@@ -36984,7 +36984,7 @@ def evaluate_mfr_assertions(frames, params: MfrParams,
 
 
 # ---------------------------------------------------------------------------
-# MUN-COAST: the flight that is left on its way (mission b5_mun_coast, RACE-30)
+# MUN-COAST: the flight that is left on its way (mission b5_mun_coast, RACE-33)
 # ---------------------------------------------------------------------------
 # CS-5's machine verbatim up to the coast, and there it ends: the lane leaves the ship and
 # passes the Mun from the Tracking Station. The flight is over when the correction rounds are

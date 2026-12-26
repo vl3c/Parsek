@@ -1,5 +1,5 @@
 schema = 1
-id = "RACE-30-flyby-outside-flight"
+id = "RACE-33-flyby-outside-flight"
 tier = "operator"
 # =====================================================================================
 # A SHIP PASSES THE MUN WHILE THE PLAYER IS IN THE TRACKING STATION, AND THE FIRST IS HERS
@@ -39,7 +39,7 @@ tier = "operator"
 # =====================================================================================
 description = "A first fly-by outside every flight (multiplayer R7-05): Ana flies to a coast that leads to the Mun, leaves the ship and warps past the encounter in the Tracking Station; the shared date is that of the ship's own orbit, the board gives her the point, and a load changes nothing."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-30", "career", "editor", "mechjeb", "mun", "cross-soi", "auto-commit", "tracking-station", "board", "pending-flight"]
+tags = ["race", "RACE-33", "career", "editor", "mechjeb", "mun", "cross-soi", "auto-commit", "tracking-station", "board", "pending-flight"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-ts1"
@@ -63,7 +63,7 @@ steps = [
   { cmd = "SetSetting",       args = { name = "autoMerge", value = "true" },                 expect = "OK" },
   { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
-  { cmd = "MissionMark",      args = { label = "race30-ready" },                             expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-ready" },                             expect = "OK" },
 
   # ---- to the coast, which leads into the Mun's sphere of influence; there she leaves the ship ----
   { cmd = "GoToEditor",       args = { facility = "VAB", craft = "CS Mun Flyby" },           expect = "OK", budget = 120 },
@@ -71,24 +71,24 @@ steps = [
   { phase = "mission",                                                                       expect = "MISSION-OK", budget = 1800 },
   { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
-  { cmd = "MissionMark",      args = { label = "race30-left" },                              expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-left" },                              expect = "OK" },
 
   # ---- past the Mun with nobody flying (CS-5's ship crossed the border at 16674) ----
   { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
-  { cmd = "MissionMark",      args = { label = "race30-in-ts" },                             expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-in-ts" },                             expect = "OK" },
   { cmd = "WarpToUT",         args = { ut = "22000" },                                       expect = "OK", budget = 300 },
-  { cmd = "MissionMark",      args = { label = "race30-passed" },                            expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-passed" },                            expect = "OK" },
   { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 120 },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
   { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
-  { cmd = "MissionMark",      args = { label = "race30-shared" },                            expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-shared" },                            expect = "OK" },
 
   # ---- the save keeps which ship it was ----
   { cmd = "SaveGame",                                                                        expect = "OK", budget = 120 },
   { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 120 },
   { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
-  { cmd = "MissionMark",      args = { label = "race30-loaded" },                            expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race33-loaded" },                            expect = "OK" },
   { cmd = "FlushAndQuit",                                                                    expect = "OK" },
 ]
 
@@ -177,16 +177,16 @@ mirrorDiffs = 0
 required = [
   # ---- her save plays in the game, from the folder without a flight in it ----
   "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 ",
-  "MISSIONMARK label=race30-ready ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=CS Mun Flyby pid=[0-9]+ site=LaunchPad situation=PRELAUNCH[\\s\\S]*?MISSIONMARK label=race30-left ut=",
+  "MISSIONMARK label=race33-ready ut=[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=CS Mun Flyby pid=[0-9]+ site=LaunchPad situation=PRELAUNCH[\\s\\S]*?MISSIONMARK label=race33-left ut=",
   # ---- she left the ship on its way: the flight is over and shared before it is there ----
-  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='CS Mun Flyby' recordings=[1-9][\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race30-left ut=",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='CS Mun Flyby' recordings=[1-9][\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race33-left ut=",
   # ---- stock tells of the passage in the Tracking Station, at the end of a long time step; the ledger names no flight ----
-  "MISSIONMARK label=race30-in-ts ut=(?:(?!MISSIONMARK )[\\s\\S])*?\\[FactCapture\\] Fly-by noted: id=Mun/Flyby ut=(\\d+)\\.\\d+ crossed=(?!\\1\\.)\\d+\\.\\d+ recordedNow=False flight=[0-9a-f]{32} pid=\\d+ vessel='CS Mun Flyby'\\s(?:(?!MISSIONMARK )[\\s\\S])*?AddEvent: MilestoneAchieved key='Mun/Flyby' tag='' ut=\\1\\.\\d (?:(?!MISSIONMARK )[\\s\\S])*?MISSIONMARK label=race30-passed ut=",
+  "MISSIONMARK label=race33-in-ts ut=(?:(?!MISSIONMARK )[\\s\\S])*?\\[FactCapture\\] Fly-by noted: id=Mun/Flyby ut=(\\d+)\\.\\d+ crossed=(?!\\1\\.)\\d+\\.\\d+ recordedNow=False flight=[0-9a-f]{32} pid=\\d+ vessel='CS Mun Flyby'\\s(?:(?!MISSIONMARK )[\\s\\S])*?AddEvent: MilestoneAchieved key='Mun/Flyby' tag='' ut=\\1\\.\\d (?:(?!MISSIONMARK )[\\s\\S])*?MISSIONMARK label=race33-passed ut=",
   # ---- the share books it to the ship's last flight, with the date of its orbit, and the board gives her the point ----
-  "\\[RaceExport\\] Fly-by of a ship nobody was flying: id=Mun/Flyby reported=\\S+ date=(\\d+)\\.\\d+ flight=[0-9a-f]{32} how=on-its-orbit\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1(?:\\.\\d+)? points=1\\.00 marks='(?:p_1{32}@[0-9.]+:test-tools)?'\\s[\\s\\S]*?MISSIONMARK label=race30-shared ut=",
-  "MISSIONMARK label=race30-passed ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_1{32} ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race30-shared ut=",
+  "\\[RaceExport\\] Fly-by of a ship nobody was flying: id=Mun/Flyby reported=\\S+ date=(\\d+)\\.\\d+ flight=[0-9a-f]{32} how=on-its-orbit\\s[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1(?:\\.\\d+)? points=1\\.00 marks='(?:p_1{32}@[0-9.]+:test-tools)?'\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
+  "MISSIONMARK label=race33-passed ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Mun/Flyby from=none to=p_1{32} ut=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race33-shared ut=",
   # ---- after a load it is the same date ----
-  "listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=(\\S+) points=1\\.00 [\\s\\S]*?MISSIONMARK label=race30-shared ut=[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1 points=1\\.00 [\\s\\S]*?MISSIONMARK label=race30-loaded ut=",
+  "listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=(\\S+) points=1\\.00 [\\s\\S]*?MISSIONMARK label=race33-shared ut=[\\s\\S]*?listhandles board row index=\\d+ id=Mun/Flyby holders=p_1{32} names='Ana' ut=\\1 points=1\\.00 [\\s\\S]*?MISSIONMARK label=race33-loaded ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

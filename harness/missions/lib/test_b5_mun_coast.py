@@ -1,4 +1,4 @@
-"""Unit cells for mission `b5_mun_coast` (RACE-30): CS-5's machine, left on its way to the Mun.
+"""Unit cells for mission `b5_mun_coast` (RACE-33): CS-5's machine, left on its way to the Mun.
 
 NO krpc, NO KSP, NO network. Import path matches the sibling suites.
 """
@@ -23,7 +23,7 @@ from mlib import Action  # noqa: E402
 from test_b5_mun_flyby_return import PARAMS, _schema  # noqa: E402
 from test_shells import snap  # noqa: E402
 
-SPEC = os.path.join(_HARNESS, "scenarios", "RACE-30-flyby-outside-flight.toml")
+SPEC = os.path.join(_HARNESS, "scenarios", "RACE-33-flyby-outside-flight.toml")
 
 
 def coasting(rounds_done=2, **changes):

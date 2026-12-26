@@ -10,11 +10,11 @@ using Xunit;
 namespace Parsek.Tests.Race
 {
     /// <summary>
-    /// The lane RACE-30-flyby-outside-flight (multiplayer R7-05) before it flies: <see cref="RaceLaneRig"/> plays its
+    /// The lane RACE-33-flyby-outside-flight (multiplayer R7-05) before it flies: <see cref="RaceLaneRig"/> plays its
     /// steps, and every pattern of the lane is matched against what that wrote. Stock's lines and the flight are by hand.
     /// </summary>
     [Collection("Sequential")]
-    public class Race30LaneLogTests : RaceLaneRig
+    public class Race33LaneLogTests : RaceLaneRig
     {
         private const string Ana = "ana", Guid1 = "11111111111111111111111111111111", FlightId = "0123456789abcdef0123456789abcdef";
         private const double Left = 2000, Reported = 20000.7;
@@ -73,7 +73,7 @@ namespace Parsek.Tests.Race
             Setup(create);
             FactCapture.ArmForLoadedSave(true, "race");
             Sync();
-            Label("race30-ready");
+            Label("race33-ready");
             Stock("launchfromeditor complete scene=FLIGHT vessel=CS Mun Flyby pid=7 site=LaunchPad situation=PRELAUNCH");
 
             Begin(inFlight: true);
@@ -83,23 +83,23 @@ namespace Parsek.Tests.Race
             Begin();
             KnowTheBodies();
             Sync();
-            Label("race30-left");
+            Label("race33-left");
 
-            Label("race30-in-ts");
+            Label("race33-in-ts");
             FlybyCapture.Note("Mun/Flyby", Reported, crossing + 0.4, false, 7, Guid1, "CS Mun Flyby");
             Stock("AddEvent: MilestoneAchieved key='Mun/Flyby' tag='' ut=" + Reported.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " cseq=7 (total=9)");
             var row = new GameAction { Type = GameActionType.MilestoneAchievement, ActionId = "mun", MilestoneId = "Mun/Flyby", UT = Reported };
             Ledger.AddAction(row);
-            Label("race30-passed");
+            Label("race33-passed");
             Begin();
-            ReadTheBoard("race30-shared");
+            ReadTheBoard("race33-shared");
 
             List<FlybyFact> seen = FactCapture.Flybys();
             FactCapture.ForgetSaveFacts();
             LoadGame(Ana, flight);
             seen.ForEach(f => FactCapture.NoteFlyby(f));
             Ledger.AddAction(row);
-            ReadTheBoard("race30-loaded");
+            ReadTheBoard("race33-loaded");
             return string.Join("\n", log) + "\n";
         }
 
@@ -117,7 +117,7 @@ namespace Parsek.Tests.Race
                 FactCapture.ResetForTesting();
             }
             played = played.Replace(session.Link.PlayerId, "p_11111111111111111111111111111111");
-            string spec = File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-30-flyby-outside-flight.toml"));
+            string spec = File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-33-flyby-outside-flight.toml"));
             List<string> required = SinglePlayerInertnessTests.Patterns(spec, "required").ToList(), forbidden = SinglePlayerInertnessTests.Patterns(spec, "forbidden").ToList();
             Assert.True(required.Count > 6 && forbidden.Count > 6);
             Assert.Equal("", string.Join("\n", required.Where(p => !Regex.IsMatch(played, p)).Concat(forbidden.Where(p => Regex.IsMatch(played, p)))));

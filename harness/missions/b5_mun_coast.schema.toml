@@ -1,4 +1,4 @@
-# Declared param schema for mission b5_mun_coast (RACE-30): b5_mun_flyby_return's machine,
+# Declared param schema for mission b5_mun_coast (RACE-33): b5_mun_flyby_return's machine,
 # left on its way to the target. The params are that mission's VERBATIM, so a spec copies
 # CS-5's; the return keys are read and never flown. test_b5_mun_coast pins the equality.
 

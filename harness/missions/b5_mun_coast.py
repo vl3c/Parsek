@@ -3,7 +3,7 @@
 CS-5's launch, ascent, transfer burn and course correction (``b5_mun_flyby_return``, whose
 params it reads), ended on the first coast frame that has no burn owed and the Mun as the
 next SOI. The lane then leaves the ship and warps past the Mun from the Tracking Station
-(RACE-30, multiplayer plan R7-05), which no mission can fly: kRPC needs a flight.
+(RACE-33, multiplayer plan R7-05), which no mission can fly: kRPC needs a flight.
 
 A HANDOFF: the passage is not seen here (``mlib.MISSION_HANDOFF_CONTRACTS``).
 

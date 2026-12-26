@@ -34438,7 +34438,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-15-content-check-launch-warning.toml",
                          "RACE-16-refused-load-modded-kerbin.toml",
                          "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml",
-                         "RACE-30-flyby-outside-flight.toml",
+                         "RACE-33-flyby-outside-flight.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -35074,10 +35074,10 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
     # 2026-12-24_0207) and RACE-28 (R1-29): one player each, in an empty folder. RACE-29 (R1-28) takes
-    # the race out of its run save, so the produced save has no player of its own. RACE-30 (R7-05) arms with
+    # the race out of its run save, so the produced save has no player of its own. RACE-33 (R7-05) arms with
     # its first green flight.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
-                                   "RACE-30-flyby-outside-flight.toml",
+                                   "RACE-33-flyby-outside-flight.toml",
                                    "RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "RACE-15-content-check-launch-warning.toml",
                                    "RACE-16-refused-load-modded-kerbin.toml",

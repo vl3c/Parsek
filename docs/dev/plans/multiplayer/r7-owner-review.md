@@ -102,7 +102,7 @@ Owner: "Count the fly-by and warn" on the card. The warning about cheats is R7-0
     were. No committed career has a ladder fly-by without a flight; the case is built by hand in the tests.
   - A save from before this build has no such facts, and its fly-bys stay as they were.
   - Not covered: a second body met on one coast (Kerbin to the Sun to Duna with no flight in between).
-  - Lane `RACE-30-flyby-outside-flight` with the mission `b5_mun_coast`, not flown yet. The board oracle dates a fly-by by
+  - Lane `RACE-33-flyby-outside-flight` with the mission `b5_mun_coast`, not flown yet. The board oracle dates a fly-by by
     the crossing too.
 
 ### R7-06 The Space Race window: Ranking and Timeline tabs
