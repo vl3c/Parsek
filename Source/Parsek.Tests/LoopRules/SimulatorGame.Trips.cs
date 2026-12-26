@@ -61,14 +61,12 @@ namespace Parsek.Tests.LoopRules
             List<Place> places = Places();
             // A base that the ship starts from needs a place. One that it goes to stands where the way in comes down.
             Stop From(Place p) => !p.Ground ? St(p.Body, p.Low) : p.Body == "Kerbin" ? Pad() : Stop.AtBase(p.Body + " Base", p.Body, p.Lat, p.Lon);
-            Stop To(Place p, bool higher, bool pad) => !p.Ground ? Stop.Station(p.Body + (higher ? " 2" : ""), p.Body, 1e3 * (higher ? p.High : p.Low))
-                : p.Body != "Kerbin" ? Base(p.Body) : pad ? Pad() : Stop.Ground("Kerbin");
+            Stop To(Place p, bool higher) => !p.Ground ? Stop.Station(p.Body + (higher ? " 2" : ""), p.Body, 1e3 * (higher ? p.High : p.Low))
+                : p.Body != "Kerbin" ? Base(p.Body) : Pad();
             return places.SelectMany(a => places.Where(z => !z.Ground || z.Name != a.Name).Select(z => new Example
             {
                 Name = a.Name + " > " + z.Name,
-                Stops = () => new[] { From(a), To(z, a.Name == z.Name, true) },
-                // Not every way home comes down at the Space Center: then it lands elsewhere on Kerbin.
-                Else = z.Name == "KSC" ? () => new[] { From(a), To(z, false, false) } : (Func<Stop[]>)null,
+                Stops = () => new[] { From(a), To(z, a.Name == z.Name) },
             })).ToList();
         }
 
@@ -80,10 +78,6 @@ namespace Parsek.Tests.LoopRules
             try
             {
                 (launches, ways) = Write(e, route, all ? TripsShown : TripsAgain, all ? Listed : Timed, all ? TripsDrawn : 0);
-            }
-            catch (InvalidOperationException) when (e.Else != null)
-            {
-                return WriteTrip(new Example { Name = e.Name, Stops = e.Else }, route, all);
             }
             catch (InvalidOperationException x)
             {

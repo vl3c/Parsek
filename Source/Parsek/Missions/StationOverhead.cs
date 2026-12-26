@@ -45,6 +45,8 @@ namespace Parsek
 
         // How many turned places the share of usable launches is read at.
         private const int ShareSamples = 360;
+        private const int SteadyHits = 20;
+        private const int MostShareSamples = 10 * ShareSamples;
         // The passes read for the mean wait: about 50 days for a low station.
         private const int DelayPasses = 512;
 
@@ -325,13 +327,15 @@ namespace Parsek
         // Each place is timed on the nearest pass, whose turn is the place's own up to whole laps.
         private double ReadUsableShare()
         {
-            int good = 0;
-            for (int i = 0; i < ShareSamples; i++)
+            int good = 0, read = 0;
+            // A station that passes in place once in a hundred laps or so is counted for longer: few hits come and go with
+            // where on its orbit it stands, and with them the timing of a flight.
+            for (; read < ShareSamples || (good < SteadyHits && read < MostShareSamples); read++)
             {
-                if (IsInTime(LeftoverOrNaN(PassOffset(i))))
+                if (IsInTime(LeftoverOrNaN(PassOffset(read))))
                     good++;
             }
-            return good / (double)ShareSamples;
+            return good / (double)read;
         }
 
         private double PassOffset(int i) => i * PeriodSeconds - BiasSeconds;

@@ -184,7 +184,9 @@ namespace Parsek
             double overUT = launch.LaunchUT + LadderSpacingAfter(launch);
             if (!ladder.LoopTakesClosest)
             {
-                nextEra = Math.Max(nextEra, LoopEraAt(launch.LaunchUT));
+                long found = LoopEraAt(launch.LaunchUT);
+                // Not past an era whose own launch was announced or has left: the search from the era before knows only new ones.
+                for (; nextEra < found && !LoopTryKeep(nextEra * LoopEraCycles, LoopEraStartUT(nextEra), double.NaN, out _); nextEra++) { }
                 return overUT <= LoopEraStartUT(era + 1);
             }
             // One in the air stays, whatever the new reading makes of the eras after it.

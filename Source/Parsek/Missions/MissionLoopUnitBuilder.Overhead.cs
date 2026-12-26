@@ -66,15 +66,23 @@ namespace Parsek
                 refusal = LaunchRefusals.NoPassOverTheSite;
                 return null;
             }
-            double unturned = StationOverhead.UnturnedMeanGapSeconds(
-                body.Value.RotationPeriod, station.PeriodSeconds, stationLock.ToleranceSeconds);
-            if (overhead.MeanGapSeconds <= unturned)
+            if (!RarerThanWaiting(overhead, body.Value.RotationPeriod, station.PeriodSeconds, stationLock.ToleranceSeconds, out reason))
                 return overhead;
             refusal = LaunchRefusals.RarerThanWaiting;
-            var ic = CultureInfo.InvariantCulture;
-            reason = $"the station's orbit is too tilted or stretched to turn the flight [{overhead}] " +
-                $"gap={overhead.MeanGapSeconds.ToString("F0", ic)}s unturned={unturned.ToString("F0", ic)}s";
             return null;
+        }
+
+        // Whether a station with a lap of `lapSeconds` passes the turned flight more rarely than it is at its recorded place on
+        // a whole turn of the body.
+        private static bool RarerThanWaiting(
+            StationOverhead overhead, double rotationSeconds, double lapSeconds, double toleranceSeconds, out string reason)
+        {
+            double unturned = StationOverhead.UnturnedMeanGapSeconds(rotationSeconds, lapSeconds, toleranceSeconds);
+            bool rarer = !(overhead.MeanGapSeconds <= unturned);
+            var ic = CultureInfo.InvariantCulture;
+            reason = !rarer ? null : $"the station's orbit is too tilted or stretched to turn the flight [{overhead}] " +
+                $"gap={overhead.MeanGapSeconds.ToString("F0", ic)}s unturned={unturned.ToString("F0", ic)}s";
+            return rarer;
         }
 
         // True when no recorded orbit of the members is round another body.
@@ -97,7 +105,8 @@ namespace Parsek
         /// launches have left already and are kept as they flew, never a new one's time.</summary>
         private static double BuildClockUT(in LaunchPlanRequest request)
             => !request.Settings.CountsFromItsAnchor ? request.Mission.RouteLadderBuildUT
-                : request.StationLock.ReadUT > 0.0 ? request.StationLock.ReadUT : double.NaN;
+                : request.StationLock.ReadUT > 0.0 ? request.StationLock.ReadUT
+                : request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN;
 
         /// <summary>
         /// Times a flight from the ground to a station by the station's passes
@@ -146,13 +155,15 @@ namespace Parsek
 
         // The launches of a flight from the ground on the steps of `grid`, counted from the route's base like
         // a station ladder's or from a loop's own switch-on. `keepsChain` false: a route that takes over from
-        // an earlier clock starts its chain at the first launch. False when the schedule does not build.
+        // an earlier clock starts its chain at the first launch. `stayCuts`: docked time every launch leaves out, all of it
+        // after `lastTimedEventUT`. False when the schedule does not build.
         private static bool TimeByTurnedGrid(
             in LaunchPlanRequest request, LaunchPlan launch, in PhaseConstraint station, ITurnedLaunchGrid grid,
-            StationLegOn legOn, in StationLockResult nextLock, FurtherStations further, string words, bool keepsChain)
+            StationLegOn legOn, in StationLockResult nextLock, FurtherStations further, string words, bool keepsChain,
+            MissionRelaunchSchedule.StayCuts stayCuts = null, double lastTimedEventUT = double.NaN)
         {
             Mission mission = request.Mission;
-            double cadence = request.CadenceSeconds, span = request.Span;
+            double cadence = ScheduleSpacing(mission, stayCuts, request.CadenceSeconds), span = request.Span;
             bool fromAnchor = request.Settings.CountsFromItsAnchor;
             double startUT = fromAnchor ? request.Extraction.UT0 : double.NaN, buildUT = BuildClockUT(request);
             IReadOnlyList<StationCommittedLaunch> pins = keepsChain ? StationLaunchCommitment.For(mission.Id, cadence, startUT) : null;
@@ -161,7 +172,8 @@ namespace Parsek
             if (!StationLadder.TryBuildOverheadSchedule(
                     station, grid, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
                     pins, fromAnchor || !keepsChain ? default : mission.RouteLadderBase, mission.Id, buildUT, next: legOn,
-                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs, undocks: ReadUndocks(request)))
+                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs, undocks: ReadUndocks(request),
+                    stayCuts: stayCuts, lastTimedEventUT: lastTimedEventUT))
                 return false;
             if (request.Settings.AnnouncesLaunches && !fromAnchor && !double.IsNaN(buildUT))
                 StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
@@ -170,10 +182,9 @@ namespace Parsek
             launch.LaterDockLock = legOn != null ? nextLock : default;
             launch.FurtherDockLocks = further.Readings;
             launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
-            launch.CadenceSeconds = double.IsNaN(sched.MinIntervalSeconds)
-                ? Math.Max(span, cadence)
-                : Math.Max(span, sched.MinIntervalSeconds);
-            launch.OverlapCadenceSeconds = launch.CadenceSeconds;
+            launch.CadenceSeconds = Math.Max(
+                PlayedSpan(stayCuts, span), double.IsNaN(sched.MinIntervalSeconds) ? cadence : sched.MinIntervalSeconds);
+            launch.OverlapCadenceSeconds = OneShipAtATime(launch.CadenceSeconds, span);
             if (!SuppressLogging)
             {
                 var ic = CultureInfo.InvariantCulture;

@@ -22,6 +22,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ROUTE-FROM-A-BASE-LEAVES-UNTURNED: a flight that starts docked at a base and goes to another planet leaves in the recorded direction [FILED 2026-12-25 from the paths of the simulator's 946 trips; supply routes and mission loops, high; OPEN]
+
+- What the player sees: at the edge of the space of the planet it leaves the ship jumps by one radius of that space and turns by up to 179 degrees, another angle at every window. The rules allow no jump there and at most 90 degrees.
+- Where: every trip to another planet from Duna, Eve, Dres, Moho and Eeloo base, from the Mun base and from the bases on Jool's moons (293 of 946 as routes, the same as loops). The same step shows on the 94 trips from the stations of Ike, Gilly, Bop and Pol, while those of the Mun, Vall, Laythe and Tylo leave cleanly: perhaps a second cause.
+- Found by trying: the same flight from the ground of Duna, Dres or the Mun with no dock at its start is clean on every launch, with or without a low orbit first. A supply route always starts docked, so every route from a base has it.
+- Tests: `SimulatorTripFaultsTests` with its list `TripFaultsToday.txt`, rows `moho-base-kerbin-station` of `ForgedMatrixTests`.
+
+## LOOP-MOON-GROUND-NEEDS-A-LAP: a flight from the ground of Gilly or Minmus to another planet is not timed when it circled there for less than one lap [FILED 2026-12-25 from the owner's look at "Gilly base, Pol station"; supply routes and mission loops, medium; OPEN]
+
+- What the player sees: the flight is played back to back as recorded. It jumps at the edge of every body on the way and stops 107 km from the station at Pol. All 52 such trips, 15 of them with a missed dock.
+- Cause: a moon that turns under its base has to wait for its ground, and the wait is laps in the low orbit that was flown (`MoonLaunchTiming.DeclineNoParkingOrbit`, `MissionLoopUnitBuilder.MoonLaunch.cs`). Without one whole lap the plan is `method=none`. The same flight with 1.05 laps is timed and docks.
+
+## LOOP-HOME-TO-A-DEPOT-NOT-AIMED: a loop that ends docked at a depot on the ground it started from is not aimed [FILED 2026-12-25; mission loops, medium; OPEN]
+
+- KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's, and it jumps 170 to 700 km when it starts down at home. As a supply route, and as a loop that only lands at home, it is clean.
+- KSC to a Kerbin station and back is exact, but leaves about every 4 days, once the station is back at its recorded place over the depot. As a loop that only lands at home it left every 2 hours 41 minutes.
+- Shown in the simulator's examples since every flight that ends on Kerbin docks at a depot there (owner, 2026-12-25 21:13).
+
+## ROUTE-LAYTHE-BASE-JOOL-STATION-ONCE: a flight from Laythe base to a Jool station flies only once [FILED 2026-12-25; supply routes and mission loops, low; OPEN]
+
+- The one trip of the simulator's 946 with no second launch. The Ideal flies it every 5 hours 28 minutes.
+
 ## ~~REWATCH-ENDS-IN-SECTION-TAIL-HOLE~~: a Mission Rewatch ended by itself just after the first probe came off its ship [FILED from the owner's rewatch of 2026-12-25 and FIXED 2026-12-26 (1.0.6); rewatch and ghosts, high]
 
 - What the player saw: the camera followed the probe that had just separated, and the rewatch ended with the ship and the other probes still flying. Log on his PC: `logs/2026-12-25_2328_jool-moons-rewatch-green-ghosts`.
@@ -1091,6 +1113,31 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Cause, read from the code: `ShadowRenderDriver` hands the new half to the icon drive on the frame it begins, and `GhostOrbitIconDrivePatch` reads it with the stored `ghostOrbitEpochShift`, which only the half-second map pass renews (`MapOrbitUpdateIntervalSec`). Under time warp and across a jump in time that pass runs at once, so there it does not show; at 1x it should show at most such places. FFL-66 jumped in time over its own.
 - On main since the halves carry their own clocks (`OrbitSegment.aimedClockSeconds`, FFL-66's fix); before that the icon stayed wrong for the whole rest of the coast.
 - Built: the stored shift goes to the other half's clock on the frame the Director's seed does (`ShadowRenderDriver.MoveClockToTheOtherHalf`, `GhostMapPresence.MoveGhostOrbitClock`), and the half-second pass finds it there. FFL-68 is green with it (`2026-12-25_1422`): no icon step in the whole flight. FFL-66 is green with it too (`2026-12-25_1433`).
+
+---
+
+## ~~MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES~~: a loop or route from a station down to a base on the same body launched every 418 days [FILED and FIXED 2026-12-25 (1.0.6); found by the simulator examples played in the game's own code; mission loops and supply routes, medium; lane FFL-103 green]
+
+- What was seen: Mun station at 20 km (a lap of 0.71 h) to a base on the Mun, simulator example 20, launched every 2,509 h, as a loop and as a route. It should leave about once a lap.
+- Cause: no launch method took it. `turned-ground-launch` takes such a loop only when it leaves no docked time out, and never a route (`ground-launch-not-turned`); `ground-between-stations` wants a second station, or the same one again. `whole-periods` was left: the station and the ground both back at their recorded places.
+- **Fix:** row `station-to-ground` (`MissionLoopUnitBuilder.StationToGround.cs`), after `turned-ground-launch`. A launch stands on a pass of the station over the recorded ground (`SameStationLaunch` without the way back), and the whole flight is flown over that ground, so nothing waits. The time docked on the ground stays left out as before (`LowOrbitMeeting.LetsDockedTimeOut`): nothing timed comes after it.
+- Hours from one launch to the next, loop and route alike:
+
+| Tilt of the station | Before | Now |
+|---|---|---|
+| 0 degrees | 2,509 | 0.72 |
+| 1 | 2,509 | 3.5 |
+| 5 | 2,509 | 7.3 |
+| 10 | 2,509 | 21 |
+| 20 | 2,509 | 63 |
+
+- The ship leaves the station and lands within 0.1 m of its recorded place, without a jump (before 0.4 m). The other 116 flights of the simulator examples are the same to the last digit, with level stations and with all stations tilted by 5 degrees.
+- A tilted station passes the recorded place once a lap too, but seldom in the recorded direction: the turn that lays a flight onto a tilted orbit (TILTED-MOON-STATION-FEW-LAUNCHES) would take the landing off its place.
+- Not for a station that stands still over the ground, or nearly: exact passes would be more than 20 Kerbin years apart, so it keeps the timing it had (the open line of STATION-GROUND-STATION).
+- The simulator's "Today's game" flies it so too, and a flight back to the same station (`oldDown` in `today.js`).
+- The review found two faults of loops, both fixed here: (1) once docked time was left out, launches closer together than the recording is long turned the overlap clock on, two or three ships at once with all of their docked time (from about an hour at the base); the overlap cadence of a schedule is now never under the recorded span (`OneShipAtATime`, also for the turn to a moon). (2) A flight that meets no station after its start had no clock to tell the ship under way by, so one whose station was pushed moved by up to 26 km or was gone; it now reads the game's clock (`ILaunchClock`). The share of good passes of a station that seldom passes is counted over ten times as many (`StationOverhead.SteadyHits`), so that the timing does not come and go with where it stands.
+- Tests: `StationToGroundTests` (Mun, Minmus, Ike, Duna, Kerbin and Moho, long stays, pushed stations, two bases one after the other, tilted and stretched stations, station moved or gone), `LaunchPlannerTests.StationToGround_Refuses`, `ReloadTests`.
+- Lane: `FFL-103-mun-station-to-base-loop` on preset `forged-mun-station-mun-base` (loop, two launches running: the undock beside the real station, the landing, the dock at the base), green on 2026-12-25.
 
 ---
 

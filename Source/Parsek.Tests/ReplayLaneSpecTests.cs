@@ -142,7 +142,8 @@ namespace Parsek.Tests
                 docks.Clear();
                 docksElsewhere.Clear();
                 leaves.Clear();
-                besideItsStation = Approaches().Any(p => p.StationPid == station);
+                // A loop that leaves a station and meets none after it has no approach plan: its launches still leave from there.
+                besideItsStation = Approaches().Any(p => p.StationPid == station) || drawn.Trip()?.StartFocus.StationPid == station;
                 if (!besideItsStation) return;
                 int said = log.Count;
                 AuditResult seen = RuleAudit.Run(drawn, GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out _, out long underWay) ? Math.Max(3, (int)underWay + 1) : 3);

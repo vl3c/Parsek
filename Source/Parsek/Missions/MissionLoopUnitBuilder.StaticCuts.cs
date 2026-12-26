@@ -126,6 +126,10 @@ namespace Parsek
         private static double PlayedSpan(MissionRelaunchSchedule.StayCuts stayCuts, double span)
             => stayCuts == null ? span : stayCuts.PlayedSeconds;
 
+        // The overlap cadence of a schedule whose launches each end before the next: the overlap clock plays whole recorded
+        // spans and knows no cuts, so a cadence under the span, right once docked time is left out, must not turn it on.
+        private static double OneShipAtATime(double cadence, double span) => Math.Max(cadence, span);
+
         // The relaunch throttle: the asked period, never under the played run. `cadence` is that for
         // the recorded run.
         private static double ScheduleSpacing(Mission mission, MissionRelaunchSchedule.StayCuts stayCuts, double cadence)

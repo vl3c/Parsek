@@ -5,7 +5,6 @@
 // What is known to be wrong in the game today, said under the examples that show it: [examples, "route", "loop" or "" for both, the text].
 // Take a line out with the PR that corrects the game.
 const FAULTS = [
-  [["Mun station to Mun base"], "", "Known fault of the game: it waits until the station, the base and the Mun all stand exactly as in your flight. The path is not turned to where they are."],
   [
     ["Kerbin station to a higher station", "Kerbin station to a lower station", "Three Kerbin stations"],
     "loop",
@@ -21,14 +20,58 @@ const FAULTS = [
     "",
     "The Kerbin station lies level here. In the game one tilted by more than about 2 degrees gets fewer launches.",
   ],
+  [
+    ["KSC to Duna base and back"],
+    "loop",
+    "Known fault of the game: a loop that docks at a depot when it is home again is not aimed, so it jumps on the way. Without that dock, and as a supply route, it is clean.",
+  ],
+  [
+    ["KSC to Kerbin station and back"],
+    "loop",
+    "Known fault of the game: a loop that docks at a depot when it is home again waits until the station is back at its recorded place over it. Without that dock, and as a supply route, it leaves much more often.",
+  ],
   [["KSC, Minmus station, Minmus base"], "", "The station lies level here. In the game a tilted one gets fewer launches: tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days."],
   [["KSC straight down to Moho base"], "", "Known fault of the game: the path does not lead into Moho's space the way the ship came down in your flight, so there it jumps and turns sharply."],
 ];
-// Why the game makes no supply route of a flight.
-const REFUSED = {
-  UndockedStartOrigin: "The game makes no supply route of this flight: it lands at the end and hands nothing over there.",
-  MissingRouteProof: "The game makes no supply route of this flight: the only dock is with the ship's own lander.",
-};
+// What is wrong with the way of a trip in the game, worked out from the launches: [[what, how much], ...], what as in the test that has a list
+// of all of them (SimulatorTripFaultsTests, Faults), how much the worst of all launches. to: the body it goes to.
+function wrongs(g, to) {
+  const goal = [to],
+    most = {},
+    add = (k, v) => (most[k] = Math.max(most[k] || 0, v));
+  while (O[goal[goal.length - 1]].par) goal.push(O[goal[goal.length - 1]].par);
+  for (const [, , , miss] of g.launches)
+    for (const [kind, b, , size, jump] of miss) {
+      const into = goal.includes(b);
+      if (kind != "edge") size > 2500 && add(`${kind} ${b}`, size);
+      else {
+        if (jump > 0.05 && !(into && size > 90 && jump <= 2)) add(`${into ? "into" : "out of"} ${b}`, jump);
+        if (!into && size > 90) add(`turns ${b}`, size);
+      }
+    }
+  return Object.entries(most);
+}
+// The same in words, with the cause where it is known. from: the place it starts at
+function wrongSay(list, from) {
+  if (!list.length) return "";
+  const got = (k) => list.filter(([w]) => w.startsWith(k)).map(([w, v]) => [w.slice(k.length + 1), v]),
+    spaces = (k) => got(k).map(([b]) => b + "'s"),
+    turn = got("turns"),
+    off = [...got("dock"), ...got("undock")],
+    jumps = [["leaves", spaces("out of")], ["comes into", spaces("into")]].filter((x) => x[1].length),
+    say = [
+      jumps.length && `it jumps when it ${jumps.map(([how, b]) => `${how} ${list2(b)} space`).join(" and when it ")}`,
+      turn.length && `it leaves ${turn[0][0]} with a corner of up to ${nf(turn[0][1], 0)} degrees`,
+      off.length && `it stops up to ${km(Math.max(...off.map((x) => x[1])) / 1e3)} from the station`,
+    ].filter(Boolean),
+    why = !from.g || !got("out of").length
+      ? ""
+      : got("out of").some(([b]) => b == from.b) && ["Gilly", "Minmus"].includes(from.b)
+        ? ` The game cannot time a start from the ground of ${from.b} when the ship circled there for less than one lap, as this test flight did.`
+        : " The game does not turn the way out of a ship that starts docked at a base.";
+  return `Known fault of the game, on some launches or all: ${list2(say)}.${why}`;
+}
+const list2 = (l) => l.slice(0, -1).join(", ") + (l.length > 1 ? " and " : "") + l[l.length - 1];
 const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
 // The true place of a body, seen from the one it goes round and from the north: here nothing is made round or level.
 function truly(n, u) {
@@ -48,7 +91,7 @@ function truly(n, u) {
 // g, ways: what was written of it, when it is not one of the examples (trips-view.js).
 function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYED[`${name} | ${replay} | way`]) {
   if (!g) return null;
-  if (g.refused) return { no: REFUSED[Object.keys(REFUSED).find((k) => g.refused.includes(k))] || "The game does not fly this." };
+  if (g.refused) return { no: "The game does not fly this." };
   // a stop has the number and the colour of its place on the page: the next one there on the same body
   const seen = { i: -1 },
     stops = g.stops.map(([b, ground, x, y, deg, turn]) => {
@@ -61,7 +104,23 @@ function gameOf(name, replay, P, g = PLAYED[`${name} | ${replay}`], ways = PLAYE
     flown = lengths(g.flown),
     Q = g.launches.map(([L, takes, parts, miss], i) => flight(g, stops, flown, L, takes, parts, miss, ways[i]));
   Q.c = mean(Q.map((r) => r.L));
-  return { Q, T0: g.from, stops, ships: g.ships, flown: g.flown[g.flown.length - 1], home: replay == "route" && fliesHome(g), note: (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2] };
+  // the way home of a test flight cannot always come down at the Space Center
+  const end = stops[stops.length - 1],
+    away = stops.length > 1 && end.g && end.b == "Kerbin" && Math.abs(end.at.lon + 74.6) < 0.6 && Math.abs(end.lon + 74.6) > 0.6;
+  return {
+    Q,
+    T0: g.from,
+    stops,
+    ships: g.ships,
+    flown: g.flown[g.flown.length - 1],
+    home: replay == "route" && fliesHome(g),
+    note: [
+      (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2],
+      away && "The way home of this test flight does not come down at the Space Center, so its depot stands elsewhere on Kerbin.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
 }
 // The time between two of today's launches, which is how often it delivers: several ships under way at once can arrive in another order than they left.
 const mean = (L) => (L.length > 1 ? (L[L.length - 1] - L[0]) / (L.length - 1) : null);
