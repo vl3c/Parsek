@@ -158,16 +158,7 @@ namespace Parsek.TestCommands
                     return;
                 }
                 float beforeY = ReadScrollY(ui, spec.Name);
-                if (spec.Name == TestCommandUiAction.MissionsWindow)
-                {
-                    MissionsWindowUI missions = ParsekWindowSet.Of(ui).GetMissionsUI();
-                    missions.ScrollPosForTesting =
-                        new Vector2(missions.ScrollPosForTesting.x, offset);
-                }
-                else
-                {
-                    ParsekWindowSet.Of(ui).GetTimelineUI().EntryScrollYForTesting = offset;
-                }
+                WriteScrollY(ui, spec.Name, offset);
                 // No immediate read-back assertion: the scroll view CLAMPS the offset to its
                 // own content during the draw, so the only honest report is the settled one.
                 ArmStatePending(spec.Name, keySpec.Key,
@@ -331,9 +322,40 @@ namespace Parsek.TestCommands
         }
 
         private static float ReadScrollY(ParsekUI ui, string window)
-            => window == TestCommandUiAction.MissionsWindow
-                ? ParsekWindowSet.Of(ui).GetMissionsUI().ScrollPosForTesting.y
-                : ParsekWindowSet.Of(ui).GetTimelineUI().EntryScrollYForTesting;
+        {
+            ParsekWindowSet set = ParsekWindowSet.Of(ui);
+            if (window == TestCommandUiAction.KerbalsWindow)
+                return set.GetKerbalsUI().ScrollYForTesting;
+            if (window != TestCommandUiAction.MissionsWindow)
+                return set.GetTimelineUI().EntryScrollYForTesting;
+            RecordingsTableUI table = set.GetRecordingsTableUI();
+            return table.SelectedTabForTesting == RecordingsTableUI.TabRecordings
+                ? table.RecordingsScrollYForTesting
+                : set.GetMissionsUI().ScrollPosForTesting.y;
+        }
+
+        private static void WriteScrollY(ParsekUI ui, string window, float offset)
+        {
+            ParsekWindowSet set = ParsekWindowSet.Of(ui);
+            if (window == TestCommandUiAction.KerbalsWindow)
+            {
+                set.GetKerbalsUI().ScrollYForTesting = offset;
+                return;
+            }
+            if (window != TestCommandUiAction.MissionsWindow)
+            {
+                set.GetTimelineUI().EntryScrollYForTesting = offset;
+                return;
+            }
+            RecordingsTableUI table = set.GetRecordingsTableUI();
+            if (table.SelectedTabForTesting == RecordingsTableUI.TabRecordings)
+            {
+                table.RecordingsScrollYForTesting = offset;
+                return;
+            }
+            MissionsWindowUI missions = set.GetMissionsUI();
+            missions.ScrollPosForTesting = new Vector2(missions.ScrollPosForTesting.x, offset);
+        }
 
         /// <summary>Universal time, or zero when Planetarium is not up. Zero is safe for the
         /// one caller (a preset resolved at UT 0 clamps to the slider bounds like any other),

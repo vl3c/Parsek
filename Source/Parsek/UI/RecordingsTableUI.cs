@@ -510,7 +510,6 @@ namespace Parsek
             new Dictionary<string, string>();
 
         // Tooltip state
-        private Rect scrollViewRect;
         // Bottom "hovered control help text" strip. See TooltipEchoBox for why it is a
         // permanently visible box of constant height. SINGLE line: this window is 1355 px
         // wide, so its whole help corpus fits one wrapped line; anything that overflows

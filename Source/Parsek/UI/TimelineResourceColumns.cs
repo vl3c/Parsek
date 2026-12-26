@@ -87,25 +87,5 @@ namespace Parsek
                 return true;
             return !string.Equals(text, previousDrawn, StringComparison.Ordinal);
         }
-
-        /// <summary>
-        /// Index of the first drawn row whose bottom lies below the scroll offset, from the
-        /// row tops and heights measured on the last Repaint; 0 when nothing was measured.
-        /// </summary>
-        internal static int FirstRowInView(
-            System.Collections.Generic.IReadOnlyList<float> rowTops,
-            System.Collections.Generic.IReadOnlyList<float> rowHeights,
-            float scrollY)
-        {
-            if (rowTops == null || rowHeights == null)
-                return 0;
-            int n = Math.Min(rowTops.Count, rowHeights.Count);
-            for (int i = 0; i < n; i++)
-            {
-                if (rowTops[i] + rowHeights[i] > scrollY + 0.5f)
-                    return i;
-            }
-            return 0;
-        }
     }
 }

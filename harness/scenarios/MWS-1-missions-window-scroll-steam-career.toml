@@ -20,6 +20,10 @@ id = "MWS-1-missions-window-scroll-steam-career"
 # number without the change comes from the same lane on a build of main: `closed` and `top` are
 # timed before the first `scrollY` step, which that build refuses.
 #
+# FLOWN 2026-12-26, PASS in 202 s: 24 of 173 rows drawn, 16.8 ms a frame at the top and in the
+# middle, as with the window closed; main took 35.4 ms at the top. The 600-frame reading holds
+# one frame of 139 ms (todo LIST-WINDOW-HITCH-EVERY-5-S).
+#
 # Fast-lane checklist: 1 reuse: no other steam-c1-save42 lane opens a window; 2 waits: none;
 # 3 dwell: 120 frames a reading, 600 for the last, so that a `Missions tab:` line (at most one
 # in 5 s) falls in it; 4 burns: none; 5 b5 coasts: none; 6 fail fast: every verb refuses in one
@@ -27,7 +31,7 @@ id = "MWS-1-missions-window-scroll-steam-career"
 # (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN. The Missions window on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): only the rows in view are drawn at the top, in the middle and at the end of the list, and the frame time is read with the window closed and open."
+description = "The Missions window on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): only the rows in view are drawn at the top, in the middle and at the end of the list, and the frame time is read with the window closed and open."
 instanceProfile = "steam-mirror"
 tags = ["MWS-1", "ui", "performance", "career", "steam-mirror", "operator-local-fixture"]
 

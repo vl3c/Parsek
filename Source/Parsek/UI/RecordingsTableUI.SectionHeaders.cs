@@ -283,6 +283,10 @@ namespace Parsek
         // is text between the rows.
         private void DrawSectionHeaderRow(string header, float indentPx)
         {
+            // The cross-link scroll steps one row pitch per row; a header is one more.
+            renderedRowCounter++;
+            if (!rowList.BeginRow(new VisibleRowKey(null, header, RowKindSection)))
+                return;
             GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
             // The Enable cell's footprint without the checkbox: the row toggle's own rect, so
             // the header's Name text lines up with the rows'.
@@ -293,8 +297,7 @@ namespace Parsek
             GUILayout.Label(TreeCaret.InlineEmptySlot + MissionPresentation.EscapeRichText(header),
                 rowSectionHeaderLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
             GUILayout.EndHorizontal();
-            // The cross-link scroll steps one row pitch per drawn row; a header is one more.
-            renderedRowCounter++;
+            rowList.EndRow();
         }
     }
 }
