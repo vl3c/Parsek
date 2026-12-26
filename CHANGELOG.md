@@ -413,6 +413,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Seal works on a ship that landed safely, and Stash there now brings Fly and Seal** instead of
+  leaving the row with no buttons. (SEAL-ON-A-LANDED-SHIP-DOES-NOTHING)
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or another station: every few hours between two stations round one planet. (LOOPS-FOLLOW-STATIONS)
 - **Loops and routes from a station by the ground to another, or back to the same one,** now land
