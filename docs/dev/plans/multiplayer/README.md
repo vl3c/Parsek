@@ -37,6 +37,7 @@ code. Every task below is one pull request with its own tests, docs and one clea
 | `r3-rival-world.md` | the rival store, rival ghosts, map presence, leftovers, flags | phase R3 |
 | `r4-r6-board-and-rules.md` | the board, the ladder, the Space Race window, end date, no retakes | phases R4 and R6 |
 | `r5-looks.md` | player colors, suits, tinted lines and labels | phase R5 |
+| `r7-owner-review.md` | what the owner asked for on 2026-12-26 after the review of the whole mode, in build order | anything of R7 |
 | `test-and-harness.md` | generators, fake transport, seam verbs, harness lanes RACE-0 to RACE-20, the two scripted players (lanes RCA and RCB) and the integration lanes RCI; the one list of what only the owner proves (section 1) | all phases |
 
 Each plan file has the same ten sections: scope, what it needs, what it found in the code, the
