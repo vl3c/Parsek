@@ -2362,6 +2362,37 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, double.NaN, -60.9683, 673.2)));
         }
 
+        // A dropped stage of lane KSS-1 (2026-12-26_1748): it left physics range 0.7 s after it
+        // touched down, so no sample carries a clearance, and it was lifted by 1.4 m. The owner's
+        // Kerbin 2 and Duna 5 debris have the same gap.
+        [Fact]
+        public void ResolveRecordedRestClearance_NoSampleAtTheSpot_ReadsTheRecordingsEnd()
+        {
+            const double lat = -0.0869510456698222, lon = -74.528141744227369, alt = 63.907537650782615;
+            Recording rec = LandedWithSamples(ReferenceFrame.Absolute, double.NaN);
+            rec.TerminalPosition = new SurfacePosition { body = "Kerbin", latitude = lat, longitude = lon, altitude = alt };
+            rec.TerrainHeightAtEnd = 63.32245324307587;
+            double clearance = VesselSpawner.ResolveRecordedRestClearance(rec, lat, lon, alt);
+            Assert.Equal(0.585, clearance, 3);
+            Assert.Equal(alt, VesselSpawner.ClampAltitudeForLanded(alt, 63.32245, 9, "Kerbal X Debris", clearance), 5);
+            // The ground rose 3 m since: it stands as high over the new ground.
+            Assert.Equal(66.907, VesselSpawner.ClampAltitudeForLanded(alt, 66.32245, 9, "Kerbal X Debris", clearance), 2);
+
+            // Another spot, no ground height stored, or one over the ship: the old floor.
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, lat + 0.001, lon, alt)));
+            rec.TerrainHeightAtEnd = double.NaN;
+            Assert.True(double.IsNaN(VesselSpawner.ResolveRecordedRestClearance(rec, lat, lon, alt)));
+            rec.TerrainHeightAtEnd = alt + 20;
+            Assert.Equal(65.32245, VesselSpawner.ClampAltitudeForLanded(alt, 63.32245, 9, "Kerbal X Debris",
+                VesselSpawner.ResolveRecordedRestClearance(rec, lat, lon, alt)), 5);
+
+            // A ground sample at the spot is the first choice.
+            rec = LandedWithSamples(ReferenceFrame.Absolute, 0.273);
+            rec.TerminalPosition = new SurfacePosition { body = "Duna", latitude = 1.468217, longitude = -60.9683, altitude = 673.2 };
+            rec.TerrainHeightAtEnd = 672.0;
+            Assert.Equal(0.273, VesselSpawner.ResolveRecordedRestClearance(rec, 1.468217, -60.9683, 673.2), 6);
+        }
+
         [Fact]
         public void ResolveRecordedRestClearance_NoSample_IsUnknown()
         {

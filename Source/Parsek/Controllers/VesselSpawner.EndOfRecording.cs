@@ -1989,20 +1989,44 @@ namespace Parsek
         /// The height above the PQS terrain a landed ship was recorded at rest with, from the
         /// recording's last body-fixed sample that has one
         /// (<see cref="TrajectoryPoint.recordedGroundClearance"/>), or NaN when there is none or
-        /// that sample was not taken at the spawn position (the ship moved after it).
-        /// <see cref="Recording.TerrainHeightAtEnd"/> is not used: it can hold the top of the
-        /// ship itself or a read some tenths of a metre off this one. Pure.
+        /// that sample was not taken at the spawn position (the ship moved after it). Then the
+        /// recording's end itself answers (<see cref="ResolveEndRestClearance"/>). Pure.
         /// </summary>
         internal static double ResolveRecordedRestClearance(Recording rec, double lat, double lon, double alt)
         {
-            if (rec == null || !TryGetLastGroundSample(rec, out TrajectoryPoint sample))
+            if (rec == null)
                 return double.NaN;
-            // Negated comparisons, so a NaN coordinate is refused.
-            if (!(Math.Abs(sample.altitude - alt) <= RecordedRestMaxHeightDifferenceMeters)
-                || !(Math.Abs(sample.latitude - lat) <= RecordedRestMaxAngleDifferenceDegrees)
-                || !(Math.Abs(sample.longitude - lon) <= RecordedRestMaxAngleDifferenceDegrees))
+            if (TryGetLastGroundSample(rec, out TrajectoryPoint sample)
+                && IsAtRecordedRest(sample.latitude, sample.longitude, sample.altitude, lat, lon, alt))
+                return sample.recordedGroundClearance;
+            return ResolveEndRestClearance(rec, lat, lon, alt);
+        }
+
+        /// <summary>
+        /// The height over the ground at the recording's end, for a ship with no ground sample at
+        /// the spot: a dropped piece that left physics range (or was lost to the debris limit)
+        /// within the second or so after it touched down, before its section turned to the
+        /// surface, has none. Second choice, because <see cref="Recording.TerrainHeightAtEnd"/> of
+        /// a flown ship can be a ray hit some tenths of a metre off the PQS height; a dropped
+        /// piece's is the PQS height. Pure.
+        /// </summary>
+        private static double ResolveEndRestClearance(Recording rec, double lat, double lon, double alt)
+        {
+            if (!rec.TerminalPosition.HasValue || double.IsInfinity(rec.TerrainHeightAtEnd))
                 return double.NaN;
-            return sample.recordedGroundClearance;
+            SurfacePosition end = rec.TerminalPosition.Value;
+            return IsAtRecordedRest(end.latitude, end.longitude, end.altitude, lat, lon, alt)
+                ? end.altitude - rec.TerrainHeightAtEnd
+                : double.NaN;
+        }
+
+        // Every comparison is false for a NaN coordinate, so that one is refused.
+        private static bool IsAtRecordedRest(
+            double restLat, double restLon, double restAlt, double lat, double lon, double alt)
+        {
+            return Math.Abs(restAlt - alt) <= RecordedRestMaxHeightDifferenceMeters
+                && Math.Abs(restLat - lat) <= RecordedRestMaxAngleDifferenceDegrees
+                && Math.Abs(restLon - lon) <= RecordedRestMaxAngleDifferenceDegrees;
         }
 
         /// <summary>The recording's last body-fixed sample with a finite ground clearance. A
