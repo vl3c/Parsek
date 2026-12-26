@@ -293,7 +293,11 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The unit builder's body source. It is also the <see cref="IStationGeometrySource"/> and the
         /// <see cref="IBodyOrbitLimitsSource"/>, as the live one is.</summary>
-        internal IBodyInfo Bodies => source;
+        internal IBodyInfo Bodies => MoonOrbitsKnown ? source : new BodiesWithoutOrbits(source);
+
+        /// <summary>False: the builder is not told how the moons go round, so it turns the way out from a tilted moon as it did
+        /// before it aimed it.</summary>
+        internal bool MoonOrbitsKnown { get; set; } = true;
 
         internal Vector3d BodyPos(string name, double ut)
         {
@@ -508,6 +512,20 @@ namespace Parsek.Tests.LoopRules
         }
 
         // ------------------------------------------------------------------ the product's body source
+
+        private sealed class BodiesWithoutOrbits : IBodyInfo
+        {
+            private readonly IBodyInfo all;
+            internal BodiesWithoutOrbits(IBodyInfo all) { this.all = all; }
+            public double RotationPeriod(string n) => all.RotationPeriod(n);
+            public double OrbitPeriod(string n) => all.OrbitPeriod(n);
+            public string ReferenceBodyName(string n) => all.ReferenceBodyName(n);
+            public double SoiRadius(string n) => all.SoiRadius(n);
+            public double OrbitalVelocity(string n) => all.OrbitalVelocity(n);
+            public double GravParameter(string n) => all.GravParameter(n);
+            public double Radius(string n) => all.Radius(n);
+            public bool TryGetVesselOrbit(uint pid, string guid, out double period, out string body) => all.TryGetVesselOrbit(pid, guid, out period, out body);
+        }
 
         // What FlightGlobalsBodyInfo reads from the live game, read from this world's objects.
         private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource, ILaunchClock

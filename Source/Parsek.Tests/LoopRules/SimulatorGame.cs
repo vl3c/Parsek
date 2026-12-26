@@ -108,7 +108,7 @@ namespace Parsek.Tests.LoopRules
         private static bool EndsAtTheDepot(Stop[] stops)
             => stops[stops.Length - 1].Kind == StopKind.Ground && stops[stops.Length - 1].Body == "Kerbin";
 
-        private static ForgedFlight Forge(LoopWorld world, Example e)
+        internal static ForgedFlight Forge(LoopWorld world, Example e)
         {
             // Not every way home comes down at the Space Center: then the depot stands elsewhere on Kerbin. And not every one can be
             // flown to a level station: then it stands in the plane the ship comes in on.

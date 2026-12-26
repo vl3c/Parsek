@@ -92,6 +92,12 @@ Not released yet.
   tilted or stretched orbit. (LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED)
 - **Loops and routes from far planets to Minmus, Gilly and other moons no longer jump far away**
   as they reach that moon's planet. (LOOP-JUMPS-ON-ARRIVAL)
+- **A loop that ends docked at a depot at home no longer jumps on the way,** and leaves as often
+  as one that only lands there. (LOOP-HOME-TO-A-DEPOT-NOT-AIMED)
+- **A flight from a moon to another planet no longer jumps on a rare launch** as it leaves
+  Jool's or Kerbin's space. (LOOP-ONE-LAUNCH-LEAVES-UNTURNED)
+- **A flight from Minmus to another planet no longer steps aside** as it leaves Minmus' space.
+  (LOOP-STEP-AT-THE-EDGE-OF-MINMUS)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **A replayed ship keeps its icon on the flight map as it coasts away from a station** or a burn,

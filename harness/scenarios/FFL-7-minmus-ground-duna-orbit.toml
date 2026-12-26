@@ -4,23 +4,24 @@ id = "FFL-7-minmus-ground-duna-orbit"
 # A LOOPED FLIGHT FROM THE GROUND OF MINMUS STRAIGHT TO DUNA, WITH NO ORBIT ROUND MINMUS FIRST: ALL THREE EDGES ON
 # THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, LIVE-PROVEN
-# the same day: `2026-12-24_0727` PASS (6e5d7b508, first flight).
+# the same day: `2026-12-24_0727` PASS (6e5d7b508, first flight). With the aimed way out:
+# `2026-12-26_0426` PASS (12edd3d425, 276 s, nine edges clean).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 10): the ship leaves when Minmus stands where the path needs it, one
 # launch per window. The ground of Minmus turns under the pad (40,400 s) while Minmus goes round Kerbin (1,077,311 s),
 # and the climb has to suit both. A flight that circles Minmus first can wait there; this one cannot, so it leaves on
-# the turn of the ground nearest the best moment, with the climb and the way past Kerbin turned as far as Minmus has
-# gone round. Until 2026-12-24 it was not timed at all and was 293 spheres off at Duna.
+# the hour near the best moment at which one small burn between Minmus and Kerbin's edge costs least, with the climb over its
+# own ground (since 2026-12-26; before, on a turn of the ground alike to Minmus's own, with a small step at Minmus). Until 2026-12-24 it was not timed at all and was 293 spheres off at Duna.
 #
 # THE FLIGHT IS MADE UP. `minmus-ground-duna-orbit` of `ForgedFlights`: Minmus ground, straight to Duna, two laps of
 # its orbit, 4 rows. The preset `forged-minmus-ground-duna-orbit` (`LoopRules/ForgedSave.cs`) writes it into
 # `pad-runway-pair` through the product's own writers. V49G is the same trip recorded, with a parking orbit.
 #
-# WHAT IT PROVES, on launch 0, 1 and 2 (19,559,912 and 19,475,964 s apart, whole turns of the ground):
+# WHAT IT PROVES, on launch 0, 1 and 2 (about 19.5 million s apart):
 #   1. Minmus's edge has no step: the climb leaves where Minmus stands.
 #   2. Kerbin's edge has none: the way past Kerbin turned as far as Minmus did, and the transfer starts there.
 #   3. Duna is there when the ship reaches it.
-# A RED MEANS: at Minmus, the launch is not on a turn of the ground that suits the moon; at Kerbin, the path is not
+# A RED MEANS: at Minmus, the launch is not aimed from where the moon stands; at Kerbin, the path is not
 # turned; on `parkOrbit=none`, the flight is not taken as one without a parking orbit.
 #
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
@@ -131,7 +132,7 @@ required = [
   "FastForwardToEventUT: jumping to UT=",
   "ENGAGED re-aim Kerbin->Duna via Sun; ",
   "moon launch Minmus->Kerbin->Duna TIMED to the moon \\(moonExit=[0-9.]+\\): [^\\r\\n]* parkOrbit=none",
-  "moon turn ELIGIBLE \\(Minmus, about its own orbit, from its ground\\): window 0 turn=",
+  "moon turn ELIGIBLE \\(Minmus, aimed on the way [^\\r\\n]*, from its ground\\): window 0 turn=",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Minmus to=Kerbin verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean ",

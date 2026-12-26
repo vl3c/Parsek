@@ -10,16 +10,6 @@ const FAULTS = [
     "",
     "The Kerbin station lies level here. In the game one tilted by more than about 2 degrees gets fewer launches.",
   ],
-  [
-    ["KSC to Duna base and back"],
-    "loop",
-    "Known fault of the game: a loop that docks at a depot when it is home again is not aimed, so it jumps on the way. Without that dock, and as a supply route, it is clean.",
-  ],
-  [
-    ["KSC to Kerbin station and back"],
-    "loop",
-    "Known fault of the game: a loop that docks at a depot when it is home again waits until the station is back at its recorded place over it. Without that dock, and as a supply route, it leaves much more often.",
-  ],
   [["KSC, Minmus station, Minmus base"], "", "The station lies level here. In the game a tilted one gets fewer launches: tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days."],
   [["KSC straight down to Moho base"], "", "At 2 of the first 12 launches no path within the fuel limit comes in on the side the ship came down on in your flight. There it jumps and turns sharply at the edge of Moho's space."],
 ];
