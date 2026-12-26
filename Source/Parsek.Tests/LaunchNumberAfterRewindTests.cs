@@ -143,7 +143,8 @@ namespace Parsek.Tests
         [InlineData(9u, 3u, 9u)]
         public void ReFlyStart_StartsWithTheHigherLaunchCounter(uint saved, uint live, uint expected)
         {
-            Prefix(typeof(RewindInvoker).GetMethod("CanInvoke", S, null,
+            // EvaluateCanInvoke, not the short CanInvoke around it: Release inlines that one into callers an earlier test compiled.
+            Prefix(typeof(RewindInvoker).GetMethod("EvaluateCanInvoke", S, null,
                 new[] { typeof(RewindPoint), typeof(ChildSlot), typeof(string).MakeByRefType() }, null), nameof(GateOpen));
             Prefix(typeof(RewindInvoker).GetMethods(S).Single(
                 m => m.Name == "CopyQuicksaveToSaveRoot" && m.GetParameters().Length == 5), nameof(StagedCopy));

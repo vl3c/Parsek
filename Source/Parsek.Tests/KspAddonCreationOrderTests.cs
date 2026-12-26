@@ -26,6 +26,9 @@ namespace Parsek.Tests
             // against every other script whatever the creation order, so its first place
             // cannot matter.
             "Instantly once Parsek.GhostIconPlacementPass",
+            // The mod update check reads the loaded mods, writes its log lines in Awake and
+            // subscribes to nothing, so its place cannot matter.
+            "MainMenu once Parsek.ModUpdateCheckAddon",
             "Instantly once Parsek.NoSaveSceneExitAddon",
             "Flight Parsek.ParsekFlight",
             "Instantly once Parsek.ParsekHarmony",

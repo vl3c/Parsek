@@ -32,6 +32,18 @@ KSP version range and dependencies stay with `Parsek.version` and CKAN; a missin
 ClickThroughBlocker or ToolbarControl keeps `Parsek.dll` from loading at all, so Parsek cannot
 report it.
 
+## The check at startup (every supported mod)
+
+Todo MOD-UPDATE-CHECK-AT-START. Parsek reads mods by name, with no reference to them, so a mod's update that renames a class or a field leaves nothing in the log by itself: the read finds nothing. `ModUpdateCheck.Run` (`ModUpdateCheckAddon`, once, at the first main menu) looks once at every mod in the table `Controllers/SupportedMods.cs`. Log only, no player message, and nothing is switched off by it.
+
+- One WARN for each mod with something gone: `[Mods] <mod> <version> has another shape than the version Parsek knows, not found: <module or type>, <module>.<member>, ...`.
+- One Info line always: `[Mods] Supported mods found: N, changed by an update: M [<mod> <version>, ...]`.
+- A mod is found by the name of its DLL or by its `[KSPAssembly]` name (`LoadedMods`, the one lookup of a loaded mod: KSP overwrites `LoadedAssembly.name` with the second), or, when its DLL was renamed, by one of its part modules. A mod that renamed all of them reads as not installed, and so does the Info line.
+- "a|b" in the table means one of the two is enough (the two TweakScale mods save other keys). "a:Boolean" also asks for the type, for a member used as it is instead of as text.
+- What it cannot see: a member that is still there and means something else, and names that stand only in part configs (transforms, clips).
+
+New support for a mod adds its line to `SupportedMods.All`. `ModUpdateCheckTests` reds on a row of `ModPartModuleTable` whose module is not in it, on a row column that is not checked, and on a name no other code reads.
+
 ## Any mod with its own saved state (rewind scope)
 A rewind or Re-Fly restores stock state only, except for a mod with an adapter: SCANsat's maps come
 back on their dates (`ModProgressKeeper`, `IModProgressAdapter`; design

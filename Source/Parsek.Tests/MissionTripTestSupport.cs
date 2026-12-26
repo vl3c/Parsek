@@ -88,8 +88,9 @@ namespace Parsek.Tests
                     }
                 else
                     for (Type b = t; b != null && b != typeof(object); b = b.BaseType)
+                        // By name: .NET may list the same type's fields in another order the next time it is asked.
                         foreach (FieldInfo field in b.GetFields(BindingFlags.Instance | BindingFlags.Public
-                                     | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                                     | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(x => x.Name, StringComparer.Ordinal))
                         {
                             sb.Append(field.Name).Append('=');
                             Append(sb, field.GetValue(o), open);
