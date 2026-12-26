@@ -33,8 +33,8 @@ Going down is immediate, going up needs two readings in a row with
 UP_SLACK_MB to spare, so the count does not flap at a boundary.
 
 The number of test processes goes to SHARDS_FILE, which scripts/cloud-test.sh
-reads when a job's tests start (CLOUD_TEST_SHARDS=auto), and an idle runner's
-unit gets the memory limits that go with it.
+reads when a job's tests start (CLOUD_TEST_SHARDS=auto), and each runner's
+unit gets the memory limits that go with it (lowered only while it is idle).
 
 CI_LOCAL_RUNNER=off, or a file `.ci-runner-hold` in the umbrella's automation
 folder, takes the label from every runner: no new CI job starts on the PC (a
@@ -88,6 +88,8 @@ SHARD_MB = 1800
 MIN_SHARDS = 3
 SHARED_SHARDS = 4
 MAX_SHARDS = 6
+# What a job still in its build gets when there is no room left for any.
+FEWEST_SHARDS = 2
 # The runner units' own limits above a job's size (cgroup MemoryHigh, MemoryMax).
 UNIT_HIGH_MB = 1000
 UNIT_MAX_MB = 3000
@@ -255,6 +257,12 @@ def decide(room, most, current, streak, max_shards=MAX_SHARDS):
     return roomy, 0
 
 
+def waits_for_a_large_job(plan, before, busy_limits):
+    """True when one more runner would come beside a job that was started
+    larger than the plan's jobs. busy_limits: the busy units' memory.high, MB."""
+    return plan[0] > before[0] and any(high > job_mb(plan[1]) + UNIT_HIGH_MB for high in busy_limits)
+
+
 def plan_labels(runners, target):
     """(names to label, names to unlabel, services to start). Busy runners keep
     the label first, then those that have it, then the lowest number. A runner
@@ -384,14 +392,20 @@ def write_file(path, text):
     os.replace(path + ".tmp", path)
 
 
-def set_limits(name, shards):
-    """The unit's memory limits for a job of this size, when they differ."""
-    high = job_mb(shards) + UNIT_HIGH_MB
+def read_limit(name):
+    """The unit's memory.high in MB; None when it has none or is not running."""
     try:
         with open(os.path.join(CGROUP % name, "memory.high")) as f:
-            if f.read().strip() == str(high << 20):
-                return
-    except OSError:
+            return int(f.read()) >> 20
+    except (OSError, ValueError):
+        return None
+
+
+def set_limits(name, shards, busy):
+    """The unit's memory limits for a job of this size. A busy runner's are
+    only ever raised: its job may have started larger."""
+    high, now = job_mb(shards) + UNIT_HIGH_MB, read_limit(name)
+    if now is None or now == high or (busy and now > high):
         return
     run(["systemctl", "set-property", "--runtime", UNIT % name,
          "MemoryHigh=%dM" % high, "MemoryMax=%dM" % (job_mb(shards) + UNIT_MAX_MB)])
@@ -412,6 +426,9 @@ def scale(dry_run):
         most, max_shards = min(most, RELEASE_RUNNERS), RELEASE_SHARDS
     before, streak = read_state()
     plan, streak = ((0, 0), 0) if why else decide(room, most, before, streak, max_shards)
+    busy_limits = [read_limit(r["name"]) or 0 for r in runners if r["busy"]]
+    if waits_for_a_large_job(plan, before, busy_limits):
+        plan, streak = before, UP_READINGS - 1
     target, shards = plan
     add, remove, start = plan_labels(runners, target)
     print("runners taking jobs: %d -> %d of %d (%d busy), test processes %d -> %d%s | room MB: %s | Windows free %d, commit free %d, "
@@ -428,11 +445,11 @@ def scale(dry_run):
     ids = {r["name"]: r["id"] for r in runners}
     for name in remove:
         gh_api("actions/runners/%d/labels/%s" % (ids[name], LABEL), "-X", "DELETE")
-    if shards:
-        write_file(SHARDS_FILE, "%d\n" % shards)
-        for r in runners:
-            if r["online"] and not r["busy"]:
-                set_limits(r["name"], shards)
+    # Limits before the count, so no job starts more processes than it may hold.
+    for r in runners:
+        if r["online"] and shards:
+            set_limits(r["name"], shards, r["busy"])
+    write_file(SHARDS_FILE, "%d\n" % (shards or FEWEST_SHARDS))
     for name in add:
         gh_api("actions/runners/%d/labels" % ids[name], "-X", "POST", "-f", "labels[]=" + LABEL)
     for name in start:

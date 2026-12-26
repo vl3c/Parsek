@@ -117,6 +117,50 @@ class DecideTests(unittest.TestCase):
         self.assertGreater(scaler.job_mb(3), scaler.JOB_BUILD_MB)
 
 
+class ScaleTests(unittest.TestCase):
+    """`scale` with every reading and every call replaced."""
+
+    def scale(self, room, state, runners, limits, release=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+
+            def ran(cmd, timeout=30):
+                calls.append(" ".join(cmd[-2:]))
+                return ""
+            patches = {"STATE_FILE": os.path.join(tmp, "s", "state"), "SHARDS_FILE": os.path.join(tmp, "s", "shards"),
+                       "read_runners": lambda: runners, "read_wsl": lambda names: IDLE_WSL,
+                       "read_windows": lambda: dict(windows(0, 0), release=release),
+                       "read_json_files": lambda *a: {}, "capacity": lambda *a: ({}, room), "local_mode": lambda: "on",
+                       "held": lambda mode: "", "gh_api": lambda path, *a: calls.append(a[1] + " " + path),
+                       "read_limit": limits.get, "run": ran}
+            with mock.patch.multiple(scaler, **patches), redirect_stdout(io.StringIO()):
+                scaler.write_file(scaler.STATE_FILE, '{"runners": %d, "shards": %d, "streak": 1}' % state)
+                scaler.scale(False)
+                with open(scaler.SHARDS_FILE) as f:
+                    return scaler.read_state()[0], int(f.read()), calls
+
+    def test_no_room_leaves_the_fewest_processes_to_a_job_that_still_builds(self):
+        plan, shards, calls = self.scale(1000, (1, 6), [runner(1, busy=True)], {"parsek-pc-1": 11900})
+        self.assertEqual((plan, shards), ((0, 0), scaler.FEWEST_SHARDS))
+        self.assertEqual(calls, ["DELETE actions/runners/21/labels/parsek-pc"])
+
+    def test_a_busy_runner_gets_the_limits_of_a_larger_job_and_keeps_them(self):
+        plan, shards, calls = self.scale(12000, (1, 3), [runner(1, busy=True)], {"parsek-pc-1": 6500})
+        self.assertEqual((plan, shards, calls), ((1, 6), 6, ["MemoryHigh=11900M MemoryMax=13900M"]))
+        self.assertEqual(self.scale(6000, (1, 6), [runner(1, busy=True)], {"parsek-pc-1": 11900})[2], [])
+        self.assertEqual(self.scale(6000, (1, 6), [runner(1)], {"parsek-pc-1": 11900})[2],
+                         ["MemoryHigh=6500M MemoryMax=8500M"])
+
+    def test_no_second_runner_beside_a_job_that_started_large(self):
+        pair = [runner(1, busy=True), runner(2, labelled=False)]
+        limits = {"parsek-pc-1": 11900, "parsek-pc-2": 6144}
+        self.assertEqual(self.scale(15242, (1, 6), pair, limits)[:2], ((1, 6), 6))
+        pair[0] = runner(1)
+        plan, shards, calls = self.scale(15242, (1, 6), pair, limits)
+        self.assertEqual((plan, shards), ((2, 4), 4))
+        self.assertIn("POST actions/runners/22/labels", calls)
+
+
 class LabelTests(unittest.TestCase):
     def test_a_busy_runner_keeps_its_label_before_an_idle_one(self):
         runners = [runner(1), runner(2, busy=True), runner(3)]
