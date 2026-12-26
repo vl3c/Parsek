@@ -114,6 +114,12 @@ Not released yet.
   about as often as to a level one. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **Loops and routes from a station down to a base on the same body launch about once per lap** of
   the station, not once in hundreds of days. (MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES)
+- **Loops and routes from a moon straight to a station round its planet launch far more often:**
+  Mun every 2 days, not 6; Ike every 6 hours. (MOON-TO-PLANET-STATION-ONCE-A-LAP)
+- **Loops and routes from a station to a base on a far moon launch about every 6 days** where they
+  waited years: Eve to Gilly, Jool to Bop. (OPEN-COAST-TO-A-MOON-ONCE-IN-YEARS)
+- **Loops and routes between the stations of two small moons launch far more often:** Hale to
+  Ovok every 42 days on average, not every 189. (STATIONS-OF-TWO-MOONS-SELDOM)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
@@ -122,6 +128,8 @@ Not released yet.
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights and routes past planets or moons, there and back, from or to Sun orbits meet
   every one of them** and their stations. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A loop to another planet and back now sends a ship at every transfer window,** not only once
+  the last one is home. (TOUR-THERE-AND-BACK-ONE-SHIP)
 - **Probes let go on the way each meet their own planet or moon in a loop,** as four probes from
   one carrier to four moons of Jool do. (LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)
 - **Loops and routes now meet a station in orbit round the Sun,** on the way there, on the way on

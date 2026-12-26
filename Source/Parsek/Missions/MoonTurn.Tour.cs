@@ -11,6 +11,10 @@ namespace Parsek
     // A flight timed by its stations (MoonTour.Stations.cs) has the station of one moon in place of that moon: it
     // passes far more often, and the launches at which all the others fit too are picked out.
     //
+    // Where that is seldom (MostSecondsBetween) any time may be a launch time, in small steps: the stations of two moons need
+    // not stand as recorded, each part turns with its own and the coasts take up the angles. Of the steps in a row at which all
+    // fit, the one with the smallest corner is a launch.
+    //
     // Which two is tried out: the pair with the most launches is taken, of equals the one with the smaller burns.
     internal sealed partial class MoonTurn
     {
@@ -31,6 +35,16 @@ namespace Parsek
         // The most steps a flight timed by its stations is asked at: their laps are short, and few of them fit.
         private const int MaxStationSteps = 262144;
 
+        // A flight timed by its stations launches seldom when it does less often than this, two of Kerbin's months (rules file
+        // section 7), and then at any of so many places on the lap of its fastest station.
+        private const double MostSecondsBetween = 60.0 * 21549.425;
+        private const int PlacesOnStationLap = 24;
+        // So many are read in all, whichever moon the path follows, and no more once this many launches are found: a build waits for it.
+        private const int MaxSmallSteps = 4 * MaxStationSteps;
+        private const int SmallStepLaunches = 20;
+
+        private bool smallSteps;
+
         private MoonTour tour;
         // How far each moon may stand from the turned path (MoonTour.ReachOf).
         private double[] tourReach;
@@ -47,11 +61,26 @@ namespace Parsek
         {
             if (!planet.Rotates || !Finite(planet.RotationPeriod) || planet.RotationPeriod == 0.0)
                 return Refuse("the planet does not turn", out reason);
+            MoonTurn best = TryBuildTour(trip, pieces, moons, planet, false, out reason);
+            if (!moons.MeetsStations || (best != null && best.PeriodSeconds < best.UsableShare * MostSecondsBetween))
+                return best;
+            MoonTurn often = TryBuildTour(trip, pieces, moons, planet, true, out _);
+            if (often == null || (best != null && !often.IsBetterThan(best)))
+                return best;
+            reason = null;
+            return often;
+        }
+
+        private static MoonTurn TryBuildTour(
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, MoonTour moons,
+            in TrajectoryMath.BoundaryFrame.BodyRotation planet, bool smallSteps, out string reason)
+        {
             reason = null;
             MoonTurn best = null;
             var aimed = new Dictionary<string, MoonBends>(StringComparer.Ordinal);
             var reached = new Dictionary<string, double[]>(StringComparer.Ordinal);
-            for (int f = 0; f < (trip.TouchesPlanet ? 1 : moons.Moons.Count); f++)
+            int paths = trip.TouchesPlanet ? 1 : moons.Moons.Count, triedSmall = -1;
+            for (int f = 0; f < paths; f++)
                 foreach (MoonTour.VisitedMoon with in moons.Moons)
                 {
                     MoonTour.VisitedMoon followed = trip.TouchesPlanet ? null : moons.Moons[f];
@@ -59,6 +88,10 @@ namespace Parsek
                     if (moons.MeetsStations ? with.Clock == null : ReferenceEquals(with, followed))
                         continue;
                     MoonTurn turn = OfPair(trip, moons, planet, followed, with);
+                    // Where any time may be a launch the second of the two only sets where the steps stand: one will do.
+                    if (smallSteps && (triedSmall == f || !turn.TakeSmallSteps()))
+                        continue;
+                    triedSmall = f;
                     MoonTour own = turn.tour;
                     if (own.OnPath.Count < own.Moons.Count)
                     {
@@ -73,7 +106,7 @@ namespace Parsek
                             continue;
                         turn.bends = bends;
                     }
-                    turn.ReadTourShare(turn.bends != null ? reached[string.Join(",", own.OnPath)] : null, 0);
+                    turn.ReadTourShare(turn.bends != null ? reached[string.Join(",", own.OnPath)] : null, 0, MaxSmallSteps / paths);
                     if (turn.UsableShare <= 0.0)
                     {
                         reason = "the moons never line up [" + turn + "]";
@@ -83,7 +116,7 @@ namespace Parsek
                         best = turn;
                 }
             for (int price = 1; best?.bends != null && price < MoonTour.Prices && best.TourSilentSeconds > MaxTourSilentSeconds; price++)
-                best.ReadTourShare(best.tour.ReachOf(best.bends, price), price);
+                best.ReadTourShare(best.tour.ReachOf(best.bends, price), price, MaxSmallSteps);
             reason = best != null ? null : reason ?? "no two of its moons line up";
             return best;
         }
@@ -154,6 +187,36 @@ namespace Parsek
             return turn;
         }
 
+        private bool TakeSmallSteps()
+        {
+            double lap = double.PositiveInfinity;
+            foreach (MoonTour.VisitedMoon moon in tour.Moons)
+                if (moon.Clock != null)
+                    lap = Math.Min(lap, moon.Clock.LapSeconds);
+            double steps = Math.Ceiling(PeriodSeconds * PlacesOnStationLap / lap);
+            smallSteps = !AnyTime && steps > 1.0;
+            if (smallSteps)
+                PeriodSeconds /= steps;
+            return smallSteps;
+        }
+
+        // Of small steps in a row that all fit, the one before and the one after this one have no smaller corner.
+        private bool HasTheSmallestCorner(double offsetSeconds, MoonBend.Aim[] aims)
+        {
+            double corner = WorstCorner(aims);
+            return !(WorstCorner(AimAll(new MoonLaunch(offsetSeconds - PeriodSeconds))) <= corner)
+                && !(WorstCorner(AimAll(new MoonLaunch(offsetSeconds + PeriodSeconds))) < corner);
+        }
+
+        // Not a number where not all fits.
+        private static double WorstCorner(MoonBend.Aim[] aims)
+        {
+            double worst = aims == null ? double.NaN : 0.0;
+            for (int i = 0; aims != null && i < aims.Length; i++)
+                worst = Math.Max(worst, aims[i].EdgeStep);
+            return worst;
+        }
+
         private bool IsBetterThan(MoonTurn other)
         {
             bool goesOn = TourSilentSeconds <= MaxTourSilentSeconds;
@@ -182,9 +245,9 @@ namespace Parsek
         // The steps ahead at which every moon can be flown to, the longest run of steps without one, and what
         // their ships burn on average. At the dearest price only the droughts of the one before are
         // asked again: a run without a launch for longer than MaxTourSilentSeconds.
-        private void ReadTourShare(double[] reach, int price)
+        private void ReadTourShare(double[] reach, int price, int mostSmallSteps)
         {
-            int steps = (int)Math.Min(AnyTime ? MaxStepsAhead : tour.MeetsStations ? MaxStationSteps : MaxTourSteps,
+            int steps = (int)Math.Min(AnyTime ? MaxStepsAhead : smallSteps ? mostSmallSteps : tour.MeetsStations ? MaxStationSteps : MaxTourSteps,
                 Math.Max(ShareSamples, (tour.MeetsStations ? 2.0 * MaxTourSilentSeconds : TourHoldsForSeconds) / PeriodSeconds));
             tourReach = reach;
             int longest = (int)(MaxTourSilentSeconds / PeriodSeconds);
@@ -212,11 +275,13 @@ namespace Parsek
                     asked++;
                     since = 0;
                     MoonBend.Aim[] aims = tour.AimAll(bends, offset, TurnRadians(offset) % TwoPi, price);
-                    fits = last = aims != null;
+                    fits = last = aims != null && (!smallSteps || HasTheSmallestCorner(offset, aims));
                     for (int b = 0; fits && b < aims.Length; b++)
                         burns += aims[b].BurnMetersPerSecond;
                     if (fits)
                         met++;
+                    if (smallSteps && price == 0 && met >= SmallStepLaunches)
+                        steps = i + 1;
                 }
                 if (fits || i == steps)
                 {

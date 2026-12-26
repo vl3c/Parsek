@@ -42,6 +42,9 @@ namespace Parsek.Reaim
             Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
 
+        /// <summary>True when it is made of the same rows of the committed list as <paramref name="other"/>. Pure.</summary>
+        internal bool IsOnRowsOf(MissionTour other) => tour.Line.SequenceEqual(other.Line);
+
         /// <summary>True when what was recorded at <paramref name="recordedUT"/> is drawn, turned; false on the way
         /// between two planets. Pure.</summary>
         internal bool IsNearAPlanet(double recordedUT) => plan.PieceAt(recordedUT) >= 0;

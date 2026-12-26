@@ -227,8 +227,9 @@ for (const [id, to, span, every, target] of [
   ck("FFL-63 docks apart", 10 * pass, 31469.9, 0.5);
   ck("FFL-63 wait in orbit", r && r.w.w, 541.7, 0.5);
   ck("FFL-63 launches apart", r && 10 * pass - r.x - r.w.w, 31100.8, 0.5);
+  // FFL-64 as the game's own code times it now; its flight of 2026-12-25 was before that.
   let n = 0;
-  for (const [apart, longer] of [[138467.6, 290.1], [276935.2, 580.3]]) {
+  for (const [apart, longer] of [[34616.9, -537.0], [69233.8, -1074.0], [103850.7, 823.2], [138467.5, 286.2]]) {
     let x = null;
     n += 10; // the ship before is still under way
     while (x == null) x = oldCoast(back, K, ++n * pass, 1);

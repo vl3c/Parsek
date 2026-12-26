@@ -7,10 +7,13 @@ namespace Parsek.Reaim
     /// The launches of one looped tour, one after the other: each is the next after the run before it is over
     /// (docs/dev/plans/plan-slingshot-missions.md section 2). A search takes up to a few seconds of work, so it is
     /// done in small steps by whoever has time (<see cref="Step"/>), and until it is over the next launch is not
-    /// known. What was found depends on the plan and the first time alone, not on how the work was cut up.
+    /// known. Where a run between two planets is longer than the time between their transfer windows several ships are under
+    /// way (<see cref="Ships"/>), and the next launch is the one of the next window. What was found depends on the plan and
+    /// the first time alone, not on how the work was cut up.
     /// <para>Of a mission with several ships that go round the Sun (<see cref="MissionTour.Parted"/>) this holds the launches of
     /// all: the first ship's are found, and for each the way on of every other ship from where it parts then. A launch
-    /// that does not suit all of them is passed over.</para>
+    /// that does not suit all of them is passed over. Such a mission flies once at a time (<see cref="Ships"/> is 1), so the
+    /// number of a ship that parts and that of a ship that takes its turn at the windows are never both in use.</para>
     /// </summary>
     internal sealed class TourLaunches : ISearchedLaunches
     {
@@ -22,7 +25,7 @@ namespace Parsek.Reaim
         private readonly MissionTour[] ships;
         private readonly TourPlan plan;
         private readonly TourSearch search;
-        private readonly double waitSeconds, spacingSeconds;
+        private readonly double waitSeconds, spacingSeconds, windowSeconds;
         private readonly List<Run> found = new List<Run>();
         private double notBeforeUT;
         private bool searching;
@@ -37,6 +40,15 @@ namespace Parsek.Reaim
             {
                 Ships = new TourLaunch[ships];
                 Paths = new TourPath[ships];
+            }
+
+            // For another search that goes on from this launch: a path made for it there is not this one's.
+            internal Run Copy()
+            {
+                var copy = new Run(Ships.Length);
+                Ships.CopyTo(copy.Ships, 0);
+                Paths.CopyTo(copy.Paths, 0);
+                return copy;
             }
 
             internal double EndsUT
@@ -71,7 +83,8 @@ namespace Parsek.Reaim
 
         /// <param name="firstNotBeforeUT">The live time the first run may start at.</param>
         /// <param name="spacingSeconds">The least time from one launch to the next, 0 when only the run itself counts.</param>
-        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds)
+        /// <param name="oneShip">One ship at a time, however long its run is.</param>
+        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip = false)
         {
             ships = new MissionTour[1 + tour.Parted.Count];
             ships[0] = tour;
@@ -81,23 +94,66 @@ namespace Parsek.Reaim
             search = new TourSearch(plan, tour.Bodies);
             waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
             this.spacingSeconds = spacingSeconds;
+            Ships = oneShip || spacingSeconds > 0.0 || ships.Length > 1 ? 1 : ShipsFor(plan, tour.Bodies, out windowSeconds);
             notBeforeUT = firstNotBeforeUT;
+        }
+
+        /// <summary>How many ships fly the launches, each every n-th (<see cref="TourShipLaunches"/>). 1 where ships part from
+        /// the flight.</summary>
+        internal int Ships { get; }
+
+        /// <summary>The time between two transfer windows where there are several, else 0.</summary>
+        internal double WindowSeconds => windowSeconds;
+
+        // A run may come out so much longer than flown, as a share of a window: its stays and its arcs differ.
+        private const double LongerRunShare = 0.1;
+
+        // One for each window that opens while a run is under way, on a flight that goes from one planet to another and no
+        // further, or back again. Past a third planet no window comes round evenly.
+        private static int ShipsFor(TourPlan plan, ITourBodies bodies, out double windowSeconds)
+        {
+            windowSeconds = 0.0;
+            string from = plan.Pieces[0].Planet, to = null;
+            foreach (TourPiece piece in plan.Pieces)
+                if (piece.Station != null || piece.Planet != from && to != null && piece.Planet != to)
+                    return 1;
+                else if (piece.Planet != from)
+                    to = piece.Planet;
+            if (to == null || plan.FreeStart.Count > 0 || plan.FreeEnd.Count > 0)
+                return 1;
+            double window = TourGrid.Synodic(bodies.Find(from).LapSeconds, bodies.Find(to).LapSeconds), run = plan.EndUT - plan.StartUT;
+            foreach (TourPiece piece in plan.Pieces)
+                run -= GhostPlaybackLogic.TotalCutLength(piece.Cuts);
+            if (!(window > 0.0) || double.IsInfinity(window) || !(run > window))
+                return 1;
+            windowSeconds = window;
+            return (int)Math.Min(GhostPlayback.MaxOverlapMissionInstances, Math.Floor(run / window + LongerRunShare) + 1.0);
         }
 
         /// <summary>The launches of <paramref name="before"/> that had left by <paramref name="leftByUT"/>, as they are, and
         /// after them those of this tour: the same flight, with a station of it on another orbit now.</summary>
-        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, TourLaunches before, double leftByUT)
-            : this(tour, firstNotBeforeUT, spacingSeconds)
+        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, TourLaunches before, double leftByUT)
+            : this(tour, firstNotBeforeUT, spacingSeconds, oneShip)
         {
             for (int i = 0; i <= before.IndexAt(leftByUT); i++)
             {
-                found.Add(before.found[i]);
-                before.PathOf(i);
-                notBeforeUT = NextNotBefore(before.found[i]);
+                // One of a further ship that was not drawn yet is made on that ship's rows when it is.
+                for (int parted = 0; i % Ships == 0 && parted < ships.Length; parted++)
+                    before.PathOf(i, parted);
+                found.Add(before.found[i].Copy());
+                notBeforeUT = NextNotBefore();
             }
         }
 
-        private double NextNotBefore(Run run) => Math.Max(run.EndsUT, run.Ships[0].LaunchUT + spacingSeconds);
+        // After the run of the ship that flies the next one, and not from the window of the last launch again.
+        private double NextNotBefore()
+        {
+            double windowUT = found[found.Count - 1].Ships[0].LaunchUT + 0.5 * windowSeconds;
+            if (found.Count < Ships)
+                return windowUT;
+            Run own = found[found.Count - Ships];
+            return Math.Max(windowUT, Math.Max(own.EndsUT, own.Ships[0].LaunchUT + spacingSeconds));
+        }
 
         public string RootBody => plan.Root;
 
@@ -114,10 +170,21 @@ namespace Parsek.Reaim
         internal TourLaunch PartedLaunch(int index, int ship) => found[index].Ships[ship + 1];
 
         /// <summary>How launch <paramref name="index"/> is drawn.</summary>
-        internal TourPath PathOf(int index, int ship = 0)
+        /// <param name="parted">0 for the flight itself, 1 and up for the ships that part from it.</param>
+        internal TourPath PathOf(int index, int parted = 0)
         {
             Run run = found[index];
-            return run.Paths[ship] ?? (run.Paths[ship] = new TourPath(ships[ship], run.Ships[ship]));
+            return run.Paths[parted] ?? (run.Paths[parted] = new TourPath(ships[parted], run.Ships[parted]));
+        }
+
+        /// <summary>The same on the recordings of the ship that takes this launch in its turn, <paramref name="rows"/>. A launch
+        /// keeps its path when a station is moved, but the rows of a further ship move when the committed list grows.</summary>
+        internal TourPath PathOf(int index, MissionTour rows)
+        {
+            Run run = found[index];
+            if (run.Paths[0]?.IsOnRowsOf(rows) != true)
+                run.Paths[0] = new TourPath(rows, run.Ships[0]);
+            return run.Paths[0];
         }
 
         public double LaunchUTOf(int index) => found[index].Ships[0].LaunchUT;
@@ -233,7 +300,7 @@ namespace Parsek.Reaim
                 return true;
             }
             found.Add(run);
-            notBeforeUT = NextNotBefore(run);
+            notBeforeUT = NextNotBefore();
             return true;
         }
 

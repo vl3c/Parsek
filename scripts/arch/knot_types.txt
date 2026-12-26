@@ -228,6 +228,7 @@ MapRenderProbe                          core
 MapRenderTrace                          core
 MapViewScene                            cut 2
 MarkerValidator                         core
+MeetingEnds                             cut 1
 MergeDialog                             core
 MergeJournalOrchestrator                core
 MergeStateClassification                core
@@ -602,6 +603,7 @@ TourPiece                               cut 1
 TourPlan                                cut 1
 TourSearch                              cut 1
 TourShip                                cut 1
+TourShipLaunches                        cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
 TourTie                                 cut 1

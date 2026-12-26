@@ -427,14 +427,23 @@ function oldLeaves(l, shift) {
   return oldAim(l, x, 0) == null ? null : { w: { w: turn / o.w, n: 0, Tp: o.T, at: (t) => l.ang(o, t) }, x };
 }
 // A trip with no low orbit at the planet: how much longer the coast is for a path that ends at the recorded place there, on the turning ground or in
-// front of the station. sg: 1 on the way home, -1 on the way out. null when no burn the game allows brings it there.
+// front of the station (MoonWay.TryFlyToThePath on the way home). sg: 1 on the way home, -1 on the way out. null when no burn the game allows brings it there.
 function oldCoast(l, s, shift, sg) {
-  const turn = (TAU / O[l.c.k1 || l.c.k2].T) * shift,
-    X = s.g ? Array.from({ length: 33 }, (_, i) => ((i - 16) / 16) * OLDCOAST * l.c.tau) : [(-sg * near(s.o.w * shift, TAU)) / s.o.w];
+  const m = TAU / O[l.c.k1 || l.c.k2].T,
+    turn = m * shift,
+    // on the way home the path is turned with the moon up to the station too: every pass of the station there that the coast can take
+    path = !s.g && sg > 0,
+    r = s.o.w - m,
+    first = path && Math.ceil((-OLDCOAST * l.c.tau + shift) * (r / TAU)),
+    X = s.g
+      ? Array.from({ length: 33 }, (_, i) => ((i - 16) / 16) * OLDCOAST * l.c.tau)
+      : path
+        ? Array.from({ length: Math.ceil((2 * OLDCOAST * l.c.tau * r) / TAU) }, (_, i) => ((first + i) * TAU) / r - shift)
+        : [(-sg * near(s.o.w * shift, TAU)) / s.o.w];
   let best = null,
     least = Infinity;
   for (const x of X) {
-    const dv = oldAim(l, x, near((s.g ? s.o.w * (shift + sg * x) : 0) - turn, TAU));
+    const dv = oldAim(l, x, path ? m * x : near((s.g ? s.o.w * (shift + sg * x) : 0) - turn, TAU));
     if (dv != null && dv < least) [best, least] = [x, dv];
   }
   return best;

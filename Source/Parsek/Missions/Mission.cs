@@ -241,6 +241,10 @@ namespace Parsek
             return copy;
         }
 
+        /// <summary>For one unit build of a further ship of a tour (<see cref="ForShip"/>): the launches of all its ships and which
+        /// one this is. Empty on every other mission. Never stored.</summary>
+        internal (Reaim.TourLaunches Flight, int Ship) FurtherShipOf;
+
         /// <summary>This mission over the rows of its ship <paramref name="ship"/>
         /// (<see cref="PlaybackRows"/>), for one unit build: the same tree, clock and selection. Never
         /// stored.</summary>
