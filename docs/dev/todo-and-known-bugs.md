@@ -91,6 +91,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Left as it was: from the ground to two stations of its planet and home. The way down is not timed to the ground after a second station, with a depot or without, so there it keeps whole periods.
 - Tests: `HomeToADepotTests` (to stations and bases at Kerbin, the Mun, Minmus and Duna and back: with the depot as clean and as often as without, and a stay of an hour at the depot cut on every launch); 16 more made-up trips read the same both ways.
 
+## ~~LOOP-ARC-SEARCH-STOPS-EARLY~~: the search for an arc between two planets could stop before it had found it [FILED and FIXED 2026-12-26 (1.0.6), computed; loops and routes, medium; one loop and one route between planets fly again]
+
+- `UvLambert.TrySolveNewton` took its last step for the answer when it ran out of steps. The check after it allows a part in a million of the flight time, so such an arc passed: up to 4 parts in ten million off in speed (400,000 random arcs between the orbits of Kerbin and Jool), 100 km and more beside the planet on a long trip. The Minor Planets loop `archae-ground-kerbin-orbit` jumped 145 m by it.
+- **Fix:** out of steps counts as failed, and the bracketed search that is there for it takes over. 7 parts in ten thousand million at worst. The split rules' own frozen copy (`SplitRuleV4.Measured`) is left alone: what was cut stays cut.
+- Tests: `UvLambertTests.Solve_AnswersOnlyWhereItsSearchHasSettled`, `MinorPlanetsMatrixTests`.
+
 ## ~~ROUTE-LAYTHE-BASE-JOOL-STATION-ONCE~~: a flight from Laythe base to a Jool station flew only once [FILED 2026-12-25, FIXED 2026-12-26 (1.0.6) by MOON-TO-PLANET-STATION-ONCE-A-LAP; supply routes and mission loops, low]
 
 - The one trip of the simulator's 946 with no second launch. The Ideal flies it every 5 hours 28 minutes, and so does the game now, as a loop and as a route.
@@ -373,6 +379,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - OPEN, small: with the station moved or lost by the player the flight keeps its launches (owner, 2026-12-24), these changes of its stay with them, so the recorded docked pair that is drawn then steps by those seconds along its orbit in the middle of the stay (12 km on `station-trio-recorded`, at most a 120th of a lap).
 - OPEN, small: the plane of Station B is not turned with the flight, so after the undock the ship slides sideways to its own path: 0.3 and 2.4 km in ten seconds on the two launches of FFL-44, whose Station B is tilted by 0.1 degree. A made-up flight whose third station is tilted by 20 degrees steps by up to 96 km about 10 s after leaving it; probably the same cause, not traced.
 - OPEN, rare: with near-identical orbits, where no launch meets the third station, a rebuild of the loop can choose another next launch (`LadderEvaluatePin` falls back to `LadderSearchLeg`, which does not count the changed undocks: up to hundreds of docked laps, and the station still missed). About 50 of 7,000 checks on random flights. And a run in the air that lasts years can be dropped when its station is moved, because `LoopTryLaunchIn` skips its era.
+- Seen 2026-12-26 on a loop from a Bop base to a station 1,000 km over Tylo: 52 to 84 km about 10 s after the undock, on most launches, also before MOON-TO-MOON-STATION-SELDOM. Not traced.
 - Measured 2026-12-24, not looked at again since: from a stretched second station a loop stepped about 10 s after the undock too, by 54 km round Eve (eccentricity 0.01) and 131 km round Kerbin (0.03).
 
 ---
@@ -1319,6 +1326,25 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - A flight that comes to the moon from an orbit round the planet is not turned into a tilted station's orbit at its end: its way out would be turned with it, hundreds of km past the moon. At a station tilted by 5 degrees or more it launches less often.
 - Left: the flight to such a station and back to the moon ("Minmus base to Kerbin station and back", every 50 days) has the same cause at both ends of its stay (`MoonRoundTrip`). It needs the same tie on two ways, with the docked time between them.
 - Tests: `LoopRules/MoonToPlanetStationTests`.
+
+## ~~MOON-TO-MOON-STATION-SELDOM~~: a loop or route from a moon to a station round another moon of the same planet launched too seldom [FILED and FIXED 2026-12-26 (1.0.6); found by the simulator's trips played in the game's own code; mission loops and supply routes, medium; FFL-57 flew it, green `2026-12-26_0809`]
+
+- What was seen, hours between launches on average: Laythe station to Tylo station 204, Tylo to Bop 402, Mun to Minmus 78, Minmus to Mun 89.
+- Cause: a launch needed the moons in line and the station at the last moon in place at one moment. That station has a lap of its own, so it hardly ever was.
+- **Fix:** the launch is timed by all before the last moon, and the coast to that moon is flown up to 5% longer or shorter (`MoonWay.MaxStretch`, as between a planet and its moon), until the station there stands where the turned path comes to it (`MoonTour.TryReachLast`, `MissionLoopUnitBuilder.BetweenMoons.cs`). Only for a flight that comes to its last moon once and stays there; every other tour is timed as before.
+- Now, from station to station: Laythe to Tylo 23 hours, Tylo to Laythe 27, Laythe to Vall and back 29, Vall to Tylo and back 59, Mun to Minmus and back 65, Laythe to Bop 72 (136 before), Pol to Tylo 133 (273), Tylo to Bop 166, Bop to Tylo 176 (315). Docks within a metre, no jump; corners at the moons' edges up to 45 degrees and burns up to 167 m/s, the limits as before.
+- **Found with it, fixed for loops:** when a station of such a flight, or of any tour of moons with stations, was pushed while the ship was under way, the ship jumped by up to 3,900 km: its part of the path at the moon is read off the station's orbit. The run is finished as it left now (`MoonTour.TurnAlike` beside `TurnedStationsLaunch.TurnAlike`), and in its last minutes the ship no longer slides across to a real station more than 1 km off its place: it flies on to the ghost of it, as the rules file says (`StationLeftItsPlaceMeters`; the slide was there for loops between stations round one body too).
+- From a base only the moons time the launch, so it had one try each time they line up; it leaves up to one lap of the last station beside the line-up too (`TakeSmallSteps`), at the first step that fits. Never seldomer than before on the ten pairs of `FromABase_ItLeavesNoMoreRarelyThanBefore`: Minmus base to Mun station 88 hours (108 in the simulator's trips), Laythe base to Tylo station 20 (38). Laythe base to Pol station leaves every 85 hours instead of 81. Between Bop and Pol, and from a Tylo base to Bop, the moons and the station line up so seldom that the search is given up (`MostTried`) and the older timing stays: 1,463 to 2,004 and 241 hours, as before.
+- A station pushed out of its plane alone counts as moved too (`TiltedAlike`), and an interval the player has set runs on from the launch of the run that is finished.
+- Known gap, not new: a ship from a Bop base steps 52 to 84 km onto its own path 10 s after it leaves a station 1,000 km over Tylo (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP).
+- Lanes: `FFL-57-mun-station-minmus-station-route`, its second launch on a coast 1,452 s longer. No loop lane of its own: the same launches and the same drawing.
+- Tests: `LoopRules/FlightsBetweenMoonsTests`, more rows in `MoonStationTests` (the map), `TurnedStationsTests.AShipWhoseLastStationIsPushed_IsSeenToTheEnd`.
+
+## ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION: a supply route's ship under way between two moons jumps when a station round one of them is moved [FILED 2026-12-26 from the tests of MOON-TO-MOON-STATION-SELDOM; supply routes, low, OPEN]
+
+- What was seen, with no game: Minmus station to Mun base and Mun station to Minmus station, a station moved on by 60 degrees of its orbit in the middle of a run. The drawn ship stands up to 3,900 and 7,700 km from where it was. Deliveries are not touched: a launch that has left keeps its time and its number.
+- Cause: the part of the flight at such a moon is turned by the station's orbit as it is read now (`MoonTour.StationClock`), also for a launch that has left. A loop finishes its run on the reading it left by (`FinishesItsRun`); a route has no such run beside its cursors.
+- Likely fix: keep the readings of the stations with the launches a route has under way, and turn those launches by them.
 
 ## ~~STATIONS-OF-TWO-MOONS-SELDOM~~: a loop or route between the stations of two small moons launched every 189 days on average [FILED and FIXED 2026-12-25 (1.0.6); found by the simulator examples played in the game's own code; mission loops and supply routes, medium; no lane flies it yet, one owed]
 

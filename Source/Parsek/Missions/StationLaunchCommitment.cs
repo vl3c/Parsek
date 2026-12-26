@@ -91,6 +91,10 @@ namespace Parsek
             /// <summary>The clock it had before that, with the run it finishes on it; null while its clock never changed.</summary>
             public GhostPlaybackLogic.EarlierLoopRun Finishing;
 
+            /// <summary>The orbits of the stations it docks at as they were read for it, by pid, and those the run it
+            /// finishes was timed by: one that has left its place since is no place for that run to dock at.</summary>
+            public Dictionary<uint, StationLiveOrbit> Stations, FinishingStations;
+
             /// <summary>This run with its loop's first member in row <paramref name="ownerIndex"/>, where a further
             /// ship of a flight stands once the committed list has grown.</summary>
             internal LoopRun OnRowsOf(int ownerIndex)
@@ -100,7 +104,7 @@ namespace Parsek
                 {
                     Flight = Flight, StationsAsRecorded = StationsAsRecorded, LaunchesFromUT = LaunchesFromUT,
                     Unit = Unit.WithRowsMoved(by), OwnClock = OwnClock.WithRowsMoved(by),
-                    Finishing = Finishing?.WithRowsMoved(by),
+                    Finishing = Finishing?.WithRowsMoved(by), Stations = Stations, FinishingStations = FinishingStations,
                 };
             }
         }

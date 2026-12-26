@@ -66,7 +66,8 @@ namespace Parsek
                 };
             foreach (string moonName in tilts?.Keys ?? Enumerable.Empty<string>())
             {
-                AxisTurn? tilt = TiltAt(moonName, launch.OffsetSeconds, tour?.Find(moonName)?.SideTurn(launch.OffsetSeconds, pathTurn) ?? pathTurn);
+                double there = launch.OffsetSeconds + (tour?.EndsAt == moonName ? launch.Home.ExtraSeconds : 0.0);
+                AxisTurn? tilt = TiltAt(moonName, there, tour?.Find(moonName)?.SideTurn(there, pathTurn) ?? pathTurn);
                 if (!tilt.HasValue)
                     continue;
                 found = found ?? new Dictionary<string, ITiltedTurn>(StringComparer.Ordinal);
