@@ -100,7 +100,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: a probe the ship left round Duna, or round Ike, swung about the axis of the station at Ike while the ship is
-        // there: it jumped by 265 to 404 km as the ship came to Ike and back as it left.
+        // there: it jumped by 404 km round Duna as the ship came to Ike and back as it left, and by 31 km round Ike.
         [Theory]
         [InlineData("Duna")]
         [InlineData("Ike")]
@@ -124,36 +124,45 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(member, l.Unit.MemberIndices);
             var probe = new ReplayProbe(l);
             var at = new List<ProbeGhost>();
-            ProbeGhost Ghost(double live)
+            // The probe as the launch draws it, null while it does not.
+            ProbeGhost? Ghost(long cycle, double live, bool placed)
             {
                 at.Clear();
-                probe.Member(member, live, at);
-                return at.FirstOrDefault(g => g.Placed);
+                probe.Member(member, live, at, placed ? cycle : (long?)null);
+                return at.Where(g => g.Cycle == cycle).Select(g => (ProbeGhost?)g).FirstOrDefault();
             }
             int seen = 0;
-            foreach (AuditLaunch launch in RuleAudit.Run(l, 3).Launches)
+            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 3))
+            {
+                // Its clock runs on from the parting to its end, so one look at it says when each edge is.
+                const double Look = 1e6;
+                double shown = launch.UT;
+                while (shown < launch.EndUT && Ghost(launch.Cycle, shown, false) == null)
+                    shown += Look;
+                Assert.True(shown < launch.EndUT, "launch " + launch.Cycle + " shows no probe");
+                double replays = Ghost(launch.Cycle, shown, false).Value.ReplayUT;
                 foreach (double edgeUT in new[] { toIkeUT, fromIkeUT }.Where(ut => ut > partsUT))
                 {
-                    double before = launch.LaunchUT, after = launch.EndUT;
-                    // The probe is on screen from the parting on; its clock runs on from there.
-                    double Replays(double live) => Ghost(live) is ProbeGhost g && g.Placed ? g.ReplayUT : live - launch.LaunchUT < 0.5 * (launch.EndUT - launch.LaunchUT) ? double.NegativeInfinity : double.PositiveInfinity;
+                    double before = shown + edgeUT - replays - 1000.0, after = before + 2000.0;
+                    Assert.True(Ghost(launch.Cycle, before, false)?.ReplayUT < edgeUT && Ghost(launch.Cycle, after, false)?.ReplayUT >= edgeUT,
+                        "launch " + launch.Cycle + " does not show the probe on both sides of " + edgeUT.ToString("F0", CultureInfo.InvariantCulture));
                     while (after - before > 0.01)
                     {
                         double middle = 0.5 * (before + after);
-                        if (Replays(middle) < edgeUT)
+                        if (Ghost(launch.Cycle, middle, false).Value.ReplayUT < edgeUT)
                             before = middle;
                         else
                             after = middle;
                     }
-                    ProbeGhost was = Ghost(before), then = Ghost(after);
-                    if (!was.Placed || !then.Placed)
-                        continue;
+                    ProbeGhost was = Ghost(launch.Cycle, before, true).Value, then = Ghost(launch.Cycle, after, true).Value;
+                    Assert.True(was.Placed && then.Placed, was.Reason + then.Reason);
                     double jump = (then.Pos - was.Pos).magnitude;
                     output.WriteLine("launch " + launch.Cycle + " at " + edgeUT.ToString("F0", CultureInfo.InvariantCulture) + " round " + was.Body + ": " + jump.ToString("F1", CultureInfo.InvariantCulture) + " m");
                     Assert.InRange(jump, 0.0, 100.0);
                     seen++;
                 }
-            Assert.InRange(seen, 3, 6);
+            }
+            Assert.Equal(left == "Ike" ? 3 : 6, seen);
         }
 
         [Theory]

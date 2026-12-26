@@ -60,6 +60,13 @@ namespace Parsek.Tests.LoopRules
                 double next = unit.RelaunchSchedule.NextLaunchAfter(launchUT + 1.0);
                 if (!(next > launchUT + 1.0))
                     break;
+                // To ask a searched schedule who flies at the next launch is to search for the one after it, and where 20 ships
+                // take turns that is 20 windows.
+                if (at.Count == count && unit.RelaunchSchedule.DrawsEachLaunch)
+                {
+                    at[count - 1] = new Launch { Cycle = cycle, UT = launchUT, EndUT = next };
+                    break;
+                }
                 ut = next;
             }
             return at;
