@@ -12,6 +12,18 @@ namespace Parsek
         bool TryGetBorrowedPayloadStartUT(out double startUT);
     }
 
+    /// <summary>A trajectory that holds its playable bounds between two changes of its data, so
+    /// that asking for them every frame walks nothing.</summary>
+    internal interface IHeldPlayablePayloadBounds
+    {
+        /// <summary>
+        /// The answer of <see cref="PlaybackTrajectoryBoundsResolver.TryGetGhostPlayablePayloadBoundsWalk"/>
+        /// (<paramref name="found"/>, <paramref name="startUT"/>, <paramref name="endUT"/>) for the
+        /// data as it is now. False when it holds none and the caller has to walk.
+        /// </summary>
+        bool TryGetHeldPlayablePayloadBounds(out bool found, out double startUT, out double endUT);
+    }
+
     internal static class PlaybackTrajectoryBoundsResolver
     {
         internal static bool HasPlayablePayload(TrackSection section)
@@ -82,6 +94,16 @@ namespace Parsek
         internal static bool TryGetGhostPlayablePayloadBounds(
             IPlaybackTrajectory traj, out double startUT, out double endUT)
         {
+            if (traj is IHeldPlayablePayloadBounds held
+                && held.TryGetHeldPlayablePayloadBounds(out bool found, out startUT, out endUT))
+                return found;
+            return TryGetGhostPlayablePayloadBoundsWalk(traj, out startUT, out endUT);
+        }
+
+        /// <summary><see cref="TryGetGhostPlayablePayloadBounds"/> worked out from the lists.</summary>
+        internal static bool TryGetGhostPlayablePayloadBoundsWalk(
+            IPlaybackTrajectory traj, out double startUT, out double endUT)
+        {
             startUT = 0.0;
             endUT = 0.0;
             if (traj == null)
@@ -123,6 +145,29 @@ namespace Parsek
                 && borrowedStartUT < startUT)
                 startUT = borrowedStartUT;
 
+            return found;
+        }
+
+        /// <summary>
+        /// The earliest start of a predicted section with a finite start (the predicted tail is a
+        /// suffix of the recording); NaN and false when there is none.
+        /// </summary>
+        internal static bool TryGetPredictedSectionStartUT(List<TrackSection> trackSections, out double startUT)
+        {
+            startUT = double.NaN;
+            if (trackSections == null)
+                return false;
+            bool found = false;
+            for (int i = 0; i < trackSections.Count; i++)
+            {
+                TrackSection section = trackSections[i];
+                if (section.source != TrackSectionSource.Predicted
+                    || double.IsNaN(section.startUT) || double.IsInfinity(section.startUT))
+                    continue;
+                if (!found || section.startUT < startUT)
+                    startUT = section.startUT;
+                found = true;
+            }
             return found;
         }
 

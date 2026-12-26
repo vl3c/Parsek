@@ -495,6 +495,7 @@ namespace Parsek
                 || ctx.activeReFlyMarker != null;
 
             frameFlags = flags;
+            guardSkipTraceOff = !GhostRenderTrace.IsEnabled;
             loopTurnBackCache.BeginFrame();
             BeginGhostCensusFrame(trajectories.Count);
             frameEntriesFailed = 0;
@@ -534,6 +535,7 @@ namespace Parsek
             {
                 EndLoopTurnBackScope();
                 frameFlags = null;
+                guardSkipTraceOff = false;
             }
             LogContainedPlaybackEntries(ctx);
             EmitGhostCensusForFrame(trajectories, ctx);
@@ -694,8 +696,9 @@ namespace Parsek
                 return;
             }
 
-            bool inRange = ctx.currentUT <= traj.EndUT;
-            bool pastEnd = ctx.currentUT > traj.EndUT;
+            double endUT = traj.EndUT;
+            bool inRange = ctx.currentUT <= endUT;
+            bool pastEnd = ctx.currentUT > endUT;
             bool pastEffectiveEnd = ctx.currentUT > f.chainEndUT;
 
             // === Mission loop unit interception (Phase D2) ===
@@ -973,6 +976,11 @@ namespace Parsek
             return ResolveChainNextIndex(i);
         }
 
+        // Whether this frame's loop runs with ghost tracing off, read once at its start: the skip
+        // exit below is the whole cost of a long finished career, and the setting is a lookup in
+        // the game's parameters. False outside the loop, where the trace asks for itself.
+        private bool guardSkipTraceOff;
+
         /// <summary>
         /// The skip-flag exit of <see cref="UpdatePlaybackEntry"/>: counts the skip, traces it, destroys any ghost
         /// the slot still holds, and for the PlaybackEnabled=false cause still queues the past-end completion
@@ -985,8 +993,9 @@ namespace Parsek
             FrameContext ctx)
         {
             CountFrameSkip(f.skipReason);
-            GhostRenderTrace.EmitGuardSkip(
-                traj, i, ctx.currentUT, f.skipReason.ToLogToken());
+            if (!guardSkipTraceOff)
+                GhostRenderTrace.EmitGuardSkip(
+                    traj, i, ctx.currentUT, f.skipReason.ToLogToken());
             if (ghostStates.ContainsKey(i))
             {
                 DestroyAllOverlapGhosts(i);
