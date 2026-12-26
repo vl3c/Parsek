@@ -45,6 +45,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void OnlyCases_KeepsTheListedCase_InEitherSpellingOfItsQuotes()
+        {
+            OnlyCases only = OnlyCases.Parse("P.Outer+T.M(a: \\\"x.y(1)\\\", n: 2)\r\n\nP.U.F\n");
+            Assert.True(only.HasClass("P.Outer+T"));
+            Assert.True(only.HasClass("P.U"));
+            Assert.False(only.HasClass("P.Outer"));
+            Assert.True(only.HasMethod("P.Outer+T.M"));
+            Assert.False(only.HasMethod("P.Outer+T.M2"));
+            Assert.Equal(new[] { false, true },
+                only.Keep(new[] { "P.Outer+T.M(a: \"x.y(1)\", n: 1)", "P.Outer+T.M(a: \"x.y(1)\", n: 2)" }));
+        }
+
+        [Fact]
+        public void OnlyCases_KeepsEveryCaseOfAMethodThatHoldsNoneListed()
+        {
+            OnlyCases only = OnlyCases.Parse("P.T.M(row: Row { })");
+            Assert.Equal(new[] { true }, only.Keep(new[] { "P.T.M" }));
+            Assert.Equal(new[] { true, true }, only.Keep(new[] { "P.T.M(row: a)", "P.T.M(row: b)" }));
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("\n \n")]
+        [InlineData("NoClass(a: 1.5)")]
+        public void OnlyCases_RefusesAListWithNoTestName(string text)
+        {
+            Assert.Throws<ArgumentException>(() => OnlyCases.Parse(text));
+        }
+
+        [Fact]
         public void Fnv1a32_MatchesTheReferenceValues()
         {
             // The published FNV-1a 32-bit values; scripts that reproduce the

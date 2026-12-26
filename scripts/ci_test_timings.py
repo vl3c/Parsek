@@ -54,8 +54,9 @@ PC runs up to three test jobs at once, so a loaded box reds tests that take a
 second on a quiet one (four pull requests that touched no test were red that
 way on 2026-12-21, each on different names). The script (scripts/cloud-test.sh,
 started with CLOUD_TEST_NO_BUILD=1 and CLOUD_TEST_SHARDS=1) runs just the
-methods of the tests over the budget, one after another in one process, and a
-test fails the gate only when it is over the budget again. A test that did not
+tests over the budget, one after another in one process (of a Theory only the
+cases over it, by PARSEK_TEST_ONLY_CASES, Source/Parsek.Tests/TestShardFramework.cs),
+and a test fails the gate only when it is over the budget again. A test that did not
 pass or did not run in the second measurement still fails: nothing was shown
 for it. A test that is slow by itself is over both times.
 
@@ -366,6 +367,24 @@ def growth_annotation(growth, path):
     return "::warning title=The unit tests got slower::%s\n" % text
 
 
+def report_growth(agg, path, summary=None):
+    """Compares `agg` with the weights file at `path`, prints the result (with
+    the annotation on GitHub Actions) and appends it to the `summary` file."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            growth = evaluate_growth(agg, *parse_shard_weights(handle.read()))
+    except (OSError, ValueError) as error:
+        text = "Whole suite: not compared, cannot read %s: %s\n" % (path, error)
+    else:
+        text = render_growth(growth, path)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            sys.stdout.write(growth_annotation(growth, path))
+    sys.stdout.write(text)
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("## Time of the whole suite\n\n```\n" + text + "```\n\n")
+
+
 def budget_key(name):
     """The name a test is pinned and matched by. xunit.console's XML writes a
     Theory argument's quotes escaped (`fixture: \\"C1Career\\"`), a VSTest .trx
@@ -440,9 +459,9 @@ def evaluate_budget(tests, budget, pins, growth=GROWTH_FACTOR):
 
 
 def method_filters(offenders):
-    """The `-method` arguments that select the offenders' test methods: a
-    Theory case is selected with every case of its method (xunit.console has
-    no filter by argument)."""
+    """The `-method` arguments that select the offenders' test methods.
+    xunit.console has no filter by argument: PARSEK_TEST_ONLY_CASES narrows a
+    Theory to its slow cases."""
     methods = sorted({name.split("(", 1)[0] for name, _seconds in offenders})
     args = []
     for method in methods:
@@ -496,7 +515,12 @@ def run_recheck(script, offenders):
     the run wrote no results (every offender then stays one)."""
     with tempfile.TemporaryDirectory() as folder:
         out = os.path.join(folder, "recheck.xml")
-        env = dict(os.environ, CLOUD_TEST_NO_BUILD="1", CLOUD_TEST_SHARDS="1")
+        names = [name for name, _seconds in offenders] + [REFERENCE_TEST]
+        only = os.path.join(folder, "only.txt")
+        with open(only, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(names) + "\n")
+        env = dict(os.environ, CLOUD_TEST_NO_BUILD="1", CLOUD_TEST_SHARDS="1", CLOUD_TEST_PART="",
+                   PARSEK_TEST_ONLY_CASES=only)
         print("Re-running %d tests over the budget on their own." % len(offenders), flush=True)
         try:
             # The exit code is not read: a test that fails here shows in the results.
@@ -606,18 +630,9 @@ def main(argv=None):
 
     agg = aggregate(tests)
     sys.stdout.write(render_text(agg, top))
-    growth_text = ""
     if args.growth_from:
-        try:
-            with open(args.growth_from, encoding="utf-8") as handle:
-                growth = evaluate_growth(agg, *parse_shard_weights(handle.read()))
-        except (OSError, ValueError) as error:
-            growth_text = "Whole suite: not compared, cannot read %s: %s\n" % (args.growth_from, error)
-        else:
-            growth_text = render_growth(growth, args.growth_from)
-            if os.environ.get("GITHUB_ACTIONS") == "true":
-                sys.stdout.write(growth_annotation(growth, args.growth_from))
-        sys.stdout.write("\n" + growth_text)
+        sys.stdout.write("\n")
+        report_growth(agg, args.growth_from, args.summary)
     if args.csv:
         write_csv(agg, args.csv)
     if args.shard_weights:
@@ -632,8 +647,6 @@ def main(argv=None):
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as handle:
             handle.write(render_markdown(agg, top))
-            if growth_text:
-                handle.write("## Time of the whole suite\n\n```\n" + growth_text + "```\n\n")
             if result is not None:
                 handle.write(render_budget_markdown(result, args.allowlist))
     return 1 if result is not None and result["offenders"] else 0

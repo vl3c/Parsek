@@ -371,11 +371,13 @@ class MainTests(TempDirTestCase):
             second = self.write("second.xml", slow % (time, result))
             args = os.path.join(self.dir, "args.txt")
             script = self.recheck_script(
-                'echo "$CLOUD_TEST_NO_BUILD $CLOUD_TEST_SHARDS $1 $2 $3 $4 $5" > "%s"\ncp "%s" "$6"\n' % (args, second))
+                'echo "$CLOUD_TEST_NO_BUILD $CLOUD_TEST_SHARDS $1 $2 $3 $4 $5" > "%s"\n'
+                'cat "$PARSEK_TEST_ONLY_CASES" >> "%s"\ncp "%s" "$6"\n' % (args, args, second))
             code, out = self.run_main([first, "--budget", "10", "--recheck", script])
             self.assertEqual(expected, code, (time, result, out))
             with open(args, encoding="utf-8") as handle:
-                self.assertEqual("1 1 -method A.B.slow -method %s -xml" % timings.REFERENCE_TEST, handle.read().strip())
+                self.assertEqual(["1 1 -method A.B.slow -method %s -xml" % timings.REFERENCE_TEST,
+                                  "A.B.slow(n: 1)", timings.REFERENCE_TEST], handle.read().splitlines())
             self.assertIn("within the budget of this machine on their own" if expected == 0 else "FAIL: 1 tests", out)
 
     def recheck(self, seconds, reference):
