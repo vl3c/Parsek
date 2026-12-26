@@ -457,8 +457,9 @@ namespace Parsek
                     ctrlNode.AddValue("part", rec.Controllers[i].partName ?? "");
                     ctrlNode.AddValue("pid", rec.Controllers[i].partPersistentId.ToString(ic));
                 }
-                ParsekLog.Verbose("RecordingTree",
-                    $"SaveRecordingResourceAndState: saved {rec.Controllers.Count} controller(s) for recording={rec.RecordingId}");
+                if (!TreeSaveDetailLog.Counted(TreeSaveDetail.Controllers))
+                    ParsekLog.Verbose("RecordingTree",
+                        $"SaveRecordingResourceAndState: saved {rec.Controllers.Count} controller(s) for recording={rec.RecordingId}");
             }
         }
 

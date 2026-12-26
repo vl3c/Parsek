@@ -203,7 +203,7 @@ namespace Parsek
 
             if (result.AddedPoints > 0)
             {
-                section.frames.Sort((a, b) => a.ut.CompareTo(b.ut));
+                section.frames.SortCounted((a, b) => a.ut.CompareTo(b.ut));
                 double duration = section.endUT - section.startUT;
                 if (duration > 0.0)
                     section.sampleRateHz = (float)(section.frames.Count / duration);

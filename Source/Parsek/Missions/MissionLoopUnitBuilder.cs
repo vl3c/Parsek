@@ -2853,7 +2853,7 @@ namespace Parsek
                 if (rec.OrbitSegments != null)
                     segs.AddRange(rec.OrbitSegments);
             }
-            segs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segs.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             return segs;
         }
 

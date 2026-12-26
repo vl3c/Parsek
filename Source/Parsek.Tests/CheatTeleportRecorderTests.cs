@@ -509,7 +509,7 @@ namespace Parsek.Tests
         {
             SegmentEvent marker = CrossBodyTeleportMarker.Create(6060.25, "Kerbin", "Mun", TeleportCause.CheatMenu);
             var node = new ConfigNode("ROOT");
-            TrajectoryTextSidecarCodec.SerializeSegmentEvents(node, new List<SegmentEvent> { marker });
+            TrajectoryTextSidecarCodec.SerializeSegmentEvents(new ConfigNodeTrajectorySink(node), new List<SegmentEvent> { marker });
             var text = new List<SegmentEvent>();
             TrajectoryTextSidecarCodec.DeserializeSegmentEvents(node, text);
             SegmentEvent t = Assert.Single(text);

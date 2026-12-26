@@ -144,7 +144,7 @@ namespace Parsek.Reaim
                         Add(segments, s, from, until);
             if (!(lineUntilUT >= until))
                 launch.AddBesideStations(plan, recorded, places, Math.Max(from, lineUntilUT), until, segments);
-            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             for (int i = 0; i < coasts.Length; i++)
             {
                 if (coasts[i] == null)
@@ -156,7 +156,7 @@ namespace Parsek.Reaim
                 List<OrbitSegment> there = segments.FindAll(IsThere);
                 segments.RemoveAll(IsThere);
                 segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
-                segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             }
             if (segments.Count > 0 && GoesOn(recorded, until))
             {
@@ -164,7 +164,9 @@ namespace Parsek.Reaim
                 last.endUT = Math.Max(last.endUT, recorded[recorded.Count - 1].endUT);
                 segments[segments.Count - 1] = last;
             }
-            return segments;
+            // An arc and what was flown near a planet meet within a physics frame, which is on neither of them: the ship would be
+            // drawn on the recorded path for that long.
+            return TrajectoryMath.CloseEdgeHoles(TrajectoryMath.BeginAtTheCut(segments, from));
         }
 
         // A ship is drawn on where the launch has no way for it: past the end of its recording (Recording.Tail), and one that

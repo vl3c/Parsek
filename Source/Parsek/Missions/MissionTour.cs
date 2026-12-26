@@ -442,7 +442,7 @@ namespace Parsek
                 if (committed[leg.Index].OrbitSegments == null)
                     continue;
                 var own = new List<OrbitSegment>(committed[leg.Index].OrbitSegments);
-                own.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+                own.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
                 foreach (OrbitSegment recorded in own)
                 {
                     OrbitSegment s = recorded;

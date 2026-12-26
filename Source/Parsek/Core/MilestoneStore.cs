@@ -252,7 +252,7 @@ namespace Parsek
                 return null;
             }
 
-            filtered.Sort((a, b) => a.ut.CompareTo(b.ut));
+            filtered.SortCounted((a, b) => a.ut.CompareTo(b.ut));
 
             var milestone = new Milestone
             {

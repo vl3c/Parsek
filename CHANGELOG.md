@@ -12,8 +12,14 @@ Not released yet.
 
 - **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
   ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
+- **In a Mission Rewatch, `]` and `[` also go to a probe that coasts between two recordings,**
+  no longer ending on the ship you came from. (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
+- **Replayed pieces of a ship that breaks up in an atmosphere burn too,** and so does any probe or
+  stage without an engine. (REWATCH-BREAKUP-PIECES-DO-NOT-BURN)
 - **Replayed ships no longer blink out as they dock, undock or let a kerbal out,** on the map too,
   nor vanish over a short stretch nobody recorded; they coast on. (SHIPS-BLINK-AT-DOCK-SEAM)
+- **A replayed stage no longer jumps about 300 m from the probe it just let go,** far from the Sun,
+  nor drifts away over a pause of days. (PROBE-JUMPS-300M-FROM-ITS-STAGE)
 - **Looped missions and supply routes always show their ship,** also where nobody recorded it: it
   flies on along its orbit. (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS)
 - **Watching a looped ship as it leaves its station at another planet no longer shows only stars**
@@ -92,6 +98,8 @@ Not released yet.
   to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
+- **A looped or route ship no longer vanishes as it comes in to dock at another planet,** nor shows
+  up far away for a frame at the edge of a moon. (LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and supply routes to a far planet now send a ship at every transfer window,** so several
@@ -840,6 +848,10 @@ Not released yet.
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 - **Flight runs faster in a big career with flights stored in many pieces.**
   (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
+- **Hundreds of past flights slow each frame of a new one less:** Parsek's part is about 40%
+  shorter with no ghost on screen. (FRAME-COST-MANY-RECORDINGS)
+- **Saving a career with hundreds of recordings stops the game for much less time,** most of all
+  the first save after a load. (SAVE-FREEZE-MANY-RECORDINGS)
 - **Recovering a ship full of science no longer freezes the game for seconds,** and a deployed
   experiment's result costs half the hitch. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 - **No more freezes of 10 seconds or more when time warp ends** after you researched several
