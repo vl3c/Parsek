@@ -1,0 +1,106 @@
+# A game of three scripted players on one PC (owner, 2026-12-26: "we will do as much of the initial
+# multiplayer testing locally, using the auto-flights system with 2, 3, 4 players which will basically be
+# scripted flights"; docs/dev/plans/multiplayer/r7-owner-review.md, section 5).
+#
+# THREE EVENINGS OFFLINE. Ana, Bob and Cora each fly the first orbit without the others' files, on days 4,
+# 3 and 2, and each is alone on their own board. Then the three shared folders are put together, as a sync
+# client does, and each of them loads the save again: the one who flew it on the earliest day, Cora, holds
+# the firsts for all three. She is not in the game's folder at first: she joins with her first turn.
+#
+# Nobody needs another's files before they have flown, so the three first turns may fly on three copies at
+# once, and so may the three looks. They do not have to: on one copy the players take turns.
+#
+# lib/racecampaign.py holds the rules, race-mun.toml explains the keys of a lane, and harness/README.md
+# ("The race campaign") the ones a game of more than two needs: `prefix` (the lane ids: RACE-34a1 is Ana's
+# first turn), `joinLook` (a player who is not in the start folder, with this suit colour), a list of lanes
+# in `folder` (their folders put together) and a lane without `takes` (the rows are the oracle's reading of
+# the CS spec). Change this table, never a generated file, then run
+#
+#   cd harness && python tools/build_race_campaign.py
+
+schema = 1
+name = "game-three"
+prefix = "RACE-34"
+description = "Three players fly the first orbit without each other's files, then all see who was first."
+startFolder = "fixtures/race/campaign-start"
+overlay = "fixtures/race-overlay/cs-career"
+
+[harvest]
+keepParsek = true
+allowNoVessel = true
+expectMode = "CAREER"
+
+[[player]]
+name = "Ana"
+id = "p_11111111111111111111111111111111"
+slot = 0
+
+[[player]]
+name = "Bob"
+id = "p_22222222222222222222222222222222"
+slot = 2
+
+[[player]]
+name = "Cora"
+id = "p_33333333333333333333333333333333"
+slot = 1
+joinLook = 2
+
+[[lane]]
+id = "RACE-34a1-orbit-alone"
+player = "Ana"
+from = ["CS-4-career-orbit-return"]
+day = 4
+second = 360
+folder = "start"
+gate = "shared"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-34b1-orbit-alone"
+player = "Bob"
+from = ["CS-4-career-orbit-return"]
+day = 3
+second = 360
+folder = "start"
+gate = "shared"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+# No CS flight has started from site 1 yet: where the capsule comes down may add or save a recording.
+[[lane]]
+id = "RACE-34c1-orbit-alone"
+player = "Cora"
+from = ["CS-4-career-orbit-return"]
+day = 2
+second = 360
+folder = "start"
+gate = "shared"
+countSlack = 1
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-34a2-all-together"
+player = "Ana"
+from = ["CS-5-career-mun-flyby"]
+flies = false
+folder = ["RACE-34a1-orbit-alone", "RACE-34b1-orbit-alone", "RACE-34c1-orbit-alone"]
+gate = "synced"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-34b2-all-together"
+player = "Bob"
+from = ["CS-5-career-mun-flyby"]
+flies = false
+folder = ["RACE-34a1-orbit-alone", "RACE-34b1-orbit-alone", "RACE-34c1-orbit-alone"]
+gate = "synced"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-34c2-all-together"
+player = "Cora"
+from = ["CS-5-career-mun-flyby"]
+flies = false
+folder = ["RACE-34a1-orbit-alone", "RACE-34b1-orbit-alone", "RACE-34c1-orbit-alone"]
+gate = "synced"
+status = "AUTHORED 2026-12-26, NEVER FLOWN"

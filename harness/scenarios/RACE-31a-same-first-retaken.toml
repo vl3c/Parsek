@@ -1,0 +1,226 @@
+schema = 1
+id = "RACE-31a-same-first-retaken"
+tier = "operator"
+# =====================================================================================
+# THE SAME FIRST TAKEN BY ONE PLAYER AND RETAKEN BY THE OTHER WHILE BOTH PLAY: ANA'S HALF
+# (docs/dev/plans/multiplayer/r7-owner-review.md, "Two copies in place of a second person"; design
+# docs/dev/design-competitive-multiplayer.md 7.6, 7.8, 7.12). NEVER FLOWN.
+#
+# RACE-31a and RACE-31b are the two halves of the group RACE-31 and need the whole machine:
+#   python tools/parallel_runner.py run --name race-31 --ids RACE-31a-same-first-retaken --slots 2
+#
+# WHAT IT PROVES. Both ships are really flown, and both games are open all the time:
+#   taken     Ana flies to orbit on day 3 and holds First to Space and Kerbin Orbit.
+#   retaken   Bob, who made a short flight on day 2, takes hers in, goes past its date, rewinds to his own
+#             launch and flies to orbit on day 2. Both firsts are his.
+#   told      Ana sits at her Space Center and presses nothing. The look that the game takes each minute brings
+#             his flight, and she reads two messages with both days. No lane has that: RACE-7 presses Sync now,
+#             and in RACE-25 and the campaign nobody is there to be told.
+#   folders   Each has a folder of his own and a sync client between them (sharedFolder = "pair-synced"): files
+#             come late, out of order, some half written, also while a mission flies.
+#
+# THE FLIGHTS are RCA-1's (Ana, site 0, launch at 43560 s) and RACE-25's (Bob, site 2, the hop at 21960 s and the
+# rewind to it), with their mission numbers.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. test_race_pair_lanes.py reads every one of them against lines
+# in the game's own formats and turns each red by a defect.
+#
+# PRE-REGISTERED READINGS:
+#   - MISSION-FLAKE or ASSERT-FAIL in a half: the ship did not fly, and the other half reads partner-lost. A
+#     paired lane never retries, so run the pair again. Not a finding about the game.
+#   - no `Message posted` between race31-first and race31-told, and the standing is applied: the news were not
+#     told. A product defect.
+#   - no `standing applied` there: the look of the minute did not come within 75 s. Read the `polls` of
+#     [RaceSync] around it; a product defect, unless `fault=` stands in the harness log's `sync client stopped`.
+#   - a `standing withdrawn`: a file that the client had half written was judged as changed. A product defect.
+#
+# TIME. RCA-1 without its ground truth, then RACE-25's second half, one after the other: 28 to 34 min. Bob's hop
+# is flown while Ana is on her way.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-25 has a folder in place of Ana, so nobody is told;
+# (2) explicit UTs and barriers, and one wait of 75 s at normal speed, which is what it proves (a look each
+# 60 s); (3)-(5) the missions are CS-4's; (6) no retry, as every paired lane; (7) recordings: RCA-1's 7 and
+# RACE-25's 8; (8) operator until its time is measured: a p50 of 1800 s or more belongs in longhaul; (9)
+# flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "The same firsts taken and retaken by two players at once, Ana's half (group RACE-31): she is the first in space and in orbit on day 3, stays at her Space Center while Bob goes back and flies on day 2 in another KSP, and is told by the look of the minute that both are his."
+instanceProfile = "stock-tree"
+tags = ["race", "pair", "RACE-31", "campaign", "career", "editor", "mechjeb", "orbit", "reentry", "recovery", "board"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mc1"
+injectedRecordings = "none"
+craft = []
+
+[fixture.race]
+sharedFolder = "pair-synced"
+start = "fixtures/race/campaign-start"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 0
+
+[pair]
+group = "RACE-31"
+role = "A"
+
+[driver]
+kind = "autopilot"
+mission = "b4_reentry_career"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { harness = "folderSync", args = { op = "start" } },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race31-in" }, expect = "OK" },
+  { harness = "barrier", args = { name = "in", timeout = 900 } },
+
+  # ---- day 3: she is the first in space and in orbit ----
+  { cmd = "KscAction", args = { action = "research-node", node = "engineering101" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction", args = { action = "research-node", node = "survivability" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "43560" }, expect = "OK", budget = 180 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "CS Orbiter" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "orbiter", expect = "OK", budget = 180 },
+  { phase = "mission", expect = "MISSION-OK", budget = 2100 },
+  { cmd = "Recover", args = { pid = "${orbiter.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "CommitTree", expect = "REJECTED" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race31-first" }, expect = "OK" },
+  { harness = "barrier", args = { name = "first", timeout = 3000 } },
+
+  # ---- she stays at her Space Center while Bob flies ----
+  { harness = "barrier", args = { name = "retaken", timeout = 3000 } },
+  { harness = "folderSync", args = { op = "wait", timeout = 120 } },
+
+  # ---- she presses nothing: the look that the game takes each minute tells her ----
+  { cmd = "MissionMark", args = { label = "race31-waits" }, label = "waits", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${waits.ut+75}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "board" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race31-told" }, expect = "OK" },
+  { harness = "barrier", args = { name = "told", timeout = 600 } },
+  { cmd = "SaveGame", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+# RCB-1's, which are CS-4's.
+[driver.missionParams]
+targetApoapsisMeters = 80000
+targetPeriapsisMeters = 80000
+apoErrorMeters = 5000
+periErrorMeters = 5000
+ascentTimeoutSeconds = 420
+circularizeTimeoutSeconds = 300
+deorbitPeriapsisMeters = 25000
+retroSettleSeconds = 10
+warpAboveAltMeters = 70000
+warpHopSeconds = 120
+chuteDeployAltMeters = 12000
+reentryStageCount = 1
+deorbitTimeoutSeconds = 600
+reentryTimeoutSeconds = 3600
+descentTimeoutSeconds = 900
+landedSituations = ["LANDED", "SPLASHED"]
+circularizeMode = "native"
+circTargetPeriapsisMeters = 75000
+circPeriapsisDebounceFrames = 2
+circStartVerticalSpeedMps = 30
+circPitchGainDegPerMps = 0.5
+circPitchMinDeg = -10
+circPitchMaxDeg = 45
+headingDeg = 90
+circIgniteFrames = 20
+mjEngageConfirmFrames = 20
+autostageLimit = 2
+skipCircularization = true
+ascentType = 0
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["holder-change", "paired-copies", "synced-folders"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 7, max = 7 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21).
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+[[expectations.race.structure.player]]
+slot = 2
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+
+[expectations.logContracts]
+required = [
+  # ---- Ana at her own site, and nobody holds anything ----
+  "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_1{32} slot=0 [\\s\\S]*?listhandles kind=board count=0 [^\\n]* testGame=true players=2 held=0\\s[\\s\\S]*?MISSIONMARK label=race31-in ut=",
+
+  # ---- stock pays her both, she shares them, and they are hers ----
+  "MISSIONMARK label=race31-in ut=[\\s\\S]*?Game state: MilestoneAchieved 'ReachedSpace'[\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit'[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?MISSIONMARK label=race31-first ut=",
+  "MISSIONMARK label=race31-in ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=none to=p_1{32} ut=4[34][0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-first ut=",
+  "MISSIONMARK label=race31-in ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=none to=p_1{32} ut=4[34][0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-first ut=",
+  "listhandles kind=board count=2 [^\\n]* testGame=true players=2 held=2\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=4[34][0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-first ut=",
+
+  # ---- Bob's earlier flight comes while she sits there, and nobody asked for the look ----
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?rival's standing applied: player=p_2{32} seq=\\d+ flights=[1-9]\\d* [\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-told ut=",
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-told ut=",
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=22[0-9]{3}\\.[\\s\\S]*?MISSIONMARK label=race31-told ut=",
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceSync\\] Message posted: Bob took First to Space: day 2 beats your day 3\\s[\\s\\S]*?MISSIONMARK label=race31-told ut=",
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?\\[RaceSync\\] Message posted: Bob took Kerbin Orbit: day 2 beats your day 3\\s[\\s\\S]*?MISSIONMARK label=race31-told ut=",
+  "MISSIONMARK label=race31-first ut=[\\s\\S]*?listhandles kind=board count=2 [^\\n]* testGame=true players=2 held=2\\s[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=22[0-9]{3}\\.[^\\n]*(?:(?!listhandles kind=board )[\\s\\S])*?MISSIONMARK label=race31-told ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "invokerewindtolaunch refused",
+  "left the game\\s",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  # A file that is half there for some seconds is said to be wrong; it is never held for changed.
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+  "\\[RaceSync\\] (?:put back into the shared folder|own standings renumbered|sharing stopped, two computers )",
+  "listhandles kind=rivals [^\\n]*lane=(?:no-race|stopped)",
+  # A first goes from one to the other once, and never back.
+  "\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_1{32} to=p_2{32} [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=ReachedSpace from=p_1{32} to=p_2{32} ",
+  "\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} [\\s\\S]*\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ",
+  "\\[RaceBoard\\] Holder changed: milestone=\\S+ from=p_2{32} to=p_1{32} ",
+  "\\[RaceSync\\] Sync now requested",
+]
+
+[runtime]
+budgetSeconds = 9000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

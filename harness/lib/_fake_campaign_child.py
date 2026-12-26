@@ -12,7 +12,8 @@ Environment: ``FAKE_CHILD_STATE``, ``FAKE_CHILD_UMBRELLA``, ``FAKE_CHILD_HARNESS
 (the temp harness root: its scenarios, fixtures and results), ``FAKE_CHILD_SLEEP``,
 ``FAKE_CHILD_VERDICTS`` (lane -> verdict; ``NOSNAP`` reports PASS with no
 snapshot), ``FAKE_CHILD_AWARDS`` (lane -> the awards of its raceBoardOracle row; no row
-without), ``FAKE_CHILD_CLOBBER=1`` (before staging, overwrite every other run's
+without), ``FAKE_CHILD_RACE_LINE=0`` (leave ``race.cfg`` as it was staged, not a line in it
+per lane), ``FAKE_CHILD_CLOBBER=1`` (before staging, overwrite every other run's
 snapshot and every instance save, as a sibling run re-staging a shared template
 would).
 """
@@ -139,8 +140,9 @@ def main() -> int:
             if run.hlib.spec_race_fixture(_spec(harness, lane)) and os.path.isfile(race_file):
                 with open(race_file, encoding="utf-8") as fh:
                     record["raceStaged"] = fh.read()
-                with open(race_file, "a", encoding="utf-8") as fh:
-                    fh.write("flownBy = %s\n" % lane)
+                if os.environ.get("FAKE_CHILD_RACE_LINE") != "0":
+                    with open(race_file, "a", encoding="utf-8") as fh:
+                        fh.write("flownBy = %s\n" % lane)
             logger = run.HarnessLogger(os.path.join(state, "race-%s-%d.log" % (lane, os.getpid())))
             try:
                 race_snapshot = run._snapshot_race_shared(run_id, _spec(harness, lane), instance,

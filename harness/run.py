@@ -36,6 +36,7 @@ import sys
 import threading
 import time
 import tomllib
+import zlib
 from collections import deque
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
@@ -52,6 +53,7 @@ import ghostlife  # noqa: E402  (the pure sibling behind the ghostLifecycle row)
 import flightcensus  # noqa: E402  (the pure sibling behind the flightCensus row)
 import careercmp  # noqa: E402  (the pure career comparer behind the careerCompare row)
 import soakcheck  # noqa: E402  (the pure leak-soak judge behind the soak row)
+import foldersync  # noqa: E402  (the sync client of a pair-synced half)
 import hlib  # noqa: E402
 import ledgerverify  # noqa: E402  (the ledger-oracle verifier's decision core, shared with mutledger)
 import partparity  # noqa: E402  (the part ghost parity pure sibling behind the partParity row)
@@ -1470,6 +1472,8 @@ class SelectionContext:
         # (<umbrella>/automation/rs/<run>/<group>), checked by _pair_args_refusal.
         self.pair_dir: Optional[str] = None
         self.pair_shared: Optional[str] = None
+        # The sync client of a pair-synced half (foldersync), from staging to the drive's end.
+        self.folder_pull: Optional[foldersync.FolderPull] = None
         # slot name -> held lock path
         self.slot_locks: Dict[str, str] = {}
         self.report_results: List[Tuple[Dict, str]] = []
@@ -2409,6 +2413,8 @@ def stage_race_shared(spec: Dict, instance_dir: str, logger: HarnessLogger) -> b
                              "(wiped by the runner at dispatch; nothing staged here)"
                     % (pair_root, len(rows), sum(r[1] for r in rows)))
         return True
+    if source == hlib.RACE_SHARED_PAIR_SYNCED:
+        return _stage_synced_folder(spec, race.get(hlib.RACE_START_KEY), logger)
     root = os.path.join(instance_dir, RACE_SHARED_ROOT_DIRNAME)
     target = os.path.join(root, RACE_SHARED_LEAF)
     if not _is_strictly_inside(target, instance_dir) \
@@ -2461,6 +2467,65 @@ def stage_race_shared(spec: Dict, instance_dir: str, logger: HarnessLogger) -> b
     return True
 
 
+def _stage_synced_folder(spec: Dict, start: Optional[str], logger: HarnessLogger) -> bool:
+    """Make this half's own folder ``<pair folder>/<role>``, empty or a copy of the committed
+    fixture ``start``, and the sync client that will bring the partner's files into it. The
+    folder appears under its name only when it is whole: the partner's client reads it."""
+    pair_root, ident = _pair_shared_root(), hlib.spec_pair_identity(spec)
+    if pair_root is None or ident is None:
+        logger.error("Stage", "race shared folder: sharedFolder=%r but no usable --pair-shared "
+                              "folder (%s); aborting pre-boot (INVALID staging)"
+                     % (hlib.RACE_SHARED_PAIR_SYNCED, _CTX.pair_shared))
+        return False
+    own = os.path.join(pair_root, ident[1])
+    making = own + ".making"
+    try:
+        for stale in (own, making):
+            if os.path.lexists(stale) and not _rmtree_contained(stale, pair_root):
+                raise OSError("could not clear %s" % stale)
+        if start is None:
+            os.makedirs(making)
+        else:
+            src = os.path.join(RACE_FIXTURES_DIR, hlib.race_fixture_name(start))
+            if not (os.path.isdir(src) and _is_plain_child(src, RACE_FIXTURES_DIR)) \
+                    or _tree_has_link(src):
+                raise OSError("fixture %s is missing or holds a link" % src)
+            shutil.copytree(_io_path(src), _io_path(making))
+        os.rename(making, own)
+        # The seed is the pair's and the half's, so a lane brings its files in one order each time.
+        _CTX.folder_pull = foldersync.FolderPull(
+            os.path.join(pair_root, hlib.pair_partner_role(ident[1])), own,
+            seed=zlib.crc32("/".join(ident).encode("ascii")))
+        rows = _tree_rows(own)
+    except OSError as exc:
+        logger.error("Stage", "race shared folder: staging %s failed (%s: %s); aborting pre-boot "
+                              "(INVALID staging)" % (own, type(exc).__name__, exc))
+        return False
+    logger.info("Stage", "race shared folder is this half's own path=%s from=%s files=%d; its "
+                         "sync client reads %s"
+                % (own, start or "empty", len(rows), _CTX.folder_pull.source))
+    return True
+
+
+def _synced_folder_root(spec: Dict) -> Optional[str]:
+    """This half's own folder (``pair-synced``); None when it is not there or is a link."""
+    pair_root, ident = _pair_shared_root(), hlib.spec_pair_identity(spec)
+    if pair_root is None or ident is None:
+        return None
+    own = os.path.join(pair_root, ident[1])
+    return own if os.path.isdir(own) and _is_plain_child(own, pair_root) else None
+
+
+def stop_folder_pull(logger: HarnessLogger) -> None:
+    """The drive is over: the half's folder stays as it is from here on."""
+    pull, _CTX.folder_pull = _CTX.folder_pull, None
+    if pull is None:
+        return
+    pull.stop()
+    logger.info("Pair", "sync client stopped: files=%d halves=%d deleted=%d fault=%s"
+                % (pull.files, pull.halves, pull.deleted, pull.fault or "none"))
+
+
 def _pair_shared_root() -> Optional[str]:
     """The pair's shared folder (``--pair-shared``) when it is a plain folder
     reached through no link: ``<umbrella>/automation/rs/<run>/<group>``, each
@@ -2484,7 +2549,9 @@ def _pair_shared_root() -> Optional[str]:
 def race_shared_root(spec: Dict, instance_dir: str) -> Optional[str]:
     """The folder ``${raceShared}`` names for this lane: the pair's shared folder
     for ``sharedFolder = "pair"`` (multiplayer T-54; None when it is unusable, which
-    staging already refused), else ``<instance>/rs/0``."""
+    staging already refused), this half's own for ``"pair-synced"``, else ``<instance>/rs/0``."""
+    if hlib.spec_uses_synced_folders(spec):
+        return _synced_folder_root(spec)
     if hlib.spec_uses_pair_folder(spec):
         return _pair_shared_root()
     return hlib.race_shared_dir(instance_dir)
@@ -2509,23 +2576,20 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
                         "slot=%d save=%s" % (declared[1], os.path.basename(target_save)))
         elif declared is not None:
             name, slot = declared
-            source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
-            files = os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR)
-            if not _is_strictly_inside(source, RACE_OVERLAYS_DIR) or not os.path.isdir(files):
-                raise raceoverlay.RaceOverlayError("overlay folder %s is missing" % files)
-            if _tree_has_link(source):
-                raise raceoverlay.RaceOverlayError("%s holds a link or junction" % source)
             if os.path.lexists(race_dir):
                 raise raceoverlay.RaceOverlayError(
                     "the save template already carries race files (Parsek/Race)")
-            with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
-                node = raceoverlay.read_race_node(fh.read().decode("utf-8"), slot)
+            node, files = _overlay_seat(spec)
             sfs_path = os.path.join(target_save, "persistent.sfs")
             with open(sfs_path, "rb") as fh:
                 patched = raceoverlay.splice_race_node(fh.read().decode("utf-8"), node)
             with open(sfs_path, "wb") as fh:
                 fh.write(patched.encode("utf-8"))
-            shutil.copytree(_io_path(files), _io_path(race_dir))
+            _write_tree(race_dir, files)
+            player = raceoverlay.declared_race_player(spec.get("fixture"))
+            if player is not None:
+                _write_join_record(race_shared_root(spec, instance_dir), player["id"],
+                                   files[raceoverlay.RACE_OWN_PLAYER_FILE])
             logger.info("Stage", "race overlay staged name=%s slot=%d files=%d save=%s"
                         % (name, slot, len(_tree_rows(race_dir)), os.path.basename(target_save)))
         local_path = os.path.join(race_dir, raceoverlay.RACE_LOCAL_FILE)
@@ -2545,20 +2609,90 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
             fh.write(local_text.encode("utf-8"))
         logger.info("Stage", "race save points at the lane's shared folder save=%s"
                     % os.path.basename(target_save))
+        end = _stage_race_end(spec, instance_dir, race_dir)
+        if end is not None:
+            logger.info("Stage", "race end date staged end=%s save=%s"
+                        % (end, os.path.basename(target_save)))
     except (raceoverlay.RaceOverlayError, OSError, UnicodeDecodeError) as ex:
         logger.error("Stage", "race overlay: %s; aborting pre-boot (INVALID staging)" % ex)
         return False
     return True
 
 
+def _overlay_seat(spec: Dict) -> Tuple[List[str], Dict[str, bytes]]:
+    """The race node's lines and the race files of the declared overlay's seat, as they are
+    committed or, for a `player` with no folder, made from the overlay's first seat."""
+    name, slot = raceoverlay.declared_race_overlay(spec.get("fixture"))
+    player = raceoverlay.declared_race_player(spec.get("fixture"))
+    root = os.path.join(RACE_OVERLAYS_DIR, name)
+    source = os.path.join(root, "slot%d" % slot)
+    if player is not None:
+        if os.path.lexists(source):
+            raise raceoverlay.RaceOverlayError("%s is there, so its seat takes no player" % source)
+        seats = sorted(n for n in (os.listdir(root) if os.path.isdir(root) else ())
+                       if n.startswith("slot"))
+        source = os.path.join(root, seats[0] if seats else "slot0")
+    files_dir = os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR)
+    if not _is_strictly_inside(source, RACE_OVERLAYS_DIR) or not os.path.isdir(files_dir):
+        raise raceoverlay.RaceOverlayError("overlay folder %s is missing" % files_dir)
+    if _tree_has_link(source):
+        raise raceoverlay.RaceOverlayError("%s holds a link or junction" % source)
+    with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
+        node = fh.read().decode("utf-8")
+    files = _read_tree(files_dir)
+    if player is not None:
+        node, files = raceoverlay.seat_of_player(node, files, player, slot)
+    return raceoverlay.read_race_node(node, slot), files
+
+
+def _write_tree(root: str, files: Dict[str, bytes]) -> None:
+    os.makedirs(_io_path(root), exist_ok=True)
+    for rel, data in files.items():
+        path = os.path.join(root, *rel.split("/"))
+        os.makedirs(_io_path(os.path.dirname(path)), exist_ok=True)
+        with open(_io_path(path), "wb") as fh:
+            fh.write(data)
+
+
+def _write_join_record(shared: Optional[str], player_id: str, record: bytes) -> None:
+    """What the join in the game leaves in the shared folder: the player's folder with their
+    `player.cfg`, the same bytes as in the save."""
+    own = os.path.join(shared or "", "players", player_id)
+    if not shared or not os.path.isdir(shared) or os.path.lexists(own):
+        raise raceoverlay.RaceOverlayError("the shared folder %s is missing or has %s already"
+                                           % (shared, player_id))
+    _write_tree(own, {"player.cfg": record})
+
+
+def _stage_race_end(spec: Dict, instance_dir: str, race_dir: str) -> Optional[str]:
+    """Write the declared end date into the shared `race.cfg` and the save's own, and return
+    it; None when the spec declares none. The two must be the same: the creator's game puts
+    its own copy back over a shared one that differs."""
+    end = (hlib.spec_race_fixture(spec) or {}).get(hlib.RACE_END_KEY)
+    if end is None:
+        return None
+    paths = [os.path.join(folder, raceoverlay.RACE_FILE)
+             for folder in (race_shared_root(spec, instance_dir) or "", race_dir)]
+    texts = []
+    for path in paths:
+        with open(_io_path(path), "rb") as fh:
+            texts.append(fh.read().decode("utf-8"))
+    if end == hlib.RACE_END_NOW:
+        now = utcnow_iso()
+        had = raceoverlay.end_date(texts[0])
+        end = had if had is not None and had < now else now
+    for path, text in zip(paths, texts):
+        with open(_io_path(path), "wb") as fh:
+            fh.write(raceoverlay.with_end_date(text, end).encode("utf-8"))
+    return end
+
+
 def _staged_overlay(spec: Dict, instance_dir: str) -> Tuple[List[str], Dict[str, bytes]]:
     """The declared overlay as `stage_race_overlay` lays it: the race node's lines, and the
     files by path under the save's Parsek/."""
-    name, slot = raceoverlay.declared_race_overlay(spec.get("fixture"))
-    source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
-    with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
-        node = raceoverlay.read_race_node(fh.read().decode("utf-8"), slot)
-    files = _read_tree(os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR))
+    if hlib.RACE_END_KEY in (hlib.spec_race_fixture(spec) or {}):
+        raise raceoverlay.RaceOverlayError("a lane with an endDate cannot compare its race files")
+    node, files = _overlay_seat(spec)
     local = files[raceoverlay.RACE_LOCAL_FILE].decode("utf-8")
     files[raceoverlay.RACE_LOCAL_FILE] = raceoverlay.resolve_shared_folder(
         local, os.path.abspath(race_shared_root(spec, instance_dir) or ""))[0].encode("utf-8")
@@ -2618,7 +2752,8 @@ def _remove_entry(path: str) -> bool:
 
 
 def apply_race_folder_step(args: Dict, instance_dir: str,
-                           pair_folder: bool = False) -> Tuple[bool, str]:
+                           pair_folder: bool = False,
+                           pair_root: Optional[str] = None) -> Tuple[bool, str]:
     """Carry out one ``raceFolder`` harness step on the lane's race shared folder.
     ``(True, "done")`` or ``(False, <why>)``; nothing is touched on a refusal. The
     args are re-checked with the validator spec validation used, then every path
@@ -2633,7 +2768,7 @@ def apply_race_folder_step(args: Dict, instance_dir: str,
     rel = args.get(hlib.RACE_FOLDER_PATH_KEY)
     parts = hlib.race_folder_path_parts(rel) if rel is not None else ()
     if pair_folder:
-        root = _pair_shared_root()
+        root = pair_root
         if root is None:
             return False, ("the pair's shared folder %s is missing, or is not the plain "
                            "<automation>/%s/<run>/<group>"
@@ -2783,6 +2918,9 @@ def harness_step_row(step: Dict, step_id: str) -> Dict:
     if kind == hlib.RACE_SAVE_STEP:
         return {"id": step_id, "harness": kind, "op": args.get(hlib.RACE_SAVE_OP_KEY),
                 "save": args.get(hlib.RACE_SAVE_SAVE_KEY), "met": False, "reason": ""}
+    if kind == hlib.FOLDER_SYNC_STEP:
+        return {"id": step_id, "harness": kind, "op": args.get(hlib.FOLDER_SYNC_OP_KEY),
+                "how": args.get(hlib.FOLDER_SYNC_HOW_KEY), "met": False, "reason": "", "files": 0}
     return {"id": step_id, "harness": kind,
             "op": args.get(hlib.RACE_FOLDER_OP_KEY),
             "path": args.get(hlib.RACE_FOLDER_PATH_KEY),
@@ -2865,6 +3003,30 @@ def run_barrier_step(step: Dict, row: Dict, spec: Dict) -> Tuple[bool, str]:
     return met, reason
 
 
+def run_folder_sync_step(args: Dict, row: Dict, spec: Dict) -> Tuple[bool, str]:
+    """Carry out one ``folderSync`` step of a pair-synced half; (met, reason)."""
+    problems = hlib.folder_sync_args_problems("folderSync", args,
+                                              hlib.spec_uses_synced_folders(spec))
+    if problems:
+        return False, "args refused: %s" % "; ".join(problems)
+    pull = _CTX.folder_pull
+    if pull is None or _synced_folder_root(spec) is None:
+        return False, "this half has no folder of its own (staging makes it)"
+    op = args[hlib.FOLDER_SYNC_OP_KEY]
+    if op == hlib.FOLDER_SYNC_OP_START:
+        pull.start()
+        return True, "running"
+    if op == hlib.FOLDER_SYNC_OP_WAIT:
+        met, reason = pull.wait(float(args[hlib.FOLDER_SYNC_TIMEOUT_KEY]))
+        row["files"] = pull.files
+        return met, reason
+    if pull.running:
+        return False, "op=pull while the client runs by itself"
+    row["files"] = pull.pull(args[hlib.FOLDER_SYNC_HOW_KEY])
+    # A state that no file is in proves nothing about the game.
+    return row["files"] > 0, "files=%d" % row["files"]
+
+
 def run_harness_step(step: Dict, index: int, step_id: str, instance_dir: str,
                      logger: HarnessLogger, spec: Optional[Dict] = None) -> Dict:
     """Run one harness step (multiplayer T-06, T-54) and return its result row.
@@ -2883,10 +3045,14 @@ def run_harness_step(step: Dict, index: int, step_id: str, instance_dir: str,
             ok, reason = run_barrier_step(step, row, spec or {})
         elif kind == hlib.RACE_SAVE_STEP:
             ok, reason = apply_race_save_step(args, instance_dir, spec or {})
+        elif kind == hlib.FOLDER_SYNC_STEP:
+            ok, reason = run_folder_sync_step(args, row, spec or {})
         elif kind != hlib.RACE_FOLDER_STEP:
             ok, reason = False, "unknown harness step kind %r" % kind
         else:
-            ok, reason = apply_race_folder_step(args, instance_dir, pair_folder=pair_folder)
+            ok, reason = apply_race_folder_step(
+                args, instance_dir, pair_folder=pair_folder,
+                pair_root=race_shared_root(spec or {}, instance_dir) if pair_folder else None)
         if ok and kind == hlib.RACE_FOLDER_STEP:
             rows = _tree_rows(race_shared_root(spec or {}, instance_dir))
             row["files"], row["bytes"] = len(rows), sum(r[1] for r in rows)
@@ -2901,6 +3067,9 @@ def run_harness_step(step: Dict, index: int, step_id: str, instance_dir: str,
                              "(no channel line written)"
                     % (index, step_id, kind, hlib.format_harness_step_args(step),
                        row["waited"], reason))
+    elif ok and kind == hlib.FOLDER_SYNC_STEP:
+        logger.info("Drive", "harness step=%d id=%s %s %s result=done %s (no channel line written)"
+                    % (index, step_id, kind, hlib.format_harness_step_args(step), reason))
     elif ok and kind == hlib.RACE_SAVE_STEP:
         logger.info("Drive", "harness step=%d id=%s %s %s result=done (no channel line written)"
                     % (index, step_id, kind, hlib.format_harness_step_args(step)))
@@ -7058,6 +7227,7 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         if drive.boots > 1 and hold is None:
             _stitch_after_drive(proc, instance_dir, drive.boots, runtime, logger)
 
+        stop_folder_pull(logger)
         # A paired half reaches no further barrier once its drive is over.
         mark_pair_ended(spec, logger, "drive over")
 

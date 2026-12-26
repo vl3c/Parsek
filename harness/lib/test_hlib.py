@@ -34309,6 +34309,25 @@ class RaceTagConventionTests(unittest.TestCase):
                          ["RACE-1", "SITES-1"])
 
 
+# The games of three and four players (campaigns/schedules/game-three.toml and
+# game-four.toml), of the campaign's generator: armed from the first flight, as T-57's are.
+RACE_GAME_SPECS = {"RACE-34a1-orbit-alone.toml",
+                   "RACE-34a2-all-together.toml",
+                   "RACE-34b1-orbit-alone.toml",
+                   "RACE-34b2-all-together.toml",
+                   "RACE-34c1-orbit-alone.toml",
+                   "RACE-34c2-all-together.toml",
+                   "RACE-35a1-first-orbit.toml",
+                   "RACE-35a2-final-board.toml",
+                   "RACE-35b1-earlier-orbit.toml",
+                   "RACE-35b2-final-board.toml",
+                   "RACE-35c1-later-orbit.toml",
+                   "RACE-35c2-mun-flyby.toml",
+                   "RACE-35c3-final-board.toml",
+                   "RACE-35d1-earliest-orbit.toml",
+                   "RACE-35d2-final-board.toml"}
+
+
 class RaceSharedFolderSpecTests(unittest.TestCase):
     """Multiplayer T-03: the `[fixture.race]` spec surface, the `${raceShared}`
     token, the race verbs' folder argument, the listing and its archive entry.
@@ -34452,6 +34471,9 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-14-scoring-marks.toml",
                          "RACE-28-older-saves-refused.toml",
                          "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
+                         "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
+                         "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
+                         "RACE-32a-two-synced-folders.toml", "RACE-32b-two-synced-folders.toml",
                          "RACE-12-flown-rival-campaign.toml",
                          "RACE-19-setup-screens.toml",
                          "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
@@ -34473,7 +34495,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RCI-6-refly-recover-pressed.toml",
                          "RCI-7-warp-across-future.toml",
                          "RCI-8-save-switch.toml",
-                         "RCI-9-route-rewind.toml"}
+                         "RCI-9-route-rewind.toml"} | RACE_GAME_SPECS
 
     def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
@@ -34736,6 +34758,8 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-14-scoring-marks.toml": 1,
                             "RACE-28-older-saves-refused.toml": 1,
                             "RACE-13a-paired-copies.toml": 1, "RACE-13b-paired-copies.toml": 1,
+                            "RACE-30a-first-evening.toml": 1, "RACE-30b-first-evening.toml": 1,
+                            "RACE-32a-two-synced-folders.toml": 1, "RACE-32b-two-synced-folders.toml": 1,
                             "RACE-27-refly-seen-by-rival.toml": 1,
                             "RACE-12-flown-rival-campaign.toml": 1,
                             "RACE-19-setup-screens.toml": 2, "RACE-29-gameplay-mods.toml": 2,
@@ -34995,10 +35019,13 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
 
     # The committed specs that carry a pair-folder harness step: the paired-lane proof
     # pair (multiplayer T-54), whose raceFolder and barrier steps are its subject, and the
-    # paired race lane RACE-13 (T-34).
+    # paired race lanes RACE-13 (T-34) and RACE-30 to RACE-32 (two of them on a folder each).
     HARNESS_STEP_SPECS = {"PAIR-1a-shared-folder-handshake.toml",
                           "PAIR-1b-shared-folder-handshake.toml",
-                          "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml"}
+                          "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
+                          "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
+                          "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
+                          "RACE-32a-two-synced-folders.toml", "RACE-32b-two-synced-folders.toml"}
     # The committed specs that spoil a race save of their own, or look whether a refused load
     # left it alone (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
@@ -35042,12 +35069,16 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RCA-1, RCB-1, RCA-2 (T-50): authored 2026-12-23, green 2026-12-24. Their later lanes (T-57): 2026-12-24, not flown. RCI-1 to RCI-9 (T-55): authored and first flown 2026-12-24.
     # RACE-12 (T-33): first flown, armed and green, 2026-12-24_0232.
     # RACE-13a, RACE-13b (T-34): first flown together, armed and green, 2026-12-24_0555.
+    # RACE-30 to RACE-32, both halves of each: authored 2026-12-26, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",
                              "RACE-14-scoring-marks.toml",
                              "RACE-13a-paired-copies.toml", "RACE-13b-paired-copies.toml",
+                             "RACE-30a-first-evening.toml", "RACE-30b-first-evening.toml",
+                             "RACE-31a-same-first-retaken.toml", "RACE-31b-same-first-retaken.toml",
+                             "RACE-32a-two-synced-folders.toml", "RACE-32b-two-synced-folders.toml",
                              "RACE-25-retake-by-rewind.toml",
                              "RACE-26-no-retakes-rewind.toml",
                              "RACE-27-refly-seen-by-rival.toml",
@@ -35069,7 +35100,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RCI-6-refly-recover-pressed.toml",
                              "RCI-7-warp-across-future.toml",
                              "RCI-8-save-switch.toml",
-                             "RCI-9-route-rewind.toml"}
+                             "RCI-9-route-rewind.toml"} | RACE_GAME_SPECS
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.
     # The SITES lanes (R2-12 to R2-14) hold no flown rival data. SITES-1 can arm at its next
@@ -35115,7 +35146,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                               "RCA-4-mun-science.toml",
                               "RCB-4-mun-science.toml",
                               "RCA-5-mun-landing.toml",
-                              "RCB-5-last-look.toml"}
+                              "RCB-5-last-look.toml"} | RACE_GAME_SPECS
     RACE_BOARD_SPECS = {"RCA-1-first-orbit.toml", "RCA-2-mun-flyby.toml",
                         "RCB-1-earlier-orbit.toml",
                         "RCB-2-later-mun-flyby.toml",
@@ -35124,7 +35155,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                         "RCA-4-mun-science.toml",
                         "RCB-4-mun-science.toml",
                         "RCA-5-mun-landing.toml",
-                        "RCB-5-last-look.toml"}
+                        "RCB-5-last-look.toml"} | RACE_GAME_SPECS
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {

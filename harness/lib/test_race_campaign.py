@@ -1,13 +1,18 @@
 """The race campaign's generator (lib/racecampaign.py, tools/build_race_campaign.py) and the
 files it wrote: they are what the schedule and the CS specs give today, byte for byte."""
 
+import contextlib
 import copy
 import glob
+import io
 import os
 import re
+import shutil
 import sys
+import tempfile
 import tomllib
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS_ROOT = os.path.dirname(HERE)
@@ -17,8 +22,12 @@ for _p in (HERE, HARNESS_ROOT, os.path.join(HARNESS_ROOT, "tools")):
 
 import build_race_campaign as tool  # noqa: E402
 import campaign  # noqa: E402
+import campaign_runner  # noqa: E402
 import hlib  # noqa: E402
+import raceboard  # noqa: E402
 import racecampaign as rc  # noqa: E402
+import raceoverlay  # noqa: E402
+import run  # noqa: E402
 
 FIRST, EARLIER, FLYBY = "RCA-1-first-orbit", "RCB-1-earlier-orbit", "RCA-2-mun-flyby"
 LATER, ORBIT, SCIENCE, LANDING, LAST = (
@@ -60,7 +69,7 @@ def _patterns(spec, key="required"):
 class CommittedFilesTests(unittest.TestCase):
 
     def test_every_generated_file_is_the_committed_one_byte_for_byte(self):
-        self.assertEqual(["race-mun"], tool.schedule_names())
+        self.assertEqual(["game-four", "game-three", "race-mun"], tool.schedule_names())
         for name in tool.schedule_names():
             for path, text in tool.generated(name).items():
                 self.assertEqual(text, tool.committed(path),
@@ -68,8 +77,9 @@ class CommittedFilesTests(unittest.TestCase):
 
     def test_no_campaign_lane_is_written_by_hand(self):
         ours = {p for n in tool.schedule_names() for p in tool.generated(n)}
-        there = {"scenarios/" + os.path.basename(p) for p in glob.glob(
-            os.path.join(HARNESS_ROOT, "scenarios", "RC[A-D]-*.toml"))}
+        there = {"scenarios/" + os.path.basename(p) for names in (
+            "RC[A-D]-*.toml", "RACE-34[a-d]*.toml", "RACE-35[a-d]*.toml")
+            for p in glob.glob(os.path.join(HARNESS_ROOT, "scenarios", names))}
         self.assertEqual(there, {p for p in ours if p.startswith("scenarios/")})
 
     def test_the_text_reads_back_as_what_was_built(self):
@@ -88,7 +98,7 @@ class CommittedFilesTests(unittest.TestCase):
         files = tool.generated("race-mun")
         ladder = campaign.parse_ladder(tomllib.loads(files["campaigns/race-mun.toml"]), _build()[2])
         lanes = [l["id"] for l in _table()["lane"]]
-        self.assertEqual(dict(zip(lanes, [""] + lanes)),
+        self.assertEqual(dict(zip(lanes, [()] + [(l,) for l in lanes])),
                          {s.spec_id: s.race_from for s in ladder.stages()})
         self.assertEqual([("ana", lanes[0::2]), ("bob", lanes[1::2])],
                          [(c.name, [s.spec_id for s in c.stages]) for c in ladder.chains])
@@ -343,6 +353,269 @@ class PatternTests(unittest.TestCase):
                 re.compile(p)
 
 
+class GameTests(unittest.TestCase):
+    """The games of three and four players (`game-three`, `game-four`): who meets whom, who holds
+    what, and each lane's race patterns and board oracle over the lines the game writes."""
+
+    @staticmethod
+    def _load(name):
+        table = tool._load("campaigns", "schedules", name + ".toml")
+        specs = _cs()
+        schedule = rc.parse_schedule(table, specs)
+        views = rc.board_views(schedule)
+        counts = rc.recording_counts(schedule, specs, tool.host_counts(_cs()))
+        return schedule, views, {l.lane_id: rc.build_lane(schedule, l, views[l.lane_id], specs,
+                                                          counts[l.lane_id]) for l in schedule.lanes}
+
+    def test_every_seat_and_look_of_the_four_is_another_one(self):
+        schedule = self._load("game-four")[0]
+        self.assertEqual({0, 1, 2, 3}, {p.slot for p in schedule.players})
+        there = {}
+        start = os.path.join(HARNESS_ROOT, *schedule.start_folder.split("/"), "players")
+        for name in os.listdir(start):
+            with open(os.path.join(start, name, "player.cfg"), encoding="utf-8") as fh:
+                there[name] = int(re.search(r"look = (\d)", fh.read()).group(1))
+        looks = [there.get(p.player_id, p.join_look) for p in schedule.players]
+        self.assertEqual([0, 1, 2, 3], sorted(looks))
+        self.assertEqual({p.player_id for p in schedule.players if p.join_look is None}, set(there))
+
+    def test_who_has_whose_files(self):
+        schedule = self._load("game-four")[0]
+        met = {l.short[-2:]: "".join(sorted({b.player.name[0] for b in schedule.before(l)}))
+               for l in schedule.lanes}
+        self.assertEqual({"a1": "", "b1": "A", "c1": "A", "d1": "ABC", "c2": "AC", "a2": "ABCD",
+                          "b2": "ABCD", "c3": "ABCD", "d2": "ABCD"}, met)
+        players = {l.short[-2:]: len(schedule.players_with(l)) for l in schedule.lanes}
+        self.assertEqual({"a1": 2, "b1": 2, "c1": 3, "d1": 4, "c2": 3, "a2": 4, "b2": 4, "c3": 4,
+                          "d2": 4}, players)
+        three = self._load("game-three")[0]
+        self.assertEqual([2, 2, 3, 3, 3, 3], [len(three.players_with(l)) for l in three.lanes])
+
+    def test_who_holds_what_at_the_end(self):
+        for name, held in (("game-three", {"ReachedSpace": "Cora", "Kerbin/Orbit": "Cora"}),
+                           ("game-four", {"ReachedSpace": "Dan", "Kerbin/Orbit": "Dan",
+                                          "Mun/Flyby": "Cora"})):
+            schedule, views, _ = self._load(name)
+            looks = [l for l in schedule.lanes if not l.flies]
+            self.assertEqual({p.name for p in schedule.players}, {l.player.name for l in looks})
+            for lane in looks:
+                now = {row: p.name for row, p in views[lane.lane_id].synced.items()}
+                self.assertEqual(held, {row: now.get(row) for row in held}, lane.lane_id)
+                self.assertEqual([held["ReachedSpace"]], [
+                    p.name for p in rc.final_winners(views[lane.lane_id])])
+
+    def test_only_the_looks_of_a_game_with_an_end_are_after_it(self):
+        for name in ("game-three", "game-four"):
+            schedule, _, specs = self._load(name)
+            for lane in schedule.lanes:
+                spec = specs[lane.lane_id]
+                self.assertEqual(None if not schedule.ends else rc.END_FAR_OFF if lane.flies
+                                 else "now", spec["fixture"]["race"].get("endDate"))
+                self.assertEqual(schedule.ends and not lane.flies,
+                                 spec["expectations"]["race"]["board"].get("final", False))
+                self.assertEqual(schedule.ends and lane.flies, any(
+                    "Final board" in p for p in _patterns(spec, "forbidden")))
+
+    # -------------------------------------------------------------- a flown game, as its logs
+
+    def _logs(self, name, change=lambda lane_id, text: text):
+        """(schedule, specs, by lane its race patterns, its log, and the oracle's result)."""
+        schedule, views, specs = self._load(name)
+        results, logs, told = {}, {}, {}
+        for lane in schedule.lanes:
+            view = views[lane.lane_id]
+            handed = [a for l in schedule.before(lane) for a in results[l.lane_id].to_dict()["awards"]]
+            handed = [a for i, a in enumerate(handed) if a not in handed[:i]]
+            had = [l for l in schedule.before(lane)]
+            me, clock = lane.player, 9 * rc.KERBIN_DAY_SECONDS
+            lines = ["[Race] Gate: race save raceId=race_0 playerId=%s slot=%d x" % (me.player_id, me.slot),
+                     "[RaceSites] Sites applied: table=kerbin-equator-1 home=%d x" % me.slot]
+            rivals = [p for p in schedule.players if p != me and p.name in {l.player.name for l in had}]
+            sync = "racecommand sync: lastSync=ok rivals=%d %s " % (len(rivals), " ".join(
+                "rival%d=%s,2,1,3/3" % (i, p.player_id) for i, p in enumerate(rivals)))
+            who = schedule.players_with(lane)
+            lines += self._changes(view.synced_changes)
+            if schedule.ends and not lane.flies:
+                sums = rc.final_winners(view)
+                lines.append("[RaceBoard] Final board: winners=%s cutoffs=%s held %s" % (
+                    ",".join(p.player_id for p in sums), ",".join(p.player_id + ":2" for p in who),
+                    "".join("%s=%s@%d " % (row, p.player_id, min(
+                        a["ut"] for a in handed if a["milestone"] == row))
+                        for row, p in view.synced.items())))
+                lines.append("[RaceSync] Message posted: The race is over: %s" % (
+                    "you win" if sums[0] == me else sums[0].name + " wins"))
+            lines += [sync] + self._board(view.synced, who)
+            lines.append("MISSIONMARK label=%s-synced ut=%d" % (
+                lane.mark, 300 if lane.flies and me.name not in told else clock))
+            told[me.name] = True
+            if lane.flies:
+                for i, row in enumerate(lane.takes):
+                    ut = lane.launch_ut + 200.0 + 50 * i
+                    lines += ["[GameStateStore] AddEvent: MilestoneAchieved key='%s' tag='r' ut=%.1f x"
+                              % (row, ut),
+                              "[Parsek][INFO][GameStateRecorder] Milestone enriched: '%s' funds=16000 "
+                              "rep=3.0 sci=2.0" % row]
+                lines += self._changes(view.shared_changes)
+                lines += ["[RaceSync] exported seq=2 flights=1 x", "[RaceSync] copied out seq=2 files=3 of=3",
+                          "[RaceSync] shared folder: state=UpToDate left=0", sync]
+                lines += self._board(view.shared, who)
+                lines.append("MISSIONMARK label=%s-shared ut=%d" % (lane.mark, clock))
+                if lane.look_lane:
+                    rival = schedule.lane(lane.look_lane).player
+                    lines += ["listhandles kind=rivals count=1 lane=on ghosts=1 ",
+                              "listhandles rivalGhost index=0 rec=r player=%s body=Kerbin alt=80112 "
+                              "vessel=false colliders=0 commNet=false" % rival.short,
+                              "MISSIONMARK label=%s-looked ut=%d" % (lane.mark, clock)]
+            logs[lane.lane_id] = change(lane.lane_id, "\n".join(lines) + "\n")
+            results[lane.lane_id] = raceboard.board_oracle(
+                specs[lane.lane_id]["expectations"]["race"], logs[lane.lane_id], handed)
+        patterns = {l.lane_id: [p for part in rc.race_patterns(schedule, l, views[l.lane_id]).values()
+                                for p in part] if l.flies
+                    else rc.race_patterns(schedule, l, views[l.lane_id])[rc.GATE_SYNCED]
+                    for l in schedule.lanes}
+        return schedule, specs, patterns, logs, results
+
+    @staticmethod
+    def _changes(changes):
+        return ["[RaceBoard] Holder changed: milestone=%s from=%s to=%s ut=22100.5 "
+                % (row, had.player_id if had else "none", has.player_id) for row, had, has in changes]
+
+    @staticmethod
+    def _board(rows, players):
+        out = ["listhandles kind=board count=%d truncated=false ladder=standard-1 testGame=true "
+               "players=%d held=%d firsts=-" % (len(rows), len(players), len(rows))]
+        for i, p in enumerate(players):
+            mine = [row for row, by in rows.items() if by == p]
+            out.append("listhandles board player index=%d id=%s name='%s' seq=2 points=%.2f held=%d "
+                       % (i, p.player_id, p.name, sum(map(raceboard.row_points, mine)), len(mine)))
+        return out + ["listhandles board row index=%d id=%s holders=%s names='%s' ut=22000 points=%.2f "
+                      "marks=''" % (i, row, p.player_id, p.name, raceboard.row_points(row))
+                      for i, (row, p) in enumerate(rows.items())]
+
+    def test_a_good_game_is_green_from_the_first_lane_to_the_last(self):
+        for name in ("game-three", "game-four"):
+            schedule, specs, patterns, logs, results = self._logs(name)
+            for lane in schedule.lanes:
+                with self.subTest(lane=lane.lane_id):
+                    log, result = logs[lane.lane_id], results[lane.lane_id]
+                    self.assertEqual([], [p for p in patterns[lane.lane_id] if not re.search(p, log)])
+                    self.assertEqual([], [p for p in _patterns(specs[lane.lane_id], "forbidden")
+                                          if re.search(p, log)])
+                    self.assertEqual((raceboard.STATUS_PASS, (), ()),
+                                     (result.status, result.mismatches, result.errors))
+                    self.assertTrue(set(patterns[lane.lane_id]) <= set(_patterns(specs[lane.lane_id])))
+
+    def test_one_save_with_another_final_board_reds_its_lane(self):
+        good = self._logs("game-four")[3]
+        ana, dan = "p_" + "1" * 32, "p_" + "4" * 32
+        for lane_id, old, new in (
+                ("RACE-35c3-final-board", "winners=" + dan, "winners=" + ana),
+                ("RACE-35a2-final-board", "held ReachedSpace=" + dan, "held ReachedSpace=" + ana),
+                ("RACE-35d2-final-board", "Final board: ", "Board computed: "),
+                ("RACE-35b2-final-board", ana + ":2,", "")):
+            with self.subTest(lane=lane_id):
+                self.assertEqual(1, good[lane_id].count(old))
+                results = self._logs("game-four", lambda i, text: text.replace(old, new)
+                                     if i == lane_id else text)[4]
+                self.assertEqual({lane_id}, {i for i, r in results.items() if r.failed},
+                                 {i: r.errors for i, r in results.items() if r.errors})
+
+    def test_a_player_who_never_heard_of_the_others_reds_the_merged_look(self):
+        _, _, patterns, logs, _ = self._logs("game-three")
+        lane_id = "RACE-34b2-all-together"
+        alone = logs[lane_id].replace("rival1=p_" + "3" * 32, "rival1=p_" + "9" * 32)
+        self.assertNotEqual(alone, logs[lane_id])
+        self.assertEqual(1, sum(1 for p in patterns[lane_id] if not re.search(p, alone)))
+
+    def test_the_rows_of_a_flight_are_read_from_its_cs_spec(self):
+        self.assertIn("Kerbin/Orbit", self._load("game-four")[0].lane("RACE-35a1-first-orbit").takes)
+        self.assertEqual(("Mun/Flyby",), self._load("game-four")[0].lane("RACE-35c2-mun-flyby").takes)
+        specs = _cs()
+        _patterns(specs[CS4])[:] = [p for p in _patterns(specs[CS4]) if "'Kerbin/Orbit'" not in p]
+        self.assertNotIn("Kerbin/Orbit", rc._rows_taken([CS4], specs))
+
+    def test_a_level_end_is_refused(self):
+        players = [rc.Player(n, "p_" + str(i) * 32, i) for i, n in enumerate(("Ana", "Bob"))]
+        with self.assertRaises(rc.ScheduleError):
+            rc.end_text(players, players[0])
+        self.assertEqual("you win", rc.end_text(players[:1], players[0]))
+
+
+class GameStagingTests(unittest.TestCase):
+    """run.py's own staging and the runner's own hand-over, lane by lane through both games, with a
+    "flight" that adds one standing to the player's folder."""
+
+    def test_every_lane_starts_as_the_right_player_with_the_right_folder(self):
+        for name in ("game-three", "game-four"):
+            with self.subTest(game=name), tempfile.TemporaryDirectory(prefix="games-") as tmp:
+                self._play(name, tmp)
+
+    def _play(self, name, tmp):
+        # Closed before the caller removes tmp: Windows deletes no file that is open.
+        with contextlib.closing(run.HarnessLogger(os.path.join(tmp, "h.log"))) as logger:
+            return self._play_with(name, tmp, logger)
+
+    def _play_with(self, name, tmp, logger):
+        schedule, _, specs = GameTests._load(name)
+        instance, ends = os.path.join(tmp, "instance"), {}
+        os.makedirs(instance)
+        clock = iter("2026-12-26T%02d:00:00Z" % h for h in range(24))
+        for lane in schedule.lanes:
+            handed = None
+            if lane.folders:
+                handed = os.path.join(tmp, lane.lane_id, "race")
+                campaign_runner.copy_race_folders(
+                    [os.path.join(tmp, f, "left") for f in lane.folders], handed)
+            before = [l for l in schedule.before(lane) if l.player == lane.player]
+            saved = os.path.join(tmp, before[-1].lane_id, "save") if before else None
+            now = next(clock)
+            with contextlib.redirect_stdout(io.StringIO()) as said, \
+                    mock.patch.object(run._CTX, "race_from", handed), \
+                    mock.patch.object(run._CTX, "stage_from", saved), \
+                    mock.patch.object(run, "utcnow_iso", return_value=now):
+                ok, leaf, _ = run.stage_fixture(specs[lane.lane_id], instance, run.Runtime(), logger)
+            self.assertTrue(ok, said.getvalue()[-2000:])
+            save, shared = os.path.join(instance, "saves", leaf), os.path.join(instance, "rs", "0")
+            race = os.path.join(save, "Parsek", "Race")
+            with open(os.path.join(save, "persistent.sfs"), encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+            self.assertEqual(1, text.count("name = ParsekRaceScenario"))
+            self.assertIn("playerId = %s\n" % lane.player.player_id, text)
+            self.assertIn("siteSlot = %d\n" % lane.player.slot, text)
+            standings = {p: len(os.listdir(os.path.join(shared, "players", p, "standings")))
+                         if os.path.isdir(os.path.join(shared, "players", p, "standings")) else 0
+                         for p in os.listdir(os.path.join(shared, "players"))}
+            self.assertEqual({p.player_id: sum(1 for l in schedule.before(lane) if l.player == p and l.flies)
+                              for p in schedule.players_with(lane)}, standings, lane.lane_id)
+            end = []
+            for folder in (race, shared):
+                with open(os.path.join(folder, "race.cfg"), encoding="utf-8") as fh:
+                    end.append(raceoverlay.end_date(fh.read()))
+            self.assertEqual(end[0], end[1])
+            if not schedule.ends:
+                self.assertIsNone(end[0])
+            elif lane.flies:
+                self.assertGreater(end[0], now)
+            else:
+                ends[lane.lane_id] = end[0]
+                self.assertLessEqual(end[0], now)
+            if lane.flies:
+                own = os.path.join(shared, "players", lane.player.player_id, "standings")
+                os.makedirs(own, exist_ok=True)
+                with open(os.path.join(own, "%06d.pstd" % (len(os.listdir(own)) + 1)), "w") as fh:
+                    fh.write(lane.lane_id)
+            shutil.copytree(shared, os.path.join(tmp, lane.lane_id, "left"))
+            shutil.copytree(save, os.path.join(tmp, lane.lane_id, "save"))
+            # As the harvest does: no library craft, and no machine path, in a handed save.
+            shutil.rmtree(os.path.join(tmp, lane.lane_id, "save", "Ships"), ignore_errors=True)
+            local = os.path.join(tmp, lane.lane_id, "save", "Parsek", "Race", "local.cfg")
+            with open(local, encoding="utf-8") as fh:
+                text = re.sub(r"(?m)^sharedFolderPath = .*$", "sharedFolderPath = ${raceShared}", fh.read())
+            with open(local, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        self.assertEqual(1 if schedule.ends else 0, len(set(ends.values())), ends)
+
+
 class ScheduleRefusalTests(unittest.TestCase):
 
     def _refused(self, fragment, change, specs=None):
@@ -360,15 +633,27 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("schema must be 1", lambda t: t.update(schema=2)),
                 ("unknown key 'nope'", lane(0, nope=1)),
                 ("no player 'Eve'", lane(0, player="Eve")),
-                ("begins RCB-", lane(1, id="RCA-9-x")),
+                ("begins RCB-<turn>-", lane(1, id="RCA-9-x")),
                 ("a seat 0 to 3", lambda t: t["player"][1].update(slot=0)),
                 ("no committed spec 'CS-99'", lane(0, **{"from": ["CS-99"]})),
                 ("does not fly; the last stage flies", lane(0, **{"from": [CS4B]})),
                 ("flies; the last stage flies", lane(2, **{"from": [CS4, CS5]})),
                 ("day counts from 1", lane(0, day=0)),
                 ("a time of that day", lane(0, second=21600)),
-                ("the first lane starts from 'start'", lane(1, folder="start")),
-                ("or an earlier lane", lane(1, folder=FLYBY)),
+                ("starts from a folder without " + FIRST, lane(2, folder="start")),
+                ("look names a lane its folder does not have", lane(1, folder="start")),
+                ("an earlier lane or a list", lane(1, folder=FLYBY)),
+                ("an earlier lane or a list", lane(1, folder=[])),
+                ("an earlier lane or a list", lane(2, folder=[EARLIER, "start"])),
+                ("joinLook is 0 to 3", lambda t: t["player"][1].update(joinLook=4)),
+                ("prefix is RACE-<number>", lambda t: t.update(prefix="RC")),
+                ("begins RACE-40a<turn>-", lambda t: t.update(prefix="RACE-40")),
+                ("ends is true or false", lambda t: t.update(ends=1)),
+                ("looks at the final board without " + LANDING,
+                 lambda t: (t.update(ends=True), t["lane"][9].update(folder="RCB-4-mun-science"))),
+                ("flies after a lane that looks at the final board",
+                 lambda t: (t.update(ends=True), t["lane"].append(dict(
+                     t["lane"][8], id="RCA-6-too-late", day=25, takes=[], folder=LAST)))),
                 ("rows of the ladder", lane(0, takes=["Mun/ReturnFromFlyBy"])),
                 ("gate is one of", lane(0, gate="all")),
                 ("status is required", lane(0, status="")),

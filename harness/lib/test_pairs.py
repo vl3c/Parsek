@@ -79,8 +79,21 @@ def harness_errors(spec):
         if hlib.is_harness_step(step):
             out.extend(hlib.validate_harness_step(
                 i, steps, hlib.spec_race_fixture(spec) is not None, None,
-                hlib.spec_pair(spec) is not None, spec["runtime"]["budgetSeconds"]))
+                hlib.spec_pair(spec) is not None, spec["runtime"]["budgetSeconds"], spec=spec))
     return out
+
+
+def folder_sync(op, **args):
+    return {"harness": "folderSync", "args": dict(args, op=op)}
+
+
+def synced_spec(sid="S", role="A", steps=(), start=None):
+    spec = pair_spec(sid, role=role)
+    spec["fixture"]["race"] = {"sharedFolder": hlib.RACE_SHARED_PAIR_SYNCED}
+    if start is not None:
+        spec["fixture"]["race"]["start"] = start
+    spec["driver"]["steps"][1:1] = list(steps)
+    return spec
 
 
 # ---------------------------------------------------------------------------
@@ -178,6 +191,49 @@ class PairSpecTests(unittest.TestCase):
     def test_the_race_fixture_validator_accepts_the_pair_folder(self):
         self.assertEqual([], hlib.validate_race_fixture({"race": {"sharedFolder": "pair"}}))
         self.assertTrue(hlib.validate_race_fixture({"race": {"sharedFolder": "pairs"}}))
+
+    def test_a_folder_for_each_half(self):
+        ok = synced_spec(steps=[folder_sync("pull", how="names"), folder_sync("start"),
+                                folder_sync("wait", timeout=60)])
+        self.assertEqual([], harness_errors(ok))
+        self.assertEqual([], hlib.validate_pair_block(ok))
+        fixture = synced_spec(start="fixtures/race/campaign-start")["fixture"]
+        self.assertEqual([], hlib.validate_race_fixture(fixture, ["campaign-start"]))
+        fixture["race"]["start"] = "fixtures/race/none-such"
+        self.assertIn("names no committed race fixture",
+                      " ".join(hlib.validate_race_fixture(fixture, ["campaign-start"])))
+        shared = {"race": {"sharedFolder": "pair", "start": "fixtures/race/campaign-start"}}
+        self.assertIn("only with sharedFolder = 'pair-synced'",
+                      " ".join(hlib.validate_race_fixture(shared, ["campaign-start"])))
+        alone = synced_spec()
+        del alone["pair"]
+        self.assertIn("'pair-synced' is the folder a pair shares and needs a [pair] block",
+                      " ".join(hlib.validate_pair_block(alone)))
+
+    def test_folder_sync_step_refusals(self):
+        for step, fragment in (
+                (folder_sync("push"), "must be one of pull, start, wait"),
+                ({"harness": "folderSync"}, "must be one of pull, start, wait"),
+                (folder_sync("pull"), "takes exactly op, how"),
+                (folder_sync("pull", how="late"), "must be one of names, half, whole"),
+                (folder_sync("start", how="whole"), "takes exactly op, got"),
+                (folder_sync("wait", timeout=0), "seconds in (0, 600]"),
+                (folder_sync("wait", timeout=True), "seconds in (0, 600]"),
+                (folder_sync("wait", timeout=60), "no earlier step started")):
+            with self.subTest(step=step):
+                self.assertIn(fragment, " ".join(harness_errors(synced_spec(steps=[step]))))
+        one_folder = pair_spec("S")
+        one_folder["driver"]["steps"].insert(1, folder_sync("start"))
+        self.assertIn("needs [fixture.race] sharedFolder = 'pair-synced'",
+                      " ".join(harness_errors(one_folder)))
+
+    def test_the_halves_say_the_same_about_their_folders(self):
+        a, b = synced_spec("PA"), synced_spec("PB", role="B")
+        self.assertEqual([], hlib.pair_problems([a, b]))
+        b["fixture"]["race"]["start"] = "fixtures/race/campaign-start"
+        self.assertIn("[fixture.race] differs", " ".join(hlib.pair_problems([a, b])))
+        b["fixture"]["race"] = {"sharedFolder": "pair"}
+        self.assertIn("[fixture.race] differs", " ".join(hlib.pair_problems([a, b])))
 
     def test_pair_problems_across_two_specs(self):
         a, b = pair_spec("PA"), pair_spec("PB", role="B")
@@ -336,7 +392,10 @@ class CommittedPairSpecTests(unittest.TestCase):
         ids = {s.get("id") for s in self.paired}
         self.assertEqual({"PAIR-1a-shared-folder-handshake",
                           "PAIR-1b-shared-folder-handshake",
-                          "RACE-13a-paired-copies", "RACE-13b-paired-copies"}, ids)
+                          "RACE-13a-paired-copies", "RACE-13b-paired-copies",
+                          "RACE-30a-first-evening", "RACE-30b-first-evening",
+                          "RACE-31a-same-first-retaken", "RACE-31b-same-first-retaken",
+                          "RACE-32a-two-synced-folders", "RACE-32b-two-synced-folders"}, ids)
 
     def test_the_handshake_fixture_has_the_entry_both_halves_name(self):
         by_id = {s["id"]: s for s in self.paired}
@@ -731,6 +790,74 @@ class PairChildSmokeTests(trs._SlotBox):
                                                     "from-partner.cfg")))
         self.assertTrue(os.path.isfile(os.path.join(self.shared, "from-partner.cfg")),
                         "a pair child never wipes the shared folder")
+
+    def synced(self, steps, start=None):
+        """A half with a folder of its own; the partner's holds one flight."""
+        partner = os.path.join(self.shared, "B", "players", "p_1")
+        for rel in ("standings/000001.cfg", "payload/recordings/rec_1.prec"):
+            path = os.path.join(partner, *rel.split("/"))
+            os.makedirs(os.path.dirname(path))
+            with open(path, "wb") as fh:
+                fh.write(b"0123456789")
+        spec = self.spec("A")
+        spec["fixture"]["race"] = {"sharedFolder": hlib.RACE_SHARED_PAIR_SYNCED}
+        if start is not None:
+            spec["fixture"]["race"]["start"] = start
+        spec["driver"]["steps"][1:2] = steps
+        return spec
+
+    def size(self, rel):
+        path = os.path.join(self.shared, "A", *rel.split("/"))
+        return os.path.getsize(path) if os.path.isfile(path) else None
+
+    def test_a_synced_half_has_its_own_folder_and_brings_the_partners_files(self):
+        seen = []
+        real = run.run_harness_step
+
+        def watched(*a, **k):
+            row = real(*a, **k)
+            seen.append((self.size("players/p_1/standings/000001.cfg"),
+                         self.size("players/p_1/payload/recordings/rec_1.prec")))
+            return row
+        spec = self.synced([folder_sync("pull", how="names"), folder_sync("pull", how="half"),
+                            folder_sync("pull", how="whole"), folder_sync("start"),
+                            folder_sync("wait", timeout=20)])
+        with mock.patch.object(run, "run_harness_step", watched):
+            code = self.fly([spec], trs._PrebuiltRuntime("pass", launch_files={}))
+        log = self.log_text()
+        self.assertEqual(0, code, log)
+        self.assertEqual([(10, None), (10, 5), (10, 10), (10, 10), (10, 10)], seen)
+        own = os.path.join(self.shared, "A")
+        self.assertIn("value=%s" % run.encode_value(os.path.abspath(own)), self.commands())
+        self.assertIn("race shared folder is this half's own path=", log)
+        self.assertIn("folderSync op=pull how=half timeout=- result=done files=1", log)
+        self.assertIn("sync client stopped: files=2 halves=1 deleted=0 fault=none", log)
+        row = self.results()["PAIR-A"][0]
+        self.assertEqual("PASS", row["verdict"], row.get("note"))
+        snap = os.path.join(run.RESULTS_DIR, row["raceSnapshot"]["path"])
+        self.assertTrue(os.path.isfile(os.path.join(snap, "players", "p_1", "standings",
+                                                    "000001.cfg")), "the snapshot is of the own folder")
+        self.assertFalse(os.path.exists(os.path.join(snap, "B")))
+
+    def test_a_synced_half_starts_from_a_committed_folder(self):
+        start = "fixtures/race/campaign-start"
+        # The partner's folder starts from the same one, or its files would count as deleted.
+        shutil.copytree(os.path.join(HARNESS_ROOT, start), os.path.join(self.shared, "B"))
+        spec = self.synced([folder_sync("pull", how="whole")], start)
+        code = self.fly([spec], trs._PrebuiltRuntime("pass", launch_files={}))
+        self.assertEqual(0, code, self.log_text())
+        self.assertTrue(os.path.isfile(os.path.join(self.shared, "A", "race.cfg")))
+        self.assertIn("result=done files=2 ", self.log_text())
+        self.assertFalse(os.path.exists(os.path.join(self.shared, "A.making")))
+
+    def test_a_state_with_nothing_in_it_stops_the_drive(self):
+        spec = self.synced([folder_sync("pull", how="whole"), folder_sync("pull", how="half")])
+        code = self.fly([spec], trs._PrebuiltRuntime("pass"))
+        self.assertEqual(1, code)
+        row = self.results()["PAIR-A"][0]
+        self.assertEqual(("INVALID", hlib.HARNESS_STEP_INVALID_SUBKIND),
+                         (row["verdict"], row["subkind"]))
+        self.assertIn("files=0", self.log_text())
 
     def test_an_ended_partner_is_partner_lost_at_once_and_not_retried(self):
         with open(os.path.join(self.pair_dir, "B.ended"), "w") as fh:

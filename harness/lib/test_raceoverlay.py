@@ -16,6 +16,8 @@ import hlib  # noqa: E402
 import raceoverlay as ro  # noqa: E402
 import run  # noqa: E402
 
+COMMITTED_OVERLAYS = run.RACE_OVERLAYS_DIR
+
 NODE = ("SCENARIO\n{\n\tname = ParsekRaceScenario\n\tscene = 7, 8, 5, 6\n\traceId = r1\n"
         "\tplayerId = p1\n\tsiteSlot = 1\n\tRACE_FACTS\n\t{\n\t\tn = 2\n\t}\n}\n")
 SAVE = ("GAME\n{\n\tversion = 1.12.5\n\tpersistentTimestamp = 2026-06-12T22:09:56.1981610Z\n\tPARAMETERS\n\t{\n\t}\n"
@@ -26,12 +28,19 @@ FIXTURE = {"raceOverlay": {"from": "fixtures/race-overlay/duo", "slot": 1},
            "race": {"sharedFolder": "empty"}}
 
 
+CORA = {"id": "p_" + "3" * 32, "name": "Cora", "look": 2}
+
+
 class ValidateTests(unittest.TestCase):
     def test_absent_and_good(self):
         self.assertEqual([], ro.validate_race_overlay({}, False))
         self.assertEqual([], ro.validate_race_overlay(FIXTURE, True))
         self.assertEqual(("duo", 1), ro.declared_race_overlay(FIXTURE))
         self.assertIsNone(ro.declared_race_overlay({"race": {}}))
+        self.assertIsNone(ro.declared_race_player(FIXTURE))
+        joins = {"raceOverlay": dict(FIXTURE["raceOverlay"], player=CORA)}
+        self.assertEqual([], ro.validate_race_overlay(joins, True))
+        self.assertEqual(CORA, ro.declared_race_player(joins))
 
     def test_each_fault_is_named(self):
         for table, declared, word in (
@@ -45,6 +54,10 @@ class ValidateTests(unittest.TestCase):
                 ({"from": "fixtures/race-overlay/duo", "slot": True}, True, ".slot"),
                 ({"from": "fixtures/race-overlay/duo", "slot": "1"}, True, ".slot"),
                 ({"from": "fixtures/race-overlay/duo"}, True, ".slot"),
+                *(({"from": "fixtures/race-overlay/duo", "slot": 1, "player": bad}, True, ".player")
+                  for bad in ("Cora", {"id": CORA["id"], "name": "Cora"}, dict(CORA, slot=1),
+                              dict(CORA, id="p_1"), dict(CORA, name="a = b"), dict(CORA, look=4),
+                              dict(CORA, look=True))),
                 ({"from": "fixtures/race-overlay/duo", "slot": 1}, False, "[fixture.race]")):
             with self.subTest(table=table, declared=declared):
                 errors = ro.validate_race_overlay({"raceOverlay": table}, declared)
@@ -252,6 +265,81 @@ class StageTests(unittest.TestCase):
                 self.assertIn("persistentTimestamp = ", changed[0][1])
         self.assertEqual("GAME\n{\n}\n", ro.with_other_timestamp("GAME\n{\n}\n"))
 
+    def _stage_committed(self, player=None, slot=0, **race):
+        """A lane of the committed campaign: its overlay and its start folder."""
+        fixture = {"saveTemplate": self.template, "injectedRecordings": "none",
+                   "race": {"sharedFolder": "fixtures/race/campaign-start", **race},
+                   "raceOverlay": {"from": "fixtures/race-overlay/cs-career", "slot": slot}}
+        if player:
+            fixture["raceOverlay"]["player"] = player
+        with mock.patch.object(run, "RACE_OVERLAYS_DIR", COMMITTED_OVERLAYS):
+            ok = run.stage_fixture({"id": "T48", "fixture": fixture}, self.instance, run.Runtime(),
+                                   self.logger)[0]
+        return ok, os.path.join(self.instance, "saves", "campaign", "Parsek", "Race"), \
+            os.path.join(self.instance, "rs", "0")
+
+    def test_a_player_with_no_folder_joins_the_race_of_the_first_seat(self):
+        ok, race, shared = self._stage_committed(CORA, slot=1)
+        self.assertTrue(ok)
+        node = self._read(os.path.dirname(os.path.dirname(race)), "persistent.sfs")
+        for line in ("playerId = " + CORA["id"], "siteSlot = 1",
+                     "raceId = race_0123456789abcdef0123456789abcdef"):
+            self.assertIn("\t\t" + line + "\n", node)
+        local = self._read(race, "local.cfg").splitlines()
+        self.assertEqual(["displayName = Cora", "look = 2"], local[1:3])
+        joined = self._read(race, "own", "player.cfg")
+        self.assertEqual(joined, self._read(shared, "players", CORA["id"], "player.cfg"))
+        lines = joined.splitlines()
+        for line in ("playerId = " + CORA["id"], "displayName = Cora", "look = 2", "siteSlot = 1",
+                     "kind = HUMAN"):
+            self.assertIn(line, lines)
+        self.assertEqual(3, len(os.listdir(os.path.join(shared, "players"))))
+        # Nothing of the first seat's player is left in the save.
+        for text in [node] + [self._read(race, *rel.split("/")) for rel in self._tree(race)]:
+            self.assertNotIn("p_1111", text)
+            self.assertNotIn("Ana", text)
+        # A seat that has a folder, and a player who is in the race already.
+        self.assertFalse(self._stage_committed(CORA, slot=2)[0])
+        self.assertFalse(self._stage_committed(dict(CORA, id="p_" + "2" * 32), slot=1)[0])
+
+    def test_the_end_date_stands_in_the_folder_and_in_the_save(self):
+        ok, race, shared = self._stage_committed(endDate="2099-12-31T00:00:00Z")
+        self.assertTrue(ok)
+        before = self._read(COMMITTED_OVERLAYS, "cs-career", "slot0", "Race", "race.cfg").splitlines()
+        for folder in (race, shared):
+            lines = self._read(folder, "race.cfg").splitlines()
+            at = lines.index("endRealTime = 2099-12-31T00:00:00Z")
+            self.assertTrue(lines[at - 1].startswith("alternateSites = "))
+            self.assertEqual(before, lines[:at] + lines[at + 1:])
+        # "now" is the staging, and a date that is past stays: every lane after has the same one.
+        for had, now, want in (("2099-12-31T00:00:00Z", "2026-12-26T20:00:00Z", "2026-12-26T20:00:00Z"),
+                               ("2026-12-26T19:00:00Z", "2026-12-26T20:00:00Z", "2026-12-26T19:00:00Z")):
+            handed = os.path.join(self.tmp, "handed")
+            shutil.rmtree(handed, ignore_errors=True)
+            shutil.copytree(shared, handed)
+            text = self._read(handed, "race.cfg")
+            self._write(handed, "race.cfg", ro.with_end_date(text, had))
+            self.assertEqual(had, ro.end_date(self._read(handed, "race.cfg")))
+            with mock.patch.object(run._CTX, "race_from", handed), \
+                    mock.patch.object(run, "utcnow_iso", return_value=now):
+                ok, race, folder = self._stage_committed(endDate="now", sharedFolder="handover")
+            self.assertTrue(ok)
+            for path in (race, folder):
+                self.assertEqual(want, ro.end_date(self._read(path, "race.cfg")))
+        self.assertIsNone(ro.end_date("noEnd = 1\n"))
+        self.assertRaises(ro.RaceOverlayError, ro.with_end_date, "raceId = r\n", "x")
+
+    def test_the_end_date_is_validated(self):
+        def errors(**race):
+            return hlib.validate_race_fixture({"race": race})
+
+        for end in ("now", "2099-12-31T00:00:00Z"):
+            self.assertEqual([], errors(sharedFolder="handover", endDate=end))
+        for end in ("later", "2099-12-31", "2099-12-31T00:00:00", 5, None):
+            self.assertEqual(1, len(errors(sharedFolder="handover", endDate=end)), end)
+        for folder in ("empty", "pair", "pair-synced"):
+            self.assertEqual(1, len(errors(sharedFolder=folder, endDate="now")), folder)
+
     def test_a_plain_lane_is_untouched(self):
         for race in (False, True):
             ok, save = self._stage(overlay=False, race=race)
@@ -298,11 +386,10 @@ class CommittedCorpusTests(unittest.TestCase):
             declared = ro.declared_race_overlay(committed.get("fixture"))
             if declared is not None:
                 with self.subTest(spec=committed.get("id")):
-                    folder = os.path.join(run.RACE_OVERLAYS_DIR, declared[0], "slot%d" % declared[1])
-                    with open(os.path.join(folder, ro.RACE_OVERLAY_NODE_FILE), encoding="utf-8") as fh:
-                        self.assertTrue(ro.read_race_node(fh.read(), declared[1]))
-                    with open(os.path.join(folder, "Race", ro.RACE_LOCAL_FILE), encoding="utf-8") as fh:
-                        self.assertEqual(1, ro.resolve_shared_folder(fh.read(), "D:/x/rs/0")[1])
+                    node, files = run._overlay_seat(committed)
+                    self.assertIn("\tsiteSlot = %d" % declared[1], node)
+                    self.assertEqual(1, ro.resolve_shared_folder(
+                        files[ro.RACE_LOCAL_FILE].decode("utf-8"), "D:/x/rs/0")[1])
 
 
 if __name__ == "__main__":

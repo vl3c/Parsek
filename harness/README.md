@@ -1898,6 +1898,7 @@ says (multiplayer T-51, `lib/raceboard.py`). Only a spec with the block gets the
 [expectations.race.board]
 gating = false                          # report-only until two reading runs
 readings = ["rcb1-synced", "rcb1-shared"]   # MissionMark labels, each after a ListHandles kind=board
+final = false                           # true: a lane after the end date, see below
 ```
 
 The expected holder of a row is the player whom stock awarded it first. That comes from
@@ -1914,10 +1915,14 @@ first, that nothing else is on the board, and each player's points and count.
 `race-structure`); `ERROR` a log or hand-over that does not say enough and `VACUOUS` one
 where nobody had reached anything (armed: `INVALID(race-parse)`). Two dates less than two
 seconds apart let either player hold the row. A lane that takes a flight back, uses a
-debug tool that costs the date its points, plays without retakes or past the end date, or
+debug tool that costs the date its points, plays without retakes, flies past the end date, or
 starts from a committed folder in which somebody has flown must not declare the block:
 the oracle does not know those rules (it notices only a clock that ran back and a second
-award). The three campaign lanes have it; a lane that arms it names itself in
+award). With `final = true`, for a lane that only looks after the end date, each reading is
+also held against the last `Final board:` line of the log: the holders and their dates, the
+winners (the highest sum by `LADDER`) and a counted share of every player who reached
+anything. When the last lane of every player passes, all of them had the same final board.
+The campaign lanes have the block; a lane that arms it names itself in
 `RACE_BOARD_ARMED_SPECS` in `lib/test_hlib.py`. `tools/mutation_check.py --race-only` gives
 each first on each board to the other player, to nobody and leaves it out, and wants red.
 
@@ -2728,6 +2733,46 @@ cd harness && python tools/parallel_runner.py run --name pair-1 --ids PAIR-1a-sh
   `lib/parallel.py` (`complete_pairs`, `_pair_decision`, `pair_guard`) and
   `lib/hlib.py` "Paired lanes"; tests: `lib/test_pairs.py`.
 
+**A folder each, and a sync client between them.** Two players at home do not look into one
+folder: each has its own, and OneDrive or Syncthing carries files from one to the other. A pair
+flies that way with
+
+```
+[fixture.race]
+sharedFolder = "pair-synced"                 # the same in both halves
+start = "fixtures/race/campaign-start"       # optional: what both folders hold at first
+```
+
+- Each half stages its OWN folder `<umbrella>/automation/rs/<run>/<group>/<role>/`, empty or a copy
+  of `start`; `${raceShared}`, the `raceFolder` step and the `results/<runId>_race/` snapshot of a
+  half all use that one. The runner does what it does for `"pair"`.
+- Each half has one sync client (`lib/foldersync.py`), which reads the partner's folder and writes
+  into the half's own. It never touches a file that the half's own game wrote. A half says what the
+  client does with the harness step `folderSync`:
+
+```
+{ harness = "folderSync", args = { op = "pull", how = "names" } }   # one pass, then it stands still
+{ harness = "folderSync", args = { op = "start" } }                 # from here on by itself, also in a mission
+{ harness = "folderSync", args = { op = "wait", timeout = 90 } }    # until nothing is still to come
+```
+
+- `pull` leaves the folder in one of three states a real program passes through: `how = "names"`
+  brings the standings and not the files they name, `"half"` those files with half their bytes under
+  their own names, `"whole"` everything. A pull that writes nothing fails the step (a state no file
+  is in proves nothing), so put a barrier before it that the partner reaches after he has shared.
+- `start` runs it in the background to the end of the drive, one look each half second: a standing
+  arrives after 0.5 to 1.5 s, another file after 2 to 9 s, and two in five stand half written for 4 s
+  first. The order comes from a seed of the group and the role, so it is the same at each flight
+  as far as the games write at the same moments.
+- `wait` needs a `start` before it, and a barrier that says the partner is done writing.
+- A refused step is `INVALID(harness-step)`; the harness log says `sync client stopped: files= halves=
+  deleted= fault=` at the end of the drive. Tests: `lib/test_foldersync.py`, `lib/test_pairs.py`.
+- It is not OneDrive. What only a real program does (online-only files, conflict copies, a file held
+  open for minutes) stays with step S8 of the multiplayer plan and with RACE-2's fixture.
+
+**What a red pair is read against.** The patterns of RACE-30 to RACE-32 are matched against sample
+lines by `lib/test_race_pair_lanes.py`: change a pattern and its sample together.
+
 ### Campaign chains (`tools/campaign_runner.py`)
 
 Flies a declared LADDER of committed lanes in order, each lane staging the
@@ -2820,7 +2865,11 @@ cd harness && python tools/campaign_runner.py run --lease --ladder cs-career --n
   of `--race-folder`, into the source's `out-race/race/`; a folder it refuses breaks the chain
   there. The waiting stage gets a copy as `race/` beside its `in/`, with the marker
   `race-handover.json`, and its child runs `run.py ... --race-from <stage>/race`, accepted on the
-  same terms as `--stage-from` (`campaign.race_from_refusal`).
+  same terms as `--stage-from` (`campaign.race_from_refusal`). `raceFrom` may be a list: the runner
+  puts those folders together as a sync client would (`copy_race_folders`). Each player writes only
+  their own folder, so for each player the one with the newest standing is taken whole; a file of the
+  race itself, such as `race.cfg`, that is not the same in all of them breaks the chain. The stage
+  waits for all of them, and their awards all go into the marker.
 - **A broken chain.** A stage that is not green, a green stage whose run left
   no snapshot, or a harvest gate that refuses breaks its chain there: later
   stages never fly, so none stages a stale save. `campaign.txt` (rewritten after
@@ -2860,7 +2909,8 @@ cd harness && python tools/campaign_runner.py run --lease --ladder cs-career --n
   chains. Past CS-6 a chained replay can red on count windows read off the
   committed hosts (todo CS-LADDER-CHAIN-PINS).
 
-- **The race ladder** `campaigns/race-mun.toml` is generated; see the next section.
+- **The race ladders** `campaigns/race-mun.toml`, `game-three.toml` and `game-four.toml` are generated;
+  see the next section.
 
 Decisions: `lib/campaign.py`; tests: `lib/test_campaign.py`, whose shell smoke
 drives the real runner, the real harvest and run.py's own `--stage-from` check
@@ -2916,6 +2966,27 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
   the CS flight ends; the parser refuses it once the lane has flown.
 - **All files are out** when the folder's state at the mark is `UpToDate left=0`. `copied out ... files=`
   counts the files of that share, `of=` those of the whole standing, so they differ after the first share.
+
+**Games of three and four players** (owner, 2026-12-26) are two more schedules of the same command,
+`game-three` (lanes `RACE-34<player><turn>`) and `game-four` (`RACE-35<player><turn>`, `a` to `d`). What
+they are for, who can fly at once and how long they take: `docs/dev/plans/multiplayer/r7-owner-review.md`,
+section 5. They use keys `race-mun` does not:
+
+- `prefix = "RACE-34"`: the lane ids begin with it and the player's letter in place of `RCA-`.
+- `joinLook = 2` on a player who is not in the start folder: they join with their first lane, with
+  this suit colour, at a seat the overlay has no folder for (`[fixture.raceOverlay] player`, below).
+- `folder` is a list of lanes whose folders are put together, or `"start"` for any player's first lane.
+  What a lane finds on the board follows from the lanes that are in its folder, not from all lanes
+  before it in the table; a player's lane must have their own lane before in it.
+- `takes` left out: the rows of the ladder that the CS spec's own required milestones reach, by
+  `raceboard.LADDER`.
+- `ends = true`: the game has an end date. Lanes that fly have it far off and may write no final board;
+  the lanes after them, without a flight, have it reached. Each of those must have every flight in its
+  folder, find the final board the oracle works out (`final = true`) and be told who won; the
+  generator works the winner out from `raceboard.LADDER` and refuses a level end.
+
+`test_race_campaign.GameTests` plays both games as log lines through every pattern and the oracle and
+turns single lanes red; `GameStagingTests` stages every lane with run.py's and the runner's own code.
 
 xUnit `RaceCampaignLaneLogTests` matches every race pattern with lines the game's own code makes for
 the ten turns, and proves that 23 kinds of defect turn a lane red.
@@ -3881,8 +3952,15 @@ may name:
 
 ```toml
 [fixture.race]
-sharedFolder = "empty"                  # or "fixtures/race/<name>", "handover" or "pair"
+sharedFolder = "empty"                  # or "fixtures/race/<name>", "handover", "pair" or "pair-synced"
+endDate = "now"                         # optional: "now" or a UTC time, 2099-12-31T00:00:00Z
 ```
+
+`endDate` writes the game's end date into the staged folder's `race.cfg` and the staged save's own
+copy (`run._stage_race_end`), which must be the same: the creator's game puts its copy back over
+another one. `"now"` is the time of the staging, or the date the folder already has when that is past,
+so every lane of a chain after the end has one date. No player can move the date of a real game; the
+harness does, so that no lane waits for one. Not with `"empty"` or a pair's folder.
 
 `"pair"` is for a paired lane only (see "Paired lanes" under "Parallel runs"):
 `${raceShared}` is then the pair's one folder `<umbrella>/automation/rs/<run>/<group>/`,
@@ -3927,8 +4005,12 @@ player's race save, so one fixture serves single player and every seat of a race
 [fixture.raceOverlay]
 from = "fixtures/race-overlay/<name>"
 slot = 0                                # the seat, 0 to 3
+player = { id = "p_<32 hex digits>", name = "Cora", look = 2 }   # optional: a seat with no folder
 ```
 
+- `player` makes the seat from the overlay's first one: the same race and settings, another player,
+  seat and suit colour. Staging also writes that player's `player.cfg` into the shared folder, as the
+  join in the game does. Refused for a seat that has a folder and for a player the shared folder has.
 - `stage_fixture` (step 3c, after the injector and the save patches) adds the one
   `SCENARIO` node of `<name>/slot<N>/race-scenario.cfg` after the save's last scenario
   and copies `<name>/slot<N>/Race/` to `<save>/Parsek/Race/`. Every other line and file
@@ -4062,6 +4144,8 @@ itself and never writes to the command channel (multiplayer T-06):
   `raceoverlay.with_other_timestamp`.
   `op = "craft"` copies the run save's own craft into a save that `RaceSetup` made, which
   comes with none, before a `GoToEditor craft=` there (RACE-29).
+- The fourth kind is `folderSync`, the sync client of a pair whose halves have a folder each
+  (`sharedFolder = "pair-synced"`): "A folder each, and a sync client between them" under "Paired lanes".
 
 ### Operator-local fixture saves (`fixtures/local-saves/`)
 

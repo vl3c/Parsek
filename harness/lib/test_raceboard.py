@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
@@ -236,6 +237,83 @@ class OracleTests(unittest.TestCase):
             self.assertEqual({rb.FLAG_BOARD: failed}, rb.verdict_flags(res))
 
 
+CORA = "p_" + "3" * 32
+
+
+def final_line(winners, held, players=(ANA, BOB)):
+    """As RaceSyncDriver.LogBoard writes it; ``held``: row -> (holder, whole seconds)."""
+    return "[LOG 12:00:02.000] [Parsek][INFO][RaceBoard] Final board: winners=%s cutoffs=%s held %s" % (
+        ",".join(winners) or "none", ",".join("%s:2" % p for p in players),
+        "".join("%s=%s@%d " % (row, who, ut) for row, (who, ut) in held.items()))
+
+
+class FinalBoardTests(unittest.TestCase):
+    """A look after the end: Bob holds both firsts of Kerbin, Ana the later one of the Mun."""
+
+    HANDED = (awarded(ANA, 2 * DAY + 500.4) + awarded(BOB, DAY + 500.4)
+              + [{"player": ANA, "milestone": "Mun/Flyby", "ut": 4 * DAY + 9.6}])
+    HELD = {"ReachedSpace": (BOB, DAY + 500), "Kerbin/Orbit": (BOB, DAY + 500),
+            "Mun/Flyby": (ANA, 4 * DAY + 9)}
+
+    def judge(self, line, handed=None, viewer=BOB):
+        rows = {row: (by, rb._ROW_OF[row].points) for row, (by, _) in self.HELD.items()}
+        log = [gate(viewer), line] + board(rows) + mark("synced", 9 * DAY)
+        spec = block(gating=True, readings=("synced",))
+        spec["board"]["final"] = True
+        return rb.board_oracle(spec, "\n".join(log), self.HANDED if handed is None else handed)
+
+    def test_the_same_board_passes_in_every_save(self):
+        points = {ANA: rb._ROW_OF["Mun/Flyby"].points,
+                  BOB: rb._ROW_OF["ReachedSpace"].points + rb._ROW_OF["Kerbin/Orbit"].points}
+        self.assertGreater(points[BOB], points[ANA])
+        for viewer in (ANA, BOB):
+            res = self.judge(final_line([BOB], self.HELD), viewer=viewer)
+            self.assertEqual((rb.STATUS_PASS, (), ()), (res.status, res.mismatches, res.errors))
+
+    def test_every_difference_is_a_mismatch(self):
+        def but(**rows):
+            return dict(self.HELD, **{k.replace("_", "/"): v for k, v in rows.items()})
+
+        short = {k: v for k, v in self.HELD.items() if k != "Mun/Flyby"}
+        for what, line, says in (
+                ("no final board", "", "was not written"),
+                ("another winner", final_line([ANA], self.HELD), "says that %s won" % ANA),
+                ("a tie", final_line([ANA, BOB], self.HELD), "says that %s and %s won" % (ANA, BOB)),
+                ("nobody wins", final_line([], self.HELD), "says that none won"),
+                ("another holder", final_line([BOB], but(Mun_Flyby=(BOB, 4 * DAY + 9))),
+                 "has %s for Mun/Flyby, should be %s" % (BOB, ANA)),
+                ("a row too few", final_line([BOB], short), "has nobody for Mun/Flyby"),
+                ("a row too many", final_line([BOB], but(Mun_Orbit=(ANA, 9))),
+                 "has %s for Mun/Orbit, should be none" % ANA),
+                ("another date", final_line([BOB], but(Mun_Flyby=(ANA, 4 * DAY + 12))),
+                 "has Mun/Flyby at UT %d" % (4 * DAY + 12)),
+                ("a player left out", final_line([BOB], self.HELD, players=(BOB,)),
+                 "counts no share of %s" % ANA)):
+            with self.subTest(what=what):
+                res = self.judge(line)
+                self.assertEqual((rb.STATUS_FAIL, True), (res.status, res.failed), res.errors)
+                self.assertTrue(any(says in m for m in res.mismatches), res.mismatches)
+
+    def test_what_cannot_be_judged_is_an_error(self):
+        near = self.HANDED + [{"player": CORA, "milestone": "Mun/Flyby", "ut": 4 * DAY + 10.2}]
+        self.assertEqual(rb.STATUS_ERROR, self.judge(final_line([BOB], self.HELD), near).status)
+        self.assertEqual(rb.STATUS_ERROR, self.judge(
+            "[RaceBoard] Final board: something else").status)
+
+    def test_a_lane_that_does_not_ask_is_not_held_to_it(self):
+        rows = {row: (by, rb._ROW_OF[row].points) for row, (by, _) in self.HELD.items()}
+        log = [gate(BOB)] + board(rows) + mark("synced", 9 * DAY)
+        self.assertEqual(rb.STATUS_PASS, rb.board_oracle(
+            block(readings=("synced",)), "\n".join(log), self.HANDED).status)
+
+    def test_a_level_score_has_two_winners(self):
+        two = [rb.Award(BOB, "Mun/Flyby", 9.0), rb.Award(ANA, "Minmus/Flyby", 9.0)]
+        level = {row: rb.LadderRow((row,), 5) for row in ("Mun/Flyby", "Minmus/Flyby")}
+        with mock.patch.object(rb, "_ROW_OF", level):
+            self.assertEqual((ANA, BOB), rb.expected_winners(two))
+        self.assertEqual((), rb.expected_winners([]))
+
+
 class SpecBlockTests(unittest.TestCase):
 
     STEPS = [{"cmd": "ListHandles", "args": {"kind": "board"}},
@@ -250,6 +328,7 @@ class SpecBlockTests(unittest.TestCase):
                 ("on", "must be a table"),
                 ({"readings": ["synced"], "rows": 1}, "unknown key 'rows'"),
                 ({"readings": ["synced"], "gating": "yes"}, "must be true or false"),
+                ({"readings": ["synced"], "final": 1}, "must be true or false"),
                 ({}, "names the marks"), ({"readings": []}, "names the marks"),
                 ({"readings": ["synced", "synced"]}, "each once"),
                 ({"readings": ["landed"]}, "no MissionMark step has the label 'landed'"),
@@ -394,6 +473,11 @@ class SourceSyncTests(unittest.TestCase):
                  '"Gate: race save raceId={0} playerId={1} slot={2} '),
                 (("Controllers", "ParsekRaceBoot.cs"), '"Gate: not a race save reason="'),
                 (("Controllers", "ParsekRaceBoot.cs"), '"Gate: cleared at main menu"'),
+                (("RaceWorld", "RaceSyncDriver.cs"),
+                 '"Final board: " + final.Describe() + " held " + final.Board.HoldersText()'),
+                (("RaceCore", "RaceFinal.cs"), 'return "winners=" + '),
+                (("RaceCore", "RaceFinal.cs"), '+ " cutoffs=" + string.Join(",", counting)'),
+                (("RaceCore", "RaceBoard.cs"), ".Append(Math.Floor(row.HeldUT).ToString("),
                 (("GameActions", "GameStateStore.cs"),
                  "$\"AddEvent: {e.eventType} key='{e.key}' tag='{e.recordingId ?? \"\"}' ut={e.ut:F1} "),
                 (("TestCommands", "TestCommandMissionMark.cs"), '"MISSIONMARK label="'),

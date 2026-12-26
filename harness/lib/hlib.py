@@ -12362,13 +12362,27 @@ def race_tag_problem(spec: Dict) -> Optional[str]:
 
 RACE_FIXTURE_TABLE = "race"
 RACE_SHARED_FOLDER_KEY = "sharedFolder"
-RACE_FIXTURE_KEYS: Tuple[str, ...] = (RACE_SHARED_FOLDER_KEY,)
+RACE_START_KEY = "start"
+# `endDate = "<UTC time>" | "now"`: the game's end date, written into the shared folder's
+# `race.cfg` and the staged save's own copy of it. No player can change it in a real game; the
+# harness moves it so that no lane has to wait for a date. "now" is the time of the staging, or
+# the date the folder already has when that is past, so the lanes of a chain have one end.
+RACE_END_KEY = "endDate"
+RACE_END_NOW = "now"
+_RACE_END_RE = re.compile(r"^20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z$")
+RACE_FIXTURE_KEYS: Tuple[str, ...] = (RACE_SHARED_FOLDER_KEY, RACE_START_KEY, RACE_END_KEY)
 RACE_SHARED_EMPTY = "empty"
 # `sharedFolder = "pair"` (multiplayer T-54): a paired lane's folder is the one its
 # pair shares, `<umbrella>/automation/rs/<run>/<group>/`, which the parallel runner
 # wipes at the pair's dispatch and hands each half as `run.py --pair-shared`. The
 # lane stages nothing and wipes nothing itself; it needs a `[pair]` block.
 RACE_SHARED_PAIR = "pair"
+# `sharedFolder = "pair-synced"`: each half of the pair has a folder of its own,
+# `<umbrella>/automation/rs/<run>/<group>/<role>/`, as two players of a sync program have,
+# and its `folderSync` steps bring the partner's files into it (foldersync.FolderPull).
+# `start = "fixtures/race/<name>"` is what both folders hold at first; without it they are
+# empty. Each half stages its own.
+RACE_SHARED_PAIR_SYNCED = "pair-synced"
 # `sharedFolder = "handover"` (multiplayer T-50): the folder an earlier lane of the race
 # campaign left, which only a campaign runner can hand over (`run.py --race-from`, the
 # ladder's `raceFrom`). Flown any other way the lane is INVALID(staging) before the boot.
@@ -12459,17 +12473,38 @@ def validate_race_fixture(fixture: Dict,
         errors.append("%s.%s: required (%r or %s<name>)"
                       % (where, RACE_SHARED_FOLDER_KEY, RACE_SHARED_EMPTY,
                          RACE_FIXTURE_PREFIX))
-    elif value in (RACE_SHARED_EMPTY, RACE_SHARED_PAIR, RACE_SHARED_HANDOVER):
+    elif value in (RACE_SHARED_EMPTY, RACE_SHARED_PAIR, RACE_SHARED_PAIR_SYNCED,
+                   RACE_SHARED_HANDOVER):
         pass
     elif not is_race_fixture_path(value):
-        errors.append("%s.%s: %r must be %r, %r, %r or %s<name> (a plain folder name of "
+        errors.append("%s.%s: %r must be %r, %r, %r, %r or %s<name> (a plain folder name of "
                       "letters, digits, dash, underscore; forward slashes; nothing "
                       "outside harness/fixtures/race/)"
                       % (where, RACE_SHARED_FOLDER_KEY, value, RACE_SHARED_EMPTY,
-                         RACE_SHARED_PAIR, RACE_SHARED_HANDOVER, RACE_FIXTURE_PREFIX))
+                         RACE_SHARED_PAIR, RACE_SHARED_PAIR_SYNCED, RACE_SHARED_HANDOVER,
+                         RACE_FIXTURE_PREFIX))
     elif race_fixtures is not None and race_fixture_name(value) not in set(race_fixtures):
         errors.append("%s.%s: %r names no committed race fixture under "
                       "harness/fixtures/race/" % (where, RACE_SHARED_FOLDER_KEY, value))
+    if RACE_START_KEY in table:
+        start = table.get(RACE_START_KEY)
+        if value != RACE_SHARED_PAIR_SYNCED:
+            errors.append("%s.%s: only with %s = %r, whose halves each stage their own folder"
+                          % (where, RACE_START_KEY, RACE_SHARED_FOLDER_KEY,
+                             RACE_SHARED_PAIR_SYNCED))
+        if not is_race_fixture_path(start) or (
+                race_fixtures is not None and race_fixture_name(start) not in set(race_fixtures)):
+            errors.append("%s.%s: %r names no committed race fixture (%s<name>)"
+                          % (where, RACE_START_KEY, start, RACE_FIXTURE_PREFIX))
+    if RACE_END_KEY in table:
+        end = table.get(RACE_END_KEY)
+        if value in (RACE_SHARED_EMPTY, RACE_SHARED_PAIR, RACE_SHARED_PAIR_SYNCED):
+            errors.append("%s.%s: not with %s = %r: there is no race file in the folder yet, or "
+                          "the partner reads it as well"
+                          % (where, RACE_END_KEY, RACE_SHARED_FOLDER_KEY, value))
+        if end != RACE_END_NOW and not (isinstance(end, str) and _RACE_END_RE.match(end)):
+            errors.append("%s.%s: %r must be %r or a UTC time such as 2099-12-31T00:00:00Z"
+                          % (where, RACE_END_KEY, end, RACE_END_NOW))
     return errors
 
 
@@ -12577,7 +12612,36 @@ RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER, RACE_SA
                                   RACE_SAVE_OP_SINGLE, RACE_SAVE_OP_CRAFT)
 # These read the overlay of the run save.
 RACE_SAVE_OVERLAY_OPS: Tuple[str, ...] = (RACE_SAVE_OP_UNCHANGED, RACE_SAVE_OP_SINGLE)
-HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP, RACE_SAVE_STEP)
+# The sync client of a `pair-synced` half (foldersync.FolderPull), which brings the partner's
+# files into this half's own folder:
+#
+#   { harness = "folderSync", args = { op = "pull", how = "names" | "half" | "whole" } }
+#   { harness = "folderSync", args = { op = "start" } }
+#   { harness = "folderSync", args = { op = "wait", timeout = <seconds> } }
+#
+#   pull   one pass, then it stands still. `names` brings all but the files that a standing
+#          names, `half` those with half their bytes under their own names, `whole` everything.
+#   start  from here to the end of the drive it runs by itself, also while a mission flies:
+#          each file late, the standings before their files, some half written for a moment.
+#   wait   until nothing of the partner's is still to come. The partner must be done writing (a
+#          barrier before it says so), or what is awaited grows.
+FOLDER_SYNC_STEP = "folderSync"
+FOLDER_SYNC_OP_KEY = "op"
+FOLDER_SYNC_HOW_KEY = "how"
+FOLDER_SYNC_TIMEOUT_KEY = "timeout"
+FOLDER_SYNC_ARG_KEYS: Tuple[str, ...] = (FOLDER_SYNC_OP_KEY, FOLDER_SYNC_HOW_KEY,
+                                         FOLDER_SYNC_TIMEOUT_KEY)
+FOLDER_SYNC_OP_PULL = "pull"
+FOLDER_SYNC_OP_START = "start"
+FOLDER_SYNC_OP_WAIT = "wait"
+FOLDER_SYNC_KEYS_BY_OP: Dict[str, Tuple[str, ...]] = {
+    FOLDER_SYNC_OP_PULL: (FOLDER_SYNC_OP_KEY, FOLDER_SYNC_HOW_KEY),
+    FOLDER_SYNC_OP_START: (FOLDER_SYNC_OP_KEY,),
+    FOLDER_SYNC_OP_WAIT: (FOLDER_SYNC_OP_KEY, FOLDER_SYNC_TIMEOUT_KEY),
+}
+FOLDER_SYNC_TIMEOUT_MAX_SECONDS = 600
+HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP, RACE_SAVE_STEP,
+                                       FOLDER_SYNC_STEP)
 # The step-level keys a harness step may carry (no cmd / phase / expect / budget /
 # label: it writes nothing to the channel and has no response payload).
 HARNESS_STEP_ALLOWED_KEYS: Tuple[str, ...] = (HARNESS_STEP_KEY, "args")
@@ -12801,6 +12865,43 @@ def race_save_args_problems(where: str, args: Any, race_declared: bool,
     return errors
 
 
+def folder_sync_args_problems(where: str, args: Any, synced: bool,
+                              started: bool = True) -> List[str]:
+    """Errors for one folderSync step's ``args``; read before any boot and again by run.py.
+    ``synced``: the lane has a folder of its own beside its partner's. ``started``: an
+    earlier step started the client."""
+    errors: List[str] = []
+    if not synced:
+        errors.append("%s: a %s step needs [fixture.%s] %s = %r"
+                      % (where, FOLDER_SYNC_STEP, RACE_FIXTURE_TABLE, RACE_SHARED_FOLDER_KEY,
+                         RACE_SHARED_PAIR_SYNCED))
+    op = args.get(FOLDER_SYNC_OP_KEY) if isinstance(args, dict) else None
+    keys = FOLDER_SYNC_KEYS_BY_OP.get(op) if isinstance(op, str) else None
+    if keys is None:
+        errors.append("%s.args.%s: %r must be one of %s"
+                      % (where, FOLDER_SYNC_OP_KEY, op, ", ".join(sorted(FOLDER_SYNC_KEYS_BY_OP))))
+        return errors
+    if set(args) != set(keys):
+        errors.append("%s.args: op=%s takes exactly %s, got %s"
+                      % (where, op, ", ".join(keys), ", ".join(sorted(str(k) for k in args))))
+        return errors
+    if op == FOLDER_SYNC_OP_PULL and args[FOLDER_SYNC_HOW_KEY] not in foldersync.HOWS:
+        errors.append("%s.args.%s: %r must be one of %s"
+                      % (where, FOLDER_SYNC_HOW_KEY, args[FOLDER_SYNC_HOW_KEY],
+                         ", ".join(foldersync.HOWS)))
+    if op == FOLDER_SYNC_OP_WAIT:
+        timeout = args[FOLDER_SYNC_TIMEOUT_KEY]
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) \
+                or not 0 < timeout <= FOLDER_SYNC_TIMEOUT_MAX_SECONDS:
+            errors.append("%s.args.%s: %r must be a number of seconds in (0, %d]"
+                          % (where, FOLDER_SYNC_TIMEOUT_KEY, timeout,
+                             FOLDER_SYNC_TIMEOUT_MAX_SECONDS))
+        if not started:
+            errors.append("%s: op=%s waits for a client that no earlier step started"
+                          % (where, op))
+    return errors
+
+
 def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
                           race_fixtures: Optional[Iterable[str]] = None,
                           pair_declared: bool = False,
@@ -12845,6 +12946,11 @@ def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
     elif kind == RACE_SAVE_STEP:
         errors.extend(race_save_args_problems(where, step.get("args"), race_declared,
                                               spec, run_save_name))
+    elif kind == FOLDER_SYNC_STEP:
+        started = any(harness_step_kind(s) == FOLDER_SYNC_STEP and isinstance(s.get("args"), dict)
+                      and s["args"].get(FOLDER_SYNC_OP_KEY) == FOLDER_SYNC_OP_START for s in earlier)
+        errors.extend(folder_sync_args_problems(where, step.get("args"),
+                                                spec_uses_synced_folders(spec), started))
     return errors
 
 
@@ -12858,9 +12964,10 @@ def format_race_folder_step_args(args: Any) -> str:
 def format_harness_step_args(step: Any) -> str:
     """A harness step's args for a log line, in its kind's key order."""
     args = step.get("args") if isinstance(step, dict) else None
-    if harness_step_kind(step) in (BARRIER_STEP, RACE_SAVE_STEP):
+    keys = {BARRIER_STEP: BARRIER_ARG_KEYS, RACE_SAVE_STEP: RACE_SAVE_ARG_KEYS,
+            FOLDER_SYNC_STEP: FOLDER_SYNC_ARG_KEYS}.get(harness_step_kind(step))
+    if keys is not None:
         args = args if isinstance(args, dict) else {}
-        keys = BARRIER_ARG_KEYS if harness_step_kind(step) == BARRIER_STEP else RACE_SAVE_ARG_KEYS
         return " ".join("%s=%s" % (k, args.get(k) if args.get(k) is not None else "-")
                         for k in keys)
     return format_race_folder_step_args(args)
@@ -12964,9 +13071,16 @@ def spec_barrier_names(spec: Optional[Dict]) -> List[Optional[str]]:
     return [barrier_name(s) for s in steps if harness_step_kind(s) == BARRIER_STEP]
 
 
-def spec_uses_pair_folder(spec: Optional[Dict]) -> bool:
+def spec_uses_synced_folders(spec: Optional[Dict]) -> bool:
     race = spec_race_fixture(spec)
-    return race is not None and race.get(RACE_SHARED_FOLDER_KEY) == RACE_SHARED_PAIR
+    return race is not None and race.get(RACE_SHARED_FOLDER_KEY) == RACE_SHARED_PAIR_SYNCED
+
+
+def spec_uses_pair_folder(spec: Optional[Dict]) -> bool:
+    """The lane's folder is the pair's, or its own part of it (``pair-synced``)."""
+    race = spec_race_fixture(spec)
+    return race is not None and race.get(RACE_SHARED_FOLDER_KEY) in (RACE_SHARED_PAIR,
+                                                                     RACE_SHARED_PAIR_SYNCED)
 
 
 def barrier_args_problems(where: str, args: Any, pair_declared: bool, budget_seconds: Any,
@@ -13016,7 +13130,7 @@ def validate_pair_block(spec: Dict) -> List[str]:
         if spec_uses_pair_folder(spec):
             errors.append("fixture.%s.%s: %r is the folder a pair shares and needs a [%s] "
                           "block" % (RACE_FIXTURE_TABLE, RACE_SHARED_FOLDER_KEY,
-                                     RACE_SHARED_PAIR, PAIR_TABLE))
+                                     spec_race_fixture(spec)[RACE_SHARED_FOLDER_KEY], PAIR_TABLE))
         return errors
     if not isinstance(spec.get(PAIR_TABLE), dict):
         return ["%s: must be a table { %s = ..., %s = ... }, got %s"
@@ -13087,6 +13201,10 @@ def pair_problems(specs: Sequence[Dict]) -> List[str]:
             problems.append("pair %s: only one half declares [fixture.%s] %s = %r"
                             % (group, RACE_FIXTURE_TABLE, RACE_SHARED_FOLDER_KEY,
                                RACE_SHARED_PAIR))
+        elif spec_uses_pair_folder(a) and spec_race_fixture(a) != spec_race_fixture(b):
+            problems.append("pair %s: [fixture.%s] differs (%s %s, %s %s)"
+                            % (group, RACE_FIXTURE_TABLE, a.get("id"), spec_race_fixture(a),
+                               b.get("id"), spec_race_fixture(b)))
     return problems
 
 
@@ -13261,6 +13379,7 @@ import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reaso
 import ghostbow  # noqa: E402  (the per-pair ghost bow pure sibling; the logContracts.ghostPairBow surface is validated by the module that evaluates it)
 import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
 import raceparse  # noqa: E402  (the race evaluator, multiplayer T-05 / T-38; same reason - the [expectations.race] surface is validated by the module that evaluates it)
+import foldersync  # noqa: E402  (the sync client of a pair-synced half; its states are the step's words)
 import raceboard  # noqa: E402  (the race board oracle, multiplayer T-51; same reason, [expectations.race.board])
 
 
