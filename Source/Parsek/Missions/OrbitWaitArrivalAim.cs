@@ -19,7 +19,7 @@ namespace Parsek
     /// orbit follow from the first turn and the window. The angles are degrees about the planet's axis from the
     /// recorded flight. Pure.</para>
     /// </summary>
-    internal sealed class OrbitWaitArrivalAim : IMoonAim
+    internal sealed class OrbitWaitArrivalAim : IMoonAim, IDockedWait
     {
         private const double Degree = Math.PI / 180.0;
         private const int AnswersKept = 128;
@@ -30,7 +30,7 @@ namespace Parsek
         private readonly LowOrbitWait orbit;
         private readonly BodyRotation planet;
         private readonly Dictionary<KeyValuePair<double, double>, Answer> answers =
-            new Dictionary<KeyValuePair<double, double>, Answer>(new PairComparer());
+            new Dictionary<KeyValuePair<double, double>, Answer>(new WindowTurnComparer());
 
         // How long the clock waits at the planet's edge before, for (arrivalShift, turn); null for no wait there.
         private readonly Func<double, double, double> waitAtTheEdge;
@@ -105,11 +105,11 @@ namespace Parsek
                 reason = "the ship goes round too slowly there to come by the moon's path once in every lap of the moon";
                 return null;
             }
-            Recording there = OnlyOneThere(pieces, ship, false, orbit.LeaveUT, out reason);
+            Recording there = DockedStay.OnlyOneThere(pieces, ship, false, orbit.LeaveUT, out reason);
             if (reason != null)
                 return null;
-            if (there == null || !GhostPlaybackLogic.MemberFliesOrbitAt(there, StandAt(orbit.LeaveUT))
-                || !Circles(there.OrbitSegments, planet.BodyName, StandAt(orbit.LeaveUT), orbit.LeaveUT - TrajectoryMath.EdgeHoleSeconds))
+            if (there == null || !GhostPlaybackLogic.MemberFliesOrbitAt(there, DockedStay.StandAt(orbit.LeaveUT))
+                || !Circles(there.OrbitSegments, planet.BodyName, DockedStay.StandAt(orbit.LeaveUT), orbit.LeaveUT - TrajectoryMath.EdgeHoleSeconds))
             {
                 reason = "the ship is not on that orbit just before it leaves it";
                 return null;
@@ -137,48 +137,11 @@ namespace Parsek
                 reason = "the station's orbit is stretched or tilted";
                 return null;
             }
-            double leaveUT = double.NaN;
-            uint ship = 0;
-            OrbitSegment last = default;
-            foreach (MoonTrip.Piece piece in pieces)
-                foreach (OrbitSegment o in piece.Recording?.OrbitSegments ?? new List<OrbitSegment>())
-                {
-                    double endUT = Math.Min(Math.Min(o.endUT, piece.ToUT), undockUT);
-                    if (piece.Recording.IsDebris || o.isPredicted || !string.Equals(o.bodyName, planet.BodyName, StringComparison.Ordinal)
-                        || !(endUT - Math.Max(Math.Max(o.startUT, piece.FromUT), dockUT) > ShortestStaySeconds) || endUT <= leaveUT)
-                        continue;
-                    leaveUT = endUT;
-                    ship = piece.Recording.VesselPersistentId;
-                    last = o;
-                }
-            OrbitSegment? stay = null;
-            if (double.IsNaN(leaveUT))
-            {
-                leaveUT = undockUT;
-                last = stationOrbit;
-                Recording pair = null;
-                foreach (MoonTrip.Piece piece in pieces)
-                    if (piece.Recording is Recording r && !r.IsDebris && Math.Max(piece.FromUT, r.StartUT) < StandAt(leaveUT)
-                        && Math.Min(piece.ToUT, r.EndUT) > StandAt(leaveUT))
-                        pair = pair ?? r;
-                ship = pair?.VesselPersistentId ?? 0u;
-                if (pair != null && undockUT - Math.Max(dockUT, pair.StartUT) > ShortestStaySeconds)
-                {
-                    last.startUT = Math.Max(dockUT, pair.StartUT);
-                    last.endUT = undockUT;
-                    stay = last;
-                }
-            }
-            last.endUT = leaveUT;
-            // What is round another planet or the Sun then stands with the clock, as it does through a wait at the edge.
-            string round = planet.BodyName, to = moon.MoonName;
-            Recording there = OnlyOneThere(
-                pieces.Where(p => !(StructureLocationFormatter.BodyAtUT(p.Recording, StandAt(leaveUT)) is string at) || at == round || at == to).ToList(),
-                ship, true, leaveUT, out reason);
-            if (reason == null && (there == null || (stay == null && !GhostPlaybackLogic.MemberFliesOrbitAt(there, StandAt(leaveUT)))))
-                reason = "the docked ship is not on an orbit before it leaves the station";
-            LowOrbitWait orbit = reason != null ? null : LowOrbitWait.AtTheEndOf(last, ship, planet.GravParameter, lapSeconds);
-            if (reason == null && orbit == null)
+            DockedStay docked = DockedStay.TryRead(pieces, dockUT, undockUT, stationOrbit, planet.BodyName, moon.MoonName, out reason);
+            if (docked == null)
+                return null;
+            LowOrbitWait orbit = LowOrbitWait.AtTheEndOf(docked.Last, docked.Ship, planet.GravParameter, lapSeconds);
+            if (orbit == null)
                 reason = "the orbit of the station does not propagate";
             if (orbit != null && !GainsALapOn(moon, orbit.Rate))
                 reason = moon.MoonName == null ? "the two stations go round nearly together"
@@ -186,38 +149,7 @@ namespace Parsek
             else if (orbit != null && PassesLetGo(moon, orbit) < 0)
                 reason = moon.MoonName == null ? "the tilted station meets the other one at the same few places alone"
                     : "the tilted station comes by the moon's path at the same few places in every lap of the moon";
-            return reason != null ? null : new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId, stay, waitAtTheEdge, place);
-        }
-
-        // Longer than the clock stands before the end of the stay, with the station's last approach behind it.
-        private const double ShortestStaySeconds = 5.0;
-
-        private static double StandAt(double leaveUT) => leaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
-
-        // The recording of `ship` that is drawn from the instant the clock stands up to where the ship leaves, null for
-        // none. A reason when something else is drawn then: it would have to go on with a wait of its own behind it.
-        private static Recording OnlyOneThere(IReadOnlyList<MoonTrip.Piece> pieces, uint ship, bool undocks, double leaveUT, out string reason)
-        {
-            reason = null;
-            double standUT = StandAt(leaveUT);
-            Recording there = null;
-            foreach (MoonTrip.Piece piece in pieces)
-            {
-                Recording rec = piece.Recording;
-                if (rec == null || !(Math.Max(piece.FromUT, rec.StartUT) <= leaveUT)
-                    || !(Math.Min(piece.ToUT, rec.EndUT) > standUT) || ReferenceEquals(rec, there))
-                    continue;
-                // The next recording of the ship itself starts where it leaves; of a docked pair, that of both.
-                if ((undocks || rec.VesselPersistentId == ship) && Math.Max(piece.FromUT, rec.StartUT) > standUT)
-                    continue;
-                if (there != null || rec.VesselPersistentId != ship || !(Math.Max(piece.FromUT, rec.StartUT) < standUT))
-                {
-                    reason = "something else of the flight is in that orbit too";
-                    return null;
-                }
-                there = rec;
-            }
-            return there;
+            return reason != null ? null : new OrbitWaitArrivalAim(moon, orbit, planet, docked.RecordingId, docked.StayOrbit, waitAtTheEdge, place);
         }
 
         // Seen from the moon the ship must go a whole lap round in each lap of the moon, or some launches find no
@@ -229,7 +161,7 @@ namespace Parsek
             => Math.Abs(shipRate * moon.LapSeconds / (2.0 * Math.PI) - moon.Direction);
 
         /// <summary>The recording of the ship while it waits.</summary>
-        internal string ShipRecordingId { get; }
+        public string ShipRecordingId { get; }
 
         /// <summary>The ship waits docked at the station the arrival is timed to
         /// (<see cref="TryReadDocked"/>), not alone in an orbit.</summary>
@@ -237,25 +169,25 @@ namespace Parsek
 
         /// <summary>The orbit of a stay docked at a station that was recorded in samples alone; null for every other
         /// wait.</summary>
-        internal OrbitSegment? StayOrbit { get; }
+        public OrbitSegment? StayOrbit { get; }
 
         /// <summary>How long the clock waits in the orbit in a window that comes in turned by
         /// <paramref name="pathDeg"/>; 0 for one that is not turned.</summary>
-        internal double WaitSeconds(double arrivalShiftSeconds, double pathDeg)
+        public double WaitSeconds(double arrivalShiftSeconds, double pathDeg)
             => pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).WaitSeconds;
 
         /// <summary>The window waits for the moon alone (<see cref="OrElse"/>), so the station there is not in its place.</summary>
-        internal bool MissesThePlace(double arrivalShiftSeconds, double pathDeg)
+        public bool MissesThePlace(double arrivalShiftSeconds, double pathDeg)
             => MeetsAPlace && pathDeg != 0.0 && For(arrivalShiftSeconds, pathDeg) is Answer a && !(a.Found && ReferenceEquals(a.Moon, moon));
 
         /// <summary>The most any window waits (<see cref="For"/>).</summary>
-        internal double LongestWaitSeconds => Math.Max(searchedSeconds, alone?.LongestWaitSeconds ?? 0.0);
+        public double LongestWaitSeconds => Math.Max(searchedSeconds, alone?.LongestWaitSeconds ?? 0.0);
 
         /// <summary>How fast the orbit is read while the clock waits (<see cref="LowOrbitWait.ReadShare"/>).</summary>
-        internal double ReadShare => orbit.ReadShare;
+        public double ReadShare => orbit.ReadShare;
 
         /// <summary>The recorded instant the ship leaves the orbit at, and the clock waits at.</summary>
-        internal double LeaveUT => orbit.LeaveUT;
+        public double LeaveUT => orbit.LeaveUT;
 
         // What one window does in the orbit. Of the recorded flight, as every aimed coast is.
         private sealed class Answer
@@ -273,16 +205,6 @@ namespace Parsek
         private sealed class Surface
         {
             internal IPlaybackTrajectory Recorded, Aimed;
-        }
-
-        // Looked up for every drawn ghost on every frame, so the pair hashes without a box.
-        private sealed class PairComparer : IEqualityComparer<KeyValuePair<double, double>>
-        {
-            public bool Equals(KeyValuePair<double, double> a, KeyValuePair<double, double> b)
-                => a.Key.Equals(b.Key) && a.Value.Equals(b.Value);
-
-            public int GetHashCode(KeyValuePair<double, double> p)
-                => unchecked(p.Key.GetHashCode() * 397 ^ p.Value.GetHashCode());
         }
 
         /// <summary>The shortest wait that has the moon in reach, for a window that comes in turned by

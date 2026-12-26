@@ -90,7 +90,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Cause: `OrbitSeedResolver.TryDeriveTailOrbitSeed` placed the last frame, kept as latitude and longitude, on the body as it stood at the spawn and dated the orbit at the frame. The orbit's node was off by the body's turn over the wait: 204 m for each second at 100 km over Kerbin, about 580 km a second round the Sun far out. Over 30 s late the spawn took the older stored orbit instead, the one from before the last burn.
 - **Fix:** the orbit is built in the stored frame of the last frame's own moment (`TryBuildSpawnTailSeed`, the lift `UnrecordedCoastBridge.TryBuildEndConic` uses), so it is the same at any wait, and the 30 s limit is gone. A stored orbit that the last frame still flies, within 50 m and 0.25 m/s (`VesselSpawner.PreferStoredOrbitOverTail`), wins over the rebuilt one: it is stock's own. The seed comes from the body the recording ends at (`VesselSpawner.ResolveTailSeedBody`), also when the orbit has carried the ship into a moon's sphere by the spawn: the spawn asks for it twice, the second time with that moon. The ghost that waits for the spawn, the Ready row of Real Spawn Control and the next-safe-height scan read the same seed.
 - Left: TAIL-SEED-ZUP-TURN-ON-THE-MAP, and SPAWN-WITHOUT-ANY-STORED-ORBIT-DRIFTS.
-- Tests: `SpawnTailSeedAnyWaitTests` (waits from 0 to 5,000,000 s, Kerbin, a body that does not turn, the Sun, a wait that reaches the Mun), `SpawnTerminalOrbitFromTailTests`, `SpawnTailPlacementTests`; in-game `SpawnTerminalOrbit` (`TerminalOrbitFromTail_LateSpawn_StaysOnTheFlownOrbit`, LT-1) and `SpawnTailPlacement` (SPW-12). Owed: a flight of LT-1 at its new count.
+- Tests: `SpawnTailSeedAnyWaitTests` (waits from 0 to 5,000,000 s, Kerbin, a body that does not turn, the Sun, a wait that reaches the Mun), `SpawnTerminalOrbitFromTailTests`, `SpawnTailPlacementTests`; in-game `SpawnTerminalOrbit` (`TerminalOrbitFromTail_LateSpawn_StaysOnTheFlownOrbit`, LT-1) and `SpawnTailPlacement` (SPW-12). LT-1 passed at its new count (`2026-12-26_1504`).
 
 ---
 
@@ -347,7 +347,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - What the player saw: a looped ship from a station round Kerbin to one round Duna left from an empty place, waited at Duna's edge and docked with a station up to 1,007 km away.
 - Now: it leaves the real station less than one lap from the window, and arrives up to one lap of the other station later, its whole way in turned to where that one is (`docs/parsek-missions-design.md` 7.5, "A station at either end"; `Reaim/LaunchStation.cs`, `Reaim/StationLap.cs`, `Reaim/OrbitArrivalTurn.StationArrival.cs`, `Missions/StationApproachGuide.cs`). Also from a station round the Mun or Minmus.
 - Still at the edge of the other planet, or not timed:
-  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
+  - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`): most launches jump at the edge (a landing after a dock at a tilted one is met since 2026-12-26: LOOP-TILTED-STATION-THEN-GROUND);
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
   - a third station at the other planet (the second one is met: LOOP-TWO-STATIONS-THERE);
   - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet (two places without the ground of the planet first are timed since 2026-12-26: LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET), comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
@@ -380,11 +380,17 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 
 ---
 
-## LOOP-TILTED-STATION-THEN-GROUND: a looped flight that docks at another planet's tilted or stretched station and then lands there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
+## ~~LOOP-TILTED-STATION-THEN-GROUND~~: a looped flight that docks at another planet's tilted or stretched station and then lands there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; BUILT 2026-12-26, lanes FFL-125 (`2026-12-26_1415`) and FFL-124 (`2026-12-26_1416`) green]
 
-- The station has to be tilted by more than about 2 degrees, or its orbit stretched by more than about 2.5%. The landing place goes round the planet's pole and the station round its own orbit's normal, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight keeps the timing it had before stations were met: it lands on its place, and docks beside the real station or jumps at the planet's edge.
-- A station that goes round nearly in step with the ground (the first turn takes more than 4 laps) is refused the same way.
-- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (`Reaim/ClimbToStation.cs`).
+- Was: the landing place goes round the planet's pole and a station tilted by more than about 2 degrees, or stretched by more than about 2.5%, does not, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight kept its old timing: it landed on its place, and missed the real station or jumped at the planet's edge. So did one whose station goes round nearly in step with the ground.
+- Fix: the way in is turned to the station alone; the ship stays docked until the place its way down begins at is under the station's orbit again, and what follows is drawn over the ground it was recorded over (`Missions/GroundWaitArrivalAim.cs`, `docs/parsek-missions-design.md` 7.5 "A landing after a tilted station"). Docked over Duna, in days of Duna over 200 launches (half of them under, the longest): 0.5 and 1.0 at a station tilted by 5 degrees, 1.9 and 5.0 at 30, 7.3 and 19 at 75. Loops and routes; a base on the ground is such a landing.
+- Left as it is, all seen in `TiltedStationThenGroundTests`:
+  - stretched by more than about 2.5%: the dock, the undock and the landing are exact, but about 7 launches in 12 jump at the planet's edge, by up to twice the radius of its space: after a turn the station stands at another height, so only the recorded way in leads to it, and most transfers arrive from another side. Before, every launch jumped there by one radius and docked beside the station, but for one kind of flight: from a station, through the planet's air first, it had no jump at the edge and docked 40 to 990 km beside the station. That kind now docks exactly and has the jump (`StationsOfOtherPlanetsTests`). V accepts jumps at the edge where nothing better was found (2026-12-26 12:14Z). What could end them: a new way in from where the transfer arrives to where the station stands then, inside the planet's space, instead of the recorded one turned;
+  - tilted by about 60 degrees and more: one launch in 12 to 20 jumps at the edge. The same launches do so without the landing;
+  - a loop whose station was moved or lost leaves the ghost of it with a step of up to 2% of the orbit's radius (5.4 km there), as after any wait in an orbit before a landing (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP);
+  - a station so nearly in step with the ground, or so steep, that no pass of 200 turns fits (Dres, 85 degrees: 3 launches in 100): the ship leaves on the pass that is off by the least, with a step;
+  - after the undock the ship slides sideways off the station, fast: it is taken from the live station onto its own path within the time recorded beside the station (`Ghost/StationLeaveBlend.cs`), and that path passes up to 10 km off at Duna. In FFL-125 it went from 0.9 m to 497 m in 2.1 s (3.9 and 4.1 km in all). Made-up flights record 10 s there; recorded ones 69 to 100 s, so by that they slide seven to ten times slower. Every flight that leaves a tilted or stretched station by this rule does so, those from before this fix too: measured with no game, up to 18 km in the 10 s from a station of Kerbin tilted by 5 degrees on the way to the Mun, up to 32 km at the second of two Duna stations tilted by 1.5 degrees. A cure belongs in that shared rule: aim the first coast after the undock from the live station onto the recorded path, as `StationApproachCoast` aims the last one before a dock;
+  - a flight that meets another station or goes to a moon between the two, or that has no room to wait before the next launch, keeps the old timing. The log says `it does not wait docked:` and why, or `reason=no-docked-wait`.
 
 ---
 
@@ -644,6 +650,24 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 - Cause: stock parks the flight camera at its maximum distance while the map is open and eases it back over about a second once it closes (`FlightCamera.LateUpdate` lerps `localPosition` to `distance`). The far watch read where the camera was, not the distance it was going to: LP-17 closed the map 0.08 s before, the camera was 58,015 m out and its set distance was 30 m. The takeover then wrote 58,015 m as the new distance.
 - **Fix:** the view a far watch carries is read no farther out than the camera's set distance (`FarWatchCameraCarry.SettledOffset`): at the takeover, before a jump of the camera drone, and when the held frame takes over.
 - Tests: `SettledOffset_ACameraStillComingInFromTheMap_CountsAtItsSetDistance`. LP-17 forbids a view of 1 km or more at a switch.
+
+---
+
+## ~~FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK~~: in a far watch of a looped or route ship the station is not there until the ship docks [FILED and FIXED 2026-12-26 from lane LP-17 `2026-12-26_1352`, older than that (`2026-12-25_2047` has it too); far watch, medium; LP-17 green `2026-12-26_1531`]
+
+- What the player saw: the ship flies up to nothing; at the dock the station appears.
+- Cause: the last stretch before a dock is drawn on the REAL station, which is off its recorded place by 5.7 to 9.7 km on LP-17's three launches. The camera drone followed the recorded place instead (`ghostDevM=5795.9` through the whole approach), so the station was out of the 2.5 km stock loads ships in. At the dock the drone jumped over, and the station loaded.
+- **Fix:** while the ship is drawn beside a live station the drone follows it there (`LoopStationSpot`, `ParsekFlightGhostPositioner.TryResolveStationSpot`): the place beside the station of the last drawn frame, carried on at its own speed, on the station as it stands at that physics step.
+- Tests: `LoopStationSpotTests`, `FarWatchLoopTurnBackFollowTests`. LP-17 takes a picture 12 s before the first dock: the station is in it, and the drone stays within 11.5 m of the ship.
+
+---
+
+## ~~LOOP-SHIP-JUMPS-ASIDE-AFTER-ITS-UNDOCK~~: a looped ship whose recording ends soon after it leaves a station jumps kilometres aside there [FILED and FIXED 2026-12-26 from lane LP-17 `2026-12-26_1352`; mission loops and supply routes, low; LP-17 green `2026-12-26_1531`]
+
+- What the player saw: 45 s after the undock the ship, still close to the station, is 9 km away in the next frame. Before LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS it vanished there.
+- Cause: a ship leaves beside the real station and goes over to its own path before the stretch ends (`StationLeaveBlend`), except when the stretch ends the recording, because that was a dock. Now the ship is drawn on from there along its orbit.
+- **Fix:** such a stretch hands over too when the ship flies on past its end (`PlaybackRows.FliesOnPastItsEnd`). The flight view, the map and the far watch ask the same rule. A recording that ends docked is left alone.
+- Tests: `AlwaysDrawnTests.AShipDrawnOnFromBesideItsStation_IsOnItsOwnPathByThen` (9,097 m in one step before the fix), `StationLeaveBlendTests.AStretchThatEndsTheRecording_HandsOverOnlyWhenTheShipIsDrawnOnFromIt`.
 
 ---
 

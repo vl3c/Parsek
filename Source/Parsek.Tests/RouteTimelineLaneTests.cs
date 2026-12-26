@@ -325,6 +325,8 @@ namespace Parsek.Tests
         [InlineData("FFL-20-forged-minmus-base-route.toml", true)]
         [InlineData("FFL-24-forged-duna-base-route.toml", false)]
         [InlineData("FFL-24-forged-duna-base-route.toml", true)]
+        [InlineData("FFL-124-duna-tilted-station-base-route.toml", false)]
+        [InlineData("FFL-124-duna-tilted-station-base-route.toml", true)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
         [InlineData("FFL-38-ground-station-duna-station-route.toml", false)]

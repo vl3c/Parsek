@@ -902,7 +902,8 @@ namespace Parsek
                 StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
             if (!toBoth && !toTheLast)
                 launch = LaunchPlanner.Choose(LaunchMethods, request, asRecorded, !SuppressLogging);
-            if (!toBoth && (toTheLast || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch))
+            if (!toBoth && (toTheLast || (request.GroundPastTheStation && !WaitsDockedForTheGround(ref request, launch))
+                || (request.MoonPastTheStation != null && !WaitsDockedForItsMoon(ref request, launch))
                 || (request.MoonBeforeTheStation != null && !MeetsBothInOneTurn(ref request, launch))))
             {
                 request = asExtracted;
@@ -1204,7 +1205,7 @@ namespace Parsek
             ReaimMissionPlan plan = reaimPlan.Value;
             string memberId = committed[transferMemberIndex].RecordingId;
             IReadOnlyList<OrbitSegment> segments = committed[transferMemberIndex].OrbitSegments;
-            OrbitWaitArrivalAim docked = landing && plan.WaitsDockedAtItsStation ? plan.MoonAim as OrbitWaitArrivalAim : null;
+            IDockedWait docked = landing && plan.WaitsDockedAtItsStation ? plan.MoonAim as IDockedWait : null;
             return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
                 landing ? LandingTurnAnswer(plan.LandingHold, Decision) : null,
                 targetBody: landing ? plan.TargetBody : null,
@@ -1280,7 +1281,11 @@ namespace Parsek
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                     plan, window, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 if (turned.IsNone)
-                    return null;
+                    return plan.LandsFromUT.HasValue
+                        ? LaunchSideTurn.AtStation(0.0, plan.RecordedArrivalUT, plan.TargetBody, day, null).StandingFrom(plan.LandsFromUT.Value) : null;
+                if (plan.LandsFromUT.HasValue)
+                    return LaunchSideTurn.AtStation(
+                        decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Axis).StandingFrom(plan.LandsFromUT.Value);
                 double further = plan.WayOnExtraDegreesAt(window, decision.OrbitArrivalTurnDeg, out double fromUT);
                 if (plan.ArrivalStationPid != 0 && turned.Moon == null)
                     return LaunchSideTurn.AtStation(

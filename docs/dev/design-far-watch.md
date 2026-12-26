@@ -277,7 +277,7 @@ Clocks (as built; the rule came from the owner's first WL-1 watch, 2026-11-28). 
 
 | Check | Clock | Read from |
 |---|---|---|
-| The follow target (the drone's write), the hand-back distance (150 km), the ghost's body for the SOI hop and the body match, the warp-limit inputs (8.4) | watch clock | the recording trajectory at `ResolveWatchPlaybackUT`, through `ParsekFlight.ResolveGhostPlaybackUTForFarWatch` (`FarWatchController.TickFollow`) |
+| The follow target (the drone's write), the hand-back distance (150 km), the ghost's body for the SOI hop and the body match, the warp-limit inputs (8.4) | watch clock | the recording trajectory at `ResolveWatchPlaybackUT`, through `ParsekFlight.ResolveGhostPlaybackUTForFarWatch` (`FarWatchController.TickFollow`). While a looped or route ship is drawn beside a live station it is the drawn place, on that station (`LoopStationSpot`, todo FAR-WATCH-STATION-UNSEEN-BEFORE-THE-DOCK): the station can stand kilometres off its recorded place |
 | The takeover distance (190 km) | watch clock | the ghost as the engine draws it, against the ship while the ship is active (`ParsekFlight.GhostPositioner`) |
 | The ghost's body for a far start and the on-ship-body test of the hand-back (`ParsekFlight.IsGhostOnShipBody`); the W list's same-body test | watch clock | the engine's cached body when its reading is current, else the trajectory at the watch clock (`WatchModeController.IsGhostAtBody`) |
 | The W list's range (200 km of the camera, which is the drone in a far watch) and the overlay distance (to the ship) | watch clock | the engine's drawn ghost transform |

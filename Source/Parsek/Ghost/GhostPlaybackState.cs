@@ -100,6 +100,9 @@ namespace Parsek
         // then answers with the port, never with the recorded dock spot. Stamped and cleared with
         // the coast lead.
         internal LoopStationApproachPlan dockedHold;
+        // Where the last frame drew this ship beside the live station it flies up to (LoopStationSpot); null when it was
+        // never drawn so.
+        internal LoopStationSpot stationSpot;
         // The launch cut bodyFixedShiftSeconds was worked out from, null when it is not a launch cut's
         // (GhostPlaybackEngine stamps the two together). A position read asks it for the shift of the
         // recorded time it reads (GhostPlaybackLogic.ResolveReadKnobShiftSeconds): on the tick that

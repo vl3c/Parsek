@@ -60,6 +60,7 @@ namespace Parsek.Tests
             { "landingTurnRiderLiveUT", Decision.Reset },
             { "turnedConicBodies", Decision.Reset },
             { "startStationPhase", Decision.Reset },
+            { "stationSpot", Decision.Reset },
             { "coastLeadSeconds", Decision.Reset },
             { "dockedHold", Decision.Reset },
             { "circling", Decision.Reset },

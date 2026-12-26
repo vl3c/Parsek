@@ -881,8 +881,8 @@ const GAME = {
     st: "Built. With a stop at a station the game launches when that station fits too, more often than shown here.",
   },
   "planet-to-planet": {
-    old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits.",
-    st: "The launch windows and the flight time are built, and the arrival at a station or a landing place without a wait. Waiting in a flown orbit is not.",
+    old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits. A flight that lands after a dock at a tilted or stretched station (level here) stays docked there until the landing place has come round.",
+    st: "The launch windows and the flight time are built, and the arrival at a station or a landing place without a wait, or docked at a tilted station until the landing place fits. Waiting in a flown orbit is not.",
   },
   "station-to-planet": {
     old: "A new path for every launch window, the cheapest one within 20% of the recorded flight time. Waits far out from the target until the place there fits.",

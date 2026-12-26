@@ -1,0 +1,144 @@
+schema = 1
+id = "FFL-124-duna-tilted-station-base-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE FROM THE PAD TO A STATION ON A TILTED ORBIT ROUND DUNA AND ON TO A BASE ON DUNA'S GROUND DELIVERS AT BOTH,
+# ON TWO WINDOWS RUNNING.
+# AUTHORED 2026-12-26. LIVE-PROVEN on its first flight, `2026-12-26_1416` PASS (676 s).
+#
+# RULES (docs/dev/route-and-loop-rules.md, sections 5 and 9; todo LOOP-TILTED-STATION-THEN-GROUND): the way in turns to
+# the station, and the ship stays docked until the ground has brought the place its way down begins back under the
+# station's orbit. So each run is at the base about a day of Duna or two after the station.
+#
+# THE FLIGHT IS MADE UP. `kerbin-duna-tilted-station-base` of `ForgedFlights`: pad, climb, dock 200 km over Duna on an orbit
+# tilted by 15 degrees, down to the base, 10 LiquidFuel left at each. The preset (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair` and puts both in the save: the station pid 2710512000, the base 2710513000, a tank of 660 of 720
+# LiquidFuel each. The route is made here, by the player's own steps.
+#
+# THE DRIVE: make and start the route on the pad, warp from the Space Center, read both tanks after every dock. Neither is
+# ever loaded: the base is made up at the height of the flight, not of Duna's ground, and would fall or be buried.
+#
+# THE NUMBERS come from flying these steps with no game: launches 24872110.57 and 44592682.22, docks with the station
+# 31051557.18 and 51245244.90, with the base 31139080.19 and 51383475.14.
+#
+# WHAT IT PROVES: 1. The route waits docked for the ground (`every launch waits docked`). 2. The station gets its 10 at the
+# modelled second and the base has nothing yet; the base gets its own a day or more later. 3. Each delivery is made once.
+# A RED MEANS: `it does not wait docked`, the reason is on the same line; a base filled about half an hour after the
+# station, the wait is not in the route's clock.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-24 flies to a base on Duna alone, FFL-38 to a level station.
+#   2 explicit-UT waits only.                  3 dwells: 80 game s at 10x round each dock.
+#   4 40,700,000 game s at 100000x from the Space Center (about 420 s wall). 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; wall 676 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-duna-tilted-station-base) from the pad to a station on a tilted orbit round Duna and down to a base on its ground, run as a supply route: it leaves at two launch windows running, leaves 10 LiquidFuel in the station, waits docked until the base has come round, and leaves 10 there (todo LOOP-TILTED-STATION-THEN-GROUND)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-124", "forged-flight", "logistics", "route", "ground-launch", "station", "surface-base", "duna", "docking", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-duna-tilted-station-base"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ExitToSpaceCenter refuses with the switch-segment session the load leaves armed (IR-5).
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "d0", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "b0", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "7ba26583ea9f60db00c7da5ff9bfdfb7", name = "FFL124 Duna Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL124 Duna Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl124-active" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # Run 1: launch 24872110.57, dock with the station 31051557.13, undock 31137348.36, dock with the base 31139080.14.
+  { cmd = "WarpToUT", args = { ut = "31042557", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "31051512", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "31051592", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl124-station1" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "d1", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "w1", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "31130080", maxRate = "10000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "31139035", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "31139115", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl124-base1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "e1", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "b1", expect = "OK" },
+  # Run 2: launch 44592682.22, dock with the station 51245244.85, undock 51381743.30, dock with the base 51383475.09.
+  { cmd = "WarpToUT", args = { ut = "51236244", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "51245199", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "51245279", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl124-station2" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "d2", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "w2", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "51374475", maxRate = "10000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "51383430", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "51383510", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl124-base2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "e2", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "b2", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "duna", "sandbox", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=7ba26583ea9f60db00c7da5ff9bfdfb7 route=[^ \\r\\n]+ name='FFL124 Duna Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL124 Duna Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\): [^\\r\\n]* station=2710512000 turns about its own orbit ",
+  "comes down from station=2710512000 to Duna: every launch waits docked until the landing place has come round",
+  "ground launch Kerbin->Duna TIMED to its ground: ",
+  "(?s)MISSIONMARK label=ffl124-active (?:(?!MISSIONMARK label=ffl124-station1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=3105155[678]\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl124-active (?:(?!MISSIONMARK label=ffl124-station1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station D pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl124-station1 (?:(?!MISSIONMARK label=ffl124-base1 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=311390(?:79|80|81)\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl124-station1 (?:(?!MISSIONMARK label=ffl124-base1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Duna Base pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl124-base1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL124 Duna Run' status=Active completed=1 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=0,0 dispatched=1 debited=0 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=ffl124-base1 (?:(?!MISSIONMARK label=ffl124-station2 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 partial [^\\r\\n]* window stop=0 emitted=1 [^\\r\\n]* runUT=512452(?:43|44|45)\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl124-base1 (?:(?!MISSIONMARK label=ffl124-station2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station D pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl124-station2 (?:(?!MISSIONMARK label=ffl124-base2 ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=2 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=513834(?:74|75|76)\\.[0-9]+",
+  "(?s)MISSIONMARK label=ffl124-station2 (?:(?!MISSIONMARK label=ffl124-base2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Duna Base pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl124-base2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL124 Duna Run' status=Active completed=2 skipped=0 [^\\r\\n]* stops=2 [^\\r\\n]* stopFired=1,1 dispatched=2 debited=0 pickedUp=0 delivered=4 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute(\\(multi\\))?: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 cMin=0 last dock reached.*cycle=cycle-0 cMin=[0-9]+ last dock reached",
+  "(?s)cycle=cycle-1 cMin=1 last dock reached.*cycle=cycle-1 cMin=[0-9]+ last dock reached",
+  "cycle=cycle-2 cMin=",
+  "UnsupportedRendezvous",
+  "landing turn not eligible",
+  "it does not wait docked",
+  "\\(no pass is near enough\\)",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

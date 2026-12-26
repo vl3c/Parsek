@@ -142,6 +142,18 @@ namespace Parsek
             return this;
         }
 
+        /// <summary>This arrival with everything flown from <paramref name="fromUT"/> on drawn over the ground it was
+        /// recorded over: the ship waits docked until its landing place has come round. Pure.</summary>
+        internal LaunchSideTurn StandingFrom(double fromUT)
+        {
+            wayOn = new LaunchSideTurn(0.0, EndUT, planet, planetDaySeconds, moon, moonDaySeconds)
+            {
+                StartUT = fromUT, atArrival = atArrival, dayOf = dayOf, wayIn = this, isTimedToAStation = isTimedToAStation,
+                Stands = true,
+            };
+            return this;
+        }
+
         /// <summary>Which of the two turns of an arrival that waits in an orbit (<see cref="WithWayOn"/>) holds for what
         /// was flown at <paramref name="recordedUT"/>; the turn itself on every other. Pure.</summary>
         internal LaunchSideTurn At(double recordedUT)
@@ -163,7 +175,8 @@ namespace Parsek
         internal static LaunchSideTurn OnTheGround(double startUT, double endUT)
             => new LaunchSideTurn(default(TrajectoryMath.AxisTurn), startUT, endUT, null, null) { Stands = true };
 
-        /// <summary>True on a turn made <see cref="OnTheGround"/>.</summary>
+        /// <summary>True on a turn made <see cref="OnTheGround"/>, and on the part of one made
+        /// <see cref="StandingFrom"/>.</summary>
         internal bool Stands { get; private set; }
 
         // On a tour's part only: the moon that is turned about an axis of its own, and that turn.

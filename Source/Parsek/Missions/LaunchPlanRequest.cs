@@ -62,6 +62,9 @@ namespace Parsek
         /// <summary>The moon of that planet the flight goes on to after its stay there; null for none.
         /// <see cref="Extraction"/> no longer names it: the launches wait for it docked.</summary>
         public string MoonPastTheStation;
+        /// <summary>The flight comes down to that planet's ground after its stay there, and no turn has the two in place: the
+        /// launches wait docked until the landing place has come round.</summary>
+        public bool GroundPastTheStation;
         /// <summary>The stations it docks with round moons of that planet, when there are any; else null.</summary>
         public MissionLoopUnitBuilder.StationsAtMoons StationsAtMoons;
         /// <summary>The live reading of the station the flight docks with round that moon, when every launch is to meet both;
