@@ -149,7 +149,9 @@ namespace Parsek.Reaim
                 segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
                 segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             }
-            return segments;
+            // An arc and what was flown near a planet meet within a physics frame, which is on neither of them: the ship would be
+            // drawn on the recorded path for that long.
+            return TrajectoryMath.CloseEdgeHoles(TrajectoryMath.BeginAtTheCut(segments, from));
         }
 
         private static void Add(List<OrbitSegment> to, OrbitSegment s, double from, double until)

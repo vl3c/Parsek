@@ -74,6 +74,8 @@ Not released yet.
   to a base on another planet lands without a wait. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
+- **A looped or route ship no longer vanishes as it comes in to dock at another planet,** nor shows
+  up far away for a frame at the edge of a moon. (LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and supply routes to a far planet now send a ship at every transfer window,** so several

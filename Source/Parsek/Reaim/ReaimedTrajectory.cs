@@ -278,9 +278,10 @@ namespace Parsek.Reaim
         /// (<see cref="LoopStationAnchor.RunGapToleranceSeconds"/>).</summary>
         private const double BesideGapSeconds = LoopStationAnchor.RunGapToleranceSeconds;
 
-        /// <summary>True where a window with a turned arrival is flown beside another vessel round its target (an
+        /// <summary>True where a window is flown beside another vessel round its target (an
         /// approach, a dock): such a stretch is recorded relative to that vessel, so it is drawn from the
-        /// recording, with the turn the ship's other samples there take. Pure.</summary>
+        /// recording, with the turn the ship's other samples there take. A window whose arrival did not turn too: it
+        /// jumps at the edge, and is drawn from there on (owner, 2026-12-26). Pure.</summary>
         internal bool IsBesideAVesselAt(double ut)
         {
             if (hasSamples || LandingTurnBodies.IsNone || !(ut >= landingTurnArrivalUT) || inner?.TrackSections == null)
@@ -301,7 +302,8 @@ namespace Parsek.Reaim
         private bool IsBesideAVessel(TrackSection section)
             => section.referenceFrame == ReferenceFrame.Relative && section.startUT >= landingTurnArrivalUT - 1.0
                 && section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0
-                && section.bodyFixedFrames[0].bodyName == LandingTurnBodies.Planet;
+                && (section.bodyFixedFrames[0].bodyName == LandingTurnBodies.Planet
+                    || (SamplesJoinRecordedOrbits && LandingTurnBodies.Covers(section.bodyFixedFrames[0].bodyName)));
 
         /// <summary>The recorded trajectory whose samples <paramref name="traj"/> is drawn from somewhere, null when it
         /// has only its own. Pure.</summary>
