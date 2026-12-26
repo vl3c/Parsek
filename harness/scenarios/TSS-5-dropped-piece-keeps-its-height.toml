@@ -23,9 +23,9 @@
 # FAST-LANE CHECKLIST (harness/README.md): (1) TSS-4's host and shape, no flight to fly; not
 # added to TSS-4, whose count is pinned exact; (2) explicit-UT wait; (3) no dwell; (4)(5) no
 # burns or coasts; (6) every verb refuses at once; (7) count exact; (8) operator until flown;
-# (9) owed.
+# (9) 67 s wall.
 #
-# STATUS: AUTHORED 2026-12-26, first flight owed.
+# STATUS: AUTHORED and LIVE-PROVEN 2026-12-26 (`2026-12-26_1846`, PASS, 67 s wall).
 # =============================================================================
 schema = 1
 id = "TSS-5-dropped-piece-keeps-its-height"
@@ -33,7 +33,7 @@ tier = "operator"
 description = "TSS-5 (todo LANDED-SPAWN-HANGS-IN-THE-AIR): a dropped stage that landed 310 m from the pad and left physics range before any ground sample was taken is spawned at its recording's end from the Tracking Station. It must stand at its recorded height, 0.59 m over the ground; before the fix it was raised to 2 m."
 instanceProfile = "stock-minimal"
 tags = ["TSS-5", "spawn", "end-spawn", "tracking-station", "ts-handoff", "kerbin", "terrain",
-        "injected-recordings", "sandbox"]
+        "injected-recordings", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
