@@ -2348,7 +2348,7 @@ namespace Parsek
             if (cam == null) return;
             Transform pivot = cam.GetPivot();
             if (pivot == null) return;
-            switchCameraOffset = cam.transform.position - pivot.position;
+            switchCameraOffset = SettledCameraOffset(cam, pivot);
             switchCameraMode = cam.mode;
             switchCameraCaptured = true;
             CaptureSwitchHorizon(cam);

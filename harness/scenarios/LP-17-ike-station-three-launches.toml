@@ -243,6 +243,7 @@ forbidden = [
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "from=Sun to=Duna verdict=(jump|unmeasured)",
   "drone follow target jumped kind=.* jump=[0-9]{2,};",
+  "far-watch switch capture .* offsetM=[0-9]{4,}\\.",
   "farwatch rejected reason=",
   "reaim window fell back faithful",
 ]

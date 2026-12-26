@@ -103,6 +103,10 @@ namespace Parsek
                 out up, out north, out east);
         }
 
+        /// <summary>The camera's offset from its pivot for a view carry (<see cref="FarWatchCameraCarry.SettledOffset"/>).</summary>
+        private static Vector3 SettledCameraOffset(FlightCamera cam, Transform pivot)
+            => FarWatchCameraCarry.SettledOffset(cam.transform.position - pivot.position, cam.Distance);
+
         /// <summary>
         /// onVesselSwitching: the takeover's view relative to the ghost, beside the world offset.
         /// Only a near watch's camera looks at the ghost here; a direct far start's camera still
@@ -683,7 +687,7 @@ namespace Parsek
                 takeoverViewHoldPending = false;
                 return false;
             }
-            offset = cam.transform.position - pivot.position;
+            offset = SettledCameraOffset(cam, pivot);
             return offset.sqrMagnitude > 1e-6f;
         }
 
@@ -817,7 +821,7 @@ namespace Parsek
                 return;
             if (holdCarryEasesRoll)
                 host.ArmWatchCameraRollForFarWatch("near-ground");
-            Vector3 offset = cam.transform.position - pivot.position;
+            Vector3 offset = SettledCameraOffset(cam, pivot);
             FarWatchCameraFrame frame;
             string autoMode;
             float p, h, d;

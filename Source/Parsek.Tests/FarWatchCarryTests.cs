@@ -408,6 +408,29 @@ namespace Parsek.Tests
             Assert.False(FarWatchCameraCarry.TryDecomposeOffset(frame, Vector3.zero, out _, out _, out _));
         }
 
+        // catches: a takeover within a second of closing the map keeping the way stock parks the
+        // camera with the map open (58 km in lane LP-17) as the watch's zoom.
+        [Fact]
+        public void SettledOffset_ACameraStillComingInFromTheMap_CountsAtItsSetDistance()
+        {
+            Vector3 line = new Vector3(0.6f, 0f, -0.8f);
+            Vector3 settled = FarWatchCameraCarry.SettledOffset(line * 58015.2f, 30f);
+            Close(30f, settled.magnitude, 3);
+            Assert.True(FarWatchCameraCarry.AngleBetweenDeg(line, settled) < 0.05f);
+        }
+
+        // catches: a camera at or inside its set distance (a zoom out under way) moved by the read.
+        [Theory]
+        [InlineData(30f, 30f)]
+        [InlineData(12f, 30f)]
+        [InlineData(58015.2f, 0f)]
+        [InlineData(58015.2f, float.NaN)]
+        public void SettledOffset_OtherwiseKeepsTheOffset(float offsetM, float setDistance)
+        {
+            Vector3 offset = new Vector3(0f, 0f, -offsetM);
+            Assert.Equal(offset, FarWatchCameraCarry.SettledOffset(offset, setDistance));
+        }
+
         // catches: the takeover keeping the ship-frame angles for the drone's frame (the old
         // placement): the view moves by the angle between the two frames. With the carry the
         // world offset after the switch equals the one before.

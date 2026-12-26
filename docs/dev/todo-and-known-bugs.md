@@ -620,6 +620,15 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 
 ---
 
+## ~~FAR-WATCH-STARTS-ZOOMED-OUT-AFTER-THE-MAP~~: a far watch started within about a second of closing the map stood tens of km from the ship [FILED and FIXED 2026-12-26 (1.0.6) from lane LP-17 `2026-12-26_1352`; far watch, medium; flight owed]
+
+- What the player saw: the ship in the middle of the picture but too small to see, 18 to 58 km away, for the whole watch or until they zoomed in. A map open before the watch and closed just then is enough.
+- Cause: stock parks the flight camera at its maximum distance while the map is open and eases it back over about a second once it closes (`FlightCamera.LateUpdate` lerps `localPosition` to `distance`). The far watch read where the camera was, not the distance it was going to: LP-17 closed the map 0.08 s before, the camera was 58,015 m out and its set distance was 30 m. The takeover then wrote 58,015 m as the new distance.
+- **Fix:** the view a far watch carries is read no farther out than the camera's set distance (`FarWatchCameraCarry.SettledOffset`): at the takeover, before a jump of the camera drone, and when the held frame takes over.
+- Tests: `SettledOffset_ACameraStillComingInFromTheMap_CountsAtItsSetDistance`. LP-17 forbids a view of 1 km or more at a switch.
+
+---
+
 ## FAR-WATCH-CAMERA-WAITS-AT-A-RECORDING-END: the far watch stood still for about two steps where one recording ends and the next begins [FILED 2026-12-26; seen once in lane FFL-104, not measured; low]
 
 - What was seen: run `2026-12-26_0040`, launch 1, at 10x: `maxGhostDevM` rose from 0.5 m to 591.2 m as the followed recording ended (36.8 km over Moho, 1,508 m/s). The log has `follow past the recording end: drone hold=BodyFixed` and the re-key to the next recording 0.017 s later. Launch 0 crossed the same change with 0.7 m.
