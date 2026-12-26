@@ -40,7 +40,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - `MoonBends.Aimed` tries several places on an orbit for the corrected burn and keeps the cheapest. On a round, level orbit they all cost about 0 m/s, so the rounding picks one.
 - Seen on a made-up flight of `StationOnTheWayTests`: the first launch's piece ends at 221,101 s on Windows .NET and at 226,484 s on mono, two passes of its station apart. Both keep the rules: the ship meets its station either way.
-- Way out, not built: the place nearest the recorded burn stays unless another is cheaper by more than a small amount (0.01 m/s), and the same in `MoonWay.TryFlyStraight`. It moves burns of many flights, so the moon and station lanes would fly again.
+- Partly built 2026-12-26 on main: `MoonBends` takes a later place only when its burn is 0.1 m/s cheaper. Open: `MoonWay` (`TryFlyStraight` and the two like it) still takes the stretch of the coast with the least burn, however small the difference. The same limit there may move burns of many flights, so the moon and station lanes would fly again.
 
 ## ~~RELEASE-TESTS-RED-ON-WINDOWS~~: the release script hung, and 45 tests failed on Windows that are green in CI [FOUND by the 1.0.6 release trial and FIXED 2026-12-25; test tooling]
 
