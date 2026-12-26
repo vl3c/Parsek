@@ -94,10 +94,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 |---|---|---|
 | first after the game starts | 1,529 | 256 |
 | while recording (median of 6) | 165 | 95 |
-| first after a load in flight | 1,326 | 754, before the fix above for the 166 recordings read again |
+| first after a load in flight | 1,326 | 754, then 83 with the fix above for the 166 recordings read again |
 | later ones after that load | 161 to 167 | 95 to 101 |
 
-- The first save after a load in flight spent 699 of the 754 ms in the recordings part, the saves around it 70. SVC-1 now requires that save to check fewer than 100 recordings in depth, where the run above checked 166.
+- The first save after a load in flight spent 699 of the 754 ms in the recordings part, the saves around it 70. SVC-1 now requires that save to check fewer than 100 recordings in depth; run `2026-12-26_1727` (e9208fa8e) checked none and passed. Its slowest save after the first, 197 ms, is the one at the start of a recording, which writes the new flight's files.
 - The flight of the lane is short, so it does not show what the `.txt` copy of a long flight costs; the next log of a long play does.
 - The 100 ms frame at 15:22:36.794: 80 ms of it is one debris recording's files going to disk as it left physics range (the same step took 18 ms in the median of 112 writes, 188 ms at most), with a garbage collection in the same frame. An unchanged snapshot is no longer written there either; the rest stays.
 

@@ -30,7 +30,8 @@ id = "SVC-1-save-and-frame-cost-steam-career"
 # a career's count is three digits; 8 tier: operator (local fixture).
 #
 # FLOWN 2026-12-26: 2026-12-26_1708 PASS (263 s); on main 2026-12-26_1713 red as meant. The last
-# required line was tightened after it: it must hold for the FIRST save after the load.
+# required line was tightened after it: it must hold for the FIRST save after the load,
+# and does in 2026-12-26_1727 PASS (deepChecked=0).
 # =====================================================================================
 tier = "operator"
 description = "Save and frame cost on the owner's Steam career (operator-local fixture steam-c1-save42, steam-mirror; 551 recordings): record the Jumping Flea on the pad, save four times while recording and once after, load, save twice; every save lists the recordings folder once, the first save after the load reads no recording again, and the bounds kept between frames are usable in the game."
