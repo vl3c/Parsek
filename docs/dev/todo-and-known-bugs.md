@@ -1410,14 +1410,6 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
-## MAP-ICON-ONE-FRAME-LATE-AFTER-EXTRA-LAPS: the map icon of a looped ship is drawn on its waiting orbit for one more frame when the transfer begins [FILED 2026-12-26 from V3M `2026-12-26_0819`, one `icon-teleport`; map, visual, low, OPEN]
-
-- Shape: a direct hop to Moho flies extra laps round the Sun and then its transfer, two orbits of the same size and shape in slightly tilted planes. At 100000x, on the first frame of the transfer (UT 14380674.5) the ghost itself is on the new orbit and the icon still on the old one, 4357 km off at 11 million km from the Sun (0.04 percent). The next frame puts it right.
-- Why the trace saw it only now: the game clock stood still between those two frames, so the ship was expected not to move at all. In the green flight `2026-12-25_2344` the clock moved on, and a ship at that warp moves millions of km per frame, which hides the step.
-- The log of the frame: `Icon source flip ... reason=past-window`, the seam, then `reason=on-arc-drive`, all in frame 23510; the icon stands on the new orbit from frame 23511.
-
----
-
 ## MAP-LINE-OUT-ONE-FRAME-AT-A-SHORT-BURN: in high time warp the orbit line of a replayed ship goes out for one frame at a burn between two orbits [FILED 2026-12-26 from FFL-57 `2026-12-26_0813`, one `line-blink`; map, visual, low, OPEN]
 
 - Shape: at 1000x one drawn frame can fall into a burn of about a second (recorded 174652.3, the escape burn from a low Mun orbit). The ship is placed from its samples there, so stock's line is off for that frame; on the frame before it was on along the parking orbit and on the frame after along the way out. The icon stays in its place.
