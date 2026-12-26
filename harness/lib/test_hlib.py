@@ -26498,6 +26498,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # Steam career, months of recordings); its subject is the playback flags pass's chain
         # index and pass time, which no recording-invariant finding of that career speaks to.
         "CQI-1-chain-index-steam-career.toml",
+        # SVC-1, 2026-12-26. The operator-local `steam-c1-save42`; its subject is what a save and
+        # a flight frame cost in that career.
+        "SVC-1-save-and-frame-cost-steam-career.toml",
         # TSG-1, 2026-12-20. The operator-local `steam-c1-save42` (V's Steam career at save 42);
         # its subject is which recordings keep a Tracking Station ghost.
         "TSG-1-finished-ships-leave-ts.toml",
