@@ -70,6 +70,37 @@ namespace Parsek
             return drawn ?? windows;
         }
 
+        /// <summary>
+        /// <paramref name="windows"/> with the moment between two recordings of one ship, at a dock, undock, EVA or boarding or
+        /// between two pieces of a chain, on each member that ends there (<see cref="SeamCarry.BuildLinks"/>). A member the
+        /// mission cuts short is not at its seam, and a recording the mission leaves out takes nothing over. The given
+        /// windows themselves when there is no seam. Pure.
+        /// </summary>
+        internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> WithSeams(
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            if (windows == null || committed == null)
+                return windows;
+            var rows = new List<int>();
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> of in windows)
+                if (of.Key >= 0 && of.Key < committed.Count && committed[of.Key] != null && of.Value.EndUT > of.Value.StartUT)
+                    rows.Add(of.Key);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> held = null;
+            foreach (SeamCarryLink link in SeamCarry.BuildLinks(rows.ConvertAll(row => committed[row])))
+            {
+                int from = rows[link.From];
+                GhostPlaybackLogic.LoopUnit.MemberWindow window = windows[from];
+                // A window that is cut short ends before the seam, one with a tail is drawn through it.
+                if (link.Successors == null || Math.Abs(window.EndUT - committed[from].EndUT) > LoopTiming.BoundaryEpsilon
+                    || !(link.FirstUT > link.FromUT)
+                    || !Array.Exists(link.Successors, s => windows[rows[s]].StartUT <= link.UntilUT + LoopTiming.BoundaryEpsilon))
+                    continue;
+                held = held ?? new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>(windows);
+                held[from] = window.Held(link.FromUT, link.FirstUT);
+            }
+            return held ?? windows;
+        }
+
         /// <summary>The stations the flight starts from and docks with that are no ship of the mission: a recording of one is
         /// a few seconds beside it, and the station itself is in the world.</summary>
         internal static List<(uint Pid, string Guid)> StationsOfOtherMissions(

@@ -498,6 +498,7 @@ SceneStationLiveQuery                   cut 1
 ScienceHoldingsTracker                  cut 2
 ScienceLabCreditCapture                 cut 3
 ScienceModule                           core
+SeamCarryTable                          core
 SeamCrossingTracker                     core
 SeamMarkerEvent                         cut 1
 SecondWaitAtTarget                      with ArrivalTurnSource

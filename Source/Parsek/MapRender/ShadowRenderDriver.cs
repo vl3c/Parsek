@@ -402,7 +402,7 @@ namespace Parsek.MapRender
         /// to go: the traced stamp wins over an older seed. A hidden decision leaves both to run out.
         /// </summary>
         internal static void StampIntent(
-            uint pid, int frame, in GhostRenderIntent intent, bool inUnit, in GhostPlaybackLogic.LoopUnit unit)
+            uint pid, int frame, in GhostRenderIntent intent, bool inUnit, in GhostPlaybackLogic.LoopUnit unit, bool onLeftOutCoast = false)
         {
             if (!intent.Visible)
                 return;
@@ -423,15 +423,15 @@ namespace Parsek.MapRender
             }
             else if (intent.Treatment == Treatment.TracedPath)
             {
-                tracedPathIntentByPid[pid] = (frame, intent.SegmentEndUT);
+                tracedPathIntentByPid[pid] = (frame, onLeftOutCoast ? double.NaN : intent.SegmentEndUT);
             }
         }
 
         /// <summary>
-        /// Where the traced path this ghost is on ends (assembled-chain UT), as decided this very frame; NaN on
-        /// any other treatment. A head past it stands in the gap after the path, whose leg the polyline goes on
-        /// drawing (<see cref="GhostTrajectoryPolylineRenderer.FindHeadLeg"/>). No older stamp will do: one frame
-        /// later the ship can be on the next orbit.
+        /// Where the traced path this ghost is on ends (assembled-chain UT), as decided this very frame, never older: a frame
+        /// later the ship can be on the next orbit. A head past it stands in the gap after the path, whose leg the polyline goes
+        /// on drawing (<see cref="GhostTrajectoryPolylineRenderer.FindHeadLeg"/>). NaN on any other
+        /// treatment, and on a coast the chain leaves out (<see cref="GhostSample.LeftOutCoast"/>): the ship flies on along it.
         /// </summary>
         internal static double TracedPathEndUTThisFrame(uint pid, int currentFrame)
             => tracedPathIntentByPid.TryGetValue(pid, out var stamp) && stamp.Frame == currentFrame
@@ -651,7 +651,7 @@ namespace Parsek.MapRender
 
                     GhostPlaybackLogic.LoopUnit seedUnit = default(GhostPlaybackLogic.LoopUnit);
                     bool inUnit = units != null && units.TryGetUnitForMember(idx, out seedUnit);
-                    StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit);
+                    StampIntent(pid, UnityFrame(), intent, inUnit, seedUnit, sample.LeftOutCoast.Payload.HasConic);
 
                     // Phase 5b: the GhostRenderReconciler.NoteIntent write was removed here - its store
                     // lost its last production reader at the Phase-8 unwiring (the intent-vs-old-truth
