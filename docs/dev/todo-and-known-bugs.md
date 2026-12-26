@@ -627,10 +627,15 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## LOOP-JUMPS-ON-ARRIVAL: some looped launches from a moon jump as they enter the space of the planet they go to [FILED 2026-12-25 from the simulator's trips and a sweep of made-up flights; loops and supply routes, high]
+## ~~LOOP-JUMPS-ON-ARRIVAL~~: some looped launches from a moon jumped as they entered the space of the planet they go to [FILED 2026-12-25 from the simulator's trips and a sweep of made-up flights, FIXED 2026-12-26 (1.0.6); loops and supply routes, high]
 
-- What the player sees: a ship from a moon flies cleanly out and round the Sun, and then jumps at the edge of the other planet's space: by 32 to 36 radii of that space on an Eeloo station to Minmus trip, 35 on a Moho to a Minmus station one, 21 on a Vall station to a Minmus base one, by 1 to 2 into Moho, Eve and Dres.
-- Not the same: straight landings at a base on Moho, which are looked at with the launch rates of loops and routes.
+- What the player saw: a ship flew cleanly out and round the Sun, and then jumped at the edge of the other planet's space: by 20 to 46 radii of that space on some windows to a base or station at Minmus or Gilly (Eeloo station to Minmus, Vall station to a Minmus base, Dres base to a Gilly base), and by one radius on every launch from Eeloo to a Gilly base.
+- Cause of the big ones: a window that had taken a path arriving up to 11 days later, and then needed another way to the moon after all, kept that path where nothing better was found, while its clock waited as for the path of the usual length.
+- **Fix:** the window's own path is put back before the other way is looked for (`ReaimPlaybackResolver.BuildWindowSegments` and `BuildKeptLegWindow`).
+- Cause of Eeloo to Gilly: a launch every seventh window left no spare time to wait up to one lap of Gilly, and the room was only given up to the fourth window.
+- **Fix:** a flight that is longer than four windows by itself may take one window more (`ReaimWindowPlanner.ReserveLandingHoldRoom`). With several ships under way it is one ship more, not fewer launches.
+- Left, by the owner's rule of 2026-12-23 for a sharp turned way in: a jump of 1 to 2 radii where the way in turns by about 90 degrees or more (some windows from Tylo to Minmus, the Mun or Minmus to Gilly, Vall to Eve). The list of the simulator's trips shows the few whose corner reads just under 90. Moho is looked at with its landings.
+- Tests: `LateArrivalTests` (every ship under way), `LandingCadenceReserveTests.Reserve_FlightLongerThanTheBound_TakesOneWindowMore`.
 
 ## LOOP-STOP-NEAR-HOME-BEFORE-ANOTHER-PLANET: a looped flight that docks or lands a second time near the planet it leaves is not aimed [FILED 2026-12-25 from a sweep of made-up flights; mission loops and supply routes, medium]
 

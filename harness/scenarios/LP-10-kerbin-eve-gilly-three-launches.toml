@@ -5,6 +5,7 @@ id = "LP-10-kerbin-eve-gilly-three-launches"
 # after its even step and flies a little shorter or longer than recorded. The launches are
 # 26,915,266.7, 55,683,749.4 and 84,710,825.1. Every stop stands at the same moment of the flight
 # as before, taken off `ReplayLaneSpecTests`, which is green on these stops.
+# 2026-12-26 STOPS OF LAUNCH 1 MOVED, RE-FLIGHT OWED (todo LOOP-JUMPS-ON-ARRIVAL): it reaches Gilly 1,352 s later.
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN THROUGH EVE TO GILLY FINDS GILLY IN PLACE ON THREE LAUNCHES RUNNING. AUTHORED
 # 2026-12-24, LIVE-PROVEN
@@ -41,7 +42,7 @@ id = "LP-10-kerbin-eve-gilly-three-launches"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-24_2256 (see the top of this file). Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
+description = "STOPS OF LAUNCH 1 MOVED 2026-12-26, RE-FLIGHT OWED. RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-24_2256 (see the top of this file). Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
 instanceProfile = "stock-minimal"
 tags = ["LP-10", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "eve", "gilly", "map-render", "flown"]
 
@@ -78,10 +79,10 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Eve to Gilly, then 60 s after it (on an orbit; from 170 s on the
   # map draws recorded points, which no crossing line reads).
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4084658}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4084670}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4084778}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4084790}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4086010}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4086022}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4086130}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4086142}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Save and load with the ship at Gilly: the loop keeps its next launch.
   { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
