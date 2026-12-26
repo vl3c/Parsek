@@ -22,15 +22,72 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS: a looped flight whose probes come off the carrier round the Sun misses every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool); computed, not looked at in the game; mission loops, high, 1.0.6; OPEN, the fix is built in the thread "Loop slingshot missions"]
+## ROUTE-FROM-A-BASE-LEAVES-UNTURNED: a flight that starts docked at a base and goes to another planet leaves in the recorded direction [FILED 2026-12-25 from the paths of the simulator's 946 trips; supply routes and mission loops, high; OPEN]
 
-- What the player sees: a launch every 3.67 million seconds whatever the planets do. Each jumps at the edge of Kerbin's space (17 to 314 spheres of Kerbin off) and of Jool's, and no probe meets its moon: Laythe is 1.7 to 14.5 of its spheres away, Vall 7 to 35, Bop 46 to 206, Pol 221 to 344 (five launches each). One probe alone fails like all four together.
-- Cause for one probe: no launch method takes the flight (`Launch plan: method=none`). The slingshot method (`TimeByTour`) reads the whole way and hands it on as a plain trip between two planets (`direct`); the method for those (`ReaimClassifier`) joins only rows of one chain and one launch, but Kerbin's part is on the carrier's launch id and the rest on the probe's, and every switch between ships starts a new chain or none.
-- Cause for all four: the slingshot method refuses several ships round the Sun (`two-ships-fly-round-the-sun`). The rule for a ship that splits up is only proposed (`route-and-loop-rules.md`, point 9 of the flights past other planets).
-- Tried and not kept, on the owner's recordings with the `direct` refusal taken out: each probe alone is then timed by the slingshot method, meets the planets' edges within 2 m, Laythe within 5.4 km and Vall within 4.2 km, but Pol is missed by 10 to 22 of its spheres and Bop by 4 to 12 (not looked into).
-- The probes coast 1.3 turns round the Sun from their last burn to Jool. The table counts the whole turn as a wait on the Laythe rows; whether it can be left out is for the fix to say.
-- Made-up flight with the same orbits and times: `LoopRules/ProbesToJool.cs` (`carrier-probe-laythe`, `-pol`, `-bop`, `-vall` and `carrier-four-probes-jool-moons`); each is a save preset, `forged-<name>`. Rows: `LetGoOnTheWay` in `ProbesToJoolMatrixTests`; the fix takes those gaps out. The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
-- Owed: a looped lane on that preset (every edge and every pass, two launches running). Its stops are seconds after a launch, which the fix sets, so it is written on the fixed build.
+- What the player sees: at the edge of the space of the planet it leaves the ship jumps by one radius of that space and turns by up to 179 degrees, another angle at every window. The rules allow no jump there and at most 90 degrees.
+- Where: every trip to another planet from Duna, Eve, Dres, Moho and Eeloo base, from the Mun base and from the bases on Jool's moons (293 of 946 as routes, the same as loops). The same step shows on the 94 trips from the stations of Ike, Gilly, Bop and Pol, while those of the Mun, Vall, Laythe and Tylo leave cleanly: perhaps a second cause.
+- Found by trying: the same flight from the ground of Duna, Dres or the Mun with no dock at its start is clean on every launch, with or without a low orbit first. A supply route always starts docked, so every route from a base has it.
+- Tests: `SimulatorTripFaultsTests` with its list `TripFaultsToday.txt`, rows `moho-base-kerbin-station` of `ForgedMatrixTests`.
+
+## LOOP-MOON-GROUND-NEEDS-A-LAP: a flight from the ground of Gilly or Minmus to another planet is not timed when it circled there for less than one lap [FILED 2026-12-25 from the owner's look at "Gilly base, Pol station"; supply routes and mission loops, medium; OPEN]
+
+- What the player sees: the flight is played back to back as recorded. It jumps at the edge of every body on the way and stops 107 km from the station at Pol. All 52 such trips, 15 of them with a missed dock.
+- Cause: a moon that turns under its base has to wait for its ground, and the wait is laps in the low orbit that was flown (`MoonLaunchTiming.DeclineNoParkingOrbit`, `MissionLoopUnitBuilder.MoonLaunch.cs`). Without one whole lap the plan is `method=none`. The same flight with 1.05 laps is timed and docks.
+
+## LOOP-HOME-TO-A-DEPOT-NOT-AIMED: a loop that ends docked at a depot on the ground it started from is not aimed [FILED 2026-12-25; mission loops, medium; OPEN]
+
+- KSC to Duna base and back: up to 860 radii off at Duna's edge and 320 at Kerbin's, and it jumps 170 to 700 km when it starts down at home. As a supply route, and as a loop that only lands at home, it is clean.
+- KSC to a Kerbin station and back is exact, but leaves about every 4 days, once the station is back at its recorded place over the depot. As a loop that only lands at home it left every 2 hours 41 minutes.
+- Shown in the simulator's examples since every flight that ends on Kerbin docks at a depot there (owner, 2026-12-25 21:13).
+
+## ROUTE-LAYTHE-BASE-JOOL-STATION-ONCE: a flight from Laythe base to a Jool station flies only once [FILED 2026-12-25; supply routes and mission loops, low; OPEN]
+
+- The one trip of the simulator's 946 with no second launch. The Ideal flies it every 5 hours 28 minutes.
+
+## ~~REWATCH-ENDS-IN-SECTION-TAIL-HOLE~~: a Mission Rewatch ended by itself just after the first probe came off its ship [FILED from the owner's rewatch of 2026-12-25 and FIXED 2026-12-26 (1.0.6); rewatch and ghosts, high]
+
+- What the player saw: the camera followed the probe that had just separated, and the rewatch ended with the ship and the other probes still flying. Log on his PC: `logs/2026-12-25_2328_jool-moons-rewatch-green-ghosts`.
+- Cause: a section recorded beside the ship ends a few physics ticks after its last sample (0.04 s there; the longest in that flight is 1 s, on a coast sampled every 3 s). For a part that came off a ship (debris, or a probe: any recording with a parent anchor) one frame in that hole read as missing coverage, retired the ghost (`relative-and-body-fixed-frames-out-of-range`) and ended the watch, and the lost watch was not held because the watched recording was itself the one still flying.
+- **Fix 1, the ghost:** such a frame is a section seam now (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, as other ships had since GHOST-TAIL-LEFTOVERS), drawn in flight, on the map and at the Space Center. With no sample to draw towards the ghost carries on along its last stretch for one of the section's own sample intervals, 0.5 to 3 s; towards a next sample the bound stays 0.5 s. A longer hole still hides it.
+- **Fix 2, the rewatch:** a watch lost while the watched recording itself still covers the clock is held like one whose ship flies on in another recording: the camera goes back to it, and the end runs only when that fails for 5 s (`RewatchSession.LostWatch.cs`).
+- Tests: `ParentAnchoredSectionSeamTests` (`HoleInsideTheSectionsTail_*`, `LongHoleInsideTheSectionsTail_StillRetires`, `..._CarryOnBound_*`), `MissionRewatchNextShipTests.LostWatch_TheWatchedRecordingStillFlies_*`, in-game `SectionTailHole` (lane SGH-3, green 2026-12-25_2224).
+
+---
+
+## ~~GHOST-INDICATORLIGHTS-LED-NOT-MODELLED~~: with the IndicatorLights mod every lamp of a replayed ship was bright green [REOPENED by the owner 2026-12-25 and FIXED 2026-12-26 (1.0.6); ghosts with mods, medium; unit tests only]
+
+- What the player saw: green squares and dots on many parts of the probes. The mod's lamp models carry a pure green placeholder that its modules overwrite each frame; a ghost runs no modules.
+- **Fix:** the ghost's lamps get the colour the mod gives them for the part's saved state (`IndicatorLampColors`, `GhostVisualBuilder.IndicatorLamps.cs`): battery charge, resource flow, reaction wheel, docking port, crew by profession, science held, the lamp the player switched. A lamp whose state the recording does not hold is off. What it does and leaves out: `mod-compatibility-notes.md`, "IndicatorLights lamps on ghosts".
+- Not Parsek's, seen in the VAB the same day: a part held by the mouse shows the same green, because the stock editor writes its highlight over the mod's colour, and with ReStock some lamps sit off the part's model.
+- Older text: `done/todo-and-known-bugs-v13.md` (a PicoPort's lamp, out of scope then).
+- Tests: `GhostIndicatorLampTests`.
+
+---
+
+## ~~LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS~~: a looped flight whose probes come off the carrier round the Sun missed every planet and moon [FILED 2026-12-25 from a flight the owner flew (four probes to four moons of Jool) and FIXED 2026-12-25 (1.0.6); mission loops, high; LIVE-PROVEN by FFL-97 `2026-12-25_1938`]
+
+- What the player saw: a launch every 3.67 million seconds whatever the planets did, a jump at the edge of Kerbin's space (17 to 314 spheres of Kerbin) and of Jool's, and no probe at its moon: Laythe 1.7 to 14.5 of its spheres away, Vall 7 to 35, Bop 46 to 206, Pol 221 to 344. One probe alone failed like all four together.
+- Cause: no launch method took the flight. For one probe the slingshot method handed it on as a plain trip between two planets, whose method joins only rows of one chain and one launch; for four it refused several ships round the Sun.
+- **Fix:** every ship that goes its own way round the Sun is a flight of its own from the split on, one launch and one window for all (`plan-slingshot-missions.md`, "Ships that split up"; `route-and-loop-rules.md`, section 14, points 9 and 10). Also in it: a flight whose burn for the next planet comes long after it left the last one keeps that burn with the planet (`TourLeadOut`), and the last coast to a moon on a tilted or stretched orbit is aimed (`TourMoonAim`).
+- The Pol probe launched every 11 years at first, with a corner of 20 degrees on launches 2 and 3 (FFL-97 `2026-12-25_1648`, launch 2): the coast AFTER its pass was aimed back at the recorded path, a burn of up to 690 m/s with a limit of about 230. A ship that only coasts to its end now goes on wherever the moon sends it (`MoonBend.GoesFree`). All four launch every 3.3 to 4.4 years, each launch clean. A launch whose free coast would lead into the planet's ground or air, lower than the ship ever was, is passed over (`MoonBend.GoesTooLow`): at first it was held against the recorded orbit's lowest point, which the ship never reached, and on launch 0 the Pol probe went 230 km deep through Jool (found by the lane's dry flight, `ShipsThatPartTests.NoProbe_FliesThroughJoolAfterItsLastMoon`).
+- On the owner's own recordings (read by hand, not in the repo) all four meet their moons in the three launches looked at, Laythe and Vall within 5.4 km, Pol and Bop within 4 m, but the launches are 101 and 111 million seconds apart (11 to 12 years): his Pol probe falls into Jool 18 hours after its pass and is destroyed there, so its coast is still aimed back at the recorded way down. The made-up flight ends before that. The owner finds that right (2026-12-25 18:56): the recorded fall stays a part of the loop, so nothing is left to build here.
+- Tests: `ProbesToJoolMatrixTests` (made-up flight with the orbits and times of the owner's, `LoopRules/ProbesToJool.cs`), `ShipsThatPartTests`, `MoonArrivalAimTests.AfterItsLastMoon_*`, `WatchAcrossDockTests.LoopUnit_TheCarrierGoesOnInTheOtherShipsUnit_*`.
+- Left as recorded, each with one log line: ships that split up round the Sun and dock again (`ships-part-and-dock-again`), a ship let go where the first ship does not go (`parts-where-the-first-ship-does-not-go`), a supply route with several such ships (`two-ships-fly-round-the-sun`). A pass of a moon after which the ship leaves the planet for the Sun is not aimed at that moon.
+- The time nobody recorded a probe is LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS.
+
+## ~~MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT~~: a ghost on an orbit whose low point is inside the planet can lose its map line and icon for good after the line has faded out once [FILED and FIXED 2026-12-25 (1.0.6) from FFL-97 `2026-12-25_1825`; map, medium; LIVE-PROVEN by FFL-97 `2026-12-25_1938`]
+
+- What the player sees: neither the line nor the icon of the ghost, although the map looks at its planet. In the flight the Pol probe on its third launch stayed so from 20:37:06 to the end of its recording at 20:38:54, with the camera 400,000 km from Jool. Its coast (sma -94,275 km, ecc 1.0069) has its low point about 650 km from Jool's centre, and ends long before it.
+- Cause, older than the probes (the rule of #3551 with the fade of the map icons' step 6): stock fades an orbit line in and out by the camera's distance over the semi-major axis (0.03 to 25), and draws nothing at opacity 0. A conic under the ground may show its line only when the arc clip runs, which needs an opacity above 0, so at 0 the ghost is taken off its conic and put on a carrier orbit (`lineRule=held-faded-out`). There our own patch reckoned the fade by the planet's RADIUS: 67 radii away, above 25, so the opacity stayed at 0 and nothing put the ghost back. Its own orbit gives 4.2. The line had faded out during the pass of Pol, whose orbit there has a semi-major axis of 100 m.
+- Any ghost, looped or not, on such an orbit is hit when its line fades out (the map looks elsewhere, or a pass of a moon) and the camera then stands more than 25 planet radii away (15,000 km at Kerbin). A line that never faded out is not.
+- **Fix:** a ghost held off its conic by the faded line alone fades by that conic (`GhostIconPlacedFadePatch.ResolveFadeLength`), as stock would. Tests: `GhostIconPlacementTests.AFadedOutLine_ComesBackWhereStockShowsTheOrbit` (rule and fade run together, with the flight's numbers).
+- The flight on that fix (`2026-12-25_1857`, 44d6fa08a9) showed the probe with its line, all 33 edges clean, and one `line-blink`: on the first frame on Jool's orbit the opacity was still the 0 of the orbit round Pol, so line and icon left the orbit for one frame. The rule now reads the opacity stock will have when it draws that frame (`StockLineOpacity.TryPredictAtDraw`).
+
+## GHOST-MAP-SITUATION-FLIPS-WHILE-ITS-LINE-IS-FADED: a looped ghost on an open orbit whose map line is faded out changes its situation about ten times a second [FILED 2026-12-25 from FFL-97 `2026-12-25_1648`; map, low, nothing seen by the player]
+
+- The log shows 445 `Ghost map vessel situation owned` lines in 12 s for the Pol probe after its pass, SUB_ORBITAL and ESCAPING in turn. The situation is read from the orbit of the ghost, and that has two writers while the line is held faded out (`lineRule=held-faded-out`): the icon stands on a carrier orbit made for its place (`Placed reseed`, below the ground of Jool, so SUB_ORBITAL), and every tenth of a second the segment update puts the real, open orbit back (ESCAPING).
+- No event is fired (the policy writes both fields), the icon stays where it belongs. From the code it is not new with the probes: it needs only an open orbit and a faded line (not looked for in older logs). The real orbit is put aside and restored when the line shows again.
+- Way out: let the segment update leave a placed carrier alone, or log and resolve the situation from the orbit put aside.
 
 ## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25; far watch, low; LIVE-PROVEN by FW-40 `2026-12-25_1544`]
 
@@ -273,7 +330,7 @@ Four parts Firespitter moves by code, with no animation clip: the F-86 wing (`FS
 
 Flown 2026-12-25: PP-70 (17 of 18 cases pass) and PP-71 (8 of 8), the pictures of every pose looked at, real part and replay match. The eighteenth case is no finding: the bomber wing extender has a `ModuleControlSurface` and no surface on its model, so nothing moves on the real part either and the sweep waits in vain. PP-30 and PP-31 flew again the same day as a regression check: nothing broke, and the F-86 wing's slat, wrong at rest on 2026-12-23, passes in PP-30.
 
-## ~~PP-30-RED-PARTS~~: the red parts of the aircraft packs at rest, sorted [FILED and CLOSED 2026-12-25; test tooling, low; a repeat of PP-30 shows it]
+## ~~PP-30-RED-PARTS~~: the red parts of the aircraft packs at rest, sorted [FILED and CLOSED 2026-12-25; test tooling, low; proven by the repeat of PP-30, run 2026-12-25_2017]
 
 PP-30 passes as a lane because part verdicts are reported and not judged. Its 5 fails, 5 warns and 8 setup faults of 2026-12-25 were read one by one: none is a fault of the replay. The list is in `docs/dev/autotest-status/2026-12-24-firespitter-motion.md`. Two were gaps of the sweep, both closed: Firespitter's own wheel module `FSwheel` was not known as a wheel, so its free-fall droop (not modelled, owner ruling 2026-11-22) read as a fail (`PartParityCaseRules.ContextDependentModules`); and a renderer without a mesh counted as missing on the ghost (`PartParityStructure.NonVisualNoMesh`). The rest are faults of the packs, nothing to do.
 
@@ -546,7 +603,15 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## ~~LOOP-BACK-TO-THE-SAME-STATION~~: a looped or route ship that comes back to a station it has docked with misses it by up to 17 km the second time [FOUND in the rule tables and FIXED 2026-12-25 (1.0.6); mission loops and supply routes, medium; lane FFL-96 owed]
+## LOOP-STEP-AT-THE-EDGE-OF-MINMUS: a looped or route ship from a station or base on Minmus to another planet steps up to 146 km as it leaves Minmus' space [FILED 2026-12-25 from the flight `minmus-station-bop-station`]
+
+**Now:** from Minmus' ground or a station round it everything flown at Minmus turns about Minmus' pole, and the path past it about Minmus' own tilted orbit, then swung onto the point where the ship leaves Minmus' space (`LaunchTurnAxis.Turn`). A swing changes the direction from Kerbin, not the distance, so the rest stays: up to 20 km from its ground to Duna, 10 km from its station to Duna, 51 km (0.023 of its space) from its station to Jool, where the ship leaves straight away from Kerbin; 146 km (0.065) seen once, by way of an orbit round Jool. Rows `minmus-station-bop-station`, loop and route.
+
+**Idea:** aim the first coast round Kerbin again between that point and its own turned end, as `AimedCoast` does for a moon on a stretched orbit. The corner of 1 to 8 degrees at the edge stays either way.
+
+---
+
+## ~~LOOP-BACK-TO-THE-SAME-STATION~~: a looped or route ship that comes back to a station it has docked with misses it by up to 17 km the second time [FOUND in the rule tables and FIXED 2026-12-25 (1.0.6); mission loops and supply routes, medium; lane FFL-96 green]
 
 - What the player saw: from a Duna station to a base on Ike and back, the ship docked with the real station the first time and with nothing the second time, 1.2 to 6.6 km beside it; from Kerbin's ground to a station, down and back up to it, 2.5 to 16.6 km.
 - Cause: the unit had an approach to the real station at the first dock alone. The station is there in time at the later one, but the turned path comes back beside it where the station's orbit is a little tilted or oval. The rule check read one dock a stop, so it never saw the second flight.
@@ -787,12 +852,12 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## ~~LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK~~: a looped ship stays hidden for the rest of its flight after its first dock with a live station [FILED 2026-12-24 from the headless replays of the recorded flights; FIXED 2026-12-24 (1.0.6), no lane flown; mission loops, medium]
+## ~~LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK~~: a looped ship stays hidden for the rest of its flight after its first dock with a live station [FILED 2026-12-24 from the headless replays of the recorded flights; FIXED 2026-12-24 (1.0.6), flown green 2026-12-25; mission loops, medium]
 
 - Cause: for a loop `StationApproachPlanBuilder` hid every member that descends from the dock while the station lives, so a ship that undocked and flew on to another station, or landed, was never seen again. A supply route already drew it.
 - Fix: one rule for both. Hidden while the station lives: the docked pair, also through a further dock, a boarding or a switch, and the stack left when only a kerbal goes out; and every piece that carries the station's own identity. The ship that undocked is drawn. `CollectAfterDockMembers` / `StaysDocked`; no setting tells loops and routes apart there.
 - The watch: a camera on the docking ship stays on it while it stands on the port and goes on with it at the undock (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH, point 3). Where nothing stands there (timing only) it ends at the dock and goes to the next copy; `DecideWatchedLineEndStep` had to be told so, because the ship now has a later row and the watch would have stayed on an undrawn ship.
-- Tests: `StationApproachPlanTests` (after-dock members, the pair split by a kerbal, the watch), row `bdock-recorded` of `SituationMatrixTests`. Owed: LSD-1 and LSD-2, whose last seconds are after the undock, have not flown with it.
+- Tests: `StationApproachPlanTests` (after-dock members, the pair split by a kerbal, the watch), row `bdock-recorded` of `SituationMatrixTests`. Flown green with it on 2026-12-25: LSD-1 (`2026-12-25_1048`) and LSD-2 (`2026-12-25_1044`), whose last seconds are after the undock.
 
 ---
 
@@ -1051,6 +1116,46 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 ---
 
+## ~~MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES~~: a loop or route from a station down to a base on the same body launched every 418 days [FILED and FIXED 2026-12-25 (1.0.6); found by the simulator examples played in the game's own code; mission loops and supply routes, medium; lane FFL-103 green]
+
+- What was seen: Mun station at 20 km (a lap of 0.71 h) to a base on the Mun, simulator example 20, launched every 2,509 h, as a loop and as a route. It should leave about once a lap.
+- Cause: no launch method took it. `turned-ground-launch` takes such a loop only when it leaves no docked time out, and never a route (`ground-launch-not-turned`); `ground-between-stations` wants a second station, or the same one again. `whole-periods` was left: the station and the ground both back at their recorded places.
+- **Fix:** row `station-to-ground` (`MissionLoopUnitBuilder.StationToGround.cs`), after `turned-ground-launch`. A launch stands on a pass of the station over the recorded ground (`SameStationLaunch` without the way back), and the whole flight is flown over that ground, so nothing waits. The time docked on the ground stays left out as before (`LowOrbitMeeting.LetsDockedTimeOut`): nothing timed comes after it.
+- Hours from one launch to the next, loop and route alike:
+
+| Tilt of the station | Before | Now |
+|---|---|---|
+| 0 degrees | 2,509 | 0.72 |
+| 1 | 2,509 | 3.5 |
+| 5 | 2,509 | 7.3 |
+| 10 | 2,509 | 21 |
+| 20 | 2,509 | 63 |
+
+- The ship leaves the station and lands within 0.1 m of its recorded place, without a jump (before 0.4 m). The other 116 flights of the simulator examples are the same to the last digit, with level stations and with all stations tilted by 5 degrees.
+- A tilted station passes the recorded place once a lap too, but seldom in the recorded direction: the turn that lays a flight onto a tilted orbit (TILTED-MOON-STATION-FEW-LAUNCHES) would take the landing off its place.
+- Not for a station that stands still over the ground, or nearly: exact passes would be more than 20 Kerbin years apart, so it keeps the timing it had (the open line of STATION-GROUND-STATION).
+- The simulator's "Today's game" flies it so too, and a flight back to the same station (`oldDown` in `today.js`).
+- The review found two faults of loops, both fixed here: (1) once docked time was left out, launches closer together than the recording is long turned the overlap clock on, two or three ships at once with all of their docked time (from about an hour at the base); the overlap cadence of a schedule is now never under the recorded span (`OneShipAtATime`, also for the turn to a moon). (2) A flight that meets no station after its start had no clock to tell the ship under way by, so one whose station was pushed moved by up to 26 km or was gone; it now reads the game's clock (`ILaunchClock`). The share of good passes of a station that seldom passes is counted over ten times as many (`StationOverhead.SteadyHits`), so that the timing does not come and go with where it stands.
+- Tests: `StationToGroundTests` (Mun, Minmus, Ike, Duna, Kerbin and Moho, long stays, pushed stations, two bases one after the other, tilted and stretched stations, station moved or gone), `LaunchPlannerTests.StationToGround_Refuses`, `ReloadTests`.
+- Lane: `FFL-103-mun-station-to-base-loop` on preset `forged-mun-station-mun-base` (loop, two launches running: the undock beside the real station, the landing, the dock at the base), green on 2026-12-25.
+
+---
+
+## TILTED-MOON-STATION-FEW-LAUNCHES: loops and routes to a station on a slightly tilted orbit round a moon launched once in days or weeks [FILED and FIXED 2026-12-25; found by the simulator examples played in the game's own code; seven lanes re-timed, six green; two shapes open]
+
+- What was seen: launch site to a Minmus station every 49 h level, 79 h at 1 degree, 154 h at 2, 299 h at 5 and more; to a Mun station 10 h level, 67 h at 5 degrees, 133 h at 10; Mun station to Minmus station 121 h level, 653 h at 5 degrees.
+- Cause: the part of the flight at the moon was turned about the moon's pole alone (`MoonTurn`), and a tilted orbit does not turn with it. Of 2,000 laps of a Minmus station at 5 degrees 89 passed `StationOverhead`: 1,075 were off the station (862 m allowed, up to 9.9 km), 83 crossed its path at too wide an angle (0.1 of the speed), 751 both, 2 had no way out. No launch was left out for its burn.
+- **Fix:** `StationOverhead.TiltAt` says the turn that lays the recorded meeting, place and way, on the station as it stands then (`AxisTurn.Onto`), less the turn about the pole. `MoonTurn.Tilt` draws the part at that moon so, `MoonBend` / `MoonBends` aim the coasts at the turned edge, `MoonTour.StationClock` does the same at each moon of a tour. Used only on a launch that the turn about the pole leaves outside those two limits, and only when both are met with it. No limit was changed and no orbit is invented. 98 of 100 laps now give a launch up to 10 degrees.
+- What reads the committed recording instead of the launch's own trajectory (the way from the live station to the ship's own path, a recorded anchor) adds the turn through `TurnedBodies.Tilts` and `LoopTurnBack.AsHandedOut`; without it the ship stepped 2 to 38 km ten seconds after the undock.
+- The first flight of LSD-24 (2026-12-25_1704, red) showed one more reader: the turned samples are another list than the recorded one, so the stretch beside the station after an undock (`StationLeaveStretch.TryFind`) was not found and the ship jumped to 98 m from the port. The turned list names the one it was made from (`TiltedSamples`); test `StationLeaveInversionTests.ALaunchTurnedIntoTheStationsOrbit_LeavesBesideItToo`. The other six lanes flew green.
+- Whether the turn helps is asked of the passes themselves, not of `UsableShare`: that counts the even steps that are in time, which a station tilted by 30 degrees and more seldom keeps.
+- Tests: `TiltedMoonStationTests` (cadence, all rules and the map, loops and routes, 1 to 89 degrees), `StationOverheadTests.AFlightTurnedIntoTheStationsOrbit_MeetsATiltedOne`, `ReaimMoonTurnTests.OneOrbitLaidOntoAnother_KeepsPlaceAndWay`.
+- Lanes re-timed from their dry flights, all flown green on 2026-12-25 (LSD-24 on the fix, `2026-12-25_1849`): LSD-24, LSD-25, LP-13, IR-17 (`minmus-station-recorded`, a station at 7 degrees: every 79 h instead of 299), FFL-57, FFL-65, FFL-66.
+- Seen in LSD-24's log, open: the map ghost of the leg that leaves is made 10.9 km to the side (`create-state-vector-done`) and put right by its next update 0.1 s later; about 1 km without a turn. The create seems to read the recorded sample, not the turned one.
+- Open: a station round a moon and then the same moon's ground (`kerbin-ground-minmus-station-base`: 50, 79, 153, 153, 299 h at 0, 1, 2, 3, 5 degrees). The turn into the station's orbit would have to end before the landing, in the low orbit (`LowOrbitWait`, which takes only level ones).
+- Open: a start at a station round the planet itself tilted by more than some 2 degrees (`kerbin-station-mun-station`, both tilted: 98 h at 5 degrees, 109 at 10; `kerbin-station-minmus-station`: 59 h at 1 degree, 299 from 5 on). No level low orbit is flown at that end, so only launches on which that station fits as it is are left.
+- Open: tours between two stations that are both tilted by 60 degrees and more leave every 110 Kerbin days (661 h) and up. A looped tour of two moon stations that lands on Kerbin at the end (`mun-minmus-stations-and-home`) left by the moons alone before, 400 km off the Mun station; it now docks, and leaves more seldom from 3 degrees on (2,848 h at 3 degrees, 2,078 h level).
+
 ## MOON-TURN: a flight between a planet and its own moon launches whenever the two stand as recorded [FILED 2026-12-24; BUILT: untilted moons, lanes green; tilted and oval ones, lanes green; stations round the moon and the planet, both ways, lanes green; a station on the way up from the ground, lanes green]
 
 - Built: `MoonTrip` (reads the flight), `MoonTurn` (the launch steps and what turns), `MissionLoopUnitBuilder.TimeByMoonTurn` (row `turned-to-moon` of the launch table, one timing for loops and routes), `LoopPathTurn` (the drawing in all four scenes). Plan `docs/dev/plans/plan-route-catch-up-hop.md` section 10. What qualifies is read from numbers: of stock the Mun, Laythe, Vall and Tylo, of Outer Planets Mod Slate, Polta, Wal and Tal.
@@ -1062,11 +1167,14 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Built 2026-12-25, a station on the way: from the ground to a station round the planet and on to one round the moon, with or without a base on the Mun after it, and home from a moon's station to one round the planet and down (`PlanetTie.StationOverGround`, `MoonWay.TryFlyOverGround`; plan section 11). The loop missed the Mun station by 1,480 km and the route by 440 km (`kerbin-ground-station-mun-station`, `-base`); twelve made-up shapes now meet both within 3 m, as loops and as routes (`StationOnTheWayTests`). A station that is pushed or moved while the ship is under way leaves that ship alone. Lanes FFL-65 (route) and FFL-66 (loop) green.
 - Built 2026-12-25, a station and the moon's own ground, where that ground turns against its planet (Minmus, Gilly): down from the station to a base, or up from the ground to the station and on (`LowOrbitWait.TryFindOverGround`, `MissionLoopUnitBuilder.TryReadMoonGround`; plan section 11). The ship goes round the moon until its ground fits: from a level orbit less than a lap, from a tilted or stretched one until the ground is back under it (`LandingWait`), on Minmus up to 10 hours seen in flights at 7 degrees. `kerbin-ground-minmus-station-base` missed the edge of Minmus by 0.4 of its space and jumped 615 km, one launch in 37 days or more; now it leaves about every 12.5 days, and nine more made-up shapes fit too (`StationAndMoonGroundTests`). Left: where a wait in a tilted orbit ends the ship steps by up to 2% of its distance to the middle of the moon, 1.4 km at most in these flights (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP). Lane FFL-67 green 2026-12-25 (`2026-12-25_1342`).
 - Built 2026-12-25, a station round the planet between two visits to the moon (`MoonRoundTrip`; plan section 11): `minmus-base-kerbin-station-and-back`, loop and route, missed its docks by 1,430 to 1,490 km and Minmus' edge by 41 of its spaces, and the loop `minmus-refinery-run-and-back` the same. Now all is exact on every launch, every 12 to 50 days; some forty made-up shapes from Minmus, the Mun, Gilly, Ike and Jool's moons, also to a station that goes round slower than the moon (`MoonRoundTripTests`). Found on the way and older: on a way from a moon to a station higher than about 2,800 km, with no low orbit flown, the ship was drawn 700 to 3,200 km aside for some 10 s where its coast ends: the first sample of the burn was put on the aimed coast and turned again (`AimedCoast.Replace`, `jointUTs`). Left: without a low orbit flown before the landing the path is bent by up to 44 degrees at the edge of Minmus' space. A way to a high station of the planet with no low orbit flown meets it only where it stood in the recording, not anywhere on its orbit, so both the moon and the station have to be back there: a one-way flight from Vall's ground to a Jool station at 20,000 km first launches after 32 days, at 60,000 km after 79. Lane FFL-68 green 2026-12-25 (`2026-12-25_1422`); its first flight (`_1336`) was red on one map icon step alone (LOOP-MAP-ICON-STEPS-WHERE-A-COAST-CHANGES-CLOCK).
+- Built 2026-12-25, down from a station round a moon to a base and back up to the same station on one visit, with more flown before or after it (`LeaveOutDocksBackAt`; plan section 11): the second dock counted as another station on the way, so such a flight was not timed at all. `mun-station-base-station-home`, loop, jumped up to 1,364 km and missed the edge of the Mun by 9.9 of its spaces; `kerbin-ground-mun-station-base-station-home`, route, first launched after 93 days and jumped 877 km, now every 1.5 days; on `kerbin-ground-station-mun-station-base-station` the ship docked up to 3.2 km beside the station at the second dock. All exact now, also with the stations tilted by 8 degrees and round Ike. Moons that take their ground along only: for Minmus see the next line. Left: a second visit to the Mun with a landing on Kerbin in between keeps its old timing. Lane FFL-99 green on its first flight (`2026-12-25_2101`).
+- Built 2026-12-25, the same where the moon's ground turns under its station (Minmus, Gilly): down from the station to the ground or a base, and then home, back to the station, or on to another planet's station (`MoonMeeting.GroundVisit`, `MissionLoopUnitBuilder.MoonGroundVisit.cs`; plan section 11). Such a visit has two waits: before the way down until the ground is where it was recorded, in the station's own orbit when the ship comes back to it (7.6 to 9.1 hours seen at 50 km), and after the way up until the moon is, in the last level orbit flown there; without one the way home bends at the edge. `kerbin-ground-minmus-station-base-station-home`, loop, first launched after 304 days and jumped 360 km, now every 50 days; `kerbin-station-minmus-station-ground-and-back`, loop, missed the edge of Minmus by 58,955 km and its dock by 220 km; both exact now, as loops and as routes, also with the station tilted by 5 degrees (`StationAndMoonGroundTests`, the `visit-` shapes). Found with it, and at the Mun too: a loop from the ground to a moon's station, a base there and on to a Kerbin station was not timed at all, because the base hid the second station from `LoopTripOf` (`kerbin-ground-mun-station-base-station-kerbin-station` jumped 1,483 km and came 1,456 km beside the Kerbin station; now exact); and a dock back at a tilted moon station before a Kerbin one now has its own approach to the live station (`AddDocksBackAtTheMoon`; it was up to 7.5 km off). Lane FFL-100, first flight owed.
+- Open: from Kerbin's ground to a station, down to a base on Kerbin and up to a second station (made up, 150 and 300 km): the loop jumps 1,589 km and the route comes 1,718 km beside the second station.
 - ~~On the map a ship whose coast to or from a moon is flown longer or shorter stood behind (or ahead) by all of it once the wait was over, on every such flight since the stations round moons were built~~ (FFL-66, 2026-12-25: 186 km at the Mun's edge). Fixed: the second half of the coast carries its own clock, so the map no longer joins the halves.
 - Limit, found with it and older than it: when the flight goes on from a Kerbin station whose orbit is tilted by some 3 degrees with no level low orbit in between, some launches step 65 to 76 km right after the undock, because the ground under a tilted orbit and the way to the moon are turned by different amounts there (made up; the same in ground, station, ground, which the turned ground launch times). The same by 50 to 78 km from a station stretched by 0.4 with a low orbit after it (9 of 30 launches), and by about 50 km as the ship leaves a Mun station stretched by 0.3 (3 of 30).
 - Fixed 2026-12-25: a loop or route between a slow station and one round a moon with a short month never launched (`mracksis-station-flake-station`, Minor Planets Expansion). `MoonMeeting.TryReadLaunch` moved the launch by what the station was off and stopped after 8 steps, while the turned meeting point went on almost as fast as the station: each step took off only a sixth. The step now counts that in (`StationOverhead.CatchUp`).
 - Open, rare: two steeply tilted stations line up only every few years (made up: Mun 800 km at 60 degrees to Kerbin 5000 km at 45 degrees, first launch after 12.1 years, the next 40.7 years later). The loop waits for them; the rule's limit, the closest launch of 20 years (rules file section 3), is not built here.
-- Open: two stations round the planet on the way to the moon, or between two visits to it; a loop from a station round the moon to its planet and back to the same station; from one station round a moon to its ground and on to another round the same moon (made up, Mun 50 and 200 km: the loop is not timed and steps up to 376 km, the route waits for whole periods, one launch in 30 days or more, and steps up to 453 km; taken by the one-launch planner, with the station to station launches); a flight that lands on Minmus after its station there and then flies home to Kerbin or back to that station (it needs one wait more). After a stay docked at a Mun station and a landing on the Mun the ship can step by up to 3 km as it leaves the station (`kerbin-ground-mun-station-base`: the stretch beside the station ends at a recording cut 10 s after the undock, so `StationLeaveBlend.TryFindHandOver` finds no place).
+- Open: two stations round the planet on the way to the moon, or between two visits to it; a loop from a station round the moon to its planet and back to the same station; from one station round a moon to its ground and on to another round the same moon (made up, Mun 50 and 200 km: the loop is not timed and steps up to 376 km, the route waits for whole periods, one launch in 30 days or more, and steps up to 453 km; taken by the one-launch planner, with the station to station launches). After a stay docked at a Mun station and a landing on the Mun the ship can step by up to 3 km as it leaves the station (`kerbin-ground-mun-station-base`: the stretch beside the station ends at a recording cut 10 s after the undock, so `StationLeaveBlend.TryFindHandOver` finds no place).
 - The flight matrix and the dry lane runs did not try these launches until 2026-12-24: their world (`LoopWorld`) did not give the moons' orbits, so every flight kept its old windows. With the orbits and the aimed coasts in, twelve rows to and from the Mun and Minmus lost their gap and now read `Meets()`.
 - Flown green 2026-12-24: V6M V6T V19M V19T V23M V23T TP-1 TP-2 TP-6 FW-5 FW-7 FW-11 FW-28 FW-38 GS-13 RCS-1. The tilted and oval moons, at `9ca735f8c`: V14M V7T V7W TP-3 V14T V15T green (`2026-12-24_0716` to `_0722`), and V7M at `4ff10a9a8` (`_0751`), no icon jump. V15M at `9a2f4f194` (`_0805`); FFL-5 at `4ff10a9a8` (`_0802`), Thatmo, which goes round backwards. IR-17 green on bf8734a180 (2026-12-25). Owed, the next time they fly anyway: V14M (since the station on the way, bf8734a180), FW-6 (green on main), GUI-17, WL-2 (a hold lane).
 
@@ -1126,7 +1234,7 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 
 - Cause: `LandingWait` turns the way down about the planet's axis. That does not turn the tilt of the last orbit, 0.1 degrees for one flown level from the space center, so at the end of the wait the ship is beside its path: up to 2.3 km for one flown level (700 km from the planet's center), up to 14 km after a station on a tilted orbit (measured). The limit in the code is 2% of the orbit's radius (14 km). The landing itself is exact.
 - Fix idea: take the step out over the first coast of the way down, as `StationApproachCoast` aims the last coast before a dock.
-- Rows: `LandingStep` in `ForgedMatrixTests` (`kerbin-ground-orbit-stretched-station-landing`, loop; since 2026-12-25 `kerbin-ground-minmus-station-base`, both, 606 m).
+- Rows: `LandingStep` in `ForgedMatrixTests` (`kerbin-ground-orbit-stretched-station-landing`, loop; since 2026-12-25 `kerbin-ground-minmus-station-base`, both, 606 m, and the flights from a Minmus station to its ground and on, up to 433 m; once that station was pushed, up to 1.8 km on some launches, `MovedStationsOfAMoonTests`).
 
 ---
 
@@ -1145,6 +1253,16 @@ Read from the mods' configs and decompiled plugins. The engines, tanks and radia
 - Cause: the decision of that frame is the orbit already. The stamp of the last burn frame stays fresh for `ShadowRenderDriver.SeedFreshnessFrames` (2) frames and the readers ask for it first, so `director-traced-path-suppress` still turned the stock line and icon off. The fixes of PR 3650 (icon at the edge) and PR 3663 (holes between orbits) are other causes.
 - Fix: `ShadowRenderDriver.StampIntent`: a conic takes the traced stamp of the frames before it away. The other way round nothing has to go, since the traced stamp wins over an older seed.
 - Tests: `ShadowRenderDriverTests.StampIntent_*`, at the very instant the orbit starts and a frame past it.
+
+---
+
+## ~~MAP-LINE-FLASH-ON-A-SHORT-ORBIT-PIECE~~: in time warp the orbit line flashed on for one to three frames on a short orbit piece between two flown legs [FOUND 2026-12-25 with lane GS-13, `2026-12-25_1627` and `2026-12-25_1911`, one `line-blink` each; FIXED 2026-12-25 (1.0.6, never released); map, visual, low]
+
+- Shape: a 5.9 s orbit piece between two flown legs, replayed at 180x, is on screen for three frames. The stock line came on, went off and the flown leg took over.
+- Cause: PR 3675 (GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END). Before it, the stamp of the last burn frame hid line and icon for the first frames of every orbit, so a piece this short never lit its line. That was the bug PR 3675 fixed, and it stays fixed: the icon is on the orbit from the first frame.
+- Fix: the line rule `held-short-piece`. A stock line that was off is not lit for a conic that ends within 8 frames at the clock's step (the trace's own blink window), and Parsek's own line draws the arc in its place. Only where that arc is queued this frame: inside a stay orbit the stock line is the only one, so it is lit. The answer follows the warp, so the same piece lights its line at 1x.
+- Flown: GS-13 `2026-12-25_1925` green, the piece logged `lineRule=held-short-piece`, no `line-blink`.
+- Tests: `GhostIconPlacementTests.IsConicTooShortToLight_*` and `HoldShortPiece_*`, `GhostTrajectoryPolylineBuildTests` (the arc Parsek draws instead).
 
 ---
 
@@ -1167,7 +1285,7 @@ Between that recording's leaf check line and the next one's there is no file rea
 ## ~~GHOST-TAIL-LEFTOVERS: places where a ghost could still vanish for a moment past a section's last sample~~ DONE 2026-12-24 (filed 2026-12-23 with GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL; ghosts, map, low)
 
 - The end of a recording, and a section followed by an orbit-only one: with no sample to draw towards, `DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam` carries the ghost on along the section's last stretch, for at most the 0.5 s the seam rule already allows.
-- The map icon and the Space Center ask the same rule now (`RelativeEdgeSeamSamples`, read by `GhostMapPlacementResolver.Plan` and `ParsekKSC.SelectKscInterpolationFrames`). A longer hole still hides the ghost. Debris and probes recorded beside their parent keep their own rule (`IsOnAuthoredSectionSeam`).
+- The map icon and the Space Center ask the same rule now (`RelativeEdgeSeamSamples`, read by `GhostMapPlacementResolver.Plan` and `ParsekKSC.SelectKscInterpolationFrames`). A longer hole still hides the ghost. Debris and probes recorded beside their parent kept their own rule until REWATCH-ENDS-IN-SECTION-TAIL-HOLE.
 - Tests: `ParentAnchoredSectionSeamTests` (the three `..._CarriesOnAlongTheLastStretch`, `MapIcon_IsPlacedAcrossTheSeam...`, `SpaceCenter_DrawsAForeignAnchoredSectionAcrossTheSeam` cells). No flight of its own: MRW-23 flies the flight-scene half.
 
 ---
@@ -1216,18 +1334,9 @@ Real: the first event list of a ship that splits off is a difference against its
 
 ---
 
-## FLIGHTS-OWED-BY-FINISHED-FIXES: finished fixes the game has not shown yet [FILED 2026-12-23 from the todo close-out; test flights only, low]
+## ~~FLIGHTS-OWED-BY-FINISHED-FIXES~~: finished fixes the game had not shown yet [FILED 2026-12-23 from the todo close-out; CLOSED 2026-12-25, every row flown; test flights only, low]
 
-Each fix below is on main with unit tests, and no flight log archived 2026-12-10 to 2026-12-24 shows it at work (the last three days read again on 2026-12-24). None is known to be broken. The full entries are in `done/todo-and-known-bugs-v13.md` under the same ids. When a lane, or a player's log, shows the line, delete the row; a flight that contradicts one files a new entry.
-
-| Fix | What to fly | Proof in KSP.log |
-| --- | --- | --- |
-| CUT-BRINGS-BACK-REMOVED-PARTS | lane EVA-25 written, owes its first flight (stock-minimal, about 5 min): on `eva2-lko-descent` engineer Bill goes out unrecorded, the recording starts on him, he takes two panels off the Kerbal X, and the ship falls through 70 km, where the commit cuts its recording. The earlier hand recipe (record the ship, then Bill goes out) would not show the fix: a ship recorded before the EVA writes the lost part as `Decoupled`, not `InventoryPartRemoved` (read from the code, `ForeignInventoryTransfer.Evaluate`) | `Seeded 1 removed part(s) at the cut` naming the second panel, and on the replay `[GhostPartEvents] apply family=InventoryPartRemoved` for it on both halves' ghosts |
-| MAP-COPY-BOOKKEEPING | lane FW-41, first flight (stock-minimal, 3 to 4 min; needs a DLL with `MapCamera recording=`) | `Planetarium camera retargeted off dying ghost ... before overlap-cycle-expired` as the copy ends, `protoGhosts=1` after it and `protoGhosts=0` once the loop is off |
-| ABANDONED-STAGE-REALCHUTE-LOADED | lane ASR-11 written, owes its first flight (modded-realchute, 2 to 3 min; needs a DLL whose `PartAction button=chute` presses RealChute's button) | `RealChute read: ... source=loaded-reflection ... openModules=6`, then `reason=predictedTouchdown` for the booster |
-| ROUTE-LONG-LAST-STAY-CUTS-HOP | lane RVR-31 written, owes its first flight (stock-minimal, about 2 min) | `MissionLoopUnit: mission='relay-c' ... spanDur=162.74`, `pickedUp=1 delivered=1` in one run |
-| REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | lane LCO-2 written, owes its first flight (stock-minimal, about 11 min) | `destination loiter re-timed for the landing at=<UT>, not the part over the ground of Dres before its cut` and `target parking orbit cut by`, no `drone follow target jumped kind=SameBody` |
-| LOOPED-DOCK-LIVE-STATION | LSD-1 again (7 min; it now dumps the map just before and after its dock). LSD-2 is done: `speedFrom=SectionSamples` in `2026-12-22_2249` | `protoGhosts=0 ... markersDrawn=0` right after the dock, the icon on the station in the picture before it |
+- The last four, all green on their first flight on 2026-12-25: CUT-BRINGS-BACK-REMOVED-PARTS (EVA-25 `_2003`), MAP-COPY-BOOKKEEPING (FW-41 `_2009`), ABANDONED-STAGE-REALCHUTE-LOADED (ASR-11 `_2015`), ROUTE-LONG-LAST-STAY-CUTS-HOP (RVR-31 `_2013`). The full entries are in `done/todo-and-known-bugs-v13.md` under the same ids; what each flight read is in `autotest-status/`.
 
 ---
 
@@ -1259,11 +1368,18 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 ---
 
-## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [part parity sweeps, test speed, low; OPEN: PP-1 owes one flight]
+## ~~PARTPARITY-SETTLE-LOOPING-ANIMATION~~: a part whose animation never stops holds its whole sweep wave for 5 s [part parity sweeps, test speed, low; CLOSED 2026-12-25: the held-animation rule stays, the 5 s cap too]
 
-- An animation held at speed 0 no longer waits (`PartParityAnimationHold`, `design-part-ghost-parity.md` 4.1). Flown on 2026-12-25 by PP-3 (`2026-12-25_0436`: `heldReleases` 4 to 8, probe `cases=4 released=2 wrong=0 maxCoverageDelta=1 maxShapeDelta=0 maxColorDelta=198 rendererDiffers=0`) and PP-7 (`2026-12-25_0447`: `heldReleases` 3 to 6, probe `cases=2 released=2 wrong=0 maxCoverageDelta=10 maxShapeDelta=0 maxColorDelta=0 rendererDiffers=0`), both PASS with `gate=ok`.
-- Owed, stock-minimal, one flight: PP-1 (about 11 minutes). It must PASS with `gate=ok` against its baseline, show `heldReleases=` above 0 on the wave lines, and log `settle probe step label=<label>: cases= released= wrong= max...Delta= rendererDiffers=`.
-- Then: with `wrong=0`, `rendererDiffers=0` and deltas inside the drift tolerances on all three, let the settle end on a look unchanged for 0.2 s; else keep the 5 s cap. Either way take `settleProbe` out of the three specs and close this.
+- An animation held at speed 0 no longer waits (`PartParityAnimationHold`, `design-part-ghost-parity.md` 4.1). Flown on 2026-12-25 by PP-3 (`_0436`), PP-7 (`_0447`) and PP-1 (`_1958`): `heldReleases` up to 8 a wave, and PP-1 took 469 s against 656 s before.
+- The settle probe asked whether a wait may also end on a look unchanged for 0.2 s. It would be safe (`wrong=0`, `rendererDiffers=0` in all three), but only 5 cases would use it and each of them settles by itself at 2 s, so it saves about 6 s over the three lanes. Not built. `settleProbe` is off in the three specs again.
+
+---
+
+## PARTPARITY-FOLDED-RADIATOR-END-STRIP: one strip of a folded radiator is brighter on the ghost in one picture of one run [FILED 2026-12-25 from PP-1 `2026-12-25_1958`; part parity sweeps, low; the lane accepts it]
+
+- `foldingradmed` stowed, from below: `colorBlobPx` 213 against 7 to 16 in the baseline and 99 at most in the earlier runs. The only one of the sweep's 3200 pictures over its old maximum by more than 40 px; the total colour noise did not move.
+- It is one end strip of the folded top panel, 3 to 5 px thick: mean colour 211, 203, 190 on the real part and 245, 238, 221 on the ghost. Shape (IoU 0.9999), structure and materials are the same. In the three earlier runs whose pictures are kept the strip has two shades, each time the same on both sides. The small radiator's folded pictures move the same way, less.
+- Likely, not proven: two panel faces in one plane, and a rounding difference decides which is drawn. `accepted.toml` waives this one picture's colour (`noisy`); shape, structure and the other views still gate. If it shows again on a run with pictures, compare the two sides' panel positions there.
 
 ---
 
@@ -1327,7 +1443,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - Left by small items that are fixed and archived
   - Engine burns across a recording seam (GAP3-1): split rule 4's `EngineFirings` keeps its unstable sort, which is frozen; it waits for a rule version 5.
-  - Flights owed: FLT-2 (F5 while a kerbal holds a part, F9; `Held part: released` with `reason=quickload-resume`; lane EVA-26 written, owes its first flight, about 2 min); REC2-3 (a collision in which both ships shed pieces; `piece already recorded by the same separation` or `came off another vessel`) and REC2-5 (crash a background ship near you; `small crash fragment not recorded`): lane COL-1 written for both, owes its first flight, stock-minimal, about 3 min; REC2-6 (lane DKN-10 written, owes its first flight, about 5 min; `Parent continuation snapshot: ... hasSnapshot=true` and `Ghost built: N/28 parts with visuals` in the rewatch); SCN-1 (lane CI-15 written, owes its first flight, about 5 minutes: Rewind-to-Launch with a claimed ship, then a Re-Fly, `Rewind-save copies dropped: ... reason=refly-start` and ghost `from=despawn`; `Rewind-save copies dropped` itself was seen on cold loads, MRW-21 `2026-12-23_0158`); PAT-4 (lane KSG-1 written, owes its first flight, stock-minimal, about 2 min; one `its build made no ghost` line over several laps); GPE2-5 (lane KSG-2 written, owes its first flight, about 4 min; needs a DLL with the in-game category `OneFailingRecording`, whose summary line per scene is the proof).
+  - Seen in the game on 2026-12-25: FLT-2 (EVA-26 `_2008`), REC2-5 (COL-1 `_2010`), REC2-6 (DKN-10 `_2012`), SCN-1 (CI-15 `_2001`), PAT-4 (KSG-1 `_2008`), GPE2-5 and PAT-6 (KSG-2 `_2015`). REC2-3 rests on its unit tests: COL-1 has both ships shed pieces in one physics step and each piece recorded once, but which ship breaks first inside a step is the physics engine's choice, so no lane can make one ship find the other's piece.
 - Windows and upkeep
   - From GUI-14: the 26 px period field of a looped mission needs a look in the game; `RecordingsTableUI.ScrollToRecording` has only test callers and goes with the dead code.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
@@ -1376,7 +1492,9 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 ## ~~ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED~~: a dock whose stay an EVA or another departure split never got its undock recorded, so the flight could not become a route [FILED 2026-12-22 with ROUTE-SPLIT-STAY-FREE-CARGO; FIXED 2026-12-24, xUnit `RouteSplitStayTests`, lane RDK-7 green `2026-12-24_0300`; logistics, medium]
 
 - Cause as filed: the window sits on the dock's merged recording, and only the recording that ends at the undock was looked at. After an EVA, a boarding or another ship's undock that is a later one with no window.
-- Fix: `Logistics/RouteSplitStay.cs` walks back from the undock over the branch points to the newest open window whose two part sets it parts and completes that one (rules: `dock-undock-recording-structure.md` 6.2.1). What a ship that left during the stay took with it is no delivery. A part the ship took off the station and released later is not the station: the window stays open unless the other half holds the root part the station had at the dock. The origin bind of a run that starts docked reads the same window, so a delivery at a split stop names no false origin. The analysis, the harvest start and the middle-stop drawing read a window whose undock lies past its recording's end.
+- Fix: `Logistics/RouteSplitStay.cs` walks back from the undock over the branch points to the newest open window whose two part sets it parts and completes that one (rules: `dock-undock-recording-structure.md` 6.2.1). What a ship that left during the stay took with it is no delivery. A part the ship took off the station and released later is not the station: the window stays open unless the other half holds the root part the station had at the dock. The origin bind of a run that starts docked reads the same window, so a delivery at a split stop names no false origin.
+- Fault of that fix, found by H57 `2026-12-25_1837`, fixed the same day: a load taken before the split (dock, load, leave the flight, fly it again, undock) read as a delivery, because only the last recording was measured. The pickup is measured from the dock to the undock now, so a stay that gave more than it took is a delivery too when its last part took some back, and stored parts loaded before the split count (`RouteSplitStayTests.OriginOfASplitStay_IsReadOverTheWholeStay`). Flown green 2026-12-25 on 94fbfde5bb: H57 `_1902`, RDK-7 `_1904`, LX-3 `_1905`, DKN-7 `_1907`.
+- The analysis, the harvest start and the middle-stop drawing read a window whose undock lies past its recording's end.
 - Still refused, each with a log line: a window whose recording is already committed, a window behind a later dock (a third ship docked during the stay), a part that could hold cargo and left unrecorded, and every flight recorded before the fix. The undock of a ship nobody flies was ROUTE-BACKGROUND-UNDOCK-NOT-READ, fixed after it.
 - For the owner: a landed split stay is played as recorded and not cut to 10 seconds (`split-stay`); no rule covers it.
 
@@ -1445,7 +1563,7 @@ These arrivals do not turn and keep today's look:
 - a landing after a parking path round the Sun in an older loop or a route (A3), or at a station;
 - a landing on a moon of the target that turns less than twice per lap without keeping one side to it (`moon-spins`; none in stock), a flight to several moons with no room for a lap of the slowest between two launches (`several-moons`; the others: LOOP-MOON-TOUR-DRIFTS), or one that also touches the air or ground of the target itself (`touches-target`). Every other flight to one moon turns since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`, `Missions/MoonArrivalAim.cs`; design doc, "Arrival at a moon of the target"); Ike, Bop, Pol and Gilly flown green 2026-12-24 (LP-9 `2026-12-24_0932`, LP-5 `_0943`, LP-10 `_1008`, V31T, V32T, V36M, V37M). A landing on Gilly, or on Minmus from another planet, takes a turn that has its ground in place too (2026-12-24, `LandingTurnHold.Ground.cs`; Gilly flown green, FFL-21). A few launches still wait at the edge, turned (`landing place: ... way=edge-wait`): they cannot arrive as late as the moon needs. ~~A window that arrives late got no new path at all when that path bent after the recorded arrival~~ (2 of 15 launches from Duna to Gilly, 1 of 10 from Duna to Minmus, computed: a jump of 15 to 24 million km at the edge). Fixed 2026-12-24: the bend is chosen within the recorded leg (`ShellInputs.LatestFoldSeconds`);
 - a flight to one moon by way of a round, level orbit round its planet waits for the moon in that orbit since 2026-12-24 (`Missions/OrbitWaitArrivalAim.cs`, `Missions/LowOrbitWait.cs`; design doc, "Waiting for the moon in an orbit round its planet"; owner answers 12-23 20:36 and 12-24 10:57). Computed over 12 launches each of made-up flights to Ike, Gilly, Laythe, Vall, Tylo, Bop and Pol: no wait and no jump at the edge (at most 56 m), waits of up to one lap of the orbit (Ike 5.7, Bop 16, Gilly 84 laps where the near sides are out of its burn's reach). OPEN: the same with a station round that moon and with a moon that turns by itself (both need a second wait), and with another ship of the flight left in that orbit;
-- a dock at a station round a moon of the target is met since 2026-12-24 (`Missions/MoonStationLock.cs`; design doc, "A station round a moon of the target"). Measured over 10 launches, loop and route: 183 to 380 km beside the station before, 2 m after for the recorded flight `ike-station-recorded`; 5 to 1245 km before, under 1 m after for made-up flights to Ike, Laythe, Tylo, Bop and Gilly, level, tilted, stretched and backward. OPEN there: (1) a launch whose own way in is over 120 degrees round still jumps at the planet's edge, by 1.4 to 2 spheres (1 of 10 of the recorded flight, up to 4 of 10 with an orbit round Duna first; its waits are at the edge too); (2) with a landing on that moon in the same flight (`station-and-ground`) only the moon is timed, and with a second moon only the moons are; ~~(3) a station round the planet on the way to one round its moon is not timed~~ (built 2026-12-25, LOOP-STATION-THEN-ITS-MOON: the ship waits docked at the first for both); (4) where the recording of the whole trip also holds the last way to the station (no split since the arrival, a low station with the braking burn below the approach height), the ship is not drawn for that last stretch, 150 s in the test flight to Slate of the Outer Planets Mod; the same gap as at a station of the planet itself (plan step 5.2); (5) one of the first ten launches of `ike-station-recorded` (the sixth, computed) still jumps at Duna's edge: the path chosen for that window (rule G7) meets Duna 3.3 degrees out of the flown plane, more than a turn may keep (`landing turn declined: ... reason=tilt-repin`); it docks all the same;
+- a dock at a station round a moon of the target is met since 2026-12-24 (`Missions/MoonStationLock.cs`; design doc, "A station round a moon of the target"). Measured over 10 launches, loop and route: 183 to 380 km beside the station before, 2 m after for the recorded flight `ike-station-recorded`; 5 to 1245 km before, under 1 m after for made-up flights to Ike, Laythe, Tylo, Bop and Gilly, level, tilted, stretched and backward. OPEN there: ~~(1) a launch whose own way in is over 120 degrees round still jumps at the planet's edge, by 1.4 to 2 spheres (up to 4 of 10 with an orbit round Duna first; its waits are at the edge too)~~ (built 2026-12-25: such a launch turns to the station with a corner of up to 150 degrees at the moon's edge; the jump is left where no turn does even that. `minmus-station-bop-station` jumped by 1.6 spheres and waited 9.5 hours at Jool's edge, none of 14 launches does now. Two of its four ships also left Minmus as recorded for ever, because the hours of their first launch went back and forth: they now take the hour between the two, as a start from the ground does. Lane FFL-98 green 2026-12-25); (2) with a landing on that moon in the same flight (`station-and-ground`) only the moon is timed, and with a second moon only the moons are; ~~(3) a station round the planet on the way to one round its moon is not timed~~ (built 2026-12-25, LOOP-STATION-THEN-ITS-MOON: the ship waits docked at the first for both); (4) where the recording of the whole trip also holds the last way to the station (no split since the arrival, a low station with the braking burn below the approach height), the ship is not drawn for that last stretch, 150 s in the test flight to Slate of the Outer Planets Mod; the same gap as at a station of the planet itself (plan step 5.2); (5) one of the first ten launches of `ike-station-recorded` (the sixth, computed) still jumps at Duna's edge: the path chosen for that window (rule G7) meets Duna 3.3 degrees out of the flown plane, more than a turn may keep (`landing turn declined: ... reason=tilt-repin`); it docks all the same;
 - a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
 - several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
 - a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
@@ -1834,10 +1952,9 @@ Built 2026-12-23 (branch `claude/mission-stays-local`, plan step 5 and its secti
 
 ---
 
-## PARTPARITY-REGEN-MODULE: part parity as one module [OPEN: lane PP-12 owes one green flight]
+## ~~PARTPARITY-REGEN-MODULE~~: part parity as one module [CLOSED 2026-12-25: lane PP-12 is green]
 
-- The dust half of PP-12 is dropped: a dust picture cannot repeat within the measure's 16 frames (`design-part-ghost-parity.md` G.7, X7 as built).
-- Owed: PP-12 (stock-minimal, operator, about 8 minutes, budget 1600 s) must PASS with `label=pp12burst done=true ... crashed=0 ... controls=ok` on its last step and 0 recompute mismatches.
+- PP-12 `2026-12-25_1953` PASS: `label=pp12burst done=true ... cases=44 complete=44 crashed=0 ... controls=ok`, 0 recompute mismatches. Its dust half is dropped: a dust picture cannot repeat within the measure's 16 frames (`design-part-ghost-parity.md` G.7, X7 as built).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1907,9 +2024,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## B7-DUNA-FLYBY-IKE-EJECTION: B7's Duna flyby entered Ike's SOI and lost its first attempt [OPEN: one or two more green flights]
+## ~~B7-DUNA-FLYBY-IKE-EJECTION~~: B7's Duna flyby entered Ike's SOI and lost its first attempt [DONE 2026-12-25]
 
-- Re-aimed to 10,000 km on 2026-12-13 and green on attempt 1 (`2026-12-13_1116`), one reading so far (archive read 2026-12-24). Not a Parsek defect. Left: one or two more flights of B7 (about 14 minutes), then archive.
+- Re-aimed to 10,000 km on 2026-12-13 and green on attempt 1 twice: `2026-12-13_1116` and `2026-12-25_1731` (Kerbin, Sun, Duna, Sun; Ike's SOI never entered). Not a Parsek defect.
 
 
 Full history: `done/todo-and-known-bugs-v13.md`.
@@ -1924,9 +2041,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building [OPEN: three lanes to fly, one optional test; no known defect]
+## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building [OPEN: one optional test; no known defect]
 
-- Without KSPCommunityFixes: built 2026-12-24, never flown. Owed: provision `stock-nofixes` (`provision.py --profile stock-nofixes`, same worktree as stock-minimal), then fly NCF-1 (ghost playback, about 2 minutes), NCF-2 (strategies, about 1 minute) and NCF-3 (Database reload, about 3 minutes); each `BATCH_COMPLETE ... failed=0`. The boot time there is not measured. Then pin the splits and pick a tier.
+- Without KSPCommunityFixes, done 2026-12-25 on the install `stock-nofixes`: NCF-1 `_2013` (40 passed, 2 skipped, as S1.4), NCF-2 `_2015` (9 passed, 1 skipped, as L3) and NCF-3 `_2016` (the reload of the parts database, no Parsek problem). The three stay operator lanes.
 - Career reward sliders: the behaviour is fixed and ruled (REPLAY-AUDIT-T2-TOP-UP), but no lane changes a slider. Left, optional: a lane plus a seam step that sets a career multiplier.
 - The route row of the list is item B8 of ROUTES-FINISH-1-0-6 and the looped mission work, not here.
 
@@ -1934,11 +2051,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: two owed flights; the bug FIXED 2026-12-24 (1.0.6)]
+## ~~RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07~~: small follow-ups left inside finished entries [CLOSED 2026-12-25; the bug FIXED 2026-12-24 (1.0.6) and seen in the game]
 
 - Resume a real spawn, commit, dock a second launch, rewind: the ship could stand twice or show a second ghost, because four places compared launch ids without the spawn link (`TreeCommitService.IsDockMergeAbsorbedLeaf`, `ShouldMarkSupersededTerminalSpawn`, `ClaimedVesselHoldGhost.CoveredByRecording`, `ParsekFlightSpawnHost.IsChainOwnRecording`). All use `GuidsConclusivelyDifferAllowingLinks` now; `DockIntoResumedSpawnLinkTests` holds each with its unlinked mirror.
-- Lane CI-14 written, owes its first flight (operator, stock-minimal, about 5 minutes): on `dkn-drift-dock-lko` the tug drifts onto the station by itself, so no docking mission is needed. Proof: `terminal spawn for recording 'rsd-resumed-tug' ... match=baked-pid` at the dock, then after the rewind `covered-by-recording-node` for `chain:2710524000`, the tug's stand-in ghost only after UT 355.5, and one `Chain tip spawn complete` for the docked stack.
-- Routes: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78. Owed: one flight (nightly, about 2 minutes) with `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`.
+- Seen in the game, CI-14 `2026-12-25_1958`: `terminal spawn for recording 'rsd-resumed-tug' ... match=baked-pid` at the dock, then after the rewind the recording plays alone and one `Chain tip spawn complete` brings back the docked stack.
+- Routes, done 2026-12-25: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78 (`2026-12-25_1502`: `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`).
 
 
 Full history: `done/todo-and-known-bugs-v13.md`.

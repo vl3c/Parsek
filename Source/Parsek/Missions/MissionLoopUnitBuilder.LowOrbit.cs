@@ -102,7 +102,7 @@ namespace Parsek
             double meetingUT = stationLock.Meeting.UT;
             List<Recording> riders = CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree);
             LowOrbitWait wait = LowOrbitWait.TryFind(
-                DrawnPieces(request.MemberWindowByIndex, request.Committed, riders, fromUT),
+                MoonTripPieces.DrawnPieces(request.MemberWindowByIndex, request.Committed, riders, fromUT),
                 ship.VesselPersistentId, planet, meetingUT, out reason, first: true);
             if (wait == null)
                 return null;

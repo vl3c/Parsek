@@ -32,7 +32,7 @@
 # dwell but the drift, about 50 s; (4)(5) no burn, no coast; (6) no retry, deterministic; (7) three
 # injected recordings, the flight's two and the Re-Fly's own; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_2001`, PASS, 125 s wall).
 # =============================================================================
 schema = 1
 id = "CI-15-refly-hold-from-own-world"
@@ -40,7 +40,7 @@ tier = "operator"
 description = "CI-15 (todo PROJECT-REVIEW-2026-12-22, SCN-1): a Rewind to Launch keeps a copy of a ship a committed flight docks with later; a Re-Fly in the same session must drop it and draw the ship's stand-in ghost from the Re-Fly's own world."
 instanceProfile = "stock-minimal"
 tags = ["CI-15", "rewind", "refly", "claimed-hold", "dock", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"

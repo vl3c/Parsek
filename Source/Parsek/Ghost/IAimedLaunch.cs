@@ -24,6 +24,10 @@ namespace Parsek
         /// <summary><paramref name="recorded"/> with the path of that flight where its samples off the orbits
         /// moved too (a burn, an approach), for the map: a read view, or itself.</summary>
         Recording DrawnRecording(Recording recorded, double offsetSeconds);
+
+        /// <summary>How it turns what was flown round <paramref name="bodyName"/> into the orbit of a station there, about
+        /// the path before its turn about the pole; null where it does not. Pure.</summary>
+        TrajectoryMath.AxisTurn? TiltAt(string bodyName);
     }
 
     /// <summary>The coasts before a dock, aimed for each launch at the place its station has then
@@ -32,9 +36,9 @@ namespace Parsek
     {
         /// <summary>What the launch flown <paramref name="offsetSeconds"/> after the recorded one is aimed at,
         /// its path turned as far as the station's body turns in <paramref name="turnedSeconds"/>. <paramref name="leftoverSeconds"/> is its time
-        /// error at the station (positive: the ship is late). Null when it flies the recorded coasts. The same
-        /// object for the same launch.</summary>
-        IStationCoastLaunch ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds);
+        /// error at the station (positive: the ship is late). <paramref name="onTheWay"/>: what has aimed the launch before it
+        /// comes there, null for nothing. Null when it flies the recorded coasts. The same object for the same launch.</summary>
+        IStationCoastLaunch ForLaunch(double offsetSeconds, double turnedSeconds, double leftoverSeconds, IAimedLaunch onTheWay);
     }
 
     /// <summary>One launch of <see cref="IStationCoast"/>.</summary>

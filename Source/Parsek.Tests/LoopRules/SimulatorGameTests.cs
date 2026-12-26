@@ -12,7 +12,8 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// "Today's game" of the supply route simulator shows what the game does with its numbered examples:
     /// <c>tools/route-simulator/src/game.json</c>, written here from the game's own code. A change of timing changes it, so the PR
-    /// that makes the change writes it again: run this class with <c>PARSEK_SIMULATOR_GAME_WRITE=1</c>, then build.py there.
+    /// that makes the change writes it again: run this class with <c>PARSEK_SIMULATOR_GAME_WRITE=1</c>, <see cref="SimulatorTripsTests"/>
+    /// as it says, then build.py there.
     /// </summary>
     [Collection("Sequential")]
     public class SimulatorGameTests : IDisposable
@@ -29,7 +30,7 @@ namespace Parsek.Tests.LoopRules
             => SimulatorGame.Examples().SelectMany(e => new[] { (e, false), (e, true) }).Where((_, k) => k % Parts == part);
 
         // A line for each example and way of replaying it, so that a change of one shows as one.
-        private static readonly Regex Line = new Regex("^\"(?<key>[^\"]+)\":(?<json>.*?),?\r?$", RegexOptions.Multiline);
+        internal static readonly Regex Line = new Regex("^\"(?<key>[^\"]+)\":(?<json>.*?),?\r?$", RegexOptions.Multiline);
 
         private static SortedDictionary<string, string> Read()
         {
@@ -60,7 +61,7 @@ namespace Parsek.Tests.LoopRules
             }
             if (Writes)
                 File.WriteAllText(GameFile, "{\n" + string.Join(",\n", page.Where(l => Keys().Contains(l.Key)).Select(l => "\"" + l.Key + "\":" + l.Value)) + "\n}\n", new UTF8Encoding(false));
-            Assert.True(stale.Count == 0, "run this class with PARSEK_SIMULATOR_GAME_WRITE=1, then tools/route-simulator/build.py:\n" + string.Join("\n", stale));
+            Assert.True(stale.Count == 0, "run this class with PARSEK_SIMULATOR_GAME_WRITE=1 and " + nameof(SimulatorTripsTests) + " as it says, then tools/route-simulator/build.py:\n" + string.Join("\n", stale));
         }
 
         // catches: an example that was renamed or taken away and still stands in the file, or one that never came in.
@@ -77,11 +78,11 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-minmus-base", true, 475261.78, 647101.63, 651175.99, 823015.84)] // FFL-20
         [InlineData("kerbin-ground-duna-base", true, 24872709.84, 31081007.86, 44571767.58, 51271703.54)] // FFL-24
         [InlineData("kerbin-station-duna-station", true, 24754430.56, 44398555.26, 49984866.33)] // FFL-34
-        [InlineData("mun-station-minmus-station", true, 2395441.75, 3352874.99, 3543528.94)] // FFL-57
+        [InlineData("mun-station-minmus-station", true, 478028.92, 803963.63, 994617.64)] // FFL-57
         [InlineData("mun-two-stations-tug", true, 182041.54)] // FFL-61
         [InlineData("kerbin-station-mun-station", true, 133698.46, 160396.8, 164799.3, 191866.7)] // FFL-63
         [InlineData("mun-station-kerbin-station", true, 241003.90, 274874.6, 379471.5, 413632.3)] // FFL-64
-        [InlineData("kerbin-ground-station-mun-station", true, 225580.07, 265081.4, 266635.1, 306483.9)] // FFL-65
+        [InlineData("kerbin-ground-station-mun-station", true, 141055.02, 182110.0, 221091.2)] // FFL-65
         [InlineData("kerbin-ground-minmus-station-base", false, 1162340.24, 2241798.14)] // FFL-67
         [InlineData("minmus-base-kerbin-station-and-back", false, 1146989.97, 2237062.07)] // FFL-68
         public void TheLaunches_AreThoseOfTheLanesFlownInKsp(string flight, bool route, params double[] flown)
@@ -91,11 +92,11 @@ namespace Parsek.Tests.LoopRules
                 ut + " not in " + string.Join(", ", game.Select(t => t.Starts.ToString("F1") + " to " + t.Delivers.ToString("F1")))));
         }
 
-        private static readonly Regex Number = new Regex(@"-?\d+(\.\d+)?"), Key = new Regex("\"(from|stops|flown|parts|ships|starts|launches)\":");
+        private static readonly Regex Number = new Regex(@"-?\d+(\.\d+)?"), Key = new Regex("\"(from|stops|flown|parts|ships|starts|launches|refused|none)\":");
 
         // The words the same, and the numbers but for the rounding of another machine: a place to 0.01 degrees or km, a time to 5 s,
         // the number of ships exactly. The game's text has the first launches only, and may lack the parts of the later ones.
-        private static bool Same(string page, string game)
+        internal static bool Same(string page, string game)
         {
             string[] a = Key.Split(page), b = Key.Split(game);
             if (a.Length != b.Length)

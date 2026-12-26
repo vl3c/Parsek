@@ -10,6 +10,10 @@ Not released yet.
 
 ### Ghosts
 
+- **A Mission Rewatch no longer ends by itself just after a probe separates,** when the probe's
+  ghost was gone for one frame. (REWATCH-ENDS-IN-SECTION-TAIL-HOLE)
+- **With IndicatorLights installed, a replayed ship's lamps show their part's real colour,** or are
+  off, no longer all bright green. (GHOST-INDICATORLIGHTS-LED-NOT-MODELLED)
 - **With Firefly installed, replayed ships burn with Firefly's own flames,** sparks and long smoke
   trails, as your real ship does. (FIREFLY-ON-GHOSTS)
 - **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
@@ -46,6 +50,8 @@ Not released yet.
   a second later. (MAP-LINE-DARK-AFTER-A-BURN)
 - **After a time jump over a burn, a ghost coasting down to land is on its new orbit on the map,**
   no longer on the one from before the burn. (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
+- **A ghost on an orbit that dips into the planet shows on the map again** once you look at that
+  planet after looking elsewhere. (MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -80,6 +86,10 @@ Not released yet.
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
+- **Loops and routes to a station on a slightly tilted orbit round a moon launch far more often,**
+  about as often as to a level one. (TILTED-MOON-STATION-FEW-LAUNCHES)
+- **Loops and routes from a station down to a base on the same body launch about once per lap** of
+  the station, not once in hundreds of days. (MUN-STATION-TO-GROUND-BASE-FEW-LAUNCHES)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
   planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
@@ -88,6 +98,8 @@ Not released yet.
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights and routes past planets or moons, there and back, from or to Sun orbits meet
   every one of them** and their stations. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Probes let go on the way each meet their own planet or moon in a loop,** as four probes from
+  one carrier to four moons of Jool do. (LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS)
 - **Loops and routes now meet a station in orbit round the Sun,** on the way there, on the way on
   or as their start: until now they missed it by millions of km. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up

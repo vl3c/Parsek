@@ -11,7 +11,7 @@ namespace Parsek
     // They stand on no even grid. Five kinds: MoonMeeting (a flight between a planet and its moon), MoonRoundTrip
     // (from a moon to a station of its planet and back), LowOrbitLaunch (from the ground to a station round the same
     // planet), GroundWaitLaunch (the wait on the ground between two such stations) and SameStationLaunch (down to the
-    // ground and back to one). Pure.
+    // ground, and back to one or not). Pure.
     internal abstract class LowOrbitMeeting : ITurnedLaunchGrid
     {
         /// <summary>One launch: when it leaves, what it changes on its way, and what is left. Immutable.</summary>
@@ -100,8 +100,16 @@ namespace Parsek
         /// <summary>The station the flight starts at, as the launches were timed to it; null with none.</summary>
         internal PhaseConstraint? StartStation { get; set; }
 
+        /// <summary>The path turns with <see cref="StartStation"/>, so the ship is drawn beside it as it stands and never where
+        /// the recording had it (<see cref="StartStationPhase"/>).</summary>
+        internal bool StartStationAsItStands { get; set; }
+
         /// <summary>What the flight is, for the log.</summary>
         internal virtual string Name => "longer low orbit";
+
+        /// <summary>True when nothing after a docked stay on the ground is timed, so a schedule may leave a part of that
+        /// stay out (<see cref="MissionRelaunchSchedule.StayCuts"/>).</summary>
+        internal virtual bool LetsDockedTimeOut => false;
 
         /// <summary>How far an announced launch may move with a station's new reading.</summary>
         internal virtual double MoveSlackSeconds => StationLadder.CommitmentMoveSlackSeconds;
@@ -130,6 +138,10 @@ namespace Parsek
         /// infinity for none. Pure.</summary>
         internal virtual double LastWaitBefore(double ut)
             => LowOrbit != null && LowOrbit.LeaveUT < ut ? LowOrbit.LeaveUT : double.NegativeInfinity;
+
+        /// <summary>True when what the launch waits between the two recorded instants, both at its station, it waits in that
+        /// station's own orbit: it is as late there at the second one as at the first. Pure.</summary>
+        internal virtual bool WaitsBesideItsStation(double fromUT, double toUT) => false;
 
         public abstract bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters);
 

@@ -199,7 +199,7 @@ namespace Parsek.Reaim
                 return null;
             double psi = waitsInOrbit ? NextToNoTurnDeg : plan.LandingHold.TurnWithoutAPath(window);
             if (plan.LandingHold.GroundTurnsByItself)
-                psi = TurnsThatMeetTheMoon(plan, window, 0.0, false).Concat(TurnsThatMeetTheMoon(plan, window, 0.0, true))
+                psi = TurnsThatMeetTheMoon(plan, window, 0.0, MoonReach.CheapBurn).Concat(TurnsThatMeetTheMoon(plan, window, 0.0, MoonReach.AnyBurn))
                     .DefaultIfEmpty(psi).First();
             List<OrbitSegment> turned = ReaimSegmentAssembler.TurnArrivalChain(
                 memberSegments, plan.ArrivalBodiesAt(window, psi), plan.RecordedArrivalUT, psi);

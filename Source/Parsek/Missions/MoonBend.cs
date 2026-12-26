@@ -29,6 +29,14 @@ namespace Parsek
         /// <summary>As far out as this from the planet a coast may dip lower than the recorded one.</summary>
         public double ClearRadius = double.PositiveInfinity;
 
+        /// <summary>As far out as this from the planet a ship hits its ground or its air, infinite when that is not known.
+        /// No coast goes lower than this and than the ship really was.</summary>
+        public double GroundRadius = double.PositiveInfinity;
+
+        /// <summary>The flight ends on this coast from the moon: nothing waits for the ship on the recorded path, so it burns
+        /// nothing and goes on wherever it left the moon to.</summary>
+        public bool GoesFree;
+
         /// <summary>The moon it is aimed at, and what a launch may ask of the ship there.</summary>
         public string Moon;
         public Limits Limit;
@@ -116,24 +124,31 @@ namespace Parsek
         /// edge, on a path turned by <paramref name="pathTurnRadians"/> whose part at the moon is turned by
         /// <paramref name="moonSideTurnRadians"/>. False when there is none, or when it would dip lower over
         /// the planet than the recorded one, within <see cref="ClearRadius"/> of it. <paramref name="way"/> is how
-        /// the coast itself and the planet's side of it differ from that.
+        /// the coast itself and the planet's side of it differ from that, <paramref name="tilt"/> how the part at the moon
+        /// is turned besides, before all of that (<see cref="StationOverhead.TiltAt"/>).
         /// </summary>
         internal bool TryAim(
             double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
-            out Aim aim, MoonLaunch.Way way = default)
+            out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null)
         {
             aim = default;
+            Vector3d edgePosition = tilt?.Rotate(this.edgePosition) ?? this.edgePosition;
+            Vector3d edgeVelocity = tilt?.Rotate(this.edgeVelocity) ?? this.edgeVelocity;
             Vector3d jointPosition = Turn(this.jointPosition, way.PlanetSideTurn), jointVelocity = Turn(this.jointVelocity, way.PlanetSideTurn);
             aim.ExtraSeconds = way.ExtraSeconds;
             double sideTurn = moonSideTurnRadians - pathTurnRadians;
             Vector3d edge = Turn(moonPosition, -pathTurnRadians) + Turn(edgePosition, sideTurn);
             Vector3d wanted = Turn(moonVelocity, -pathTurnRadians) + Turn(edgeVelocity, sideTurn);
             Vector3d from = Arrives ? jointPosition : edge, to = Arrives ? edge : jointPosition;
+            if (GoesFree)
+                return TryGoFree(edge, wanted, ref aim);
             if (!UvLambert.Solve(gravParameter, from, to, EndUT - StartUT + way.ExtraSeconds, true,
                     Vector3d.Cross(jointPosition, jointVelocity), out Vector3d leaving, out Vector3d arriving))
                 return false;
             if (Vector3d.Dot(from, leaving) < 0.0 && Vector3d.Dot(to, arriving) > 0.0
                 && LowPoint(from, leaving) < Math.Min(ClearRadius, 0.9 * LowPoint(jointPosition, jointVelocity)))
+                return false;
+            if (!double.IsPositiveInfinity(GroundRadius) && GoesTooLow(from, leaving, way.ExtraSeconds))
                 return false;
             // A ship that waits with the clock goes round only on a closed orbit.
             if (way.ExtraSeconds != 0.0 && !(0.5 * leaving.sqrMagnitude < gravParameter / from.magnitude))
@@ -143,6 +158,31 @@ namespace Parsek
             aim.BurnMetersPerSecond = ((Arrives ? leaving : arriving) - jointVelocity).magnitude;
             aim.EdgeStep = ((Arrives ? arriving : leaving) - wanted).magnitude / edgeVelocity.magnitude;
             return IsFinite(aim.BurnMetersPerSecond) && IsFinite(aim.EdgeStep);
+        }
+
+        private bool TryGoFree(Vector3d position, Vector3d velocity, ref Aim aim)
+        {
+            aim.Position = position;
+            aim.Velocity = velocity;
+            return !GoesTooLow(position, velocity, aim.ExtraSeconds);
+        }
+
+        // Where the recorded orbit would have come lowest says nothing when the ship was never there: a probe passes Pol on
+        // its way down to Jool and its record ends long before.
+        private bool GoesTooLow(Vector3d position, Vector3d velocity, double extraSeconds)
+            => !(LowestOn(position, velocity, StartUT, EndUT + extraSeconds)
+                >= Math.Min(GroundRadius, 0.9 * LowestOn(jointPosition, jointVelocity, JointUT, EndUT)));
+
+        // The lowest place from StartUT to `untilUT` on the orbit the ship is on at `atUT`.
+        private double LowestOn(Vector3d position, Vector3d velocity, double atUT, double untilUT)
+        {
+            if (!TwoBodyOrbit.TryCreate(position, velocity, gravParameter, atUT, out TwoBodyOrbit orbit))
+                return 0.0;
+            if (BallisticExtrapolator.TryGetNextPeriapsisUT(orbit, StartUT, untilUT, out _))
+                return orbit.PeriapsisRadius;
+            orbit.GetStateAtUT(StartUT, out Vector3d first, out _);
+            orbit.GetStateAtUT(untilUT, out Vector3d last, out _);
+            return Math.Min(first.magnitude, last.magnitude);
         }
 
         /// <summary>The coast as an orbit segment of the recorded path (stored element frame). Its epoch is the middle
@@ -202,7 +242,7 @@ namespace Parsek
         internal double[] Numbers()
             => new[]
             {
-                Arrives ? 1.0 : 0.0, CrossingUT, JointUT, ClearRadius, Limit.BurnMetersPerSecond, Limit.EdgeStep, gravParameter,
+                Arrives ? 1.0 : 0.0, GoesFree ? 1.0 : 0.0, CrossingUT, JointUT, ClearRadius, GroundRadius, Limit.BurnMetersPerSecond, Limit.EdgeStep, gravParameter,
                 jointPosition.x, jointPosition.y, jointPosition.z, jointVelocity.x, jointVelocity.y, jointVelocity.z,
                 edgePosition.x, edgePosition.y, edgePosition.z, edgeVelocity.x, edgeVelocity.y, edgeVelocity.z,
             };
@@ -219,7 +259,7 @@ namespace Parsek
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
-            return (Arrives ? "to" : "from") + " ship=" + Ship.ToString(ic) + " burnUT=" + JointUT.ToString("F1", ic)
+            return (Arrives ? "to" : GoesFree ? "freeFrom" : "from") + " ship=" + Ship.ToString(ic) + " burnUT=" + JointUT.ToString("F1", ic)
                 + " edgeUT=" + CrossingUT.ToString("F1", ic)
                 + " burn<=" + DearestBurn.ToString("F1", ic) + "m/s";
         }

@@ -2,17 +2,20 @@
 # COL-1: TWO SHIPS OF ONE FLIGHT HIT EACH OTHER AND BOTH LOSE PIECES. EACH PIECE IS RECORDED ONCE,
 # AND THE SMALL ONES NOT AT ALL.
 #
-# WHAT IT PROVES (todo PROJECT-REVIEW-2026-12-22, two findings with one collision).
-#   REC2-3. The flown ship and a background ship of the same flight break in the same instant. Each
-#     side looks for new vessels after its own break and met the other ship's pieces too.
-#       BEFORE: such a piece was recorded twice, once as a child of each ship.
-#       FIXED:  each scan skips a piece whose decouple origin is another ship (`came off another
-#               vessel`), and a piece that is still handed over twice gets no second recording
-#               (`piece already recorded by the same separation`). Either line is the proof.
+# WHAT IT PROVES (todo PROJECT-REVIEW-2026-12-22).
+#   Two ships of one flight break in the same physics step, and each big piece gets one recording,
+#     under the ship it came off.
 #   REC2-5. A background ship that crashes near the player loses small pieces.
 #       BEFORE: every one was recorded, although the flown ship's crash drops them.
 #       FIXED:  under 3 parts and under 0.5 t, not let go on purpose: `small crash fragment not
 #               recorded`.
+#
+# WHAT IT DOES NOT PROVE: REC2-3's guard. A piece was recorded twice only when it came off one ship
+# after the other ship had listed the vessels that exist. Here both first tanks strike in one
+# physics step, the flown ship's callback runs first and the ships bounce apart at 7 m/s, so each
+# list already holds the other's piece and neither `came off another vessel` nor `piece already
+# recorded by the same separation` prints. The order inside a step is the physics engine's, no lane
+# can choose it: the guard rests on its unit tests. One pid with two recordings stays forbidden.
 #
 # HOST: `collision-pair-lko` (by construction; the builder's header has the whole drawing). One
 # upright ship, `COL Pair` (2710541000), of two halves on a decoupler that pushes nothing. The lower
@@ -27,7 +30,7 @@
 # comes straight back down onto the lower half at the node, at 15 m/s. Stock blows up a part when
 # the closing speed, and that speed times the OTHER body's mass, are over its tolerance: the soft
 # tanks die, the heavy ones live, each ship keeps its command part. The background half's three soft
-# tanks strike one physics step apart, so whichever ship is scanned finds the other's pieces.
+# tanks hang one physics step apart; the first impact throws the ships apart, so only the lowest breaks.
 #
 # CLOCK: save UT 355.83, decouple 376, turn 392, off rails (200 m) about 413, HIT 426, end 434.
 # `test_collision_pair_lko.py` flies this from the committed bytes and reads the waits below.
@@ -38,31 +41,29 @@
 #   - No `Background separation child created (debris)`: read which of the background half's tanks
 #     exploded. The one that strikes first carries the piece; the other two may live if the first
 #     impact took most of the 15 m/s. None exploded: nothing about Parsek.
-#   - Both ships shed and neither `came off another vessel` nor `already recorded`: read the two
-#     scans' frames; the stagger is meant to make this impossible.
 #   - The twice-recorded pattern under forbidden: REC2-3 itself.
 #   - A cone in `Background separation child created (debris)`: REC2-5 itself. If the cone's
 #     joint broke before its tank died, the parent holds no Decoupled event for it: same line.
 #
-# A GUESS UNTIL THE FIRST FLIGHT: the crash tolerance of both tanks (6 m/s; the FL-T400's is
-# inferred from AIR-3), that parts standing off the surface they are attached to hold together,
-# which of the two REC2-3 lines prints, and the exact number of recordings.
+# READ ON THE FIRST FLIGHT: the tanks break and hold as computed, one soft tank a ship (the bounce
+# saves the upper half's other two), and four recordings.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) no committed lane collides two recorded ships hard
 # enough to shed on both sides (RVC-1's rovers only push each other), and one flight proves both
 # findings; (2) explicit-UT waits; (3) 78 s of 1x in all, 34 s of them the way up and down;
 # (4)(5) no burn, no coast; (6) every verb refuses at once, no retry (nothing is random);
-# (7) count 4..6, tighten on the first flight; (8) operator until flown; (9) owed.
+# (7) count exact; (8) operator until flown; (9) owed.
 #
-# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# STATUS: FLOWN ONCE, `2026-12-25_2010` (119 s wall), red on one line alone: the REC2-3 line this spec
+# asked for then. That flight's log meets every pattern below.
 # =============================================================================
 schema = 1
 id = "COL-1-two-ships-shed-in-one-collision"
 tier = "operator"
-description = "COL-1 (todo PROJECT-REVIEW-2026-12-22, REC2-3 and REC2-5): a recorded ship in orbit splits in two, the upper half is turned off its orbit and comes back down onto the lower one at 15 m/s, and both lose pieces in the same instant. Each big piece must be recorded once, under the ship it came off, and the background half's two nose cones not at all."
+description = "COL-1 (todo PROJECT-REVIEW-2026-12-22, REC2-5): a recorded ship in orbit splits in two, the upper half is turned off its orbit and comes back down onto the lower one at 15 m/s, and both lose pieces in the same instant. Each big piece must be recorded once, under the ship it came off, and the background half's two nose cones not at all."
 instanceProfile = "stock-minimal"
 tags = ["COL-1", "collision", "breakup", "bg-member", "debris", "decouple", "kerbin", "sandbox",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/collision-pair-lko"
@@ -110,7 +111,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The two halves and one full tank from each.
-count = { min = 4, max = 6 }
+count = { min = 4, max = 4 }
 
 [expectations.recordings.structure]
 # REPORT-ONLY until the windows are read off a flight.
@@ -127,12 +128,10 @@ required = [
   "MISSIONMARK label=col1-turned [\\s\\S]*?ProcessBreakupEvent: debris child created: pid=[0-9]+, name='[^'\\r\\n]*', recId=[0-9a-f]+, alive=True [\\s\\S]*?MISSIONMARK label=col1-after ",
   # THE CASE, the background side: a piece of the upper half, recorded under the upper half.
   "MISSIONMARK label=col1-split-([1-9][0-9]*) [\\s\\S]*?MISSIONMARK label=col1-turned [\\s\\S]*?Background separation fed to window: parentPid=\\1 parentRec=([0-9a-f]+) childPid=([0-9]+) [\\s\\S]*?Background separation child created \\(debris\\): recId=[0-9a-f]+ vesselPid=[0-9]+ name='[^'\\r\\n]*' parentRec=\\2 alive=true [\\s\\S]*?MISSIONMARK label=col1-after ",
-  # REC2-3: a scan met the other ship's piece and left it alone, or the last check did.
-  "MISSIONMARK label=col1-turned [\\s\\S]*?(?:new vessel\\(s\\) that came off another vessel \\(decouple origin chain never reaches (?:parentPid|recordedPid)=[0-9]+\\)|: piece already recorded by the same separation, no second recording: pid=[0-9]+ existingRec=[0-9a-f]+ )[\\s\\S]*?MISSIONMARK label=col1-after ",
   # REC2-5: a nose cone.
   "MISSIONMARK label=col1-turned [\\s\\S]*?Background separation: small crash fragment not recorded: pid=[0-9]+ parts=1 mass=0\\.0[78][0-9]t bp=[0-9a-f]+[\\s\\S]*?MISSIONMARK label=col1-after ",
   "committree committed=true",
-  "MISSIONMARK label=col1-committed-[4-6] ",
+  "MISSIONMARK label=col1-committed-4 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

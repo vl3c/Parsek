@@ -155,10 +155,11 @@ required = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   # THE PLAN: both real stations, and a stay at Station B that is about 26 s shorter.
+  # `due` is the moment the loop went on: the wait to 180000 ends up to 0.2 s before it.
   "Station of a loop: mission='[^']*' station=2710512000 [^\\r\\n]*inPlace=true [^\\r\\n]*-> the loop flies to the real one",
   "Station of a loop: mission='[^']*' station=2710513000 [^\\r\\n]*inPlace=true [^\\r\\n]*-> the loop flies to the real one",
   "Launch plan: mission='[^']*' method=turned-ground-launch refused=\\[",
-  "Route station ladder: mission=\\S+ cycle=0 due=18[0-9]{4}\\.[0-9]{2} [^\\r\\n]*undocks=\\[-?0\\.0[0-9] -2[67]\\.[0-9]{2}\\] [^\\r\\n]*launchUT=18452[0-9]\\.[0-9]{2} ",
+  "Route station ladder: mission=\\S+ cycle=0 due=(?:179999|18000[0-9])\\.[0-9]{2} [^\\r\\n]*undocks=\\[-?0\\.0[0-9] -2[67]\\.[0-9]{2}\\] [^\\r\\n]*launchUT=18452[0-9]\\.[0-9]{2} ",
   "MissionLoopUnit: mission='[^']*' tree=c05ddd0e973de1f4db2761ec991e6950 station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=101435\\.05 ",
   "MissionLoopUnit: mission='[^']*' tree=c05ddd0e973de1f4db2761ec991e6950 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=103483\\.35 ",
   # LAUNCH 0: the docks at both real stations, and off Station B between the marks round the changed time.

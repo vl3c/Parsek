@@ -159,14 +159,15 @@ namespace Parsek
             if (lowOrbit == null)
                 return TryFlyStraightFromStation(offsetSeconds, ref atTheMoonSeconds, out flown);
             // The moon goes on while the ship waits, faster than the ship when that waits in a very high orbit.
+            // Ahead counts the ground's turning over the wait too, which the ship leaves behind: a way home flies to a station alone.
             double seconds = 0.0, moonRate = moon.MeanTurnRate - tie.TurnRate;
             for (int i = 0; i < SettleSteps; i++)
             {
                 double last = seconds;
-                seconds = lowOrbit.SecondsFor(Ahead(atTheMoonSeconds) - moonRate * seconds, moonRate);
+                seconds = lowOrbit.SecondsFor(Ahead(atTheMoonSeconds) - moonRate * seconds, moon.MeanTurnRate);
                 atTheMoonSeconds = isHome ? offsetSeconds - seconds : offsetSeconds + seconds;
                 if (Math.Abs(seconds - last) < SettledSeconds)
-                    return !(seconds > SameTimeSeconds) || lowOrbit.TryMake(seconds, Ahead(atTheMoonSeconds), out flown.Wait);
+                    return !(seconds > SameTimeSeconds) || lowOrbit.TryMake(seconds, Ahead(atTheMoonSeconds) + tie.TurnRate * seconds, out flown.Wait);
             }
             return false;
         }

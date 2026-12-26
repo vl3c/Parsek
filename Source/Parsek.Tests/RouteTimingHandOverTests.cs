@@ -203,12 +203,17 @@ namespace Parsek.Tests
             new object[] { "mun-duna-recorded", new[] { 0.3, 0.8 } },
         };
 
+        public static IEnumerable<object[]> RoutesAndLoads() =>
+            Routes().SelectMany(r => new[] { 0, 1 }.Select(half => new[] { r[0], r[1], half }));
+
         // catches: a route that drops the cargo of the ship on its way, pays it twice, launches before that ship
         // has arrived, or keeps launching at the older windows, whenever the save is first loaded, however
-        // coarse the ticks after it, and whether or not it is saved and loaded again on the way.
+        // coarse the ticks after it, and whether or not it is saved and loaded again on the way. Three loads a
+        // case (a search of launches each), to stay within the 10 s a test may take.
         [Theory]
-        [MemberData(nameof(Routes))]
-        public void EveryDockIsPaidOnce_TheRunUnderWayOnTheOlderClock_ThenTheTrueWindows(string fixture, double[] stopsAt)
+        [MemberData(nameof(RoutesAndLoads))]
+        public void EveryDockIsPaidOnce_TheRunUnderWayOnTheOlderClock_ThenTheTrueWindows(
+            string fixture, double[] stopsAt, int half)
         {
             var bad = new List<string>();
             int underWay = 0, several = 0;
@@ -216,7 +221,8 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit old = Earlier(seed);
             double first = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT), cadence = old.CadenceSeconds;
             double run = old.SpanEndUT - old.SpanStartUT;
-            foreach (double at in new[] { -0.3 * cadence, 100.0, 0.4 * run, 0.93 * run, cadence + 0.6 * run, 0.9 * cadence })
+            var loads = new[] { -0.3 * cadence, 100.0, 0.4 * run, 0.93 * run, cadence + 0.6 * run, 0.9 * cadence };
+            foreach (double at in loads.Where((_, i) => i % 2 == half))
             {
                 double loadUT = first + at, endUT = loadUT + 2.6 * cadence;
                 if (loadUT <= old.SpanEndUT)
@@ -261,7 +267,8 @@ namespace Parsek.Tests
                 }
             }
             output.WriteLine(fixture + " under way at the load: " + underWay.ToString(IC) + ", with several ships: " + several.ToString(IC));
-            Assert.True(underWay > 0);
+            // Half 1 holds a load with a ship on its way for every route; half 0 not for each.
+            Assert.True(underWay > 0 || half == 0);
             Assert.True(bad.Count == 0, string.Join("\n", bad.Take(12)));
         }
 

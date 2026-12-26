@@ -175,7 +175,7 @@ RealChute replaces stock `ModuleParachute` with its own `RealChuteModule` (one o
 
 A RealChute version whose live shape differs (no `parachutes` field, no `depState`) logs `RealChute module not readable: ... reason=<why>` (Warn, rate-limited) and its canopies read as not open, the pre-fix behaviour. Stock installs carry no `RealChuteModule`, so nothing here runs there.
 
-**Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Not flown: lane ASR-11 on `modded-realchute`, the only install with RealChute, owes its first flight (todo ABANDONED-STAGE-REALCHUTE-LOADED). Recorded canopies and their ghosts: next section.
+**Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Flown 2026-12-25: lane ASR-11 on `modded-realchute` (`2026-12-25_2015`) reads six open canopies on a loaded stage and commits it as a predicted touchdown. Recorded canopies and their ghosts: next section.
 
 ## RealChute - recorded canopies and ghosts
 A RealChute part (`RealChuteModule`, no `ModuleParachute`; RealChute's own parts and the stock chutes its patch converts) records and replays each canopy on its own. The canopy's index in the module's `parachutes` list is the part event's `moduleIndex` (a stock chute's events keep 0, so stock recordings are byte-identical and no save format changes).
@@ -784,6 +784,32 @@ from the decompiled Waterfall 0.11:
 - Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
   ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
 
+## IndicatorLights lamps on ghosts
+
+IndicatorLights (read in 1.8.3) adds small lamp models to stock parts. Each model's material carries a
+pure green placeholder; a `ModuleControllableEmissive` recolours it every frame from the controller
+module that names its `emissiveName`. A ghost runs no modules, so every lamp stayed green (todo
+GHOST-INDICATORLIGHTS-LED-NOT-MODELLED). `GhostVisualBuilder.AppendIndicatorLamps` writes the colour
+`IndicatorLampColors` reads from the part's config and its saved modules when the ghost is built.
+
+| Lamp | Colour on the ghost |
+| --- | --- |
+| Battery, resource level | full, medium, low or empty by the saved amount, with the mod's thresholds |
+| Resource flow | the level's colour; switched off, the longer half of the mod's blink |
+| Reaction wheel | by its mode, off when switched off, half as bright (the mod's look with SAS off) |
+| Docking port | crossfeed on or off |
+| Crew seats | by profession, dark for an empty seat or with the lamps switched off |
+| Science experiment or container | lit when it held data, in the colour of full value |
+| Lamps the player switches or colours | as saved |
+| Dish sending, converter, drill, SAS, scanners, science still to be had, anything unknown | off |
+
+- The colour is that of the ghost's snapshot: a battery that drains during the recording keeps its lamp.
+- Nothing blinks or pulses: a blinking lamp holds the colour it shows longer, a pulsing one its mean.
+- A lamp sits where it sits on the real part, so with ReStock some stand off the model there too.
+- The colours are the mod's defaults; a player's own in its config file are not read.
+- In the VAB a part held by the mouse shows the green placeholder: stock's highlight overwrites the
+  mod's colour. That is not Parsek's.
+
 ## B9PartSwitch subtypes on ghosts (Station Parts Expansion Redux, Utility Weight, PicoPort)
 
 The ghost builder clones a part's prefab, which B9PartSwitch never switches (its `OnLoadPrefab`
@@ -831,8 +857,8 @@ copy before it reads a switched-off shroud as thrown.
 - **PicoPort 0.1.6.4** (`PicoPortBasic`, `PicoPortPlus`, `PicoPortM`, `PicoPortF`): stock
   `ModuleDockingNode` ports with tight capture ranges (1 to 2 cm) and no animation. Parsek's dock
   and undock handling is generic over `ModuleDockingNode` and reads none of the port parameters,
-  so these dock and undock like stock ports. With IndicatorLights installed the ports get an LED
-  emissive the ghost does not show (todo GHOST-INDICATORLIGHTS-LED-NOT-MODELLED).
+  so these dock and undock like stock ports. With IndicatorLights installed the ports get a lamp
+  ("IndicatorLights lamps on ghosts" below).
 
 **Status:** both mods are pinned optional mods of `modded-compat` and `modded-restock`
 (`harness/provision/pins.toml`); lane `PP-11-part-parity-mod-parts` photographs their parts beside

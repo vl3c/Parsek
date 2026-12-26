@@ -637,6 +637,47 @@ namespace Parsek.Tests
             }
         }
 
+        // One carrier lets a probe go and flies on: each has a unit and a clock of its own, one flight's.
+        // catches: the camera that ends at the parting, or goes with the probe, while the carrier flies on with the other unit.
+        [Theory]
+        [InlineData(1, 200.0, false)]
+        // Nothing of the first ship is drawn by then.
+        [InlineData(1, 200.0, true)]
+        // Another flight's ship, though of the same name, is no part of this one.
+        [InlineData(7, 200.0, false)]
+        public void LoopUnit_TheCarrierGoesOnInTheOtherShipsUnit_AndTheCameraWithIt(int flight, double goesOnUT, bool tail)
+        {
+            var rows = new List<Recording>
+            {
+                Rec("carrier", ShipPid, 0, 200, guid: ShipGuid), Rec("probe", FreshShipPid, 200, 400, guid: FreshShipGuid),
+                Rec("carrierOn", ShipPid, goesOnUT, 600, guid: ShipGuid),
+            };
+            GhostPlaybackLogic.LoopUnit first = new GhostPlaybackLogic.LoopUnit(
+                    ownerIndex: 0, memberIndices: new[] { 0, 1 }, spanStartUT: 0, spanEndUT: 400, cadenceSeconds: 1000, phaseAnchorUT: 5000)
+                .WithRowsOf(0, new[] { 0, 1 }, 1);
+            GhostPlaybackLogic.LoopUnit other = new GhostPlaybackLogic.LoopUnit(
+                    ownerIndex: 2, memberIndices: new[] { 2 }, spanStartUT: goesOnUT, spanEndUT: 600, cadenceSeconds: 1000, phaseAnchorUT: 5000 + goesOnUT)
+                .WithRowsOf(2, new[] { 2 }, flight);
+            var units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, first }, { 2, other } },
+                new Dictionary<int, int> { { 0, 0 }, { 1, 0 }, { 2, 2 } });
+            bool same = flight == 1;
+            Assert.Equal(same, units.GoesOnWithAnotherShip(first, 0, rows, 200));
+            Assert.False(units.GoesOnWithAnotherShip(first, 1, rows, 400));
+            Assert.Equal(same, units.IsLiveWithAnotherShip(first, 2, rows, 5300));
+            Assert.False(units.IsLiveWithAnotherShip(first, 2, rows, 5100));
+            Assert.False(units.IsLiveWithAnotherShip(first, 1, rows, 5300));
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(units);
+            var moves = new List<int>();
+            engine.OnLoopCameraAction += e => moves.Add(e.Index);
+            foreach (double ut in new[] { 150.0, 202.0, 210.0, 220.0 })
+                engine.LogUnitTransitionIfChanged(
+                    first, "unit-parted", rows, ut, 0, 5000 + ut, tail && ut > 200.0, moves.Count > 0 ? moves[0] : 0, false);
+            Assert.Equal(same ? new List<int> { 2 } : new List<int>(), moves);
+            engine.Dispose();
+        }
+
         // Source gate: the flight host hands its watch controller to the engine.
         [Fact]
         public void LoopUnit_HostWiresTheBranchResolver()

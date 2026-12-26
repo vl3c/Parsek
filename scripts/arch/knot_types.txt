@@ -137,6 +137,8 @@ GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core
 GreyLedger                              with ButtonEntry
 GroundPartPlacement                     core
+GroundVisit                             cut 1
+GroundVisitOrbits                       cut 1
 GroundWaitLaunch                        cut 1
 GroupHierarchyStore                     core
 HeldLaunch                              core
@@ -265,9 +267,12 @@ MissionsWindowUI                        core
 ModPartModulePoll                       core
 ModPartPoses                            core
 ModProgressKeeper                       cut 3
+MoonArrivalAim                          cut 1
 MoonMeeting                             cut 1
+MoonOfAMoonArrivalAim                   cut 1
 MoonRoundTrip                           cut 1
 MoonStationLock                         core
+MoonTripPieces                          cut 1
 MoonTurn                                cut 1
 MoonWay                                 cut 1
 NoSaveSceneExit                         cut 3
@@ -298,6 +303,8 @@ ParsekWindowSet                         core
 PartLoaderPrecondition                  core
 PartStatePoller                         core
 PartStateSeeder                         core
+PartedLaunches                          cut 1
+PartedShip                              cut 1
 PartnerTreeView                         core
 PassAnswers                             core
 PendingCrewEvent                        core
@@ -579,13 +586,18 @@ TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
 TourAimer                               cut 1
+TourBurns                               cut 1
 TourGrid                                cut 1
 TourLaunch                              cut 1
 TourLaunches                            cut 1
+TourLeadOut                             cut 1
+TourParting                             cut 1
+TourPartings                            cut 1
 TourPath                                cut 1
 TourPiece                               cut 1
 TourPlan                                cut 1
 TourSearch                              cut 1
+TourShip                                cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
 TourTie                                 cut 1

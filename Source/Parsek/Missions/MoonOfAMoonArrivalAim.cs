@@ -94,6 +94,9 @@ namespace Parsek
 
             public bool Reaches(double pathDeg) => outer.Reaches(pathDeg) && inner.Reaches(pathDeg);
 
+            public double SharpestEdgeStep(double pathDeg)
+                => Math.Max(outer.SharpestEdgeStep(pathDeg), inner.SharpestEdgeStep(pathDeg));
+
             // What was flown round the outer moon turns with the path.
             public TurnedBodies BodiesAt(string planet, double pathDeg)
             {

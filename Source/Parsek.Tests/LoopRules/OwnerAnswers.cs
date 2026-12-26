@@ -120,7 +120,7 @@ namespace Parsek.Tests.LoopRules
     }
 
     /// <summary>
-    /// The flights of the three matrix classes that break an answer today, one line each in <c>OwnerAnswersToday.txt</c>. A flight
+    /// The flights of the matrix classes that break an answer today, one line each in <c>OwnerAnswersToday.txt</c>. A flight
     /// that breaks another answer fails, and so does one that has stopped breaking one, or breaks it by a quarter more. A build that
     /// closes gaps rewrites the file: run the three classes with <c>PARSEK_OWNER_ANSWERS_WRITE=1</c>.
     /// </summary>

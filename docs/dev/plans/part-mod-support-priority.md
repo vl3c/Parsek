@@ -54,7 +54,7 @@ Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Explo
 Universal Storage 2, USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal
 Foundries (the packs from TweakScale on part by part, not in a whole flight). Also
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
-to PP-76). Handled in code but not flown: RealChute landings of abandoned stages (lane ASR-11), the
+to PP-76), and RealChute landings of abandoned stages (ASR-11). Handled in code but not flown: the
 classic TweakScale, StageRecovery.
 
 ## 3. The ranked list

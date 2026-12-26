@@ -42,6 +42,10 @@ namespace Parsek.Reaim
         /// would jump at the planet's edge otherwise.</summary>
         bool Reaches(double pathDeg);
 
+        /// <summary>The sharpest corner at a moon's edge on such a path, as the step of the ship's velocity against the moon
+        /// there over its speed (2 is straight back); infinite where the path leads nowhere.</summary>
+        double SharpestEdgeStep(double pathDeg);
+
         /// <summary>The bodies whose orbits turn on such a path, <paramref name="planet"/> and its moons, each by its
         /// own angle.</summary>
         TurnedBodies BodiesAt(string planet, double pathDeg);

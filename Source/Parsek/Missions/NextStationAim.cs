@@ -59,6 +59,7 @@ namespace Parsek
         public IReadOnlyList<double> OnlyTurns => null;
         public bool Meets(double pathDeg) => true;
         public bool Reaches(double pathDeg) => true;
+        public double SharpestEdgeStep(double pathDeg) => 0.0;
         public TurnedBodies BodiesAt(string planet, double pathDeg) => planet;
 
         public double WayOnExtraDegrees(double pathDeg, out double fromUT)

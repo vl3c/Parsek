@@ -475,8 +475,11 @@ namespace Parsek
             if (sectionIndex < 0)
                 return false;
             TrackSection section = traj.TrackSections[sectionIndex];
+            // Past the section's last sample or before its first, the positioner draws the edge seam.
             if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
-                    section, playbackUT, out _, out _))
+                    section, playbackUT, out _, out _)
+                && !DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                    traj.TrackSections, sectionIndex, playbackUT, out _, out _, out _, out _))
             {
                 return false;
             }
@@ -968,7 +971,7 @@ namespace Parsek
                     traj,
                     playbackUT,
                     out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
-                && diagnostic.BodyFixedFramesCoverUT;
+                && diagnostic.SectionSurfaceDrawsUT;
         }
 
         internal static double ResolvePredictedOrbitTailContinuityBlendSeconds(

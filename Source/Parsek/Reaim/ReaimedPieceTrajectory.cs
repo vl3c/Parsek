@@ -66,6 +66,9 @@ namespace Parsek.Reaim
             inclination = inner.TerminalOrbitInclination;
             lan = inner.TerminalOrbitLAN;
             argPe = inner.TerminalOrbitArgumentOfPeriapsis;
+            if (turnedBodies.Tilts != null && inner.TerminalOrbitBody != null
+                && turnedBodies.Tilts.TryGetValue(inner.TerminalOrbitBody, out ITiltedTurn tilt))
+                tilt.Whole.TurnElements(ref inclination, ref lan, ref argPe);
             if (terminalTurnDeg == 0.0)
                 return;
             if (axis == null)
