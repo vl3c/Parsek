@@ -830,6 +830,7 @@ namespace Parsek
             Recording rec, string precPath, string vesselPath, string ghostPath, bool resolveVersions)
         {
             SidecarResolution precResolution = default(SidecarResolution);
+            string precHead = precPath, vesselHead = vesselPath, ghostHead = ghostPath;
             if (resolveVersions)
             {
                 rec.SidecarVersionsResolved = true;
@@ -846,6 +847,16 @@ namespace Parsek
                     || precResolution.Source == SidecarResolveSource.Version);
             bool precReadFromVersion = resolveVersions
                 && precResolution.Source == SidecarResolveSource.Version;
+            // Read before the files are, like the save gate's own stamp.
+            bool readsHeads = string.Equals(precPath, precHead, StringComparison.Ordinal)
+                && string.Equals(vesselPath, vesselHead, StringComparison.Ordinal)
+                && string.Equals(ghostPath, ghostHead, StringComparison.Ordinal);
+            var statesBeforeRead = new SidecarVerifiedStamps.Stamp
+            {
+                PrecPath = precPath, VesselPath = vesselPath, GhostPath = ghostPath,
+            };
+            if (readsHeads)
+                statesBeforeRead.ReadFileStates();
 
             // Load .prec trajectory file
             // ConfigNode.Save writes the node's contents (values + children),
@@ -1044,6 +1055,8 @@ namespace Parsek
                 snapshotSummary.VesselState, vesselPath, rec.VesselSnapshotHash, resolveVersions);
             rec.GhostSnapshotHash = HashOfLoadedSnapshot(
                 snapshotSummary.GhostState, ghostPath, rec.GhostSnapshotHash, resolveVersions);
+            if (readsHeads)
+                StampFilesReadByLoad(rec, probe, snapshotSummary, statesBeforeRead, precPath, vesselPath, ghostPath);
 
             if (!RecordingStore.SuppressLogging)
             {
@@ -1053,6 +1066,41 @@ namespace Parsek
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Stamps the files a load just read, so the first save after it does not read them all
+        /// again. The load reads more than the save gate's deep check
+        /// (<see cref="AreRecordingFilesCurrentAtPaths"/>) does; the conditions here are the ones
+        /// the check holds and a load lets pass: another epoch under a named hash, an older
+        /// generation, a header without an id, a snapshot file the load had no use for.
+        /// </summary>
+        private static void StampFilesReadByLoad(
+            Recording rec, TrajectorySidecarProbe probe, SnapshotSidecarLoadSummary snapshots,
+            SidecarVerifiedStamps.Stamp statesBeforeRead,
+            string precPath, string vesselPath, string ghostPath)
+        {
+            if (probe.SidecarEpoch != rec.SidecarEpoch
+                || probe.SchemaGeneration != RecordingStore.CurrentRecordingSchemaGeneration
+                || probe.FormatVersion != rec.RecordingFormatVersion
+                || !string.Equals(probe.RecordingId, rec.RecordingId, StringComparison.Ordinal)
+                || !SnapshotFileWasRead(statesBeforeRead.Vessel, snapshots.VesselState)
+                || !SnapshotFileWasRead(statesBeforeRead.Ghost, snapshots.GhostState))
+                return;
+            SidecarVerifiedStamps.Stamp stamp = DescribeForStamp(rec, precPath, vesselPath, ghostPath);
+            stamp.Prec = statesBeforeRead.Prec;
+            stamp.Vessel = statesBeforeRead.Vessel;
+            stamp.Ghost = statesBeforeRead.Ghost;
+            if ((stamp.VesselExpected && !stamp.Vessel.Exists) || (stamp.GhostExpected && !stamp.Ghost.Exists))
+                return;
+            SidecarVerifiedStamps.Record(stamp);
+        }
+
+        private static bool SnapshotFileWasRead(
+            SidecarVerifiedStamps.FileState state, SnapshotSidecarLoadState loaded)
+        {
+            return loaded == SnapshotSidecarLoadState.Loaded
+                || (loaded == SnapshotSidecarLoadState.Missing && !state.Exists && state.Length == 0);
         }
 
         internal static string HashOfLoadedSnapshot(
@@ -1527,6 +1575,17 @@ namespace Parsek
         /// </summary>
         internal static bool AreRecordingFilesCurrentForSave(Recording rec, out string reason)
         {
+            return AreRecordingFilesCurrentForSave(rec, null, out reason);
+        }
+
+        /// <summary>
+        /// As <see cref="AreRecordingFilesCurrentForSave(Recording, out string)"/>, with the
+        /// recordings folder already listed (null: each file is asked). A listing taken before this
+        /// recording's files were written must not be passed.
+        /// </summary>
+        internal static bool AreRecordingFilesCurrentForSave(
+            Recording rec, SidecarFolderListing listing, out string reason)
+        {
             reason = null;
             if (rec == null)
             {
@@ -1547,7 +1606,19 @@ namespace Parsek
             string ghostPath = RecordingPaths.ResolveSaveScopedPath(
                 RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId));
             return AreRecordingFilesCurrentAtPathsStamped(
-                rec, precPath, vesselPath, ghostPath, out reason, out _);
+                rec, precPath, vesselPath, ghostPath, out reason, out _, listing);
+        }
+
+        /// <summary>Whether a trajectory was ever written for this recording; when not,
+        /// <paramref name="reason"/> is the deep check's own <c>trajectory-missing</c>.</summary>
+        internal static bool TrajectoryFileExists(Recording rec, out string reason)
+        {
+            string path = RecordingPaths.ValidateRecordingId(rec?.RecordingId)
+                ? RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildTrajectoryRelativePath(rec.RecordingId))
+                : null;
+            bool exists = !string.IsNullOrEmpty(path) && File.Exists(path);
+            reason = exists ? null : "trajectory-missing";
+            return exists;
         }
 
         /// <summary>
@@ -1557,7 +1628,7 @@ namespace Parsek
         /// </summary>
         internal static bool AreRecordingFilesCurrentAtPathsStamped(
             Recording rec, string precPath, string vesselPath, string ghostPath,
-            out string reason, out bool fromStamp)
+            out string reason, out bool fromStamp, SidecarFolderListing listing = null)
         {
             fromStamp = false;
             reason = null;
@@ -1570,18 +1641,20 @@ namespace Parsek
             if (string.IsNullOrEmpty(precPath))
                 return AreRecordingFilesCurrentAtPaths(rec, precPath, vesselPath, ghostPath, out reason);
 
-            // The accepted format is the recording's own layout, the number the deep check
-            // compares the .prec header with: a lifted merge target (its number moved 1 -> 2)
-            // misses the stamp its v1 file earned and is deep-checked, which then rewrites it.
-            SidecarVerifiedStamps.Stamp current = SidecarVerifiedStamps.Capture(
-                rec.RecordingId,
-                rec.SidecarEpoch,
-                rec.RecordingFormatVersion,
-                RecordingStore.CurrentRecordingSchemaGeneration,
-                SnapshotSidecarCodec.CurrentFormatVersion,
-                rec.VesselSnapshot != null,
-                IsGhostSnapshotExpectedForSave(rec),
-                precPath, vesselPath, ghostPath);
+            // The folder's listing answers first, without a question to the disk; what it does not
+            // confirm is asked file by file, and only those answers are ever stamped.
+            SidecarVerifiedStamps.Stamp current = DescribeForStamp(rec, precPath, vesselPath, ghostPath);
+            if (listing != null
+                && listing.TryGetState(precPath, out current.Prec)
+                && listing.TryGetState(vesselPath, out current.Vessel)
+                && listing.TryGetState(ghostPath, out current.Ghost)
+                && SidecarVerifiedStamps.IsVerified(current))
+            {
+                fromStamp = true;
+                return true;
+            }
+
+            current.ReadFileStates();
             if (SidecarVerifiedStamps.IsVerified(current))
             {
                 fromStamp = true;
@@ -1594,6 +1667,26 @@ namespace Parsek
             else
                 SidecarVerifiedStamps.Forget(precPath);
             return ok;
+        }
+
+        /// <summary>
+        /// What a stamp of this recording holds besides the file states. The accepted format is the
+        /// recording's own layout, the number the deep check compares the .prec header with: a
+        /// lifted merge target (its number moved 1 -> 2) misses the stamp its v1 file earned and is
+        /// deep-checked, which then rewrites it.
+        /// </summary>
+        private static SidecarVerifiedStamps.Stamp DescribeForStamp(
+            Recording rec, string precPath, string vesselPath, string ghostPath)
+        {
+            return SidecarVerifiedStamps.Describe(
+                rec.RecordingId,
+                rec.SidecarEpoch,
+                rec.RecordingFormatVersion,
+                RecordingStore.CurrentRecordingSchemaGeneration,
+                SnapshotSidecarCodec.CurrentFormatVersion,
+                rec.VesselSnapshot != null,
+                IsGhostSnapshotExpectedForSave(rec),
+                precPath, vesselPath, ghostPath);
         }
 
         private static bool IsGhostSnapshotExpectedForSave(Recording rec)
@@ -2246,15 +2339,13 @@ namespace Parsek
                     precPath, rec.RecordingId, SidecarKind.Prec);
                 changes.Add(precChange);
 
-                SidecarFileCommitBatch.StagedChange vesselChange = null;
-                SidecarFileCommitBatch.StagedChange ghostChange = null;
+                SnapshotHeadWrite vesselWrite = null;
+                SnapshotHeadWrite ghostWrite = null;
                 if (rec.VesselSnapshot != null)
                 {
-                    vesselChange = SidecarFileCommitBatch.StageRetainedWrite(
-                        path => WriteSnapshotSidecar(path, rec.VesselSnapshot),
-                        vesselPath, rec.RecordingId, SidecarKind.Vessel);
-                    changes.Add(vesselChange);
-                    wroteVesselSnapshot = true;
+                    vesselWrite = StageSnapshotUnlessUnchanged(
+                        rec.VesselSnapshot, vesselPath, rec.RecordingId, SidecarKind.Vessel, changes);
+                    wroteVesselSnapshot = vesselWrite.Change != null;
                 }
                 else if (rec.VesselSnapshotGivenAway)
                 {
@@ -2286,11 +2377,9 @@ namespace Parsek
                     }
                     else
                     {
-                        ghostChange = SidecarFileCommitBatch.StageRetainedWrite(
-                            path => WriteSnapshotSidecar(path, rec.GhostVisualSnapshot),
-                            ghostPath, rec.RecordingId, SidecarKind.Ghost);
-                        changes.Add(ghostChange);
-                        wroteGhostSnapshot = true;
+                        ghostWrite = StageSnapshotUnlessUnchanged(
+                            rec.GhostVisualSnapshot, ghostPath, rec.RecordingId, SidecarKind.Ghost, changes);
+                        wroteGhostSnapshot = ghostWrite.Change != null;
                     }
                 }
                 else if (ghostSnapshotMode == GhostSnapshotMode.AliasVessel &&
@@ -2307,9 +2396,9 @@ namespace Parsek
                 // Memory now holds exactly the bytes just written. A kind not written this
                 // time keeps its hash: its head is still the file memory last wrote or read.
                 rec.PrecHash = precChange.StagedHash;
-                if (vesselChange != null)
+                if (vesselWrite != null)
                 {
-                    rec.VesselSnapshotHash = vesselChange.StagedHash;
+                    rec.VesselSnapshotHash = vesselWrite.LandedHash(vesselPath);
                     rec.VesselSnapshotGivenAway = false;
                 }
                 else if (clearGivenAwayVesselSnapshot)
@@ -2326,8 +2415,8 @@ namespace Parsek
                             $"vesselPath='{FormatPathForSidecarLog(vesselPath)}'");
                     }
                 }
-                if (ghostChange != null)
-                    rec.GhostSnapshotHash = ghostChange.StagedHash;
+                if (ghostWrite != null)
+                    rec.GhostSnapshotHash = ghostWrite.LandedHash(ghostPath);
                 else if (deletedStaleGhostSnapshot)
                     rec.GhostSnapshotHash = null;
 
@@ -2362,6 +2451,8 @@ namespace Parsek
                         $"snapshotCompression={SnapshotSidecarCodec.CurrentCompressionLevelLabel} " +
                         $"ghostSnapshotMode={ghostSnapshotMode} " +
                         $"wroteVessel={wroteVesselSnapshot} wroteGhost={wroteGhostSnapshot} " +
+                        $"unchangedVessel={vesselWrite != null && !wroteVesselSnapshot} " +
+                        $"unchangedGhost={ghostWrite != null && !wroteGhostSnapshot} " +
                         $"deletedStaleGhost={deletedStaleGhostSnapshot} " +
                         $"readableMirrorsEnabled={mirrorSummary.Enabled} " +
                         $"wroteReadableTrajectory={mirrorSummary.WroteTrajectory} " +
@@ -2402,6 +2493,43 @@ namespace Parsek
                 }
                 return false;
             }
+        }
+
+        /// <summary>One snapshot of a recording write: a staged change, or nothing to write because
+        /// the file already holds this snapshot (<see cref="SnapshotHeadMemo"/>).</summary>
+        private sealed class SnapshotHeadWrite
+        {
+            public SidecarFileCommitBatch.StagedChange Change;
+            public string UnchangedFileHash;
+            public string PayloadHash;
+            public int PayloadLength;
+
+            /// <summary>The hash of the file once the batch is applied; remembers a write.</summary>
+            public string LandedHash(string path)
+            {
+                if (Change == null)
+                    return UnchangedFileHash;
+                SnapshotHeadMemo.Remember(path, PayloadHash, PayloadLength, Change.StagedHash);
+                return Change.StagedHash;
+            }
+        }
+
+        private static SnapshotHeadWrite StageSnapshotUnlessUnchanged(
+            ConfigNode snapshot, string path, string recordingId, SidecarKind kind,
+            List<SidecarFileCommitBatch.StagedChange> changes)
+        {
+            byte[] payload = SnapshotSidecarCodec.SerializeWrappedPayload(snapshot);
+            var write = new SnapshotHeadWrite
+            {
+                PayloadHash = SidecarContentHash.Compute(payload),
+                PayloadLength = payload.Length,
+            };
+            if (SnapshotHeadMemo.Holds(path, write.PayloadHash, write.PayloadLength, out write.UnchangedFileHash))
+                return write;
+            write.Change = SidecarFileCommitBatch.StageRetainedWrite(
+                staged => SnapshotSidecarCodec.WritePayload(staged, payload), path, recordingId, kind);
+            changes.Add(write.Change);
+            return write;
         }
 
         private static ReadableMirrorReconcileSummary ReconcileReadableSidecarMirrors(
@@ -2611,12 +2739,6 @@ namespace Parsek
             precNode.AddValue("sidecarEpoch", sidecarEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture));
             TrajectoryTextSidecarCodec.SerializeTrajectoryInto(precNode, rec);
             SafeWriteConfigNode(precNode, path);
-        }
-
-        // Thin duplicate of RecordingStore's snapshot writer until codec ownership settles.
-        private static void WriteSnapshotSidecar(string path, ConfigNode node)
-        {
-            SnapshotSidecarCodec.Write(path, node);
         }
 
         private static void WriteReadableSnapshotMirror(string path, ConfigNode node)

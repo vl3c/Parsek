@@ -51,6 +51,27 @@ When referencing prior item numbers from source comments or plans, consult the r
 - ~~Fix:~~ `ForgedFlights.Entry.TakesLevel` takes such a step always (up to 1e-7 m/s dearer). Set for `tylo-vall-laythe-landing`, whose times stay as they were (FFL-26 flies them). Before, a change of 1e-14 in the solver's input moved its end by 151 s.
 - Open: a dozen other flights depend on the digits the same way, among them `kerbin-station-mun-ground-and-back` (5,040 s), `kerbin-station-mun-base-and-back` (9,134 s), `kerbin-mun-minmus-landings-and-home` (2,897 s) and `kerbin-station-mun-ground-kerbin-station` (2,590 s). The rule for all of them would move about ten flights for good, so the waits of FFL-25 and FFL-57 and the tables would have to be read again.
 
+## ~~SAVE-FREEZE-MANY-RECORDINGS~~: every save stops the game for up to a second in a career of 640 recordings [FILED and FIXED 2026-12-26 (1.0.6) from the owner's two play logs; performance only; live flight owed]
+
+- What the owner saw: a quicksave or autosave took Parsek 0.29 to 0.34 s (median), 0.8 to 1.0 s late in a long flight, and 1.7 to 2.6 s on the first save after a load. Logs on the PC: `logs/flights/steam-2026-12-26/` and `logs/flights/steam-2026-12-26_1644/`.
+- Cause and fix, by the log's own times:
+  - Finished recordings (0.1 to 0.4 s, all of them already known to be unchanged): the save asked Windows for the length and time of 1,900 files one by one. `SidecarFolderListing` reads the folder once. It only confirms a stamp; anything else is asked file by file, and only those answers are stamped. Windows only; elsewhere as before.
+  - The same loop printed about 1,300 lines, one for each detail of each recording. `TreeSaveDetailLog` counts them into one line (`OnSave: tree details written: ...`). Outside a save every line still prints.
+  - The flight in progress: its recordings were read before they were written, though they are written whatever the read says; that read is gone. Both ship snapshots were packed and written each time, although the ghost's was the same in 48 of 48 saves and the ship's in 29 of 36. `SnapshotHeadMemo` remembers what this process wrote, and an unchanged one is left on disk. The hashes and kept versions are as before.
+  - Turning a snapshot into text cost most of the packing: stock's `ConfigNode.ToString` copies the whole text for every line. `ConfigNodeText` writes the same characters into one buffer (56 parts, mono on a Linux box: 13.0 ms before, 1.4 ms after).
+  - Baselines: two of UT 0 share one mirror file, and each save wrote it twice. Only the last one writes it now; the save's own node holds both.
+  - First save after a load: all files were read and checked again right after the load had read them. The load now stamps what it read (`StampFilesReadByLoad`, only where it checked at least what the save checks), and a baseline mirror that already holds the right text is not written again.
+- The setting "readable sidecar mirrors" (off by default) was on in that install. It writes a text copy of each recording in flight at every save: about 0.3 of the 0.84 s of the slowest save in flight (16:20:24). Not changed: it does what it says.
+- Tests: `SaveCostManyRecordingsTests` (each shortcut and the case it must not take), `SidecarVerifiedStampTests`.
+- **Live flight owed:** the same career; compare `OnSave: ...ms` and the `sidecar gate` line, which now names `committedTrees=` and `folderListing=` (a number on Windows, never `none`), and the times at the end of `OnSave: wrote external game-state files`.
+- The 100 ms frame at 15:22:36.794: 80 ms of it is one debris recording's files going to disk as it left physics range (the same step took 18 ms in the median of 112 writes, 188 ms at most), with a garbage collection in the same frame. An unchanged snapshot is no longer written there either; the rest stays.
+
+## LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s [FILED 2026-12-26 from the owner's play log; performance only; open]
+
+- `OnLoad` 12.3 s at the first load of a run, 13.0 and 6.3 s at two loads from disk later, 4.4 s entering the Tracking Station with a commit.
+- First load: 5.6 s read the 648 recordings (8.6 ms each), 6.1 s read all 92 save files of the career to see which kept file versions they still name (`ParsekFileCollector.ScanReferrers`). The second part is remembered while the game runs (1.4 s with 7 changed saves), not between runs.
+- Ideas, not decided: keep the list of names per save file on disk, next to its length and time; read the recordings of finished flights only when something needs their path.
+
 ## ~~FRAME-COST-MANY-RECORDINGS~~: Parsek costs about 4 ms a flight frame in a career of 637 recordings with no ghost on screen [FILED and FIXED 2026-12-26 (1.0.6) from the owner's play log; performance; live flight owed]
 
 - What the owner saw: 637 recordings in 54 trees, no ghost. `parsekFlight update` was about 3.9 ms a frame (median), 2.0 to 3.6 ms of it the flags pass (`playbackFlagsPass total`, 4 to 6 microseconds a recording), and a few single frames of 35 to 61 ms.

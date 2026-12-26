@@ -467,9 +467,28 @@ namespace Parsek.Tests
             Assert.False(GameStateStore.WriteMirrorUnlessUnchanged(node, path));
             Assert.True(File.Exists(path));
 
-            // A Cold load forgets what this process wrote.
+            // A Cold load forgets what this process wrote; the file itself then answers.
             GameStateStore.ResetForSaveLoad();
+            DateTime before = File.GetLastWriteTimeUtc(path);
+            Assert.True(GameStateStore.WriteMirrorUnlessUnchanged(node, path));
+            Assert.Equal(before, File.GetLastWriteTimeUtc(path));
+            GameStateStore.ResetForSaveLoad();
+            node.SetValue("funds", "6");
             Assert.False(GameStateStore.WriteMirrorUnlessUnchanged(node, path));
+            Assert.Contains("funds = 6", File.ReadAllText(path));
+        }
+
+        [Fact]
+        public void OnlyTheLastBaselineOfOneUT_WritesTheirFile()
+        {
+            var node = new ConfigNode("BASELINES");
+            foreach (double ut in new[] { 0.0, 0.0, 50.0 })
+                node.AddNode(GameStateStore.BuildBaselineNode(new GameStateBaseline { ut = ut }));
+            Assert.True(GameStateStore.LoadBaselinesFromSaveNode(node));
+
+            Assert.True(GameStateStore.LaterBaselineSharesFile(0));
+            Assert.False(GameStateStore.LaterBaselineSharesFile(1));
+            Assert.False(GameStateStore.LaterBaselineSharesFile(2));
         }
     }
 }

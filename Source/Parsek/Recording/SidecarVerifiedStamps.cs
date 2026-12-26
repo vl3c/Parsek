@@ -64,6 +64,13 @@ namespace Parsek
             public FileState Vessel;
             public FileState Ghost;
 
+            public void ReadFileStates()
+            {
+                Prec = ReadFileState(PrecPath);
+                Vessel = ReadFileState(VesselPath);
+                Ghost = ReadFileState(GhostPath);
+            }
+
             public bool Matches(Stamp other)
             {
                 return other != null
@@ -128,11 +135,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Reads the set's file states. The accepted versions are the ones the deep check accepts
+        /// A stamp without its file states (<see cref="Stamp.ReadFileStates"/>). The accepted versions are the ones the deep check accepts
         /// (the caller passes the recording's own trajectory format, the build's current schema
         /// generation and snapshot format), so this type names no recording type.
         /// </summary>
-        internal static Stamp Capture(
+        internal static Stamp Describe(
             string recordingId, int sidecarEpoch,
             int acceptedFormatVersion, int acceptedSchemaGeneration, int acceptedSnapshotFormatVersion,
             bool vesselExpected, bool ghostExpected,
@@ -150,9 +157,6 @@ namespace Parsek
                 PrecPath = precPath,
                 VesselPath = vesselPath,
                 GhostPath = ghostPath,
-                Prec = ReadFileState(precPath),
-                Vessel = ReadFileState(vesselPath),
-                Ghost = ReadFileState(ghostPath),
             };
         }
 

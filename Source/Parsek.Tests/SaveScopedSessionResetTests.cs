@@ -44,6 +44,8 @@ namespace Parsek.Tests
             typeof(RecordingSidecarStore),
             // SAVE-CLEAN-RECORDINGS-RECHECKED: the save gate's verified stamps.
             typeof(SidecarVerifiedStamps),
+            // SAVE-FREEZE-MANY-RECORDINGS: what this process last wrote to each snapshot file.
+            typeof(SnapshotHeadMemo),
             typeof(RecordingFileJanitor),
             typeof(SceneEntryVesselScope),
             typeof(CommittedTreeRestoreAttempt),

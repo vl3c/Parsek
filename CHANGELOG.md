@@ -810,6 +810,8 @@ Not released yet.
   (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
 - **Hundreds of past flights slow each frame of a new one much less,** by about half when no ghost
   is on screen. (FRAME-COST-MANY-RECORDINGS)
+- **Saving a career with hundreds of recordings stops the game for much less time,** most of all
+  the first save after a load. (SAVE-FREEZE-MANY-RECORDINGS)
 - **Recovering a ship full of science no longer freezes the game for seconds,** and a deployed
   experiment's result costs half the hitch. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 - **No more freezes of 10 seconds or more when time warp ends** after you researched several
