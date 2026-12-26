@@ -280,6 +280,16 @@ def waits_for_a_large_job(plan, before, busy_limits):
     return plan[0] > before[0] and any(high > job_mb(plan[1]) + UNIT_HIGH_MB for high in busy_limits)
 
 
+def processes_for_new_jobs(plan, busy, room):
+    """The number a job reads when its build is done. A runner that lost the
+    label keeps its job, so while more are busy than the plan has, the number
+    is one that all of them fit in."""
+    shards = max(plan[1], FEWEST_SHARDS)
+    while busy > plan[0] and shards > FEWEST_SHARDS and busy * job_mb(shards) > room:
+        shards -= 1
+    return shards
+
+
 def plan_labels(runners, target):
     """(names to label, names to unlabel, services to start). Busy runners keep
     the label first, then those that have it, then the lowest number. A runner
@@ -447,11 +457,12 @@ def scale(dry_run):
     if waits_for_a_large_job(plan, before, busy_limits):
         plan, streak = before, UP_READINGS - 1
     target, shards = plan
+    count = processes_for_new_jobs(plan, len(busy_limits), room)
     add, remove, start = plan_labels(runners, target)
     print("runners taking jobs: %d -> %d of %d (%d busy), test processes %d -> %d%s | room MB: %s | Windows free %d, commit free %d, "
           "WSL holds %d, used %d (jobs %d) | KSP running %d, copies in use %d%s%s" % (
               current, target, len(runners), sum(1 for r in runners if r["busy"]), before[1], shards,
-              " [%s]" % why if why else "",
+              (" (%d for now)" % count if shards and count != shards else "") + (" [%s]" % why if why else ""),
               " ".join("%s=%d" % kv for kv in sorted(rooms.items())), win["free"], win["commit_free"],
               win["vm_resident"], wsl["used"], wsl["jobs"], len(win["ksp"]), len(used),
               " | release.py runs (at most %d, test hosts %d)" % (most, win["testhosts"]) if win["release"] else "",
@@ -465,8 +476,8 @@ def scale(dry_run):
     # Limits before the count, so no job starts more processes than it may hold.
     for r in runners:
         if r["online"] and shards:
-            set_limits(r["name"], shards, r["busy"])
-    write_file(SHARDS_FILE, "%d\n" % (shards or FEWEST_SHARDS))
+            set_limits(r["name"], count, r["busy"])
+    write_file(SHARDS_FILE, "%d\n" % count)
     for name in add:
         gh_api("actions/runners/%d/labels" % ids[name], "-X", "POST", "-f", "labels[]=" + LABEL)
     for name in start:

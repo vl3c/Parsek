@@ -165,6 +165,19 @@ class ScaleTests(unittest.TestCase):
         self.assertEqual((plan, shards), ((2, 4), 4))
         self.assertIn("POST actions/runners/22/labels", calls)
 
+    def test_two_running_jobs_do_not_grow_when_one_runner_loses_the_label(self):
+        pair = [runner(1, busy=True), runner(2, busy=True)]
+        limits = {"parsek-pc-1": 8300, "parsek-pc-2": 8300}
+        self.assertEqual(self.scale(13910, (2, 4), pair, limits),
+                         ((1, 6), 3, ["DELETE actions/runners/22/labels/parsek-pc"]))
+        pair[1] = runner(2, busy=True, labelled=False)
+        for before in ((0, 0), (1, 3), (1, 5), (1, 6)):
+            plan, shards, calls = self.scale(13910, before, pair, limits)
+            self.assertLessEqual(2 * scaler.job_mb(shards), 13910)
+            self.assertEqual([c for c in calls if "Memory" in c], [])
+        pair[1] = runner(2, labelled=False)
+        self.assertEqual(self.scale(13910, (1, 6), pair, limits)[1], 6)
+
 
 class LabelTests(unittest.TestCase):
     def test_a_busy_runner_keeps_its_label_before_an_idle_one(self):

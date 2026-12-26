@@ -15,6 +15,7 @@ More test processes make each run shorter, more runners take more runs at once, 
 
 - While `scripts/release.py` runs on the PC, at most one runner takes jobs, in three processes, and 10 GB are kept for its two test hosts, so CI goes on there without disturbing the package build.
 - Down is at once, up takes two readings in a row with 0.3 GB to spare.
+- A runner that loses the label finishes its job. While more jobs run than the plan has runners, a job that is still building gets only as many test processes as fit beside the others.
 - `CI_LOCAL_RUNNER=off`, or a file `automation/.ci-runner-hold` in the umbrella folder, takes every label, so no new CI job starts on the PC (for a lane that measures time or load). Set it back afterwards.
 - With no labelled runner left, a job already queued for the PC for three minutes has its run cancelled and, a reading or two later, run again in full on GitHub (the newest run of a branch only; the list is in `/var/lib/parsek-ci-scaler/reroute.json`).
 - See it: `journalctl -u parsek-ci-heartbeat -n 20` in the distro prints one line per reading with every number in it; `parsek-ci-scaler --dry-run` prints the decision without acting.
