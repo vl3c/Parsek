@@ -110,8 +110,10 @@ namespace Parsek
         private readonly StayCuts stayCuts;
 
         /// <summary>True for a schedule that can never leave docked time out: it times what comes
-        /// after a docked wait by the wait itself. A flight to a moon has no such wait.</summary>
-        internal bool RefusesStayCuts => ladder != null && !(ladder.Overhead is MoonTurn);
+        /// after a docked wait by the wait itself. A flight to a moon has no such wait, nor has one from a station down
+        /// to the ground alone.</summary>
+        internal bool RefusesStayCuts => ladder != null && !(ladder.Overhead is MoonTurn)
+            && LadderMeeting?.LetsDockedTimeOut != true;
 
         /// <summary>True when every launch leaves out a supply route's or looped mission's docked time.</summary>
         internal bool CarriesStayCuts => stayCuts != null;

@@ -74,7 +74,8 @@ namespace Parsek
                 return true;
             LoopPathTurn turn = LadderMeeting.Companions.GoesOn(member, out LowOrbitCompanions.Left left)
                 ? PathTurnOf(left) : PathTurn;
-            shiftSeconds = launch.Path.KnobSeconds(turn, ut, launch.LeavesAfterSeconds + lateSeconds);
+            // Docked time left out is no shift: the ground it was spent on turns with the path.
+            shiftSeconds = launch.Path.KnobSeconds(turn, ut, launch.LeavesAfterSeconds + lateSeconds + StayCutSecondsBefore(ut));
             return true;
         }
 

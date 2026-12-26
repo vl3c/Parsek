@@ -315,8 +315,10 @@ namespace Parsek
             LoopStationApproachPlan plan = unit.StationApproach;
             while (plan != null && plan.IsStartDock)
                 plan = plan.Next;
-            return plan == null || source == null
-                ? double.NaN : source.ReadStationOrbit(plan.StationPid, plan.StationGuid).ReadUT;
+            // A flight that meets no station after the one it leaves has none to read it with.
+            return source == null ? double.NaN
+                : plan != null ? source.ReadStationOrbit(plan.StationPid, plan.StationGuid).ReadUT
+                : source is ILaunchClock clock ? clock.NowUT : double.NaN;
         }
 
         // What makes a loop's next build the same flight: the player's settings, and which part of which

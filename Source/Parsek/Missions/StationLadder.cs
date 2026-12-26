@@ -661,7 +661,8 @@ namespace Parsek
         /// <paramref name="next"/> is the leg on to one more station, null for none, and
         /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>).
         /// <paramref name="spanSeconds"/> is the recorded run's length, asked for only when a launch can wait
-        /// before its dock (<see cref="LowOrbitMeeting"/>). False
+        /// before its dock (<see cref="LowOrbitMeeting"/>). Every launch leaves out <paramref name="stayCuts"/>, all of
+        /// them after the last thing that is timed, <paramref name="lastTimedEventUT"/>. False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
@@ -670,7 +671,8 @@ namespace Parsek
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
             string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
             bool isLoop = false, bool loopChain = false, bool meetsLaterToo = false,
-            IReadOnlyList<StationLegOn> further = null, IReadOnlyList<StationUndock> undocks = null)
+            IReadOnlyList<StationLegOn> further = null, IReadOnlyList<StationUndock> undocks = null,
+            MissionRelaunchSchedule.StayCuts stayCuts = null, double lastTimedEventUT = double.NaN)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -712,7 +714,10 @@ namespace Parsek
             }
             ApplyUndocks(input, undocks);
             var candidate = new MissionRelaunchSchedule(
-                input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
+                input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT, stayCuts)
+            {
+                LastTimedEventUT = lastTimedEventUT,
+            };
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
                 return false;
             schedule = candidate;

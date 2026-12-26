@@ -5,7 +5,6 @@
 // What is known to be wrong in the game today, said under the examples that show it: [examples, "route", "loop" or "" for both, the text].
 // Take a line out with the PR that corrects the game.
 const FAULTS = [
-  [["Mun station to Mun base"], "", "Known fault of the game: it waits until the station, the base and the Mun all stand exactly as in your flight. The path is not turned to where they are."],
   [
     ["Kerbin station to a higher station", "Kerbin station to a lower station", "Three Kerbin stations"],
     "loop",

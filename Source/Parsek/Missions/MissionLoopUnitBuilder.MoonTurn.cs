@@ -365,9 +365,10 @@ namespace Parsek
                     launch.PhaseLocked = true;
                     launch.RelaunchSchedule = sched;
                     launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
-                    launch.CadenceSeconds = launch.OverlapCadenceSeconds = Math.Max(
+                    launch.CadenceSeconds = Math.Max(
                         PlayedSpan(stayCuts, spanEndUT - spanStartUT),
                         double.IsNaN(sched.MinIntervalSeconds) ? spacing : sched.MinIntervalSeconds);
+                    launch.OverlapCadenceSeconds = OneShipAtATime(launch.CadenceSeconds, spanEndUT - spanStartUT);
                     if (!SuppressLogging)
                     {
                         var ic = CultureInfo.InvariantCulture;
