@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-26, Stash and Seal on a ship that ended safely (todo
+SEAL-ON-A-LANDED-SHIP-DOES-NOTHING). No new control. `Seal` on a row that offers `Stash` + `Seal`
+now takes both buttons off that row for good. After `Stash`, a launch recorded in several pieces
+shows `Fly` + `Seal` on its row, as every other row did, and the mission's own line keeps
+`Rewind`.
+
 SURFACE CHANGE 2026-12-24, Camera Tools Continued in a watch (owner decision, todo
 CAMERA-TOOLS-IN-WATCH, `docs/dev/design-far-watch.md` 7.10): no new text. V while the mod films posts
 the existing `Camera: Free` / `Camera: Horizon Locked` of the view it gives back. The mod's own window
@@ -967,6 +973,10 @@ own vessels with one name are numbered `Kerbal X [2]` in the row, in every phras
 names it and in the expanded `after undock: X left` line (a ship KSP re-pidded at an undock is
 the same vessel and keeps its name). Empty state: `No missions recorded yet.`, one sentence in the
 house muted grey (`ParsekUI.GetEmptyStateStyle`, the empty-list voice of every window).
+
+Only the rows in view are drawn, with an empty space of the exact height for the rest
+(`VisibleRowWindow`, 2026-12-26); a GUI tree dump still lists every row. A new row method asks
+`BeginRow` first and ends with `EndRow` (gate `VisibleRowWindowTests`).
 
 The header row sits outside the scroll view and every header cell is 32 px tall
 (`ColHeaderHeight`). Each mission is a two-line BAR whose lines lay out the same columns as
@@ -2629,7 +2639,7 @@ wave-6 lane plan, the grammar and refusals in
 | `op=state key=srcRecordings\|srcActions\|srcEvents` | the three source-OFF row-population branches, all reading `true` in every existing dump | Timeline |
 | `op=state key=archived` | the Recordings tab's Archive header filter ON (archived rows listed there; zero hosts carry one today) | Missions |
 | `op=state key=customRange` + `key=preset` | the Custom range (the window's only two sliders; between 2026-09-24 PR #1792 and the preset-row revert the key opened a Time fold), the `From:` / `To:` labels (zero hits), the four ranged presets and the active-range readout (that readout was removed 2026-09-25) | Timeline |
-| `op=state key=scrollY` | the window's first scrolled PNG. Note the dump already carried below-fold content with full rects, so this buys the PICTURE, not the data | Timeline |
+| `op=state key=scrollY` | the window's first scrolled PNG. Note the dump already carried below-fold content with full rects, so this buys the PICTURE, not the data | Timeline, Missions (Missions tab, 2026-12-26) |
 | `op=state key=expandedStats` | (REMOVED 2026-09-26 with the Recordings tab's Info toggle; the key no longer exists) | - |
 | ~~`op=state key=archivedMissions`~~ (removed 2026-09-30; the archive filter became per-mission Collapse, `op=expand key=mission:<id>`) | whole missions dropping out; the only way to exercise `DisplayBlockRendersAnything` and the corner-connector precedence table | Missions (Missions tab) |
 | `op=sort` | 20 Missions sort states, 16 Logistics, 10 Spawn Control - all zero captured, and each is materially different (the arrow moves AND the row order does, including group-vs-recording interleaving) | Missions, Logistics, Spawn Control |
