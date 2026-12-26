@@ -294,6 +294,13 @@ namespace Parsek
         internal System.Func<int, bool> IsGhostHeld;
 
         /// <summary>
+        /// Delegate set by the policy: does the slot's ghost fly on past the end of its recording (it
+        /// coasts for a later recording, or waits for its end spawn)? The policy places such a ghost
+        /// each frame, so a watch loads it as it was at the end (<see cref="ResolveWatchLoadUT"/>).
+        /// </summary>
+        internal System.Func<int, bool> IsGhostKeptPastEnd;
+
+        /// <summary>
         /// Delegate set by the flight host: the slot is held before its start (the Mission Rewatch
         /// countdown, design-mission-rewatch.md 5.4 as built): inside the hold window before its
         /// activation start the ghost is drawn standing at its first point instead of being
@@ -1531,6 +1538,7 @@ namespace Parsek
         {
             if (!ghostStates.TryGetValue(index, out var state) || state == null)
                 return false;
+            playbackUT = ResolveWatchLoadUT(index, traj, playbackUT);
             if (TryHandleParentAnchoredDebrisCoverageRetired(
                     index, traj, state, playbackUT, currentUT, TimeWarp.CurrentRate,
                     "GhostPlaybackEngine.EnsureGhostVisualsLoadedForWatch",
@@ -1551,6 +1559,24 @@ namespace Parsek
 
             SynchronizeLoadedGhostForWatch(index, traj, state, playbackUT, currentUT);
             return true;
+        }
+
+        /// <summary>
+        /// The UT a watch loads and poses a ghost at. A ghost kept past the end of its recording has no
+        /// recorded place at the clock: a ship that came off a parent would be retired there, and the
+        /// watch refused, while it is drawn on its end orbit. It is loaded at its end, and the
+        /// policy puts it on that orbit later in the same frame.
+        /// </summary>
+        internal double ResolveWatchLoadUT(int index, IPlaybackTrajectory traj, double playbackUT)
+        {
+            if (traj == null || !(playbackUT > traj.EndUT)
+                || IsGhostKeptPastEnd == null || !IsGhostKeptPastEnd(index))
+                return playbackUT;
+            ParsekLog.VerboseRateLimited("Engine", "watch-load-at-end-" + traj.RecordingId, string.Format(
+                CultureInfo.InvariantCulture,
+                "Watch loads a ghost that flies on past its end: #{0} \"{1}\" id={2} ut={3:F1} loadedAt={4:F1}",
+                index, traj.VesselName, traj.RecordingId, playbackUT, traj.EndUT), 5.0);
+            return traj.EndUT;
         }
 
         /// <summary>Whether the ghost is on the specified celestial body.</summary>
