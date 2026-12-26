@@ -60,6 +60,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-minmus-station-ground-and-back", 0.1, 900.0)]
         [InlineData("kerbin-station-minmus-station-ground-and-back", 0.6, 400.0)]
         [InlineData("kerbin-ground-mun-station-base-station-home", 0.5, 900.0)]
+        [InlineData("mun-station-kerbin-station-and-back", 0.1, 600.0)]
+        [InlineData("mun-station-kerbin-station-and-back", 0.7, -400.0)]
+        [InlineData("minmus-station-kerbin-station-and-back", 0.4, 900.0)]
         public void AShipUnderWay_KeepsItsWaits_AndTheNextOnesMeetThePushedStations(string name, double share, double aheadSeconds)
         {
             LoopFlight l = Play(name, false);
@@ -88,6 +91,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-station-minmus-station-ground-and-back", "Kerbin")]
         [InlineData("kerbin-station-minmus-station-ground-and-back", "Minmus")]
         [InlineData("kerbin-ground-mun-station-base-station-home", "Mun")]
+        [InlineData("mun-station-kerbin-station-and-back", "Kerbin")]
+        [InlineData("mun-station-kerbin-station-and-back", "Mun")]
+        [InlineData("minmus-station-kerbin-station-and-back", "Kerbin")]
         public void AStationThatIsGone_ALoopGoesOnWithout(string name, string body)
         {
             LoopFlight l = Play(name, false);
@@ -105,6 +111,8 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("kerbin-ground-minmus-station-base-station-home", "Minmus")]
         [InlineData("kerbin-ground-mun-station-base-station-home", "Mun")]
+        [InlineData("mun-station-kerbin-station-and-back", "Kerbin")]
+        [InlineData("minmus-station-kerbin-station-and-back", "Kerbin")]
         public void ARoute_WaitsForAStationThatIsGone_AndGoesOnWhenItIsBack(string name, string body)
         {
             LoopFlight l = Play(name, true);

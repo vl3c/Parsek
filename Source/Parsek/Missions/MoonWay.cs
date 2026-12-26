@@ -172,6 +172,25 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// The way of a launch that is at its station of the planet <paramref name="offsetSeconds"/> later than recorded and
+        /// at the moon <paramref name="atTheMoonSeconds"/> later, both given: the low orbit takes the turn and as many laps
+        /// as fit, the coast the rest. False when it cannot be flown. Pure.
+        /// </summary>
+        internal bool TryFlyBetween(double offsetSeconds, double atTheMoonSeconds, out FlownWay flown)
+        {
+            flown = default;
+            double left = isHome ? offsetSeconds - atTheMoonSeconds : atTheMoonSeconds - offsetSeconds;
+            if (lowOrbit == null)
+                return TryCoast(atTheMoonSeconds, left, SideTurn(atTheMoonSeconds, left), out flown.Way, out _);
+            double ahead = Ahead(atTheMoonSeconds), lap = TwoPi / Math.Abs(lowOrbit.Rate - tie.TurnRate), wait = lowOrbit.SecondsFor(ahead, tie.TurnRate);
+            if (lap - wait < SameTimeSeconds)
+                wait = 0.0;
+            wait += Math.Max(0.0, Math.Round((left - wait) / lap)) * lap;
+            return TryCoast(atTheMoonSeconds, left - wait, 0.0, out flown.Way, out _)
+                && (!(wait > SameTimeSeconds) || lowOrbit.TryMake(wait, ahead + tie.TurnRate * wait, out flown.Wait));
+        }
+
         // As TryFlyStraight, from the other end. When it is at the moon goes with the length of the coast, and with that how
         // far the moon's ground has turned: what the ship's speed steps by at the edge counts as a burn too.
         private bool TryFlyStraightFromStation(double offsetSeconds, ref double atTheMoonSeconds, out FlownWay flown)

@@ -53,6 +53,15 @@ namespace Parsek.Tests.LoopRules
                 case "tylo-slow": return new[] { Stop.Ground("Tylo"), Stop.Station("J", "Jool", 120000e3), Stop.Ground("Tylo") };
                 case "one-way-high": return new[] { Stop.Ground("Mun"), Stop.Station("K", "Kerbin", 4000e3) };
                 case "orbits": return new[] { Stop.Ground("Mun"), Stop.Orbit("Kerbin", 500e3, 2), k, Stop.Orbit("Kerbin", 300e3, 2), Stop.Ground("Mun") };
+                case "stations": return new[] { Stop.Station("M", "Mun", 50e3), k, Stop.Again("M") };
+                case "stations-minmus": return new[] { Stop.Station("N", "Minmus", 50e3), k, Stop.Again("N") };
+                case "stations-ike": return new[] { Stop.Station("I", "Ike", 50e3), Stop.Station("D", "Duna", 200e3), Stop.Again("I") };
+                case "stations-gilly": return new[] { Stop.Station("G", "Gilly", 15e3), Stop.Station("E", "Eve", 150e3), Stop.Again("G") };
+                case "two-stations": return new[] { Stop.Station("M", "Mun", 50e3), k, Stop.Station("H", "Mun", 80e3) };
+                case "station-to-base": return new[] { Stop.Station("M", "Mun", 50e3), k, Stop.AtBase("B", "Mun") };
+                case "station-to-ground": return new[] { Stop.Station("N", "Minmus", 50e3), k, Stop.Ground("Minmus") };
+                case "ground-to-station": return new[] { Stop.Ground("Minmus"), k, Stop.Station("N", "Minmus", 50e3) };
+                case "base-on-the-way": return new[] { Stop.Station("M", "Mun", 50e3), k, Stop.AtBase("B", "Mun"), Stop.Again("M") };
                 default: throw new ArgumentException(shape);
             }
         }
@@ -82,6 +91,18 @@ namespace Parsek.Tests.LoopRules
         [InlineData("mun-low-orbits", true, 7.0)]
         [InlineData("gilly", false, 20.0)]
         [InlineData("ike", false, 7.0)]
+        [InlineData("stations", false, 7.0)]
+        [InlineData("stations", true, 7.0)]
+        [InlineData("stations-minmus", false, 52.0)]
+        [InlineData("stations-minmus", true, 52.0)]
+        [InlineData("stations-ike", false, 34.0)]
+        [InlineData("stations-gilly", false, 20.0)]
+        [InlineData("two-stations", false, 7.0)]
+        [InlineData("two-stations", true, 7.0)]
+        [InlineData("station-to-base", false, 7.0)]
+        [InlineData("station-to-ground", false, 52.0)]
+        [InlineData("ground-to-station", false, 52.0)]
+        [InlineData("base-on-the-way", false, 7.0)]
         public void ItMeetsItsStationAndTheGround_OnEveryLaunch(string shape, bool route, double longestDays)
         {
             LoopFlight f = Fly(shape, route);
@@ -93,6 +114,14 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.WorstJump < 1600.0, audit.Table());
             Assert.True(audit.WorstEdgeFraction < 1e-3, audit.Table());
             Assert.True(audit.LongestSpacing < longestDays * 21600.0, audit.Table());
+            // catches: a dock back at the moon that is in time and yet drawn on the recorded path alone. A base stands on its ground and needs none.
+            foreach (AuditRow dock in audit.Of(LoopEventKind.Dock).Where(d => !d.Event.OnGround))
+            {
+                LoopStationApproachPlan plan = f.Unit.StationApproach;
+                while (plan != null && plan.StationPid != dock.Event.StationPid)
+                    plan = plan.Next;
+                Assert.True(plan != null, "no approach to " + dock.Event.StationPid);
+            }
         }
 
         // A station that goes round slower than the moon, or so high that the path to it is bent far aside.

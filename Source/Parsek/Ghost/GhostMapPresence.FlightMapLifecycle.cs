@@ -1039,6 +1039,50 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// PURE: the orbit segment a state-vector ghost goes over to: the one of
+        /// <paramref name="effectiveSegments"/> covering <paramref name="ut"/>, when the track section
+        /// there is a coast stored as an orbit (OrbitalCheckpoint). False everywhere else: beside an
+        /// anchor or under samples the ghost keeps following those.
+        /// </summary>
+        internal static bool TryFindCoastSegmentForStateVectorGhost(
+            IPlaybackTrajectory drawn, List<OrbitSegment> effectiveSegments, double ut, out OrbitSegment segment)
+        {
+            segment = default(OrbitSegment);
+            if (drawn?.TrackSections == null)
+                return false;
+            int section = TrajectoryMath.FindTrackSectionForUT(drawn.TrackSections, ut);
+            if (section < 0 || drawn.TrackSections[section].referenceFrame != ReferenceFrame.OrbitalCheckpoint)
+                return false;
+            OrbitSegment? covering = TrajectoryMath.FindOrbitSegmentForMapDisplay(effectiveSegments, ut);
+            segment = covering.GetValueOrDefault();
+            return covering.HasValue;
+        }
+
+        // Pass 3 helper: puts a state-vector ghost inside a recorded coast on the segment the reseed
+        // pass would draw there, and collects its orbit key so that pass has it from the next tick.
+        private static bool TryHandStateVectorGhostToCoastSegment(
+            int idx, IPlaybackTrajectory traj, IPlaybackTrajectory drawn, double currentUT, double effUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits,
+            ref List<KeyValuePair<int, (string body, double sma, double ecc)>> orbitUpdates)
+        {
+            List<OrbitSegment> effectiveSegments = ResolveEffectiveMapOrbitSegments(
+                idx, traj.RecordingId, traj.OrbitSegments, currentUT, loopUnits);
+            if (!TryFindCoastSegmentForStateVectorGhost(drawn, effectiveSegments, effUT, out OrbitSegment segment))
+                return false;
+            DriveGhostOrbitForLoopSample(
+                idx, traj, segment, TrackingStationGhostSource.Segment, currentUT, effUT, loopUnits,
+                effectiveOrbitSegments: effectiveSegments);
+            if (orbitUpdates == null)
+                orbitUpdates = new List<KeyValuePair<int, (string, double, double)>>();
+            orbitUpdates.Add(new KeyValuePair<int, (string, double, double)>(
+                idx, (segment.bodyName, segment.semiMajorAxis, segment.eccentricity)));
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "State-vector ghost map vessel for #{0} \"{1}\" goes over to its coast: effUT={2:F1} body={3} segmentUT={4:F1}-{5:F1}",
+                idx, traj.VesselName ?? "(null)", effUT, segment.bodyName ?? "(null)", segment.startUT, segment.endUT));
+            return true;
+        }
+
         // Pass 3 — state-vector orbit updates (physics-only suborbital) for existing ProtoVessels.
         // Runs only after the orchestrator's gate + preamble passed (committed already resolved and
         // non-null). Body relocated verbatim from the former "2b. State-vector orbit updates" pass,
@@ -1164,6 +1208,17 @@ namespace Parsek
                             loopEpochShiftSeconds: loopEpochShiftSeconds,
                             effectiveOrbitSegments: CoastBridgePlayback.PlaybackOrbitSegments(drawn));
                         CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteLifecycle);
+                        continue;
+                    }
+
+                    // A recorded coast is drawn from its orbit segment: a state-vector update inside
+                    // it is refused and the ghost would have no icon until the next recorded sample
+                    // (todo MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES). Hand it to the segment pass.
+                    if (TryHandStateVectorGhostToCoastSegment(
+                            idx, traj, drawn, currentUT, effUT, loopUnits, ref stateVectorSegmentUpdates))
+                    {
+                        if (toExitStateVector == null) toExitStateVector = new List<int>();
+                        toExitStateVector.Add(idx);
                         continue;
                     }
 

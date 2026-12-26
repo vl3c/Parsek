@@ -61,7 +61,7 @@ Not released yet.
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
-  way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
+  way in is turned to its landing place, with a bend, at times a jump. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **A looped ship no longer stands still while its engine burns at another planet** on flights to
@@ -94,6 +94,8 @@ Not released yet.
   as they reach that moon's planet. (LOOP-JUMPS-ON-ARRIVAL)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
+- **A replayed ship keeps its icon on the flight map as it coasts away from a station** or a burn,
+  also after a time jump. (MAP-ICON-MISSING-ON-A-COAST-AFTER-SAMPLES)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
 - **Loops and routes to a station on a slightly tilted orbit round a moon launch far more often,**

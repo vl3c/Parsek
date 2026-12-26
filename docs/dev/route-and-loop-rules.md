@@ -255,6 +255,9 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   day of the target later, so that its place is under it, and one that goes on to a moon up to one lap of the moon later. So a flight that was fast on purpose stays fast, and a normal one flies the cheapest path or one close to it.
   Where the cheapest of these paths comes in on a side the recorded way in cannot be turned to, the ship takes the cheapest that comes in on
   the right one, within the same time and price (a flight from a small tilted planet to Kerbin; the stock planets hardly need it).
+  The same for a landing on a planet that turns too slowly to wait for (Moho): its way in stands over its landing place, so the side
+  is fixed by the time of arrival, and a path that comes in there is taken where one is within that time and price
+  (follows from the sentence before; built 2026-12-25, to be confirmed by the owner, see "A turned way in").
   Not for a flight that passes another planet on the way: there the first clean launch decides (Rare alignments, lines 2 and 4).
   It counts for the way out and the way home of one recording, each by itself. (Follows from the rules, 12-24.)
   When no pair of paths of a window gives both ways within 20%, the nearest one that is clean flies; the loop does not wait for another window.
@@ -348,8 +351,12 @@ position" (12-23 21:22). At Moho the jump is 13,600 to 19,300 km, the size of it
 only for a turned way in: a ship that leaves a planet still does not jump (12-22 18:03).
 
 **Today** (PR of 2026-12-24): built for landings on a planet, in loops and routes. The game also jumps where the path
-to the turned way in would leave the planets' plane steeply, so on the recorded Moho flight 12 of 21 windows jump and
-one of them has a corner below 90 degrees (69). Moons are built (section 11); tilted orbits before the landing and aiming at Duna are not.
+to the turned way in would leave the planets' plane steeply, now and then with a corner below 90 degrees. Since 2026-12-25
+a window takes a path from the side of the landing place where G7's time and price allow one: straight down to a Moho base
+2 of the first 12 launches jump (it was 6), and on the recorded Moho flight 8 of 21 (it was 11). Such a window costs more
+fuel than its cheapest path, within G7's price limit. To be confirmed by the owner, because "No fuel is spent" below was
+said when every window flew its cheapest path; G7 came a day later. Moons are built (section 11); tilted orbits before the
+landing and aiming at Duna are not.
 
 So every window can be flown on its cheapest path. In the estimate above the ship comes from outside in 12 of the 23
 windows and jumps in 11. No fuel is spent to make a corner smaller or to avoid a jump. Decided, 12-23 21:20: the path
@@ -489,7 +496,8 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
   moon is when the ship leaves it, or comes back. What is left of a lap is waited beside the station in the low orbit flown there, or each coast is flown up to 5% longer or shorter with a small
   burn. A moon's ground that turns under the ship (Minmus, Gilly) is waited for in the low orbit round the moon, after the launch and before the landing. With no such orbit the part of
   the flight at the moon turns with that ground, and the ship passes the edge of the moon's space at an angle; a launch where that is more than some 44 degrees is left out.
-  From a base on Minmus a ship leaves every 12 to 50 days, from the Mun every 3 to 6. A second station, on either side, is not timed yet: such a loop keeps the interval the player set.
+  From a base on Minmus a ship leaves every 12 to 50 days, from the Mun every 3 to 6. The same from a station round the moon, or back to one (12-25): the ship leaves when that station
+  stands where the way begins, and docks on a pass of the one it comes back to. The waits are the same two, and one more small burn. A second station round the planet is not timed yet: such a loop keeps the interval the player set.
 - A flight that goes down from its station round the moon to a base or the ground and comes back to that station on the same visit (12-25) docks with it both times: all that is flown
   at the Mun is turned with it as one, so the station is there again without a timing of its own. At Minmus and Gilly the ground
   turns under the station: there the ship goes on round the moon beside its station until the ground is where it was recorded (up to some 10 hours at Minmus), flies down and back, and waits once more in its last level

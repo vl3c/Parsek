@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE LAUNCH PAD TO A STATION ROUND MINMUS, DOWN TO A BASE, BACK UP TO THE SAME STATION AND HOME, TWO
 # LAUNCHES RUNNING.
-# AUTHORED 2026-12-25 (todo MOON-TURN), not flown yet. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-25 (todo MOON-TURN). Flown dry by `ReplayLaneSpecTests`. GREEN 2026-12-25 on its first flight (`2026-12-25_2145`, 541 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): the ground of Minmus turns under the station. After the first dock the
 # ship goes on round Minmus in the station's own orbit until the base is where it was recorded, 7.6 hours on launch 0 and 9.1
@@ -35,7 +35,7 @@ tier = "operator"
 #   1 reuse: FFL-67 ends at the base; FFL-99 is the same at the Mun, whose ground needs no wait.
 #   2 explicit-UT waits only. 3 dwells at 1x: 14 s at the launch, 23 s at the undock, 50 s to a dock, 35 s over an edge, 25 s
 #   over the start of the longer coast and over its burn. 4 jumps for the rest. 5 no burn. 6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count. 8 tier operator; expected wall about 600 s (seven loads). 9 flight_efficiency.py owed.
+#   7 windows: exact recording count. 8 tier operator; expected wall about 600 s (seven loads). 9 flight_efficiency.py: 465 s of 541 in 13 warps.
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-ground-minmus-station-base-station-home) from the launch pad to a station round Minmus, down to a base, back to the station and home, looped: it waits for the turning ground beside the station, docks with the live station again on two launches and crosses the edge of Minmus with no step (todo MOON-TURN)."
 instanceProfile = "stock-minimal"

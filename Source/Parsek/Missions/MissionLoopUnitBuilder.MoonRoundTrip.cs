@@ -7,9 +7,10 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>The launches such a mission can be taken on, or null with <paramref name="refusal"/> and its
-        /// <paramref name="reason"/> in words. <paramref name="dock"/> is its station.</summary>
+        /// <paramref name="reason"/> in words. <paramref name="dock"/> is its station,
+        /// <paramref name="from"/> and <paramref name="to"/> the ones round the moon it leaves and comes back to, null for none.</summary>
         private static MoonRoundTrip ReadMoonRoundTrip(
-            in LaunchPlanRequest request, in MoonTrip trip, List<MoonTrip.Piece> pieces, StationEnd dock, IReadOnlyList<Recording> riders,
+            in LaunchPlanRequest request, in MoonTrip trip, List<MoonTrip.Piece> pieces, StationEnd dock, StationEnd from, StationEnd to, IReadOnlyList<Recording> riders,
             out string refusal, out string reason)
         {
             var geometry = (IStationGeometrySource)request.Bodies;
@@ -38,8 +39,8 @@ namespace Parsek
             }
             var aimed = new MoonBends.Ways
             {
-                ComesBack = true, HomeTurnsAlone = toOrbit == null, HomeStretches = toOrbit == null,
-                OutTurnsAlone = backOrbit == null, OutStretches = backOrbit == null,
+                ComesBack = true, HomeTurnsAlone = toOrbit == null, HomeStretches = toOrbit == null || from != null,
+                OutTurnsAlone = backOrbit == null, OutStretches = backOrbit == null || to != null,
             };
             MoonTrip turned = trip;
             turned.TouchesPlanet = false;
@@ -53,6 +54,10 @@ namespace Parsek
                 // ship passes the edge at an angle, and a launch where that is too wide is left out.
                 if (TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, null, aimed)?.AnyTime != true)
                 {
+                    refusal = LaunchRefusals.EndsDoNotMeet;
+                    reason = "the moon's ground turns under its station";
+                    if ((ways.LeavesGround && from != null) || (ways.ComesToGround && to != null))
+                        return null;
                     upOrbit = !ways.LeavesGround ? null : OrbitOfTheLander(pieces, ground.Value, request, double.NegativeInfinity, trip.CrossingUTs[0]);
                     downOrbit = !ways.ComesToGround ? null : OrbitOfTheLander(pieces, ground.Value, request, trip.LastCrossingUT, double.PositiveInfinity);
                 }
@@ -69,6 +74,10 @@ namespace Parsek
                 return null;
             if (moon == null)
                 return null;
+            refusal = LaunchRefusals.StationOutOfReach;
+            if ((from != null && (ways.LeavesStation = PassesAtTheMoon(request, from, moon, moonName, geometry, false, out reason)) == null)
+                || (to != null && (ways.ComesToStation = PassesAtTheMoon(request, to, moon, moonName, geometry, false, out reason)) == null))
+                return null;
             refusal = LaunchRefusals.EndsDoNotMeet;
             if ((ways.ToPlanet = MoonWay.TryBuild(true, dock.Tie, moon, toOrbit, out reason)) == null
                 || (ways.Back = MoonWay.TryBuild(false, dock.Tie, moon, backOrbit, out reason)) == null)
@@ -83,8 +92,11 @@ namespace Parsek
                 return null;
             refusal = LaunchRefusals.StationOutOfReach;
             MoonRoundTrip round = MoonRoundTrip.TryBuild(moon, trip, ways, companions, out reason);
-            if (round != null)
-                refusal = null;
+            if (round == null)
+                return null;
+            refusal = null;
+            round.StartStation = from?.Timing;
+            round.StartStationAsItStands = from != null;
             return round;
         }
 
