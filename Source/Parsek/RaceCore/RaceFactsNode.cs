@@ -35,7 +35,7 @@ namespace Parsek
         private readonly HashSet<string> flybys = new HashSet<string>();
 
         internal const string NodeFlyby = "FLYBY";
-        private const string KeyCrossedUT = "crossedUT", KeyRecordedNow = "recordedNow", KeyPid = "pid", KeyGuid = "guid";
+        private const string KeyCrossedUT = "crossedUT", KeyRecordedNow = "recordedNow", KeyPid = "pid", KeyGuid = "guid", KeyMission = "mission";
 
         internal void Note(bool testTooling, IEnumerable<StandingMark> saveMarks, IEnumerable<StandingDebugCompletion> debugCompletions = null,
             IEnumerable<FlybyFact> flybysSeen = null)
@@ -119,6 +119,8 @@ namespace Parsek
                     added.AddValue(KeyGuid, flyby.LaunchGuid);
                 if (flyby.RecordingId != null)
                     added.AddValue(StandingCodec.KeyRecordingId, flyby.RecordingId);
+                if (flyby.MissionId != 0)
+                    added.AddValue(KeyMission, flyby.MissionId.ToString(CultureInfo.InvariantCulture));
             }
         }
 
@@ -138,6 +140,7 @@ namespace Parsek
                     LaunchGuid = row.GetValue(KeyGuid), RecordingId = row.GetValue(StandingCodec.KeyRecordingId),
                 };
                 uint.TryParse(row.GetValue(KeyPid), NumberStyles.None, CultureInfo.InvariantCulture, out flyby.Pid);
+                uint.TryParse(row.GetValue(KeyMission), NumberStyles.None, CultureInfo.InvariantCulture, out flyby.MissionId);
                 if (!string.IsNullOrEmpty(flyby.MilestoneId) && TryReadDate(row, out flyby.UT) && TryReadDate(row, out flyby.CrossedUT, KeyCrossedUT))
                     read.Add(flyby);
             }

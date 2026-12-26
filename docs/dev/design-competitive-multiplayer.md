@@ -2476,8 +2476,17 @@ is shown as "unverified" and scores nothing. Notes from the review:
   recovery), and by the elements in the row it crosses the body's border inwards within one second of the
   date. Everything else stays unverified: a ship that was never recorded, one that was touched before, an orbit that
   leads elsewhere, and a second body met on the way (only the orbit the flight ended on is followed). The recorded orbit may
-  differ from the second stock saw by a minute and a thousandth of the way. When a dropped stage crosses first, the date
-  is that of the ship of its mission. The fly-by of a flown ship is dated by the crossing as well.
+  differ from the second stock saw by a minute and a thousandth of the way. The fly-by of a flown ship is dated by the
+  crossing as well.
+  - A dropped piece can cross first, also one that was never recorded (past the limit of recorded debris; stock's number
+    of the launch, `mission` in the fact, tells its mission). The date is then that of a ship of its mission: by the orbit it was
+    left on, else the piece's own date when the mission was being flown then, else the moment a ship of the mission was
+    flown in over the border later on. With none of these it is unverified.
+  - A Re-Fly has the ship and the launch of the flight it replaces, but it is another way. Being flown at the old date it
+    shows nothing: the date counts only when the new flight left the ship on an orbit that leads there. When the new flight gets
+    there itself, stock reports that and the later date counts. A flight the optimizer cut or joined is still the same one.
+  - While a shared mission is flown on, its rows are those of the newest standing, and the fly-by is not
+    shared a second time without a flight.
 - Stock completes the "return from" milestones when the vessel touches down on Kerbin
   (checked in the stock code: on the change to landed or splashed), not at recovery, so they
   fall inside the flight.

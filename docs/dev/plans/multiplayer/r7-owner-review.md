@@ -103,7 +103,12 @@ Owner: "Count the fly-by and warn" on the card. The warning about cheats is R7-0
   - A save from before this build has no such facts, and its fly-bys stay as they were.
   - Not covered: a second body met on one coast (Kerbin to the Sun to Duna with no flight in between).
   - Lane `RACE-33-flyby-outside-flight` with the mission `b5_mun_coast`, not flown yet. The board oracle dates a fly-by by
-    the crossing too.
+    the crossing too, and one with nobody flying by the date the game shares, so that a near tie is judged by the same
+    two dates; the oracle does not check that date.
+  - After the review (2026-12-26): a Re-Fly does not show the date of the flight it replaced by being flown then
+    (`OwnerOf`; the replaced flight stays in the store, so a noted id that is gone was joined by the optimizer into the
+    piece before it, which no Re-Fly made). A piece with no recording is known by stock's launch number (`FLYBY`, `mission`).
+    A coasting ship's fly-by has one row while its mission is flown on (`MilestoneTable.Build`).
 
 ### R7-06 The Space Race window: Ranking and Timeline tabs
 

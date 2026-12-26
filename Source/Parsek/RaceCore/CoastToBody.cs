@@ -1,3 +1,5 @@
+using System;
+
 namespace Parsek
 {
     /// <summary>
@@ -8,6 +10,17 @@ namespace Parsek
     internal sealed class CoastToBody
     {
         internal const string MilestoneStep = "/Flyby";
+
+        /// <summary>
+        /// How far the date that the recorded orbit gives may be from the one stock saw: a minute, and a thousandth of
+        /// the way there. The orbit is the one of a ship still in physics, whose last trembling grows with the way.
+        /// </summary>
+        private const double NearSeconds = 60, NearPartOfTheWay = 0.001;
+
+        internal static double DateWithin(double secondsOnTheWay)
+        {
+            return NearSeconds + NearPartOfTheWay * Math.Max(0, secondsOnTheWay);
+        }
 
         /// <summary>Its body is the one both go around.</summary>
         internal readonly OrbitSegment LastOrbit;
@@ -23,6 +36,12 @@ namespace Parsek
             Reached = reached;
             GravParameter = gravParameter;
             SphereRadius = sphereRadius;
+        }
+
+        /// <summary>Whether a date stock gave can be the one of this row (<see cref="StandingMilestone.Coast"/>).</summary>
+        internal bool IsDateOf(double sharedUT, double crossedUT)
+        {
+            return Math.Abs(sharedUT - crossedUT) <= DateWithin(sharedUT - LastOrbit.epoch);
         }
 
         internal bool LeadsTo(string milestoneId, double ut, double slackSeconds)

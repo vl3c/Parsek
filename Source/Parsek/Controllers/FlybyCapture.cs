@@ -24,7 +24,20 @@ namespace Parsek
             Note(GameStateRecorder.QualifyMilestoneId(node), ut,
                 CrossedAt(vessel.orbit != null ? vessel.orbit.epoch : double.NaN, ut, TimeWarp.fixedDeltaTime),
                 VesselEndCapture.IsRecordedNow(ParsekFlight.Instance, vessel.persistentId), vessel.persistentId,
-                vessel.id != System.Guid.Empty ? vessel.id.ToString("N") : null, vessel.vesselName);
+                vessel.id != System.Guid.Empty ? vessel.id.ToString("N") : null, vessel.vesselName, MissionOf(vessel));
+        }
+
+        /// <summary>
+        /// The number stock gives every part of one launch (<c>ShipConstruction.AssembleForLaunch</c>), which a dropped
+        /// piece keeps. The parts of a ship that is not loaded are in its snapshot alone.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static uint MissionOf(Vessel vessel)
+        {
+            if (vessel.loaded && vessel.rootPart != null)
+                return vessel.rootPart.missionID;
+            var parts = vessel.protoVessel?.protoPartSnapshots;
+            return parts != null && parts.Count > 0 ? parts[0].missionID : 0;
         }
 
         /// <summary>
@@ -36,13 +49,15 @@ namespace Parsek
             return orbitEpoch <= ut && orbitEpoch >= ut - timeStep - 1 ? orbitEpoch : ut;
         }
 
-        internal static void Note(string milestoneId, double ut, double crossedUT, bool recordedNow, uint pid, string launchGuid, string name)
+        internal static void Note(string milestoneId, double ut, double crossedUT, bool recordedNow, uint pid, string launchGuid, string name,
+            uint missionId = 0)
         {
             Recording flight = recordedNow ? null : RaceExportSource.FlightOf(EffectiveState.ComputeERS(), pid, launchGuid, crossedUT);
             if (!FactCapture.NoteFlyby(new FlybyFact
                 {
                     MilestoneId = milestoneId, UT = ut, CrossedUT = crossedUT, RecordedNow = recordedNow,
                     Pid = recordedNow ? 0 : pid, LaunchGuid = recordedNow ? null : launchGuid, RecordingId = flight?.RecordingId,
+                    MissionId = recordedNow || flight != null ? 0 : missionId,
                 }))
                 return;
             var ic = CultureInfo.InvariantCulture;

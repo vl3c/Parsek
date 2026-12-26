@@ -38,6 +38,8 @@ namespace Parsek
         internal string LaunchGuid;
         /// <summary>Its last finished flight at that moment; null with none, or when one was being recorded.</summary>
         internal string RecordingId;
+        /// <summary>Stock's number of the launch its parts came up with; only for a piece with no flight, else 0.</summary>
+        internal uint MissionId;
     }
 
     /// <summary>

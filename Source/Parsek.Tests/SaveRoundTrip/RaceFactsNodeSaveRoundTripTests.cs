@@ -98,17 +98,18 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             var a = new FlybyFact { MilestoneId = "Mun/Flyby", UT = 0.1 + 0.2, CrossedUT = 0.1, Pid = 4000000000, LaunchGuid = "0123456789abcdef0123456789abcdef", RecordingId = "r1" };
             var b = new FlybyFact { MilestoneId = "Mun/Flyby", UT = 5, CrossedUT = 5, RecordedNow = true };
+            var c = new FlybyFact { MilestoneId = "Mun/Flyby", UT = 6, CrossedUT = 6, Pid = 8, MissionId = 4000000001 };
             var written = new RaceFactsNode();
-            written.Note(false, None, null, new[] { a, b, a });
+            written.Note(false, None, null, new[] { a, b, c, a });
             ConfigNode node = Saved(written);
             ConfigNode unread = node.AddNode(RaceFactsNode.NodeFlyby);
             unread.AddValue("id", "Minmus/Flyby");
             unread.AddValue("ut", "soon");
             RaceFactsNode facts = Loaded(node);
-            Assert.Equal(new[] { a, b }, facts.Flybys);
+            Assert.Equal(new[] { a, b, c }, facts.Flybys);
             facts.Note(false, None, null, new[] { b });
             Assert.Equal(node.ToString(), Saved(facts).ToString());
-            Assert.Equal(3, node.CountNodes);
+            Assert.Equal(4, node.CountNodes);
         }
 
         [Fact]

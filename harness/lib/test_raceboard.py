@@ -42,6 +42,11 @@ def noted(milestone, ut, crossed, recorded=False):
             "recordedNow=%s flight=r1 pid=7 vessel='Mun probe'" % (milestone, ut, crossed, recorded)]
 
 
+def shared_flyby(milestone, ut, date, flight="r1"):
+    return ["[LOG 12:00:01.500] [Parsek][VERBOSE][RaceExport] Fly-by of a ship nobody was flying: id=%s reported=%.2f "
+            "date=%.2f flight=%s how=on-its-orbit" % (milestone, ut, date, flight)]
+
+
 def board(rows, players=(ANA, BOB), ladder="standard-1"):
     """``rows``: row id -> (holder or None, points)."""
     held = {p: [r for r in rows.values() if r[0] == p] for p in players}
@@ -152,6 +157,18 @@ class OracleTests(unittest.TestCase):
                             + mark("shared", 9 * DAY + 5000)) + "\n"
             res = self.judge(log, handed, block(readings=("shared",)))
             self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
+
+    def test_a_flyby_with_nobody_flying_counts_from_the_date_that_is_shared(self):
+        # Stock saw Bob's ship cross 5 s before Ana's; its recorded orbit says 5 s after.
+        handed = [{"player": ANA, "milestone": "Mun/Flyby", "ut": 9 * DAY + 1000}]
+        seen = noted("Mun/Flyby", 9 * DAY + 1600, 9 * DAY + 995) + reached("Mun/Flyby", 9 * DAY + 1600)
+        for flight, holder, date in (("r1", ANA, 1005), ("<none>", BOB, 995)):
+            log = "\n".join([gate(BOB)] + seen
+                            + shared_flyby("Mun/Flyby", 9 * DAY + 1600, 9 * DAY + 1005, flight)
+                            + board({"Mun/Flyby": (holder, 1)}) + mark("shared", 9 * DAY + 5000)) + "\n"
+            res = self.judge(log, handed, block(readings=("shared",)))
+            self.assertEqual((rb.STATUS_PASS, ()), (res.status, res.mismatches + res.errors))
+            self.assertEqual([9 * DAY + 1000, 9 * DAY + date], [a["ut"] for a in res.to_dict()["awards"]])
 
     def test_the_crossing_of_one_save_is_not_read_for_the_next(self):
         log = "\n".join([gate(ANA)] + noted("Mun/Flyby", 900, 800) + [gate(BOB)] + reached("Mun/Flyby", 5000)
@@ -384,6 +401,10 @@ class SourceSyncTests(unittest.TestCase):
                 (("TestCommands", "TestCommandMissionMark.cs"), '"MISSIONMARK label="'),
                 (("Controllers", "FlybyCapture.cs"), '"Fly-by noted: id=" + milestoneId + " ut="'),
                 (("Controllers", "FlybyCapture.cs"), '+ " crossed="'),
+                (("RaceExport", "RaceExportSource.Flybys.cs"),
+                 '"Fly-by of a ship nobody was flying: id=" + row.MilestoneId + " reported="'),
+                (("RaceExport", "RaceExportSource.Flybys.cs"),
+                 '+ " date=" + row.UT.ToString("F2", ic) + " flight=" + (isShown ? row.RecordingId : "<none>") + " how="'),
                 (("TestCommands", "ParsekTestCommandAddon.ListHandles.cs"),
                  '"listhandles kind={0} count={1} truncated={2}{3}"')):
             with self.subTest(literal=literal):

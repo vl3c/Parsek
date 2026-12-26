@@ -180,10 +180,19 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>Stock says it at <see cref="Reported"/>; what the ledger and the capture make of it.</summary>
-        private void Reach(string recorded = null, uint pid = 7, string guid = Guid1, bool recordedNow = false, double? crossed = null, string id = "Mun/Flyby")
+        private void Reach(string recorded = null, uint pid = 7, string guid = Guid1, bool recordedNow = false, double? crossed = null, string id = "Mun/Flyby",
+            uint mission = 0, double at = Reported)
         {
-            Ledger.AddAction(new GameAction { Type = GameActionType.MilestoneAchievement, ActionId = id, MilestoneId = id, UT = Reported, RecordingId = recorded });
-            FlybyCapture.Note(id, Reported, crossed ?? crossing + 0.4, recordedNow, pid, guid, "Mun probe");
+            Ledger.AddAction(new GameAction { Type = GameActionType.MilestoneAchievement, ActionId = id, MilestoneId = id, UT = at, RecordingId = recorded });
+            FlybyCapture.Note(id, at, crossed ?? crossing + 0.4, recordedNow, pid, guid, "Mun probe", mission);
+        }
+
+        /// <summary>Each shared date: <c>flight@date</c>, and why it does not count.</summary>
+        private static string Dates()
+        {
+            Standing shared = Read(Share());
+            var cover = new FlightCover(shared.Recordings, shared.Leftovers);
+            return string.Join("; ", shared.Milestones.Select(m => m.RecordingId + "@" + m.UT.ToString("F2", CultureInfo.InvariantCulture) + " " + (cover.WhyNotProved(m) ?? "counts")));
         }
 
         private static byte[] Share(Func<string, ReachedBody?> bodies = null)
@@ -368,6 +377,207 @@ namespace Parsek.Tests.Race
             Assert.StartsWith(FlightCover.NoFlight + " @20000.00", OnTheBoardOfARival(Share()));
         }
 
+        // ------------------------------------------------------------------ the ship was flown again since
+
+        private static OrbitSegment LowOrbit()
+        {
+            return new OrbitSegment { bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.001, inclination = 0.1, epoch = 1500 };
+        }
+
+        /// <summary>A Re-Fly of the probe: the same ship and launch, and the old flight, or its end, is not shown any more.</summary>
+        private Recording FlyAgain(double end, OrbitSegment orbit, string replaced = "probe", params Recording[] beside)
+        {
+            Recording again = Probe("again", end, orbit);
+            again.ExplicitStartUT = 1500;
+            again.CreatingSessionId = "session";
+            RecordingTree tree = RecordingStore.CommittedTrees[0];
+            foreach (Recording rec in beside.Concat(new[] { again }))
+            {
+                rec.TreeId = tree.Id;
+                tree.AddOrReplaceRecording(rec);
+                RecordingStore.AddCommittedInternal(rec);
+            }
+            var scenario = new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation> { new RecordingSupersedeRelation { RelationId = "r", OldRecordingId = replaced, NewRecordingId = "again" } },
+                RecordingRewindRetirements = new List<RecordingRewindRetirement>(), LedgerTombstones = new List<LedgerTombstone>(), RewindPoints = new List<RewindPoint>(),
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            scenario.BumpSupersedeStateVersion();
+            EffectiveState.ResetCachesForTesting();
+            Assert.DoesNotContain(EffectiveState.ComputeERS(), r => r.RecordingId == replaced);
+            return again;
+        }
+
+        /// <summary>The new flight is in low orbit at the old date.</summary>
+        [Fact]
+        public void FlownAgain_AndNotThereThen_NothingCounts()
+        {
+            AddTree("t1", Probe());
+            Reach();
+            FlyAgain(30000, LowOrbit());
+            Assert.StartsWith(FlightCover.NoFlight + " @", OnTheBoardOfARival(Share()));
+            Assert.Contains(logLines, l => l.Contains("flight=<none> how=its-flight-was-flown-again"));
+        }
+
+        [Fact]
+        public void FlownAgain_AndThereLater_OnlyTheLaterDateCounts()
+        {
+            AddTree("t1", Probe());
+            Reach();
+            FlyAgain(30000, LowOrbit());
+            Reach("again", recordedNow: true, crossed: 25000.25, at: 25000.3);
+            Assert.Equal("@" + (crossing + 0.4).ToString("F2", CultureInfo.InvariantCulture) + " no-flight; again@25000.25 counts", Dates());
+        }
+
+        /// <summary>A new flight that leaves the ship on the way there shows it as the old one did.</summary>
+        [Fact]
+        public void FlownAgain_AndLeftOnTheSameWay_ItsOrbitCounts()
+        {
+            AddTree("t1", Probe());
+            Reach();
+            FlyAgain(1900, toMun);
+            Assert.Equal(Counts("again"), OnTheBoardOfARival(Share()));
+        }
+
+        /// <summary>The rewind keeps the piece before it under the old id, and the mother ship was being flown at the date.</summary>
+        [Fact]
+        public void FlownAgainFromTheMiddle_TheMotherShipDoesNotShowTheOldDate()
+        {
+            Recording mother = Probe("mother", 21000, LowOrbit(), 9, Guid2);
+            mother.ExplicitStartUT = 1000;
+            AddTree("t1", Probe(), mother);
+            Reach("mother");
+            Assert.Equal(Counts("probe"), "counts @" + Read(Share()).Milestones[0].UT.ToString("F2", CultureInfo.InvariantCulture) + " probe");
+            Recording head = RecordingStore.CommittedTrees[0].Recordings["probe"], tip = Probe("tip");
+            head.ExplicitEndUT = tip.ExplicitStartUT = 1500;
+            head.TerminalStateValue = null;
+            head.ChainId = tip.ChainId = "chain";
+            head.ChainIndex = 0;
+            tip.ChainIndex = 1;
+            FlyAgain(30000, LowOrbit(), "tip", tip);
+            Assert.StartsWith(FlightCover.NoFlight + " @", OnTheBoardOfARival(Share()));
+        }
+
+        public enum CutOrJoined { Cut, Joined, JoinedButFlownAgain }
+
+        /// <summary>The optimizer cut the noted flight, or put it into the piece before: it is the same flight.</summary>
+        [Theory]
+        [InlineData(CutOrJoined.Cut, "counts")]
+        [InlineData(CutOrJoined.Joined, "counts")]
+        [InlineData(CutOrJoined.JoinedButFlownAgain, FlightCover.NoFlight)]
+        public void AFlightThatHasTheDate_IsFoundUnderItsNewId(CutOrJoined what, string said)
+        {
+            Recording longer = Probe("longer", Reported + 100, LowOrbit());
+            longer.ExplicitStartUT = what == CutOrJoined.Cut ? 1000 : 5000;
+            longer.ChainId = "chain";
+            AddTree("t1", longer);
+            Reach();
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            Recording piece = Probe("piece", Reported + 100, LowOrbit());
+            piece.ExplicitStartUT = what == CutOrJoined.Cut ? 5000 : 1000;
+            piece.ChainId = "chain";
+            if (what == CutOrJoined.Cut)
+            {
+                longer.ExplicitEndUT = 5000;
+                longer.TerminalStateValue = null;
+                longer.ChainIndex = 0;
+                piece.ChainIndex = 1;
+                AddTree("t1", longer, piece);
+            }
+            else
+            {
+                piece.CreatingSessionId = what == CutOrJoined.JoinedButFlownAgain ? "session" : null;
+                AddTree("t1", piece);
+            }
+            Assert.StartsWith(said + " @", OnTheBoardOfARival(Share()));
+        }
+
+        // ------------------------------------------------------------------ a piece with no flight of its own
+
+        private const uint Launch = 1113355608;
+
+        private Recording OfLaunch(Recording rec, uint mission = Launch)
+        {
+            rec.VesselSnapshot.AddNode("PART").AddValue("mid", mission.ToString(CultureInfo.InvariantCulture));
+            return rec;
+        }
+
+        /// <summary>A piece past the limit of recorded debris is there before the ship that is being flown.</summary>
+        [Fact]
+        public void APieceWithNoFlight_IsThereFirst_TheFlownShipShowsIt()
+        {
+            Recording flown = OfLaunch(Probe("flown", Reported + 100, LowOrbit()));
+            flown.ExplicitStartUT = 1000;
+            AddTree("t1", flown);
+            Reach("flown", 8, Guid2, crossed: 19990.25, mission: Launch);
+            Assert.Equal("counts @19990.25 flown", OnTheBoardOfARival(Share()));
+        }
+
+        [Theory]
+        [InlineData(Launch, true)]
+        [InlineData(Launch + 1, false)]
+        public void APieceWithNoFlight_IsThereFirst_TheShipLeftOnTheSameWayIsDatedByItsOrbit(uint mission, bool counts)
+        {
+            AddTree("t1", OfLaunch(Probe()));
+            FlyAnother();
+            Reach("other", 8, Guid2, crossed: crossing - 3, mission: mission);
+            string said = OnTheBoardOfARival(Share());
+            if (counts)
+                Assert.Equal(Counts("probe"), said);
+            else
+                Assert.StartsWith(FlightCover.NoFlight + " @", said);
+        }
+
+        public enum Arrival { InOneFlight, CutAtTheBorder, NotSeen }
+
+        /// <summary>The ship was left on another orbit, and later flown in over the border: that is its own date.</summary>
+        [Theory]
+        [InlineData(Arrival.InOneFlight)]
+        [InlineData(Arrival.CutAtTheBorder)]
+        [InlineData(Arrival.NotSeen)]
+        public void APieceWithNoFlight_IsThereFirst_TheShipIsDatedByItsOwnArrival(Arrival what)
+        {
+            Recording next = OfLaunch(Probe("next", 40000, LowOrbit()));
+            next.ExplicitStartUT = what == Arrival.InOneFlight ? 29000 : 30000;
+            if (what == Arrival.InOneFlight)
+                next.Points.Add(new TrajectoryPoint { ut = 29000, bodyName = "Kerbin" });
+            next.Points.Add(new TrajectoryPoint { ut = 30000, bodyName = "Mun" });
+            Recording before = Probe("before", 30000, LowOrbit());
+            before.ExplicitStartUT = 29000;
+            before.TerminalStateValue = null;
+            before.Points.Add(new TrajectoryPoint { ut = 29000, bodyName = "Kerbin" });
+            before.ChainId = next.ChainId = "chain";
+            before.ChainIndex = 0;
+            next.ChainIndex = 1;
+            AddTree("t1", what == Arrival.CutAtTheBorder ? new[] { OfLaunch(Probe(orbit: LowOrbit())), before, next } : new[] { OfLaunch(Probe(orbit: LowOrbit())), next });
+            Reach(null, 8, Guid2, crossed: 19990.25, mission: Launch);
+            Assert.Equal(what == Arrival.NotSeen ? "@19990.25 no-flight" : "next@30000.00 counts", Dates());
+        }
+
+        // ------------------------------------------------------------------ while its mission is flown on
+
+        /// <summary>The mission is with the recorder then, and its rows are those of the newest standing.</summary>
+        [Fact]
+        public void WhileItsMissionIsFlownOn_TheDateIsSharedOnce()
+        {
+            AddTree("t1", Probe());
+            Reach();
+            StandingMilestone shared = Assert.Single(Read(Share()).Milestones);
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            PublicState now = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false)
+                { ReachedBody = Stock }.Snapshot(null).Shared;
+            Assert.NotEqual(shared.UT, Assert.Single(now.Milestones).UT);
+            Func<StandingMilestone, List<StandingMilestone>> with = carried =>
+                MilestoneTable.Build(now, new List<StandingMilestone> { carried }, new Dictionary<string, int>(), 2).Rows;
+            StandingMilestone only = Assert.Single(with(shared));
+            Assert.Equal(shared.UT + " probe", only.UT + " " + only.RecordingId);
+            shared.UT -= 5000;
+            Assert.Equal(2, with(shared).Count);
+        }
+
         // ------------------------------------------------------------------ the check on every PC
 
         public enum Change { None, Date, NoShipLeft, ShipTakenBefore, OrbitTurned, OtherBody, NoOrbit, OrbitNoGameHas, EndlessOrbit }
@@ -444,6 +654,16 @@ namespace Parsek.Tests.Race
             string line = Assert.Single(logLines.FindAll(l => l.Contains("Fly-by noted")));
             Assert.EndsWith("[FactCapture] Fly-by noted: id=Mun/Flyby ut=20000.00 crossed=19876.50 recordedNow=False flight=probe pid=7 vessel='Mun probe'", line);
             Assert.Equal("probe", Assert.Single(FactCapture.Flybys()).RecordingId);
+        }
+
+        [Fact]
+        public void TheLaunch_IsKeptOnlyForAPieceWithNoFlight()
+        {
+            AddTree("t1", Probe());
+            FlybyCapture.Note("Mun/Flyby", 20000, 19876.5, false, 7, Guid1, "Mun probe", 5);
+            FlybyCapture.Note("Mun/Flyby", 20001, 19876.5, true, 7, Guid1, "Mun probe", 5);
+            FlybyCapture.Note("Mun/Flyby", 20002, 19876.5, false, 8, Guid2, "Mun probe Debris", 5);
+            Assert.Equal(new uint[] { 0, 0, 5 }, FactCapture.Flybys().ConvertAll(f => f.MissionId));
         }
 
         [Theory]

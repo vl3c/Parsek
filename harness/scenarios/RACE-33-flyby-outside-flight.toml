@@ -24,7 +24,7 @@ tier = "operator"
 # PRE-REGISTERED READINGS:
 #   - `how=its-orbit-does-not-lead-there`: the recorded orbit misses the date by more than 60 s and a thousandth
 #     of the way. Compare `crossed=` with the orbit of the last flight in the save (`tOrb*`); the tolerance is
-#     RaceExportSource.NearSeconds. Our defect, unless something else moved the ship.
+#     CoastToBody.NearSeconds. Our defect, unless something else moved the ship.
 #   - `how=no-flight-of-the-ship`: the flight was not committed at the exit, or its launch id differs.
 #   - no `Fly-by noted`: the capture is not armed in this save, or the ship was not there by 22000 (then there is no
 #     `AddEvent: MilestoneAchieved key='Mun/Flyby'` either: move the wait).

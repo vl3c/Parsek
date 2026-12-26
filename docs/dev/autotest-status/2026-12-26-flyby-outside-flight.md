@@ -11,7 +11,7 @@ the lane leaves to tests without the game: the same with another ship being flow
 and the board on a second player's PC (`FlybyOutsideFlightTests`).
 
 The board oracle (`harness/lib/raceboard.py`) dates a fly-by by the `Fly-by noted` line now, and not by the end of
-stock's time step.
+stock's time step, and one with nobody flying by the date the game shares (`Fly-by of a ship nobody was flying`).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

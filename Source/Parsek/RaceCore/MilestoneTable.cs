@@ -93,6 +93,10 @@ namespace Parsek
                 string flight = row.NeverShown ? ""
                     : !string.IsNullOrEmpty(row.RecordingId) ? row.RecordingId
                     : FlightAt(row, flights, firstShared);
+                // While its mission is flown on, a coasting ship's fly-by has the date stock saw and no flight. The
+                // standing has it already, with the date of the orbit.
+                if (flight.Length == 0 && carried.Exists(c => c.Coast != null && c.MilestoneId == row.MilestoneId && c.Coast.IsDateOf(c.UT, row.UT)))
+                    continue;
                 if ((flight.Length > 0 && !shared.Contains(flight)) || !CanBeShared(row))
                 {
                     if (!carried.Exists(c => KeyOf(c) == KeyOf(row.MilestoneId, row.UT, flight)))
