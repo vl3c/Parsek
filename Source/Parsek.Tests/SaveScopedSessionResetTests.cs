@@ -46,6 +46,7 @@ namespace Parsek.Tests
             typeof(SidecarVerifiedStamps),
             // SAVE-FREEZE-MANY-RECORDINGS: what this process last wrote to each snapshot file.
             typeof(SnapshotHeadMemo),
+            typeof(TrajectoryPointTextCache),
             typeof(RecordingFileJanitor),
             typeof(SceneEntryVesselScope),
             typeof(CommittedTreeRestoreAttempt),

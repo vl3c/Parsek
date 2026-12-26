@@ -6,7 +6,8 @@ namespace Parsek
     /// <summary>
     /// What this process last wrote to each snapshot file, so a save whose snapshot did not change
     /// leaves the file alone (todo SAVE-FREEZE-MANY-RECORDINGS): a flight in progress rewrites its
-    /// recording on every save, and its snapshots are mostly the same. An entry answers only while
+    /// recording on every save, and its snapshots are mostly the same. The snapshots' readable
+    /// <c>.txt</c> copies have entries of their own. An entry answers only while
     /// the file still has the length and write time that write left.
     /// </summary>
     internal static class SnapshotHeadMemo

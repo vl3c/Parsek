@@ -1,7 +1,7 @@
 # SVC-1: what a save and a flight frame cost in a career of 551 recordings
 
 Written 2026-12-26 (todos SAVE-FREEZE-MANY-RECORDINGS and FRAME-COST-MANY-RECORDINGS, PR #3833). The lane saves while
-recording, after a stop and after a load. It gates that the shortcuts are taken in the game; the times are read by
+recording, after a stop and after a load, with the readable `.txt` copies on as the owner plays. It gates that the shortcuts are taken in the game; the times are read by
 hand and compared with the same flight on a build without the change.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

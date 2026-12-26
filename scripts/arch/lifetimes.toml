@@ -310,7 +310,17 @@ UtcNowProviderForTesting = "test-hook"
 [[type]]
 name = "Parsek.SnapshotHeadMemo"
 default = "save"
-reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); what this process last wrote to each snapshot file"
+reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); what this process last wrote to each snapshot file and to its readable copy"
+
+[[type]]
+name = "Parsek.TrajectoryPointTextCache"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the text of the points last written to each readable copy, compared by value"
+
+[[type]]
+name = "Parsek.ReadableMirrorWriter"
+default = "process"
+reason = "one write buffer, cleared before every use"
 
 [[type]]
 name = "Parsek.TreeSaveDetailLog"

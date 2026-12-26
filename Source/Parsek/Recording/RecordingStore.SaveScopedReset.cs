@@ -74,6 +74,7 @@ namespace Parsek
             // The load that follows stamps the files it reads itself (StampFilesReadByLoad).
             SidecarVerifiedStamps.Clear();
             SnapshotHeadMemo.Clear();
+            TrajectoryPointTextCache.Clear();
             return pendingDropped;
         }
     }

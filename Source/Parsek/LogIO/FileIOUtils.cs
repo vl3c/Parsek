@@ -618,6 +618,13 @@ namespace Parsek
         /// </summary>
         internal static void SafeWriteBytes(byte[] data, string path, string tag, bool flushToDisk)
         {
+            SafeWriteBytes(data, data?.Length ?? 0, path, tag, flushToDisk);
+        }
+
+        /// <summary>The same for the first <paramref name="count"/> bytes of a buffer that is
+        /// longer than its content.</summary>
+        internal static void SafeWriteBytes(byte[] data, int count, string path, string tag, bool flushToDisk)
+        {
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("path is required", nameof(path));
 
             string dir = Path.GetDirectoryName(path);
@@ -635,7 +642,7 @@ namespace Parsek
                 // File.WriteAllBytes, kept open so the same handle flushes the bytes to the
                 // device before the swap (the flush itself is fail-open, see TryFlushFileToDisk).
                 stream = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.Read);
-                stream.Write(bytes, 0, bytes.Length);
+                stream.Write(bytes, 0, count);
                 if (flushToDisk)
                 {
                     stream.Flush(false);

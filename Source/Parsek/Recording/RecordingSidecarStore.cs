@@ -2436,7 +2436,8 @@ namespace Parsek
 
                 ReadableMirrorReconcileSummary mirrorSummary =
                     ReconcileReadableSidecarMirrors(rec, precPath, vesselPath, ghostPath, ghostSnapshotMode,
-                        dropVesselMirror: clearGivenAwayVesselSnapshot);
+                        dropVesselMirror: clearGivenAwayVesselSnapshot, recordingBeingWritten: true,
+                        vesselWrite: vesselWrite, ghostWrite: ghostWrite);
                 if (mirrorSummary.Failed && !RecordingStore.SuppressLogging)
                 {
                     ParsekLog.Warn("RecordingStore",
@@ -2460,6 +2461,8 @@ namespace Parsek
                         $"readableVesselSource={mirrorSummary.VesselSource ?? "None"} " +
                         $"wroteReadableGhost={mirrorSummary.WroteGhost} " +
                         $"readableGhostSource={mirrorSummary.GhostSource ?? "None"} " +
+                        $"unchangedReadableVessel={mirrorSummary.UnchangedVessel} " +
+                        $"unchangedReadableGhost={mirrorSummary.UnchangedGhost} " +
                         $"deletedReadableTrajectory={mirrorSummary.DeletedTrajectory} " +
                         $"deletedReadableVessel={mirrorSummary.DeletedVessel} " +
                         $"deletedReadableGhost={mirrorSummary.DeletedGhost}" +
@@ -2534,13 +2537,15 @@ namespace Parsek
 
         private static ReadableMirrorReconcileSummary ReconcileReadableSidecarMirrors(
             Recording rec, string precPath, string vesselPath, string ghostPath, GhostSnapshotMode ghostSnapshotMode,
-            bool dropVesselMirror = false)
+            bool dropVesselMirror = false, bool recordingBeingWritten = false,
+            SnapshotHeadWrite vesselWrite = null, SnapshotHeadWrite ghostWrite = null)
         {
             var summary = new ReadableMirrorReconcileSummary
             {
                 Enabled = ShouldWriteReadableSidecarMirrors()
             };
             var changes = new List<SidecarFileCommitBatch.StagedChange>();
+            var landed = new List<Action>();
             bool wroteTrajectory = false;
             bool wroteVessel = false;
             bool wroteGhost = false;
@@ -2557,16 +2562,16 @@ namespace Parsek
                 if (summary.Enabled)
                 {
                     changes.Add(SidecarFileCommitBatch.StageWrite(
-                        path => WriteReadableTrajectoryMirror(path, rec, rec.SidecarEpoch),
+                        path => WriteReadableTrajectoryMirror(path, rec, rec.SidecarEpoch, recordingBeingWritten),
                         readablePrecPath));
                     wroteTrajectory = true;
 
                     if (rec.VesselSnapshot != null)
                     {
-                        changes.Add(SidecarFileCommitBatch.StageWrite(
-                            path => WriteReadableSnapshotMirror(path, rec.VesselSnapshot),
-                            readableVesselPath));
-                        wroteVessel = true;
+                        wroteVessel = StageSnapshotMirrorUnlessUnchanged(
+                            () => rec.VesselSnapshot, readableVesselPath,
+                            vesselWrite?.PayloadHash, vesselWrite?.PayloadLength ?? 0, changes, landed);
+                        summary.UnchangedVessel = !wroteVessel;
                         summary.VesselSource = "InMemory";
                     }
                     else if (dropVesselMirror)
@@ -2584,23 +2589,27 @@ namespace Parsek
                     }
                     else
                     {
-                        ConfigNode preservedVesselSnapshot = LoadSnapshotSidecarForReadableMirror(vesselPath);
-                        if (preservedVesselSnapshot != null)
+                        // Memory holds no snapshot, the file does: its copy is current while
+                        // the file is the one the copy was made from.
+                        SidecarVerifiedStamps.FileState source = SidecarVerifiedStamps.ReadFileState(vesselPath);
+                        if (source.Exists)
                         {
-                            changes.Add(SidecarFileCommitBatch.StageWrite(
-                                path => WriteReadableSnapshotMirror(path, preservedVesselSnapshot),
-                                readableVesselPath));
-                            wroteVessel = true;
+                            wroteVessel = StageSnapshotMirrorUnlessUnchanged(
+                                () => LoadSnapshotSidecarForReadableMirror(vesselPath), readableVesselPath,
+                                "file:" + source.WriteTicksUtc.ToString(CultureInfo.InvariantCulture)
+                                    + ":" + source.Length.ToString(CultureInfo.InvariantCulture),
+                                0, changes, landed);
+                            summary.UnchangedVessel = !wroteVessel;
                             summary.VesselSource = "AuthoritativeSidecar";
                         }
                     }
 
                     if (ghostSnapshotMode == GhostSnapshotMode.Separate && rec.GhostVisualSnapshot != null)
                     {
-                        changes.Add(SidecarFileCommitBatch.StageWrite(
-                            path => WriteReadableSnapshotMirror(path, rec.GhostVisualSnapshot),
-                            readableGhostPath));
-                        wroteGhost = true;
+                        wroteGhost = StageSnapshotMirrorUnlessUnchanged(
+                            () => rec.GhostVisualSnapshot, readableGhostPath,
+                            ghostWrite?.PayloadHash, ghostWrite?.PayloadLength ?? 0, changes, landed);
+                        summary.UnchangedGhost = !wroteGhost;
                         summary.GhostSource = "InMemory";
                     }
                     else if (ghostSnapshotMode == GhostSnapshotMode.AliasVessel &&
@@ -2649,6 +2658,8 @@ namespace Parsek
                 }
 
                 SidecarFileCommitBatch.Apply(changes, () => RecordingStore.SuppressLogging);
+                foreach (Action remember in landed)
+                    remember();
                 summary.WroteTrajectory = wroteTrajectory;
                 summary.WroteVessel = wroteVessel;
                 summary.WroteGhost = wroteGhost;
@@ -2665,6 +2676,8 @@ namespace Parsek
                 summary.WroteTrajectory = false;
                 summary.WroteVessel = false;
                 summary.WroteGhost = false;
+                summary.UnchangedVessel = false;
+                summary.UnchangedGhost = false;
                 summary.DeletedTrajectory = false;
                 summary.DeletedVessel = false;
                 summary.DeletedGhost = false;
@@ -2673,6 +2686,25 @@ namespace Parsek
             }
 
             return summary;
+        }
+
+        /// <summary>
+        /// Stages a snapshot's readable copy, or leaves it alone when this process last wrote it
+        /// from the same snapshot and nothing touched it since. Returns whether it is written.
+        /// <paramref name="contentKey"/> null: not known, always written.
+        /// </summary>
+        private static bool StageSnapshotMirrorUnlessUnchanged(
+            Func<ConfigNode> snapshot, string mirrorPath, string contentKey, int contentLength,
+            List<SidecarFileCommitBatch.StagedChange> changes, List<Action> landed)
+        {
+            if (contentKey != null && SnapshotHeadMemo.Holds(mirrorPath, contentKey, contentLength, out _))
+                return false;
+            ConfigNode node = snapshot();
+            changes.Add(SidecarFileCommitBatch.StageWrite(
+                path => ReadableMirrorWriter.Write(path, text => text.ContentsOf(node)), mirrorPath));
+            if (contentKey != null)
+                landed.Add(() => SnapshotHeadMemo.Remember(mirrorPath, contentKey, contentLength, contentKey));
+            return true;
         }
 
         internal static bool ShouldWriteReadableSidecarMirrors()
@@ -2727,23 +2759,28 @@ namespace Parsek
             }
         }
 
-        private static void WriteReadableTrajectoryMirror(string path, Recording rec, int sidecarEpoch)
+        /// <param name="path">The file to write.</param>
+        /// <param name="rec">The recording.</param>
+        /// <param name="sidecarEpoch">The epoch of the trajectory file this is the copy of.</param>
+        /// <param name="keepPointText">Keep the text of the points for the next copy. For a
+        /// recording being written now, not for a pass over every recording.</param>
+        internal static void WriteReadableTrajectoryMirror(
+            string path, Recording rec, int sidecarEpoch, bool keepPointText)
         {
-            var precNode = new ConfigNode("PARSEK_RECORDING");
-            precNode.AddValue("version", rec?.RecordingFormatVersion ?? 0);
-            precNode.AddValue("recordingSchemaGeneration",
-                (rec?.RecordingSchemaGeneration ?? RecordingStore.CurrentRecordingSchemaGeneration)
-                .ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var ic = CultureInfo.InvariantCulture;
+            var header = new ConfigNode("PARSEK_RECORDING");
+            header.AddValue("version", (rec?.RecordingFormatVersion ?? 0).ToString(ic));
+            header.AddValue("recordingSchemaGeneration",
+                (rec?.RecordingSchemaGeneration ?? RecordingStore.CurrentRecordingSchemaGeneration).ToString(ic));
             if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
-                precNode.AddValue("recordingId", rec.RecordingId);
-            precNode.AddValue("sidecarEpoch", sidecarEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            TrajectoryTextSidecarCodec.SerializeTrajectoryInto(precNode, rec);
-            SafeWriteConfigNode(precNode, path);
-        }
+                header.AddValue("recordingId", rec.RecordingId);
+            header.AddValue("sidecarEpoch", sidecarEpoch.ToString(ic));
 
-        private static void WriteReadableSnapshotMirror(string path, ConfigNode node)
-        {
-            SafeWriteConfigNode(node, path);
+            TrajectoryPointTextCache.Entry kept = keepPointText ? TrajectoryPointTextCache.For(rec?.RecordingId) : null;
+            ReadableMirrorWriter.Write(path,
+                text => TrajectoryTextSidecarCodec.WriteTrajectoryText(text, header, rec, kept));
+            if (keepPointText)
+                TrajectoryPointTextCache.Trim();
         }
 
         private static ConfigNode LoadSnapshotSidecarForReadableMirror(string authoritativePath)
@@ -3075,11 +3112,6 @@ namespace Parsek
         }
 
         // Thin duplicate of RecordingStore's config-node writer until codec ownership settles.
-        private static void SafeWriteConfigNode(ConfigNode node, string path)
-        {
-            FileIOUtils.SafeWriteConfigNode(node, path, "RecordingStore");
-        }
-
         private struct ReadableMirrorReconcileSummary
         {
             public bool Enabled;
@@ -3087,6 +3119,8 @@ namespace Parsek
             public bool WroteTrajectory;
             public bool WroteVessel;
             public bool WroteGhost;
+            public bool UnchangedVessel;
+            public bool UnchangedGhost;
             public bool DeletedTrajectory;
             public bool DeletedVessel;
             public bool DeletedGhost;
