@@ -356,6 +356,14 @@ namespace Parsek
                     if (clip.levelField != null)
                         fields.Add(clip.levelField);
                 }
+                foreach (ModPoseRow pose in row.poses ?? new ModPoseRow[0])
+                {
+                    foreach (string field in new[] { pose.targetField, pose.leftFlag, pose.leftKnownFlag })
+                    {
+                        if (field != null)
+                            fields.Add(field);
+                    }
+                }
             }
             return fields;
         }

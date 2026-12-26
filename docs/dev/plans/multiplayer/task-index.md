@@ -26,7 +26,12 @@ plan's `Depends on` lines, not from hand counting.
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 52 | 1 | 1 |
-| Total | | 271 | 17 | 254 | 237 | 16 | 15 |
+| `r7-owner-review.md` | r7 | 12 | 0 | 12 | 0 | 12 | 14 |
+| Total | | 283 | 17 | 266 | 237 | 28 | 29 |
+
+The twelve R7 tasks came with the owner's review of 2026-12-26 (A.12, F.16). They wait for the owner to have seen the
+list. The waves, chains and counts below are older than they are and leave them out: "the 16 tasks left" and "the 15" mean
+the others.
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
 request of its own, so it is in neither of the last three columns. 1 of the 16 tasks left lands
@@ -449,7 +454,26 @@ went.
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
 | T-60 | Campaign ladders under a copy lease | S-M | T-49, T-54 | - | - | - | lanes (CS-4b) | - | merged #3402 |
 
-Total: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
+### A.12 `r7-owner-review.md` (12 tasks, 0 dropped, 0 merged, 14 pull requests left)
+
+In the order to build them.
+
+| id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
+|---|---|---|---|---|---|---|---|---|---|
+| R7-01 | A pasted folder path corrects itself | S | - | - | - | sees the list | no | - | 0 |
+| R7-02 | How to connect, said first | S | - | - | - | sees the list | lanes (pictures) | - | 0 |
+| R7-03 | Debug cheats are blocked in a multiplayer game | M | - | - | - | sees the list | in-game | - | 0 |
+| R7-04 | The points follow stock's own payments | S-M | - | - | - | sees the list | in-game, lanes | - | 0 |
+| R7-05 | A fly-by reached outside a flight counts | M | - | - | - | sees the list | flight | - | 0 |
+| R7-06 | The Space Race window: Ranking and Timeline tabs | L | R7-04 | - | - | sees the list | in-game | - | 1 |
+| R7-07 | Launches in the timeline | M | R7-06 | - | - | sees the list | lanes | - | 2 |
+| R7-08 | "Shared 9 days ago" by the name | S | R7-06 | - | - | sees the list | no | - | 2 |
+| R7-09 | Words in place of the one-letter marks | S-M | R7-06 | - | - | sees the list | pictures | - | 2 |
+| R7-10 | A message when a player does something for the first time | S-M | R7-04 | - | - | sees the list | lanes | - | 1 |
+| R7-11 | A multiplayer save opens only with Parsek | M | - | a look at stock's save paths | - | sees the list | lanes | - | 0 |
+| R7-12 | Friends' loops and supply routes are drawn (three pull requests) | XL | the final merge of 1.0.6 | - | - | sees the list | flight | - | - |
+
+Total without A.12: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 224 merged, 11 spikes
 flown, 16 left in 15 pull requests; the P2a-01 specification is the one that is none of these.
 
 ## B. Waves
@@ -1345,3 +1369,13 @@ ask for it.
 | P3b-04 | Lane-qualified watch query for the playback... | 2 |
 | R3W-26 | Watching a live rival ghost (optional) | 3 |
 | R5-06 | Watch overlay title carries the prefix (con... | 4 |
+
+### F.16 MS-11 The owner's review (12 tasks, 0 merged)
+
+DO / SEE: two friends get in without asking anybody, see at a glance who leads and why, and neither loses points without a word;
+a friend's loops and routes fly in your world.
+
+Exit proof: one evening of two people on two PCs with a real sync program and a normal game, after R7-01 to R7-11; the two new lanes of
+R7-12.
+
+The tasks are the rows of A.12.

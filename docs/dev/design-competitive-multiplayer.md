@@ -339,6 +339,40 @@ These are binding. Quotes are the owner's words.
   offered and not taken. This replaces "a player may quickload to before a shared flight" of the first
   design (1.2, 7.5); what 7.5 says about older saves stays, for a save that comes back in another way.
 
+**2026-12-26**, after six reviews of the whole mode from the players' side. None of these is built yet; where a
+section below still describes today's build, it names the ruling. The tasks are in
+`plans/multiplayer/r7-owner-review.md`.
+
+- A pasted shared folder path corrects itself, such as one in quotes: "string should auto correct" (7.2, R7-01).
+- How to connect is said first: "we need to explain it clearly in the first lines of the feature description etc."
+  (7.2, R7-02).
+- The debug cheats are blocked in a multiplayer game: "we need to block these in multiplayer games, they're game
+  breaking", on Infinite Propellant and No Crash Damage. This replaces "marked, worth nothing" of 2026-11-14 for
+  every tool Parsek can refuse; the marks stay for what it cannot (7.12, R7-03).
+- Teleport test mode "should be a toggle when creating the multiplayer game" (7.2, 7.12, R7-03).
+- The points follow stock: "lets stay close to stock proportions", then "Exactly stock's proportions" (decision card).
+  One point per 1,000 funds that stock pays for the milestone (7.9, R7-04).
+- Second place earns nothing (decision card "Give later players a share of a milestone's points?", answer "Keep it as it
+  is"; 7.8).
+- A fly-by reached while the player is outside the flight counts for the ship it happened to (decision card "Count the
+  fly-by and warn"; 7.8, R7-05).
+- The Space Race window has a Ranking tab and a common Timeline tab at least: "it should be clear from the structure of the
+  Space Race window - each player ranked with their score, and we need to show where that score comes from" (7.13,
+  R7-06).
+- "we should list launches in the Space Race window like we do milestones" (7.13, R7-07).
+- "Shared 9 days ago" stands by each player's name (decision card; 7.13, R7-08). Holding flights back stays allowed.
+- Words replace the one-letter marks, only where needed (decision card; 7.13, R7-09).
+- "we need notification messages in the color of the player when they do something for the first time (when that event gets
+  synced basically)". This replaces, for what the others do, the ruling of 2026-11-15 that a first is announced only
+  when a rival is involved (Q-14; 7.8, R7-10).
+- "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
+- A friend's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
+  replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12).
+- Known limitations "for now": the Watch camera on a friend's ship, friends in the Space Center view, and a strict game that
+  refuses changed gameplay mods ("we are conservative at the start").
+- Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
+  decide the end date when they create the game" (7.10).
+
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets four owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
 dialog, the Space Race window, and, only if spike S7 shows the stock plaque window cannot show a
@@ -2266,7 +2300,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   existing ghost guards). A refused click says whose ship it is, such as "Kerbal X is Ana's ghost
   and cannot be flown", never that it is the player's own recording. They are never CommNet relays
   or control points: only the player's own ghosts relay, and a rival's network never changes the
-  player's game (owner, 2026-11-15; 6.4). They never loop: a rival flight plays once, at its date.
+  player's game (owner, 2026-11-15; 6.4). In today's build they never loop: a rival flight plays once, at its date. The owner
+  ruled on 2026-12-26 that a rival's loops and supply routes are drawn too, as ships, map icons and paths (R7-12).
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
 - **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
@@ -2518,7 +2553,8 @@ the Space Center or the Tracking Station: "Bogdan took Mun Landing: ...", or, fo
 load itself posts nothing, and neither does the very first sync of a newcomer. A first the
 local player takes is announced only when a rival is involved (beaten, lost to, or tied
 with in the very same second); one that no rival had reached posts nothing, and the window
-shows it (owner, 2026-11-15). After the end date only final results are posted: the one
+shows it (owner, 2026-11-15). Since 2026-12-26 a rival's first is to be told in every case: when a sync brings a
+player's first date for a milestone, one message in that player's color says so (owner; R7-10, not built yet). After the end date only final results are posted: the one
 "the race is over" message, and a message when a late standing changes the final board.
 Changes to the board of the present after the end show in the window and are not announced
 (owner, 2026-11-15).
@@ -2534,7 +2570,32 @@ depend on the game's language. A ladder row may unite two stock ids (a landing o
 splashdown); a standing's milestone entries keep the stock id and the board maps it to its
 row (7.8).
 
-Proposed shape, to be tuned by play (open question 13.C.1):
+**The points follow stock** (owner, 2026-12-26: "Exactly stock's proportions"; R7-04, not built yet; until then the
+shape below is what the build has). One point per 1,000 funds that stock pays for the milestone in a Career game on
+Normal, rounded. Stock's formula (`ProgressUtilities.WorldFirstStandardReward`, 1.12.5, with the values of its
+`Contracts.cfg`) gives at a body other than Kerbin: fly-by 20,000, orbit 19,200, landing 24,000, surface EVA or flag 9,600,
+return from orbit 19,200, return from the surface 24,000 (36,000 with an atmosphere), each times 1 + 0.3 x (R - 1), where R is the
+body's recovery value: Mun 2, Minmus 2.5, Duna, Ike and Eve 5, Gilly, Dres and Jool 6, Moho 7, the moons of Jool 8,
+Eeloo 10. Careers flown by the harness were paid exactly that (Mun fly-by 26,000, orbit 24,960). Science cannot rank them: stock pays 2
+for almost every one.
+
+| Body | Fly-by | Orbit | Landing | EVA or flag | Return from orbit | Return from surface |
+|---|---|---|---|---|---|---|
+| Mun | 26 | 25 | 31 | 12 | 25 | 31 |
+| Minmus | 29 | 28 | 35 | 14 | 28 | 35 |
+| Duna, Eve | 44 | 42 | 53 | 21 | 42 | 79 |
+| Ike | 44 | 42 | 53 | 21 | 42 | 53 |
+| Gilly, Dres | 50 | 48 | 60 | 24 | 48 | 60 |
+| Jool | 50 | 48 | - | - | 48 | - |
+| Moho | 56 | 54 | 67 | 27 | 54 | 67 |
+| Laythe | 62 | 60 | 74 | 30 | 60 | 112 |
+| Vall, Tylo, Bop, Pol | 62 | 60 | 74 | 30 | 60 | 74 |
+| Eeloo | 74 | 71 | 89 | 36 | 71 | 89 |
+
+Kerbin: reaching space 16, orbit 24, and four rows that are new on the ladder: return from orbit 24, rendezvous 24, spacewalk 12,
+docking 5. A docking counts in orbit only; stock's own node also takes one on the ground.
+
+The shape before that ruling:
 
 - **Steps**, with base points: flyby 1, orbit 2, landing 3, a kerbal on the surface (a
   surface EVA or a planted flag, whichever came first: one step) 1 more, return from orbit
@@ -2728,6 +2789,8 @@ when they differ from the race's:
 - **Cheat and debug tools, per flight.** Each recording entry of a standing says whether a
   tool from a fixed list was on or was used while that flight was recorded. The list is
   explicit, because "a cheat" is not one switch:
+  (Since 2026-12-26 the ruling is that Parsek blocks these tools in a race save, and that the creator chooses whether
+  teleport test mode is allowed; R7-03, not built yet. The marks below stay for what Parsek cannot refuse.)
   - the stock cheat options (`CheatOptions`): infinite propellant and electricity, no crash
     damage, unbreakable joints, ignore heat, ignore the EVA construction mass limit, ignore
     kerbal inventory limits, ignore the agency mindset on contracts, set position by middle
@@ -2935,6 +2998,10 @@ game does not have, known once one of their flights was opened here. A planet th
 a game with other planets cannot join (7.2).
 
 ### 7.13 The Space Race window
+
+**Ruled on 2026-12-26, not built yet** (R7-06 to R7-09): tabs for the ranking (each player's score and what it is made of) and for a common
+timeline of all players with their launches, beside today's table of milestones; "shared 9 days ago" by each name; and
+words ("0 points", "after the end", "other settings") in place of the marks. The rest of this section describes the build of today.
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek
 window. **It must look like stock KSP**, as every multiplayer screen does (owner,
@@ -3375,7 +3442,9 @@ not taken; the reasons above are the ones to answer first.
     another site finds their space center back at the stock location and their vessels at
     the home site standing on unflattened ground, where stock may destroy them. An older
     build cannot warn about this, so the release notes of the first race build do: do not
-    open a race save with an older Parsek.
+    open a race save with an older Parsek. The owner ruled on 2026-12-26 that such a save opens only with Parsek: KSP refuses a
+    save that says it is older than 0.21.0, so Parsek can write that and put the real version back at the load (R7-11, not
+    built yet).
 23. **A single-player save is loaded after a race save in one session.** The sites, patches
     and scenery are removed at the scene load request, before the single-player save's scene
     builds, whether the load comes through the main menu or from inside a game (7.1). A
@@ -4282,7 +4351,8 @@ What a `RivalFlight` deliberately answers differently from an own recording:
   rival flight has none to give. Its flags are kept beside it for the `RivalFlags` presenter
   (6.4, 7.7).
 - **No loop.** Loop playback anchors to a live vessel of the local game by its id. A rival
-  flight reports loop playback off and no anchor, always.
+  flight reports loop playback off and no anchor, always. (A rival's loops and routes are to be drawn, owner 2026-12-26:
+  by launch times its owner's game shares, still never by a vessel of the local game; R7-12.)
 - **No segment events.** The part-event code casts the trajectory back to `Recording` in two
   places to read its segment events, and the only ones playback acts on are flag pick-ups,
   which remove real flag vessels and write records into the save. The first draft wanted
