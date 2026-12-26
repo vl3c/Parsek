@@ -22,6 +22,43 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-SWITCH-TO-COASTING-PROBE-FAILS~~: in a rewatch `]` could not go to a probe that coasts between two of its recordings [FILED and FIXED 2026-12-26 (1.0.6) from the log of the owner's Jool rewatch; watch, medium; unit tests, lane MRW-24 owed]
+
+- Seen (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC, 18:33:55): `]` from the Poll probe to the Laythe probe did not start, the watch ended and was found again on the Poll probe with the default view. Afterwards `]` no longer offered the Laythe probe until its next recording began.
+- Cause: a ship that came off a carrier is retired where its recording has no place for it. The watch asked for that at the clock, half a minute past the end of the probe's recording, while the probe was drawn on its end orbit (new in 1.0.6). The retired ghost then counted as not drawn, so the key left it out.
+- **Fix:** a watch loads a ghost that flies on past its end (coasting, or waiting for its end spawn) as it was at the end (`GhostPlaybackEngine.ResolveWatchLoadUT`, fed by `IsGhostKeptPastEnd`); the policy puts it on its orbit in the same frame. Test: `ContinuationCoastTests.WatchOnACoastingSeparatedProbe_LoadsItAtItsEnd_AndDoesNotRetireIt`.
+- Not changed: a switch that fails for another reason still comes back with the default view, not the one the player had (`NoteViewForLostWatch` skips an exit that is part of a switch).
+
+## ~~REWATCH-BREAKUP-PIECES-DO-NOT-BURN~~: a replayed ship with no heat-animated part never showed reentry flames [FILED and FIXED 2026-12-26 (1.0.6) from the same log; ghosts, visual, medium; unit test and in-game cell, lane MRW-24 owed]
+
+- Seen: the pieces of the Poll probe that broke up in Jool's air at 7.5 km/s, and a piece of debris of the Duna flight in both of its rewatches (`Lazy reentry build skipped ... state.heatInfos is null`). Any probe, piece or stage without an engine or another part with a heat animation was hit, not only break-ups.
+- Cause: such a ship has no list of heat-animated parts, and the build of the flames read that as "the ghost is being rebuilt", gave up and never tried again.
+- **Fix:** only a ghost with no loaded visuals is skipped (`TryPerformLazyReentryBuild`); the next load asks again. Tests: `Bug450B3LazyReentryTests.TryPerformLazyReentryBuild_ShipWithoutHeatParts_IsNotSkipped`; the in-game cell `Bug450B3_LazyBuild_OnEmptyGhostRoot_ClearsFlagAndCountsBuild` now builds with no list.
+
+## BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP: a replayed ship that breaks up piece by piece explodes whole at every step and appears again smaller [FILED 2026-12-26 from the same log; recorder and ghosts, visual, medium; OPEN]
+
+- Seen: the Poll probe over Jool. Its recordings of 9, 8 and 6 parts (1f78f54f, e5c6c9ac, 34dbbcc7) end Destroyed one after the other within 3 s, each with an explosion of all its parts, and then 8, 6 and 5 parts are drawn again. One or two parts were really lost each time.
+- Cause: when the root part is lost KSP makes the remains a new vessel with a new id. The old vessel counts as destroyed, although its split point says that the parent goes on (`parentContinues = True`).
+- Way out: at such an end explode only the parts that no piece starting at the same moment carries on. The recordings hold what is needed (the pieces' part ids), so old flights would profit too.
+
+## REWATCH-RETURN-READS-EVERY-RECORDING: coming back from a rewatch reads all recordings again, and so does the save after it [FILED 2026-12-26 from the same log; rewatch, performance, medium; OPEN, belongs with PR 3833]
+
+- Seen with 667 recordings: 24 s to come back, of which 13.6 s is the load and 11.7 s of that reads recordings that the restore had just reported as unchanged. The next save took 6.7 s because it checked every file again.
+- Cause: the return counts as a cold load (`coldReason=rewatch-return`), and the change of save folder there and back clears the stamps of files already checked (`DetectSaveFolderChange`, `SidecarVerifiedStamps`).
+- Way out: keep the recordings in memory, or at least the stamps, for the files that the restore left alone.
+
+## FAR-WATCH-PICTURE-ROLLS-IN-CLOSE-FLYBYS: the picture rolls when a watched ship passes close to a moon and again when it leaves [FILED 2026-12-26 from the same log; far watch, visual, low; the owner's choice, OPEN]
+
+- Seen: at Bop the picture turned by 90 degrees and 1.8 s later by 96 back; at Laythe by 132 and 175, at Vall by 34.
+- It is the written rule (`design-far-watch.md`, taken from stock): below half the body's radius the picture is level with the horizon, above it with the stars.
+- Way out, if the owner wants it: stay on the stars for a pass that meets neither the air nor the ground.
+
+## FALSE-MISSING-SCIENCE-ON-A-SECOND-COMMIT: a flight that goes on from a committed one logs an error about missing science that is not missing [FILED 2026-12-26 from the owner's Duna flight; career log only, no value changes, low; OPEN]
+
+- Seen (`logs/flights/steam-2026-12-26_1644/KSP.log` on the owner's PC, 16:30:14): `Earnings reconciliation (sci): store delta=104.1 vs ledger emitted delta=0.0` and an ERROR dump, for the recording 97621382 of "Duna 6 - RL Probe". The check after the ledger walk in the same frame found no mismatch, and the science total stood right.
+- Cause: the flight went on from the committed recording, so its tree was committed a second time. The recording's three transmissions (32.9, 21.9 and 49.3) were already in the ledger, so this commit added no row for them. `ReconcileEarningsWindow` still counts their events on the one side and only the rows of this commit on the other.
+- Way out: count an event whose row is already in the ledger for the same recording on both sides, or skip a recording that this commit kept whole.
+
 ## ~~REWATCH-PUT-BACK-RENAME-HELD~~: a save waits for one more click when another program reads the copy that was just made of it [FOUND 2026-12-25 by one red test in the 1.0.6 release trial; mission rewatch, low; FIXED 2026-12-25]
 
 - Only after an update: a rewatch that an older version left unfinished is put back by keeping the save as it is now as `<save> (after rewatch <date>)` first. The copy is made beside it and renamed at the end. Windows renames no folder while a program reads a file in it, and that step alone was not tried again, unlike the copying before it.
@@ -225,7 +262,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - The log shows 445 `Ghost map vessel situation owned` lines in 12 s for the Pol probe after its pass, SUB_ORBITAL and ESCAPING in turn. The situation is read from the orbit of the ghost, and that has two writers while the line is held faded out (`lineRule=held-faded-out`): the icon stands on a carrier orbit made for its place (`Placed reseed`, below the ground of Jool, so SUB_ORBITAL), and every tenth of a second the segment update puts the real, open orbit back (ESCAPING).
 - No event is fired (the policy writes both fields), the icon stays where it belongs. From the code it is not new with the probes: it needs only an open orbit and a faded line (not looked for in older logs). The real orbit is put aside and restored when the line shows again.
-- Way out: let the segment update leave a placed carrier alone, or log and resolve the situation from the orbit put aside.
+- Seen again 2026-12-26, wider than the title: in the owner's Jool rewatch (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC) it made 35,965 log lines, on ghosts whose line was not faded too. A second cause: when the game draws more than one frame in a physics tick, the time step is zero, the velocity taken from two places comes out as zero (`GhostIconPlacedWriter.FiniteDifferenceVelocity`) and is replaced by 0.5 m/s eastward (`GhostIconPlacement`), so about every second frame the ghost has a wrong orbit. The icon stands right.
+- Way out: let the segment update leave a placed carrier alone, or log and resolve the situation from the orbit put aside. For the second cause: keep the last velocity when the time did not move on.
 
 ## ~~SOI-TURN-STARTS-BEFORE-THE-HORIZON~~: in a far watch in Horizon the picture turned in one frame when a looped ghost entered a moon's sphere of influence [FILED and FIXED 2026-12-25; far watch, low; LIVE-PROVEN by FW-40 `2026-12-25_1544`]
 
@@ -1717,6 +1755,7 @@ Between that recording's leaf check line and the next one's there is no file rea
 - Seen: about 4 to 5 a minute on the owner's modded install, with and without a test copy of KSP running (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC). The long freezes of that rewatch belong to other mods (Parallax, EVE, Scatterer).
 - Read 2026-12-24: no periodic Parsek work that could cost 50 ms was found, but every slow-pass line started above these stalls (flags pass 250 ms, log write 1 s, frame gap 2 s).
 - Built 2026-12-24: the `Frame gap:` line also reports a frame over 0.1 s that is at least 3 times the usual frame (one per 5 s, the rest counted), with the time `ParsekFlight` itself took (update, playback, late update, windows), and `Log write stalled` starts at 0.1 s.
+- Read 2026-12-26 in the owner's Jool rewatch (`logs/flights/steam-2026-12-26_1850-jool-rewatch-done/KSP.log` on the owner's PC): the long stalls are EVE loading its clouds (1.6 s at Jool, 1.2 s at Laythe), the regular ones of 0.11 s, about every 14 s, are garbage collections. Two stay unexplained: 0.28 s at 18:40:47 and 0.44 s at 18:46:04.
 - Left: read those lines in the next rewatch log. Large `parsekFlight` numbers name the Parsek part; small ones with no `Log write stalled` line and no slow ledger walk mean stock, another mod or the PC, and this closes.
 
 ---
